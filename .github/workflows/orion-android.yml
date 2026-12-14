@@ -700,8 +700,20 @@ jobs:
           # unknown, and a dead app is a measurement of a dead subject. Both are exit 3 with the reason,
           # which is what run.sh's anr_trap already does on its own path - this step must not turn that
           # back into a green. Only "the app was still running" is a pass, and it says so.
+          # A POST-CHECK MUST NOT SPEAK FOR A GATE THAT NEVER STARTED. On run 49383830306 the step before the
+          # gate failed (one icon file, dropped connection), every gate step was skipped, and this step then
+          # reported "the gate left no exit-info, so whether the app was alive at the end was not recorded" -
+          # a sentence about a run of the app that never happened, sitting in the failure list beside the real
+          # cause. The frames step already asks whether the gate started before judging its output; this one
+          # now does the same, and says which step it was that stopped the gate instead of guessing about the
+          # app.
+          if [ ! -s ev/gate-started.txt ]; then
+            echo "NOT MEASURED: the gate never started, so there is no exit-info to read and nothing to say about"
+            echo "whether the app was alive at the end. The step above that stopped the gate is the finding here."
+            exit 3
+          fi
           if [ ! -s ev/exit-info.txt ]; then
-            echo "COULD-NOT-RUN: the gate left no exit-info, so whether the app was alive at the end was not recorded."
+            echo "COULD-NOT-RUN: the gate started and left no exit-info, so whether the app was alive at the end was not recorded."
             exit 3
           fi
           ALIVE=$(cat ev/alive-at-end.txt 2>/dev/null | tr -d '\r' | head -1)

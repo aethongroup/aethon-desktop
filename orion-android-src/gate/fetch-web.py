@@ -62,14 +62,27 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build')
 
 def take(name):
-    """One asset from the site: (name, bytes or None, why not)."""
-    try:
-        req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
-                                     headers={'User-Agent': UA, 'Accept': '*/*'})
-        with OPENER.open(req, timeout=30) as r:
-            return name, r.read(), None
-    except Exception as exc:
-        return name, None, str(exc)
+    """One asset from the site: (name, bytes or None, why not, kind).
+
+    THE SAME SPLIT grab() MAKES, because the icon pass needed it and did not have it: run 49383830306 failed
+    step 9 with "FAIL: 1 of the 728 icon files the page asks for are not in the bundle" and the one file's
+    reason was "(urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] ...)" - a dropped connection reported as a
+    defect in the bundle, taking the whole build down before the gate ran. A 404 is a finding about the site;
+    a connection that was cut is a could-not-measure. Retried once, like the manifest pass.
+    """
+    for attempt in (1, 2):
+        try:
+            req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
+                                         headers={'User-Agent': UA, 'Accept': '*/*'})
+            with OPENER.open(req, timeout=30) as r:
+                return name, r.read(), None, None
+        except urllib.error.HTTPError as exc:
+            return name, None, 'HTTP %s' % exc.code, 'http'
+        except Exception as exc:
+            last = str(exc)
+            if attempt == 2:
+                return name, None, '%s (retried once, the same answer)' % last, 'transport'
+    return name, None, 'unreachable', 'transport'  # not reached
 
 
 # ---------- what the site says it serves ----------
@@ -546,10 +559,14 @@ with ThreadPoolExecutor(max_workers=16) as pool:
 bad = []
 
 unreachable = []
+unreachable_icons = []
 icon_bytes = 0
-for name, body, why in got:
+for name, body, why, kind in got:
     if body is None:
-        bad.append('%s (%s)' % (name, why))
+        if kind == 'transport':
+            unreachable_icons.append('%s (%s)' % (name, why))
+        else:
+            bad.append('%s (%s)' % (name, why))
         continue
     head = body[:200].lstrip().lower()
     if not (head.startswith(b'<svg') or head.startswith(b'<?xml')):
@@ -574,6 +591,14 @@ if bad:
 # Nothing the page can build from a string may be absent. A bundle that passes while
 # every tile is a fallback is the same vacuous gate the rest of this build has been
 # killing all night, so the files are counted on disk, not assumed from the fetch.
+if unreachable_icons:
+    print('COULD-NOT-RUN: %d of the %d icon files the page asks for could not be fetched from the live site, so '
+          'whether the bundle carries them was not measured. These are transport failures, not differences:'
+          % (len(unreachable_icons), len(want_icons)))
+    for line in unreachable_icons[:20]:
+        print('  ' + line)
+    sys.exit(3)
+
 missing_icons = [n for n in want_icons if not os.path.isfile(DEST + '/' + n)]
 if missing_icons:
     raise SystemExit('FAIL: %d icon files were fetched but are not on disk: %s'
