@@ -59,6 +59,23 @@ worker's batching can be seen from outside:
 The division is only meaningful when the script is the only caller of that model in that hour. With
 `--script`, the script prints every model in the hour, so the assumption is visible rather than implied.
 
+## The per-product rows, and the copy of the worker that cannot write them
+
+Attribution is done at the call site, and the contract is written down in `aethongroup/ai-spend` (its
+README and `spend.js`): datum-tr takes `product` from the request body and writes one row per call to
+the Analytics Engine dataset `ai_spend`. A caller that does not send it is booked with every other
+unnamed caller. CORTEX names itself from 2026-12-14, in `cortex/site-src/modelpass.py`,
+`untrans.py` and `untrans_missing.py`.
+
+Measured 2026-12-14, live: `GET https://datum-tr.aethongroup.workers.dev/spend` answers 405
+`{"error":"method_not_allowed","use":"POST /spend"}`, so the deployed worker serves that route. The
+copy in this tree, `tools/translation-worker/worker.js`, has no `/spend` route and does not read
+`product` - its own 404 lists three paths and `/spend` is not one of them - and
+`translation-worker-deploy.yml` publishes that file to datum-tr on any push under
+`tools/translation-worker/**`. A deploy from this tree therefore stops the rows: every product's
+translation keeps working, the spend becomes unattributable again, and nothing goes red to say so. The
+live script has to be in this tree byte for byte before that deploy happens.
+
 ## The limit, which is a design rule
 
 This cannot name a caller. Model calls carry no user agent, no IP, no script. Per-caller identity comes
