@@ -247,10 +247,10 @@
   }
  ],
  "page": {
-  "bytes": 403920,
-  "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
-  "fetched_at": "2026-12-14T09:45:44Z",
+  "bytes": 405349,
+  "sha256": "f285c077c9ca6fe54c2d34f17040431bc20119db1a0c03575b85264ea6538d55",
+  "fetched_at": "2026-12-14T13:21:01Z",
   "fetched_by": "the page this tree builds, from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs, corrected in the same commit as the change; the deploy lane replaces it with the served page after it deploys",
-  "note": "why it moved: the sentence on a template card that cannot run here is now English read from the catalogue's own node table - 'This one starts when someone calls its URL, and one more step needs the server.' - instead of engine step names."
+  "note": "why it moved: the seven confirmations now arm on their own control (armPress) instead of calling confirm(), so the page the console builds carries the helper and the press-again wording. Previous digest b54a31d8 was the page before that change."
  }
 }
