@@ -242,12 +242,30 @@ if [ -n "$WANT" ]; then
   ATTEMPTS=${READBACK_ATTEMPTS:-8}
   STEP=${READBACK_STEP:-15}
   GOT=""; LAST=""; i=0
+  # WHERE THE STAMP IS READ FROM, and why it is build.json first.
+  #
+  # The generation stamp is written by deploy-cortex.sh into the deployed tree as build.json, so the
+  # deployment serves it at /build.json. The probe endpoint is a different document: CORTEX's /api/health
+  # answers {ok, service, build, checked} - the BUILD id and when it was checked - and it has no
+  # `generated` field at all. Reading the stamp out of the probe therefore found nothing on a healthy
+  # deployment and reported CANNOT MEASURE: on 2026-12-14 the CORTEX deploy at 00:33 uploaded, answered
+  # /api/health 200 application/json and /build.json with this run's own generated value, and the read-back
+  # called it unmeasurable for 120 seconds because it was asking the wrong document.
+  #
+  # So: ask the document that carries the stamp, then fall back to the probe for any product whose probe
+  # does carry one. A deployment that serves neither is still a could-not-measure, not a pass.
   while [ "$i" -lt "$ATTEMPTS" ]; do
     i=$((i+1))
-    BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null || true)
+    BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR/build.json" 2>/dev/null || true)
     GOT=$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
+    SRC="build.json"
+    if [ -z "$GOT" ]; then
+      BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null || true)
+      GOT=$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
+      SRC="the probe"
+    fi
     LAST=$(printf '%s' "$BODY" | head -c 140 | tr '\n' ' ')
-    echo "   stamp attempt $i/$ATTEMPTS: this run generated $WANT, the deployment answered ${GOT:-nothing}"
+    echo "   stamp attempt $i/$ATTEMPTS ($SRC): this run generated $WANT, the deployment answered ${GOT:-nothing}"
     [ -n "$GOT" ] && break
     [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
   done
@@ -256,7 +274,7 @@ if [ -n "$WANT" ]; then
     exit 3
   fi
   if [ "$GOT" != "$WANT" ]; then
-    echo "FAIL: the deployment's own Function answered stamp '$GOT' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
+    echo "FAIL: the deployment's own record answered stamp '$GOT' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
     exit 1
   fi
   if [ "$MISSED" != "0" ]; then
