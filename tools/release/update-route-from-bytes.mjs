@@ -140,6 +140,40 @@ async function ask(url) {
   }
 }
 
+/* A releases list is asked the way the app asks it, not the way a terminal does. Al-Mahdi's Updater sets
+   PER_PAGE = 100 and PAGES = 8 and walks ?per_page=100&page=N until it meets a tag starting with its own
+   prefix. Asking the bare URL returns the default page of 30 and concluded the product was missing, when
+   it was six pages deep and the app goes there: my own defect, one layer up. So the page size and the
+   number of pages are the app's, and what comes back is a position rather than a verdict, because the
+   position is a countdown: the tag moving past page 8 is the day the app silently stops finding itself. */
+async function walkReleases(base, prefix, perPage, pages) {
+  let newest = '';
+  for (let page = 1; page <= pages; page++) {
+    const u = base + '?per_page=' + perPage + '&page=' + page;
+    let r;
+    try {
+      r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'aethon-update-route-check', accept: 'application/vnd.github+json' } });
+    } catch (e) {
+      return { url: base, status: 0, releases: true, found: null, newest, pagesWalked: page, error: String((e && e.message) || e).split('\n')[0] };
+    }
+    if (r.status === 403 || r.status === 429) {
+      return { url: base, status: r.status, releases: true, found: null, newest, pagesWalked: page, throttled: true, error: 'the API refused the read (HTTP ' + r.status + '), which is a limit on this check, not a fact about the product' };
+    }
+    if (!r.ok) return { url: base, status: r.status, releases: true, found: null, newest, pagesWalked: page, error: 'HTTP ' + r.status };
+    let arr = null;
+    try { arr = await r.json(); } catch (e) { arr = null; }
+    if (!Array.isArray(arr) || !arr.length) return { url: base, status: 200, releases: true, found: null, newest, pagesWalked: page, exhausted: true };
+    for (const o of arr) {
+      const t = (o && o.tag_name) || '';
+      if (!newest) newest = t;
+      if (t.startsWith(prefix) && !(o && o.draft) && !(o && o.prerelease)) {
+        return { url: base, status: 200, releases: true, found: page, tag: t, newest, pagesWalked: page, pages };
+      }
+    }
+  }
+  return { url: base, status: 200, releases: true, found: null, newest, pagesWalked: pages, pages };
+}
+
 function listedArtifact(name) {
   if (!existsSync(UNREADABLE_LIST)) return null;
   const rows = readFileSync(UNREADABLE_LIST, 'utf8').split('\n');
@@ -187,8 +221,13 @@ async function run(o) {
 
   const assertSet = c.whole.length ? c.whole : c.all;
   const infoSet = c.whole.length ? c.all.filter((u) => !c.whole.includes(u)) : [];
+  const perPage = Number(o.perPage || 100);
+  const pages = Number(o.pages || 8);
   const results = [];
-  for (const url of assertSet) results.push(await ask(url));
+  for (const url of assertSet) {
+    if (/^https:\/\/api\.github\.com\/repos\//.test(url)) results.push(await walkReleases(url, o.tagPrefix || (o.product + '-'), perPage, pages));
+    else results.push(await ask(url));
+  }
   const info = [];
   for (const url of infoSet) info.push(await ask(url));
 
@@ -199,6 +238,11 @@ async function run(o) {
     console.log('  whole routes in the bytes: ' + (c.whole.length ? c.whole.join(', ') : 'none'));
     console.log('  download hosts in the bytes: ' + (c.hosts.length ? c.hosts.join(', ') : 'none'));
     for (const r of results) {
+      if (r.releases) {
+        const where = r.found ? 'found ' + r.tag + ' on page ' + r.found + ' of the ' + r.pages + ' the app walks, newest tag ' + r.newest : (r.throttled ? r.error : 'not found in ' + r.pagesWalked + ' pages, newest tag there ' + (r.newest || 'none'));
+        console.log('  ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + '  ->  ' + where);
+        continue;
+      }
       console.log('  ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + (r.version ? '  ->  ' + r.version + ' ' + r.file : (r.status === 0 ? '  (' + r.error + ')' : '  ' + r.body)));
     }
     for (const r of info) {
@@ -212,10 +256,11 @@ async function run(o) {
      and the phone could not see an update. The prefix is the assertion for this shape, and it comes from
      the product unless the caller names one. */
   const prefix = o.tagPrefix || (o.product + '-');
-  const listWithout = (r) => r.tags && r.tags.length && !r.tags.some((t) => t.startsWith(prefix));
-  const unreadable = results.filter((r) => r.status === 0);
-  const ok = results.filter((r) => r.status === 200 && r.version && r.file && !listWithout(r));
-  const wrong = results.filter((r) => (r.status !== 0 && !(r.status === 200 && r.version && r.file)) || listWithout(r));
+  const listWithout = (r) => r.releases && r.found == null;
+  const unreadable = results.filter((r) => r.status === 0 || r.throttled);
+  const answers = (r) => r.status === 200 && ((r.releases && r.found) || (r.version && r.file));
+  const ok = results.filter((r) => answers(r) && !listWithout(r));
+  const wrong = results.filter((r) => !answers(r) || listWithout(r));
   if (unreadable.length) {
     console.error('COULD NOT MEASURE: ' + unreadable.length + ' of ' + results.length + ' routes could not be read at all, so nothing is concluded about them.');
     return { code: 3, results, info };
@@ -223,7 +268,7 @@ async function run(o) {
   if (wrong.length) {
     for (const r of wrong) {
       if (listWithout(r)) {
-        console.error('FAIL: ' + r.url + ' answers, but its ' + r.tags.length + ' newest releases carry no tag starting with ' + prefix + ', so this product is off the first page of the list it reads and its installs see nothing newer. The newest tag the list holds is ' + r.tags[0] + '.');
+        console.error('FAIL: ' + r.url + ' answers, but no release whose tag starts with ' + prefix + ' appears in the ' + r.pagesWalked + ' pages of ' + perPage + ' that this app walks, so its installs see nothing newer. The newest tag the list carries is ' + (r.newest || 'none') + '.');
       }
     }
     console.error('FAIL: ' + wrong.length + ' of ' + results.length + ' routes the artifact names do not answer with a version and a file, or answer without this product in them. An install that asks one of these cannot see a release. The route is named above.');
@@ -288,5 +333,5 @@ if ((!ARTIFACT && !ARTIFACT_URL) || !PRODUCT || !OS) {
   console.error('usage: update-route-from-bytes.mjs (--artifact PATH | --artifact-url URL) --product P --os OS [--json] | --self-test');
   process.exit(2);
 }
-const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, tagPrefix: opt('tag-prefix', ''), json: args.includes('--json') });
+const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, tagPrefix: opt('tag-prefix', ''), perPage: opt('per-page', ''), pages: opt('pages', ''), json: args.includes('--json') });
 process.exit(r.code);
