@@ -81,7 +81,11 @@ jobs:
           APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/signin-evidence
         with:
-          script: "set +e; timeout 900 bash lucid-android-src/gate/signin-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+          # The step log is written here, outside the gate, so a run that dies before the gate's own first
+          # line still leaves the reason behind: on 14 December three runs failed on 1.10.48 with an empty
+          # evidence artifact and no verdict in the job log, because the gate's output only went to a stdout
+          # this action does not surface. tee cannot be skipped by anything inside the gate.
+          script: "set +e; mkdir -p \"$GITHUB_WORKSPACE/signin-evidence\"; timeout 900 bash lucid-android-src/gate/signin-gate.sh 2>&1 | tee \"$GITHUB_WORKSPACE/signin-evidence/step.log\"; rc=${PIPESTATUS[0]}; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
       - name: What this run is evidence of, and nothing more. This gate does not publish.
         # This step used to take the release out of draft, and that was wrong twice over. It let a gate
