@@ -1,9 +1,4 @@
 {
  "_note": "Cells where a product name does not survive and the fix is not this lane's to make. Each entry names who must change it and why the lane cannot: an Arabic pack is hand-written, and a machine edit of one is refused outright rather than reviewed. These are not exceptions to the rule - any new cell still fails - they are work waiting on a person.",
- "cells": {
-  "PRISM|ar|DATUM account": "Arabic is hand-written by the owner and a machine pass over it is refused outright, so this is not a fill this lane may make. The value says حساب التاريخ, which reads as date/history rather than the brand: the Arabic hand-writer must replace it with حساب DATUM. Recorded 2026-12-14 by the language lane.",
-  "PRISM|ar|DATUM PRESENTS": "Arabic hand-written; the value says يقدم التاريخ (history presents) instead of the brand. The Arabic hand-writer must restore DATUM. Recorded 2026-12-14 by the language lane.",
-  "PRISM|ar|PRISM | DATUM Technology Group": "Arabic hand-written; both names are transliterated (بريزم, داتوم). The Arabic hand-writer must restore PRISM and DATUM. Recorded 2026-12-14 by the language lane.",
-  "PRISM|ar|Welcome to PRISM": "Arabic hand-written; the name is transliterated (بريزم). The Arabic hand-writer must restore PRISM. Recorded 2026-12-14 by the language lane."
- }
+ "cells": {}
 }
