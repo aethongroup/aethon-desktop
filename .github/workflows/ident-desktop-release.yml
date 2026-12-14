@@ -114,6 +114,14 @@ jobs:
         # having if it is red on that case. The first case in the file is the defect itself.
         shell: bash
         run: node sentrix-desk-src/test-auto-resume.js
+      - name: Every generated copy in the tree equals what its generator produces
+        # Four generated copies fell behind their source on 14 December - the web tree's id, the desk's
+        # console page, the phone page and CORTEX's pair - and one of them shipped: 2.2.44 carried an
+        # installer whose opening screen was the old login form because the desk's copy of the console page
+        # was stale. This runs every generator's own comparison, names the file and both digests when a copy
+        # is stale, and exits 3 when a check could not run so a missing generator cannot read as a clean tree.
+        shell: bash
+        run: node tools/release/generated-copies.mjs
       - name: The version is one number and the tree already says it
         shell: bash
         run: |

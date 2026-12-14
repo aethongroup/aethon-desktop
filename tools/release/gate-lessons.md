@@ -2330,3 +2330,25 @@ was written into a proof workflow for a repository whose secret list is CLOUDFLA
 CLOUDFLARE_API_TOKEN, so the job would have printed its "secret is missing" line and stopped even with billing
 settled. Check that the secret NAMES exist (`GET /repos/{owner}/{repo}/actions/secrets` returns names, never
 values) before treating a missing secret as a workflow defect.
+
+## A module that runs on import is a gate that acts as a side effect of being used (measured 2026-12-14)
+
+`tools/release/console-page-digest.mjs` reads its page out of a built bundle. A second tool needed the same
+reader, so it imported it - and the import executed the digest tool's command line, which read `--check` as a
+filename and exited 3. The library was fine; using it as a library was what failed, and the failure looked like
+a broken check rather than a broken module.
+
+The guard is one line (`import.meta.url === new URL('file://' + process.argv[1]).href`), and the reason to
+prefer it over copying the reader into the second tool is the same reason this file exists: two copies of a rule
+disagree eventually. So the rule is: a tool another tool imports must do nothing until it is asked. Same class
+as a gate that mutates the tree - behaviour nobody requested, arriving as a side effect.
+
+## Four generated copies fell behind their source in one day, so the copies are now one command (2026-12-14)
+
+The web tree's id (v7617be7 beside bytes that derived v01ca4b6), the desk's console page (400443 bytes beside a
+console that built 403920), the phone page, and CORTEX's pair. Each was found by a person noticing, which is not
+a check, and two of them shipped or nearly shipped.
+
+`node tools/release/generated-copies.mjs` asks every one of them by running each generator's own comparison -
+never a second opinion about what a copy should contain - and prints the file and both digests when a copy is
+stale. It exits 3, not 0, when a check could not run, so a missing generator cannot read as a clean tree.

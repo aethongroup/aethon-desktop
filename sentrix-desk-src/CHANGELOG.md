@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.45 - 2026-12-14
+- The first screen of the installed app is the template library: 26 built-in automations a person can read before signing in, instead of a login form and the words "Log in first". The catalogue now ships beside the page in the desktop app the same way it does on the phone. // أول شاشة في التطبيق المثبّت بقت مكتبة القوالب: ٢٦ أتمتة مدمجة تقدر تقراها قبل ما تسجّل الدخول، بدل شاشة تسجيل دخول وكلمة "سجّل الدخول الأول". الكتالوج بقى بيتبعت مع الصفحة في تطبيق الديسكتوب زي الموبايل.
+- Every generated copy in the tree is now checked against the tool that produces it, and the release refuses to build when one is stale - this build exists because the desk's copy of the console page was a version behind the console. // كل نسخة متولّدة في الشجرة بقت بتتقارن بالأداة اللي بتنتجها، والإصدار بيرفض يتبني لو واحدة قديمة - البناء ده موجود لأن نسخة صفحة الكونسول في الديسكتوب كانت ورا الكونسول بإصدار.
+
 ## 2.2.44 - 2026-12-14
 - Signed out, the console opens on the library of 26 templates that ships inside the app instead of a screen that says to log in first, so a person can see what the app does before they sign in. // من غير تسجيل دخول، الكونسول بيفتح على مكتبة الـ٢٦ قالب اللي جوه التطبيق بدل شاشة بتقول سجّل الدخول الأول، فالشخص بيشوف التطبيق بيعمل إيه قبل ما يسجّل.
 - Every language in the picker loads on the first press: the app now ships all 96 language packs instead of only the ones it happened to find. // كل لغة في القائمة بقت بتحمّل من أول ضغطة: التطبيق بقى شايل الـ٩٦ حزمة لغة بدل اللي كان بيلاقيهم بس.
