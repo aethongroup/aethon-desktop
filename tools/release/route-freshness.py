@@ -836,6 +836,33 @@ def main():
               " Accept the number explicitly: python3 route-freshness.py --accept-baseline with RF_REASON set."
               % (classes["payload"], classes["other"], source))
     elif QUIET:
+        # The window rule, applied in BOTH directions. It used to fire only when the number fell, which
+        # protected the direction that annoyed the check and let an increase be graded as a finding: a
+        # windowed file cannot answer the duplicate question either way, so an increase from it is not a
+        # red and a fall from it is not a green. Both are unmeasurable, and saying so once here is what
+        # stops the reviewed number from being re-accepted every time the window slides (94 -> 77 -> 93
+        # between 2026-12-13 and 2026-12-14 is the same window moving, not three events).
+        feed_doc = dupfeed or {}
+        if dupfeed is not None and not feed_doc.get("full_read") and rev:
+            moved = []
+            if payload_grew:
+                reviewed = set(rev.get("payload_names") or [])
+                moved += ["payload: " + n for n, _ in payload_names if n and n not in reviewed]
+            if other_grew:
+                reviewed = set(rev.get("other_names") or [])
+                moved += ["installer/other: " + n for n, _ in other_names if n and n not in reviewed]
+            if moved:
+                print("names the window added (%d): %s" % (len(moved), ", ".join(sorted(moved))))
+            print("COULD-NOT-RUN: the duplicate report covers only releases since %s (full_read false, %s"
+                  " release row(s) read), so payload %d and installer/other %d are a window rather than a"
+                  " count. Reviewed %d / %d, measured now %d / %d. A windowed file cannot answer the"
+                  " duplicate question in either direction, so this run does not grade it: no red, no green."
+                  " The full read is what sets the number, and it is taken with RF_LIST_READ=1."
+                  % (feed_doc.get("covers_releases_since") or "an unstated point",
+                     feed_doc.get("releases_read", "?"),
+                     classes["payload"], classes["other"],
+                     rev["payload"], rev["other"], classes["payload"], classes["other"]))
+            return 3
         if payload_grew:
             # The added names, not the class. A red that says "+3" and then lists all seventy tells a reader
             # nothing they can act on; the delta is the finding.
@@ -888,10 +915,14 @@ def main():
     else:
         print("SOURCE: %s" % source)
         if rev:
+            window_note = ""
+            if dupfeed is not None and not (dupfeed or {}).get("full_read"):
+                window_note = (" | WINDOW: full_read false, releases since %s - these deltas are not graded"
+                               % ((dupfeed or {}).get("covers_releases_since") or "an unstated point"))
             print("DUPLICATE CLASSES: payload %d (%+d vs reviewed %d) | installer/other %d (%+d vs reviewed %d)"
-                  " | reviewed %s by %s: %s"
+                  " | reviewed %s by %s: %s%s"
                   % (classes["payload"], dp, rev["payload"], classes["other"], do, rev["other"],
-                     rev["accepted_at"], rev["accepted_by"], rev["reason"]))
+                     rev["accepted_at"], rev["accepted_by"], rev["reason"], window_note))
         else:
             print("DUPLICATE CLASSES: payload %d | installer/other %d | no reviewed baseline to compare against"
                   % (classes["payload"], classes["other"]))
