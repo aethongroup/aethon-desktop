@@ -1202,6 +1202,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: A lint that cannot import yaml stops as could-not-run, not as a green tree
+        shell: bash
+        # Every workflow lint in this tree refuses to run without PyYAML, and until now nothing proved that
+        # refusal fires: the guard could print its line and fall through to "0 findings", which reads as a
+        # clean tree. Each lint is run here with an import of yaml that raises, and the only accepted answer
+        # is exit 3 with the reason. This is the case the fixture-coverage record asked each of these files
+        # for when it counted the guard as a new refusal with no case behind it.
+        run: |
+          set -uo pipefail
+          stub=$(mktemp -d)
+          printf 'raise ImportError("yaml is not installed")\n' > "$stub/yaml.py"
+          rc=0
+          for lint in tools/ci/lint-step-token.py tools/ci/lint-workflow-keys.py \
+                      tools/ci/lint-windows-image.py tools/ci/lint-workflow-needs.py \
+                      tools/ci/lint-workflow-shape.py tools/ci/lint-job-permissions.py; do
+            out=$(PYTHONPATH="$stub" python3 "$lint" 2>&1); got=$?
+            if [ "$got" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN: PyYAML is not installed'; then
+              echo "PASS self-test: $lint stops as could-not-run when yaml cannot be imported"
+            else
+              echo "FAIL self-test: $lint exited $got with '$out' when yaml could not be imported, so a tree with no yaml would read as a clean tree"
+              rc=1
+            fi
+          done
+          exit $rc
       - name: No conflict markers, every tracked Python file parses, the site gate self-test is green
         run: sh tools/ci/tree-check.sh
 
