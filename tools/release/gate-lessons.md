@@ -2952,3 +2952,51 @@ What the rule asks of the code:
 The tell to look for in a review: a check that reads a generated file and has no notion of when that file was
 made. It will be right most of the time and wrong exactly when something has just changed, which is the only
 moment anyone reads it.
+
+## A gate that reads focus must run on an image whose HOME is a real launcher
+
+The identity block now in the shared emulator action recorded this on 2026-12-15, run 49413679022
+(Android harness smoke, `system-images;android-33;google_apis;x86_64`):
+
+    launcher=com.google.android.sdksetup/.DefaultActivity
+    fingerprint=google/sdk_gphone64_x86_64/emu64x:13/TE1A.240213.009/12342917:userdebug/dev-keys
+
+That is the SDK setup stub, not a home screen. A stub draws no home, so there is nothing to hand focus
+back to: an app can be resumed, drawn and visible while something else holds focus, and it never becomes
+"the window on screen" in the terms a focus-reading gate asks about. That is the mechanism behind IDENT's
+three failed runs and the mac-image confusion, and it is why the AOSP image - which resolves a real
+Launcher3 - passed every attempt it ran while google_apis guests failed to boot or failed the focus row.
+
+The consequence, plainly: a gate that reads focus must run on an image whose HOME resolves to a real
+launcher, and on google_apis it is measuring the setup stub. A caller that declares `expected-launcher`
+now fails by name on the stub instead of reporting the app as not on screen - which is the right
+outcome, and the reason the check stays as it is.
+
+The tell in a review: a focus row reported on a guest whose launcher nobody recorded. Read `launcher=`
+out of the identity artifact before believing a focus verdict, and compare it across the two images
+before comparing the products.
+
+## A script: block in a shared action is one line per shell, and a group across lines is a dead step
+
+The third instance of this trap in one file, and the first that cost a whole night's gates. The
+reactivecircus runner executes every line of an action's `script: |` block as its own `sh -c`. A brace
+group spread over five lines therefore runs its opener alone:
+
+    /usr/bin/sh: 1: Syntax error: end of file unexpected (expecting "}")
+
+On 2026-12-15 that killed seven device-gate runs (LUCID sign-in gate 49407699440, 49408551250,
+49409326911, 49411745100, 49412574233; LUCID phone control gate 49407581593; Android harness smoke
+49407037749) two seconds after a clean boot, before any gate script ran, and none of them produced an
+artifact to show for it. Comments warning about the trap were already in the file twice and did not
+prevent it.
+
+What would have caught it in seconds, and is worth running after any edit to such a block: take every
+line of the block and syntax-check it on its own, the way the runner will.
+
+    python3 - <<'PY'
+    # each line of the script: block, through `sh -n -c`
+    PY
+
+Before the fix that was 8 syntax failures, the first being the brace opener with the message above;
+after, 0 of 84. A block that records what a machine is must never be able to fail the run it is
+recording, and a line that cannot parse is the cheapest possible form of that failure to catch.
