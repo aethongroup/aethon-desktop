@@ -904,3 +904,27 @@ behind with the user's data in it. That is a worse outcome than a string nobody 
 So: the id is an identifier, not a brand. If someone later wants it to read `group.aethon.ident`, that is a
 migration with its own plan - a transition build, a data move and a documented removal of the old bundle - and
 not a rename in `build.appId`. The mac lane asserts the name fields, not the identifier, for this reason.
+
+## A process death and a launch defect are the same sentence until something records the difference
+
+Symptom, 2026-12-14, FORGE 1.0.42: the Android gate refused with "FAIL: the FORGE activity is not in front -
+the window in front was nexuslauncher". Three runs of identical bytes then disagreed: one stayed in front for
+the whole window, one lost the surface with GL colour-buffer errors, and one had the launcher in front with no
+GL errors at all. Every one of those read as "the app does not launch", and none of them was that.
+
+What it actually was, once the gate recorded the evidence instead of a verdict:
+
+- the lost surface was the emulator: "Failed to find ColorBuffer" and "invalid color buffer" while the app's
+  own log carried its viewport line. The gate now calls that NOT RUN, not FAIL, and only when three readings
+  agree - the app painted, nothing crashed, and the GL stack reported the error.
+- the third run was our process dying: `am_proc_died: [0,5285,dev.aethongroup.forge,0,2]`, thirty seconds after
+  a COLD launch, with an empty crash buffer. Five further launches in one session were all alive at thirty
+  seconds, with no am_proc_died, no am_kill, no lmkd line, no Fatal signal, no tombstone and no Java exception.
+
+The rule this leaves: a death that leaves nothing in any buffer is not the profile of an app killing itself,
+and a gate that grades the screen after a death without saying which of the four causes it was is reporting a
+symptom as a defect. The gate now keeps, per launch: the focus immediately after the paint and ten seconds
+later, the events buffer filtered to am_finish_activity / am_proc_died / am_anr / am_crash / wm_on_destroy_call
+for the package, this package's task in dumpsys activity activities, and the whole logcat of each of five
+launches in ev/launch-N.log. One death in seven launches, characterised and recorded rather than closed, is
+what shipped in 1.0.42.
