@@ -456,7 +456,12 @@ jobs:
         run: |
           set -e
           sudo apt-get update -qq || true
-          sudo apt-get install -y -qq xvfb xdotool dbus-x11 || true
+          # imagemagick and x11-apps are what the frame is captured with: the check tries `import` and then
+          # `xwd` + `convert`, and on 2026-12-14 neither was installed, so EON's linux leg found its window
+          # (largest of 3 carrying the product name) and then said 'import on PATH: no ... neither import
+          # nor xwd+convert produced a frame' and exited 3. A capture step that cannot capture is not a
+          # measurement, and the window was there.
+          sudo apt-get install -y -qq xvfb xdotool dbus-x11 imagemagick x11-apps || true
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
             || python3 -m pip install --quiet pillow
           bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
