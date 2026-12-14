@@ -362,6 +362,10 @@ jobs:
           APK_STORE: ${{ env.APK_STORE }}
           APK_FULL: ${{ env.APK_FULL }}
           ATTEMPTS: '20'
+          # The launcher this image resolves once setup completes, read from run 49420042820: on the AOSP
+          # image HOME is com.android.launcher3/.uioverrides.QuickstepLauncher. Declaring it means a drift
+          # shows up as a refusal that names the launcher, not as a product that cannot pass an install check.
+          EXPECTED_LAUNCHER: com.android.launcher3
           # Recorded into the artifact, because the whole question is which image refused: the fingerprint
           # alone does not name the target, and a reader comparing two runs needs it named.
           EMULATOR_TARGET: default
