@@ -390,7 +390,19 @@ jobs:
             echo "FAIL: no signing key in this repository's secrets; EON is never shipped unsigned"
             exit 1
           fi
-          cp "$APK" "$GITHUB_WORKSPACE/EON-Android-$VERSION-release.apk"
+          # The file name is derived from the APK's own manifest, not from the version this run was told
+          # to stamp. Run 49270234583 was dispatched with 1.12.8 while the tree built 1.12.24: the
+          # versionName check below failed the run, and the artifact still went up as
+          # EON-Android-1.12.8-release.apk holding 1.12.24 inside. A file that lies about itself is worst
+          # for the person who downloads it, because the version he reads off the name is the one he
+          # reports back. Deriving the name means the name cannot be the thing that is wrong.
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "$APK" > /tmp/built-badging.txt \
+            || { echo "FAIL: the built APK's badging could not be read, so its name cannot be derived from it"; exit 1; }
+          BUILT_VNAME=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" /tmp/built-badging.txt | head -1)
+          [ -n "$BUILT_VNAME" ] || { echo "FAIL: the built APK carries no versionName, so there is nothing to name it after"; exit 1; }
+          echo "the built APK names itself $BUILT_VNAME; this run was told $VERSION"
+          cp "$APK" "$GITHUB_WORKSPACE/EON-Android-$BUILT_VNAME-release.apk"
           ls -l "$GITHUB_WORKSPACE"/EON-Android-*.apk
 
       - name: Prove the splash gate itself before it judges a build
@@ -437,6 +449,14 @@ jobs:
           grep -q "package: name='com.aethon.eon'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
+          # The name is a claim and the manifest is the fact. The name is derived one step up, so this is
+          # the read-back that keeps it honest: a name that drifts from the manifest - from a later step, a
+          # hardcoded suffix, or a file carried over from another build - fails here rather than shipping.
+          MNAME=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt | head -1)
+          [ -n "$MNAME" ] || { echo "FAIL: the APK's own badging carries no versionName, so its name cannot be checked"; exit 1; }
+          [ "$(basename "$APK")" = "EON-Android-$MNAME-release.apk" ] \
+            || { echo "FAIL: the file is named $(basename "$APK") but its manifest says versionName $MNAME"; exit 1; }
+          echo "PASS: the file name and the manifest agree on $MNAME"
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
           # The APK carries its own build identity, and it names THIS run's commit. A green run that
           # cannot say which commit it shipped is the shape this whole step exists to refuse.
