@@ -398,6 +398,16 @@ jobs:
           Write-Host ("main window title: [" + $p.MainWindowTitle + "]")
           if (-not $ok) { throw "main window never appeared on Windows" }
           Start-Sleep 10
+          # A window is not enough: 5.87.3 opened a window with the updater dead (updater.cjs could not load
+          # ./updatelog.cjs, so installUpdater never ran). The updater writes "start CORTEX <version>" to
+          # update.log in userData after it is installed, so the line is evidence that it registered. Both
+          # asserted: the window above, the updater here.
+          $ulog = Get-ChildItem -Path "$env:APPDATA" -Filter update.log -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $ulog) { throw "the installed app opened a window but wrote no update.log, so the updater never registered" }
+          $ver = (Get-Content -Raw "$PWD\work\package.json" | ConvertFrom-Json).version
+          $startLine = Select-String -Path $ulog.FullName -Pattern ("start CORTEX " + [regex]::Escape($ver)) | Select-Object -First 1
+          if (-not $startLine) { Write-Host (Get-Content $ulog.FullName -Tail 10 | Out-String); throw "update.log has no 'start CORTEX $ver' line, so the updater did not register for this version" }
+          Write-Host ("UPDATER REGISTERED: " + $startLine.Line)
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height

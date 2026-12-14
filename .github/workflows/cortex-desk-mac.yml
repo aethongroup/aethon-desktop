@@ -211,6 +211,19 @@ jobs:
           done
           test "$n" -ge 1 || { echo "FAIL: no .app bundle under dist/mac*, so nothing was checked"; exit 1; }
           echo "checked $n bundle(s)"
+          # And the updater is run for real. No window is asserted on this leg (a macOS runner has no desktop
+          # session we drive here); the assertion is the app's own update self-test verdict line, which is only
+          # printed after installUpdater ran, so a dead updater cannot pass.
+          HOSTARCH=$(uname -m); case "$HOSTARCH" in arm64) D=dist/mac-arm64;; *) D=dist/mac;; esac
+          APPDIR=$(ls -d $D/*.app 2>/dev/null | head -1)
+          test -n "$APPDIR" || { echo "FAIL: no $D/*.app to run the update self-test on"; ls dist; exit 1; }
+          BIN=$(ls "$APPDIR"/Contents/MacOS/* | head -1)
+          AETHON_UPDATE_SELFTEST=1 timeout 90 "$BIN" --no-sandbox > /tmp/selftest.log 2>&1 || true
+          if grep -q 'Cannot find module' /tmp/selftest.log; then echo "FAIL: the packaged app cannot load a module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1; fi
+          LINE=$(grep -m1 '^update-selftest ' /tmp/selftest.log || true)
+          test -n "$LINE" || { echo "FAIL: the packaged app never printed an update-selftest line, so the updater was not reached (no window was asserted on this leg)"; head -15 /tmp/selftest.log; exit 1; }
+          case "$LINE" in "update-selftest error"*) echo "FAIL: the update self-test reported an error: $LINE"; exit 1;; esac
+          echo "PASS: $LINE (no window asserted on this leg)"
 
       - name: The dmg carries the payload's version and the CORTEX identity
         shell: bash
