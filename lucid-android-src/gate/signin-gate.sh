@@ -23,6 +23,11 @@ APK="${APK:?set APK to the published apk path}"
 OUT="${OUT:-/tmp/lucid-signin}"
 ADB="${ADB:-adb}"
 mkdir -p "$OUT"
+# Everything this gate says, kept in a file as well as printed. On 14 December it failed twice for 1.10.48 and
+# left nothing to read: the emulator action does not surface the inner script's stdout in the job log, and the
+# evidence artifact was empty because no screenshot had been taken yet. A gate that cannot say why it failed is
+# the same defect as a gate that cannot fail - so the log starts before the first command that can go wrong.
+exec > >(tee -a "$OUT/gate.log") 2>&1
 FAILS=0
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 ok() { echo "PASS: $*"; }
