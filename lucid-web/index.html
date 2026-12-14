@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v7099c19">
-<meta name="build" content="v7099c19">
+<meta name="lucid-build" content="v9fde3df">
+<meta name="build" content="v9fde3df">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -638,6 +638,22 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
         var now=Date.now();if(now-lastFocus<60000)return;lastFocus=now;check();
       });
     }
+  }catch(e){}
+  /* The channel that needs no permission. The system notice after an update needs POST_NOTIFICATIONS, and a
+     person can decline it - in which case every update finishes in silence. So the app says it itself: the
+     first time it opens on a version it has not run before, it says so once, in a line that fades. Nothing is
+     blocked, nothing is asked, and a declined permission costs the person nothing. */
+  try{
+    fetch('version.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(v){
+      var now=v&&v.version; if(!now) return;
+      var seen=null;
+      try{ seen=localStorage.getItem('lucid.seenVersion'); }catch(e){}
+      if(seen && seen!==now){
+        var say=(typeof window.toast==='function')?window.toast:null;
+        if(say) say('LUCID updated to '+now);
+      }
+      try{ localStorage.setItem('lucid.seenVersion',now); }catch(e){}
+    }).catch(function(){});
   }catch(e){}
   try{
     window.addEventListener('aethon:update-ready',function(e){show('shell',e&&e.detail&&e.detail.version)});
