@@ -447,14 +447,17 @@ jobs:
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
-      - name: The deb and the AppImage this leg just built, installed and opened
-        # Measured here, before anything is public, on the files this job made. A check that needs a public
-        # release either gets skipped or leaks: on 2026-12-13 a two-minute window opened so a download-based
-        # check could run, another system read the release list during it, and the site was left with three
-        # rows pointing at files that went back to being drafts. This job has the packages in hand.
+      - name: The checkers still reject what they are meant to reject
+        # ITS OWN STEP, ON PURPOSE. The self-test makes each checker print the rejections it is supposed to
+        # make, and until 2026-12-14 those lines sat in the same stream as the real verdict - a lane grepping
+        # the job log for FAIL reported the harness's own fixtures as the finding. The case lines no longer
+        # speak in the verdict's voice, and this boundary makes the convention unnecessary: above this step
+        # is a demonstration, below it is a measurement.
         shell: bash
         run: |
           set -e
+          # The tools the measurement below needs, installed here because the frame checker's self-test needs
+          # pillow too, and a self-test that cannot import its subject proves nothing.
           sudo apt-get update -qq || true
           # imagemagick and x11-apps are what the frame is captured with: the check tries `import` and then
           # `xwd` + `convert`, and on 2026-12-14 neither was installed, so EON's linux leg found its window
@@ -466,6 +469,15 @@ jobs:
             || python3 -m pip install --quiet pillow
           bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
           python3 "$GITHUB_WORKSPACE/tools/release/frame-content.py" --self-test
+
+      - name: The deb and the AppImage this leg just built, installed and opened
+        # Measured here, before anything is public, on the files this job made. A check that needs a public
+        # release either gets skipped or leaks: on 2026-12-13 a two-minute window opened so a download-based
+        # check could run, another system read the release list during it, and the site was left with three
+        # rows pointing at files that went back to being drafts. This job has the packages in hand.
+        shell: bash
+        run: |
+          set -e
           DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
           APPIMAGE=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.AppImage | head -1)
           echo "measuring $DEB and $APPIMAGE before they are public"
