@@ -672,6 +672,28 @@ echo "PASS: desktop layout at ${W}x${H} CSS px, content fits at ${SW} px, no sid
 fi
 fi
 
+# --- what guest these readings come from ----------------------------------------------------------
+# The sdk, the total RAM the guest reports, and its flavour. contrast.py records this beside the ratios and
+# refuses to judge a reading from a different guest: on 2026-12-14 the harness retried one gate on a 6144 MB
+# guest after a 4096 MB one and the same labels at the same viewport and theme moved by 2.04, which reads as
+# a regression and is not one. It is derived here, once, before the first contrast row - it used to be
+# derived in the landscape row, which meant every row above it recorded no guest at all and the baseline
+# said "unknown" for exactly the readings a person would compare first.
+if [ -z "${GUEST:-}" ]; then
+  g_sdk=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')
+  g_mem=$(adb shell cat /proc/meminfo 2>/dev/null | awk '/MemTotal/{printf "%d", $2/1024}')
+  g_flavor=$(adb shell getprop ro.build.flavor 2>/dev/null | tr -d '\r')
+  if [ -n "$g_sdk" ] && [ -n "$g_mem" ] && [ -n "$g_flavor" ]; then
+    GUEST="sdk$g_sdk mem${g_mem}MB $g_flavor"
+    echo "  guest: $GUEST"
+  else
+    # Not a made-up identity and not a partial one: a guest string that reads the same on two different
+    # machines is worse than none, because contrast.py would then judge across them without a word.
+    echo "  COULD-NOT-RUN: the guest identity was not readable (sdk='${g_sdk}' mem='${g_mem}' flavour='${g_flavor}'), so"
+    echo "  these readings record no guest and a later run cannot say whether it was measured on the same machine."
+  fi
+fi
+
 # --- portrait at the two phone sizes he named ----------------------------------------------------
 # The user named 360x800 and 390x844 himself. A portrait leg used to run here and was replaced by the
 # landscape sizes above without the names being updated; the sizes he asked about then went unmeasured
@@ -1485,10 +1507,6 @@ for SIZE in 844x390 800x360; do
   # baseline records it and contrast.py refuses to judge a reading from a different guest - on 2026-12-14 the
   # harness retried one gate on a 6144 MB guest after a 4096 MB one and the same labels at the same viewport
   # and theme moved by 2.04, which reads as a regression and is not one.
-  if [ -z "${GUEST:-}" ]; then
-    GUEST="sdk$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') mem$(adb shell cat /proc/meminfo 2>/dev/null | awk '/MemTotal/{printf "%d", $2/1024}')MB $(adb shell getprop ro.build.flavor 2>/dev/null | tr -d '\r')"
-    echo "  guest: $GUEST"
-  fi
   check_fit "$SIZE" "ev/fit-$SIZE.json"
   for THEME in dark light; do
     check_theme "$SIZE" "$THEME"
