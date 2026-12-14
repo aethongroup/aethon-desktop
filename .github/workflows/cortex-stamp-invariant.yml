@@ -50,6 +50,14 @@ jobs:
         # prints the worst ratio per theme and exits 1 under the floor, so the number is enforced here
         # rather than written down somewhere and trusted.
         run: node cortex/site-src/tools/theme-contrast.mjs
+      - name: No stale app tree inside the site tree
+        # Measured 2026-12-14: cortex/site-src/zip-extras/android-app/assets held an app bundle nothing built and
+        # nothing packaged, and a sweep looking for confirm() read it as the phone's bundle. The rule is the
+        # shape, not that path: inside the site tree, an assets/index.html is an app bundle the site does not
+        # serve. The check proves it can go red before it is trusted to pass.
+        run: |
+          node cortex/site-src/tools/check-no-stale-app-tree.mjs --self-test
+          node cortex/site-src/tools/check-no-stale-app-tree.mjs
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
