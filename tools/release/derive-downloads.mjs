@@ -581,6 +581,27 @@ if (process.argv.includes('--self-test')) {
       }
     }
   }
+  // 3c-bis. The linux key is a per-platform family beside desk, never a requirement. Proved rather than
+  // asserted: a product that publishes only the shared desktop family must still route windows, mac and
+  // linux from it, and a product that adds a linux family must not leak that family into windows or mac.
+  {
+    const deskOnly = { desk: ['x-desktop-v'], mac: ['x-mac-v'] };
+    for (const os of ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel']) {
+      const got = R.prefixesFor(deskOnly, os);
+      if (!got || !got.includes('x-desktop-v')) failures.push(`a product with only a shared desk family does not route ${os} from it: ${JSON.stringify(got)}`);
+    }
+    const both = { desk: ['x-desktop-v'], linux: ['x-desktop-linux-v'], mac: ['x-mac-v'] };
+    const linuxFams = R.prefixesFor(both, 'linux');
+    if (!linuxFams.includes('x-desktop-linux-v') || !linuxFams.includes('x-desktop-v')) {
+      failures.push(`linux does not consult the per-platform family and the shared one: ${JSON.stringify(linuxFams)}`);
+    }
+    for (const os of ['windows', 'mac', 'mac-intel']) {
+      if (R.prefixesFor(both, os).includes('x-desktop-linux-v')) failures.push(`the linux family leaked into ${os}`);
+    }
+    // And the real table: LUCID's linux route must name the linux family, or the key is written and unread.
+    const lucidLinux = R.prefixesFor(R.PRODUCTS.lucid, 'linux');
+    if (!lucidLinux.includes('lucid-desktop-linux-v')) failures.push(`the router's lucid linux route does not consult lucid-desktop-linux-v: ${JSON.stringify(lucidLinux)}`);
+  }
   // 3d. The retired-prefix declaration against the parity table, both directions, the second planted.
   {
     const routerText = 'var PRODUCTS = {};\nvar RETIRED_PREFIXES = {\n  cortex: { mac: ["omniverse-desktop-v"] }\n};\n';
@@ -1473,7 +1494,7 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
 // A desktop release that no router family claims is a public package with no route: the feed cannot serve
 // it and nothing fails, which is how Nur's first desktop package would have shipped - published, and
 // unreachable from every /dl and /latest URL. Every published release carrying a desktop artifact must be
-// claimed by some product's desk or mac family, be a family the router has retired on purpose, or be a
+// claimed by some product's desk, mac or linux family, be a family the router has retired on purpose, or be a
 // family that ships with no route yet by a recorded decision. The last two are different claims and are
 // counted and named separately: retired is history, unrouted is a live product waiting on a listing
 // decision, and a line that called FERRY "retired" would be the kind of true-looking sentence this file
@@ -1492,7 +1513,10 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
       const claimed = Object.keys(PRODUCTS).some((prod) => {
         const p = PRODUCTS[prod];
         if ((p.repo || REPO_DEFAULT) !== repo) return false;
-        return ['desk', 'mac'].some((os) =>
+        // linux belongs here beside desk and mac: the router consults a per-platform family for linux the
+        // same way it does for mac, so a release whose only claim is a -desktop-linux- tag is routed and
+        // this guard calling it unclaimed would stop a deploy over a package the router already serves.
+        return ['desk', 'mac', 'linux'].some((os) =>
           (R.prefixesFor(p, os) || []).some((pre) => String(r.tag_name).startsWith(pre)));
       });
       if (claimed) continue;
