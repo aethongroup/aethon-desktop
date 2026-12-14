@@ -1023,6 +1023,18 @@
    "state": "cases",
    "unreadable": []
   },
+  "tools/release/check-shell-modules-load.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "9d0b7d15f61cb55e",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
+  },
   "tools/release/check-signer.sh": {
    "cases": 11,
    "kind": "suite",

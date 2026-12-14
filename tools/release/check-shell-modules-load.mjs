@@ -20,7 +20,10 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..', '..');
+/* --root lets the self-test point this at a tree it built for one case. Without it the check only ever sees
+   the checkout it lives in, which is why none of its refusals had a case behind them. */
+const rootArg = process.argv.indexOf('--root');
+const root = rootArg > -1 && process.argv[rootArg + 1] ? path.resolve(process.argv[rootArg + 1]) : path.resolve(here, '..', '..');
 const verbose = process.argv.includes('--verbose');
 
 /* Electron, stubbed the way a running shell would provide it, and nothing else. */
@@ -81,6 +84,76 @@ function topLevelLocalRequires(mainPath) {
     }
   });
   return out;
+}
+
+/* --- the cases ------------------------------------------------------------------------------------------
+   Every refusal this file can raise is built here: a tree whose module reads an identifier nothing defines
+   (the defect that cost the update card its Check button), a tree whose modules only require electron, a tree
+   whose require sits inside a try, a tree with no desktop main.js, and a tree whose main.js requires nothing
+   local. Each case runs this same file as a child process against the tree it made, so what is proved is the
+   check's own verdict and not a copy of its logic. */
+if (process.argv.includes('--self-test')) {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const cases = [];
+  const st_ok = (name, ok, detail) => {
+    cases.push(ok);
+    console.log((ok ? 'ok   ' : 'not ok ') + name + (detail ? ' - ' + detail : ''));
+  };
+  const tree = (files) => {
+    const dir = mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'csh-'));
+    for (const [rel, body] of Object.entries(files)) {
+      const f = path.join(dir, rel);
+      mkdirSync(path.dirname(f), { recursive: true });
+      writeFileSync(f, body);
+    }
+    return dir;
+  };
+  const run = (dir) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--root', dir], { encoding: 'utf8' });
+  const made = [];
+  try {
+    // A module that reads a global nothing gives it: refused, by name, and the exit says it did not load.
+    // The reference is at module scope on purpose: a closure that reads the global only throws when it is
+    // called, which is how the real defect survived - the module loaded, and the handler it was meant to
+    // register never existed. A fixture that read the global lazily would pass this check and prove nothing.
+    const bad = tree({ 'cortex/desk-src/main.js': "const { app } = require('electron');\napp.whenReady().then(() => { require('./updater.cjs'); });\n", 'cortex/desk-src/updater.cjs': "module.exports = { v: app.getVersion() };\n" });
+    made.push(bad);
+    let r = run(bad);
+    st_ok('a module reading a global it is never given does not load', r.status === 1 && /does not load/.test(r.stdout) && /updater\.cjs/.test(r.stdout), 'exit ' + r.status + ', ' + (r.stdout.trim().split('\n').pop() || ''));
+    st_ok('and the run says how many modules threw on load', /module\(s\) threw on load/.test(r.stdout), (r.stdout.match(/FAILED:.*/) || [''])[0]);
+
+    // The same tree with the global defined by electron: every module loads, so the check is not red on any module.
+    const good = tree({ 'cortex/desk-src/main.js': "const { app } = require('electron');\napp.whenReady().then(() => { require('./updater.cjs'); });\n", 'cortex/desk-src/updater.cjs': "const { app } = require('electron');\nmodule.exports = { log: () => app.getVersion() };\n" });
+    made.push(good);
+    r = run(good);
+    st_ok('a module that requires electron itself loads', r.status === 0 && /every top-level module loaded: 1/.test(r.stdout), 'exit ' + r.status + ', ' + (r.stdout.trim().split('\n').pop() || ''));
+
+    // A require inside a try is guarded on purpose: reported, and not counted as a failure.
+    // The unguarded require sits more than four lines past the try: the check reads a require inside a try as
+    // deliberate only within a short window, so a fixture that put them adjacent would make both guarded and
+    // leave nothing measured - which is how this case read exit 3 on its first run.
+    const guarded = tree({ 'cortex/desk-src/main.js': "const { app } = require('electron');\napp.whenReady().then(() => {\n  try {\n    require('./optional.cjs');\n  } catch {}\n  const a = 1;\n  const b = 2;\n  const c = 3;\n  const d = 4;\n  require('./updater.cjs');\n});\n", 'cortex/desk-src/optional.cjs': "module.exports = { x: app.getVersion() };\n", 'cortex/desk-src/updater.cjs': "module.exports = { x: 1 };\n" });
+    made.push(guarded);
+    r = run(guarded);
+    st_ok('a require inside a try is reported as guarded and is not a failure', r.status === 0 && /guarded .*optional\.cjs/.test(r.stdout), 'exit ' + r.status);
+
+    // Nothing to look at is not a pass: a checkout with no desktop main.js cannot be measured.
+    const empty = tree({ 'README.md': 'no shell here\n' });
+    made.push(empty);
+    r = run(empty);
+    st_ok('a checkout with no desktop main.js cannot be measured', r.status === 3 && /no desktop main\.js was found in this checkout/.test(r.stdout), 'exit ' + r.status);
+
+    // A main process that requires nothing local is also nothing to measure, and must not read as green.
+    const noLocal = tree({ 'cortex/desk-src/main.js': "const { app } = require('electron');\napp.whenReady().then(() => {});\n" });
+    made.push(noLocal);
+    r = run(noLocal);
+    st_ok('a main process that requires no local module cannot be measured', r.status === 3 && /requires a local module at the top level/.test(r.stdout), 'exit ' + r.status);
+  } finally {
+    for (const d of made) { try { rmSync(d, { recursive: true, force: true }); } catch {} }
+  }
+  const failed = cases.filter((ok) => !ok).length;
+  console.log('self-test: ' + (cases.length - failed) + ' of ' + cases.length + ' case(s) passed');
+  process.exit(failed ? 1 : 0);
 }
 
 const files = mains();
