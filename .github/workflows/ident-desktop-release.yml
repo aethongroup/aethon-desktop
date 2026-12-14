@@ -2012,7 +2012,21 @@ jobs:
               SUMMARY="$SUMMARY $os served '$SERVED' ($BEHIND) observed '${OBS:-none}';"
               { [ "$SERVED" = "$t" ] && [ "$BEHIND" = "current" ]; } || OK=0
             done
-            [ "$OK" = "1" ] && { echo "FEED SERVES $t for windows and linux"; exit 0; }
+            if [ "$OK" = "1" ]; then
+              echo "FEED SERVES $t for windows and linux"
+              # The router answers the same question twice: /version is the row an updater reads, /latest is the
+              # redirect a person's download follows. On 14 December they disagreed for three hours - /latest
+              # named 2.2.46 while the version document still served 2.2.45 - and nothing went red, so a release
+              # that leaves the two answers naming different builds is not finished.
+              for os in windows linux; do
+                LOC=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 20 "${{ vars.DL_WORKER_HOST }}/latest/ident/$os" || true)
+                case "$LOC" in
+                  *"/$t/"*) echo "  /latest/ident/$os -> $LOC" ;;
+                  *) echo "FAIL: the two answers disagree - /latest/ident/$os redirects to '${LOC:-nothing}' while /version serves $t, so a person's download and an updater's feed would name different builds"; exit 1 ;;
+                esac
+              done
+              exit 0
+            fi
             NOW=$(date +%s)
             [ -n "$NOW" ] || { echo "COULD NOT MEASURE: the clock did not read, so the bound cannot be evaluated."; exit 3; }
             if [ "$NOW" -ge "$END" ]; then
