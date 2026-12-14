@@ -75,6 +75,16 @@ const rules = () => [
    than stacking a second copy. */
 const COVERED = /^\/latest\/\*/;
 
+/* /latest answers on our own host: each generated per-product line is rewritten to point at that product's
+   /dl path, which is itself a static rule onto the release asset. Two hops, and the first one never leaves
+   datum-dl - which is what the deploy readback asserts, and what keeps the Worker out of a person's
+   download when the allowance is spent. A /latest line that named github.com directly would satisfy the
+   "no Worker" half and fail the "stays on our host" half. */
+const latestToDl = (line) => {
+  const m = /^\/latest\/(\S+)\s+\S+\s+302$/.exec(line);
+  return m ? `/latest/${m[1]} /dl/${m[1]} 302` : line;
+};
+
 /* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
    rules go in front of everything else. /dl is left alone - the generator's lines there point straight
    at the release asset, which is the same place the Worker's /dl points. */
@@ -99,7 +109,7 @@ export function applyRedirects(current) {
   const lines = current.split('\n');
   /* Blank lines are dropped rather than carried: with the splat appended last, a carried empty line lands
      between the generated rules and the splat, and the second run stops being the first run. */
-  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && l !== MARK);
+  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && l !== MARK).map(latestToDl);
   const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l));
   const body = [MARK, ...kept, ...rules()].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
@@ -129,7 +139,8 @@ function selfTest() {
   ok(perProduct.length > 0, 'the generated per-product /latest lines survive: a download from our own name must not hop to the Worker');
   ok(perProduct.every(([, i]) => i < lastIdx), 'every per-product /latest line sits before the splat, because the first matching rule wins');
   ok(lastIdx > 0 && out[lastIdx].endsWith(' 302'), 'the splat to the Worker is kept, last, as the fallback for a path nobody holds');
-  ok(perProduct.some(([l]) => l.startsWith('/latest/lucid/mac-arm64 https://github.com/')), 'a per-product /latest line points at the release asset itself');
+  ok(perProduct.some(([l]) => l === '/latest/lucid/mac-arm64 /dl/lucid/mac-arm64 302'), 'a per-product /latest line points at that product\'s /dl path, so the first hop stays on our own host');
+  ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'the /dl rules the /latest lines point at name the release asset itself, so the second hop is a static rule and not the Worker');
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
   ok(out.some((l) => l.startsWith('/sha256/lucid/windows /sha256/lucid/windows.txt 200')), 'the generated /sha256 rule survives');
   ok(!out.some((l) => /^\/version\/\* /.test(l)), 'no /version splat to the Worker is written');

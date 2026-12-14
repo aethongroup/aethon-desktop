@@ -3501,9 +3501,13 @@ for (const product of Object.keys(PRODUCTS)) {
     const r = resolved[product][os];
     if (!r || !r.ok) continue;
     if (!boundTarget(r.url)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ': ' + r.url + ' does not name the release that carries the file');
-    if (HELD_DL_PATHS.has(`${product}/${os}`)) {
-      lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
-    }
+    /* Every resolved row gets its /dl rule, not only the held list. The held list was a rule-budget
+       workaround: the table could carry about a hundred entries, so only the products whose download link
+       mattered most got a static rule and everything else fell through to /dl/* on the Worker - which put a
+       Function in the path of a click and took the download down with the daily allowance. The budget was
+       miscounted (2,000 static redirects, 100 dynamic; the hundred was the dynamic family), so there is no
+       reason to leave a person's download to the router. */
+    lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
