@@ -79,5 +79,15 @@
     <receiver android:name="app.ferry.InstallReceiver" android:exported="false">
       <intent-filter><action android:name="app.ferry.INSTALL_STATUS"/></intent-filter>
     </receiver>
+    <!-- FERRY has to come back after it replaces itself: the replacement kills this process and the person
+         is left on the home screen mid-transfer. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so
+         a launch from here is a launch of the new build; the installer's own success is a second hook, for
+         the moment the old process is still alive. Neither claims anything on screen. -->
+    <receiver android:name="app.ferry.RelaunchReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="app.ferry.INSTALL_STATUS"/>
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>
