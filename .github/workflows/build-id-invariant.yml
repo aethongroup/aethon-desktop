@@ -15,6 +15,11 @@ on:
     # to every branch.
     branches: [main]
     paths:
+      # The script this workflow runs is a path too. tree-carries-its-id.mjs was not in either list, so a
+      # change to it never ran the job that uses it - and this workflow's own file was missing as well, so
+      # a change to the trigger could not prove itself. Both are here now.
+      - '.github/workflows/build-id-invariant.yml'
+      - 'tools/release/tree-carries-its-id.mjs'
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
@@ -29,6 +34,11 @@ on:
     # on the pull request rather than on every push to every branch. Read-only: nothing here
     # publishes, deploys or dispatches, and its permissions block is contents: read.
     paths:
+      # The script this workflow runs is a path too. tree-carries-its-id.mjs was not in either list, so a
+      # change to it never ran the job that uses it - and this workflow's own file was missing as well, so
+      # a change to the trigger could not prove itself. Both are here now.
+      - '.github/workflows/build-id-invariant.yml'
+      - 'tools/release/tree-carries-its-id.mjs'
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
