@@ -1635,3 +1635,17 @@ needs no parser, and it has to run across the repositories rather than the one t
 Both fixes were one line each - the duplicate `run:` deleted, the missing operand supplied. The lesson they
 share is that a gate which cannot load must never be allowed to borrow the word "failure": it did not fail, it
 did not run, and the report should say which.
+
+## A one-page scan is not a scan (measured 2026-12-14)
+
+The zero-job scanner was written against one page of a hundred runs and looked finished: it found the two
+orion-android runs and printed them with their URLs. Over the same 36 hours there were six. The four it missed
+were the build-id-invariant ones from three hours earlier, pushed off the first page by a busy morning - and
+the failure mode is the one this whole file is about, a check that reports a clean answer to a question it did
+not cover.
+
+Two rules. Page until the cutoff, not until the page ends, and stop on the oldest run you have seen rather
+than on the page count. And print the denominator: "scanned 568 runs from the last 36h" tells the next reader
+whether a clean result is a fact or a short window, where "no zero-job runs" on its own says nothing about how
+much was looked at. Every scan in this repository that walks a paginated API should be able to say how many
+items it saw and where it stopped.
