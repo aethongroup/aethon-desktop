@@ -3,6 +3,7 @@ import { mark } from '../icons.js';
 import { store } from '../store.js';
 import { hasFilesApi, filesAccess, requestFilesAccess, storageRoot, listDir, saveFile } from '../native.js';
 import { attachBtn, showChips } from '../attach.js';
+import { toast } from '../iconmenu.js';
 
 // Files: a virtual file system stored in localStorage.
 // Folders and text notes; import/export through the device file picker.
@@ -43,7 +44,7 @@ function drawDevice(body, draw) {
     const finish = () => {
       mode = 'omni'; draw();
       if (added) showChips(body.querySelector('#f-chips'), picked);
-      if (notes.length) alert(notes.join('\n'));
+      if (notes.length) toast(notes.join(' / '));
     };
     picked.forEach((file) => {
       const isText = /^text\//.test(file.type) || /\.(txt|md|json|csv|html?|js|css|m3u8?|xml|log)$/i.test(file.name);
@@ -174,16 +175,16 @@ export function renderFiles(body, params = {}) {
       if (!file) return;
       const isText = /^text\//.test(file.type) || /\.(txt|md|json|csv|html?|js|css|m3u8?|xml|log)$/i.test(file.name);
       const rd = new FileReader();
-      if (!isText && file.size > 1048576) { alert(t('This file is larger than 1 MB, which is the most that can be stored here.')); return; }
+      if (!isText && file.size > 1048576) { toast(t('This file is larger than 1 MB, which is the most that can be stored here.')); return; }
       rd.onload = () => {
         const rec = { id: 'f' + Date.now().toString(36), name: file.name, folder: false, parent: cwd };
         if (isText) {
           const text = String(rd.result);
           rec.content = text.slice(0, 200000);
-          if (text.length > 200000) setTimeout(() => alert(t('This file is longer than 200,000 characters. Only the first 200,000 were kept.')), 0);
+          if (text.length > 200000) setTimeout(() => toast(t('This file is longer than 200,000 characters. Only the first 200,000 were kept.')), 0);
         } else { rec.bin = true; rec.mime = file.type || 'application/octet-stream'; rec.data = String(rd.result); rec.size = file.size; }
         files.push(rec);
-        try { save(files); } catch { files.pop(); alert(t('Not enough storage space to keep this file.')); return; }
+        try { save(files); } catch { files.pop(); toast(t('Not enough storage space to keep this file.')); return; }
         draw(); showChips(body.querySelector('#f-chips'), [file]);
       };
       if (isText) rd.readAsText(file); else rd.readAsDataURL(file);
@@ -256,7 +257,7 @@ function openNote(f, files, back, body) {
     if (!dirty) return;
     clearTimeout(saveTimer); saveTimer = null; dirty = false;
     f.content = ta.value;
-    try { save(files); } catch { alert(t('Not enough storage space to keep this note.')); return; }
+    try { save(files); } catch { toast(t('Not enough storage space to keep this note.')); return; }
     const b = body.querySelector('#n-save');
     if (b) b.textContent = t('Saved');
   };

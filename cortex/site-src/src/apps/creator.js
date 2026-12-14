@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { twoPress } from '../twopress.js';
 import { store } from '../store.js';
 import { createWorld, findWorld, updateWorld, deleteWorld } from '../registry.js';
 import { netKey, publishWorld, unpublishWorld, directory } from '../net.js';
@@ -56,12 +57,15 @@ export function renderCreator(body, params = {}, api) {
     body.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => pickTemplate(b.dataset.tp));
     body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => window.__omni.openAddress(b.dataset.open));
     body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => drawEditor(b.dataset.edit));
+    // Two presses naming the space, because confirm() is blocked in the WebView: the first press arms the
+    // button and puts the name of the thing on it, the second deletes it, and anything else cancels.
     body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-      if (!confirm(t('Delete this space and its layout?'))) return;
       const w = mine.find(x => x.id === b.dataset.del);
-      if (w && netKey()) unpublishWorld(w.address); // best-effort network cleanup
-      deleteWorld(b.dataset.del);
-      draw();
+      twoPress(b, t('Press again to delete') + ' ' + ((w && w.name) || t('this space')), () => {
+        if (w && netKey()) unpublishWorld(w.address); // best-effort network cleanup
+        deleteWorld(b.dataset.del);
+        draw();
+      });
     });
     body.querySelectorAll('[data-pub]').forEach(b => b.onclick = async () => {
       const w = mine.find(x => x.id === b.dataset.pub);

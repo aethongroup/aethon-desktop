@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { twoPress } from '../twopress.js';
 import { iconTile } from '../icons.js';
 import { hasNative, isLauncherShell, openHomeSettings } from '../native.js';
 import { hiddenApps, showOnHome } from '../iconmenu.js';
@@ -231,11 +232,13 @@ export function renderSettings(body) {
       window.__omni.installPrompt = null;
       draw();
     };
-    body.querySelector('#st-reset').onclick = () => {
-      if (!confirm(t('Erase every local world, file, identity and setting?'))) return;
+    // Two presses, not confirm(): a WebView blocks the dialog, so the press would do nothing and say
+    // nothing while the person believed their device had been erased.
+    const resetBtn = body.querySelector('#st-reset');
+    resetBtn.onclick = () => twoPress(resetBtn, t('Press again to erase everything on this device'), () => {
       Object.keys(localStorage).filter(k => k.startsWith('omni.')).forEach(k => localStorage.removeItem(k));
       location.reload();
-    };
+    });
   };
   draw();
   return draw;
