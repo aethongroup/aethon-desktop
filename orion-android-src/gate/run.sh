@@ -171,6 +171,36 @@ verdict_could_not_run() { # <why>
 # the guard, pipefail made that exit fatal at the assignment, so the row that explains a dead app
 # could only be reached while the app was alive.
 subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}' || true; }
+# What the subject was doing to the phone when it died. The gate could say "the app was gone" and nothing about
+# why; on ORION that left one question open - whether a heavy page had pushed the guest over - and no run could
+# answer it. So every alive check also reads dumpsys meminfo, and the death line carries the last number seen.
+# A read that fails is NOT MEASURED and says so: a missing number must never read as a small one.
+MEM_PSS_KB=""
+MEM_PEAK_KB=""
+MEM_UNMEASURED=""
+subject_mem() { # prints "N MB PSS (peak P MB this run)" or "NOT MEASURED: <why>"
+  local out pss
+  out=$(adb shell dumpsys meminfo com.aethon.orion 2>/dev/null | tr -d '\r' || true)
+  pss=$(printf '%s\n' "$out" | awk '/TOTAL PSS/{print $3; exit}')
+  case "$pss" in
+    ''|*[!0-9]*)
+      MEM_UNMEASURED="dumpsys meminfo named no TOTAL PSS line for com.aethon.orion"
+      printf 'NOT MEASURED: %s' "$MEM_UNMEASURED"
+      return 0 ;;
+  esac
+  MEM_PSS_KB="$pss"
+  if [ -z "$MEM_PEAK_KB" ] || [ "$pss" -gt "$MEM_PEAK_KB" ]; then MEM_PEAK_KB="$pss"; fi
+  printf '%s MB PSS (peak %s MB this run)' "$((pss / 1024))" "$((MEM_PEAK_KB / 1024))"
+}
+subject_last_mem() { # the last number seen, for a death line
+  if [ -n "$MEM_PSS_KB" ]; then
+    printf 'last seen at %s MB PSS (peak %s MB this run)' "$((MEM_PSS_KB / 1024))" "$((MEM_PEAK_KB / 1024))"
+  elif [ -n "$MEM_UNMEASURED" ]; then
+    printf 'last seen at NOT MEASURED: %s' "$MEM_UNMEASURED"
+  else
+    printf 'last seen at NOT MEASURED: no memory read was taken before it went'
+  fi
+}
 subject_check() { # subject_check <row> [soft|strict]
   # soft: only speak when the phone has a record explaining the absence - used right after a launch,
   #       where a process that has not appeared yet is not a death.
@@ -181,11 +211,21 @@ subject_check() { # subject_check <row> [soft|strict]
   if [ -z "$pid" ]; then
     for i in 1 2 3 4 5; do sleep 2; pid=$(subject_pid); [ -n "$pid" ] && break; done
   fi
-  if [ -n "$pid" ]; then SUBJ_PID="$pid"; return 0; fi
+  if [ -n "$pid" ]; then
+    SUBJ_PID="$pid"
+    # The verdict and the number on one line: "the subject is there" is worth more when it says what it costs.
+    if [ "$mode" = strict ]; then echo "  subject alive: pid $pid, $(subject_mem)"; else subject_mem >/dev/null; fi
+    return 0
+  fi
   # Two reads a second apart: a process killed a moment ago can still answer the first one, and the phone's
   # exit-info list can grow between them. The second read is the one used, and a difference between the two
   # is printed rather than smoothed over - the same rule the layout rows follow.
   local ei2=""
+  # A death before any strict row still deserves a number if the phone will give one: a process that has just
+  # gone can answer meminfo for a moment, and "no read was taken" is a worse answer than a late one.
+  if [ -z "$MEM_PSS_KB" ]; then subject_mem >/dev/null || true; fi
+  local last
+  last=$(subject_last_mem)
   ei=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
   sleep 1
   ei2=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
@@ -202,9 +242,9 @@ subject_check() { # subject_check <row> [soft|strict]
   if [ "$rc" = 3 ]; then
     NM=1
     echo "  NOT RUN: every row after this point - a process that is not there draws nothing, and a green or a red below here would both be about the harness rather than the app"
-    verdict_could_not_run "the app was gone before this row measured anything (the line above names its exit reason)"
+    verdict_could_not_run "the app was gone before this row measured anything (the line above names its exit reason); $last"
   fi
-  verdict_fail "the app died of its own fault before this row measured anything (the line above names the reason)"
+  verdict_fail "the app died of its own fault before this row measured anything (the line above names the reason); $last"
 }
 anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
 anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
