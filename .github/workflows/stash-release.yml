@@ -315,4 +315,31 @@ jobs:
           curl -fsSL "$CHAN" | jq -e --arg tag "$TAG" --argjson code "$VCODE" --arg sha "$SHA" \
             '.tag_name==$tag and .versionCode==$code and (.sha256|length)==64 and .sha256==$sha and .size>0' >/dev/null \
             || { echo "FAIL: stash-channel does not carry this build - the phones still read a pointer that names nothing"; exit 1; }
+
+      # The door is what the one link answers with, and it is not this workflow's to write: the Worker
+      # picks one file off the release list. On the first split release it picked the wrong one - the
+      # universal, 99,184,065 bytes, because the provider listed it first and both files score the same
+      # for android - so /latest/stash/android handed a person the fallback while the pointer named the
+      # split build. This release reads the door back and refuses if the door serves the fallback for this
+      # build. A door still answering with an older build is the Worker's own cadence and is reported, not
+      # failed, because a release must not go red for something another lane's deploy has not caught up to.
+      - name: The door does not serve the fallback for this build
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="stash-android-v${{ inputs.version_name }}"
+          LOC=$(curl -sSI --max-time 20 "https://aethon-dl.aethongroup.workers.dev/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
+          echo "/latest/stash/android -> ${LOC:-<no location>}"
+          case "$LOC" in
+            *"/$TAG/stash-universal.apk")
+              echo "FAIL: the one link answers with the fallback file for this release, not the split build. A person who opens it downloads the both-ABI file and twice the bytes."
+              exit 1;;
+            *"/$TAG/stash.apk")
+              echo "PASS: the door serves the split build for this release";;
+            "")
+              echo "NOT MEASURED: the door answered no redirect, so what it serves is unknown from here";;
+            *)
+              echo "NOT YET: the door answers with a different build ($LOC). The Worker has not caught up, and that is not this release's failure.";;
+          esac
           echo "PASS: stash-channel names $TAG versionCode $VCODE, sha256 $SHA, $SIZE bytes"

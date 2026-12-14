@@ -485,15 +485,32 @@ function carriesVersion(name) {
   return /\d+\.\d+(\.\d+)*/.test(String(name || ""));
 }
 
+/* A name that says "universal" is a fallback file: it carries more than one ABI so a device the split
+   build cannot serve still has something to install. The door serves the split. On 2026-12-14 it did not:
+   STASH published stash.apk (arm64 only, 55,696,383 bytes) beside stash-universal.apk (both ABIs,
+   99,184,065 bytes), both scored the same for android, the provider listed the universal first, and
+   /latest/stash/android answered with the 99 MB file - so the one link a person opens handed them the
+   fallback and twice the bytes. Upload order decided it, which is the same coin toss this function
+   already refuses for versioned names. */
+function isFallbackName(name) {
+  return /(^|[-_.])universal([-_.]|$)/i.test(String(name || ""));
+}
+
 function bestAsset(assets, os) {
-  var best = null, bestScore = 0, bestVersioned = false;
+  var best = null, bestScore = 0, bestVersioned = false, bestFallback = false;
   for (var i = 0; i < assets.length; i++) {
     var s = scoreAsset(assets[i], os);
     if (!s) continue;
     var v = carriesVersion(assets[i]);
-    /* The version is a tie-break, not a score. Adding it to the score would let a versioned x64 build
-       tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. */
-    if (s > bestScore || (s === bestScore && v && !bestVersioned)) { bestScore = s; best = assets[i]; bestVersioned = v; }
+    var f = isFallbackName(assets[i]);
+    /* Both name rules are tie-breaks, not scores. Adding either to the score would let a versioned x64
+       build tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. The
+       fallback rule outranks the version rule: a fallback that carries its version is still a fallback. */
+    if (s > bestScore
+        || (s === bestScore && bestFallback && !f)
+        || (s === bestScore && f === bestFallback && v && !bestVersioned)) {
+      bestScore = s; best = assets[i]; bestVersioned = v; bestFallback = f;
+    }
   }
   return best;
 }

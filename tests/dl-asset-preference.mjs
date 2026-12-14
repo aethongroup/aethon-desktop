@@ -64,6 +64,19 @@ check('versioned sidecar is never a candidate', R.bestAsset(['X-Setup-1.0.54.exe
 //    to alter: both carry their version, so neither is the "unversioned" shape this rule is about.
 check('two versioned names keep the first', R.bestAsset(['A-Setup-1.0.1.exe', 'A-Setup-1.0.2.exe'], 'windows'), 'A-Setup-1.0.1.exe');
 
+// 6. A fallback file never wins the door when the split build is beside it, in either order, and whether
+//    or not the fallback's name carries its version. Measured on 2026-12-14: /latest/stash/android
+//    answered with stash-universal.apk, 99,184,065 bytes, when stash.apk was 55,696,383.
+const apks = ['stash.apk', 'stash-universal.apk'];
+check('android, fallback listed first', R.bestAsset(apks, 'android'), 'stash.apk');
+check('android, split listed first', R.bestAsset([...apks].reverse(), 'android'), 'stash.apk');
+check('android, fallback carries the version', R.bestAsset(['stash.apk', 'stash-universal-1.0.15.apk'], 'android'), 'stash.apk');
+check('android, split carries the version', R.bestAsset(['stash-1.0.15.apk', 'stash-universal.apk'], 'android'), 'stash-1.0.15.apk');
+check('a fallback is still the answer when it is the only apk', R.bestAsset(['stash-universal.apk'], 'android'), 'stash-universal.apk');
+//    A word that merely starts with the same letters is not the fallback token: this pair is decided by
+//    the version rule above, which could only happen if "universally" were not read as a fallback.
+check('a name that merely starts with the word is not a fallback', R.bestAsset(['stash-universally.apk', 'stash-1.0.15.apk'], 'android'), 'stash-1.0.15.apk');
+
 if (failures) {
   console.log('FAIL: ' + failures + ' case(s) did not hold');
   process.exit(1);
