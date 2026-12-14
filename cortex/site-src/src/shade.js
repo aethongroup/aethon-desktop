@@ -37,7 +37,7 @@ const ico = {
   wifi: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.6a14.5 14.5 0 0 1 18 0"/><path d="M6.3 12.3a9.8 9.8 0 0 1 11.4 0"/><path d="M9.5 15.9a5 5 0 0 1 5 0"/><circle cx="12" cy="19.3" r="1.2" fill="currentColor" stroke="none"/></svg>',
   bt: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7.2l8 9.6-4 3.2V4l4 3.2-8 9.6"/></svg>',
   air: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4c.7 0 1.2.5 1.2 1.2v5.1l6.6 3.9v1.9l-6.6-2v4.1l2.2 1.7v1.4L12 20.1l-3.4.6v-1.4l2.2-1.7v-4.1l-6.6 2v-1.9l6.6-3.9V4.6c0-.7.5-1.2 1.2-1.2z"/></svg>',
-  hotspot: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="18.4" r="1.9" fill="currentColor" stroke="none"/><path d="M8.4 14.6a5.2 5.2 0 0 1 7.2 0"/><path d="M5.4 11.5a9.6 9.6 0 0 1 13.2 0"/></svg>',
+  hotspot: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="10.4" width="9.6" height="6.6" rx="1.8"/><path d="M15.6 11.9a4.8 4.8 0 0 1 0 3.8"/><path d="M18.6 10a8.4 8.4 0 0 1 0 7.6"/></svg>',
   moon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg>',
   display: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4.4" width="18.4" height="12.4" rx="2.2"/><path d="M9 20.4h6"/><path d="M12 16.8v3.6"/><path d="M8.4 10.6h7.2"/></svg>',
   home: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
@@ -139,13 +139,21 @@ function fill() {
   const phoneCentre = has('hasNotificationCentre') ? !!call('hasNotificationCentre') : has('listNotifications');
   const nAcc = phoneCentre && has('listNotifications');
   const nHas = nAcc && dev.notifAccess();
-  const nat = nHas ? dev.notifs().map(normNat).filter(x => x.clearable) : [];
+  const asked = nHas ? dev.notifs().map(normNat).filter(x => x.clearable) : [];
+  /* A card with nothing to say is not a card. Measured 2026-12-14: the first card in the group was the shell's
+     ranker_group summary, a grouping record with no title and no text, so the first thing on the glass was an
+     empty row - and it was also the card a proof could mistake for the one it had planted. Android's own shade
+     does not draw a row for a notification that has nothing to say. What is dropped is named in the log rather
+     than disappearing quietly: a filter nobody can audit is the same defect as a fallback nobody can see. */
+  const silent = asked.filter(x => !((x.title || '').trim() || (x.text || '').trim()));
+  const nat = asked.filter(x => (x.title || '').trim() || (x.text || '').trim());
   /* What the panel is about to draw, in the log. A card that renders only an app name and a time looks the
      same whether the wrapper sent no title or the page lost it, and the release WebView gives the gate no
      text to read: measured 2026-12-14, run 49243549401's shade frame showed SHELL and "just now" with an
      empty body, and nothing in the run could say which side dropped the text. One line per card settles it
      from logcat, which the wrapper already forwards. */
-  console.log('shade fill native=' + native + ' access=' + nAcc + ' has=' + nHas + ' cards=' + nat.length);
+  console.log('shade fill native=' + native + ' access=' + nAcc + ' has=' + nHas + ' cards=' + nat.length + ' silent=' + silent.length);
+  silent.forEach((x, i) => console.log('shade dropped ' + i + ' key=' + JSON.stringify(x.key) + ' app=' + JSON.stringify(x.app) + ' why=nothing to say'));
   nat.forEach((x, i) => console.log('shade card ' + i + ' app=' + JSON.stringify(x.app) + ' title=' + JSON.stringify(x.title) + ' text=' + JSON.stringify(x.text) + ' time=' + x.time));
   const d = new Date();
   const loc = (() => { try { return [document.documentElement.lang || undefined]; } catch { return []; } })();
@@ -199,11 +207,39 @@ function fill() {
       const x = items[i]; if (!x) return;
       c.querySelector('b').textContent = x.title || ''; c.querySelector('p').textContent = x.text || '';
       c.querySelector('.nt-ago').textContent = x.time ? ago(x.time) : '';
-      const im = c.querySelector('img'); try { const ic = call('getIcon', x.pkg, 64); if (ic) im.src = /^data:|^https?:/.test(ic) ? ic : 'data:image/png;base64,' + ic; else im.remove(); } catch { im.remove(); }
+      const im = c.querySelector('img');
+      let ic = null;
+      try { ic = call('getIcon', x.pkg, 64); } catch { ic = null; }
+      if (ic) im.src = /^data:|^https?:/.test(ic) ? ic : 'data:image/png;base64,' + ic;
+      else {
+        /* An icon the wrapper cannot give used to leave an empty glass square where the picture goes, which is
+           unfinished in the first place a person looks. The wrapper answers getIcon with a base64 bitmap for the
+           shell's own notifications - the device frame draws the Android mark - so the empty square is the case
+           where the call returns nothing or throws. A letter of the app's own name is drawn instead, so a card
+           always carries something that identifies it. */
+        im.remove();
+        const letter = document.createElement('span');
+        letter.className = 'nt-letter';
+        letter.textContent = ((x.app || x.pkg || '?').trim().charAt(0) || '?').toUpperCase();
+        letter.style.cssText = 'display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:15px;font-weight:600;line-height:1;';
+        const box = c.querySelector('.nt-ic'); if (box) box.appendChild(letter);
+      }
       c.dataset.key = x.key;
       c.onclick = () => { if (c.__sw) return; if (x.hasIntent) { close(); call('openNotification', x.key); } };
       c.dataset.id = 'n:' + x.key; c.dataset.clearable = x.clearable ? '1' : '';
     });
+  });
+  /* What the panel actually drew, read back from the elements it just filled. The `shade card` line above says
+     what the page was given; this one says what went on the glass. Measured 2026-12-14: the proof's PASS grepped
+     the `shade card` line and called it "the card the panel drew", while the frame it captured showed the first
+     card in the group - the shell's ranker_group summary, which has no title and no text - because the cards that
+     carry the text sat below the fold. A proof that reads the data and calls it the drawing is the same defect as
+     a gate that supplies what the product lacks, one layer down. */
+  [...shade.querySelectorAll('.nt-card')].forEach((c, i) => {
+    const r = c.getBoundingClientRect();
+    const b = c.querySelector('b'), p = c.querySelector('p');
+    const sec = c.closest('.nt-group');
+    console.log('shade drawn ' + i + ' group=' + JSON.stringify(sec && sec.dataset ? (sec.dataset.napp || sec.dataset.app || '') : '') + ' key=' + JSON.stringify(c.dataset.key || '') + ' title=' + JSON.stringify(b ? b.textContent : null) + ' text=' + JSON.stringify(p ? p.textContent : null) + ' onscreen=' + (r.top < window.innerHeight && r.bottom > 0) + ' top=' + Math.round(r.top));
   });
   const clr = shade.querySelector('#nt-clear'); if (clr) clr.onclick = () => { setNotifs([]); call('dismissAllNotifications'); fill(); };
   shade.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { setNotifs(notifList().filter(x => (x.app || 'CORTEX') !== b.dataset.clear)); fill(); });
