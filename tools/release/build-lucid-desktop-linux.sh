@@ -194,7 +194,8 @@ echo "$(grep -oE 'const C = "v[0-9a-z]+"' work/www/sw.js | grep -oE 'v[0-9a-z]+'
 node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
 WEB=$(cat work/expected-web.txt)
 grep -qF "const C = \"$WEB\"" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
-python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
+python3 tools/release/visible-check.py --selftest >/dev/null || { echo "FAIL: the rename checker cannot fail, so its verdict is not evidence"; exit 1; }
+python3 tools/release/visible-check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }

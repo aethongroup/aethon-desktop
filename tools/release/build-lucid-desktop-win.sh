@@ -288,7 +288,8 @@ LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 "$MEASURE_SITE/version.
 [ -n "$LIVE_WEB" ] || { echo "COULD NOT MEASURE: the live site gave no build id, so the payload cannot be compared with it and this build must not publish"; exit 3; }
 echo "web in this payload: $WEB; web $MEASURE_SITE serves: $LIVE_WEB"
 test "$WEB" = "$LIVE_WEB" || { echo "FAIL: the payload carries web $WEB but $MEASURE_SITE serves $LIVE_WEB - a desktop build from this payload would ship an older web under a new version"; exit 1; }
-python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
+python3 tools/release/visible-check.py --selftest >/dev/null || { echo "FAIL: the rename checker cannot fail, so its verdict is not evidence"; exit 1; }
+python3 tools/release/visible-check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
