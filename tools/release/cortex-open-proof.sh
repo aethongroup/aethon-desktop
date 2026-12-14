@@ -626,6 +626,18 @@ if [ -n "$EXPECT_SVC" ]; then
   else
     fail "with the panel opened by a swipe from the top edge, a planted notification did not arrive in the open state ($(grep -m1 'cortexproof-shade' ev/panel-open.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no event for it'))"
   fi
+  # What the card actually says. Measured 2026-12-14: the shade frame from run 49243549401 shows a card with
+  # SHELL and "just now" and nothing else, and nothing in the run could say whether the wrapper sent no title
+  # or the page dropped it - a card that renders an app name and a time looks identical either way, and the
+  # release WebView exposes no text. The page now logs every card it is about to draw, so this row reads the
+  # text from the log instead of judging pixels.
+  TP_TITLE='CORTEX proof'; TP_TEXT='shown with the panel open'
+  adb logcat -d -s ${TAG}:I > ev/panel-cards.logcat.txt 2>/dev/null || true
+  if grep -q "shade card .*title=\"$TP_TITLE\".*text=\"$TP_TEXT\"" ev/panel-cards.logcat.txt; then
+    echo "PASS: the card the panel drew carries the notification's own title and text ($(grep -m1 "shade card .*title=\"$TP_TITLE\"" ev/panel-cards.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "no card the panel drew carried the planted title and text, so the panel shows a card whose words were not measured: $(grep -m1 'shade card' ev/panel-cards.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no card at all')"
+  fi
   adb exec-out screencap -p > ev/cortex-shade.png 2>/dev/null || true
   if [ -s ev/cortex-shade.png ]; then
     frame_has_content ev/cortex-shade.png; src=$?

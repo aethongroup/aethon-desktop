@@ -108,6 +108,13 @@ function fill() {
   const nAcc = phoneCentre && has('listNotifications');
   const nHas = nAcc && dev.notifAccess();
   const nat = nHas ? dev.notifs().map(normNat).filter(x => x.clearable) : [];
+  /* What the panel is about to draw, in the log. A card that renders only an app name and a time looks the
+     same whether the wrapper sent no title or the page lost it, and the release WebView gives the gate no
+     text to read: measured 2026-12-14, run 49243549401's shade frame showed SHELL and "just now" with an
+     empty body, and nothing in the run could say which side dropped the text. One line per card settles it
+     from logcat, which the wrapper already forwards. */
+  console.log('shade fill native=' + native + ' access=' + nAcc + ' has=' + nHas + ' cards=' + nat.length);
+  nat.forEach((x, i) => console.log('shade card ' + i + ' app=' + JSON.stringify(x.app) + ' title=' + JSON.stringify(x.title) + ' text=' + JSON.stringify(x.text) + ' time=' + x.time));
   const d = new Date();
   const loc = (() => { try { return [document.documentElement.lang || undefined]; } catch { return []; } })();
   shade.innerHTML = `<div class="shade-in">
