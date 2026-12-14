@@ -719,6 +719,29 @@ Same shape as the empty uiautomator read, the swallowed uploader exit status, th
 see the splash, and the empty `dumpsys` that read as a missing navigation bar. Something that is not an answer
 was treated as one.
 
+## 47. A hosted runner the platform cannot acquire is not a late build, and it is not ours to wait on
+
+2026-12-14, the desktop mac legs. Four products sat queued on `macos-15-intel` and every one ended the same way,
+after 46 minutes, with GitHub's own sentence: "The job was not acquired by Runner of type hosted even after
+multiple attempts". A five-label probe dispatched at one moment showed the other half: `macos-14` was cancelled
+inside a second with "The configuration 'macos-14-arm64-us-default' is not supported", and `macos-15`,
+`macos-latest` and `macos-13` queued with no runner. So the label is not wrong and nothing in our workflows is
+cancelling anything - the platform cannot give this account a hosted macOS runner right now, and the arm64
+configurations are refused at plan level rather than queued.
+
+What follows for a release:
+- A mac leg waiting is not a build in progress. Desktop ships windows and linux; the mac leg follows when GitHub
+  can serve a runner, and the release note says so in the product's own words rather than treating it as late.
+- Do not re-dispatch into that queue, and do not cancel a queued mac leg to "free" it: the re-dispatch goes to
+  the back of the same queue and the cancel buys nothing (see the rule on a job queued with no runner).
+- Do not switch the label as a workaround. On this account arm64 macOS is the configuration that is refused, so
+  a switch trades a queue for a refusal.
+- Cross-building is not the obstacle if the entitlement ever appears: the desktop trees carry no native modules
+  (checked in prism/desk-src, lucid-desk-src and almahdy-desk-src - no sqlite, sharp, canvas, node-gyp, ffi,
+  keytar or node-pty), the mac leg packages prebuilt Electron for both arches in one builder invocation, and the
+  only arch-specific work is mounting and detaching each dmg, which is arch-neutral. So an arm64 runner would
+  build the same two dmgs.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
