@@ -684,6 +684,41 @@ in bench-alhayat 04271ce and was proved by removing the sentence and watching th
 
 ---
 
+## 45. A coordinate is not a fact about the screen until it says where it starts
+
+A page reports a control's centre in its own pixels, and the page does not begin at the top of the screen: the
+wrapper pads its root by the platform insets and the WebView shrinks inside it. A tap aimed from a page rect
+without that origin lands above the control - FERRY lost two verdicts to a 2-pixel miss on a 48-pixel origin, and
+both verdicts read "the app opened the wrong picker". Neither was true.
+
+So a tap is aimed in device pixels, the conversion adds the origin to the page's rect *before* the density
+factor, and the gate prints the origin it used. `window.ORION_HOST.insets()` is the wrapper's own measurement in
+px (MainActivity.java:347), which is why it is added after the multiplication, not before it. A gate that cannot
+get the origin does not tap: an unaimed tap is COULD-NOT-RUN, never a verdict about the app.
+
+The companion, because a near miss and a wrong control look identical afterwards: no verdict about a tap without
+the page naming which control the tap reached. Ask the page what sits at the tapped point
+(`document.elementFromPoint`) and print it beside the verdict.
+
+ALMAHDY carries the origin and is the reference shape. `tools/release/gate/device-lib.sh` had a `device_tap_css`
+that multiplied by density alone; it had no callers on this branch, so it was a trap rather than a live fault, and
+it is deleted rather than left for the next lane to call.
+
+## 46. A comparator reads each document from the host that owns it, and a 404 is never a value
+
+`/version/<product>/<os>` is not served by the site at all: datumhq answers its own 404 page and redirects to the
+Worker, which owns the document. A comparator that read that path off the site would compare a 404 against a
+redirect - a check that looks diligent, sees nothing, and can report agreement between two absences.
+
+The rule: each side of a comparison is read from the host that serves it, and an HTML error page, a 404, a
+redirect body or an empty response is not a value to compare. If a read did not produce the document, the
+comparison is COULD-NOT-RUN and says which URL it asked and what came back - status and content type, not just
+"failed".
+
+Same shape as the empty uiautomator read, the swallowed uploader exit status, the display capture that could not
+see the splash, and the empty `dumpsys` that read as a missing navigation bar. Something that is not an answer
+was treated as one.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
