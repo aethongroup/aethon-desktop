@@ -127,6 +127,14 @@ jobs:
       # one-line diff rather than a change to a matcher.
       - name: No value carries a known spelling of a product name in another script
         run: node tools/release/i18n-name-transliterations.mjs
+      - name: Two copies of the same strings agree, slot by slot
+        # LUCID ships a positional array (what the app renders) built from a keyed pack (what a person edits). On
+        # 14 Dec the deploy gate found sd-PK slot 73 still carrying a transliterated product name after the pack
+        # had been repaired - one string, found because a build failed. This lists the whole class and refuses
+        # when the two sides disagree or when the array holds a translation the pack has nothing for.
+        run: node tools/release/i18n-two-sided-sweep.mjs --gate
+      - name: The two-sided sweep still splits the two buckets
+        run: node tools/release/i18n-two-sided-sweep.mjs --self-test
       - name: Which locales mention a product name least (report only, never fails)
         # The list above can only catch a spelling somebody wrote down, and the next language pack will bring
         # one nobody has listed. This ranks each locale against the median of its own product, so a language

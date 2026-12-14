@@ -21,7 +21,11 @@ const LIST = opt('list', 'tools/release/i18n-product-transliterations.json');
 const ROOT = opt('root', '.');
 const at = (rel) => (ROOT === '.' ? rel : `${ROOT}/${rel}`);
 const DIRS = [
+  /* Both of LUCID's copies. The keyed pack is what a person edits; the positional array at lucid-web/l is what the
+     app renders, and on 2026-12-14 it still carried a transliterated name after the pack had been repaired. A check
+     that reads only the source reports clean on the product. */
   ['LUCID', 'lucid-web/i18n', 'js'],
+  ['LUCID shipped', 'lucid-web/l', 'js'],
   ['CORTEX site', 'cortex/site-src/public/i18n', 'json'],
   ['CORTEX desk', 'cortex/desk-src/app/i18n', 'json'],
   ['PRISM', 'prism/desk-src/app/i18n', 'json'],

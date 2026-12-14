@@ -107,6 +107,7 @@ product-names: every product name survives as written in every pack|node tools/r
 # inside a translated value is invisible to it. This one scans every value for the spellings we know, from a
 # data file a person can read and extend.
 name-transliterations: no value carries a known spelling of a product name in another script|node tools/release/i18n-name-transliterations.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/ tools/release/
+two-sided-packs: a product that keeps two copies of its strings has no slot where they disagree|node tools/release/i18n-two-sided-sweep.mjs --gate|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|
 # The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
