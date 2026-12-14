@@ -1965,6 +1965,16 @@ jobs:
             [ "$CODE" = "200" ] || { echo "FAIL: $f answers $CODE from $t, so the release does not hold the file a person downloads"; exit 1; }
           done
           echo "all three published files answer 200 from $t"
+      - name: The route the shipped AppImage asks answers
+        # The desktop updater builds its URL at run time from a host constant, so no whole route appears in the
+        # bytes: this reads the host out of the AppImage and asks it the version question for this product and
+        # platform. The AppImage is the desktop artifact this check can read, because its squashfs opens; the
+        # Windows installer sits on tools/release/update-route-unreadable.tsv until something can unpack it.
+        shell: bash
+        run: |
+          set -euo pipefail
+          F=$(ls lin/*.AppImage | head -1)
+          node tools/release/update-route-from-bytes.mjs --artifact "$F" --product "${{ matrix.p }}" --os linux
       - name: The feed is told, and this release says whether it landed
         # The feed a person's app checks is a stored document, refreshed by downloads-page.yml. Its own comment
         # records why the release trigger was removed there (a 144-route walk 139 times a day against a free
