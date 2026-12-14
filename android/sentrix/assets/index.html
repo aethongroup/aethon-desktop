@@ -608,17 +608,23 @@ html[data-theme=aurora-light] { --bd: oklch(0.540 0.032 calc(var(--h) - 44deg) /
    green through cyan and blue to violet, and comes back: still always moving, never a signal
    colour. Status keeps its fixed hues, so "failed" is the only red on the screen. */
 @property --hA { syntax: '<angle>'; inherits: true; initial-value: 200deg; }
+/* The gunmetal passage. Chroma and lightness of the accent are factors now, not literals,
+   so one narrow window on the accent's own clock can let the hue go without touching the
+   rest of the arc. At 1 and 0 nothing anywhere changes; at the passage the accent keeps its
+   position on the arc but loses its colour, which is what cold metal looks like. */
+@property --kA { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --dA { syntax: '<number>'; inherits: true; initial-value: 0; }
 html[data-theme=aurora], html[data-theme=aurora-light] {
-  --c1: oklch(0.790 0.100 var(--hA));
-  --c2: oklch(0.690 0.105 calc(var(--hA) - 22deg));
-  --chip: oklch(0.880 0.070 var(--hA) / .22);
-  --chipBrd: oklch(0.880 0.095 var(--hA) / .42);
+  --c1: oklch(calc(0.790 + var(--dA)) calc(0.100 * var(--kA)) var(--hA));
+  --c2: oklch(calc(0.690 + var(--dA)) calc(0.105 * var(--kA)) calc(var(--hA) - 22deg));
+  --chip: oklch(0.880 calc(0.070 * var(--kA)) var(--hA) / .22);
+  --chipBrd: oklch(0.880 calc(0.095 * var(--kA)) var(--hA) / .42);
 }
 html[data-theme=aurora-light] {
-  --c1: oklch(0.500 0.095 var(--hA));
-  --c2: oklch(0.440 0.100 calc(var(--hA) - 22deg));
-  --chip: oklch(0.560 0.075 var(--hA) / .16);
-  --chipBrd: oklch(0.560 0.090 var(--hA) / .40);
+  --c1: oklch(calc(0.500 + var(--dA)) calc(0.095 * var(--kA)) var(--hA));
+  --c2: oklch(calc(0.440 + var(--dA)) calc(0.100 * var(--kA)) calc(var(--hA) - 22deg));
+  --chip: oklch(0.560 calc(0.075 * var(--kA)) var(--hA) / .16);
+  --chipBrd: oklch(0.560 calc(0.090 * var(--kA)) var(--hA) / .40);
 }
 html[data-theme=aurora] .tabs button.on {
   background: linear-gradient(110deg, oklch(0.790 0.100 var(--hA)), oklch(0.690 0.105 calc(var(--hA) - 22deg)));
@@ -683,6 +689,18 @@ html[data-theme=aurora-light] .tabs button.on {
    120s), which is what keeps the offset between them moving; a full turn cannot ping-pong,
    so the accent walks linearly instead of easing back. */
 @keyframes aurora-accent { from { --hA: 29deg } to { --hA: 389deg } }
+/* The passage sits between blue and violet: 275deg of the accent's own turn, reached at
+   68.3% of the 300s cycle, held from 64% to 72.5% (about 25 seconds). Blue and violet keep
+   their full chroma, and so does every other stop, because the window closes before either.
+   The dip values differ per theme because the same grey has to sit on two different grounds:
+   dark goes down to a 0.55 lightness, light up to 0.56. */
+html[data-theme=aurora] { --kAg: 0.12; --dAg: -0.24; }
+html[data-theme=aurora-light] { --kAg: 0.10; --dAg: 0.06; }
+@keyframes aurora-gunmetal {
+  0%, 64%   { --kA: 1; --dA: 0 }
+  68.3%     { --kA: var(--kAg); --dA: var(--dAg) }
+  72.5%, 100% { --kA: 1; --dA: 0 }
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme=aurora], html[data-theme=aurora-light] { animation: none }
 }
@@ -885,7 +903,7 @@ html[data-theme=aurora-light] .wf .mut > * { margin-inline-start: 0 !important; 
    the light's travel is the motion you notice and the colour change is the thing underneath it. Nothing
    else moves: same paths, same full circles, same neutral base, same dark centre, same rims and halos. */
 html[data-theme=aurora], html[data-theme=aurora-light] {
-  animation: aurora-drift 240s linear infinite, aurora-light 240s linear infinite, aurora-accent 300s linear infinite;
+  animation: aurora-drift 240s linear infinite, aurora-light 240s linear infinite, aurora-accent 300s linear infinite, aurora-gunmetal 300s linear infinite;
 }
 
 /* A placeholder that does not fit its box is cut mid-word; end it with an ellipsis instead. */
