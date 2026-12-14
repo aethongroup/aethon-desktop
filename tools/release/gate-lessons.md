@@ -2006,3 +2006,20 @@ two chosen themes could have shown it, because the defect was in the pair that w
 Choosing the two most different samples is still choosing. Where the property is "the worst case across a
 set", the only measurement that answers it is the set: a loop over every theme with the floor written into
 a tool, not a screenshot of the two an eye reaches for first.
+
+## A rule that expensive to test is a rule that gets tested once (measured 2026-12-14)
+
+contrast.py's "a recording run must say why" check first sat after the fit reading, which meant testing it
+needed an emulator, a user agent and matched frames. It was proved by reading and named as unproved in the
+commit. Moved to the first thing after argument parsing, it is the cheapest case in the file, and the three
+invocations below are the whole test - no device, no frames, nothing on the tree:
+
+    python3 orion-android-src/gate/contrast.py --labels /dev/null --bare /dev/null --record
+    # exit 1: "--record needs a reason (--reason, or CONTRAST_RECORD_REASON) ..."
+    python3 orion-android-src/gate/contrast.py --labels /dev/null --bare /dev/null --record --reason "a test"
+    # prints "recording because: a test", then exit 3 for the empty reading
+    python3 orion-android-src/gate/contrast.py --labels /dev/null --bare /dev/null --record-missing
+    # exit 1, naming --record-missing
+
+Put a rule where it can be refused with nothing present. A check that needs the whole apparatus before it can
+say no is a check whose "no" nobody has heard, and the cost of moving it is one line's position.
