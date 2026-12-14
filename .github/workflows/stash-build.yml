@@ -218,12 +218,13 @@ jobs:
             echo "NOT A SHIPPING ARTIFACT: the shipping certificate is $SHIPPING. This APK cannot install over the published app and no publish path may take it."
           fi
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-          # What this build was asked to pack, written beside the APK so the release reads the claim from
-          # the artifact instead of from a constant in its own file. A run's record carries no inputs on
-          # this API (measured 2026-12-14: runs/<id>.inputs is null), so the artifact is the only place a
-          # claim about this build can travel with this build.
-          printf '%s\n' '${{ inputs.abis }}' > "$GITHUB_WORKSPACE/stash-abis.txt"
-          cat "$GITHUB_WORKSPACE/stash-abis.txt"
+          # What this build packed, taken from build.sh's own record of the expansion it iterated - not
+          # from the dispatch input, which would make the release compare a constant against an APK and
+          # prove the constant. A run's record carries no inputs on this API (runs/<id>.inputs is null,
+          # measured 2026-12-14), so the artifact is the only place a claim about this build can travel.
+          test -s "$(dirname "$APK")/stash-abis.txt" || { echo "FAIL: build.sh wrote no stash-abis.txt beside the APK, so what this build packed was never recorded and no release may claim it"; exit 1; }
+          cp "$(dirname "$APK")/stash-abis.txt" "$GITHUB_WORKSPACE/stash-abis.txt"
+          echo "this build packed, from build.sh's own record: $(cat "$GITHUB_WORKSPACE/stash-abis.txt")"
       - name: Keep the APK when this run was asked to
         # A test APK is not kept by default: an artifact in a public repository is downloadable by
         # anyone with read access, which here is everyone. A run that a gate or a release will measure

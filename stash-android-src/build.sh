@@ -138,6 +138,11 @@ echo "dex: $(stat -c%s "$OUT/dex/classes.dex") bytes, sha256 $(sha256sum "$OUT/d
 stage "package (zip dex + libraries)"
 cp "$OUT/base.apk" "$OUT/unaligned.apk"
 (cd "$OUT/dex" && zip -q -X "$OUT/unaligned.apk" classes.dex)
+# The ABIs this build actually packed, written from the same expansion the loop below iterates - not from
+# a constant somewhere else that happens to equal it. The release reads this file as the claim it measures
+# the APK against, so a file written from anything but the expansion that packed would make the gate prove
+# its own copy of the answer instead of the build's.
+PACKED_ABIS=""
 for abi in ${ABIS:-arm64-v8a armeabi-v7a}; do
   mkdir -p "$OUT/lib/$abi"
   n1=0; for f in "$AAR"/lib/jni/"$abi"/*.so; do [ -e "$f" ] && n1=$((n1+1)); done
@@ -147,7 +152,11 @@ for abi in ${ABIS:-arm64-v8a armeabi-v7a}; do
   cp "$AAR"/lib/jni/"$abi"/*.so "$OUT/lib/$abi/"
   cp "$AAR"/ffm/jni/"$abi"/*.so "$OUT/lib/$abi/"
   echo "libraries $abi: $n1 engine + $n2 ffmpeg"
+  PACKED_ABIS="$PACKED_ABIS $abi"
 done
+PACKED_ABIS=${PACKED_ABIS# }
+printf '%s\n' "$PACKED_ABIS" > "$OUT/stash-abis.txt"
+echo "this build packed: $PACKED_ABIS (recorded in $OUT/stash-abis.txt)"
 (cd "$OUT" && zip -q -r -X unaligned.apk lib)
 
 stage "gate (class resolution + engine payloads)"
