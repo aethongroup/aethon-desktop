@@ -44,8 +44,14 @@ echo "installed $(basename "$DEB")"
 SB=$(ls /opt/*/chrome-sandbox 2>/dev/null | head -1)
 [ -n "$SB" ] || { echo "FAIL: no chrome-sandbox under /opt after the install"; exit 1; }
 MODE=$(stat -c %a "$SB")
-echo "installed helper: $SB mode $MODE"
+OWNER=$(stat -c '%U:%G' "$SB")
+echo "installed helper: $SB owner $OWNER mode $MODE"
 [ "$MODE" = 4755 ] || { echo "FAIL: $SB is $MODE after a real install, so the app it belongs to cannot start"; exit 1; }
+# 4755 owned by anyone but root is worse than 0755: it makes a SUID binary out of a file an ordinary user can
+# replace. The package archive records the file as 0/0 and dpkg extracts it that way, so this is expected to
+# hold without the after-install script saying so - the point of reading it here is that the day it stops
+# holding, the proof says so instead of a note somewhere claiming it was fine.
+[ "$OWNER" = root:root ] || { echo "FAIL: $SB is owned by $OWNER, so a 4755 helper is a SUID binary an ordinary user can replace - worse than the 0755 this fix was written for"; exit 1; }
 
 DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
 BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true)
