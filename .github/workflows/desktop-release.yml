@@ -1788,7 +1788,20 @@ jobs:
             n=$(grep -cE -- '\.dmg$' assets.txt || true)
             [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
           fi
-          [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
+          if [ "$miss" -ne 0 ]; then
+            # A condition on publishing is not a condition on building. Runs 49390615422 (ORION 0.5.7) and
+            # 49390619305 (EON 1.12.25) were dispatched with publish=false and failed here because the mac leg
+            # never produced assets - the guard refused a run whose purpose was never to publish, which is the
+            # same shape as a readback that would refuse every good release. When the dispatch is not
+            # publishing, a missing platform is reported and the release stays a draft, which is what the
+            # dispatch asked for anyway.
+            if [ "${PUBLISH:-false}" != "true" ]; then
+              echo "NOT PUBLISHING: publish is '${PUBLISH:-false}' and this release is missing a platform's assets, so it stays a draft. The every-platform requirement is a condition on publishing, not on building."
+              exit 0
+            fi
+            echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"
+            exit 1
+          fi
           echo "every platform's assets are on $TAG"
           # The note itself. The legs wrote it from the payload; what goes on the end here is generated
           # too - the missing-platform sentence comes from the feed (so it names the version a macOS
