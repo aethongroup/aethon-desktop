@@ -753,3 +753,38 @@ So, in a harness that presses anything:
   after a press that shows the screen as it was is evidence about the press, not about the product.
 - A red names which of the two it is: the control was not reached, the press was not read, or the
   screen did not change. "The press changed nothing" alone has cost this repository four runs.
+
+## 47. A click on a row inside a system picker may never arrive, and that is not the app being broken
+
+FERRY's folder step, 2026-12-14, measured on the emulator the gate runs on. Recorded here because it
+is not FERRY's problem: any harness that clicks a row inside a system picker will meet the same wall.
+
+What the run measured, and nothing more:
+
+- The product opened the folder picker on every run of the night. That half of the step is not in
+  doubt and never was.
+- Inside the picker, touch is delivered. A 400 ms drag up the list brought rows into the
+  accessibility tree that were not in it before - files with sizes where there had only been folders.
+- No form of click opened a tile. `input tap` at a coordinate the tree puts inside the tile: no
+  change. A 120 ms press at the same point: no change. An 800 ms long press: the tree came back
+  identical and nothing was selected.
+- The key fallback could not be tried properly on the night, because it waited for `focused="true"`
+  on a tree that never marks any node focused - every dump, before and after DPAD, said 0 focused.
+  A DPAD highlight in this picker is expected to set `selected="true"`; that is the first thing to
+  read next time.
+
+What is NOT being said, and must not be inferred from the above: what DocumentsUI does internally,
+or that a person with a finger could not open a folder here. Synthetic events are not a finger, and
+this harness only ever sent synthetic ones. A finger may well work where a synthetic click does not,
+and nothing measured tonight can tell the two apart.
+
+So, for a harness that has to walk a system picker:
+
+- Prove the press arrived before blaming the app: a drag that scrolls the same surface proves touch
+  is delivered, and a tree that does not change after a press proves only that the press changed
+  nothing.
+- Record NOT MEASURED with these facts rather than a story. "The press changed nothing" cost four
+  runs; "clicks do not open tiles here, drags do move the list, a finger is untested" is a fact the
+  next person can act on.
+- Do not report a flow as working because a keyboard drove it, and do not report the product broken
+  because a click did not land. Both are the same mistake in opposite directions.

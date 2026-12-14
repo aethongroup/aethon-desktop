@@ -1054,6 +1054,12 @@ else
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     sleep 2
   fi
+  # State of this walk, 2026-12-14, so the next person starts from the facts and not from a story:
+  # the product opens this picker every run; inside it touch is delivered (a drag scrolls the list)
+  # but no click opens a tile (tap, 120 ms press, 800 ms long press - the last left the tree
+  # identical and selected nothing); and the key fallback waited on focused="true", which this tree
+  # never sets. Rule 47 in gate-common/gate-rules.md carries the full record, including that a finger
+  # is untested and may well work where a synthetic click does not.
   if [ "$KIND" = "tree" ] && enter_row "download" "ferry-gate"; then
     shot folder-picker-downloads
     if enter_row "ferry-gate" "use this folder"; then
