@@ -16,6 +16,9 @@ have one, otherwise builds, otherwise whatever key they share. A key that says "
   BEHIND        the APK packages an older build than the site serves            exit 1
   BEHIND (order unreadable)  the ids differ and the versions do not order them  exit 1
   COULD-NOT-RUN either side could not be read                                   exit 3
+  NO WEB BUILD  the artifact states, in its own identity document, that it has no web build at all   exit 4
+                (web_build: "none"). Nothing to compare, and that is a fact about the product rather
+                than a reader that could not find an id - the two must never print the same thing.
 
 usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
        apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
@@ -69,6 +72,38 @@ def read_packaged(apk):
     if not found:
         return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/, so the build inside it cannot be read'
     return found, None
+
+
+def read_declaration(apk):
+    """An artifact that STATES it has no web build, rather than omitting one.
+
+    STASH is the case: its identity document carries web_build: "none", build: null, a note saying its
+    assets are locales only, and a payload id for the bytes it does carry. Read as "no build id", that
+    document is the same COULD-NOT-RUN as a product that simply failed to stamp itself - the shrug the
+    document was written to end. So the declaration gets its own verdict, and it is deliberately narrow:
+    only web_build exactly "none" counts, a missing web_build falls through to the ordinary read, and a
+    document that says "none" and also names a web build contradicts itself and is not trusted."""
+    try:
+        zf = zipfile.ZipFile(apk)
+    except Exception:
+        return None, None, None
+    for name in zf.namelist():
+        if not name.startswith('assets/') or not PACKAGED_PATTERN.search(name):
+            continue
+        try:
+            doc = json.loads(zf.read(name).decode('utf-8', 'replace'))
+        except Exception:
+            continue
+        if not isinstance(doc, dict):
+            continue
+        wb = doc.get('web_build')
+        if isinstance(wb, str) and wb.strip().lower() == 'none':
+            if usable(doc.get('build')) or usable(doc.get('stamp')):
+                return None, None, ('it declares web_build "none" and also names a web build (%s), so the '
+                                    'document contradicts itself' % (doc.get('build') or doc.get('stamp')))
+            note = doc.get('note')
+            return name, (note.strip() if isinstance(note, str) else ''), None
+    return None, None, None
 
 
 def fetch(url):
@@ -178,6 +213,18 @@ CASES = [
     ('a stamp named build against a site that splits its ids',
      {'assets/www/version.json': '{"build":"orion-web-v280","version":"0.3.3"}'},
      '{"stamp":"orion-web-v562","build":"b9d5d3d88de4","version":"0.3.16"}', 1, 'against the site\'s stamp'),
+    # STASH's shape: a document that states it has no web build. The verdict is its own, and the same
+    # document with the declaration removed must still be COULD-NOT-RUN - otherwise the branch would swallow
+    # a product that simply failed to stamp itself.
+    ('an artifact that declares it has no web build',
+     {'assets/version.json': '{"product":"stash","web_build":"none","build":null,"payload":"pe3b0c44","version":"1.0.14","note":"STASH packages no web page: its assets are locales only"}'},
+     '{"build":"vAAAA"}', 4, 'NO WEB BUILD'),
+    ('the same document with no web_build declaration',
+     {'assets/version.json': '{"product":"stash","build":null,"payload":"pe3b0c44","version":"1.0.14"}'},
+     '{"build":"vAAAA"}', 3, 'COULD-NOT-RUN'),
+    ('a document that declares no web build and also names one',
+     {'assets/version.json': '{"web_build":"none","build":"vAAAA","version":"1.0.0"}'},
+     '{"build":"vAAAA"}', 3, 'contradicts itself'),
     ('a site that names no build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x"}', 3, 'COULD-NOT-RUN'),
     ('an artifact that names no build', {'assets/notes.txt': 'hello'},
@@ -264,6 +311,16 @@ def main():
     a = ap.parse_args()
     label = a.product or 'this product'
 
+    decl, note, contradiction = read_declaration(a.apk)
+    if contradiction:
+        print('COULD-NOT-RUN %s: %s' % (label, contradiction))
+        return 3
+    if decl:
+        print('NO WEB BUILD: %s declares web_build "none" in %s - there is nothing for this APK to be '
+              'behind, and that is the artifact saying so rather than a reader failing to find an id.%s'
+              % (label, decl, ' ' + note if note else ''))
+        return 4
+
     cands, why = read_packaged(a.apk)
     if cands is None:
         print('COULD-NOT-RUN %s: %s' % (label, why))
@@ -285,6 +342,12 @@ def main():
                 continue
             for sk in ORDER:
                 if sk not in sids:
+                    continue
+                # A pair under two different key names is allowed only when both values are a stamp or a
+                # fingerprint - the two kinds whose shape is the thing being matched. Two "other" values
+                # under different names (a payload against a build, say) are not a comparison, they are two
+                # different questions, and pairing them invents a verdict.
+                if pk != sk and kind(ids[pk]) not in ('stamp', 'fingerprint'):
                     continue
                 same_kind = kind(ids[pk]) == kind(sids[sk])
                 score = (0 if same_kind else 1,
