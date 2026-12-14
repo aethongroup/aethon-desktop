@@ -544,6 +544,7 @@ html[data-style="20"] {
   --accent-line: rgba(217,167,90,.42);
   --accent-soft: rgba(217,167,90,.16);
   --focus: rgba(217,167,90,.55);
+  --on-accent: #14100a;
   --r-lg: 18px;
   --r-md: 12px;
   --r-sm: 8px;
@@ -600,8 +601,6 @@ html[data-style="mix"] {
   --r-sm: 2px;
   --pad: 16px;
 }
-/* the filled button carries dark ink on amber in the dark, and white on the deeper amber below */
-html[data-style="mix"] .btn:not(.ghost) { color: #14100a; }
 
 /* The same look in daylight: 04's white field and ink, kept, because a violet ground is not a
  * daylight look. The amber goes deeper so white type on it stays readable (#8f5c12 on white is
@@ -626,10 +625,10 @@ html[data-style="mix"].theme-light {
   --accent-line: rgba(143,92,18,.42);
   --accent-soft: rgba(143,92,18,.14);
   --focus: rgba(143,92,18,.55);
+  --on-accent: #ffffff;
   --shadow: 0 10px 26px rgba(0,0,0,.10);
   /* 04's field is flat print: one warm breath in the corner, not a teal wash */
   --glow-1: rgba(143,92,18,.05);
   --glow-2: rgba(143,92,18,.03);
   --glow-3: rgba(0,0,0,.02);
 }
-html[data-style="mix"].theme-light .btn:not(.ghost) { color: #fff; }

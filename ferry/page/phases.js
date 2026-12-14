@@ -145,13 +145,16 @@
       here.appendChild(el('span', 'ph-here-t', T('thisDevice')));
       var hostPort = String(hostOf(main.url) || '\u2014');
       var cut = hostPort.lastIndexOf(':');
+      // The host and the port are one string and are isolated as one: with dir on each half, an
+      // RTL page laid the two isolated runs out right to left and the port sat to the LEFT of the
+      // address in Arabic - "172.20.0.175:8081" read as ":8081 172.20.0.175". The element that
+      // holds both carries the direction, and its two spans inherit it.
       var addrEl = el('span', 'ph-here-a');
+      addrEl.setAttribute('dir', 'ltr');
       var hostEl = el('b', null, cut > 0 ? hostPort.slice(0, cut) : hostPort);
-      hostEl.setAttribute('dir', 'ltr');
       addrEl.appendChild(hostEl);
       if (cut > 0) {
         var portEl = el('i', null, hostPort.slice(cut));
-        portEl.setAttribute('dir', 'ltr');
         addrEl.appendChild(portEl);
       }
       here.appendChild(addrEl);
@@ -291,7 +294,54 @@
       wrap.appendChild(oc);
     }
 
+    // The space between the devices and the buttons is the app's gesture, not background: one
+    // large area a computer can drop a file onto, and the way in on a phone. It replaces the
+    // "Choose files" button rather than sitting above it - two controls that do one thing is the
+    // duplicate this app has been told about before. The words are the app's own drop words.
+    // What it says is what the device can do. A phone has no drag, so a phone is offered the words
+    // for the way in it has; a computer, where a file can be dropped on the window, is offered the
+    // drop. The pointer is the honest test - a native shell and a desktop browser both answer it -
+    // and it is what this render can be asked to be either way.
+    var canDrag = true;
+    try {
+      canDrag = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches);
+      // headless Chrome reports no pointer at all, so the two branches could not both be
+      // photographed from one build; the address says which one to draw, the same way ?mode= and
+      // ?lang= already do. Nothing a person installs ever carries these.
+      var q2 = String(location.search || '');
+      if (/[?&]drag=1/.test(q2)) canDrag = true;
+      if (/[?&]drag=0/.test(q2)) canDrag = false;
+    } catch (e) {}
+    // What fills it is what the device can actually do with it. A computer can drop a file on the
+    // window, so it gets the drop surface. A phone has no drag: the one thing that belongs in that
+    // space on a phone is the other way to connect, the code the other device scans - and it is the
+    // app's own code, drawn by the app's own encoder, not a picture of one.
+    if (canDrag || !main) {
+      var dropArea = el('button', 'ph-drop');
+      dropArea.type = 'button';
+      dropArea.setAttribute('aria-label', T('chooseFiles'));
+      dropArea.appendChild(el('div', 'ph-drop-t', T(canDrag ? 'dropTitle' : 'chooseFiles')));
+      if (canDrag) dropArea.appendChild(el('div', 'ph-drop-s', T('dropSub')));
+      dropArea.addEventListener('click', function () { press('btnFiles'); });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        dropArea.addEventListener(ev, function (e) { e.preventDefault(); dropArea.className = 'ph-drop is-over'; });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        dropArea.addEventListener(ev, function () { dropArea.className = 'ph-drop'; });
+      });
+      wrap.appendChild(dropArea);
+    } else {
+      var pair = el('div', 'ph-pair');
+      pair.appendChild(el('div', 'ph-pair-t', T('scanCode')));
+      var frame = el('div', 'ph-qr-frame');
+      try { if (A().drawQR) A().drawQR(frame, main.url, 260); } catch (e) {}
+      pair.appendChild(frame);
+      wrap.appendChild(pair);
+    }
+
     var acts = el('div', 'ph-acts');
+    // The way in from this device. It is on the row on both platforms: a phone shows the pairing
+    // code in the space above and still has to be able to send its own files.
     var send = el('button', 'ph-btn ph-btn-primary', T('chooseFiles'));
     send.type = 'button';
     send.setAttribute('data-row', 'files');
@@ -308,14 +358,18 @@
     folder.setAttribute('data-row', 'folder');
     folder.addEventListener('click', function () { press('btnFolder'); });
     acts.appendChild(folder);
-    var qr = el('button', 'ph-btn ph-btn-ghost', T('showMine'));
-    qr.type = 'button';
-    // Named in the page's control report like its neighbours, so the gate can press the control a
-    // person sees and check that it does what its label says. A button the report cannot name is a
-    // button nothing checks.
-    qr.setAttribute('data-row', 'qr');
-    qr.addEventListener('click', function () { press('btnQr'); });
-    acts.appendChild(qr);
+    // The code button stays on a computer, where the code is not on screen. On a phone the code
+    // sits in the space above, so the button that shows it would be a second control for one thing.
+    if (canDrag) {
+      var qr = el('button', 'ph-btn ph-btn-ghost', T('showMine'));
+      qr.type = 'button';
+      // Named in the page's control report like its neighbours, so the gate can press the control a
+      // person sees and check that it does what its label says. A button the report cannot name is a
+      // button nothing checks.
+      qr.setAttribute('data-row', 'qr');
+      qr.addEventListener('click', function () { press('btnQr'); });
+      acts.appendChild(qr);
+    }
     wrap.appendChild(acts);
 
     host.appendChild(wrap);
