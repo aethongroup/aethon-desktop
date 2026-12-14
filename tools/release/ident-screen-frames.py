@@ -332,14 +332,26 @@ def add_template(query, name, outdir):
         return None
 
     if settled(timeout=6.0) is None:
-        for _ in range(14):
-            sh("adb shell input swipe %d %d %d %d 300" % (W // 2, int(H * 0.72), W // 2, int(H * 0.30)))
-            time.sleep(0.9)
-            if settled(timeout=5.0) is not None:
+        # The list is walked from its own top rather than scrolled in one direction until the card appears.
+        # Run 49341213182's own dump shows why: the card's title sat just above the viewport - its category
+        # row "Sales" was the first laid-out node at y=128 - and the search box this harness looked for is
+        # not in this build's Templates tab at all, so nothing had filtered the list. A loop that only
+        # scrolls down walks away from a card that is one small scroll up, and fourteen attempts end in
+        # "not in the library" about a card that is there.
+        found = None
+        for direction, tries in (((0.30, 0.72), 8), ((0.72, 0.30), 16)):
+            for _ in range(tries):
+                sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * direction[0]),
+                                                              W // 2, int(H * direction[1])))
+                time.sleep(0.9)
+                if settled(timeout=4.0) is not None:
+                    found = True
+                    break
+            if found:
                 break
-        else:
+        if not found:
             fail("the template %r is not in this package's library: it was not in two consecutive readings "
-                 "after each of fourteen scrolls" % name, outdir)
+                 "after walking the list from its top to its end" % name, outdir)
     # The coordinates are read fresh, immediately before the press, and read again if the card's own
     # button is not on screen: the earlier readings came from a list that was still settling, and one
     # of them tapped the neighbouring card (run 49146484986 added "Webhook to Slack" while asking for
