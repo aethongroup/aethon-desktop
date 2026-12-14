@@ -376,13 +376,6 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # tolerance wide enough to cover that would only catch a collapse, so the instrument is made still first
   # and the noise is measured again on the still wall. What it found is printed, so a run that could not
   # freeze anything says so rather than looking frozen.
-  # The deterministic backdrop: the canvas is filled with one colour every frame, so the pixels behind each
-  # label are the same in every run. Pinning the live canvas was tried first and did not work - it pins
-  # whatever frame it happened to show, so two runs on the same guest and build still disagreed by 2.85 on
-  # Notes while two labels over the static part of the wall agreed to 0.01. Approved as an instrument change
-  # on 2026-12-14: no user sees it, the shipped shell is untouched, and the live wall is still what the
-  # visual frames show.
-  echo "  wall: $(python3 "$G/bridges.py" wall-solid 2>&1 || echo 'the bridge did not answer, so whether the backdrop is deterministic was not established')"
 # no-fail: printed as ${FIT:-no answer} and handed to evidence(), which refuses with verdict_could_not_run when it carries no JSON
   FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1/$2: ${FIT:-no answer}"
@@ -401,6 +394,16 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # Two backgrounds, because a text shadow is painted from the glyph and survives the
   # glyph's colour going away: one shot with the shadow kept (the pixels really behind the
   # text) and one with it removed (the stricter wallpaper reading).
+  # AFTER the theme and wallpaper checks, not before them: those read the wall's own luma, and a canvas
+  # filled grey makes a dark-theme page read as the wrong wallpaper - run 49281764673 failed exactly that
+  # way at 844x390/dark before any contrast row ran. The fill is for the capture, not for the checks.
+  # The deterministic backdrop: the canvas is filled with one colour every frame, so the pixels behind each
+  # label are the same in every run. Pinning the live canvas was tried first and did not work - it pins
+  # whatever frame it happened to show, so two runs on the same guest and build still disagreed by 2.85 on
+  # Notes while two labels over the static part of the wall agreed to 0.01. Approved as an instrument change
+  # on 2026-12-14: no user sees it, the shipped shell is untouched, and the live wall is still what the
+  # visual frames show.
+  echo "  wall: $(python3 "$G/bridges.py" wall-solid 2>&1 || echo 'the bridge did not answer, so whether the backdrop is deterministic was not established')"
   python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
   # The wall behind these labels is a canvas that animates (since orion-web-v363), so one capture is
   # one frame of a moving backdrop. On run 48950563762 two captures of the same build, four minutes
@@ -452,6 +455,9 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" --backdrop "${BACKDROP:-fill}" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
+  # Hand the canvas back to the page, so the next theme's wallpaper check reads the real wall rather than the
+  # fill this capture used.
+  python3 "$G/bridges.py" wall-live >/dev/null 2>&1 || true
   if [ -n "$RC$RM" ]; then
     cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
     echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"

@@ -117,8 +117,8 @@ JS = {
                    "if(!c){out.push('no canvas on the page, so there is no wall to make deterministic');}"
                    "else{var ctx=null;try{ctx=c.getContext('2d');}catch(e){}"
                    "if(!ctx){out.push('the canvas is not a 2d context, so it cannot be filled');}"
-                   "else{var col='#808080';window.__gbWallCtx=ctx;"
-                   "var fill=function(){try{ctx.save();ctx.setTransform(1,0,0,1,0,0);"
+                   "else{var col='#808080';window.__gbWallCtx=ctx;window.__gbWallSolid=true;"
+                   "var fill=function(){if(!window.__gbWallSolid){return;}try{ctx.save();ctx.setTransform(1,0,0,1,0,0);"
                    "ctx.fillStyle=col;ctx.fillRect(0,0,c.width,c.height);ctx.restore();}catch(e){}"
                    "requestAnimationFrame(fill);};"
                    "requestAnimationFrame(fill);"
@@ -127,7 +127,10 @@ JS = {
                    "for(var i=0;i<as.length;i++){try{as[i].pause();n++;}catch(e){}}}"
                    "out.push('paused '+n+' animation(s)');"
                    "return out.join(', ')})()"),
-    'wall-live': ("(function(){window.__gbWallSnap=null;return 'wall released'})()"),
+    # Stops the fill and hands the canvas back to the page's own loop, which repaints the real wall on its
+    # next frame. Without this the fill from one theme's capture would still be painted when the next theme's
+    # wallpaper check reads the screen.
+    'wall-live': ("(function(){window.__gbWallSnap=null;window.__gbWallSolid=false;return 'wall released'})()"),
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
                     "return 'shadows off '+a.length})()"),
