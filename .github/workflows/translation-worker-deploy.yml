@@ -242,7 +242,14 @@ jobs:
           PRODUCT="verify-cortex-$RANDOM"
           curl -sS -X POST "https://$WORKER.aethongroup.workers.dev/spend" -H 'content-type: application/json' \
             -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" | tee /tmp/spend-post.json
-          grep -q '"ok":true' /tmp/spend-post.json || { echo "FAIL: POST /spend did not answer ok"; exit 1; }
+          # The route answers with the worker's own json(), which is pretty-printed: read the field, not
+          # the spacing. A grep for "ok":true passed on nobody's machine and failed this one.
+          python3 - <<'PY' || { echo "FAIL: POST /spend did not answer ok: $(cat /tmp/spend-post.json)"; exit 1; }
+          import json, sys
+          b = json.load(open('/tmp/spend-post.json'))
+          print('POST /spend answered %s' % json.dumps(b))
+          sys.exit(0 if b.get('ok') is True else 1)
+          PY
 
           # Analytics Engine is not instant. Thirty seconds is the window the sync lane measured; a row
           # that is not there after that is not a slow row.
