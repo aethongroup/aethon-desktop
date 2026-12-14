@@ -19,6 +19,10 @@
 #   the console is live     a control launch with --ez aethon_console_probe true, which makes the wrapper
 #                           call console.log inside the page; without that control "the page printed
 #                           nothing" would be indistinguishable from a wrapper that swallows the console
+#   two presses, not a     real touches on the device: the erase control in Settings arms on the first
+#   dialog                 press, disarms on a press elsewhere, and only the second press runs it. The
+#                           assertion is the page's own console lines (the wrapper logs every one of them);
+#                           the frames are beside them for the eye
 #
 # The release WebView exposes no devtools socket - CORTEX has no webdebug extra and the read-back step
 # refuses a debuggable APK - so this gate reads the page through the signals the page and the wrapper
@@ -699,47 +703,66 @@ else
   fail "the console control did not reach logcat, so nothing this gate reads from the page's console can be trusted"
 fi
 
-# Two presses, not a dialog. A WebView blocks confirm(), so a destructive control has to arm itself and say
-# what the second press will do. This presses it on the device: the page logs "twopress armed <control>
-# label=..." and "twopress ran <control>", and those lines are the assertion - the frame is what a person
-# sees, the log is what a check can read on a WebView that exposes no text.
+# Two presses, not a dialog. A WebView blocks confirm(), so a destructive control arms itself and says on
+# its own face what the second press will do. This presses it on the device, and the assertion is the
+# page's own console lines - the wrapper logs every line the page prints - because the release WebView
+# exposes no text to read and no devtools socket to query.
+#
+# The two touch points are measured, not guessed: this panel is 1080x1920 at 420dpi, so the page lays out
+# in a 411x731 CSS viewport, and at that viewport the page's own DOM puts the Settings tile's centre at
+# device (181,1447) and, once the Settings body is scrolled to its end, the erase control's centre at
+# device (365,1772). They are written as thousandths of the panel so a different panel keeps the fractions.
 echo "--- a destructive control arms on the first press, cancels, and runs only on the second"
 adb logcat -c >/dev/null 2>&1
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -W -n "$ACT" > ev/twopress-start.txt 2>&1 || fail "the app did not start for the two-press check"
+sleep 4
 DIMS=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
 DW=${DIMS%% *}; DH=${DIMS##* }
 [ -n "${DW:-}" ] || { DW=1080; DH=1920; }
-# Into Settings through the app's own address field: the home screen carries one, and it is the route that
-# does not depend on where a tile happens to sit on a given build.
-adb shell input tap "$((DW/2))" "$((DH*11/100))" >/dev/null 2>&1 || true
-sleep 1
-adb shell input text 'cortex://app/settings' >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
+# Into Settings by its own tile on the home screen.
+adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
 sleep 3
 adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
-for i in 1 2 3; do adb shell input swipe "$((DW/2))" "$((DH*3/4))" "$((DW/2))" "$((DH/4))" 200 >/dev/null 2>&1 || true; sleep 0.4; done
+# The erase control is the last thing on a page several screens tall, so scroll until a frame is identical
+# to the one before it: a scroll that has reached the end is the only reason two frames would match.
+prev=""
+for i in $(seq 1 24); do
+  adb shell input swipe "$((DW/2))" "$((DH*80/100))" "$((DW/2))" "$((DH*20/100))" 120 >/dev/null 2>&1 || true
+  sleep 0.6
+  adb exec-out screencap -p > ev/twopress-scroll.png 2>/dev/null || true
+  cur=$(md5sum ev/twopress-scroll.png 2>/dev/null | cut -d' ' -f1)
+  if [ -n "$prev" ] && [ "$cur" = "$prev" ]; then break; fi
+  prev="$cur"
+done
 adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
-# The erase control is the last thing in Settings. Rather than hardcode one position read off one frame, the
-# gate presses a few candidates and keeps the one that arms: the assertion is the page's own log line, so a
-# tap that hits nothing is simply not evidence of anything.
-TP_Y=""; TP_ARMED=""
-for y in 88 80 72 64 92 56 48 40; do
+# The measured point first, then the same point a little up and down, because a control 44 CSS pixels tall
+# survives a small error but a scroll that stopped one swipe short does not. A tap that lands on nothing
+# logs nothing and is not evidence of anything, so the loop keeps going rather than reading a blank as a
+# pass; and after each miss it presses elsewhere, so nothing is left armed.
+ELSEWHERE_X=$((DW*30/1000)); ELSEWHERE_Y=$((DH*313/1000))
+TP_ARMED=""; TP_POINT=""
+for dy in 0 -40 40 -80 80 -120 120; do
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW/2))" "$((DH*y/100))" >/dev/null 2>&1 || true
+  adb shell input tap "$((DW*338/1000))" "$((DH*923/1000 + dy))" >/dev/null 2>&1 || true
   sleep 2
   adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
   if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
-    TP_Y=$y; TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//'); break
+    TP_POINT="$((DH*923/1000 + dy))"
+    TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
+    break
   fi
-  adb shell input tap "$((DW/10))" "$((DH/20))" >/dev/null 2>&1 || true
+  adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
 done
 if [ -z "$TP_ARMED" ]; then
-  fail "no destructive control armed on any pressed position, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png)"
+  fail "no destructive control armed on any pressed point, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png)"
 else
   echo "PASS: the first press armed the control: $TP_ARMED"
   adb exec-out screencap -p > ev/twopress-armed.png 2>/dev/null || true
+  # A press anywhere else has to cancel it, or a control stays armed while the person does something else.
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW/10))" "$((DH/20))" >/dev/null 2>&1 || true
-  sleep 1.5
+  adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
+  sleep 2
   adb logcat -d -s ${TAG}:I > ev/twopress-disarm.logcat.txt 2>/dev/null || true
   if grep -q "twopress disarmed" ev/twopress-disarm.logcat.txt; then
     echo "PASS: a press elsewhere disarmed it ($(grep -m1 'twopress disarmed' ev/twopress-disarm.logcat.txt | sed 's/^ *//'))"
@@ -747,9 +770,11 @@ else
     fail "the armed control did not disarm on a press elsewhere, so it would stay armed while the person does something else"
   fi
   adb exec-out screencap -p > ev/twopress-disarmed.png 2>/dev/null || true
+  # Arm it again, and this time the first press must arm and not run. Reaching the control at all here also
+  # proves the press elsewhere did not leave the app: nothing but Settings has this control.
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW/2))" "$((DH*TP_Y/100))" >/dev/null 2>&1 || true
-  sleep 1.5
+  adb shell input tap "$((DW*338/1000))" "$TP_POINT" >/dev/null 2>&1 || true
+  sleep 2
   adb logcat -d -s ${TAG}:I > ev/twopress-again.logcat.txt 2>/dev/null || true
   if grep -q "twopress armed" ev/twopress-again.logcat.txt && ! grep -q "twopress ran" ev/twopress-again.logcat.txt; then
     echo "PASS: the first press armed it and did not run it"
@@ -757,8 +782,8 @@ else
     fail "the first press ran the control or did not arm it (log: $(grep -m2 'twopress ' ev/twopress-again.logcat.txt | tr '\n' ' '))"
   fi
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW/2))" "$((DH*TP_Y/100))" >/dev/null 2>&1 || true
-  sleep 2.5
+  adb shell input tap "$((DW*338/1000))" "$TP_POINT" >/dev/null 2>&1 || true
+  sleep 3
   adb logcat -d -s ${TAG}:I > ev/twopress-ran.logcat.txt 2>/dev/null || true
   if grep -q "twopress ran" ev/twopress-ran.logcat.txt; then
     echo "PASS: the second press ran it ($(grep -m1 'twopress ran' ev/twopress-ran.logcat.txt | sed 's/^ *//'))"
