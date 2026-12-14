@@ -62,3 +62,18 @@ Read the timestamps before the gates. If the newest release was published after 
 Do not regenerate the feed by hand to skip the wait. A hand-moved pin has no receipt for the tree it
 creates, and the site's author gate will refuse it - correctly, because a pin decides what the store
 tells a person to install.
+
+## Two things that cost an hour each, so the next person does not pay again
+
+**A guard called from two places drifts.** The site deploy and the downloads page both run the site's
+`tools/deploy.sh`, which carries the look digest guard. One call site passed the class and the other
+passed nothing, so the same 66 locale files were allowed in one place and refused in the other, and the
+refusal named no class because none was given. The guard was never wrong. When a guard takes an argument,
+give it one entry point - a script or a composite action both call sites use - so the arguments cannot
+differ. A guard called correctly in one place and incorrectly in another fails wordlessly in the second,
+because the second is the one nobody reads.
+
+**A local publish cannot finish on the task harness.** Four runs reached the last gate green and then the
+process was reaped when the shell call that launched it ended; `setsid` does not save it. Nothing after
+the final gate is ever logged, so a local run is good for the gates and the byte checks and not for the
+publish. Publish from the CI job, and use the local run to find out what the gates think.
