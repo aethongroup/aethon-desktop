@@ -36,6 +36,16 @@ at workflow permissions that are already right. It points at the call, not at th
 token's permission set is not the same thing as every endpoint accepting it, and a mechanism that has
 never run in this repository is not proved by a neighbouring mechanism that has.
 
+## Two gates, each green, and a product with two versions
+
+The rule that came out of it: **a build may not generate content the repository does not hold.** CORTEX on
+2026-12-14 derived `vdea9e4c` from the repo and served `vcae0840`, and both of its gates passed - the
+invariant compared the repository with its own derivation, the deploy compared the served bytes with the
+build it had just made. A gate that compares a thing with its own output cannot see that the thing is not
+the one in the repository. The test is in `tools/release/second-tree.sh`: build twice from a clean copy,
+compare the two builds with each other, then compare the build with the committed tree, and let only
+declared artifact paths differ. Full rule in `BUILD-IDENTITY.md`.
+
 ## A refusal is not a measurement
 
 The rule this file keeps arriving at, so it goes first. `gh` declining to print a log, a tool exiting 3,

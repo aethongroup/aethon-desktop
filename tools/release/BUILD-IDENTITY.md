@@ -149,3 +149,30 @@ delivery with no tag and no digest goes back to the lane, not into a chat.
 
 The point is not ceremony. Every gate we own assumes the release is the only door to his phone; two packages
 this week came through a different one, and one of them is now unidentifiable.
+
+
+## A build may not generate content the repository does not hold
+
+CORTEX, 2026-12-14: one commit, two ids. The repo tree derived `vdea9e4c`; the served site said `vcae0840`;
+both gates were green. They were green because each compared like with like - the invariant compares the
+repository to its own derivation, and the deploy compares served bytes to the build it had just made. Nobody
+was lying and a person reading the two numbers saw a product that could not say what version it was.
+
+The cause is that the build rewrites the shell before deriving the id: the served `app.css` was 90 bytes
+larger than the committed one and the cache token moved from `5249-a652c684` to `5250-9a1c3579`. Two trees
+per commit, and the id is a function of one of them.
+
+**The rule.** If a file's bytes differ after the build, either the build is wrong or the file belongs in the
+build. There is no third case. Where a cache token is the reason, the token is derived from content and
+committed like anything else.
+
+**The test**, `tools/release/second-tree.sh`, and it is cheap: run the build twice from a clean copy of the
+tree and compare output against output (a build that differs run to run is not reproducible, so neither copy
+is the tree anyone else gets) and output against the committed tree (every file that differs must be a
+declared artifact prefix; a committed file the build rewrites is a second tree). It runs in
+`build-id-invariant.yml` as the `second-tree` job, with a planted second tree in its own self-test.
+
+    tools/release/second-tree.sh --root cortex --tree cortex/site-src --build 'node build.mjs'
+
+This is the stamp-twice test applied to the whole output rather than to the id. The id test proves the id is
+a function of the bytes; this one proves the bytes are the ones the repository holds.
