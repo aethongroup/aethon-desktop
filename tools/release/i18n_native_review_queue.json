@@ -207,6 +207,138 @@
    "source_shape": "short interface label",
    "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
    "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "co",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The translate route has no model for this language at all: every one of the twenty probe nouns comes back with no answer. The interface shows English for these twenty labels, and that is a gap in the tooling rather than a decision about the words.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "ny",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The translate route has no model for this language at all: every one of the twenty probe nouns comes back with no answer. The interface shows English for these twenty labels, and that is a gap in the tooling rather than a decision about the words.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "rw",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The translate route has no model for this language at all: every one of the twenty probe nouns comes back with no answer. The interface shows English for these twenty labels, and that is a gap in the tooling rather than a decision about the words.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "sn",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The translate route has no model for this language at all: every one of the twenty probe nouns comes back with no answer. The interface shows English for these twenty labels, and that is a gap in the tooling rather than a decision about the words.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "ug",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The translate route has no model for this language at all: every one of the twenty probe nouns comes back with no answer. The interface shows English for these twenty labels, and that is a gap in the tooling rather than a decision about the words.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "bs",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "ceb",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "da",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "fy",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "hu",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "sk",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX",
+   "locale": "tl",
+   "key": "(the twenty interface nouns, as a language)",
+   "carries": "English for the twenty nouns",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "twenty single nouns and short labels",
+   "why_here": "The route answers this language but returns a phrase where a label belongs - an article, a preposition or an arrow around the noun (\"Ang\", \"Yn admin\", \"admin »\"). Twenty cells were attempted by the two rules and none produced a label, so this is a language-level gap and not twenty word-level ones.",
+   "status": "awaiting-native-check"
   }
  ]
 }
