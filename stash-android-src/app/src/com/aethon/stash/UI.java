@@ -235,11 +235,49 @@ public final class UI {
                 if (px > own) px = own;
                 if (in.getTag() != null && in.getTag() instanceof Integer && ((Integer) in.getTag()).intValue() == Math.round(px)) return;
                 in.setTag(Integer.valueOf(Math.round(px)));
-                if (px >= own - 0.01f) { in.setHint(hint); return; }
-                SpannableString ss = new SpannableString(hint);
-                ss.setSpan(new AbsoluteSizeSpan(Math.round(px), false), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                in.setHint(ss);
+                if (px >= own - 0.01f) { in.setHint(hint); }
+                else {
+                    SpannableString ss = new SpannableString(hint);
+                    ss.setSpan(new AbsoluteSizeSpan(Math.round(px), false), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    in.setHint(ss);
+                }
+                reportEveryHint(in, avail, density, own);
             }
         });
+    }
+
+    /** Debug builds only: every locale's hint, measured on this device at this field's width.
+     *
+     * The fix above only proves the locale that happens to be showing. The German and Greek hints are longer
+     * than the English one, and the honest question is not "does English fit" but "does any of them clip at the
+     * 11sp floor on the narrowest window we ship". This measures all of them with the field's own paint on the
+     * device and writes one line per locale to the STASH log, which the smoke run already captures in full.
+     * It renders nothing and changes no view: a diagnostic that only speaks.
+     */
+    private static boolean hintReported = false;
+
+    private static void reportEveryHint(EditText in, int avail, float density, float own) {
+        try {
+            if (hintReported) return;
+            if ((in.getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+            hintReported = true;
+            TextPaint p = new TextPaint(in.getPaint());
+            for (String[] lang : L10n.LANGS) {
+                String hint = L10n.load(in.getContext(), lang[0]).getProperty("home.paste_hint");
+                if (hint == null || hint.length() == 0) hint = L10n.load(in.getContext(), "en").getProperty("home.paste_hint");
+                float px = own;
+                while (px > 11f * density) {
+                    p.setTextSize(px);
+                    if (p.measureText(hint) <= avail) break;
+                    px -= 0.5f * density;
+                }
+                p.setTextSize(px);
+                float measured = p.measureText(hint);
+                boolean fits = measured <= avail;
+                android.util.Log.d("STASH", "hint fit " + lang[0] + ": " + (Math.round(px / density * 10f) / 10f) + "sp of " + Math.round(own / density * 10f) / 10f + "sp, measured " + Math.round(measured) + "px of " + avail + "px - " + (fits ? "FITS" : "CLIPPED-AT-FLOOR"));
+            }
+        } catch (Throwable t) {
+            android.util.Log.d("STASH", "hint fit report could not run: " + t);
+        }
     }
 }
