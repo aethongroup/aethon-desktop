@@ -28,7 +28,12 @@ import { whyFailed } from '../ci/child-failure.mjs';
 // Scripts that are not JavaScript. A page may carry JSON or a template inside a <script> tag and neither is
 // code: checking those as JavaScript would report a syntax error about data, which is a false red.
 const NOT_JS = new Set(['application/json', 'application/ld+json', 'importmap', 'text/template',
-                        'text/x-template', 'text/html', 'application/x-template']);
+                        'text/x-template', 'text/html', 'application/x-template',
+                        // text/plain is a data block by definition, and PRISM's page keeps its licence text in
+                        // one. Checking it as JavaScript reported "1 of 20 inline script(s) do not parse" for
+                        // a page whose scripts were all fine, and the deploy refused to upload because of
+                        // prose (measured 2026-12-14, prism-web-deploy run 49377412598).
+                        'text/plain', 'text/markdown', 'text/x-handlebars-template']);
 
 export function inlineScripts(html) {
   // Returns [{code, type, startLine}] for every <script> with no src. The start line is where the script's
@@ -98,7 +103,7 @@ export function check(pagePath, opts = {}) {
   return { rc: 0, scripts: scripts.length, why: `${pagePath}: all ${scripts.length} inline script(s) parse` };
 }
 
-const CASES_DECLARED = 6;
+const CASES_DECLARED = 7;
 if (process.argv.includes('--self-test')) {
   const dir = mkdtempSync(join(tmpdir(), 'inline-st-'));
   const page = (name, body) => { const f = join(dir, name); writeFileSync(f, body); return f; };
@@ -115,6 +120,10 @@ if (process.argv.includes('--self-test')) {
      'a page with no inline script is not-applicable rather than a pass');
   st(check(page('json.html', '<body><script type="application/json">{"a": 1,}</script></body>')).rc === 4,
      'a JSON block is not JavaScript and is not parsed as code');
+  // PRISM's licence text lives in a text/plain block. Read as JavaScript it is a syntax error about prose,
+  // and the page it belonged to was refused a deploy for it.
+  const plain = page('plain.html', '<body><script>var a = 1;</script><script type="text/plain">PRISM open-source licences - MIT: permission is hereby granted, free of charge</script></body>');
+  st(check(plain).rc === 0, 'a text/plain block is data, not code, and does not fail the page it sits in');
   const two = page('two.html', '<body><script>var ok = 1;</script><script type="module">import x from "y"; var b = ;</script></body>');
   const r = check(two);
   st(r.rc === 1 && r.bad.length === 1 && r.bad[0].index === 1,
