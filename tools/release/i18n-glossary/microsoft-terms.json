@@ -1057,16 +1057,16 @@
    {
     "loc": "lb",
     "term": "Admin",
-    "proposed": "Admin",
+    "proposed": "Administrateur",
     "sense": "the administrator role",
-    "why": "shortest of 2 senses that fit (Administrateur, Admin)"
+    "why": "the role, not the abbreviation; Computeradministrateur is narrower than the role."
    },
    {
     "loc": "lb",
     "term": "Section",
-    "proposed": "Beräich",
+    "proposed": "Sektioun",
     "sense": "a section of a page",
-    "why": "shortest of 2 senses that fit (Beräich, Presentatiounsberäich)"
+    "why": "a section; Beräich is an area and Presentatiounsberäich is a slide section."
    },
    {
     "loc": "lb",
@@ -1127,16 +1127,16 @@
    {
     "loc": "de",
     "term": "Padding",
-    "proposed": "Abstand",
+    "proposed": "Innenabstand",
     "sense": "the space inside a block, between its edge and its content",
-    "why": "shortest of 2 senses that fit (Innenabstand, Abstand)"
+    "why": "the space inside the block, which is what padding is; Abstand is spacing in general and Auffüllung is filling. The precise sense wins even though it is longer."
    },
    {
     "loc": "de",
     "term": "Admin",
-    "proposed": "Admin",
+    "proposed": "Administrator",
     "sense": "the administrator role",
-    "why": "shortest of 2 senses that fit (Administrator, Admin)"
+    "why": "the role Windows names Administrator; Admin is its abbreviation and Computeradministrator is narrower than the role."
    },
    {
     "loc": "de",
@@ -1393,9 +1393,9 @@
    {
     "loc": "hu",
     "term": "Heading",
-    "proposed": "cím",
+    "proposed": "Címsor",
     "sense": "the title above a block",
-    "why": "the bare noun among Microsoft's senses - the others are kinds of it (Címsor)"
+    "why": "the heading line above a block; cím is a title or an address."
    },
    {
     "loc": "sk",
@@ -1442,16 +1442,16 @@
    {
     "loc": "cy",
     "term": "Text",
-    "proposed": "TEXT",
+    "proposed": "Testun",
     "sense": "a text block",
-    "why": "the one Microsoft sense that is a text block; the others are Testun, neges destun, SMS"
+    "why": "the word, not Microsoft's all-caps label style; TEXT is the same word set in caps for a label."
    },
    {
     "loc": "cy",
     "term": "Admin",
-    "proposed": "Admin",
+    "proposed": "gweinyddwr",
     "sense": "the administrator role",
-    "why": "the one Microsoft sense that is the administrator role; the others are gweinyddwr, gweinyddwr cyfrifiadur"
+    "why": "Welsh has the word and Windows uses it; Admin was picked for being the same string as the English."
    },
    {
     "loc": "cy",
@@ -1477,16 +1477,17 @@
    {
     "loc": "mt",
     "term": "Text",
-    "proposed": "TEXT",
+    "proposed": "Test",
     "sense": "a text block",
-    "why": "the one Microsoft sense that is a text block; the others are Test, messaġġ testwali, SMS"
+    "why": "the word, not the all-caps label style; TEXT is the same word set in caps."
    },
    {
     "loc": "mt",
     "term": "Admin",
     "proposed": null,
     "sense": "the administrator role",
-    "why": "no Microsoft sense matches the administrator role - the candidates are min jamministra, amministratur, Amministrazzjoni, min jamministra l-kompjuter"
+    "why": "no Microsoft sense matches the administrator role - the candidates are min jamministra, amministratur, Amministrazzjoni, min jamministra l-kompjuter",
+    "status": "left English, needs a speaker of the language"
    },
    {
     "loc": "mt",
@@ -1498,30 +1499,33 @@
    {
     "loc": "mt",
     "term": "Card",
-    "proposed": "kartonċina",
+    "proposed": "kard",
     "sense": "a page-builder block that holds content",
-    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are kard, smartkard"
+    "why": "a card that holds content; kartonċina is cardboard, the material, and smartkard is a smart card."
    },
    {
     "loc": "ig",
     "term": "Background",
     "proposed": null,
     "sense": "the colour or image behind a section",
-    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are bakgraụnd desktọọp, akwụkwọ njìrìchọmmā, bakgraụnd, nsìrìdị desktọọp"
+    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are bakgraụnd desktọọp, akwụkwọ njìrìchọmmā, bakgraụnd, nsìrìdị desktọọp",
+    "status": "left English, needs a speaker of the language"
    },
    {
     "loc": "ig",
     "term": "Text",
     "proposed": null,
     "sense": "a text block",
-    "why": "no Microsoft sense matches a text block - the candidates are Ngwe, ozi ngwè, SMS, Ozi SMS"
+    "why": "no Microsoft sense matches a text block - the candidates are Ngwe, ozi ngwè, SMS, Ozi SMS",
+    "status": "left English, needs a speaker of the language"
    },
    {
     "loc": "ig",
     "term": "Admin",
     "proposed": null,
     "sense": "the administrator role",
-    "why": "no Microsoft sense matches the administrator role - the candidates are onye nchikwa, onye nchịkwa, Onye nchịkwa, onyenchịkwa kòmpụtà"
+    "why": "no Microsoft sense matches the administrator role - the candidates are onye nchikwa, onye nchịkwa, Onye nchịkwa, onyenchịkwa kòmpụtà",
+    "status": "left English, needs a speaker of the language"
    },
    {
     "loc": "ig",
@@ -1542,14 +1546,16 @@
     "term": "Background",
     "proposed": null,
     "sense": "the colour or image behind a section",
-    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are àgbétẹ́lẹ̀ àtẹ iṣẹ́, pépà àgbétẹ̀lẹ̀, àgbétẹ́lẹ̀, bátànì àgbétẹ́lẹ̀"
+    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are àgbétẹ́lẹ̀ àtẹ iṣẹ́, pépà àgbétẹ̀lẹ̀, àgbétẹ́lẹ̀, bátànì àgbétẹ́lẹ̀",
+    "status": "left English, needs a speaker of the language"
    },
    {
     "loc": "yo",
     "term": "Text",
     "proposed": null,
     "sense": "a text block",
-    "why": "no Microsoft sense matches a text block - the candidates are Àyọkà, iṣẹ́ àyọkà, SMS, Ìfiránṣẹ́ SMS"
+    "why": "no Microsoft sense matches a text block - the candidates are Àyọkà, iṣẹ́ àyọkà, SMS, Ìfiránṣẹ́ SMS",
+    "status": "left English, needs a speaker of the language"
    },
    {
     "loc": "yo",
@@ -1570,7 +1576,8 @@
     "term": "Card",
     "proposed": null,
     "sense": "a page-builder block that holds content",
-    "why": "no Microsoft sense matches a page-builder block that holds content - the candidates are káàdì, káàdì amúṣẹ́yá, Káàdì"
+    "why": "no Microsoft sense matches a page-builder block that holds content - the candidates are káàdì, káàdì amúṣẹ́yá, Káàdì",
+    "status": "left English, needs a speaker of the language"
    }
   ],
   "rule_added": "Where no sense matched the concept by meaning, a second structural rule applies: if one Microsoft term is a single word and the others contain it plus a qualifier, the bare word is the concept and the longer ones are kinds of it. Anything still without a proposal is reported as having no sense that fits, not given the nearest word.",
@@ -1656,6 +1663,19 @@
      "Káàdì"
     ]
    }
+  ],
+  "rule": "Precision beats length. Length is a tiebreak only between senses that fit equally well; where one candidate matches what the word labels and another only nearly does, the precise one wins however long it is. All-caps entries are Microsoft's label style, not a different word. A loanword is left alone where the language really uses it (Filipino card, background, admin).",
+  "unresolved_label": "left English, needs a speaker of the language",
+  "changed_under_precision": [
+   "de Padding -> Innenabstand",
+   "de Admin -> Administrator",
+   "lb Admin -> Administrateur",
+   "lb Section -> Sektioun",
+   "hu Heading -> Címsor",
+   "cy Text -> Testun",
+   "cy Admin -> gweinyddwr",
+   "mt Text -> Test",
+   "mt Card -> kard"
   ]
  }
 }
