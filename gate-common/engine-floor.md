@@ -41,3 +41,23 @@ Measured on the FERRY gate device (API 30 emulator), 14 Dec 2026:
 Not yet measured, only inferred from the same engine being older than 87: `aspect-ratio` (88),
 `:is()/:where()` (88), logical properties (87 for the `inset-inline` family). `flex gap` (84) and
 `min()/max()/clamp()` (79) are old enough that this engine has them.
+
+## What is left, in the order it gets done
+
+The first pass took 26 property/file pairs to 16 (`python3 tools/release/engine-floor-check.py`).
+What remains is not mechanical, which is why it stopped there:
+
+1. **Direction-aware logical properties** - `inset-inline-start/end`, `margin-inline-start/end`,
+   `padding-inline-*`, `border-inline-*`, 26 declarations in eon.css, alhayat's app.html, sentrix's
+   index.html, ferry's homes.css and doc.css. A blind `left`/`right` fallback breaks the Arabic
+   layouts, which are the ones a person would notice first. Each needs an `[dir="rtl"]` override
+   beside the declaration, so it can be audited file by file.
+2. **color-mix**, 13 in eon.css. The mixes are of variables (`color-mix(in srgb, var(--c1) 22%,
+   transparent)`), so a literal freezes a themed colour and looks right in one theme and wrong in the
+   other. It needs a token per theme.
+3. **`:has()`**, 11 in eon.css - a selector rewrite, not a property swap.
+4. **The last `aspect-ratio`**, `.scan-box video` in ferry.css - it needs a wrapper to keep its square
+   on an engine without the property.
+
+`tools/release/engine-floor-check.py --fail` gets wired into the gate in the same commit that clears
+the last of them, so the check goes from absent to green rather than from red to red.
