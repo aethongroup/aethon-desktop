@@ -70,6 +70,11 @@ jobs:
       - name: Install the driver
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: The live app's console is quiet
+        # gate-streak reads this repository's run list, so it says which API it reads instead of
+        # inheriting one. The override that used to be a default existed only for its self-test, which
+        # passes its own fixture server and does not use this.
+        env:
+          GATE_STREAK_API: https://api.github.com
         run: |
           set +e
           node tools/release/console-clean.mjs https://prism-axd.pages.dev --expect-lang ar > /tmp/console.txt 2>&1

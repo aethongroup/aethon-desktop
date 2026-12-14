@@ -31,6 +31,12 @@ concurrency:
 jobs:
   record:
     runs-on: ubuntu-latest
+    # The console this record describes, named once for both steps. It is the subject, not a caller's
+    # choice: sentrix.aethongroup.workers.dev is the console the provenance file records, and a run
+    # that did not say which console it read would be measuring whatever the last default happened to
+    # be. The self-test does not read it (it runs before the requirement, on fixtures).
+    env:
+      PAGE_URL: https://sentrix.aethongroup.workers.dev/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
