@@ -110,6 +110,20 @@ post_notification() {
   adb shell "cmd notification post -S bigtext -t 'CORTEX proof' '$1' '$2'"
 }
 
+# band_diff <a.png> <b.png> - mean luma difference across the notification band, or nothing when the two frames
+# cannot be compared. The band is the lower third, where the app draws its list; the header and the tiles sit
+# above it, so a clock change is not counted as a row arriving. Measured on run 49246358951's frames: identical
+# frames give 0, and two different screens give 13-14.
+band_diff() {
+  command -v ffmpeg >/dev/null 2>&1 || return 1
+  local out
+  out=$(ffmpeg -hide_banner -nostdin -loglevel error -i "$1" -i "$2" -filter_complex \
+    "[0:v]crop=iw:ih*35/100:0:ih*60/100,format=gray[a];[1:v]crop=iw:ih*35/100:0:ih*60/100,format=gray[b];[a][b]blend=all_mode=difference,signalstats,metadata=print:file=-" \
+    -f null - 2>&1 | sed -n 's/.*signalstats.YAVG=//p' | head -1)
+  [ -n "$out" ] || return 1
+  printf '%s' "$out"
+}
+
 # judge_listener <logcat> <tag> - empty when the listener received the notification planted for it. The
 # wrapper logs "received <key>" the moment the listener is called, before it decides whether the page can
 # take it, so this reads the listener and not the bridge. A package whose whole purpose is the shade that
@@ -591,6 +605,9 @@ if [ -n "$EXPECT_SVC" ]; then
     adb shell input swipe 540 80 540 1200 300 >/dev/null 2>&1 || true
   fi
   sleep 2
+  # The panel as it stands before this plant, so "a row arrived" is a measured difference between two frames
+  # rather than a hope that the capture happened to contain one.
+  adb exec-out screencap -p > ev/panel-before.png 2>/dev/null || true
   post_notification cortexproof-shade 'shown with the panel open' > ev/panel-post-2.txt 2>&1 || true
   for i in $(seq 1 15); do
     adb logcat -d -s ${TAG}:I > ev/panel-open.logcat.txt 2>/dev/null || true
@@ -633,7 +650,37 @@ if [ -n "$EXPECT_SVC" ]; then
   else
     echo "NOTE: no frame was captured after the system shade closed"
   fi
-  echo "    what this does not prove, said here rather than left implied: the row's text. The release WebView exposes no text to this gate, so the evidence for the row itself is the captured frame beside the page's own log line."
+  # What the frame has to contain, measured rather than assumed. Three facts, each with its own failure:
+  # the window in front is the app's own and not the system's shade; the list band changed when the notification
+  # arrived; and where the runner can read text, the label of the app that posted it is in the band.
+  FOCUS_PANEL=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$FOCUS_PANEL" in
+    *"$PKG/"*) echo "PASS: the frame was captured with CORTEX's own window in front (${FOCUS_PANEL})" ;;
+    *NotificationShade*|*StatusBar*|*systemui*) fail "the frame was captured with the system shade in front, so it is a picture of Android's panel and not CORTEX's (focus: ${FOCUS_PANEL:-unreadable})" ;;
+    *) fail "the frame was captured with something other than CORTEX in front, so it cannot be a picture of CORTEX's panel (focus: ${FOCUS_PANEL:-unreadable})" ;;
+  esac
+  DIFF=$(band_diff ev/panel-before.png ev/cortex-shade.png || true)
+  if [ -z "$DIFF" ]; then
+    echo "NOTE: the notification band could not be compared with the frame taken before the plant (no ffmpeg, or a frame unreadable), so the row rests on the page's log line and the focus above"
+  else
+    case "$DIFF" in
+      0|0.0|0.00|0.000) fail "the panel's list band is identical before and after the notification arrived (mean luma difference $DIFF), so the row the page logged never reached the panel" ;;
+      *) echo "PASS: the panel's list band changed by mean luma $DIFF when the notification arrived, so a row appeared in the panel and not only in the log" ;;
+    esac
+  fi
+  if command -v tesseract >/dev/null 2>&1; then
+    ffmpeg -hide_banner -nostdin -loglevel error -y -i ev/cortex-shade.png -vf "crop=iw:ih*35/100:0:ih*60/100" ev/panel-band.png 2>/dev/null || true
+    if [ -s ev/panel-band.png ]; then
+      TEXT=$(tesseract ev/panel-band.png - 2>/dev/null | tr '\n' ' ')
+      case "$TEXT" in
+        *SHELL*|*Shell*|*"CORTEX proof"*|*"CORTEX Proof"*) echo "PASS: the band's own text reads back the app that posted it - so the row in CORTEX's panel is another app's notification ($(printf '%s' "$TEXT" | tr -s ' ' | cut -c1-80))" ;;
+        *) fail "the band does not read back the posting app's label; it reads: $(printf '%s' "$TEXT" | tr -s ' ' | cut -c1-200)" ;;
+      esac
+    fi
+  else
+    echo "NOTE: no OCR on this runner, so the row's text was not read back - the band difference and the focus are what this run measured, and the frame is kept for the eye"
+  fi
+  echo "    what this still does not prove, said here rather than left implied: the wording inside the card. The release WebView exposes no text to this gate, so the card's own words are the captured frame beside the page's own log line."
 fi
 
 echo "--- the console is live: a line the page prints reaches this log"
