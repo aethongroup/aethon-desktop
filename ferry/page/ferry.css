@@ -929,7 +929,9 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .rd-dial { position: relative; flex: 1 1 auto; min-height: 240px; display: grid; place-items: center; }
 .rd-ring {
   position: relative;
-  width: min(74vw, 290px); aspect-ratio: 1; border-radius: 50%;
+  /* height written out as well as aspect-ratio: an engine without aspect-ratio (Chrome 88) would
+   * otherwise size this box to its content and the circle would collapse. */
+  width: min(74vw, 290px); height: min(74vw, 290px); aspect-ratio: 1; border-radius: 50%;
   display: grid; place-items: center;
   box-shadow: inset 0 0 0 1px var(--glass-line), 0 0 0 10px rgba(63,224,198,.05), 0 0 0 22px rgba(63,224,198,.03);
 }
@@ -1125,7 +1127,7 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 .ph-btn-primary { flex: 1 0 100%; background: var(--accent); color: var(--on-accent); border-color: transparent; }
 
 .ph-mid { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
-.ph-stage { position: relative; display: grid; place-items: center; width: min(82vw, 320px); aspect-ratio: 1; }
+.ph-stage { position: relative; display: grid; place-items: center; width: min(82vw, 320px); height: min(82vw, 320px); aspect-ratio: 1; }
 .ph-stage .dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
 .ph-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 0 26px; }
 .ph-pct { font-size: 34px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

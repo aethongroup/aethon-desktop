@@ -17,7 +17,7 @@
       /* Opaque for its whole life: the exit lifts the layer, it never fades the fill. A fade turns the
          cover into a dim overlay and lets a user read the console through it for as long as the fade
          lasts - longer still when the machine is busy and the transition runs late. */
-      root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:'+bg+';overflow:hidden;pointer-events:none;touch-action:manipulation';
+      root.style.cssText='position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:2147483000;background:'+bg+';overflow:hidden;pointer-events:none;touch-action:manipulation';
       var m=Math.min(innerWidth,innerHeight);
       var S=Math.round(m*.46);
       var glow=document.createElement('div');
@@ -28,7 +28,7 @@
         r.style.cssText='position:absolute;left:50%;top:50%;width:'+S+'px;height:'+S+'px;margin:'+(-S/2)+'px 0 0 '+(-S/2)+'px;border-radius:50%;border:2px solid rgba(170,190,255,.7);opacity:0;pointer-events:none';return r});
       var N=idx===0?6:1,ls=[];
       for(var i=0;i<N;i++){var d=document.createElement('div');
-        d.style.cssText='position:absolute;inset:0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
+        d.style.cssText='position:absolute;top: 0; right: 0; bottom: 0; left: 0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
         box.appendChild(d);ls.push(d)}
       root.appendChild(glow);rings.forEach(function(r){root.appendChild(r)});root.appendChild(box);
       document.body.appendChild(root);

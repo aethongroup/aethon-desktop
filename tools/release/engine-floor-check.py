@@ -115,11 +115,34 @@ def main():
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
                 continue
+            # Comments are not declarations. "status-bar inset:" in a sentence is not an inset.
+            text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+            # A dvh/svh/lvh declaration with the same declaration in vh above it is compliant: a
+            # current engine takes the modern line and an old one takes the fallback. Flagging it
+            # anyway would mean the fallback could never satisfy this check.
+            for unit in ('dvh', 'svh', 'lvh'):
+                text = re.sub(
+                    r'(?<![\w-])([a-z-]+\s*:\s*[^;{}]*?)(\d(?:\.\d+)?)' + unit + r'\b([^;{}]*);',
+                    lambda m: '' if ('%svh' % m.group(2)) in text[max(0, m.start() - 160):m.start()]
+                    else m.group(0), text)
             for prop, pattern in PATTERNS.items():
                 since = versions.get(prop)
                 if since is None or since <= max_chrome:
                     continue
-                n = len(re.findall(pattern, text))
+                if prop == 'aspect-ratio':
+                    # aspect-ratio is only load-bearing when nothing else gives the box a height. A
+                    # rule that already declares a height renders the same on an engine without
+                    # aspect-ratio, which is the fallback main asked for and is what ferry.css does.
+                    keep = 0
+                    for m in re.finditer(pattern, text):
+                        start = text.rfind('{', 0, m.start())
+                        end = text.find('}', m.end())
+                        rule = text[start:end] if start >= 0 and end > start else ''
+                        if not re.search(r'(?<![\w-])height\s*:', rule):
+                            keep += 1
+                    n = keep
+                else:
+                    n = len(re.findall(pattern, text))
                 if n:
                     dmg = DAMAGE.get(prop, (9, 'no note recorded for this one.'))
                     found.append((dmg[0], prop, since, rel, n, dmg[1]))

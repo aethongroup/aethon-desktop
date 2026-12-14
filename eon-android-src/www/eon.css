@@ -45,10 +45,10 @@ h1{font-size:22px;margin:4px 0 6px}h2{font-size:17px;margin:0 0 8px}
 .mu{color:var(--mu)}.sm{font-size:12.5px}
 .hero{text-align:center;padding:18px 10px 8px}
 .orb{width:150px;height:150px;margin:6px auto 8px;position:relative}
-.orb i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--c1);opacity:.5;animation:rot 9s linear infinite}
-.orb i:nth-child(2){inset:12px;border-color:var(--c2);animation-duration:14s;animation-direction:reverse;border-style:dashed}
-.orb i:nth-child(3){inset:30px;border-color:var(--c1);animation-duration:6s}
-.orb b{position:absolute;inset:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c1) 40%,var(--c2));box-shadow:0 0 40px var(--glow),0 0 80px var(--glow);animation:pulse 3s ease-in-out infinite}
+.orb i{position:absolute;top: 0; right: 0; bottom: 0; left: 0;border-radius:50%;border:1px solid var(--c1);opacity:.5;animation:rot 9s linear infinite}
+.orb i:nth-child(2){top: 12px; right: 12px; bottom: 12px; left: 12px;border-color:var(--c2);animation-duration:14s;animation-direction:reverse;border-style:dashed}
+.orb i:nth-child(3){top: 30px; right: 30px; bottom: 30px; left: 30px;border-color:var(--c1);animation-duration:6s}
+.orb b{position:absolute;top: 48px; right: 48px; bottom: 48px; left: 48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c1) 40%,var(--c2));box-shadow:0 0 40px var(--glow),0 0 80px var(--glow);animation:pulse 3s ease-in-out infinite}
 @keyframes rot{to{transform:rotate(360deg)}}@keyframes pulse{50%{transform:scale(1.12)}}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -95,7 +95,7 @@ pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;paddin
 svg text{fill:var(--tx);font-size:11px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--stack) + var(--kb) + 12px);background:var(--bg2);border:1px solid var(--c1);padding:9px 16px;border-radius:12px;z-index:40;max-width:90%}
 .note{border:1px dashed var(--line);border-radius:12px;padding:8px 10px;color:var(--mu);font-size:12.5px}
-.orb .orbi{position:absolute;inset:34px;width:82px;height:82px;animation:pulse 3s ease-in-out infinite;filter:drop-shadow(0 0 14px var(--glow))}
+.orb .orbi{position:absolute;top: 34px; right: 34px; bottom: 34px; left: 34px;width:82px;height:82px;animation:pulse 3s ease-in-out infinite;filter:drop-shadow(0 0 14px var(--glow))}
 .stbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap;row-gap:4px}.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:11px;letter-spacing:.1em;color:var(--mu)}.chip b{color:var(--c1)}/* Sized from the widest locale, not from Arabic: Kannada measures 179px at 18px, Greek 155,
    Amharic 151, Chinese Traditional 134. Above 360px the clock holds that width so the header
    keeps the same weight in every language; below it the space is not there, so it sizes to
@@ -177,7 +177,7 @@ h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{fon
 .m{border-radius:2px!important}.m.u{background:transparent!important;border:1px solid var(--c1);color:var(--tx)}
 input,textarea,select{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:10px 2px;outline:none;font-weight:300}
 input:focus,textarea:focus,select:focus{border-bottom-color:var(--c1)!important}
-.orb b{background:none;box-shadow:none;border:1px solid var(--c1);animation:none;inset:62px}
+.orb b{background:none;box-shadow:none;border:1px solid var(--c1);animation:none;top: 62px; right: 62px; bottom: 62px; left: 62px;}
 .orb i{opacity:.35;animation-duration:40s}.orb i:nth-child(2){border-style:solid;animation-duration:60s}.orb i:nth-child(3){animation-duration:30s}
 .ring{background:conic-gradient(var(--c1) calc(var(--p)*1%),var(--line) 0)}.ring b{background:var(--bg)}
 .qc{border-radius:0!important;background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;padding:14px 2px!important;letter-spacing:.06em}.qc:hover{color:var(--c1)}
@@ -196,8 +196,8 @@ svg{stroke-width:1}
 
 .aeth-auth{display:none!important}
 
-.xo{position:fixed;inset:0;z-index:99999;background:rgba(3,12,27,.55);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);display:flex;align-items:flex-end;justify-content:center;animation:xf .22s ease both;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
-.xs{width:100%;max-width:520px;background:linear-gradient(180deg,rgba(125,225,245,.10),rgba(8,26,50,.82) 38%);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border:1px solid rgba(125,225,245,.22);border-bottom:0;border-radius:24px 24px 0 0;padding:26px 22px calc(22px + var(--sab));box-shadow:0 -14px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);animation:xu .32s cubic-bezier(.2,.9,.25,1) both;text-align:start}
+.xo{position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:99999;background:rgba(3,12,27,.55);-webkit-backdrop-filter:blur(14px) saturate(1.2);display:flex;align-items:flex-end;justify-content:center;animation:xf .22s ease both;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+.xs{width:100%;max-width:520px;background:linear-gradient(180deg,rgba(125,225,245,.10),rgba(8,26,50,.82) 38%);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(125,225,245,.22);border-bottom:0;border-radius:24px 24px 0 0;padding:26px 22px calc(22px + var(--sab));box-shadow:0 -14px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);animation:xu .32s cubic-bezier(.2,.9,.25,1) both;text-align:start}
 .xi{width:54px;height:54px;border-radius:16px;border:1px solid rgba(125,225,245,.3);display:flex;align-items:center;justify-content:center;margin-bottom:14px;background:rgba(125,225,245,.06)}.xi img{width:32px;height:32px}
 .xs h3{margin:0 0 6px;font:300 22px "Helvetica Neue","Segoe UI",sans-serif;letter-spacing:.04em;color:#eaf9ff}.xs p{margin:0 0 20px;color:#8fb3c4;font-size:14px;line-height:1.5}
 .xb{display:flex;flex-direction:column;gap:9px}.xb button{width:100%;min-height:48px;border-radius:14px;font:500 14px inherit;font-family:inherit;letter-spacing:.06em;cursor:pointer;transition:background .2s,transform .12s,border-color .2s}
@@ -209,8 +209,8 @@ svg{stroke-width:1}
 @keyframes xu{from{transform:translateY(40px) scale(.98);opacity:0}to{transform:none;opacity:1}}@keyframes xd{to{transform:translateY(30px);opacity:0}}
 @media(min-width:700px){.xo{align-items:flex-start;padding-top:16vh}.xs{border-bottom:1px solid rgba(125,225,245,.22);border-radius:22px;padding:28px;max-width:440px}.xb{flex-direction:row-reverse}.xb button{width:auto;flex:1}}
 @media(prefers-reduced-motion:reduce){.xo,.xs{animation:none!important}}
-.xo{position:fixed;inset:0;z-index:99999;background:rgba(3,12,27,.55);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);display:flex;align-items:flex-end;justify-content:center;animation:xf .22s ease both;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
-.xs{width:100%;max-width:520px;background:linear-gradient(180deg,rgba(125,225,245,.10),rgba(8,26,50,.92) 38%);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border:1px solid rgba(125,225,245,.22);border-bottom:0;border-radius:24px 24px 0 0;padding:24px 20px calc(18px + var(--sab));box-shadow:0 -14px 60px rgba(0,0,0,.55);animation:xu .32s cubic-bezier(.2,.9,.25,1) both;text-align:start;max-height:88vh;display:flex;flex-direction:column}
+.xo{position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:99999;background:rgba(3,12,27,.55);-webkit-backdrop-filter:blur(14px) saturate(1.2);display:flex;align-items:flex-end;justify-content:center;animation:xf .22s ease both;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+.xs{width:100%;max-width:520px;background:linear-gradient(180deg,rgba(125,225,245,.10),rgba(8,26,50,.92) 38%);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(125,225,245,.22);border-bottom:0;border-radius:24px 24px 0 0;padding:24px 20px calc(18px + var(--sab));box-shadow:0 -14px 60px rgba(0,0,0,.55);animation:xu .32s cubic-bezier(.2,.9,.25,1) both;text-align:start;max-height:88vh;display:flex;flex-direction:column}
 .xs h3{margin:0 0 6px;font:300 22px "Helvetica Neue","Segoe UI",sans-serif;letter-spacing:.04em;color:#eaf9ff;text-transform:none}.xs p{margin:0 0 12px;color:#8fb3c4;font-size:13px;line-height:1.5}
 .xb{display:flex;gap:9px;margin-top:12px}.xb button{width:100%;min-height:46px;border-radius:14px;font-family:inherit;font-size:14px;cursor:pointer;transition:background .2s,border-color .2s}
 .xg{background:rgba(125,225,245,.05);color:#eaf9ff;border:1px solid rgba(125,225,245,.28)}.xg:hover{background:rgba(125,225,245,.14);border-color:#7de1f5}
@@ -227,7 +227,7 @@ svg{stroke-width:1}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 :focus-visible{outline:2px solid var(--c1);outline-offset:2px}
 /* first-open: once per device */
-.fo{position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:calc(26px + var(--sat)) calc(26px + var(--sar)) calc(60px + var(--sab)) calc(26px + var(--sal));background:radial-gradient(620px 460px at 50% 30%,color-mix(in srgb,var(--c1) 13%,transparent),transparent 72%),var(--bg);overflow:hidden;cursor:pointer}
+.fo{position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:calc(26px + var(--sat)) calc(26px + var(--sar)) calc(60px + var(--sab)) calc(26px + var(--sal));background:radial-gradient(620px 460px at 50% 30%,color-mix(in srgb,var(--c1) 13%,transparent),transparent 72%),var(--bg);overflow:hidden;cursor:pointer}
 .fo.xc{animation:fou .4s ease both}
 .fo:focus,.fo:focus-visible{outline:none}
 @keyframes fof{from{opacity:0}to{opacity:1}}
@@ -237,14 +237,14 @@ svg{stroke-width:1}
 .fob{width:100%;max-width:430px;text-align:center;animation:fof .32s ease both}
 .fom{width:132px;height:132px;position:relative;margin:0 auto 22px;background:url(arcs-512.png) center/contain no-repeat;filter:drop-shadow(0 0 14px var(--glow));animation:fobr 6s ease-in-out infinite}
 .fom.vid{width:176px;height:176px;background:none;animation:none;margin-bottom:24px}
-.fom.vid::after{inset:-16px}
-.fov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 76%);mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 76%)}
+.fom.vid::after{top: -16px; right: -16px; bottom: -16px; left: -16px;}
+.fov{position:absolute;top: 0; right: 0; bottom: 0; left: 0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 76%);mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 76%)}
 [data-theme=light] .fov{display:none}
 [data-theme=light] .fom.vid{background:url(arcs-512.png) center/contain no-repeat;filter:drop-shadow(0 0 10px var(--glow)) saturate(1.6) brightness(.5)}
 .fom.still{animation:none}
 [data-theme=light] .fom{animation-name:folight}
 @keyframes folight{0%,100%{transform:scale(.97);filter:drop-shadow(0 0 8px var(--glow)) saturate(1.6) brightness(.5)}50%{transform:scale(1.04);filter:drop-shadow(0 0 16px var(--glow)) saturate(1.6) brightness(.56)}}
-.fom::after{content:"";position:absolute;inset:-22px;border-radius:50%;border:1px dashed color-mix(in srgb,var(--c1) 30%,transparent);animation:rot 24s linear infinite}
+.fom::after{content:"";position:absolute;top: -22px; right: -22px; bottom: -22px; left: -22px;border-radius:50%;border:1px dashed color-mix(in srgb,var(--c1) 30%,transparent);animation:rot 24s linear infinite}
 @keyframes fobr{0%,100%{transform:scale(.97);filter:drop-shadow(0 0 10px var(--glow))}50%{transform:scale(1.04);filter:drop-shadow(0 0 22px var(--glow))}}
 .fow b{display:block;font-weight:300;font-size:25px;letter-spacing:.44em;text-indent:.44em;animation:foas 1.3s cubic-bezier(.2,.8,.2,1) both}
 @keyframes foas{from{letter-spacing:.95em;opacity:0;filter:blur(3px)}to{letter-spacing:.44em;opacity:1;filter:none}}
@@ -258,7 +258,7 @@ svg{stroke-width:1}
 @media(prefers-reduced-motion:reduce){.fom,.fom::after,.fop,.fow b,.fow span,.fol,.foc,.fobt{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}}
 
 /* in-app update card */
-.ota{position:fixed;left:12px;right:12px;bottom:calc(70px + var(--sab));z-index:9997;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-top-color:var(--c1);border-radius:14px;background:color-mix(in srgb,var(--bg2) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 10px 34px rgba(0,0,0,.42);animation:otain .34s cubic-bezier(.2,.9,.25,1) both}
+.ota{position:fixed;left:12px;right:12px;bottom:calc(70px + var(--sab));z-index:9997;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-top-color:var(--c1);border-radius:14px;background:color-mix(in srgb,var(--bg2) 88%,transparent);-webkit-backdrop-filter:blur(18px);box-shadow:0 10px 34px rgba(0,0,0,.42);animation:otain .34s cubic-bezier(.2,.9,.25,1) both}
 .ota.xc{animation:otaout .22s ease both}
 @keyframes otain{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes otaout{to{opacity:0;transform:translateY(10px)}}
@@ -292,7 +292,7 @@ svg{stroke-width:1}
   .top{padding:2px 0 8px}
   .hero{padding:4px 8px 2px}
   .orb{width:96px;height:96px;margin:2px auto 4px}
-  .orb .orbi{inset:21px;width:54px;height:54px}
+  .orb .orbi{top: 21px; right: 21px; bottom: 21px; left: 21px;width:54px;height:54px}
   .core .ct{font-size:22px}
   .core .cs{font-size:10px;letter-spacing:.16em}
   .grid{gap:8px}
@@ -419,7 +419,7 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
    the box inside the visible area above the bottom stack, with a floor of one third of the visible height so
    a large inset shortens the conversation instead of collapsing it. Where the visible area cannot hold the
    stack plus the floor, the floor wins and the page scrolls - the floor is the promise, the cap is the fit. */
-.pg:has(.composer) .chat{max-height:clamp(calc((100dvh - var(--kb))/3),46dvh,calc(100dvh - var(--stack) - 10px - var(--kb)))}
+.pg:has(.composer) .chat{max-height:clamp(calc((100vh - var(--kb))/3),46vh,calc(100vh - var(--stack) - 10px - var(--kb)));max-height:clamp(calc((100dvh - var(--kb))/3),46dvh,calc(100dvh - var(--stack) - 10px - var(--kb)))}
 /* Belt for the same bug: an anchored or keyboard scroll keeps the last bubble clear of the composer's measured
    height, never a magic number. */
 .pg:has(.composer) .chat{scroll-padding-bottom:calc(var(--ch) + var(--fh) + 8px)}
@@ -516,7 +516,7 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
  .pg:has(.composer){padding-bottom:calc(var(--ch) + var(--fh) + 24px + var(--kb))}
  .pg:has(.composer)~.ft{left:230px;right:0;bottom:var(--kb)}
  [dir=rtl] .pg:has(.composer)~.ft{left:0;right:230px}
- .pg:has(.composer) .chat{max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
+ .pg:has(.composer) .chat{max-height:calc(100vh - var(--ch) - var(--fh) - 40px - var(--kb));max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
  /* 88% of a 1,300px column is a 1,140px line of text: readable width is the thing a transcript needs, so the
     bubbles keep their 88% on a phone and cap at 720px where the column is wider than a reading column. */
  .chat .m{max-width:min(720px,88%)}
@@ -542,7 +542,7 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 12px 24px -20px rgba(0,0,0,.9)}
 .rgd{position:relative;width:72px;height:72px;margin:0 auto}
 .rgd svg{display:block}
-.rgd b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--tx)}
+.rgd b{position:absolute;top: 0; right: 0; bottom: 0; left: 0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--tx)}
 .rg>span{display:block;margin-top:6px;font-size:10.5px;line-height:1.25;color:var(--mu)}
 .lk-card{background:var(--glass);border:1px solid var(--glass-line);border-radius:18px;padding:14px;margin:0 0 12px;
   backdrop-filter:blur(12px) saturate(1.15);-webkit-backdrop-filter:blur(12px) saturate(1.15);

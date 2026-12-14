@@ -1,15 +1,15 @@
 {
- "when": "2026-12-13T18:34:50.665Z",
+ "when": "2026-12-14T17:50:54.815Z",
  "results": [
   {
    "name": "opening screen leaves once the app is on screen",
    "pass": true,
-   "detail": "631 ms"
+   "detail": "806 ms"
   },
   {
    "name": "the address is shown",
    "pass": true,
-   "detail": "http://172.20.114.24:8792"
+   "detail": "http://172.20.18.245:8792"
   },
   {
    "name": "QR drawn in the address card",
@@ -19,17 +19,17 @@
   {
    "name": "build stamp in the page",
    "pass": true,
-   "detail": "v2fee8ea"
+   "detail": "va81556e"
   },
   {
    "name": "a 5 MiB file picked in the browser arrives on the device",
    "pass": true,
-   "detail": "5.0 MiB in 0.23s, sha256 equal"
+   "detail": "5.0 MiB in 0.39s, sha256 equal"
   },
   {
    "name": "the row reports bytes, not a guess",
    "pass": true,
-   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 4a2d2965581874ac…"
+   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 a8207dfb10a8184a…"
   },
   {
    "name": "a dropped file arrives",
@@ -88,7 +88,7 @@
   {
    "name": "nothing left the origin",
    "pass": true,
-   "detail": "114 requests, all to this engine"
+   "detail": "115 requests, all to this engine"
   },
   {
    "name": "no console errors",

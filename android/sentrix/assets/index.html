@@ -1274,7 +1274,7 @@ if (window.sxUpdateBridge()) {
       /* Opaque for its whole life: the exit lifts the layer, it never fades the fill. A fade turns the
          cover into a dim overlay and lets a user read the console through it for as long as the fade
          lasts - longer still when the machine is busy and the transition runs late. */
-      root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:'+bg+';overflow:hidden;pointer-events:none;touch-action:manipulation';
+      root.style.cssText='position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:2147483000;background:'+bg+';overflow:hidden;pointer-events:none;touch-action:manipulation';
       var m=Math.min(innerWidth,innerHeight);
       var S=Math.round(m*.46);
       var glow=document.createElement('div');
@@ -1285,7 +1285,7 @@ if (window.sxUpdateBridge()) {
         r.style.cssText='position:absolute;left:50%;top:50%;width:'+S+'px;height:'+S+'px;margin:'+(-S/2)+'px 0 0 '+(-S/2)+'px;border-radius:50%;border:2px solid rgba(170,190,255,.7);opacity:0;pointer-events:none';return r});
       var N=idx===0?6:1,ls=[];
       for(var i=0;i<N;i++){var d=document.createElement('div');
-        d.style.cssText='position:absolute;inset:0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
+        d.style.cssText='position:absolute;top: 0; right: 0; bottom: 0; left: 0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
         box.appendChild(d);ls.push(d)}
       root.appendChild(glow);rings.forEach(function(r){root.appendChild(r)});root.appendChild(box);
       document.body.appendChild(root);
@@ -1348,7 +1348,7 @@ if(location.search.indexOf('shell=1')>=0){var __sxn=0;var __sxf=function(){if(++
       /* Opaque for its whole life: the exit lifts the layer, it never fades the fill. A fade turns the
          cover into a dim overlay and lets a user read the console through it for as long as the fade
          lasts - longer still when the machine is busy and the transition runs late. */
-      root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:'+bg+';overflow:hidden;pointer-events:none;touch-action:manipulation';
+      root.style.cssText='position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:2147483000;background:'+bg+';overflow:hidden;pointer-events:none;touch-action:manipulation';
       var m=Math.min(innerWidth,innerHeight);
       var S=Math.round(m*.46);
       var glow=document.createElement('div');
@@ -1359,7 +1359,7 @@ if(location.search.indexOf('shell=1')>=0){var __sxn=0;var __sxf=function(){if(++
         r.style.cssText='position:absolute;left:50%;top:50%;width:'+S+'px;height:'+S+'px;margin:'+(-S/2)+'px 0 0 '+(-S/2)+'px;border-radius:50%;border:2px solid rgba(170,190,255,.7);opacity:0;pointer-events:none';return r});
       var N=idx===0?6:1,ls=[];
       for(var i=0;i<N;i++){var d=document.createElement('div');
-        d.style.cssText='position:absolute;inset:0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
+        d.style.cssText='position:absolute;top: 0; right: 0; bottom: 0; left: 0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
         box.appendChild(d);ls.push(d)}
       root.appendChild(glow);rings.forEach(function(r){root.appendChild(r)});root.appendChild(box);
       document.body.appendChild(root);
@@ -1756,7 +1756,7 @@ const SXKEY='sx-lang';
 const SX_PACKS=()=>{try{const pk=document.getElementById('sx-packs');return pk?JSON.parse(pk.textContent):{}}catch(e){return {}}};
 const TL=(function(){try{const t=localStorage.getItem('sx-tl');if(t){localStorage.setItem(SXKEY,t);localStorage.removeItem('sx-tl');return t}return localStorage.getItem(SXKEY)||'en'}catch(e){return 'en'}})();
 const cur=TL||LANG;
-const sxLine=msg=>{try{let d=document.getElementById('sx-langline');if(!d){d=document.createElement('div');d.id='sx-langline';d.setAttribute('role','status');d.style.cssText='position:fixed;inset-inline:0;bottom:0;z-index:100;background:#1b1f2a;color:#eef1fa;border-top:1px solid #3a4256;padding:8px;text-align:center;font-size:13px';document.body.append(d)}d.textContent=msg}catch(e){}};
+const sxLine=msg=>{try{let d=document.getElementById('sx-langline');if(!d){d=document.createElement('div');d.id='sx-langline';d.setAttribute('role','status');d.style.cssText='position:fixed;left: 0; right: 0;bottom:0;z-index:100;background:#1b1f2a;color:#eef1fa;border-top:1px solid #3a4256;padding:8px;text-align:center;font-size:13px';document.body.append(d)}d.textContent=msg}catch(e){}};
 const sxResolve=async()=>{
  /* The offered set comes from the data, never from a literal: the embedded packs where a surface embeds them
     (the phone payload), otherwise the host's own index, which is generated from the same file the packs come
@@ -1812,7 +1812,7 @@ if(TL&&TL!=='en'&&TL!=='ar'){
    /* No pack, no pretence: say so on the page instead of showing English under a foreign label. */
    P=null;try{localStorage.setItem(SXKEY,'en');localStorage.removeItem('sx-tl')}catch(e){}document.documentElement.lang='en';document.documentElement.dir='ltr';
    const b=document.createElement('div');b.textContent='The '+nm(TL)+' language pack did not load ('+e.message+'). Showing English.';
-   b.style.cssText='position:fixed;top:0;inset-inline:0;z-index:100;background:#c81e43;color:#fff;padding:8px;text-align:center;font-size:13px';document.body.append(b);
+   b.style.cssText='position:fixed;top:0;left: 0; right: 0;z-index:100;background:#c81e43;color:#fff;padding:8px;text-align:center;font-size:13px';document.body.append(b);
    /* push the page down instead of covering the header's own controls */
    document.body.style.paddingTop=(b.offsetHeight+4)+'px';
    return;
@@ -1820,7 +1820,7 @@ if(TL&&TL!=='en'&&TL!=='ar'){
   mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
   run();
   const note=document.createElement('div');note.textContent='Machine translation, not reviewed by a person. Workflow names and code stay as written.';
-  note.style.cssText='position:fixed;bottom:8px;inset-inline:8px;z-index:99;padding:6px 10px;border-radius:10px;background:rgba(10,14,26,.72);color:#dfe6ff;font-size:12px;text-align:center;pointer-events:none';
+  note.style.cssText='position:fixed;bottom:8px;left: 8px; right: 8px;z-index:99;padding:6px 10px;border-radius:10px;background:rgba(10,14,26,.72);color:#dfe6ff;font-size:12px;text-align:center;pointer-events:none';
   document.body.append(note);
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,50);
@@ -1849,7 +1849,7 @@ const ask2fa=(ch)=>{const code=el('input',{placeholder:'6-digit code, or a recov
  const go=el('button',{onclick:async()=>{try{const r=await api('POST','/api/login/2fa',{challenge:ch,code:code.value});KEY=r.token;localStorage.setItem('sx-key',KEY);location.reload()}catch(e){msg.textContent=T(e.message)}}},'Continue');
  close=sxModal('Two-factor authentication',el('div',{class:'mut'},'Open your authenticator app and enter the code for IDENT.'),code,msg,el('div',{class:'row'},go,el('button',{class:'g',onclick:()=>close()},'Cancel')))};
 const sxShow=(title,text)=>{let close;const box=el('textarea',{rows:10,readonly:true,style:'width:100%;font-family:monospace'});box.value=text;close=sxModal(title,box,el('div',{class:'row'},el('button',{onclick:()=>{box.select();try{document.execCommand('copy')}catch(e){}}},'Copy'),el('button',{class:'g',onclick:()=>close()},'Close')))};
-const sxModal=(title,...kids)=>{const box=el('div',{style:'position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:99;padding:12px'},el('div',{class:'card',style:'padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px'},el('b',{},title),...kids));document.body.append(box);return()=>box.remove()};
+const sxModal=(title,...kids)=>{const box=el('div',{style:'position:fixed;top: 0; right: 0; bottom: 0; left: 0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:99;padding:12px'},el('div',{class:'card',style:'padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px'},el('b',{},title),...kids));document.body.append(box);return()=>box.remove()};
 $('#aigen').onclick=()=>{const ta=el('textarea',{rows:5,placeholder:'For example: when a customer fills my form, save it in Airtable and tell the team on Slack',style:'width:100%'}),msg=el('div',{class:'mut'});let close;
  const go=el('button',{onclick:async()=>{if(ta.value.trim().length<8){msg.textContent=T('Write a bit more.');return}go.disabled=true;msg.textContent=T('Working... this can take up to a minute');try{const r=await api('POST','/api/workflows/generate',{prompt:ta.value});close();await loadList();alert('Created "'+r.workflow.name+'". It is off until you turn it on.'+(r.needs.length?'\nAdd these secrets first: '+r.needs.join(', '):'')+(r.warnings.length?'\n'+r.warnings.join('\n'):''))}catch(e){go.disabled=false;msg.textContent=T(e.message)}}},'Generate'),cancel=el('button',{class:'g',onclick:()=>close()},'Cancel');
  close=sxModal('Describe the automation in your own words',ta,msg,el('div',{class:'row'},go,cancel))};
