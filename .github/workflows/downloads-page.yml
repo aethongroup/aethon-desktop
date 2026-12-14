@@ -40,12 +40,12 @@ on:
     # and stops right there when they are the same commit - no release listing, no generation, no deploy.
     # Only when the live generation is older does it fall through to the normal path, where the feed
     # comparison below still decides whether anything deploys.
-    # 2026-12-13, paused for the rest of the day by the account owner: the free Worker allowance is
-    # being spent faster than it is earned (223, then 331, then 503 requests per five minutes on the
-    # download project between 11:40Z and 11:50Z), and every clock-driven check and deploy is off until
-    # the 00:00Z reset. Restore this line at the reset - it is the sweep that keeps the page honest
+    # 2026-12-13 11:55Z paused, 2026-12-14 00:00Z restored, by the account owner: the free Worker
+    # allowance was being spent faster than it was earned (223, then 331, then 503 requests per five
+    # minutes on the download project between 11:40Z and 11:50Z), so every clock-driven check and deploy
+    # was off until the 00:00Z reset. Restored at the reset - it is the sweep that keeps the page honest
     # between releases, and a paused check misses nothing a running one would catch inside one day.
-    # - cron: '*/30 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       skip_deploy:
