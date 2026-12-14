@@ -2459,3 +2459,22 @@ The habit that caught it, and the one to keep: after a push, read your own tree,
 `git show --stat <commit>` or `git ls-tree -r <commit> --name-only | grep <the new file>`. A file that is new
 must be `git add`ed explicitly; `-a` will never carry it. If a commit message names a file, that commit should
 be able to show it.
+
+
+## Count the matches before you read any of them
+
+Three times on 2026-12-14, one shape. A grep whose output was cut - by `head`, by a range, by an awk field -
+was read as an absence of the thing searched for, and each time the absence was reported as a defect in the
+instrument. The worst was the fill: `grep 'canvas filled' | head -12` returned twelve lines from the icon
+generator, each containing the word "canvas", and the fill's own confirmation line was never printed to me.
+I told the shell agent the bridge had returned neither of its two answers. It had returned the right answer
+eight times.
+
+The rule: count first, read second. `grep -c` before `grep | head`, and never treat a truncated result as a
+negative one. A grep that matched nothing and a grep whose output was cut look identical at the bottom of a
+terminal, and only the count separates them.
+
+The corollary is the one that costs trust: "the instrument did not answer" is a claim about the instrument,
+so it needs the same evidence as any other finding - the exact command, its match count, and what it
+printed - before it goes to anyone.
+
