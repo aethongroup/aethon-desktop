@@ -158,9 +158,12 @@ for (const f of files) {
      re-translated, and only a value that comes back with the name intact may replace it. */
   /* In repair mode the keys file is not the target list: the target is every value in the pack that
      dropped an invariant name, whatever key carries it. */
+  /* A cell that still carries the English key is a placeholder, not a translation - the pack has the key so the
+     run that adds keys skips it, and it stays English forever. --fill-english treats those as missing. */
+  const FILL_ENGLISH = args.includes('--fill-english');
   const missing = REPAIR
     ? [...p.map.keys()].filter(k => { const n = lostName(k, p.map.get(k)); return n && !String(p.map.get(k)).toLowerCase().includes(n.toLowerCase()); })
-    : KEYS.filter(k => !p.map.has(k));
+    : KEYS.filter(k => !p.map.has(k) || (FILL_ENGLISH && String(p.map.get(k)) === k));
   if (!missing.length) continue;
   const target = targetFor(code);
   if (DRY) { console.log('would  ' + code.padEnd(6) + 'target ' + target.padEnd(4) + ROUTE + '  ' + missing.length + ' key(s)  ' + missing.join(' | ').slice(0, 60)); continue; }

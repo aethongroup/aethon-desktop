@@ -639,6 +639,946 @@
       "observed": "2026-12-14",
       "source_shape": "two short sentences about an update that is not available yet",
       "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "am",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ar",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, because Arabic is hand-written and a machine pass over it is refused",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "az",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "be",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ceb",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "co",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "cy",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "eo",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "eu",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "fy",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ga",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "gd",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "gu",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ha",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "haw",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ig",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ja",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "jw",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "kk",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "kn",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ku",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ky",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "la",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "lo",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "mi",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ml",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "mn",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "mt",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "my",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ne",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ny",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "or",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "rw",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "sd",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "sm",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "sn",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "so",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "su",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "te",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "tg",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "ug",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "uz",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "yi",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "yo",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "zh-CN",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "zh-TW",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX site",
+      "locale": "zu",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "am",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ar",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, because Arabic is hand-written and a machine pass over it is refused",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "az",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "be",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ceb",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "co",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "cy",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "eo",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "eu",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "fy",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ga",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "gd",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "gu",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ha",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "haw",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ig",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ja",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "jw",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "kk",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "kn",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ku",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ky",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "la",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "lo",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "mi",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ml",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "mn",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "mt",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "my",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ne",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ny",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "or",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "rw",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "sd",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "sm",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "sn",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "so",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "su",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "te",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "tg",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "ug",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "uz",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "yi",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "yo",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "zh-CN",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "zh-TW",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "CORTEX desk",
+      "locale": "zu",
+      "key": "The new version is not available yet. What you have still works.",
+      "carries": "The new version is not available yet. What you have still works.",
+      "reads_as": "English, left as the fallback",
+      "observed": "2026-12-14",
+      "source_shape": "two short sentences about an update that is not available yet",
+      "status": "awaiting-native-check"
     }
   ]
 }
