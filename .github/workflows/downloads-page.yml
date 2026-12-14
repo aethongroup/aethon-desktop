@@ -60,6 +60,15 @@ on:
         required: false
         default: 'false'
         type: string
+      full_release_list:
+        # Read every page of every release list instead of stopping where the previous generation says to.
+        # The daily cron does this on its own; this input exists so a full read can be taken and served
+        # without waiting for it, which is how the duplicate baseline is set from a full read rather than
+        # from whatever window the last generation happened to cover.
+        description: 'read the full release lists (the daily cron does this; use it to take a full read now)'
+        required: false
+        default: 'false'
+        type: string
       pin:
         # One product, one platform, one version, for a few minutes. Written by a release run that needs
         # the app to see a build the feed does not yet offer, and removed by a dispatch with this empty.
@@ -230,7 +239,7 @@ jobs:
           # permanent state: a carried row is a claim nothing re-checked. One full read a day reconciles
           # every carried row and every carried duplicate-name entry against the real list, so nothing
           # stays carried for more than a day. Costs about twelve requests, once.
-          DATUM_FULL_RELEASE_LIST: ${{ github.event.schedule == '37 3 * * *' && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
@@ -413,7 +422,7 @@ jobs:
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
           # Same as the decide probe above: the daily rebuild is the full read that reconciles
           # everything the other runs carried forward.
-          DATUM_FULL_RELEASE_LIST: ${{ github.event.schedule == '37 3 * * *' && '1' || '' }}
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
