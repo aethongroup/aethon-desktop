@@ -413,7 +413,11 @@ pick_arabic() {
       case "$y" in ''|*[!0-9]*) y=0 ;; esac
       if [ "$y" -ge 160 ] && [ "$y" -le 1180 ]; then echo "Arabic is on screen at $xy"; adb shell input tap $xy; return 0; fi
     fi
-    echo "Arabic is not on screen yet; scrolling the language list"
+    # Keep what the page actually reported on every attempt. The last rows.json is the one from the
+    # end of the run, by which time the sheet is closed - so a language step that fails leaves no
+    # evidence of what the page was saying while the sheet was open.
+    cp "$EV/rows.json" "$EV/lang-rows-$i.json" 2>/dev/null || true
+    echo "Arabic is not on screen yet (the page reported: $(rows_report)); scrolling the language list"
     adb shell input swipe 360 1000 360 420 400
     sleep 2
   done
