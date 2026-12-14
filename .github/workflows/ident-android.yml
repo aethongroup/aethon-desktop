@@ -274,7 +274,7 @@ jobs:
       - name: The APK is signed by IDENT's recorded key
         shell: bash
         env:
-          EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
+          EXPECT: ${{ inputs.expect_sha }}
         run: |
           set -e
           # The file the build step wrote, by name. A search for the newest *.apk in the workspace
@@ -286,6 +286,13 @@ jobs:
             test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
             echo "the APK this run built: $APK"
             rc=0
+            # The pin comes from tools/android/published-signers.txt, not from this dispatch. A value the
+            # caller can set is a check that agrees with whatever it is given: on 11 Dec one FERRY build went
+            # out signed by another key and nothing refused it.
+            REC=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="IDENT"{print $2; exit}' tools/android/published-signers.txt)
+            test -n "$REC" || { echo "COULD-NOT-RUN: no IDENT line in tools/android/published-signers.txt, so there is nothing to compare against"; exit 3; }
+            if [ -n "$EXPECT" ] && [ "$EXPECT" != "$REC" ]; then echo "FAIL: this dispatch passed expect_sha=$EXPECT and the recorded certificate for IDENT is $REC; a dispatch cannot choose a product's signing identity"; exit 1; fi
+            EXPECT="$REC"
             bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
             cat /tmp/signer.txt
             # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,

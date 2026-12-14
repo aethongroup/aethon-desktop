@@ -643,13 +643,20 @@ jobs:
         # after the build and reads the APK this run copied out, by name, and refuses when that is absent.
         shell: bash
         env:
-          EXPECT: ${{ inputs.expect_sha || 'e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f' }}
+          EXPECT: ${{ inputs.expect_sha }}
         run: |
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: no LUCID-*.apk in the workspace, so nothing this run built can be read for its signer"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           echo "the APK this run built: $APK"
           rc=0
+          # The pin comes from tools/android/published-signers.txt, not from this dispatch. A value the
+          # caller can set is a check that agrees with whatever it is given: on 11 Dec one FERRY build went
+          # out signed by another key and nothing refused it.
+          REC=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="LUCID"{print $2; exit}' tools/android/published-signers.txt)
+          test -n "$REC" || { echo "COULD-NOT-RUN: no LUCID line in tools/android/published-signers.txt, so there is nothing to compare against"; exit 3; }
+          if [ -n "$EXPECT" ] && [ "$EXPECT" != "$REC" ]; then echo "FAIL: this dispatch passed expect_sha=$EXPECT and the recorded certificate for LUCID is $REC; a dispatch cannot choose a product's signing identity"; exit 1; fi
+          EXPECT="$REC"
           bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
           cat /tmp/signer.txt
           # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
