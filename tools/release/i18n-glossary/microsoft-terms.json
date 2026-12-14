@@ -1036,5 +1036,626 @@
     }
    }
   }
+ },
+ "proposals": {
+  "note": "Proposed by the language lane (Instinct), 2026-12-14, pending review by main. The rule is not a guess: each word's use in our product is written down, and the proposal is the Microsoft sense that matches that use; where none matches, the row says so instead of choosing the nearest word.",
+  "rows": [
+   {
+    "loc": "lb",
+    "term": "Background",
+    "proposed": "Hannergrond",
+    "sense": "the colour or image behind a section",
+    "why": "the one Microsoft sense that is the colour or image behind a section; the others are Desktop-Hannergrond, Hannergrondbild, Desktopmuster"
+   },
+   {
+    "loc": "lb",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 2 senses that fit (Text, TEXT)"
+   },
+   {
+    "loc": "lb",
+    "term": "Admin",
+    "proposed": "Admin",
+    "sense": "the administrator role",
+    "why": "shortest of 2 senses that fit (Administrateur, Admin)"
+   },
+   {
+    "loc": "lb",
+    "term": "Section",
+    "proposed": "Beräich",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (Beräich, Presentatiounsberäich)"
+   },
+   {
+    "loc": "lb",
+    "term": "Card",
+    "proposed": "Kaart",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are Smartcard"
+   },
+   {
+    "loc": "az",
+    "term": "Background",
+    "proposed": "fon",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (fon, arxa fon, Fon)"
+   },
+   {
+    "loc": "az",
+    "term": "Text",
+    "proposed": "Mətn",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Mətn, mətn, TEXT)"
+   },
+   {
+    "loc": "az",
+    "term": "Section",
+    "proposed": "bölmə",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (bölmə, təqdimat bölməsi)"
+   },
+   {
+    "loc": "az",
+    "term": "Card",
+    "proposed": "kart",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are smart-kart"
+   },
+   {
+    "loc": "az",
+    "term": "Admin",
+    "proposed": "inzibatçı",
+    "sense": "the administrator role",
+    "why": "the one Microsoft sense that is the administrator role; the others are İdarə, kompüter inzibatçısı"
+   },
+   {
+    "loc": "de",
+    "term": "Background",
+    "proposed": "Hintergrund",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (Hintergrund, im Hintergrund, Hintergrundseite)"
+   },
+   {
+    "loc": "de",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 2 senses that fit (Text, TEXT)"
+   },
+   {
+    "loc": "de",
+    "term": "Padding",
+    "proposed": "Abstand",
+    "sense": "the space inside a block, between its edge and its content",
+    "why": "shortest of 2 senses that fit (Innenabstand, Abstand)"
+   },
+   {
+    "loc": "de",
+    "term": "Admin",
+    "proposed": "Admin",
+    "sense": "the administrator role",
+    "why": "shortest of 2 senses that fit (Administrator, Admin)"
+   },
+   {
+    "loc": "de",
+    "term": "Section",
+    "proposed": "Abschnitt",
+    "sense": "a section of a page",
+    "why": "the one Microsoft sense that is a section of a page; the others are Präsentationsabschnitt"
+   },
+   {
+    "loc": "de",
+    "term": "Card",
+    "proposed": "Karte",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are Infokarte, Smartcard"
+   },
+   {
+    "loc": "eu",
+    "term": "Background",
+    "proposed": "atzeko plano",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 4 senses that fit (mahaigainaren atzeko plano, atzeko plano, Atzeko planoa, atzeko planoaren efektu)"
+   },
+   {
+    "loc": "eu",
+    "term": "Text",
+    "proposed": "testu",
+    "sense": "a text block",
+    "why": "the one Microsoft sense that is a text block; the others are testu-mezu, SMS mezu, SMS"
+   },
+   {
+    "loc": "eu",
+    "term": "Admin",
+    "proposed": "administratzaile",
+    "sense": "the administrator role",
+    "why": "shortest of 2 senses that fit (administratzaile, administratzailea)"
+   },
+   {
+    "loc": "eu",
+    "term": "Section",
+    "proposed": "sekzio",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (sekzio, aurkezpen-sekzio)"
+   },
+   {
+    "loc": "eu",
+    "term": "Card",
+    "proposed": "txartel",
+    "sense": "a page-builder block that holds content",
+    "why": "shortest of 3 senses that fit (txartel, txartel adimendun, txartela)"
+   },
+   {
+    "loc": "eu",
+    "term": "Heading",
+    "proposed": "goiburu",
+    "sense": "the title above a block",
+    "why": "shortest of 2 senses that fit (Goiburua, goiburu)"
+   },
+   {
+    "loc": "rw",
+    "term": "Background",
+    "proposed": "imbuganyuma",
+    "sense": "the colour or image behind a section",
+    "why": "the sense that means the backdrop behind content; ishusho ya mugaragaza is the display image and urupapurorukuta is wallpaper (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "rw",
+    "term": "Text",
+    "proposed": "umwandiko",
+    "sense": "a text block",
+    "why": "the written-text sense; the others are SMS and message (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "rw",
+    "term": "Section",
+    "proposed": "igice",
+    "sense": "a section of a page",
+    "why": "the part-of-a-page sense; the other is a presentation slide (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "rw",
+    "term": "Card",
+    "proposed": "ikarita",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (ikarita rukuruzi)"
+   },
+   {
+    "loc": "rw",
+    "term": "Admin",
+    "proposed": "umuyobozi",
+    "sense": "the administrator role",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (umuyobozi wa mudasobwa)"
+   },
+   {
+    "loc": "tl",
+    "term": "Background",
+    "proposed": "background",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 2 senses that fit (background, Background)"
+   },
+   {
+    "loc": "tl",
+    "term": "Text",
+    "proposed": "text",
+    "sense": "a text block",
+    "why": "shortest of 4 senses that fit (Teksto, text, teksto, TEXT)"
+   },
+   {
+    "loc": "tl",
+    "term": "Admin",
+    "proposed": "admin",
+    "sense": "the administrator role",
+    "why": "shortest of 3 senses that fit (administrator, admin, Admin)"
+   },
+   {
+    "loc": "tl",
+    "term": "Section",
+    "proposed": "seksiyon",
+    "sense": "a section of a page",
+    "why": "the general section sense; the other is a presentation slide (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "tl",
+    "term": "Card",
+    "proposed": "card",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are kard, smart card"
+   },
+   {
+    "loc": "ca",
+    "term": "Heading",
+    "proposed": "títol",
+    "sense": "the title above a block",
+    "why": "the same word as Microsoft's other sense, differing only in case; the label takes the lowercase form as its sibling labels do (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "ca",
+    "term": "Background",
+    "proposed": "fons",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (fons de l'escriptori, fons, Fons)"
+   },
+   {
+    "loc": "ca",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Text, text, TEXT)"
+   },
+   {
+    "loc": "ca",
+    "term": "Admin",
+    "proposed": "administrador",
+    "sense": "the administrator role",
+    "why": "shortest of 2 senses that fit (administrador, Administrador)"
+   },
+   {
+    "loc": "ca",
+    "term": "Section",
+    "proposed": "secció",
+    "sense": "a section of a page",
+    "why": "shortest of 2 senses that fit (secció de presentació, secció)"
+   },
+   {
+    "loc": "ca",
+    "term": "Card",
+    "proposed": "targeta",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (targeta intel·ligent, tarjeta, disseny)"
+   },
+   {
+    "loc": "da",
+    "term": "Background",
+    "proposed": "baggrund",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 5 senses that fit (skrivebordsbaggrund, baggrund, baggrundsside, baggrundsbillede, Baggrund)"
+   },
+   {
+    "loc": "da",
+    "term": "Text",
+    "proposed": "tekst",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (tekst, Tekst, TEKST)"
+   },
+   {
+    "loc": "da",
+    "term": "Padding",
+    "proposed": "indre margen",
+    "sense": "the space inside a block, between its edge and its content",
+    "why": "the inner-margin sense, which is what padding is; udfyldning is filling (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "da",
+    "term": "Admin",
+    "proposed": "administrator",
+    "sense": "the administrator role",
+    "why": "the one Microsoft sense that is the administrator role; the others are admin., Administration, computeradministrator"
+   },
+   {
+    "loc": "da",
+    "term": "Section",
+    "proposed": "sektion",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (præsentationssektion)"
+   },
+   {
+    "loc": "da",
+    "term": "Card",
+    "proposed": "kort",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (chipkort)"
+   },
+   {
+    "loc": "da",
+    "term": "Heading",
+    "proposed": "Overskrift",
+    "sense": "the title above a block",
+    "why": "shortest of 2 senses that fit (Overskrift, overskrift)"
+   },
+   {
+    "loc": "hu",
+    "term": "Background",
+    "proposed": "háttér",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 6 senses that fit (háttér, asztali háttér, háttérbeli, háttérlap, Háttér, háttérhatás)"
+   },
+   {
+    "loc": "hu",
+    "term": "Text",
+    "proposed": "Szöveg",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Szöveg, szöveg, SZÖVEG)"
+   },
+   {
+    "loc": "hu",
+    "term": "Admin",
+    "proposed": "rendszergazda",
+    "sense": "the administrator role",
+    "why": "the system-administrator sense Windows uses for the role; adminisztrátor is an administrator of records (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "hu",
+    "term": "Section",
+    "proposed": "szakasz",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (bemutatószakasz)"
+   },
+   {
+    "loc": "hu",
+    "term": "Card",
+    "proposed": "kártya",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (intelligens kártya)"
+   },
+   {
+    "loc": "hu",
+    "term": "Heading",
+    "proposed": "cím",
+    "sense": "the title above a block",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (Címsor)"
+   },
+   {
+    "loc": "sk",
+    "term": "Background",
+    "proposed": "pozadie",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 6 senses that fit (pozadie pracovnej plochy, pozadie, na pozadí, strana pozadia, Pozadie, efekt pozadia)"
+   },
+   {
+    "loc": "sk",
+    "term": "Text",
+    "proposed": "Text",
+    "sense": "a text block",
+    "why": "shortest of 3 senses that fit (Text, text, TEXT)"
+   },
+   {
+    "loc": "sk",
+    "term": "Admin",
+    "proposed": "správca",
+    "sense": "the administrator role",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (Spravovanie, správca počítača)"
+   },
+   {
+    "loc": "sk",
+    "term": "Card",
+    "proposed": "karta",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are karta SmartCard, karta Smart Card"
+   },
+   {
+    "loc": "sk",
+    "term": "Heading",
+    "proposed": "Nadpis",
+    "sense": "the title above a block",
+    "why": "shortest of 2 senses that fit (Nadpis, nadpis)"
+   },
+   {
+    "loc": "cy",
+    "term": "Background",
+    "proposed": "cefndir",
+    "sense": "the colour or image behind a section",
+    "why": "the background sense; papur wal is wallpaper, patrwm bwrdd gwaith is a desktop pattern (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "cy",
+    "term": "Text",
+    "proposed": "TEXT",
+    "sense": "a text block",
+    "why": "the one Microsoft sense that is a text block; the others are Testun, neges destun, SMS"
+   },
+   {
+    "loc": "cy",
+    "term": "Admin",
+    "proposed": "Admin",
+    "sense": "the administrator role",
+    "why": "the one Microsoft sense that is the administrator role; the others are gweinyddwr, gweinyddwr cyfrifiadur"
+   },
+   {
+    "loc": "cy",
+    "term": "Section",
+    "proposed": "adran",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (adran cyflwyniad)"
+   },
+   {
+    "loc": "cy",
+    "term": "Card",
+    "proposed": "cerdyn",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (cerdyn clyfar)"
+   },
+   {
+    "loc": "mt",
+    "term": "Background",
+    "proposed": "sfond",
+    "sense": "the colour or image behind a section",
+    "why": "shortest of 3 senses that fit (sfond, Sfond, effett fl-isfond)"
+   },
+   {
+    "loc": "mt",
+    "term": "Text",
+    "proposed": "TEXT",
+    "sense": "a text block",
+    "why": "the one Microsoft sense that is a text block; the others are Test, messaġġ testwali, SMS"
+   },
+   {
+    "loc": "mt",
+    "term": "Admin",
+    "proposed": null,
+    "sense": "the administrator role",
+    "why": "no Microsoft sense matches the administrator role - the candidates are min jamministra, amministratur, Amministrazzjoni, min jamministra l-kompjuter"
+   },
+   {
+    "loc": "mt",
+    "term": "Section",
+    "proposed": "taqsima",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (taqsima ta' preżentazzjoni)"
+   },
+   {
+    "loc": "mt",
+    "term": "Card",
+    "proposed": "kartonċina",
+    "sense": "a page-builder block that holds content",
+    "why": "the one Microsoft sense that is a page-builder block that holds content; the others are kard, smartkard"
+   },
+   {
+    "loc": "ig",
+    "term": "Background",
+    "proposed": null,
+    "sense": "the colour or image behind a section",
+    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are bakgraụnd desktọọp, akwụkwọ njìrìchọmmā, bakgraụnd, nsìrìdị desktọọp"
+   },
+   {
+    "loc": "ig",
+    "term": "Text",
+    "proposed": null,
+    "sense": "a text block",
+    "why": "no Microsoft sense matches a text block - the candidates are Ngwe, ozi ngwè, SMS, Ozi SMS"
+   },
+   {
+    "loc": "ig",
+    "term": "Admin",
+    "proposed": null,
+    "sense": "the administrator role",
+    "why": "no Microsoft sense matches the administrator role - the candidates are onye nchikwa, onye nchịkwa, Onye nchịkwa, onyenchịkwa kòmpụtà"
+   },
+   {
+    "loc": "ig",
+    "term": "Section",
+    "proposed": "ngalaba",
+    "sense": "a section of a page",
+    "why": "the section sense; the other is a presentation slide (read by the language lane rather than by a rule)"
+   },
+   {
+    "loc": "ig",
+    "term": "Card",
+    "proposed": "kaàdị",
+    "sense": "a page-builder block that holds content",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (kaàdị mbùàkọnuchè)"
+   },
+   {
+    "loc": "yo",
+    "term": "Background",
+    "proposed": null,
+    "sense": "the colour or image behind a section",
+    "why": "no Microsoft sense matches the colour or image behind a section - the candidates are àgbétẹ́lẹ̀ àtẹ iṣẹ́, pépà àgbétẹ̀lẹ̀, àgbétẹ́lẹ̀, bátànì àgbétẹ́lẹ̀"
+   },
+   {
+    "loc": "yo",
+    "term": "Text",
+    "proposed": null,
+    "sense": "a text block",
+    "why": "no Microsoft sense matches a text block - the candidates are Àyọkà, iṣẹ́ àyọkà, SMS, Ìfiránṣẹ́ SMS"
+   },
+   {
+    "loc": "yo",
+    "term": "Admin",
+    "proposed": "alábòójútó",
+    "sense": "the administrator role",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (alábòjútó, alábòójútó kọ̀ǹpútà)"
+   },
+   {
+    "loc": "yo",
+    "term": "Section",
+    "proposed": "abala",
+    "sense": "a section of a page",
+    "why": "the bare noun among Microsoft's senses - the others are kinds of it (abala àgbékalẹ̀)"
+   },
+   {
+    "loc": "yo",
+    "term": "Card",
+    "proposed": null,
+    "sense": "a page-builder block that holds content",
+    "why": "no Microsoft sense matches a page-builder block that holds content - the candidates are káàdì, káàdì amúṣẹ́yá, Káàdì"
+   }
+  ],
+  "rule_added": "Where no sense matched the concept by meaning, a second structural rule applies: if one Microsoft term is a single word and the others contain it plus a qualifier, the bare word is the concept and the longer ones are kinds of it. Anything still without a proposal is reported as having no sense that fits, not given the nearest word.",
+  "unresolved": [
+   {
+    "locale": "mt",
+    "term": "Admin",
+    "candidates": [
+     "min jamministra",
+     "amministratur",
+     "Amministrazzjoni",
+     "min jamministra l-kompjuter"
+    ]
+   },
+   {
+    "locale": "ig",
+    "term": "Background",
+    "candidates": [
+     "bakgraụnd desktọọp",
+     "akwụkwọ njìrìchọmmā",
+     "bakgraụnd",
+     "nsìrìdị desktọọp",
+     "bàkgraụnd",
+     "Bakgraụnd"
+    ]
+   },
+   {
+    "locale": "ig",
+    "term": "Text",
+    "candidates": [
+     "Ngwe",
+     "ozi ngwè",
+     "SMS",
+     "Ozi SMS",
+     "ederede",
+     "ozi ederede",
+     "ngwè"
+    ]
+   },
+   {
+    "locale": "ig",
+    "term": "Admin",
+    "candidates": [
+     "onye nchikwa",
+     "onye nchịkwa",
+     "Onye nchịkwa",
+     "onyenchịkwa kòmpụtà"
+    ]
+   },
+   {
+    "locale": "yo",
+    "term": "Background",
+    "candidates": [
+     "àgbétẹ́lẹ̀ àtẹ iṣẹ́",
+     "pépà àgbétẹ̀lẹ̀",
+     "àgbétẹ́lẹ̀",
+     "bátànì àgbétẹ́lẹ̀",
+     "àgbétẹ́lẹ̀",
+     "àgbétẹ́lẹ̀",
+     "Àgbétẹ́lẹ̀",
+     "Àgbétẹ́lẹ̀"
+    ]
+   },
+   {
+    "locale": "yo",
+    "term": "Text",
+    "candidates": [
+     "Àyọkà",
+     "iṣẹ́ àyọkà",
+     "SMS",
+     "Ìfiránṣẹ́ SMS",
+     "àyọkà",
+     "ìfiránṣẹ́ àyọkà",
+     "àyọkà"
+    ]
+   },
+   {
+    "locale": "yo",
+    "term": "Card",
+    "candidates": [
+     "káàdì",
+     "káàdì amúṣẹ́yá",
+     "Káàdì"
+    ]
+   }
+  ]
  }
 }

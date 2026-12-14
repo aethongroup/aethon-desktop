@@ -32,3 +32,9 @@ build without any notice being shown.
 Until those are done, this file is a dead record that says it is dead, kept because the values and their
 provenance are the only machine Arabic written for PRISM and a later reader should not have to redo it to find
 out what it was.
+
+## Languages that stay English, and why
+
+Eight Latin-script languages in this fleet - Kurdish, Latin, Malagasy, Esperanto, Cebuano, Shona, Hawaiian and Maori - have no curated interface vocabulary in either free source this lane could reach: the Wikipedia interlanguage links give them concrete nouns but not interface words, and Microsoft's terminology archive ships no file for them. Two machine passes disagreed with each other in those languages more than anywhere else (lb 63%, ku 58%, la 53% of sampled cells).
+
+So the interface words stay English in those languages, and that is a decision rather than an unfinished pack. The evidence and the list live in `tools/release/i18n-glossary/README.md` and `tools/release/i18n-glossary/curated-nouns.json`.
