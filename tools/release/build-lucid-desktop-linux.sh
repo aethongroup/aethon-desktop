@@ -19,14 +19,21 @@ rename_check() { # <checker.py> <dir>
 # and whether jq read anything at all - from a temp tree and a stub curl. Everything after those reads a
 # real payload and a real build (the per-file hash comparisons, the packaged-app probes, the publish
 # gates), so it is not reachable here and is not claimed: this says only what it drove.
+# The one entry point that exists for the self-test. It is not a convenience for people: a real run never
+# passes --rename-check, and one that does without LUCID_SELFTEST=1 is refused rather than served, so the
+# test door cannot become a way to run this script in a shape nobody measured.
 if [ "${1:-}" = "--rename-check" ]; then
+  if [ "${LUCID_SELFTEST:-}" != "1" ]; then
+    echo "FAIL: --rename-check exists for this file's own self-test and is refused outside it; a real build runs with no arguments"
+    exit 1
+  fi
   rename_check "${2:?checker path}" "${3:?directory}"; exit $?
 fi
 if [ "${1:-}" = "--self-test" ]; then
   SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
   ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
   trap 'rm -rf "$ST"' EXIT
-  CASES_DECLARED=5
+  CASES_DECLARED=6
   cases=0; bad=0
   badrow() { echo "SELF-TEST FAIL: $*"; }
   rundir() { local d="$1"; shift; ( cd "$d" && "$@" ); }
@@ -79,10 +86,12 @@ CURLSTUB
 import sys
 sys.exit(1 if '--selftest' in sys.argv else 0)
 PYSTUB
-  row "a rename checker whose own self-test fails" 1 "the rename checker cannot fail" \
+  row "the test door is refused outside the self-test" 1 "--rename-check exists for this file's own self-test" \
     rundir "$ST/r3" bash "$SELF" --rename-check "$ST/checker-cannot-fail.py" www
+  row "a rename checker whose own self-test fails" 1 "the rename checker cannot fail" \
+    rundir "$ST/r3" env LUCID_SELFTEST=1 bash "$SELF" --rename-check "$ST/checker-cannot-fail.py" www
   row "a web tree that still says AETHON" 1 "visible uppercase AETHON in the packaged web" \
-    rundir "$ST/r3" bash "$SELF" --rename-check "$ROOT/tools/release/visible-check.py" www
+    rundir "$ST/r3" env LUCID_SELFTEST=1 bash "$SELF" --rename-check "$ROOT/tools/release/visible-check.py" www
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
   echo "CASES RUN: $cases"
