@@ -31,6 +31,17 @@ store build is the product's number, so it sits one patch behind the channel bui
 against it would report a permanent one-behind that is correct, and a gate that is permanently red is a
 gate everyone learns to ignore.
 
+## The other lane that carries the product number (added 2026-12-14)
+
+macOS carries the product's number too. `.github/workflows/ident-mac-release.yml` takes the version as an
+input, refuses it unless `sentrix-desk-src/package.json` already says it, and publishes
+`ident-mac-v<version>`. Nothing dispatches it for you: it is a manual cut, so a desktop bump that skips it
+leaves the mac build behind. On 2026-12-14 the desktop was at 2.2.46 and the mac was at 2.2.43, because the
+last mac cut ran at 06:45 that morning and no cut was dispatched for 2.2.44, 2.2.45 or 2.2.46.
+
+So a desktop bump is not finished until mac is cut at the same number. That is the platform nobody in this
+house can test, which is exactly why it is the one that quietly falls behind.
+
 ## Why
 
 Two APKs of one product, one for the store and one that updates itself, cannot share a versionName.
