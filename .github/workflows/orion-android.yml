@@ -1253,7 +1253,7 @@ jobs:
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
 
       - name: Take the older published build
-        if: steps.from.outputs.from != 
+        if: steps.from.outputs.from != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1264,7 +1264,7 @@ jobs:
           ls -l /tmp/old
 
       - name: Install it and let the app update itself
-        if: steps.from.outputs.from != 
+        if: steps.from.outputs.from != ''
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
