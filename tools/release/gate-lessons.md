@@ -2242,3 +2242,32 @@ and Tagalog `Background` was "ang background", an article plus the English word.
 Two machine-written packs agreeing is not two opinions. It is one model's habits reproduced in two places, and
 a second product's pack is only a second opinion where somebody read it. So a cross-product value is a lead
 until it is read, exactly like a route's answer: the fleet is a corpus, not a reviewer.
+
+## A dispatch-only workflow cannot be dispatched until the default branch carries it (measured 2026-12-14)
+
+`workflow_dispatch` resolves the workflow on the DEFAULT branch, whatever `ref` you dispatch with. A workflow
+that exists only on a feature branch answers 404 to the dispatch API, and the 404 reads like a permissions
+problem - the same token listed that repository's other workflows perfectly well. So "put the workflow on a
+branch and dispatch it" is never a plan: the file goes to main first (it is dispatch-only, so it runs nothing
+on its own), and only then can a branch's tree be the thing it runs against.
+
+The narrow version that was actually needed: commit ONLY the workflow file to main, keep the work it is meant
+to test on the branch, and dispatch with `ref: <branch>` so the run checks out the branch and uses the code
+under test. One file on main is a reviewable change; six files to make one workflow dispatchable is not.
+
+## A zero-step run with a billing annotation looks like every other run that did not start (measured 2026-12-14)
+
+Run 49258459837 in aethongroup/almahdy: conclusion failure, `steps: []`, no log files at all. The only thing
+that says why is the job's annotation - "The job was not started because recent account payments have failed or
+your spending limit needs to be increased" - and nothing in the run's status, name or conclusion carries it.
+That is the account's billing block refusing Actions on a PRIVATE repository; public repositories are unaffected,
+which is why the same account runs aethon-desktop's workflows all day.
+
+Two habits: read the annotation before diagnosing a zero-step run, and check the repository's visibility before
+blaming a workflow - a private repo and a public one under the same account do not have the same Actions.
+
+A related trap found the same hour: a workflow can reference a secret the repository does not hold. `GEMINI_KEY`
+was written into a proof workflow for a repository whose secret list is CLOUDFLARE_ACCOUNT_ID and
+CLOUDFLARE_API_TOKEN, so the job would have printed its "secret is missing" line and stopped even with billing
+settled. Check that the secret NAMES exist (`GET /repos/{owner}/{repo}/actions/secrets` returns names, never
+values) before treating a missing secret as a workflow defect.
