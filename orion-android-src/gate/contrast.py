@@ -179,6 +179,20 @@ def main():
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
 
+    # The reason is checked before any device work, on purpose: a refusal that sits after the fit reading
+    # can only be tested with an emulator, a user agent and matched frames, and a rule that expensive to
+    # test is a rule that gets tested once. Here it is the cheapest case in the file - --record with no
+    # reason must refuse on a tree with nothing in it.
+    if a.record or a.record_missing:
+        reason = record_reason(a.reason, os.environ.get('CONTRAST_RECORD_REASON'))
+        if not reason:
+            print('FAIL: %s needs a reason (--reason, or CONTRAST_RECORD_REASON), because the easiest way to '
+                  'make a contrast regression disappear is to regenerate the baseline on a day the row is '
+                  'red. Say why this baseline is moving, and put the same sentence in the commit that '
+                  'carries the new file.' % ('--record' if a.record else '--record-missing'))
+            return 1
+        print('  recording because: %s' % reason)
+
     try:
         d = json.load(open(a.labels))
     except Exception as e:
@@ -375,14 +389,6 @@ def main():
             print('  recorded %d label(s) this baseline had never seen, under %s' % (added, key_prefix))
 
     if a.record:
-        reason = record_reason(a.reason, os.environ.get('CONTRAST_RECORD_REASON'))
-        if not reason:
-            print('FAIL: --record needs a reason (--reason, or CONTRAST_RECORD_REASON), because the easiest '
-                  'way to make a contrast regression disappear is to regenerate the baseline on a day the '
-                  'row is red. Say why this baseline is moving, and put the same sentence in the commit '
-                  'that carries the new file.')
-            return 1
-        print('  recording because: %s' % reason)
         if a.baseline:
             keys = []
             for r in rows:
