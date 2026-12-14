@@ -743,6 +743,42 @@ The repair is the same in both places: grep the output for the refusal the tool 
 with the line quoted, beside the exit code rather than instead of it. The exit code still catches a tool
 that never ran; only the words catch one that ran and refused.
 
+## An argument passed as separate words is not the argument you wrote
+
+2026-12-14, run 49240750459, CORTEX Full's second proving run. The proof planted a notification for the app
+to read with this, which is the shape it is written in everywhere:
+
+    adb shell cmd notification post -S bigtext -t 'CORTEX proof' cortexproof 'planted so the listener has to read it'
+
+Three shell boundaries, one argument list. The local shell strips the quotes, adb joins what is left with
+spaces and hands it to the device shell, and the device shell splits it again: the title became `CORTEX`,
+the tag became `proof`, the text became `cortexproof`. The device then did everything right. The listener
+logged `received 0|com.android.shell|2020|proof|2000` and the page logged `notif event action=posted
+key=0|com.android.shell|2020|proof|2000 shade=closed`, then the same key with `shade=open`.
+
+Three rows went red: the listener never received the notification, the event never reached the page, and
+the open panel was never seen. Every one of them was a true statement about a tag that was never sent, and
+every one of them was a red on a working feature. The reds read as "the app does not read the shade".
+
+The rule:
+
+    a command that crosses a shell boundary is re-parsed on the far side. Send it as one quoted argument,
+    and assert on what the far side says it received, not on the string you meant to send.
+
+The repair has two halves, and the second is the one that matters when it happens again. `post_notification`
+sends `adb shell "cmd notification post ... '$1' '$2'"` so the device shell sees the quoting. And
+`judge_listener` now prints the keys the listener *did* receive, so a mangled argument appears as
+`what it did receive: 0|com.android.shell|2020|proof|2000` instead of as "never received". A failure that
+quotes the identifier the tool reported is a diagnosis; one that only repeats the identifier you meant is a
+guess wearing a verdict.
+
+Same run, same shape, one layer up: the proof dumped the app's services before anything had allowed the
+notification listener, and reported the listener as declared-but-not-registered while it was simply not
+permitted to bind yet. `cmd notification allow_listener` exits 0 and can change nothing, so the proof now
+grants first, reads `secure:enabled_notification_listeners` back, and fails naming the value it got. The
+command's status is about whether it ran, which is the rule above; the setting is what the system binds
+from.
+
 ## "cancelled" is two states wearing one word
 
 11 December. Run 48667566933 (`lucid-build-win.yml`) ended as `cancelled` at 23:37:37Z after 40m13s. The
