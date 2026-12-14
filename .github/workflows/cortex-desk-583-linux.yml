@@ -185,7 +185,7 @@ jobs:
       - name: Checksums, the tag/version stamp, and the draft
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           cd work/dist
@@ -217,7 +217,7 @@ jobs:
       - name: The published bytes are the bytes that were gated
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; returning the release to draft so nothing unverified is servable"; gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=true || true; fi; exit $rc' EXIT
@@ -230,7 +230,7 @@ jobs:
       - name: The release stays a draft until the gate publishes it
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # This leg used to undraft the tag itself, which put a release on the page carrying only Linux
@@ -249,7 +249,7 @@ jobs:
       - name: Every Linux route hands out the build that was just published
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # A draft is invisible to the route by construction, so this check has nothing to read until
