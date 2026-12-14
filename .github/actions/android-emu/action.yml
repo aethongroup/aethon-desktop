@@ -346,9 +346,20 @@ runs:
           # artifact, and to the step summary so it is readable without downloading anything. A launcher
           # drift then shows as a diff between two artifacts instead of an investigation.
           EMU_ID="$RUNNER_TEMP/emulator-identity.txt"
-          EMU_LAUNCHER=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1)
-          EMU_IMAGE=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/system-images/*/*/* 2>/dev/null | head -1)
-          EMU_AVD=$(grep -h -E '^(AvdId|image\.sysdir|tag\.id|abi\.type|image\.android\.api-level)=' "${ANDROID_AVD_HOME:-$HOME/.android/avd}"/*.avd/config.ini 2>/dev/null | tr '\n' ' ')
+          # A RECORDING PROBE MUST NOT BE ABLE TO FAIL THE RUN IT IS RECORDING. These three are command
+          # substitutions under set -e, and the shell here also has pipefail on: an assignment takes the
+          # probe's status, so a probe that answers "no" - a launcher that has not resolved yet, an sdk
+          # tree with no system image under the path this runner uses, an avd directory that is not where
+          # the runner keeps it - took the whole step down seconds after boot, before any gate script ran.
+          # That is what this block did to every device gate dispatched between 22:18 and 22:52Z on
+          # 15 Dec, the block itself having arrived in c704eaa: LUCID's sign-in gate booted cleanly at
+          # 22:50:15, probed at 22:50:17, and the job was failed at 22:50:22 with no artifacts and no
+          # gate verdict. Each probe now ends in `|| true` and is written below as <none> when it cannot
+          # answer, so what the block cannot learn is recorded as unknown instead of becoming a red run
+          # against a product nothing measured.
+          EMU_LAUNCHER=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 || true)
+          EMU_IMAGE=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/system-images/*/*/* 2>/dev/null | head -1 || true)
+          EMU_AVD=$(grep -h -E '^(AvdId|image\.sysdir|tag\.id|abi\.type|image\.android\.api-level)=' "${ANDROID_AVD_HOME:-$HOME/.android/avd}"/*.avd/config.ini 2>/dev/null | tr '\n' ' ' || true)
           {
             echo "target=${{ inputs.target }}"
             echo "image=${EMU_IMAGE:-<none>}"
