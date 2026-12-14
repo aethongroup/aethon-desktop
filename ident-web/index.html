@@ -1256,9 +1256,13 @@ const sxResolve=async()=>{
     (the phone payload), otherwise the host's own index, which is generated from the same file the packs come
     from. A host that cannot answer offers the two languages written into the page and says so. */
  try{
-  let list=null;
-  try{const r=await fetch('/i18n/index.json',{cache:'no-store'});if(!r.ok)throw new Error('the index answered '+r.status);const d=await r.json();const l=(d&&d.languages)||[];if(Array.isArray(l)&&l.length)list=l}catch(e){}
-  if(!list){const codes=Object.keys(SX_PACKS());if(!codes.length)throw new Error('no language index and no embedded packs');list=codes}
+  let list=null,from='none';
+  try{const r=await fetch('/i18n/index.json',{cache:'no-store'});if(!r.ok)throw new Error('the index answered '+r.status);const d=await r.json();const l=(d&&d.languages)||[];if(Array.isArray(l)&&l.length){list=l;from=location.origin+'/i18n/index.json'}}catch(e){}
+  if(!list){const codes=Object.keys(SX_PACKS());if(!codes.length)throw new Error('no language index and no embedded packs');list=codes;from='embedded packs'}
+  /* Which directory the offered set came from, said out loud. On the phone the answer must be the app's own
+     asset host, not a network host: a platform whose asset server is unavailable would otherwise surface as
+     "language not in this build" - a load failure wearing the same words as a language that is not offered. */
+  try{window.__SX_I18N_FROM=from;console.info('[i18n] '+list.length+' languages from '+from)}catch(e){}
   SX_OFFERED=['en','ar'].concat(list.filter(c=>c!=='en'&&c!=='ar'));
  }catch(e){sxLine('The other languages could not be loaded ('+e.message+'), so only English and Arabic are offered.');SX_OFFERED=['en','ar']}
  return SX_OFFERED;

@@ -172,13 +172,19 @@
    "bytes": 399757,
    "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
    "note": "the page this tree builds after the language change: the picker offers all 96 packs from the engine's generated index, the offered set is data rather than a five-item literal, and a language with no pack falls back to English with one visible line. Corrected in the same commit as the page change, deliberately, because the page legitimately changed."
+  },
+  {
+   "at": "2026-12-14T08:27:03Z",
+   "bytes": 400267,
+   "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
+   "note": "the console states which directory its language list came from (window.__SX_I18N_FROM + one console line), so an unavailable asset host cannot wear the words of a language that is not offered. Corrected in the same commit as the page change."
   }
  ],
  "page": {
-  "bytes": 399757,
-  "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
-  "fetched_at": "2026-12-14T08:05:23Z",
+  "bytes": 400267,
+  "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
+  "fetched_at": "2026-12-14T08:27:03Z",
   "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
-  "note": "why it moved: the language picker now offers every language that ships instead of five. The offered set is fetched from the engine's /i18n/index.json, which is generated from ui/i18n-all.json, so the page gained the resolver, the picker built from it and the one-line fallback. The page grew 397116 -> 399757 bytes and nothing about the look changed: the markup, the CSS and the shell are untouched, and the only new element is the status line a fallback prints."
+  "note": "why it moved again: the console now says which directory the language list came from. window.__SX_I18N_FROM names it and one console line prints it, so a gate can tell a language the host does not offer from a host whose asset server did not answer - the two used to read the same on the phone. No markup or CSS change; the page grew by 510 bytes."
  }
 }
