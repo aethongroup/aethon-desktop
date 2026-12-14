@@ -80,7 +80,10 @@ if [ "$SELFTEST" = 1 ]; then
   cat > "$ST/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 if [ -n "${FAKE_CURL_FAIL:-}" ]; then echo '{"success":false,"errors":[{"message":"no access"}]}'; exit 0; fi
-echo '{"success":true,"result":{"deployment_configs":{"production":{"d1_databases":{"LUCID_DB":{"id":"db-lucid-test"}}}}}}'
+case "$*" in
+  */d1/database/*) echo '{"success":true,"result":{"uuid":"db-lucid-test","name":"lucid-usage"}}' ;;
+  *) echo '{"success":true,"result":{"deployment_configs":{"production":{"d1_databases":{"LUCID_DB":{"id":"db-lucid-test"}}}}}}' ;;
+esac
 EOF
   # a fake wrangler: three routes, one of which never reported a count
   cat > "$ST/bin/wrangler" <<'EOF'
@@ -135,6 +138,19 @@ if [ -z "$DB" ]; then
   echo "COULD-NOT-RUN: the Pages project $PROJECT published no readable $BINDING D1 binding, so there is no table to read"
   exit 3
 fi
+# wrangler resolves a database by NAME, and a binding id is not a name: passing the id gave "Couldn't find DB
+# with name 'cec7628e-...'" on the first run of this report. So the name is read from the database itself, and
+# the id stays in the message so a reader can tell which database answered.
+DBNAME=$(curl -sS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+      "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/d1/database/$DB" \
+      | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: raise SystemExit
+print(((d.get("result") or {}).get("name") or ""))')
+if [ -z "$DBNAME" ]; then
+  echo "COULD-NOT-RUN: the database behind $BINDING ($DB) has no readable name, so wrangler cannot be pointed at it"
+  exit 3
+fi
 
 # WRANGLER lets the self-test plant a stand-in, and lets a machine with wrangler installed skip npx.
 run_wrangler() { # <db-id> <sql>
@@ -145,10 +161,10 @@ run_wrangler() { # <db-id> <sql>
   fi
 }
 TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
-if ! run_wrangler "$DB" "$(printf "$SQL_TMPL" "$DAYS")" > "$TMP" 2>"$TMP.err"; then
+if ! run_wrangler "$DBNAME" "$(printf "$SQL_TMPL" "$DAYS")" > "$TMP" 2>"$TMP.err"; then
   # Both streams: wrangler puts some failures on stdout and the token's refusal on stderr, and a message with
   # the reason cut off is the one thing a COULD-NOT-RUN must never be.
-  echo "COULD-NOT-RUN: the query failed against $BINDING ($DB): $( (tail -4 "$TMP.err"; tail -4 "$TMP") | tr '\n' ' ' | cut -c1-600)"
+  echo "COULD-NOT-RUN: the query failed against $BINDING ($DBNAME, $DB): $( (tail -4 "$TMP.err"; tail -4 "$TMP") | tr '\n' ' ' | cut -c1-600)"
   exit 3
 fi
 report "$TMP"
