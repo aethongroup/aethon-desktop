@@ -109,12 +109,21 @@ def norm(s):
 
 
 def hits_norm(xml, want):
-    """Centres of every node whose text or accessibility label reads as `want`, ignoring what nobody sees."""
+    """Centres of every node whose text or accessibility label reads as `want`.
+
+    Two forms are accepted for the same reason: a right-to-left label can come out of the accessibility
+    tree in visual order, which is the logical string reversed. العربية read that way is ةيبرعلا, and an
+    exact compare then says the entry is not on a screen where it is the second row. Run 49317589744 is
+    the case: the language list opened, the harness counted its rows, walked it to the top, and still
+    reported no العربية.
+    """
     w = norm(want)
+    wr = w[::-1]
     out = []
     for d in nodes(xml):
         for key in ("text", "content-desc"):
-            if norm(d.get(key)) == w:
+            v = norm(d.get(key))
+            if v and (v == w or v == wr):
                 out.append((d["cx"], d["cy"]))
                 break
     return out
