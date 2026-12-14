@@ -50,6 +50,11 @@ const opt = (n, d = '') => { const i = args.indexOf('--' + n); return i >= 0 && 
 
 const WHOLE = /https:\/\/[A-Za-z0-9.\-]+\/version\/[A-Za-z0-9._\-]+\/[A-Za-z0-9\-]+/g;
 const HOST = /https:\/\/(?:[A-Za-z0-9\-]+\.)*(?:workers\.dev|pages\.dev)/g;
+/* A second update shape, and it is not a feed route at all: Al-Mahdi's updater asks the GitHub releases
+   API and takes the version out of the tag prefix. Asking that app the door's version question was my
+   own version of the defect we spent the day on, so this shape is recognised and asserted as what it is,
+   a releases list that answers. */
+const GH_RELEASES = /https:\/\/api\.github\.com\/repos\/[A-Za-z0-9._\-]+\/[A-Za-z0-9._\-]+\/releases/g;
 const UNREADABLE_LIST = 'tools/release/update-route-unreadable.tsv';
 
 function has(cmd) {
@@ -102,7 +107,15 @@ function artifactText(buf, file) {
 }
 
 function candidates(text, product, os) {
-  const whole = [...new Set(text.match(WHOLE) || [])];
+  /* A host on its own is not an update host. Al-Mahdi's dex names https://almahdy-store.pages.dev/,
+     which is the store the app loads, and asking it the version question returned its home page as
+     HTML: a failure reported against a product whose updater was not what was being asked. So a host
+     becomes a candidate only when the artifact carries the word /version at all, which is what a feed
+     route is made of. Without it the artifact names no route this file can see, and it goes on the
+     unread list as a gap rather than failing as a defect. */
+  const gh = [...new Set(text.match(GH_RELEASES) || [])];
+  if (text.indexOf('/version') < 0 && !gh.length) return { whole: [], hosts: [], all: [] };
+  const whole = [...new Set((text.match(WHOLE) || []).concat(gh))];
   const hosts = [...new Set(text.match(HOST) || [])];
   const built = hosts.map((h) => h + '/version/' + product + '/' + os);
   return { whole, hosts, all: [...new Set(whole.concat(built))] };
@@ -114,6 +127,13 @@ async function ask(url) {
     const body = await r.text();
     let j = null;
     try { j = JSON.parse(body); } catch (e) { j = null; }
+    /* A releases list answers as an array, and the newest entry is the first: its tag_name is the version
+       a person is offered, so the same judgement covers both shapes without a second rule. */
+    if (Array.isArray(j)) {
+      const first = j.length ? j[0] : null;
+      const tags = j.map((x) => (x && x.tag_name) || '').filter(Boolean);
+      return { url, status: r.status, version: (first && first.tag_name) || '', file: first ? 'releases list, ' + j.length + ' entries' : '', tags, body: body.slice(0, 160) };
+    }
     return { url, status: r.status, version: (j && j.version) || '', file: (j && j.file) || '', body: body.slice(0, 160) };
   } catch (e) {
     return { url, status: 0, version: '', file: '', error: String((e && e.message) || e).split('\n')[0] };
@@ -186,15 +206,27 @@ async function run(o) {
     }
   }
 
+  /* A releases list that answers is not yet an update the product can see. Al-Mahdi's updater reads the
+     first page of the repository's releases and keeps the entries whose tag starts with its own prefix;
+     on 2026-12-14 that page held thirty releases and not one of them was almahdy, so the list answered
+     and the phone could not see an update. The prefix is the assertion for this shape, and it comes from
+     the product unless the caller names one. */
+  const prefix = o.tagPrefix || (o.product + '-');
+  const listWithout = (r) => r.tags && r.tags.length && !r.tags.some((t) => t.startsWith(prefix));
   const unreadable = results.filter((r) => r.status === 0);
-  const ok = results.filter((r) => r.status === 200 && r.version && r.file);
-  const wrong = results.filter((r) => r.status !== 0 && !(r.status === 200 && r.version && r.file));
+  const ok = results.filter((r) => r.status === 200 && r.version && r.file && !listWithout(r));
+  const wrong = results.filter((r) => (r.status !== 0 && !(r.status === 200 && r.version && r.file)) || listWithout(r));
   if (unreadable.length) {
     console.error('COULD NOT MEASURE: ' + unreadable.length + ' of ' + results.length + ' routes could not be read at all, so nothing is concluded about them.');
     return { code: 3, results, info };
   }
   if (wrong.length) {
-    console.error('FAIL: ' + wrong.length + ' of ' + results.length + ' routes the artifact names do not answer with a version and a file. An install that asks one of these cannot see a release. The route is named above.');
+    for (const r of wrong) {
+      if (listWithout(r)) {
+        console.error('FAIL: ' + r.url + ' answers, but its ' + r.tags.length + ' newest releases carry no tag starting with ' + prefix + ', so this product is off the first page of the list it reads and its installs see nothing newer. The newest tag the list holds is ' + r.tags[0] + '.');
+      }
+    }
+    console.error('FAIL: ' + wrong.length + ' of ' + results.length + ' routes the artifact names do not answer with a version and a file, or answer without this product in them. An install that asks one of these cannot see a release. The route is named above.');
     return { code: 1, results, info };
   }
   if (!c.whole.length && !ok.length) {
@@ -256,5 +288,5 @@ if ((!ARTIFACT && !ARTIFACT_URL) || !PRODUCT || !OS) {
   console.error('usage: update-route-from-bytes.mjs (--artifact PATH | --artifact-url URL) --product P --os OS [--json] | --self-test');
   process.exit(2);
 }
-const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, json: args.includes('--json') });
+const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, tagPrefix: opt('tag-prefix', ''), json: args.includes('--json') });
 process.exit(r.code);
