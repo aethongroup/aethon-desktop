@@ -59,12 +59,31 @@ for (const [name, spec] of Object.entries(products)) {
    * commits is a decision for those lanes, not a side effect of a report. */
   if (!(web.build && web.build.stamped_in_tree)) {
     const add = (web.build && web.build.content_addressed) && treeKeyFor(web);
-    if (add) undeclared.push(`${name}: declares a content-addressed id and its tree ${add} is in the descriptor table, but web.build.stamped_in_tree is not declared beside it, so nothing re-stamps it in the commit that moves its bytes - declare it true (this tool re-stamps) or false (something else does)`);
+    if (add) {
+      /* Declaring the flag is not enough on its own: this tool re-stamps through the product's own
+       * writeManifest module, and only CORTEX ships one. A product whose module is missing would be declared
+       * managed and then refuse at every commit, so the message says which of the two gaps it has rather than
+       * offering a declaration that cannot work. */
+      const mod = path.join(root, add, 'tools/stamp-manifest.mjs');
+      const why = fs.existsSync(mod)
+        ? 'declare it true (this tool re-stamps) or false (something else does)'
+        : `and even declared true this tool could not re-stamp it, because there is no ${path.join(add, 'tools/stamp-manifest.mjs')} - the product's own manifest writer, which is the module this tool calls. So the gap is a missing module, not only a missing declaration`;
+      undeclared.push(`${name}: declares a content-addressed id and its tree ${add} is in the descriptor table, but web.build.stamped_in_tree is not declared beside it, so nothing re-stamps it in the commit that moves its bytes - ${why}`);
+    }
     continue;
   }
 
   const treeKey = treeKeyFor(web);
-  if (!treeKey) { skipped.push(`${name}: no descriptor in web-tree-stamp.mjs covers its tree, so this tool does not manage it`); continue; }
+  if (!treeKey) {
+    /* A product whose tree lives in another repository cannot be covered by a descriptor here, and saying
+     * "no descriptor covers its tree" invites someone to add one that could never be measured. Name the repo. */
+    const owner = (spec.owner || '').trim();
+    const where = owner && !/^(this repo|aethon-desktop)$/.test(owner)
+      ? `its served tree lives in ${owner}, which is not this checkout, so no descriptor here could measure it`
+      : 'no descriptor in web-tree-stamp.mjs covers its tree, so this tool does not manage it';
+    skipped.push(`${name}: ${where}`);
+    continue;
+  }
 
   const r = checkTree(root, treeKey);
   if (r.couldNotRun) { skipped.push(`${name}: ${r.couldNotRun}`); continue; }
