@@ -176,6 +176,19 @@ for i in $(seq 1 15); do
 done
 echo "probe: $PROBE"
 
+# What happened between the paint and this read. "The launcher was in front" is a symptom with four causes,
+# and they have different owners: our activity finished itself, our process died, the system ANR'd and
+# replaced it, or the launcher reclaimed the focus while our activity was still alive. Two focus reads ten
+# seconds apart plus the event buffer name which one it is, instead of leaving it to a guess or a retry.
+echo "--- focus immediately after the paint: $(adb shell dumpsys window | grep -m1 "mCurrentFocus" || echo unread)"
+sleep 10
+adb logcat -b events -d > ev/events-buffer.txt 2>/dev/null || true
+echo "--- our activity's lifecycle and death events, from the events buffer:"
+grep -E 'am_finish_activity|am_proc_died|am_anr|am_crash|wm_on_destroy_call' ev/events-buffer.txt 2>/dev/null | grep -F "$PKG" | tail -12 || true
+echo "--- our task in the activity manager:"
+adb shell dumpsys activity activities 2>/dev/null | grep -F "$PKG" | head -8 || true
+echo "--- focus ten seconds later: $(adb shell dumpsys window | grep -m1 "mCurrentFocus" || echo unread)"
+
 FOCUS=$(adb shell dumpsys window | grep -m1 "mCurrentFocus" || true)
 # The display's own state, because a screen that went to sleep puts the launcher on top and looks
 # exactly like an app that left: on 2026-12-11 the app was in front at 14:24:13 and the launcher's text
