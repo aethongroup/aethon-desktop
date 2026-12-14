@@ -687,17 +687,11 @@ jobs:
           # the tree it deployed answered /latest and every legacy /<product>/<os> with a 404, because
           # nothing runs behind the page's edge. The generator refuses that state now; this is the count
           # that would have said so out loud.
-          # /latest is ONE rule since 2026-12-14: the splat onto /dl on our own host. A count was the
-          # right shape while it was a rule per pair; the fact to assert now is the shape, and it is the
-          # stronger statement - exactly one /latest rule, it is the splat, and no per-product line has
-          # crept back, because a per-product line beats the splat and takes /dl's place in a click.
-          LATEST=$(grep -c '^/latest/' downloads/_redirects || true)
-          LATEST_SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' downloads/_redirects || true)
-          LATEST_PER=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' downloads/_redirects || true)
-          echo "/latest rules: $LATEST (splat onto /dl: $LATEST_SPLAT, per-product lines: $LATEST_PER)"
-          test "$LATEST" -eq 1 || { echo "FAIL: the tree carries $LATEST /latest rule(s). /latest is one splat onto /dl and nothing else, so a second rule is a second opinion about a path the splat already answers"; exit 1; }
-          test "$LATEST_SPLAT" -eq 1 || { echo "FAIL: the one /latest rule is not '/latest/* /dl/:splat 302', so /latest either leaves our host or answers nothing"; exit 1; }
-          test "$LATEST_PER" -eq 0 || { echo "FAIL: $LATEST_PER per-product /latest line(s) in the tree; a per-product line beats the splat, and /dl is the address a person was given"; exit 1; }
+          # The /latest family is NOT counted here. Since 2026-12-14 it is one splat that the mirror
+          # script writes later in this job, so at this point in the tree there is nothing to count -
+          # run 49232977705 read "2 /latest rules, 0 splat" off a tree that was correct, because it was
+          # reading before the splat existed. The shape is asserted in "The mirror answers /version and
+          # /sha256 from the Worker", immediately after the mirror has written it.
           # A rule for a platform with no build would hand out an older file, so there must be none.
           if grep -qE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects; then
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
@@ -973,6 +967,17 @@ jobs:
         run: |
           set -euo pipefail
           node tools/release/mirror-version-redirects.mjs --dir downloads
+          # /latest is ONE rule: the splat onto /dl on our own host. Asserted here because this is the
+          # first moment the table is the one that deploys. Three facts, each a shape rather than a
+          # count: exactly one /latest rule; it is the splat onto /dl; and no per-product line has crept
+          # back, because one of those would beat the splat and take /dl's place in a person's click.
+          LATEST=$(grep -c '^/latest/' downloads/_redirects || true)
+          LATEST_SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' downloads/_redirects || true)
+          LATEST_PER=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' downloads/_redirects || true)
+          echo "/latest rules after the mirror: $LATEST (splat onto /dl: $LATEST_SPLAT, per-product lines: $LATEST_PER)"
+          test "$LATEST" -eq 1 || { echo "FAIL: the tree carries $LATEST /latest rule(s). /latest is one splat onto /dl and nothing else, so a second rule is a second opinion about a path the splat already answers"; exit 1; }
+          test "$LATEST_SPLAT" -eq 1 || { echo "FAIL: the one /latest rule is not '/latest/* /dl/:splat 302', so /latest either leaves our host or answers nothing"; exit 1; }
+          test "$LATEST_PER" -eq 0 || { echo "FAIL: $LATEST_PER per-product /latest line(s) in the tree; a per-product line beats the splat, and /dl is the address a person was given"; exit 1; }
           # The page is dark-only unless this runs: a light theme, a visible toggle, and the contrast
           # numbers measured in both themes. A theme that misses 4.5:1 does not ship, so --check is a
           # gate and not a note.
