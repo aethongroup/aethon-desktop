@@ -1941,3 +1941,19 @@ The pins-author gate refuses both shapes now, and the two fixtures carry the nam
 `a success with zero jobs - the same hole wearing the word success`. Look for the same disguise wherever a
 workflow can be disabled by something outside the file: a job-level `if: false`, a repository the account
 cannot run in, a spending limit, a fork with Actions off.
+
+## A probe that reads one element is evidence about that element, not about the page (measured 2026-12-14)
+
+The language work had a probe that opened the real desktop app, set a stored language, reloaded, and read the
+picker: how many options it offered, which one was selected, what the fallback line said. It was green on every
+run. In the same builds the Workflows screen was showing "SX_OFFERED is not defined" where the workflow list
+belongs, because the console's language list read that variable before its declaration and the page threw at
+that line. The probes never looked at the list, so nothing they measured could have caught it.
+
+What found it was a screenshot of the whole screen at 1440, taken for a different reason - a parity comparison.
+
+The rule: a probe is a claim about the elements it reads, and a green probe is not a claim that the page works.
+When a change touches a shared script, the check that proves it must assert something on a screen the change
+was not about - the list beside the picker, the body text of the screen you did not touch - and the cheapest
+version of that is to photograph the screen and look at it. A DOM probe can be written to pass; a screenshot of
+a page that died halfway cannot.
