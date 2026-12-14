@@ -201,8 +201,7 @@
  "page": {
   "bytes": 400268,
   "sha256": "ab8911d6a31e2fc9c5d23a50258e2764b28f4a17dc2dee0d8616ff10dfaf1256",
-  "fetched_at": "2026-12-14T08:36:31Z",
-  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
-  "note": "why it moved: SX_OFFERED is now declared before the first thing that reads it. It was declared further down the same script, so the console's language list read it inside its temporal dead zone and the page threw there - the Workflows screen showed 'SX_OFFERED is not defined' where the workflows belong. Found by photographing the running desktop app; the DOM probes read the picker and never the list."
+  "fetched_at": "2026-12-14T08:37:33Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
