@@ -69,20 +69,31 @@ shoot() { # <png> -> 0 if a frame was written
 }
 
 launch() { # <tag> -> starts the app, waits for a window, photographs it; sets WINDOW and SHOT
-  local tag="$1" log="$EV/app-$tag.log" png="$EV/frame-$tag.png"
+  # Split, not one `local` line: bash expands every word of the local command before it assigns any of them,
+  # so `local tag="$1" log="$EV/app-$tag.log"` read an unset global $tag under set -u and died at that line
+  # (run 49248057577, "line 72: tag: unbound variable") before the app was ever started.
+  local tag
+  local log
+  local png
+  tag="$1"
+  log="$EV/app-$tag.log"
+  png="$EV/frame-$tag.png"
   WINDOW=no; SHOT=no
   ( setsid dbus-run-session -- "$BIN" > "$log" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
   local job=$!
   for i in $(seq 1 40); do
-    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --onlyvisible --name . 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
+    # The window the app sets its own product name on, the way the lane's other check finds it.
+    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
     if grep -q 'SUID sandbox helper' "$log" 2>/dev/null; then break; fi
     sleep 0.5
   done
-  sleep 1
+  sleep 2
   if shoot "$png"; then SHOT=yes; fi
-  kill -TERM -- "-$(ps -o pgid= "$job" 2>/dev/null | tr -d ' ')" 2>/dev/null || kill "$job" 2>/dev/null
+  # The full path, not the basename: 'eon' appears in the runner's own paths, and a pkill on the bare name is
+  # how the other check killed the shell that was running it.
+  pkill -f "$BIN" 2>/dev/null || true
+  kill "$job" 2>/dev/null || true
   sleep 1
-  pkill -f "$(basename "$BIN")" 2>/dev/null || true
   LAST_LOG="$log"
 }
 
@@ -98,7 +109,15 @@ fi
 [ "$WINDOW" = yes ] || { echo "FAIL: nothing drew a window in 20s; the app may have exited. Last lines of $LAST_LOG:"; tail -20 "$LAST_LOG" | sed 's/^/  /'; exit 1; }
 [ "$SHOT" = yes ] || { echo "COULD-NOT-RUN: a window appeared but no screenshot tool could write a frame (import, scrot, xwd+convert all unavailable)"; exit 3; }
 SIZE=$(stat -c %s "$EV/frame-first.png")
-echo "PASS: the installed package opened a window and the frame is at $EV/frame-first.png ($SIZE bytes)"
+# A frame that exists is not a frame that shows anything: an all-black 1280x800 PNG is a few hundred bytes and
+# would pass a size test. The lane's own content checker judges it.
+if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" > "$EV/frame-content.txt" 2>&1; then
+  echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"
+  tail -5 "$EV/frame-content.txt" | sed 's/^/  /'
+  exit 1
+fi
+echo "PASS: the installed package opened a window and the frame carries content: $EV/frame-first.png ($SIZE bytes)"
+tail -3 "$EV/frame-content.txt" | sed 's/^/  frame: /'
 
 # 3. the planted control: the same launch, with the defect put back on purpose
 echo "planting the defect: chmod 0755 $SB"
