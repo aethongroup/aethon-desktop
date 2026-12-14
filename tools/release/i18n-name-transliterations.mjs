@@ -117,11 +117,20 @@ console.log('ok: no listed spelling of a product name appears in any value. That
 const NAMES = ['DATUM', 'PRISM', 'CORTEX', 'LUCID', 'EON', 'IDENT', 'FORGE', 'NUR', 'FERRY', 'STASH', 'REDLINE', 'ORION', 'ASTRA', 'BENCH', 'Kelmo'];
 const isLocaleCode = (n) => /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(n);
 if (argv.includes('--report')) {
-  /* Two wrong objects were measured before this one. Counting values per locale measured how many packs a
-     locale sits in, so a locale in one small product looked like a transliterator. Dividing by values fixed that
-     only halfway: products differ in how often they say their own name, so a small product's locales all sat
-     below the fleet median. What the question actually asks is "does this locale mention the name less than its
-     siblings in the same product", so each pack is compared with the median of that product's own packs. */
+  /* Two wrong objects were measured before this one, and both looked plausible enough to report.
+
+     First: counting values per locale. That measures how many packs a locale sits in, not how it translates, so
+     ca-ES and cs-CZ came out at the bottom of the list beside haw-US - mature locales flagged because they
+     happen to sit in one small product.
+
+     Second: dividing by the values read. That fixes the pack count and leaves the other half of the same
+     mistake, because products differ in how often they say their own name at all. Every locale of a small
+     product then sat below the fleet median: ar-EG at 2.4% against a 4.9% median read as a finding, and its
+     siblings in that product were all at 2.4% too.
+
+     What the question actually asks is "does this locale mention the name less than its siblings in the same
+     product", so each pack is compared with the median of that product's own packs. A report full of false
+     findings is worse than none: someone chases ca-ES and learns the report is noise. */
   const perProduct = {};
   const skipped = [];
   let reportPacks = 0;
