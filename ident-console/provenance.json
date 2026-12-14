@@ -237,8 +237,7 @@
  "page": {
   "bytes": 401230,
   "sha256": "2b04a924f3274a12832a637595c8c37eea2ab32157d1c733d0bf93a0be195aa1",
-  "fetched_at": "2026-12-14T09:36:25Z",
-  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
-  "note": "why it moved: signed out is now a first screen with the product in it. The built-in template library ships beside the page as catalog.js, Templates is the tab a locked console opens on, and the gallery renders from that file with one line saying signing in saves your own. The language footer line is gone because the web tree now ships i18n/<code>.json plus a generated index, which it never did - the phone had 96 packs and the web had none."
+  "fetched_at": "2026-12-14T09:37:38Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
