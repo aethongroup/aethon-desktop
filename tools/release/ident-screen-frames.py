@@ -75,6 +75,12 @@ def nodes(xml):
         if not b:
             continue
         x1, y1, x2, y2 = map(int, b.groups())
+        # A node the WebView reports without laying it out. It has no area, no position and no tap, and
+        # its centre came out as (0,0) - which is how run 49330236848 reported a card title "on screen at
+        # y=0" while the screen showed another card, then found no button under a title that was not
+        # anywhere. Zero-area is not "present and near the top"; it is not present.
+        if x2 <= x1 or y2 <= y1:
+            continue
         d["cx"], d["cy"] = (x1 + x2) // 2, (y1 + y2) // 2
         out.append(d)
     return out
@@ -233,6 +239,15 @@ def count_of(xml, needle):
     return sum(1 for v in labels(xml) if needle in v)
 
 
+def button_texts(xml):
+    """Every button's own text on this screen, in reading order. A failure names these."""
+    out = []
+    for m in re.finditer(r'<node[^>]*class="[^"]*Button[^"]*"[^>]*>', xml or ""):
+        t = re.search(r'text="([^"]*)"', m.group(0))
+        if t and t.group(1).strip():
+            out.append(t.group(1).strip())
+    return out
+
 def find_scroll(want, tries=8):
     """Find a label that may be below the fold, instead of calling it absent because it is not on screen.
 
@@ -305,7 +320,26 @@ def add_template(query, name, outdir):
     # button is not on screen: the earlier readings came from a list that was still settling, and one
     # of them tapped the neighbouring card (run 49146484986 added "Webhook to Slack" while asking for
     # "Lead router"). find_scroll below only guarantees the button exists somewhere in the list.
-    find_scroll("Use this template")
+    # The card's own action, by the words this page carries. The Templates tab renders "Run here" for a
+    # template this device can run - measured on 2.2.47, where every card in that list carried Run here
+    # and the harness looked for a button called "Use this template" that this list does not have, so
+    # six attempts ended in "no 'Use this template' button under it could be read" with the buttons
+    # sitting in the dump. The page's own source carries all three of these; which one it renders is the
+    # page's decision, so the set is read here rather than one of them being assumed.
+    CARD_ACTIONS = ("Use this template", "Run here", "Use on this device")
+    xml_now = dump()
+    action = next((l for l in CARD_ACTIONS if hits(xml_now, l)), None)
+    if not action:
+        for label in CARD_ACTIONS:
+            _xml, found = find_scroll(label)
+            if found:
+                action = label
+                break
+    if not action:
+        fail("this package's template cards carry none of %s, so the way into a template could not be "
+             "named. The buttons on the screen read: %s"
+             % (", ".join(repr(l) for l in CARD_ACTIONS), ", ".join(button_texts(xml_now)) or "none"),
+             outdir)
 
     def pressable():
         """The target card's own button, from one reading, or nothing if it is not pressable yet."""
@@ -314,7 +348,7 @@ def add_template(query, name, outdir):
         if not here:
             return x, None, None
         ty = here[0][1]
-        below = [p for p in hits(x, "Use this template") if p[1] > ty]
+        below = [p for p in hits(x, action) if p[1] > ty]
         if not below:
             return x, ty, None
         b = below[0]
@@ -340,8 +374,9 @@ def add_template(query, name, outdir):
         if title_y is None:
             fail("the %r card left the screen between finding it and pressing it, so nothing was "
                  "pressed" % name, outdir)
-        fail("the %r title is on screen at y=%d and no 'Use this template' button under it could be "
-             "read in six attempts, so nothing was pressed" % (name, title_y), outdir)
+        fail("the %r title is on screen at y=%d and no %r button under it could be read in six "
+             "attempts, so nothing was pressed. The buttons on the screen read: %s"
+             % (name, title_y, action, ", ".join(button_texts(xml)) or "none"), outdir)
     tap(*btn)
     xml = dump()
     expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
