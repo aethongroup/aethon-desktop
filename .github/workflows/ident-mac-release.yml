@@ -432,7 +432,13 @@ jobs:
         run: |
           set -uo pipefail
           t="${TAG:-}"; [ -n "$t" ] || t="ident-mac-v$WANT"
-          URL="${{ vars.DL_WORKER_HOST }}/version/ident/mac?refresh=1"
+                    # The assertion reads the PLAIN route, the one an existing install asks. ?refresh=1 forces the feed to
+          # rebuild and can answer a row the plain route has not started serving: measured 2026-12-14, this route
+          # answered 2.2.43 at 15:44 and 2.2.46 at 15:53 with no query, while the refreshing read answered 2.2.46
+          # at 15:44. So a check on the refreshing route asserts on an answer no install ever gets. The refreshing
+          # read is kept below as one printed debug line, read once, never compared.
+          URL="${{ vars.DL_WORKER_HOST }}/version/ident/mac"
+          echo "debug, not asserted: $(curl -sS --max-time 20 "$URL?refresh=1" 2>/dev/null | jq -c '{tag, document_behind, observed_tag}' 2>/dev/null || echo unreadable)"
           END=$(( $(date +%s) + 360 ))
           while :; do
             BODY=$(curl -sS --max-time 20 "$URL" || true)
