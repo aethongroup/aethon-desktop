@@ -1668,3 +1668,23 @@ look more careful than it is. The check is mechanical and cheap: for every scrip
 the workflow or gate that invokes it, and treat "nothing" as a finding - dead and deleted, or meant to run
 and wired in. Fixtures: `webview-tile-probe.sh` (wired in by 3ca098b8d) and `zero-job-runs.py` (still
 uninvoked).
+
+## A self-test prints the FAIL it is asserting, so a FAIL line is not a verdict until you know who printed it (measured 2026-12-14)
+
+Reading run 49236071287 (FERRY desktop, release / linux) I quoted two lines as the step's verdict: "FAIL: 0
+sampled pixels carry the page's accent and this needs 100" and "FAIL: the frame holds 1 distinct colours and
+this needs 2000". Both are in that job's log and neither is a finding. They are the frame checker's own
+self-test, which runs its fixtures through the checker and prints the checker's message for each case that must
+be rejected - a page with no accent, a frame too flat to be the page - and then reports "self-test: 8/8" and
+carries on to the real measurement. The real measurement, later in the same log, is "frame
+.../ev/deb/frame.png: 1280x800, 4252 distinct colours" with the window chosen from three candidates: the deb
+painted, and what failed was the engine never coming up.
+
+The rule: a FAIL line is evidence about the program that printed it, not about the run. Before quoting one,
+find the boundary of the self-test - a harness prints its cases and a summary count - and read the verdict
+after it. Grepping a log for "FAIL" without that boundary is the same defect as grepping a file for a key
+without comparing its value: it finds the words, not the finding.
+
+The tell is the company a line keeps. A real verdict is followed by the run's own consequence ("nothing was
+promoted", "##[error]", a nonzero exit); a self-test case is followed by another case and a summary. Reading
+the four lines after a FAIL costs nothing and settles which one it is.
