@@ -1926,6 +1926,42 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/ci/check-scheduled-freshness.py
 
+  zero-job-runs:
+    name: No run was created and given no jobs
+    # A workflow file GitHub refuses to load does not fail like a workflow: it produces a run with zero jobs
+    # and 0.0 seconds, and in a list of runs that reads exactly like a red gate. On 2026-12-14 one bad
+    # operand in orion-android.yml produced two of them (49235992700, 49236064294) and they were found by a
+    # person reading the list. The detector for exactly that had been in tools/ci since the morning and
+    # nothing invoked it - which is the failure this job removes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: No run in the last day was given no jobs
+        # A run list this job cannot read is exit 3, never a pass: the tool says COULD-NOT-RUN and names it.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/ci/zero-job-runs.py 24
+
+  jq-program-is-not-shell-source:
+    name: No jq program is built out of shell data
+    # android-migration-gate.yml built its jq program by interpolating an asset glob into it, so the glob was
+    # compiled as jq source. jq is in nearly every step we have, so this is a rule with a wide surface.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The rule still catches a planted case
+        run: python3 tools/ci/lint-jq-program.py --self-test
+      - name: Every jq program in the tree is a constant
+        run: python3 tools/ci/lint-jq-program.py
+
   flattened-exit:
     name: No caller throws away a script's could-not-measure
     # The LUCID lane found three build legs invoking publish-wait.sh as `|| exit 1`, which collapsed its 3
