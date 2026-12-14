@@ -258,7 +258,7 @@ jobs:
             CODE=$(curl -sS -o /tmp/ae.txt -w '%{http_code}' -X POST \
               "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/analytics_engine/sql" \
               -H "Authorization: Bearer $CF" \
-              --data "SELECT blob1, blob2, blob3, sum(double1) AS neurons, count() AS rows FROM ai_spend WHERE blob1 = '$PRODUCT' AND timestamp > NOW() - INTERVAL '1' HOUR GROUP BY 1,2,3 FORMAT JSON")
+              --data "SELECT blob1, blob2, blob3, sum(double1) AS neurons, count() AS rows FROM ai_spend WHERE blob1 = '$PRODUCT' AND timestamp > NOW() - INTERVAL '1' HOUR GROUP BY blob1, blob2, blob3 FORMAT JSON")
             if [ "$CODE" != "200" ]; then
               echo "COULD-NOT-MEASURE: the ai_spend query answered HTTP $CODE, so whether the row landed was not measured: $(head -c 200 /tmp/ae.txt)"
               exit 3
