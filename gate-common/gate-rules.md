@@ -719,3 +719,37 @@ was too big to arrive whole was fixed by reporting less, and the less was the pa
 coordinate for it anyway, and the gate called the press a pass. The fix trims the report to what a
 thumb can reach - 5017 bytes to 826, which also fixed a log line cut at 4000 - and makes an
 unreadable report a named failure instead of a fallback to the previous screen.
+
+## 46. A synthetic tap is not a finger, and a page coordinate is not a screen coordinate
+
+Two failures on 2026-12-14, both in the same step, both of which looked like the product and were the
+instrument. They are one rule because they are one mistake: a harness assumed that what it sends and
+what it measures are the same thing as what a person does and sees.
+
+**The press.** `adb shell input tap x y` sends the down and the up in the same millisecond. A view that
+starts a gesture on pointerdown and decides on the up - a list that arms a selection, a tile that arms
+a long-press - never sees a click. FERRY's gate pressed "Download" inside the system folder picker in
+four runs, at a coordinate the accessibility tree put inside that tile, and the picker stayed on the
+device root every time; a key event moved the same screen, so the window was alive and reading input.
+The press was arriving and not being read as a click. CORTEX's harness had already lost time to this
+on its home tiles. Press with a 120 ms swipe from a point to itself:
+
+    adb shell input swipe X Y X Y 120
+
+**The coordinate.** A rect from the page is in the page's own viewport, and the viewport does not start
+at the top of the screen. FERRY's status bar put the WebView's origin 48 device pixels down; the gate
+pressed the page's number as a screen number and landed 2 pixels inside the neighbouring control. The
+file picker that opened was the app doing exactly what it was told, and two runs called it a product
+fault. A page report carries its own origin, and a press is the control plus the origin:
+
+    press = controlCentreInPage + viewportOriginOnScreen
+
+So, in a harness that presses anything:
+
+- The page or app reports the origin of the surface its coordinates are measured in, and the harness
+  adds it. No origin reported means no shift, and that is a fact about a browser, not a default.
+- Every press is a 120 ms press unless there is a reason a click must be instant.
+- After a press, the screen must show what the press was for before the press counts. A frame taken
+  after a press that shows the screen as it was is evidence about the press, not about the product.
+- A red names which of the two it is: the control was not reached, the press was not read, or the
+  screen did not change. "The press changed nothing" alone has cost this repository four runs.
