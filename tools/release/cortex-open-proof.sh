@@ -699,6 +699,74 @@ else
   fail "the console control did not reach logcat, so nothing this gate reads from the page's console can be trusted"
 fi
 
+# Two presses, not a dialog. A WebView blocks confirm(), so a destructive control has to arm itself and say
+# what the second press will do. This presses it on the device: the page logs "twopress armed <control>
+# label=..." and "twopress ran <control>", and those lines are the assertion - the frame is what a person
+# sees, the log is what a check can read on a WebView that exposes no text.
+echo "--- a destructive control arms on the first press, cancels, and runs only on the second"
+adb logcat -c >/dev/null 2>&1
+DIMS=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+DW=${DIMS%% *}; DH=${DIMS##* }
+[ -n "${DW:-}" ] || { DW=1080; DH=1920; }
+# Into Settings through the app's own address field: the home screen carries one, and it is the route that
+# does not depend on where a tile happens to sit on a given build.
+adb shell input tap "$((DW/2))" "$((DH*11/100))" >/dev/null 2>&1 || true
+sleep 1
+adb shell input text 'cortex://app/settings' >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
+for i in 1 2 3; do adb shell input swipe "$((DW/2))" "$((DH*3/4))" "$((DW/2))" "$((DH/4))" 200 >/dev/null 2>&1 || true; sleep 0.4; done
+adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
+# The erase control is the last thing in Settings. Rather than hardcode one position read off one frame, the
+# gate presses a few candidates and keeps the one that arms: the assertion is the page's own log line, so a
+# tap that hits nothing is simply not evidence of anything.
+TP_Y=""; TP_ARMED=""
+for y in 88 80 72 64 92 56 48 40; do
+  adb logcat -c >/dev/null 2>&1
+  adb shell input tap "$((DW/2))" "$((DH*y/100))" >/dev/null 2>&1 || true
+  sleep 2
+  adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
+  if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
+    TP_Y=$y; TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//'); break
+  fi
+  adb shell input tap "$((DW/10))" "$((DH/20))" >/dev/null 2>&1 || true
+done
+if [ -z "$TP_ARMED" ]; then
+  fail "no destructive control armed on any pressed position, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png)"
+else
+  echo "PASS: the first press armed the control: $TP_ARMED"
+  adb exec-out screencap -p > ev/twopress-armed.png 2>/dev/null || true
+  adb logcat -c >/dev/null 2>&1
+  adb shell input tap "$((DW/10))" "$((DH/20))" >/dev/null 2>&1 || true
+  sleep 1.5
+  adb logcat -d -s ${TAG}:I > ev/twopress-disarm.logcat.txt 2>/dev/null || true
+  if grep -q "twopress disarmed" ev/twopress-disarm.logcat.txt; then
+    echo "PASS: a press elsewhere disarmed it ($(grep -m1 'twopress disarmed' ev/twopress-disarm.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "the armed control did not disarm on a press elsewhere, so it would stay armed while the person does something else"
+  fi
+  adb exec-out screencap -p > ev/twopress-disarmed.png 2>/dev/null || true
+  adb logcat -c >/dev/null 2>&1
+  adb shell input tap "$((DW/2))" "$((DH*TP_Y/100))" >/dev/null 2>&1 || true
+  sleep 1.5
+  adb logcat -d -s ${TAG}:I > ev/twopress-again.logcat.txt 2>/dev/null || true
+  if grep -q "twopress armed" ev/twopress-again.logcat.txt && ! grep -q "twopress ran" ev/twopress-again.logcat.txt; then
+    echo "PASS: the first press armed it and did not run it"
+  else
+    fail "the first press ran the control or did not arm it (log: $(grep -m2 'twopress ' ev/twopress-again.logcat.txt | tr '\n' ' '))"
+  fi
+  adb logcat -c >/dev/null 2>&1
+  adb shell input tap "$((DW/2))" "$((DH*TP_Y/100))" >/dev/null 2>&1 || true
+  sleep 2.5
+  adb logcat -d -s ${TAG}:I > ev/twopress-ran.logcat.txt 2>/dev/null || true
+  if grep -q "twopress ran" ev/twopress-ran.logcat.txt; then
+    echo "PASS: the second press ran it ($(grep -m1 'twopress ran' ev/twopress-ran.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "the second press did not run the armed control, so the control cannot be operated at all on this build"
+  fi
+fi
+
 echo
 if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS row(s) went red"; exit 1; fi
 if [ -n "$EXPECT_SVC" ]; then
