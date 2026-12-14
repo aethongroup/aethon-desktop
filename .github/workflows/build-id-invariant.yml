@@ -182,4 +182,9 @@ jobs:
       - name: The CORTEX build is the committed tree, twice
         run: |
           set -uo pipefail
-          bash tools/release/second-tree.sh --root cortex --tree cortex/site-src --build 'node build.mjs'
+          # --root . and not --root cortex: CORTEX's build reaches outside its own directory (it runs a
+          # script under the repository's tools/), and a copy of cortex/ alone sent that path to /tmp/tools,
+          # which does not exist. The first run of this job said COULD-NOT-RUN for that reason - the copy was
+          # not the tree the build sees, which is the same mistake in miniature as the one this check exists
+          # to catch. The whole repository is copied twice; that is the honest scope of "the tree".
+          bash tools/release/second-tree.sh --root . --tree cortex/site-src --build 'node build.mjs'
