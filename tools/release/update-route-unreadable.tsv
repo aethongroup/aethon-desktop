@@ -3,3 +3,6 @@
 # read, then the date it was measured. The list is meant to shrink: a row whose artifact becomes
 # readable fails the run until the row is removed, so an entry cannot quietly stop being true.
 IDENT-Setup	NSIS installer, its payload is compressed and p7zip 16.02 here extracts only the resources, so the asar holding the updater code is unreachable	2026-12-14
+PRISM-Android	its Updater class is in the dex but no version route and no download host appear in the bytes, so the URL is assembled from fragments this file does not join yet	2026-12-14
+STASH-Android	its Updater class is in the dex but no version route and no download host appear in the bytes, so the URL is assembled from fragments this file does not join yet	2026-12-14
+ALHAYAT-Android	its Updater class is in the dex but no version route and no download host appear in the bytes, so the URL is assembled from fragments this file does not join yet	2026-12-14
