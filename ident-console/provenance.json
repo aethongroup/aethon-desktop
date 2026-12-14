@@ -208,12 +208,19 @@
    "bytes": 1409567,
    "sha256": "b8655e06f4d3783e728f50bf6047583a9e9edc784372d28f16f0eb44ee6bbd89",
    "note": "recorded at upload time by deploy run 49247789880"
+  },
+  {
+   "at": "2026-12-14T08:55:57Z",
+   "bytes": 400443,
+   "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
+   "note": "the workspace select shows the account's workspace instead of an empty box (measured: value main, selectedIndex 0, options Main and + New workspace)."
   }
  ],
  "page": {
-  "bytes": 400391,
-  "sha256": "d397a5ae68b18e1b15d03055adf9436ae3f132bef28577e597def75f28d7b41e",
-  "fetched_at": "2026-12-14T08:49:51Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+  "bytes": 400443,
+  "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
+  "fetched_at": "2026-12-14T08:55:57Z",
+  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
+  "note": "why it moved: the workspace select no longer renders blank. /api/workspaces answers current: p.ws, which is null for a session that carries no workspace, so the select's value matched no option and the control drew as an empty box beside Log out. It now selects the current workspace when the list contains it and the first one otherwise."
  }
 }
