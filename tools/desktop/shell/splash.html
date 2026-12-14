@@ -16,7 +16,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
   /* The ground is the product's and main.js bakes it into this file's body rule, so the lockup
      itself draws no ground: it would otherwise paint its own dark default over a light product. */
-  .datum-open { background: transparent !important; }
+  .datum-open { background: var(--datum-open-ground, #05070f) !important; }
   .datum-open__word { white-space: nowrap; }
   .datum-open__label { white-space: nowrap; }
 </style>
@@ -49,6 +49,7 @@
     var m = /rgba?\(([0-9.]+),\s*([0-9.]+),\s*([0-9.]+)/.exec(getComputedStyle(document.body).backgroundColor || '');
     if (m) {
       var lum = (0.2126*+m[1] + 0.7152*+m[2] + 0.0722*+m[3]) / 255;
+      root.style.setProperty('--datum-open-ground', getComputedStyle(document.body).backgroundColor);
       root.style.setProperty('--datum-open-ink', lum > 0.5 ? '#14120f' : '#eef2fb');
     }
     var lang = (q.get('lang') || 'en').slice(0,2).toLowerCase();

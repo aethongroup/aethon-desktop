@@ -14,7 +14,9 @@ on:
     # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
     # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
     # to every branch.
-    branches: [main]
+    # main, and any branch named opening/**. An opening chosen by eye is chosen more than once, and a
+    # recording that only runs on main means every choice is unproven until after it lands.
+    branches: [main, 'opening/**']
     paths:
       - 'tools/desktop/shell/**'
       - 'tools/desktop/splash-frames.mjs'
