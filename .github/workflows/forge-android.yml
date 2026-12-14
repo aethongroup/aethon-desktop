@@ -430,6 +430,12 @@ jobs:
             || { echo "FAIL: signed by $GOT, not by the key 1.0.8 shipped with (fa3ea50e...4e76), so it will not install over it"; cat /tmp/certs.txt; exit 1; }
           echo "PASS: signed by the same key 1.0.8 shipped with"
           grep -i "SHA-256 digest" /tmp/certs.txt | head -2
+          # The signing identity comes from tools/android/published-signers.txt, not from anything this
+          # run can set: a package signed by another key builds, publishes and then dies at the install step
+          # on the phone, where the message says only that the app was not installed.
+          REC=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="FORGE"{print $2; exit}' tools/android/published-signers.txt)
+          test -n "$REC" || { echo "COULD-NOT-RUN: no FORGE line in tools/android/published-signers.txt, so nothing was compared"; exit 3; }
+          bash tools/android/pin-signer.sh FORGE "$APK"
           sha256sum "$APK" | tee "$APK.sha256"
 
       - name: The page and the packs inside the APK are the ones the site serves

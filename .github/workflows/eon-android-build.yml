@@ -601,6 +601,12 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt \
             || { echo "FAIL: not signed with EON's own published key"; exit 1; }
+          # The signing identity comes from tools/android/published-signers.txt, not from anything this
+          # run can set: a package signed by another key builds, publishes and then dies at the install step
+          # on the phone, where the message says only that the app was not installed.
+          REC=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="EON"{print $2; exit}' tools/android/published-signers.txt)
+          test -n "$REC" || { echo "COULD-NOT-RUN: no EON line in tools/android/published-signers.txt, so nothing was compared"; exit 3; }
+          bash tools/android/pin-signer.sh EON "$APK"
           sha256sum "$APK" | tee /tmp/apk.sha256
 
       - name: The APK's permissions are the ones this product decided on
