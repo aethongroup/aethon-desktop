@@ -104,6 +104,12 @@ front() { # front <tag>
       return 0
     fi
     sleep 1
+    if [ "$i" = 10 ]; then
+      # Ten seconds of something else holding the focus is not the app: bring it forward once more
+      # and give it the rest of the window, rather than photographing whatever is in front.
+      echo "  not in front after 10s at $tag, bringing $PKG forward again"
+      if [ -n "$ACT" ]; then adb shell am start -n "$ACT" >/dev/null 2>&1 || true; fi
+    fi
   done
   adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m3 -E "mCurrentFocus|mFocusedApp" | tee "$OUT/$tag-not-front.txt"
   adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m2 -E 'topResumedActivity|mResumedActivity' | tee -a "$OUT/$tag-not-front.txt"
@@ -162,7 +168,7 @@ grant_permissions() {
 
 # The permission dialog is not the product, but it is not nothing either: it is the first thing a
 # person sees. It is recorded, then answered, and the pass continues.
-permission_dialog() { # permission_dialog <tag>
+clear_obstruction() { # clear_obstruction <tag>
   local tag=$1 focus
   focus=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus || true)
   case "$focus" in
@@ -189,6 +195,16 @@ for n in root.iter("node"):
       else
         echo "  the dialog carries no allow-shaped button this harness recognises"
       fi
+      ;;
+    *"Application Not Responding"*|*anr*)
+      # The launcher ANR'd on this image and its dialog took the focus (run 49295647870). That is the
+      # device, not the app, but a photograph of it is still not a photograph of the product.
+      echo "  an ANR dialog held the focus at $tag: $focus"
+      adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || true
+      adb pull /sdcard/anr.xml "$OUT/$tag-anr-dialog.xml" >/dev/null 2>&1 || true
+      adb shell input keyevent KEYCODE_DPAD_RIGHT >/dev/null 2>&1 || true
+      adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
+      sleep 2
       ;;
   esac
 }
@@ -218,7 +234,7 @@ applog() { # applog <tag>
 
 # --- install ---------------------------------------------------------------------------------------
 radio_on
-net_state 0-online-network
+net_state 0-online
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 if ! adb install -r "$APK" > "$OUT/install.txt" 2>&1; then
   sed 's/^/  install| /' "$OUT/install.txt"
@@ -234,7 +250,7 @@ echo "=== pass 1: online, ${WAIT_ONLINE}s"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 8
-permission_dialog 1-online
+clear_obstruction 1-online
 sleep "$((WAIT_ONLINE - 8))"
 front 1-online || true
 shot 1-online
@@ -247,17 +263,17 @@ sleep 2
 # --- pass 2: offline ------------------------------------------------------------------------------
 echo "=== pass 2: radio off, ${WAIT_OFFLINE}s"
 radio_off
-net_state 2-offline-network
+net_state 2-offline
 # The ping probe is not the discriminator: on this image ICMP fails with the radio on as well, so a
 # reachable probe would never fire and an unreachable one proves nothing. The default network is the
 # fact that changes, and it is the one the refusal keys on.
-if ! grep -q 'active default network: Active default network: none' "$OUT/2-offline-network.txt"; then
+if ! grep -q 'active default network:.*none' "$OUT/2-offline-network.txt"; then
   cannot "the device still has a default network with the radio supposedly off, so an offline frame taken now would be a second online frame with the wrong name on it"
 fi
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 8
-permission_dialog 2-offline
+clear_obstruction 2-offline
 sleep "$((WAIT_OFFLINE - 8))"
 offline_front=0; front 2-offline && offline_front=1
 shot 2-offline
