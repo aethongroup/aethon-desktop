@@ -47,6 +47,21 @@ is holding. Change the placeholder and this flag in ONE commit, or the two disag
   (APK, installer, payload) carries the id of the page it packages and the commit it was built from,
   and a tag must name that same commit (`gh release create --target ${{ github.sha }}`).
 
+## A file the stamp writes is excluded whole, never blanked field by field
+
+Decided 2026-12-14, after definition 4 broke the fixed point on two products.
+
+Definition 4 hashes every tracked, served file, so version.json is in the id. It was blanked in its
+`build` value only - the field the stamper wrote on the day that was written. `lucid-stamp.mjs` then
+rewrote the file end to end (product, version, build, web) and dropped `source_commit`, `server` and
+`id_def`, so the id depended on a document the id is written into: LUCID's tree, stamped v15cb1dd,
+re-derived as v98269f3, and PRISM failed the same test one product over.
+
+The rule: a file the stamp writes is excluded from the hash entirely, not blanked field by field. Blanking
+the field the stamper happens to write today means the next field it adds reopens the same hole, and the
+hole is invisible until someone stamps twice and compares. A file that is generated is not evidence about
+the bytes; the bytes behind it are hashed on their own account.
+
 ## The trap
 
 A rebase can revert the placeholder. If main moved while you were working, re-run
