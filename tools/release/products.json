@@ -455,8 +455,7 @@
      "_note": "EON derived its own build id before this tool did: aethongroup/eon tools/derive-build.mjs calls contentFingerprint in tools/sync-builds.mjs, which hashes the served bytes with the id literals blanked and publishes 8 hex. Two derivations of one id is the defect this tool exists to remove, and the two could never agree - ours excluded i18n/* (96 packs of served content, so a pack-only fix did not move our id at all) and _-prefixed files, and included sw.js and index.html, which eon's rule skips because they are carriers. This block is eon's rule, declared here beside every other product's regex and exclusions, so there is one derivation and it names the same bytes eon's own deploy names. Recorded on 13 December 2026 with the owner's decision: adopt eon's rule rather than move a live id (450380cd) to settle an argument about hashing. Where this block is present it is the authority for the tree id and the excluded list below no longer applies to it.",
      "_differs": "The file list comes from git in that tree, not from a directory walk as eon's own tool does. On a clean tree the two are identical; with junk present ours is the answer that describes the build, which is the rule the rest of this fleet is on.",
      "algorithm": "sha256 over, in sorted path order: rel, NUL, the file's bytes with the id literals blanked",
-     "text_roundtrip": "utf8-replace",
-     "_note_roundtrip": "Every file goes through decode-as-UTF-8-with-replacement and back before it is hashed, because that is what eon's blankedForHash does to every file it touches, not only the one carrying a literal. Faithfully reproducing it is what keeps the published id (450380cd). It is also a defect and this line is where it is recorded rather than hidden: on eon's tree the round trip turns 481,310 bytes of PNG and MP4 data into replacement characters, so two different binaries can hash the same and the id stops naming those bytes. Removing it changes every eon id, so it is a deliberate bump - fix it in eon's own tool first, redeploy the site, rebuild the APK - not a quiet edit here.",
+     "_note_roundtrip_removed": "Until 14 December 2026 this block carried text_roundtrip: utf8-replace, reproducing eon's own blankedForHash, which decoded every file as UTF-8 with replacement before hashing it. That made two different binaries hash the same - 481,310 bytes of PNG and MP4 on eon's tree - so the id stopped naming those bytes. eon fixed its own tool first (aethongroup/eon 069f2bc, with tools/ci/fingerprint-fixture.mjs failing on the old rule and passing on the new one), the site was redeployed and the APK rebuilt, and this block stopped reproducing the defect in the same window. EON's id moved once, deliberately: fa4cc7f8 -> e0c941ba.",
      "skip": ["sw.js", "index.html", "version.json"],
      "blank": [{"file": "eon.js", "regex": "\\bvar VER='[^']*'", "replace": "var VER='vID'"}],
      "prefix": "",
@@ -471,7 +470,7 @@
      "_*"
     ],
     "meta": "build",
-    "id_def": 3,
+    "id_def": 4,
     "served": [
      "web/public"
     ],
