@@ -43,6 +43,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Every theme's faint text clears the contrast floor on its own background
+        # A palette is only as readable as its worst theme, and the two an eye checks first are dark.
+        # Measured 2026-12-14: three light themes were failing AA outright - frost 3.04, lavender 3.52,
+        # arctic 3.62 - because one token was tuned on a dark field and inherited by paper. The tool
+        # prints the worst ratio per theme and exits 1 under the floor, so the number is enforced here
+        # rather than written down somewhere and trusted.
+        run: node cortex/site-src/tools/theme-contrast.mjs
       - name: The tree is the commit this run was created for
         shell: bash
         run: |

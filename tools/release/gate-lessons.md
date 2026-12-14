@@ -1994,3 +1994,15 @@ check itself what the expected difference is, so the next reader does not have t
 
 The one release that did contradict its tag (EON 1.12.21: a 17,576-byte main.js with no update UI, against a
 31,467-byte shell that has one) was found by content, not by size.
+
+## Two frames are a sample, not a range
+
+2026-12-14, CORTEX's theme audit: contrast measured on emerald and amoled - the two themes furthest apart
+in feel, both dark - reported a worst ratio of 4.79 and a palette that cleared AA. Measuring all
+seventeen on their own backgrounds found three light themes failing AA outright: frost 3.04, lavender
+3.52, arctic 3.62. The token had been tuned on a dark field and inherited by paper, and no care with the
+two chosen themes could have shown it, because the defect was in the pair that was not measured.
+
+Choosing the two most different samples is still choosing. Where the property is "the worst case across a
+set", the only measurement that answers it is the set: a loop over every theme with the floor written into
+a tool, not a screenshot of the two an eye reaches for first.
