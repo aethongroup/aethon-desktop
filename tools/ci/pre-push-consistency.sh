@@ -122,6 +122,11 @@ build-id: no tree a lane edited describes bytes it no longer has|node tools/rele
 routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }|cortex/
 console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd ident-console && node build.mjs || { echo "FAIL: run node ident-console/build.mjs; if you changed the console, deploy and commit the ident-console/provenance.json the deploy writes"; exit 1; }|ident-console/
 pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/
+# A step whose shell does not parse cannot run at all, and nothing says so until the step is executed or a
+# post-push job parses it. Measured 2026-12-14: cortex-android-build.yml carried a stray `fi` from a refactor
+# and main was red for every lane for a day, because that step only runs when publish=true. This is the same
+# check the hygiene job runs, in front of the push instead of behind it.
+workflow-shell: every shell block a workflow runs parses|python3 tools/ci/lint-workflow-shell.py|.github/workflows/
 RULES
 }
 
