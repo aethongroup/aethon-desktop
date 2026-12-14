@@ -128,7 +128,16 @@ jobs:
           if [ "$quiet" = no ]; then
             echo "quiet did not arrive in ${DEADLINE}s; deploying ${pinned:0:9}, which is the newest and is ${age}s old"
           fi
-          echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago"
+          # The pin is a debounce, not a substitute for the push. It moves forward to the newest commit
+          # on main, so the commit this run was created for has to still be in its history; the build
+          # carries the push plus whatever landed while it waited. If that commit is NOT in the history,
+          # main was rewritten while this deploy waited and the tree about to be built is not the one the
+          # push produced. That is the only case this stops for, and it is one command to check.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "$pinned"; then
+            echo "FAIL: $GITHUB_SHA, the commit this run was created for, is not in the history of the pinned ${pinned:0:9} - main was rewritten while this deploy waited, so the tree it would build is not the one the push produced"
+            exit 1
+          fi
+          echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago, and $GITHUB_SHA is in its history"
           echo "sha=$pinned" >> "$GITHUB_OUTPUT"
           echo "age=$age" >> "$GITHUB_OUTPUT"
 
@@ -293,10 +302,28 @@ jobs:
           # with a bare location while /version, which this file answers itself, carries both. Measured
           # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
           # cache-control, which is not the response the /latest branch in worker.js builds.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
-          R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
-          test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
-          echo "$R static /latest rule(s)"
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links 2>&1 | tee /tmp/generate.log
+          # What this step asserts, and why it is no longer a count of /latest lines: the static layer
+          # carries ONE splat rule, and a per-product line would beat it on the host that serves it. This
+          # step used to require 40 or more /latest lines and went red the day the splat replaced them -
+          # a check counting a shape the design had deliberately stopped producing, which is the check's
+          # own age rather than a defect in the deploy. dl-route-watch.yml already asserts the same two
+          # properties against the live host; this is the same assertion, made before anything deploys.
+          RULES=tools/release/datum-dl-worker/public/_redirects
+          SPLAT=$(grep -cE '^/latest/\* ' "$RULES" || true)
+          OWN=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' "$RULES" || true)
+          DL=$(grep -cE '^/dl/[a-z0-9-]+/[a-z0-9-]+ ' "$RULES" || true)
+          RESOLVED=$(grep -oE '[0-9]+ platform\(s\) resolved' /tmp/generate.log | tail -1 | grep -oE '^[0-9]+' || true)
+          echo "derived rules: /latest splat $SPLAT, per-product /latest lines $OWN, /dl rules $DL, platforms resolved ${RESOLVED:-0}"
+          FAILS="$GITHUB_WORKSPACE/deploy-failures.txt"
+          : > "$FAILS"
+          fail() { echo "$*" | tee -a "$FAILS"; }
+          rc=0
+          [ "$SPLAT" -ge 1 ] || { fail "FAIL: the derived tree carries no '/latest/*' splat rule, so /latest has nothing to answer with on the static layer"; rc=1; }
+          [ "$OWN" -eq 0 ] || { fail "FAIL: $OWN per-product /latest line(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; rc=1; }
+          [ "${RESOLVED:-0}" -ge 1 ] || { fail "FAIL: the generation printed no 'platform(s) resolved' line, so the /dl rule count cannot be compared to anything and a green here would mean nothing"; rc=1; }
+          [ "$DL" -ge "${RESOLVED:-0}" ] || { fail "FAIL: the derived tree carries $DL /dl rule(s) for $RESOLVED resolved platform(s), so $((RESOLVED-DL)) route(s) would fall through to the Worker and cost an invocation each"; rc=1; }
+          exit $rc
 
       - name: Deploy the router to both script names it answers on
         shell: bash
@@ -499,9 +526,9 @@ jobs:
           SHORT_PREV=${PREV_AETHON:0:8}
           SERVING=${PREV_AETHON:-none recorded}
           FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
-          TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the post-deploy readback failed on $SHORT_SHA"
+          TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the deploy did not pass on $SHORT_SHA"
           {
-            echo "A push to main deployed the router and the post-deploy readback failed, so the router was put back."
+            echo "A push to main ran the router deploy and it did not pass, so the router was put back."
             echo
             echo "- When: $NOW"
             echo "- Commit: \`$PINNED\`"
@@ -516,8 +543,14 @@ jobs:
               echo '```'
               head -12 "$FAILS"
               echo '```'
+            elif [ -s "$GITHUB_WORKSPACE/deploy-failures.txt" ]; then
+              echo "What failed: the deploy stopped BEFORE the readback ran, and this is what it said:"
+              echo
+              echo '```'
+              head -12 "$GITHUB_WORKSPACE/deploy-failures.txt"
+              echo '```'
             else
-              echo "What failed: the readback step exited non-zero without naming a route; read the run above."
+              echo "What failed: a step exited non-zero without naming a route, and it was not the rule generation or the readback; read the run above."
             fi
             echo
             echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."

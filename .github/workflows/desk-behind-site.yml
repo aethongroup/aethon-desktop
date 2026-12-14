@@ -27,15 +27,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The suite proves it can still go red
+        # Both self-tests go through the adapter. A self-test exits 0 or 1 today, so the wrapper changes
+        # nothing about what this step concludes - it is here because the rule is that a gate's exit code
+        # is translated in one place, and a rule with exceptions nobody can see is not a rule. If either
+        # suite ever learns to say "I could not look" (3) or "nothing to look at" (4), this step already
+        # carries that verdict as a warning or a notice instead of a red step.
         run: |
-          python3 tools/release/apk-vs-site.py --self-test
-          bash tools/release/desk-behind-fleet.sh --self-test
+          python3 tools/release/apk-vs-site.py --self-test > /tmp/apk-vs-site-self-test.log 2>&1; rc=$?
+          cat /tmp/apk-vs-site-self-test.log
+          bash tools/release/gate-exit.sh "apk-vs-site.py --self-test" "$rc" /tmp/apk-vs-site-self-test.log
+          bash tools/release/desk-behind-fleet.sh --self-test > /tmp/desk-behind-fleet-self-test.log 2>&1; rc=$?
+          cat /tmp/desk-behind-fleet-self-test.log
+          bash tools/release/gate-exit.sh "desk-behind-fleet.sh --self-test" "$rc" /tmp/desk-behind-fleet-self-test.log
       - name: Which desktop releases package a web build older than their site's
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Through the adapter: this is the step that can say "I could not look" (3) or "nothing to look
+        # at" (4), and a runner knows only red and green. The verdict the script printed becomes the
+        # annotation, so a fleet that could not be measured stops blaming the deploy.
         run: |
+          log=/tmp/desk-behind-fleet.log
           if [ -n "${{ inputs.only }}" ]; then
-            bash tools/release/desk-behind-fleet.sh --only "${{ inputs.only }}"
+            bash tools/release/desk-behind-fleet.sh --only "${{ inputs.only }}" > "$log" 2>&1; rc=$?
           else
-            bash tools/release/desk-behind-fleet.sh
+            bash tools/release/desk-behind-fleet.sh > "$log" 2>&1; rc=$?
           fi
+          cat "$log"
+          bash tools/release/gate-exit.sh "desk-behind-fleet.sh (which desktop releases package an older web build)" "$rc" "$log"

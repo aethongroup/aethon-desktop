@@ -27,9 +27,21 @@ jobs:
         with:
           node-version: '20'
       - name: The report can tell "nothing was spent" from "I could not look"
-        run: bash tools/release/lucid-spend-report.sh --self-test
+        # Through the adapter, for the same reason as every other gate: the code the report exits with is
+        # translated in one place. The self-test says 0 or 1; the step keeps that meaning and gains the
+        # 3/4 vocabulary the report itself uses when it cannot see the account.
+        run: |
+          bash tools/release/lucid-spend-report.sh --self-test > /tmp/lucid-spend-self-test.log 2>&1; rc=$?
+          cat /tmp/lucid-spend-self-test.log
+          bash tools/release/gate-exit.sh "lucid-spend-report.sh --self-test" "$rc" /tmp/lucid-spend-self-test.log
       - name: What each route spent, and which routes recorded no count at all
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
-        run: bash tools/release/lucid-spend-report.sh --days "${{ inputs.days }}" --failures
+        # The report's own verdicts - 3 when the account could not be read, 4 when a route records no
+        # count at all - arrive here as a warning or a notice rather than as a red step.
+        run: |
+          log=/tmp/lucid-spend-report.log
+          bash tools/release/lucid-spend-report.sh --days "${{ inputs.days }}" --failures > "$log" 2>&1; rc=$?
+          cat "$log"
+          bash tools/release/gate-exit.sh "lucid-spend-report.sh (what each route spent)" "$rc" "$log"
