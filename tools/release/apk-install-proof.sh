@@ -129,10 +129,25 @@ proof() {
     # A larger fixed count would break on the next image, so the block is read from its header to the next.
     local windump winrec shot
     windump=$($ADB shell dumpsys window windows 2>/dev/null | tr -d '\r')
+    # THE BLOCK ANCHORS ON A "Window #" LINE AND NOTHING ELSE. After every Window block, dumpsys
+    # prints three lines naming whatever holds the IME target - imeLayeringTarget, imeInputTarget,
+    # imeControlTarget - and on a running app one of them names the app's own package. A reader that
+    # keys on the package name anywhere in the dump therefore reports a "block" of a header plus
+    # those three lines for an app that has no window block at all, and then reports that the block
+    # carries no visibility field. Measured 2026-12-14 on google_apis/API 34: a drawn window's block
+    # is 28 lines and carries mViewVisibility, mHasSurface, mDrawState, isOnScreen and isVisible, and
+    # the three ime lines come after every block at the end of the dump. So a block begins at a
+    # Window # line that names the package and ends at the next Window # line or at the first ime
+    # line, whichever comes first. That makes three outcomes where there were two: no Window # line
+    # at all, a Window # line with no visibility field in it, and a block that carries the fields.
     winrec=$(printf '%s\n' "$windump" \
-      | awk -v pkg="$pkg" '/^ *Window #/ { if (keep) exit; if (index($0, pkg) > 0) keep = 1 } keep { print }')
-    printf '%s\n' "$winrec" | grep -E "Window #|isVisible|mHasSurface|mDrawState|mViewVisibility|mAttrs|ty=" \
-      | head -25 | sed 's/^/    win| /'
+      | awk -v pkg="$pkg" '
+          /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
+          /^ *Window #/ { if (keep) exit; if (index($0, pkg) > 0) { keep = 1; print; next } }
+          keep { print }')
+    # Unfiltered. The field that decides a reading sits at a different depth on every image, so a
+    # filter chosen here is a filter that hides the answer on the next one.
+    printf '%s\n' "$winrec" | sed 's/^/    win| /'
     # The picture at the moment of failure. A person reading this wants it anyway, and it answers "what
     # was on screen" without anyone having to interpret a dumpsys block.
     shot=""
@@ -185,16 +200,22 @@ proof() {
     # at all. Those are a product defect, a focus defect and a limit of the instrument, and only the first two
     # are about the app. 40 of 40 attempts read the same on 2026-12-14 because the reader could not see them.
     local visfields vis drawn holder
+    # The whole dump is kept as evidence on every one of the three paths, not only on the one that
+    # cannot tell: the next person can then answer a question this reader did not ask.
+    if [ -n "${EVIDENCE_DIR:-}" ]; then
+      printf '%s\n' "$windump" > "$EVIDENCE_DIR/window-dump-full.txt" 2>/dev/null || true
+      printf '%s\n' "$winrec" > "$EVIDENCE_DIR/window-block.txt" 2>/dev/null || true
+    fi
     visfields=$(printf '%s\n' "$winrec" | grep -cE 'isVisible=|mHasSurface=|mDrawState=|mViewVisibility=' || true)
     if [ -z "$windump" ]; then
       cannot "the device returned no window dump at all, so whether $pkg drew a window was not measured. The screen at failure${shot:+ is $shot}"
     fi
     if [ -z "$winrec" ]; then
-      echo "  the window dump carries no block for $pkg"
+      echo "  the dump carries no \"Window #\" line naming $pkg; the ime*Target lines at its end name the package too and are not a window block"
       fail "$pkg is running and is not the window on screen, and the device holds no window record for it at all: the app never drew a window. That is the app, not the device"
     fi
     if [ "${visfields:-0}" -eq 0 ]; then
-      echo "  the window record for $pkg was read to its end and carries none of isVisible, mHasSurface, mDrawState or mViewVisibility"
+      echo "  the Window # block for $pkg carries none of isVisible, mHasSurface, mDrawState or mViewVisibility; the whole block is printed above, unfiltered, and the full dump is ${EVIDENCE_DIR:-<no evidence dir>}/window-dump-full.txt"
       cannot "this image does not expose the window's visibility fields: the block for $pkg is present and none of isVisible, mHasSurface, mDrawState or mViewVisibility is in it, so whether the app drew a window cannot be answered here. The screen at failure${shot:+ is the evidence: $shot}${shot:+}${shot:+, and dumpsys will never answer it on this image}"
     fi
     vis=$(printf '%s\n' "$winrec" | grep -oE 'isVisible=[a-zA-Z]+' | head -1)
@@ -526,6 +547,35 @@ esac'
     ok=$((ok+1)); echo "PASS self-test: no window record says the app never drew a window"
   else
     echo "FAIL self-test: no window record did not say the app never drew a window"; sed -n '1,20p' "$dir/out"
+  fi
+  # The trap that produced 40 of 40 on 2026-12-14. dumpsys prints the ime*Target lines AFTER every
+  # Window block, and on a running app they name its package. A reader that keys on the package
+  # anywhere in the dump calls those three lines a window block, finds no visibility field in it, and
+  # reports the instrument's limit for an app that has no window block at all. Here the package
+  # appears only in the tail: that is "the app never drew a window", not "this image hides the field".
+  run "the package appears only in the ime lines after the blocks" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #1 Window{2 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n  imeLayeringTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n  imeInputTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n  imeControlTarget in display# 0 Window{3 u0 app.sentrix/app.sentrix.MainActivity}\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'never drew a window' "$dir/out" && ! grep -q 'carries none of isVisible' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: the ime lines are not a window block, so this is a missing block and not a hidden field"
+  else
+    echo "FAIL self-test: the ime lines were read as a window block"; sed -n '1,24p' "$dir/out"
   fi
   run "the app drew a window and the launcher holds the focus" 1 'case "$1" in
   install) echo "Success" ;;
