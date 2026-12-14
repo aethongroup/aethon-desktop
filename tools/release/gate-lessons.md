@@ -1703,3 +1703,25 @@ at `path: harness` and copies `harness/tools` over `tools/` before anything runs
 look for elsewhere: a workflow that checks out a product branch or any ref other than main, and then invokes
 `tools/...` out of that same checkout. Every one of those is the same hole, and the proof is the one that
 cannot be faked: break the checker on main deliberately and watch the product's run go red.
+
+## A sandbox restart empties ~/.git-credentials, and the failure looks like a revoked token (measured 2026-12-14)
+
+At 09:53Z a push failed with "remote: Invalid username or token. Password authentication is not supported for
+Git operations." The token had not been revoked and nothing had been rotated: the agent sandbox had restarted
+and `~/.git-credentials` was there, empty, with a fresh mtime. Every lane that hits this will see the same
+thing, and the tempting response is to mint a new credential - which is how an account ends up with a token
+nobody can account for.
+
+The recovery is one line and needs no new token:
+
+    python3 - <<'PY'
+    import os
+    tok = open(os.path.expanduser('~/.vault/github-pat-aethon-ci-agent-b4ca71/password')).read().strip()
+    p = os.path.expanduser('~/.git-credentials')
+    open(p, 'w').write('https://aethon-ci-agent:%s@github.com\n' % tok)
+    os.chmod(p, 0o600)
+    PY
+
+The vault entry holds the classic CI token (repo, workflow) and survives the restart; the store helper file does
+not. Check the file's size before believing a credential error: zero bytes is a restart, not a revocation. And
+if the vault entry is the thing that is missing, that is when to ask - not when the push fails.

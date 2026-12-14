@@ -12,6 +12,8 @@
 #   AHEAD       the APK carries a build the site does not serve yet - printed, and not a failure
 #   BEHIND      the APK packages an older build than the site serves: a failure
 #   NOT MEASURED the family names no site, or a side could not be read - named, never silently skipped
+#   HELD        the APK is behind and that is the decision - the reason column says why. Counted apart from
+#               BEHIND and from NOT MEASURED: not a gap, and not something a dispatch should "fix".
 #   NOT APPLICABLE the family publishes an APK for a product with no web to be behind, and the row says why
 #                 in a fifth column. Not a gap and not a shrug: a fact about the product, printed every run so
 #                 nobody re-measures it and nobody reads it as a hole.
@@ -65,7 +67,7 @@ if [ "$SELFTEST" = 1 ]; then
     if [ "$rc" = "$2" ] && printf '%s' "$out" | grep -qE "$3"; then
       PASSED=$((PASSED+1)); echo "selftest ok: $1"
     else
-      FAILED=$((FAILED+1)); echo "selftest FAIL: $1 (wanted exit $2 and /$4/, got exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+      FAILED=$((FAILED+1)); echo "selftest FAIL: $1 (wanted exit $2 and /$3/, got exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
     fi
   }
   printf 'fam-instep\thttps://example.invalid\tINSTEP\n' > "$ST/s1.tsv"
@@ -75,6 +77,10 @@ if [ "$SELFTEST" = 1 ]; then
 
   printf 'fam-behind\t%s\tBEHIND\n' "$ST/site-behind.json" > "$ST/s2.tsv"
   case_run "a family behind is a failure" 1 "BEHIND" "$ST/s2.tsv"
+
+  # A hold is only a hold while the thing it holds is behind: the same row, same fixture, plus the reason.
+  printf 'fam-behind\t%s\tBEHIND\tgate-suite\tthe site serves a shell he has not approved\n' "$ST/site-behind.json" > "$ST/s6.tsv"
+  case_run "a behind row with a recorded hold is HELD, and the run does not fail on it" 0 "HELD" "$ST/s6.tsv"
   # A red has to route itself. The owner column reaches the verdict line, and a row that carries no owner
   # says "unowned" rather than leaving the reader to work out who builds the product - which is how four
   # products sat unrouted while the check knew exactly which site each of them had to match.
@@ -134,7 +140,7 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
+BEHIND=0; HELD=0; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
 [ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
@@ -155,6 +161,14 @@ while IFS=$'\t' read -r family site label owner reason; do
   # mistaken for a hole; a family that publishes an APK for a product with no web has nothing to be behind,
   # and saying so once, with the reason, is a statement about the product rather than about our attention.
   reason=$(printf '%s' "${reason:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  # The same column carries a DELIBERATE HOLD on a row that does have a site: the APK is behind and that is the
+  # decision, so the run prints it as HELD rather than BEHIND - counted apart from behind and from
+  # not-measured, so nobody reads it as a gap and nobody "fixes" it with a dispatch. Measured 2026-12-14: ORION
+  # packages orion-web-v280 while its site serves b9d5d3d88de4, and bringing the phone up to the site would put
+  # a shell on someone's phone that was not approved, which is worse than a phone that is behind. One column,
+  # read by the row's shape: a dash means "why there is nothing to compare", a site means "why this is held".
+  # (It is one column and not two because bash collapses an empty field between two IFS tabs, so a blank
+  # fifth column would shift the sixth's value into it.)
   [ -n "$ONLY" ] && [ "$family" != "$ONLY" ] && continue
   # A row the filter kept. Counted so that a filter which keeps nothing can be told apart from a filter
   # that measured nothing: the first is a caller's mistake and the second is a product's gap, and before
@@ -210,19 +224,25 @@ while IFS=$'\t' read -r family site label owner reason; do
   printf '%s\n' "$out" | sed 's/^/   /'
   case "$rc" in
     0) CHECKED=$((CHECKED+1)) ;;
-    1) BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]" ;;
+    1)
+      if [ -n "$reason" ]; then
+        HELD=$((HELD+1)); echo "   VERDICT $label: HELD (deliberate) - behind, and that is the decision: $reason [owner: $owner]"
+      else
+        BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]"
+      fi
+      ;;
     *) NOTMEASURED=$((NOTMEASURED+1)) ;;
   esac
   rm -f "$apk"
 done < "$SITES"
 
 echo
-MEASURED=$((CHECKED+BEHIND))
+MEASURED=$((CHECKED+BEHIND+HELD))
 SCOPE=""
 if [ -n "$ONLY" ]; then
   SCOPE=" (--only $ONLY: this run says nothing about the other $((FAMILIES-1)) families)"
 fi
-echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured, $NOTAPPLICABLE not applicable - $MEASURED of $FAMILIES families compared$SCOPE"
+echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $HELD held (deliberate), $NOTMEASURED not measured, $NOTAPPLICABLE not applicable - $MEASURED of $FAMILIES families compared$SCOPE"
 # A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
 # measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
 # product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
@@ -241,5 +261,9 @@ if [ "$MEASURED" -eq 0 ]; then
   echo "COULD-NOT-RUN: no family was measurable, so this run says nothing about any product"
   exit 3
 fi
-echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
+if [ "$HELD" -gt 0 ]; then
+  echo "PASS: every measured published APK packages the build its site serves, except $HELD held deliberately - $MEASURED of $FAMILIES families compared$SCOPE"
+else
+  echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
+fi
 exit 0
