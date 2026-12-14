@@ -32,7 +32,36 @@ on:
 permissions:
   contents: write
 jobs:
+  # The site tree of THIS commit, built where its build runs (the site build is POSIX: it spawns python3 and
+  # resolves its own paths from URLs, and on the Windows runner it died on a doubled drive letter in gen-routes.mjs's path).
+  # The Windows job takes the finished tree as an artifact and mirrors the package from it, so the package is
+  # a function of the commit and not of whatever is live.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the commit's site tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd cortex/site-src && PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund && node build.mjs)
+          test -s cortex/site-src/public/manifest-files.json || { echo "FAIL: the build wrote no manifest"; exit 1; }
+          echo "built $(node -p "require('./cortex/site-src/public/version.json').build") with $(node -p "Object.keys(require('./cortex/site-src/public/manifest-files.json').files).length") files"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cortex-site-tree
+          path: cortex/site-src/public
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
   build:
+    needs: [web]
     runs-on: windows-2022
     env:
       PYTHONUTF8: '1'
@@ -71,6 +100,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: cortex-site-tree
+          path: cortex-site-tree
       - name: Take the commit's CORTEX web (built from the committed tree) and record what was taken
         id: mirror
         shell: bash
@@ -95,10 +128,9 @@ jobs:
           # the commit being built. So the site tree is built from the commit (the build is deterministic: the
           # second-tree gate proves it) and the package is mirrored from that directory. Whether the live site
           # agrees is reported below as a finding and gates nothing.
-          (cd cortex/site-src && PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund && node build.mjs)
-          node tools/release/mirror-live.mjs --from-dir cortex/site-src/public --into cortex/desk-src/app \
+          node tools/release/mirror-live.mjs --from-dir cortex-site-tree --into cortex/desk-src/app \
             --allow-extra aethon-auth.js,i18n-origin.json 2>&1 | tee mirror.log
-          COMMITTED_BUILD=$(node -p "require('./cortex/site-src/public/version.json').build")
+          COMMITTED_BUILD=$(node -p "require('./cortex-site-tree/version.json').build")
           LIVE_BUILD=$(curl -sS --max-time 20 https://cortex-datum.pages.dev/version.json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).build||'')}catch(e){console.log('')}})" || true)
           if [ -z "$LIVE_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site's build could not be read, so live-versus-committed was not compared"
           elif [ "$LIVE_BUILD" != "$COMMITTED_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site serves $LIVE_BUILD and this commit builds $COMMITTED_BUILD, so the app packages a web that is not what the site serves right now"
