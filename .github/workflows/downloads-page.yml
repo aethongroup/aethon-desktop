@@ -1567,13 +1567,14 @@ jobs:
           [ "$LIVE_SHA" = "$WORKER_SHA" ] || { echo "FAIL: the mirror's /sha256/eon/windows is not the Worker's answer for the same path (live '$LIVE_SHA', worker '$WORKER_SHA')"; exit 1; }
           echo "the mirror's /sha256/eon/windows body equals the Worker's answer"
 
-          # /latest still redirects, and that is correct: the target is the release asset, which lives on
-          # this same host. What must hold is that the hop never leaves datum-dl - a redirect to
-          # workers.dev puts a company name in a person's address bar, which is the thing this route
-          # exists to stop. Asserted on the target's host, not on the mechanism that produced it.
+          # /latest redirects to /dl on this same host, and /dl redirects to the release asset. Two hops,
+          # neither of them a Function. The first hop must stay on datum-dl because /dl/<product>/<os> is
+          # the address people saved: it is the stable name for a build, so when a release URL changes the
+          # rule changes and no saved link breaks. Pointing /latest straight at github.com would work today
+          # and would move that stable address out of the chain.
           LATEST_HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/latest/eon/windows")
           echo "/latest/eon/windows -> $LATEST_HOP"
-          case "$LATEST_HOP" in 302\ "$SITE"/*) ;; *) echo "FAIL: /latest/eon/windows answered '$LATEST_HOP' - it must be a 302 whose target stays on $SITE"; exit 1;; esac
+          case "$LATEST_HOP" in 302\ "$SITE"/*) ;; *) echo "FAIL: /latest/eon/windows answered '$LATEST_HOP' - the first hop left datum-dl. /dl/<product>/<os> is the address people saved, so the chain starts here and the release URL is the rule's business: point /latest at /dl/<product>/<os>, not straight at github"; exit 1;; esac
 
           # A product with no build has to answer a JSON body that says so. The body, not the status
           # code: /version/orion-sim/windows answered 404 with content-type application/json and an
