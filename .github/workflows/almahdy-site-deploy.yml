@@ -156,6 +156,20 @@ jobs:
           test -s "$D/tess/ara.traineddata" || { echo "FAIL: the on-phone reader's Arabic data is not in the upload, so the camera would read nothing"; exit 1; }
           echo "upload tree: $(find "$D" -type f | wc -l) file(s), $(du -sb "$D" | cut -f1) bytes"
 
+      - name: A browser for the gates that measure the page
+        # Declared, not hoped for. On 2026-12-14 the smoke gate redded a good tree on a runner that had no
+        # browser and reported it as "the page does not render a login". A gate that needs a binary has to
+        # install it here, the way the Pillow dependency is declared in the other lane.
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes @puppeteer/browsers install chrome@stable --path /tmp/browsers > /tmp/chrome-install.log 2>&1 \
+            || { echo "FAIL: the browser the gates need could not be installed:"; tail -5 /tmp/chrome-install.log; exit 1; }
+          CHROME=$(find /tmp/browsers -type f -name chrome -perm -u+x | head -1)
+          test -n "$CHROME" || { echo "FAIL: the browser installed but no chrome binary was found under /tmp/browsers"; exit 1; }
+          echo "CHROME=$CHROME" >> "$GITHUB_ENV"
+          "$CHROME" --version
+
       - name: Gates that need no network
         shell: bash
         run: |
@@ -165,8 +179,16 @@ jobs:
             || { echo "FAIL: a line in the built tree looks like a half-finished edit"; exit 1; }
           node site/gate/routegate.mjs "$D/index.html" "$D/_worker.js" \
             || { echo "FAIL: a route this product claims is not reachable in the built bytes"; exit 1; }
-          node site/gate/smoke.mjs --file "$D/index.html" \
-            || { echo "FAIL: the built page does not render a login, so it does not deploy"; exit 1; }
+          # smoke.mjs exits 3 when it could not start a browser: that is a measurement nobody made, so the
+          # tree is not judged and nothing is promoted - printed as NOT RUN, not as a failure of the page.
+          set +e
+          node site/gate/smoke.mjs --file "$D/index.html"; SMOKE=$?
+          set -e
+          case "$SMOKE" in
+            0) ;;
+            3) echo "NOT RUN: the smoke gate could not measure the page (no browser answered), so this tree is not judged and nothing is promoted"; exit 78 ;;
+            *) echo "FAIL: the built page does not render a login, so it does not deploy"; exit 1 ;;
+          esac
           node site/gate/bootguard.mjs --file "$D/index.html" \
             || { echo "FAIL: a throw while loading leaves a blank page, so it does not deploy"; exit 1; }
           # The page's own inline scripts have to parse. On 2026-12-14 a CSS rule inside a JavaScript string
