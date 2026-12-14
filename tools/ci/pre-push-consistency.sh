@@ -78,6 +78,10 @@ done
 rules() {
   if [ -n "${RULES_FILE:-}" ]; then cat "$RULES_FILE"; return 0; fi
   cat <<'RULES'
+# A workflow GitHub refuses fails with a run that has no job, which reads exactly like a run still in the
+# queue. Twice on 14 Dec a workflow was pushed with invalid YAML and cost a run to notice; a duplicate
+# key is the other shape, which PyYAML keeps the last of and GitHub rejects.
+workflow-yaml: a workflow GitHub would refuse|python3 tools/ci/check-workflows.py|.github/workflows/
 i18n-source: no generated pack .js is tracked|node tools/i18n/pack_source.mjs tracked --tree prism/desk-src/app|prism/desk-src/
 i18n-source: every pack key exists in the English source|python3 tools/i18n/source-gate.py ${CHANGED:+--only-touched "$CHANGED"}|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/
 i18n-half-strings: cortex pack keys are the English keys|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --ref en.json|cortex/
