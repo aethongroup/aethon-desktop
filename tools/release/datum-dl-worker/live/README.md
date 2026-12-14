@@ -1,30 +1,26 @@
-# The live router bundle, kept because it is the only complete copy
+# The live router bundle lives in aethongroup/aethon-dl, not here
 
-Fetched 2026-12-14T11:21Z from the Cloudflare API, both script names:
+  repo     aethongroup/aethon-dl
+  commit   8d21854
+  bytes    72,039
+  sha256   0c4cd6553f02987df0a6ad7dd00d314c5e3cdf632f1c8e5392b9ccf5999f3d40
 
-    GET /accounts/958e5017e0e74e6858938ea978382ae9/workers/scripts/aethon-dl
-    GET /accounts/958e5017e0e74e6858938ea978382ae9/workers/scripts/datum-dl
+Both script names answer with this bundle, byte-identical - `aethon-dl` and `datum-dl`. It is the only
+complete copy of what the router actually runs: the readable source beside this directory has never had
+the version-document layer, the last-good registry, the asset streaming with hash verification, the
+naming guards or the alhayat family.
 
-Both answers are a multipart body; the part named `worker.js` is this file.
+There is deliberately no second copy here. Two copies of a file whose whole problem was that copies
+drift is the joke writing itself. This directory holds the checksum and the pointer; the bytes live in
+the dedicated repo.
 
-  bytes   72,039
-  sha256  0c4cd6553f02987df0a6ad7dd00d314c5e3cdf632f1c8e5392b9ccf5999f3d40
-  both script names byte-identical
+## What a deploy may do
 
-## Why it is here
+Build from the captured bundle in aethongroup/aethon-dl, never from `worker.js`, until parity is proved.
+Parity means answering identically to live, 404s included: `tools/release/router-parity.mjs` asks both
+hosts the same thirteen questions. Four routes in the live bundle answer 404 today - `/versions.json`,
+`/document/versions.json`, `/lastgood` and `/lastgood/<product>/<os>` - so they are known-unbound, not
+working, and a candidate that makes them answer is a named behaviour change with its own proof rather
+than a side effect of a port.
 
-`worker.js` beside this directory is the source the deploy builds from. It is not the build that is
-serving. The live bundle names functions the repo source does not contain - `latestFromDocument`,
-`documentIsBehind`, `readLastGood`, `noteLastGoodMiss`, `rawRowFromDocument` - so the router has been
-running ahead of its source, and a deploy from the repo file would replace what serves every download
-in the company with something older, while reporting success.
-
-Until the two are reconciled, this file is the reference: any deploy must either reproduce these bytes
-or say exactly which behaviour it is changing and why.
-
-## What is NOT a difference
-
-A literal-level comparison is a weak instrument here: the repo file is unminified (123,791 bytes) and
-this one is minified (72,039), so names and quoting differ everywhere. The routes that were reported
-missing - `/versions.json`, `/lastgood`, `/sha256` - are present in the repo source. The difference
-that matters is the set of behaviours, not the set of strings.
+`worker.js` beside this directory is the source of intent, not the source of the build.
