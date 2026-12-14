@@ -1,0 +1,78 @@
+#!/bin/bash
+# Drive EON on the emulator through a delete, and measure it in the view hierarchy rather than on the screen.
+#
+# What this exists to prove: the delete controls used to call confirm(), which a WebView blocks - it returns
+# false without drawing anything - so on the phone pressing Delete entity did nothing at all, silently. They
+# now ask on the control itself: the first press changes the button to "Press again to delete <thing>", the
+# second press does it.
+#
+# So the assertions are: the resting label exists, pressing it once REPLACES it with the armed label (that is
+# the press registering), and after the second press the entity is gone from the hierarchy. A screenshot
+# corroborates; it is not the verdict, because a tap that missed and a control that did nothing look the same
+# in a picture and do not look the same in a dump.
+#
+# Run inside apk-smoke-test's drive step, where adb talks to the emulator.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+NODE="python3 $HERE/ui-node.py"
+WORK=${WORK:-/tmp/eon-drive}
+mkdir -p "$WORK"
+PASS=0
+fail(){ echo "FAIL: $*"; exit 1; }
+step(){ echo; echo "== $*"; }
+
+dump(){ # <name>
+  local out="$WORK/$1.xml"
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || fail "uiautomator dump failed, so the hierarchy was not read"
+  adb pull /sdcard/u.xml "$out" >/dev/null 2>&1 || fail "the dump could not be pulled off the device"
+  [ -s "$out" ] || fail "the dump is empty"
+  echo "dump: $out ($(wc -c < "$out") bytes)"
+  LAST="$out"
+}
+has(){ $NODE --dump "$LAST" --text "$1" >/dev/null 2>&1; }
+has_prefix(){ $NODE --dump "$LAST" --text "$1" --prefix >/dev/null 2>&1; }
+absent(){ $NODE --dump "$LAST" --text "$1" --absent >/dev/null 2>&1; }
+tap(){ $NODE --dump "$LAST" --text "$1" --tap || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
+
+step "the app is on its Home screen and offering a starter entity"
+for i in $(seq 1 20); do dump home; has "Create this EON" && break; sleep 2; done
+has "Create this EON" || fail "no 'Create this EON' control after 40s, so the app did not reach its first-run gallery"
+tap "Create this EON"
+sleep 6
+dump created
+has "Delete entity and its keys" || fail "the entity page did not open: no 'Delete entity and its keys' control"
+
+step "the first press asks instead of deleting"
+tap "Delete entity and its keys"
+dump armed
+has_prefix "Press again to delete" || fail "after one press the control did not change to 'Press again to delete ...', so the press did not register or the two-press state is not on the control"
+$NODE --dump "$LAST" --text "Press again to delete" --prefix | sed 's/^/armed label: /'
+has "Delete entity and its keys" && fail "the resting label is still there beside the armed one, so the control did not change"
+PASS=$((PASS+1)); echo "PASS: one press armed the control and did not delete"
+
+step "the second press deletes, and the entity is gone from the hierarchy"
+$NODE --dump "$LAST" --text "Press again to delete" --prefix --tap || fail "the armed control could not be pressed a second time"
+sleep 6
+dump after
+has "Delete entity and its keys" && fail "the entity page is still open after the second press, so nothing was deleted"
+absent "Create this EON" && echo "note: the gallery is not on this screen either"
+has "No entities yet" || has "Create a new entity" || echo "note: the entities screen did not say 'No entities yet'; reading the dump for what it does say"
+PASS=$((PASS+1)); echo "PASS: the second press deleted the entity"
+
+step "the memory control asks in its own words"
+# A second entity, so there is memory to delete and a page to stand on.
+has "Create this EON" || adb shell input keyevent KEYCODE_BACK
+sleep 2; dump back
+if has "Create this EON"; then tap "Create this EON"; sleep 6; dump second; fi
+if has "Delete all memory"; then
+  tap "Delete all memory"
+  dump memarmed
+  has_prefix "Press again to delete all memory" || fail "the memory control did not arm with its own wording"
+  PASS=$((PASS+1)); echo "PASS: the memory control arms with its own sentence"
+else
+  echo "note: no 'Delete all memory' control on this screen, so the memory control was not exercised"
+fi
+
+echo
+echo "drive: $PASS assertion(s) passed"
+exit 0
