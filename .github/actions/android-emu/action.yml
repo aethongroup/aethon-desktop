@@ -34,6 +34,14 @@ inputs:
     description: Give the emulator an audio device, so microphone capture can be proven. Off by default.
     required: false
     default: 'false'
+  app-id:
+    description: The app under test's package, so its permissions can be granted before the gate runs. Empty skips the grants.
+    required: false
+    default: ''
+  gate-timeout-minutes:
+    description: A ceiling for the gate itself. When it is hit the action says COULD-NOT-RUN with the last row printed and exits 3, instead of the job dying at its own ceiling with no verdict. 0 means no ceiling.
+    required: false
+    default: '0'
   memory:
     description: >
       Guest RAM in MB, and the only place -memory is written on the launch line. It is an input
@@ -339,7 +347,8 @@ runs:
           # started on its own line because reactivecircus runs each line as its own sh -c, so a
           # capture started inline with the gate would stop when the gate did.
           ( adb logcat -v time > /tmp/gate-logcat.txt 2>&1 & ) ; echo "=== logcat capture started: the gate window is recorded in /tmp/gate-logcat.txt"
-          ${{ inputs.script }}
+          if [ -n "${{ inputs.app-id }}" ]; then for p in $(adb shell dumpsys package "${{ inputs.app-id }}" 2>/dev/null | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do adb shell pm grant "${{ inputs.app-id }}" "$p" >/dev/null 2>&1 && echo "=== granted $p"; done; else echo "=== no app-id given, so no permissions were pre-granted and any dialog the gate meets is a wait"; fi
+          if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" ${{ inputs.script }}; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else ${{ inputs.script }}; fi
 
     - name: Whether this machine could measure anything at all
       # Two things a guest can do that make a gate's rows say nothing about the app, both the machine's
@@ -413,4 +422,5 @@ runs:
           bash tools/release/gate/webview-renderer-flags.sh
           PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== retry panel asked for: $PANEL"; echo "=== retry panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== retry panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
-          ${{ inputs.script }}
+          if [ -n "${{ inputs.app-id }}" ]; then for p in $(adb shell dumpsys package "${{ inputs.app-id }}" 2>/dev/null | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do adb shell pm grant "${{ inputs.app-id }}" "$p" >/dev/null 2>&1 && echo "=== granted $p"; done; else echo "=== no app-id given, so no permissions were pre-granted and any dialog the gate meets is a wait"; fi
+          if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" ${{ inputs.script }}; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else ${{ inputs.script }}; fi

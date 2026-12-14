@@ -982,6 +982,14 @@ jobs:
           # panel at 280dpi is the same 411dp as pixel_2's 1080x1920 at 420dpi, so every layout row measures
           # the same layout while the compositor draws 2.25 times fewer pixels. One variable, this dispatch.
           panel: '540x960@210'
+          # THE ROW THAT HAS NOW STOPPED NUR FOURTEEN TIMES GETS A CEILING AND A VERDICT. Ten runs died here
+          # at 25, 26, 29, 32, 33 and 35 minutes, one was cancelled at the job's own 95-minute ceiling, and
+          # none of them produced a row that said what it could not measure - the job simply ran out. The
+          # ceiling is 22 minutes, below every one of those, so a stuck gate is stopped while there is still
+          # time to say so, and the action prints COULD-NOT-RUN naming the last row it printed and exits 3.
+          gate-timeout-minutes: '22'
+          # Permissions granted before the gate runs, so a dialog is never something the run waits for.
+          app-id: com.aethon.nur
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
