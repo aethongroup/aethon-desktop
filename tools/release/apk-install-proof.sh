@@ -90,7 +90,7 @@ proof() {
   # Wait for the window to change, rather than sleeping a fixed time and reading whatever is there. A start that
   # was accepted shows the launcher for a moment while the activity resumes; reading at that moment is not a
   # measurement of the app, and it is not a product failure either. Bounded, so a real failure still fails.
-  local focus waited=0
+  local focus waited=0 asks=1
   while :; do
     focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
     echo "$focus" | grep -q "$pkg" && break
@@ -107,6 +107,7 @@ proof() {
     # "the app will not come forward" into a device note, so the activity is read again after the retry and
     # an app that is not resumed after being asked twice still FAILS, below.
     echo "  the app is not focused after the first start; asking the device once more to bring the task to the front"
+    asks=2
     $ADB shell am start -W -n "$act" 2>&1 | tr -d '\r' | sed 's/^/    retry: /' || true
     waited=0
     while :; do
@@ -251,7 +252,7 @@ proof() {
     # defect this row exists to catch. It is a FAIL and not a device note, or the launcher branch below
     # becomes the place where a real "the app will not come to the front" bug hides forever.
     if ! printf '%s' "${resumed:-}" | grep -q "$pkg"; then
-      fail "$pkg did not come to the front when asked twice: after an explicit bring-to-front the activity manager does not name it as the resumed activity (${resumed:-<no resumed line>}) and the focus is held by ${holder:-an unnamed window}. The app was asked twice and did not come forward - that is the app, not the device"
+      fail "$pkg did not come to the front when asked $asks time(s): after an explicit bring-to-front the activity manager does not name it as the resumed activity (${resumed:-<no resumed line>}) and the focus is held by ${holder:-an unnamed window}. The app was asked twice and did not come forward - that is the app, not the device"
     fi
     # A launcher holding the focus while the app is resumed, drawn, visible and NOT obscured is its own
     # outcome, and it is not a verdict about the app. Measured 2026-12-14, run 49386505882, 40 of 40:
@@ -270,7 +271,7 @@ proof() {
            && printf '%s\n' "$winrec" | grep -qE 'mObscured=false' \
            && printf '%s\n' "$winrec" | grep -qE 'isVisible=true' \
            && printf '%s\n' "$winrec" | grep -qE 'mDrawState=HAS_DRAWN'; then
-          cannot "$pkg is resumed ($(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^ ]*' | head -1)) and its window drew, is visible and is not obscured (${vis:-no isVisible field}${drawn:+, $drawn}), while the focus is held by ${holder}. A launcher keeping the focus off a normal application window is a window-manager condition on this device, not evidence about the app, so whether $pkg is what a person sees was not measured in this run. The screen at failure is the evidence${shot:+: $shot}"
+          cannot "$pkg is resumed ($(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^ ]*' | head -1)) after $asks ask(s) for the foreground, and its window drew, is visible and is not obscured (${vis:-no isVisible field}${drawn:+, $drawn}), while the focus is held by ${holder}. A launcher keeping the focus off a normal application window is a window-manager condition on this device, not evidence about the app, so whether $pkg is what a person sees was not measured in this run. The screen at failure is the evidence${shot:+: $shot}"
         fi ;;
     esac
     fail "$pkg drew a window (${vis:-the record carries no isVisible field}${drawn:+, $drawn}) and it is not the window on screen: something sits over it, and the focus is held by ${holder:-an unnamed window}. That is a focus or window-order defect, not an app that failed to draw"
@@ -743,7 +744,7 @@ esac'
          esac ;;
 esac'
   total=$((total+1))
-  if grep -q 'did not come to the front when asked twice' "$dir/out"; then
+  if grep -q 'did not come to the front when asked 2 time(s)' "$dir/out"; then
     ok=$((ok+1)); echo "PASS self-test: an app that is not resumed after the second ask is a failure, not a device note"
   else
     echo "FAIL self-test: an app that will not come forward after two asks was not failed"; sed -n '1,24p' "$dir/out"
