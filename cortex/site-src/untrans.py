@@ -53,7 +53,8 @@ for loc in (want or sorted(by)):
     if not keys: continue
     d = json.load(open('public/i18n/%s.json' % loc))
     todo = [k for k in keys if isinstance(d.get(k), str)]
-    payload = json.dumps({"source": "en", "target": loc, "strings": todo, "model": "llama"})
+    # Names the product so datum-tr books this spend to CORTEX instead of the shared unnamed bucket.
+    payload = json.dumps({"product": "cortex", "source": "en", "target": loc, "strings": todo, "model": "llama"})
     open('/tmp/_un.json', 'w').write(payload)
     j = {'results': []}
     for attempt in range(3):
