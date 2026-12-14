@@ -36,3 +36,9 @@ downloads/
 # empty to decide whether the gate had run. run 49285635990: build died on a Maven 429, ev/ was not
 # empty, and the step went red for a cause that had already been reported one step above.
 ev/
+
+# Evidence directories a run writes into, so a `git add -A` cannot commit one. ev/ was removed and swept
+# back in once already; the lint (tools/ci/lint-committed-evidence.py) is the half that catches a directory
+# nobody thought to ignore.
+ev[0-9]*/
+*-evidence/

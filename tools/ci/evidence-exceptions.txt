@@ -1,0 +1,13 @@
+# Evidence directories still tracked in this tree, carried so the rule lands green on what exists and red on
+# anything new. Each line names the directory and the lane that has to move it. Every run prints these, and a
+# line whose directory carries no tracked files is a finding of its own: the list can only shrink.
+#
+# The evidence itself belongs in the run artifact, which names the commit that produced it. A copy in the
+# tree outlives the run: ev/install.txt read "Success" in every checkout for two days, including runs whose
+# build never produced an APK, and it defeated the ORION layout proof's own guard.
+ev6	alhayat installer lane (in-app update, 12 Dec 2026 589327297..156a09f8b): sideload screenshots and install output, theirs to move
+ev7	alhayat installer lane (12 Dec 2026 0a1742c49): sideload screenshots and install output, theirs to move
+ev8	alhayat installer lane (12 Dec 2026 13a68e25d): in-app update appops evidence, theirs to move
+ev9	alhayat installer lane (12 Dec 2026 156a09f8b): key-event evidence for the permission page, theirs to move
+ev10	alhayat installer lane (12 Dec 2026 2d71540b2): bridge measurement evidence, theirs to move
+ev11	alhayat installer lane (12 Dec 2026 d5ee63f38): installer timeout evidence, theirs to move
