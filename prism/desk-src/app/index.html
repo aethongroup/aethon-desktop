@@ -2196,6 +2196,37 @@ function askText(title,value){
     setTimeout(function(){input.focus();input.select();},0);
   });
 }
+function askConfirm(title,body,okLabel){
+  return new Promise(function(resolve){
+    var wrap=document.createElement("div");
+    wrap.className="sheet";
+    wrap.setAttribute("role","dialog");
+    wrap.style.cssText="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:9999;padding:16px";
+    var box=document.createElement("div");
+    box.className="card";
+    box.style.cssText="max-width:min(92vw,420px);width:100%;padding:16px;border-radius:14px;background:var(--card,#16181c);color:inherit";
+    var h=document.createElement("div");
+    h.textContent=title||"";
+    h.style.cssText="font-weight:600;margin-bottom:8px";
+    var b=document.createElement("div");
+    b.textContent=body||"";
+    b.style.cssText="font-size:14px;line-height:1.45;opacity:.9;white-space:pre-wrap";
+    var row=document.createElement("div");
+    row.style.cssText="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap";
+    var cancel=document.createElement("button");cancel.textContent=T("cancel")||"Cancel";
+    var ok=document.createElement("button");ok.textContent=okLabel||T("continue")||"Continue";ok.className="danger";
+    row.appendChild(cancel);row.appendChild(ok);
+    box.appendChild(h);box.appendChild(b);box.appendChild(row);wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    var finish=function(v){document.removeEventListener("keydown",key,true);wrap.remove();resolve(v);};
+    var key=function(e){if(e.key==="Escape")finish(false);};
+    document.addEventListener("keydown",key,true);
+    cancel.onclick=function(){finish(false);};
+    ok.onclick=function(){finish(true);};
+    wrap.onclick=function(e){if(e.target===wrap)finish(false);};
+    setTimeout(function(){try{ok.focus();}catch(e){}},0);
+  });
+}
 const T=k=>{
   const en=I18N.en[k];
   if(XT){
@@ -5505,7 +5536,10 @@ const tb=document.createElement("button");tb.id="btnTpl";tb.textContent="Aa+";tb
 $("transportBtns").appendChild(tb);
 /* long export guard + keep screen awake */
 const wrap=n=>{const o=window[n];if(typeof o!=="function")return;window[n]=async function(end){
-  if(end>120&&!confirm("This export is "+Math.round(end/60*10)/10+" min long and may take several minutes. Keep PRISM open and the screen on. Continue?"))return;
+  /* The guard used to be a confirm(), which a WebView answers false without drawing anything - so Export,
+     the most important control in the app, did nothing at all on the phone for any project over two
+     minutes. It now asks in the page and waits for the answer: false cancels, true continues. */
+  if(end>120&&!(await askConfirm(T("export"),"This export is "+Math.round(end/60*10)/10+" min long and may take several minutes. Keep PRISM open and the screen on. Continue?")))return;
   let wl=null;try{wl=await navigator.wakeLock.request("screen");}catch(e){}
   try{window.PrismNative&&window.PrismNative.keepAwake(true);}catch(e){}
   try{return await o.apply(this,arguments);}finally{try{wl&&wl.release();}catch(e){}try{window.PrismNative&&window.PrismNative.keepAwake(false);}catch(e){}}};};
