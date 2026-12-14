@@ -1527,3 +1527,20 @@ dispatch with invented values is not the proof rule 1 is asking for - it runs a 
 reports those by name on every run rather than passing them silently. Closing one means giving it a
 no-input path that means the same as the push run, which is a decision about that workflow rather than a
 mechanical sweep.
+
+## A known red is named with its count and its date, never with a shrug (measured 2026-12-14)
+
+Two lints were red on main at 06:28Z on 14 December and were deliberately left alone, because the files they
+name belong to lanes that were working in them:
+
+- `lint-fixture-coverage.py`: 3 files, 4 FAIL lines - `ferry-desktop-open-check.sh` (12 refusals, was 11, and one
+  refusal's message cannot be read mechanically so no case can be credited), `pin-def-guard.mjs` (3 refusals, no
+  self-test, not in the record), `publish-web-release.mjs` (22 refusals, was 16, with 9 cases - a rule added
+  without a fixture).
+- `lint-pipefail-empty.py`: 1 piped assignment that would kill the run on the empty case.
+
+Those counts are a measurement at that time, not a baseline, and they belong in the lints' own records rather
+than here - this file is for rules, and a snapshot of debt written into it would go stale in exactly the way
+`gates-without-adapter.txt` went stale when a workflow was retired without its line. The rule is: a red that is
+someone else's is named to the lane that owns it with its count and the time it was measured, and if it is still
+there next week it is a finding about the lane rather than a known red.
