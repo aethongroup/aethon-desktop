@@ -163,7 +163,8 @@ JS = {
     'labels-show': ("(function(){var d=document.getElementById('mdock');"
                     "if(!d)return 'no #mdock';"
                     "d.dataset.labels='1';"
-                    "var n=document.querySelectorAll('#mdock .tb-lab').length;"
+                    "var a=d.querySelectorAll('.tb-lab'),n=0;"
+                    "for(var i=0;i<a.length;i++){a[i].style.display='inline';n++;}"
                     "return 'labels shown, '+n+' label(s)'})()"),
     'labels-on': ("(function(){var a=window.__gbLabels||[];"
                   "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];"
