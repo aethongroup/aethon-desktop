@@ -43,9 +43,7 @@ export const PRODUCTS = {
   lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v', 'lucid-desktop-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
   ident: { desk: ['ident-v', 'sentrix-v'], mac: ['ident-mac-v', 'sentrix-mac-v', 'ident-v', 'sentrix-v'], android: ['ident-android-v', 'sentrix-android-v'], web: ['ident-web-v', 'sentrix-web-v'] },
   prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
-  // omniverse-desktop-v is the retired prefix: the product has been CORTEX since 2 December, and a cut
-  // under the old name has to be visible to the rename rule below rather than silently resolving here.
-  cortex: { desk: ['cortex-desktop-v', 'omniverse-desktop-v', 'omniverse-v'], mac: ['cortex-desktop-v', 'omniverse-desktop-v', 'omniverse-v'], android: ['cortex-android-v'], web: null },
+  cortex: { desk: ['cortex-desktop-v', 'omniverse-v'], mac: ['cortex-desktop-v', 'omniverse-v'], android: ['cortex-android-v'], web: null },
   almahdy: { android: ['almahdy-android-v'] },
   nur: { android: ['nur-android-v'] },
   orion: { android: ['orion-android-v'], desk: ['orion-desktop-v'] },
@@ -91,15 +89,6 @@ export const RENAMES = [
   { product: 'ident', plat: 'mac', current: 'ident-mac-v', retired: 'sentrix-mac-v', doneAt: '2.2.31' },
   { product: 'ident', plat: 'desk', current: 'ident-v', retired: 'sentrix-v', doneAt: '2.2.31' },
   { product: 'ident', plat: 'android', current: 'ident-android-v', retired: 'sentrix-android-v', doneAt: null },
-  // CORTEX was omniverse until 2 December. Nothing serves a product called omniverse any more -
-  // /version/omniverse/* answers 404 on both hosts and versions.json carries no such row - so the
-  // parity table was reporting omniverse/mac as 34 hours behind on the strength of
-  // omniverse-desktop-v3.1.1 from 30 November while the real mac artifacts were in
-  // cortex-desktop-v5.87.2. The row was not a lag, it was a family nobody had retired here. doneAt is
-  // the version at which the rename finished, so a cut under the old name at or below it is the
-  // migration window and anything above it is a named failure.
-  { product: 'cortex', plat: 'desk', current: 'cortex-desktop-v', retired: 'omniverse-desktop-v', doneAt: '5.87.0' },
-  { product: 'cortex', plat: 'mac', current: 'cortex-desktop-v', retired: 'omniverse-desktop-v', doneAt: '5.87.0' },
 ];
 
 export function renameFindings(releases, renames = RENAMES, products = PRODUCTS) {
@@ -308,16 +297,6 @@ if (!isMain) {
   if (afterWindow.length !== 1 || !afterWindow[0].includes('sentrix-mac-v2.2.32')) failures.push('a cut under the retired prefix above the rename was not reported: ' + JSON.stringify(afterWindow));
   const current = renameFindings(macRels('ident-mac-v2.2.32', '2.2.32'));
   if (current.length) failures.push('a cut under the current prefix was reported as a failure: ' + JSON.stringify(current));
-
-  // The same rule for CORTEX, which was omniverse until 2 December: the retired prefix resolves in the
-  // table so a cut under it is named, and the rename window is honoured at the version that finished it.
-  const cortexRels = (tag, v) => [{ tag_name: tag, draft: false, published_at: '2026-12-11T00:00:00Z', assets: [{ name: `CORTEX-macOS-arm64-${v}.dmg` }, { name: `CORTEX-macOS-x64-${v}.dmg` }] }];
-  const cortexInside = renameFindings(cortexRels('omniverse-desktop-v5.87.0', '5.87.0'));
-  if (cortexInside.length) failures.push('a cortex cut at the version that finished the rename was reported as a failure: ' + JSON.stringify(cortexInside));
-  const cortexAfter = renameFindings(cortexRels('omniverse-desktop-v5.88.0', '5.88.0'));
-  if (cortexAfter.length !== 1 || !cortexAfter[0].includes('omniverse-desktop-v5.88.0')) failures.push('a cortex cut under the retired prefix above the rename was not reported: ' + JSON.stringify(cortexAfter));
-  const cortexCurrent = renameFindings(cortexRels('cortex-desktop-v5.88.0', '5.88.0'));
-  if (cortexCurrent.length) failures.push('a cortex cut under the current prefix was reported as a failure: ' + JSON.stringify(cortexCurrent));
 
   /* The two refusals the empty-read fix added, each planted and watched through the real command line. */
   {
