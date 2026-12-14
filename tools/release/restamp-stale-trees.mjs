@@ -102,9 +102,24 @@ for (const [name, spec] of Object.entries(products)) {
     continue;
   }
   if (!/^v[0-9a-z]+$/.test(derived)) { skipped.push(`${name}: build-id.py printed ${JSON.stringify(derived)} instead of an id`); continue; }
-  if (r.ok && r.build === derived) { clean.push(name); continue; }
+  /* A carrier products.json declares that web-tree-stamp does not read: web.build.meta names the meta the
+   * page shows (lucid-build for LUCID), and the derivation normalises that meta away (build-id.py:390), so a
+   * stale value in it cannot move the id and no comparison of ids can see it. On 2026-12-14 lucid-web's
+   * index.html still said content="v7188a5f" there while its build meta, sw.js and version.json all said
+   * vf27fe9f - found by main grepping the file, not by any check in this repo. So it is read here and held
+   * to the derived id like every other carrier. */
+  const metaName = web.build && web.build.meta;
+  let staleMeta = '';
+  if (metaName) {
+    const page = path.join(root, dir, 'index.html');
+    if (fs.existsSync(page)) {
+      const m = fs.readFileSync(page, 'utf8').match(new RegExp('<meta\\s+name=["\']' + metaName.replace(/-/g, '\\-') + '["\']\\s+content=["\']([^"\']*)'));
+      if (m && m[1] !== derived) staleMeta = `<meta name="${metaName}"> says ${m[1]}`;
+    }
+  }
+  if (!staleMeta && r.ok && r.build === derived) { clean.push(name); continue; }
 
-  const detail = r.ok ? `carriers say ${r.build}, the bytes derive ${derived}` : (r.fails || r.absent || []).join('; ');
+  const detail = staleMeta ? `${staleMeta} and the bytes derive ${derived}` : (r.ok ? `carriers say ${r.build}, the bytes derive ${derived}` : (r.fails || r.absent || []).join('; '));
   /* The module that writes this tree's identity. A product may declare where it lives (web.build.stamp_manifest)
    * - ident and lucid share tools/release/stamp-identity.mjs rather than each carrying a copy - and a product
    * that declares nothing keeps the older convention of one module beside its tree, which is where CORTEX's

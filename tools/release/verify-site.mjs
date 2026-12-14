@@ -171,13 +171,40 @@ for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
 //     so they are read out of the shell and every one of them has to resolve.
 try {
   const shell = await get('/');
-  const ids = [...new Set([...shell.body.matchAll(/href="\/dl\/([a-z0-9-]+)"/g)].map((m) => m[1]))];
-  record(ids.length > 0, 'the shell carries download links to check', ids.length ? ids.join(', ') : 'no /dl/ links found in the shell');
-  for (const id of ids) {
-    const r = await get(`/dl/${id}`);
-    const loc = r.headers.get('location') || '';
-    const live = /^30[1278]$/.test(String(r.status)) && new RegExp(`^https://aethon-dl\\.aethongroup\\.workers\\.dev/latest/lucid/${id}$`).test(loc);
-    record(live, `/dl/${id} is live, because the page links to it`, `status ${r.status}, location ${loc || '(none)'}, body ${r.body.slice(0, 60).replace(/\s+/g, ' ')}`);
+  // Both shapes of link are read, and what is fetched is the URL the page actually carries. Since
+  // 2026-12-14 the page names the downloads host absolutely (https://datum-dl.pages.dev/dl/lucid/<os>)
+  // because a relative /dl/<os> resolved against this host and answered 404 here. A reader that only
+  // matched href="/dl/<os>" then found no links at all: it printed "no /dl/ links found in the shell",
+  // which named the page for a fault in the reader, and it skipped every per-link check below it - the
+  // checks that exist because an Android visitor once got a 404 from the one button built for them.
+  const links = [...new Map([...shell.body.matchAll(/href="((?:https:\/\/datum-dl\.pages\.dev)?\/dl\/(?:lucid\/)?([a-z0-9-]+))"/g)]
+    .map((m) => [m[2], { href: m[1], id: m[2] }])).values()];
+  record(links.length > 0, 'the shell carries download links to check', links.length ? links.map((l) => l.id).join(', ') : 'no /dl/ links found in the shell');
+  for (const { href, id } of links) {
+    // What "resolves" means here is the question the visitor's tap asks: does this link end at a file?
+    // Enumerating the hosts it may pass through was the first attempt and it was wrong in the same way the
+    // old regex was - the downloads host hands mac to the router's /dl/lucid/mac, the router hands it to the
+    // release, and a check that only knew one of those shapes called a working link broken. So the hops are
+    // followed (bounded) and the verdict is about where they end: a release asset, or a 200 that is a file.
+    let cur = href.startsWith('http') ? href : BASE + href;
+    let hops = 0, last = { status: 0, ct: '' }, err = '';
+    try {
+      for (; hops < 5; hops++) {
+        const r = await fetch(cur, { redirect: 'manual' });
+        const loc = r.headers.get('location') || '';
+        last = { status: r.status, ct: r.headers.get('content-type') || '' };
+        if (/^30[1278]$/.test(String(r.status)) && loc) { cur = new URL(loc, cur).toString(); continue; }
+        if (r.body) { try { await r.body.cancel(); } catch (e) {} }
+        break;
+      }
+    } catch (e) { err = e.message; }
+    const atRelease = /^https:\/\/github\.com\/[^ ]*\/releases\/download\/[^ ]+$/.test(cur);
+    const isFile = last.status === 200 && /octet-stream|android\.package-archive|diskimage|dmg|msdownload|zip/.test(last.ct);
+    record(!err && (atRelease || isFile),
+      `the page's ${id} link resolves`,
+      err ? `request failed: ${err}`
+        : `ended at ${cur} (status ${last.status}${last.ct ? ', ' + last.ct : ''}) after ${hops} hop(s)`
+          + (last.status === 200 && !isFile ? ' - a 200 that is not a file is the app shell' : ''));
   }
 } catch (e) { record(false, 'the shell carries download links to check', `request failed: ${e.message}`); }
 
@@ -203,6 +230,9 @@ try {
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed on ${BASE}`);
 if (failed.length) {
-  console.error(`FAIL the live site is not the whole site: ${failed.map((f) => f.name).join('; ')}`);
+  // "failed:" in front of the list, because without it the sentence reads as the list of things this
+  // check looks at rather than the list of things that did not hold - main read it that way on
+  // 2026-12-14 and asked which of the three had failed when the answer was all three.
+  console.error(`FAIL the live site is not the whole site - failed: ${failed.map((f) => f.name).join('; ')}`);
   process.exit(1);
 }

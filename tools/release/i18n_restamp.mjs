@@ -61,8 +61,36 @@ const swap = (file, re, get, set) => {
 
 const edits = [
   swap('sw.js', swRe.source, null, stamp),
-  swap('index.html', pageRe, null, stamp),
 ];
+// The page carries TWO metas, and the restamp wrote only one of them. products.json's published_pointer
+// reads <meta name="build">, and products.json's build.meta names the product's own meta - lucid-build for
+// LUCID - which the deploy writes and the page shows. On 2026-12-14 that second one was left behind:
+// lucid-web/index.html carried content="v7188a5f" in lucid-build while its build meta, sw.js and
+// version.json all said vf27fe9f, so the tree held a stale carrier in the page a visitor loads and the next
+// reader to grep for the old id found it. The derivation already normalises both names (build-id.py:390),
+// so writing it cannot move the id - leaving it stale is only a lie in the file.
+{
+  const p = path.join(tree, 'index.html');
+  const b = fs.readFileSync(p, 'utf8');
+  const m = b.match(new RegExp(pageRe));
+  if (!m || m[1] === undefined) {
+    console.error('restamp: index.html does not carry the field this tool writes (pattern ' + pageRe + '), so nothing was changed. A restamp that guesses which value is the build id is how the server field got overwritten on 2026-12-13.');
+    process.exit(1);
+  }
+  let body = b.replace(new RegExp(pageRe), (all, id) => all.replace(id, stamp));
+  const metaName = webSpec.build && webSpec.build.meta;
+  if (metaName) {
+    const metaRe = new RegExp('(<meta\\s+name=["\']' + metaName.replace(/-/g, '\\-') + '["\']\\s+content=["\'])([^"\']*)(["\'])');
+    const m2 = body.match(metaRe);
+    if (m2) {
+      console.log('restamp: index.html: <meta name="' + metaName + '">: ' + m2[2] + ' -> ' + stamp);
+      body = body.replace(metaRe, (all, a, id, c) => a + stamp + c);
+    } else {
+      console.log('restamp: index.html carries no <meta name="' + metaName + '">, so there is nothing to write there (the deploy writes it)');
+    }
+  }
+  edits.push({ file: 'index.html', p, before: m[1], after: stamp, body });
+}
 // version.json is JSON, so it is edited as a field rather than as text.
 {
   const p = path.join(tree, 'version.json');
