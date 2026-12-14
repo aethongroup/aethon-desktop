@@ -87,7 +87,19 @@ shape_check() {
   if [ -n "$da" ] && [ "$aa" = "unknown" ]; then
     echo "=== audio: NOT APPLICABLE on this emulator image - neither ro.audio.silent nor the audio feature list answered, so whether it has an audio device cannot be read here. The caller's declaration is not evidence and is not used."
   elif [ -n "$da" ] && [ "$aa" != "$da" ]; then
-    bad="$bad audio(declared $da, guest $aa)"
+    # NOT A CONTRADICTION WHEN THE DECLARED VALUE IS HOST-SIDE. "silent" is what the launcher asked for with
+    # -noaudio, which turns the emulator's HOST audio off; ro.audio.silent is a property of the GUEST, and a
+    # guest with an audio device reports 0 while the host is silent. Comparing them is two machines' facts
+    # held against each other, which is the same defect as comparing a digest with a tag. Measured on LUCID's
+    # 1.10.35 control gate (run 49228168599): the run was refused with "audio(declared silent, guest 0)" on
+    # an image that had previously left the property unset, so the reading changed while the machine did not.
+    # A declared value that names the host is printed as measured and never fails the run; anything else keeps
+    # the strict comparison, because a caller that declares a guest-level expectation means it.
+    if [ "$da" = "silent" ]; then
+      echo "=== audio: host audio off (declared $da, the -noaudio flag); the guest reports ro.audio.silent=$aa, which is a fact about the guest's own device and not a contradiction of the flag"
+    else
+      bad="$bad audio(declared $da, guest $aa)"
+    fi
   fi
   # The mark a reader opens, not a value a comparison reads. An unset declared value is printed as
   # "unstated" and an unreadable RAM total as "unknown": both say what was actually read, and neither

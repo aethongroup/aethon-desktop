@@ -52,7 +52,10 @@ const tokenRe = (currentId) => {
  * not one of them. */
 const carrierTokenRe = (currentId) => {
   const hex = currentId.replace(/^v/, '');
-  return new RegExp('(?:content=["\']|["\']build["\']\\s*:\\s*["\']|const\\s+C\\s*=\\s*["\'])(' + '[0-9a-f]{' + hex.length + '})', 'g');
+  /* The closing quote is part of the match. Without it, a 16-hex fingerprint in <meta name="packs"
+   * content="4da598a6728536c1"> matched its first eight characters and EON's tree was reported stale on a
+   * healthy carrier (CI run 49227303087, index.html:8, 4da598a6). A build id is the whole attribute. */
+  return new RegExp('(?:content=["\']|["\']build["\']\\s*:\\s*["\']|const\\s+C\\s*=\\s*["\'])(' + '[0-9a-f]{' + hex.length + '})(?=["\'])', 'g');
 };
 
 /* The files a tree serves, by the exclusion products.json declares for its derivation. A pattern with a
@@ -161,10 +164,10 @@ function selfTest() {
   /* EON's shape: a bare id in the carrier position, and per-asset hashes everywhere else that are not ids. */
   const bareTree = tree('bare', {
     'sw.js': 'const C = "e0c941ba";\nconst PRECACHE = ["index.html?83d49240","a.js?d1fe4772","b.js?3f1e247d"];\n',
-    'index.html': '<meta name="build" content="e0c941ba">\n<link href="x.css?v=5d49fc55">\n',
+    'index.html': '<meta name="build" content="e0c941ba">\n<meta name="fingerprint" content="e0c941ba">\n<meta name="packs" content="4da598a6728536c1">\n<link href="x.css?v=5d49fc55">\n',
   });
   const eonLike = audit(bareTree, 'e0c941ba', ex);
-  ok(eonLike.findings.length === 0, 'a bare-hex id in its carrier position is clean while per-asset hashes are not ids', JSON.stringify(eonLike.findings));
+  ok(eonLike.findings.length === 0, 'a bare-hex id in its carrier position is clean while per-asset hashes and a 16-hex packs fingerprint are not ids', JSON.stringify(eonLike.findings));
   ok(eonLike.unclassified > 0, 'the bare-hex tokens it cannot classify are counted and said out loud', String(eonLike.unclassified));
   const bareStale = tree('bare-stale', { 'index.html': '<meta name="build" content="deadbeef">\n' });
   const eonStale = audit(bareStale, 'e0c941ba', ex);
