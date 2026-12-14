@@ -2178,3 +2178,21 @@ failure in this file to make and the hardest to notice: a command whose output n
 only pass. If a later step depends on a command having worked, its exit status has to reach the shell - `set -e`
 or an explicit check - and its output has to be visible, because "it printed nothing" and "I hid what it
 printed" look identical afterwards.
+
+## A self-update proof can only start from a build that contains the updater (measured 2026-12-14)
+
+The Windows self-update proof installs a build, presses Update now, and checks the version moved. Run
+49251340138 installed EON 1.12.21 and timed out after 240 seconds with "neither the default button nor the
+app's own Update control reached the hash check and handoff", and the next step reported "version after:
+'1.12.21', expected '1.12.23'". Both read as the app failing to update. Neither is a measurement of the app:
+1.12.21 predates the updater, so there was nothing in it to press, and the harness's own log said so - "no
+update.log: the app did not reach the update code at all".
+
+The rule: a proof of the update path starts from a build that contains the update path, and the harness asserts
+that before it presses anything - the installed build's version against the first version that carries the
+updater, or simply the presence of the update log after launch. A timeout against an older build is a harness
+that measured nothing and reported a failure of the product, which is the same family as a check pointed at the
+wrong file and a run that never started being read as a pass.
+
+To prove an update, cut a build on each side: the version that ships the updater, then the next one, and prove
+the move between them.
