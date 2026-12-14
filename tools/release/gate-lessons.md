@@ -2494,3 +2494,16 @@ So a change to a tool is proved by invoking the tool the way its callers do, not
 cheapest such proof is one line: `--help` must print usage. Here it printed nothing for an hour, and nobody
 looked, because the self-test was green.
 
+
+## A harness that disagrees with itself is not evidence, and saying so is the work
+
+2026-12-14: a local headless render of the page moved a label crop's mean luminance from 225 to 34 with a
+proposed scrim, and minutes later the same harness rendered three variants - none, 0.34, 0.62 - with identical
+mean luminance. Both results cannot be true. The three frames were thrown away rather than reported, and the
+one pair that could be trusted was enough to decide the question.
+
+The rule: when a harness gives two answers that cannot both hold, the harness is the finding. Say that, name
+the numbers that disagree, and decide only on what survived. A frame presented as evidence after the harness
+has contradicted itself is worse than no frame, because the person deciding cannot see which of the two they
+are looking at.
+
