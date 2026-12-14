@@ -521,6 +521,17 @@ jobs:
             --removals .github/android-permissions/forge.txt \
             --label "FORGE $VERSION" $ALLOW
 
+      - name: The gate's own decisions answer both ways before the device is asked
+        # The launch verdict now tells three things apart: an app that left, an app that crashed, and an
+        # emulator that lost the surface. That distinction is only worth having if it is exercised on every
+        # run, on a path that needs no emulator, so a wrong answer here stops the job before the device is
+        # asked anything. Both self-tests read no device state and name no build.
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash forge-android-src/gate/run.sh --self-test-surface
+          bash forge-android-src/gate/run.sh --self-test-window
+
       - name: Install, open and measure the running app
         if: env.RUN_GATE == '1'
         timeout-minutes: 35

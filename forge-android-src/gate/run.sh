@@ -5,7 +5,7 @@
 set -uo pipefail
 # The window-classifier self-test below reads no device state and names no build, so it needs no
 # VERSION; every other path through this file does.
-if [ "${1:-}" != "--self-test-window" ]; then
+if [ "${1:-}" != "--self-test-window" ] && [ "${1:-}" != "--self-test-surface" ]; then
   : "${VERSION:?run.sh needs VERSION from the workflow; a default here would name a build nobody shipped}"
 fi
 
@@ -25,6 +25,16 @@ adb() {
   local rc=$?
   if [ "$rc" = 124 ]; then echo "adb $1 did not answer within ${ADB_TIMEOUT}s"; fi
   return $rc
+}
+
+# Did the app leave, or did the emulator lose the surface? Three readings decide it, taken from the device
+# rather than from the source: the app's own viewport line (it painted), the crash buffer (it did not fall
+# over), and the GL stack's colour-buffer errors (the surface went away under it). "lost" is not a product
+# verdict - the gate says NOT RUN for it - and "fail" is.
+surface_state() { # rendered crashed gl -> lost | fail
+  local rendered="${1:-0}" crashed="${2:-0}" gl="${3:-0}"
+  case "$rendered$crashed$gl" in ''|*[!0-9]*) echo fail; return;; esac
+  if [ "$crashed" -eq 0 ] && [ "$rendered" -ge 1 ] && [ "$gl" -ge 1 ]; then echo lost; else echo fail; fi
 }
 
 # The verdict goes where a person reads it: the run's own summary, and a file the evidence upload
@@ -93,6 +103,21 @@ if [ "${1:-}" = "--self-test-window" ]; then
   [ "$fail" = 0 ] && echo "self-test: 3 cases - the app recognised, the launcher and an empty read not"
   exit "$fail"
 fi
+
+if [ "${1:-}" = "--self-test-surface" ]; then
+  # Four cases, and the gate is only worth having if it answers both ways: a lost surface is NOT a failure,
+  # and a crash is not a lost surface. The middle two are the ones a lax precheck would wave through as
+  # "the emulator's fault".
+  bad=0
+  chk() { got=$(surface_state "$2" "$3" "$4"); if [ "$got" = "$5" ]; then echo "PASS self-test: $1 -> $got"; else bad=$((bad+1)); echo "SELF-TEST FAIL: $1 -> $got, wanted $5"; fi; }
+  chk "painted, no crash, GL colour buffers gone" 1 0 1 lost
+  chk "painted, crashed, GL errors too" 1 1 1 fail
+  chk "never painted, no crash, GL errors" 0 0 1 fail
+  chk "painted, no crash, no GL error" 1 0 0 fail
+  [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad case(s)"; exit 1; }
+  echo "SELF-TEST PASS: a lost surface is NOT RUN; a crash, or a page that never painted, is a FAIL"
+  exit 0
+fi
 FAILED=0
 hostmem "before the install"
 
@@ -158,11 +183,26 @@ FOCUS=$(adb shell dumpsys window | grep -m1 "mCurrentFocus" || true)
 WAKE=$(adb shell dumpsys power 2>/dev/null | grep -m1 -i "mWakefulness=" || true)
 echo "--- window in front at the launch read: ${FOCUS:-unread}"
 echo "--- display: ${WAKE:-unread}"
+SURFACE_LOST=0
 if window_is_app "$FOCUS"; then
   echo "PASS: the FORGE activity is the one in front"
 else
-  echo "FAIL: the FORGE activity is not in front - the window in front was: ${FOCUS:-nothing readable}"
-  FAILED=1
+  # An app that is not in front is two different things, and grading them the same way is what made this
+  # gate cry wolf on 14 Dec: the app had launched and painted (its own log carries the viewport line) while
+  # the emulator reported "Failed to find ColorBuffer" and "invalid color buffer", and the launcher held
+  # the focus 25 seconds later. The app had not left; the surface had. So before calling it a failure, ask
+  # the three questions that tell them apart: did the app render, did it crash, did the GL stack give up.
+  GL_ERR=$(adb logcat -d 2>/dev/null | grep -cE 'Failed to find ColorBuffer|Failed to bind to texture|invalid color buffer' || true)
+  APP_RENDERED=$(adb logcat -d -s FORGE:I 2>/dev/null | grep -c 'viewport w=' || true)
+  APP_CRASHED=$(adb logcat -d -b crash 2>/dev/null | grep -c "$PKG" || true)
+  if [ "$(surface_state "${APP_RENDERED:-0}" "${APP_CRASHED:-0}" "${GL_ERR:-0}")" = lost ]; then
+    SURFACE_LOST=1
+    echo "NOT MEASURED: the app launched and rendered - its own log says: $(adb logcat -d -s FORGE:I 2>/dev/null | grep -m1 'viewport w=' | sed 's/.*FORGE *: //') - and no crash names $PKG, but the emulator lost the surface (${GL_ERR} GL colour-buffer error line(s)) and the window in front is not ours: ${FOCUS:-nothing readable}"
+    echo "NOT MEASURED: a gate that grades a screen it is not holding reports its own lost surface as a product defect, so the launch screen is not graded here"
+  else
+    echo "FAIL: the FORGE activity is not in front - the window in front was: ${FOCUS:-nothing readable} (app viewport lines: ${APP_RENDERED:-0}, crash lines naming $PKG: ${APP_CRASHED:-0}, GL colour-buffer errors: ${GL_ERR:-0})"
+    FAILED=1
+  fi
 fi
 
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -216,7 +256,9 @@ if [ "$COLOURS" -lt 0 ] 2>/dev/null; then
   verdict "GATE: NOT RUN - the screenshot could not be read back ($COLOURS), so whether the page painted was never measured."
   exit 78
 fi
-if [ "$APP_FRONT" = 0 ]; then
+if [ "$APP_FRONT" = 0 ] && [ "${SURFACE_LOST:-0}" = 1 ]; then
+  echo "NOT MEASURED: the frame was read while the emulator was not holding our surface, so the colour count says nothing about this app and is not graded ($COLOURS distinct colours were sampled from whatever was on screen)"
+elif [ "$APP_FRONT" = 0 ]; then
   echo "NOT MEASURED: the screen was read, but the window in front was ${FOCUS_TEXT:-nothing readable}, not the app, so the text and the frame below are not readings of the page and neither is counted: text nodes read: $(printf '%s\n' "$TEXTS" | grep -c . || true), distinct colours in the frame: $COLOURS"
 elif [ -z "$TEXTS" ]; then
   echo "NOT MEASURED: the accessibility dump could not read inside the web view (no text nodes at all)"
@@ -274,6 +316,14 @@ else
   echo "NOT MEASURED: the page never answered the safe-area probe (logcat FORGE:I had no insets line)"
 fi
 
+if [ "$FAILED" = 0 ] && [ "${SURFACE_LOST:-0}" = 1 ]; then
+  # Exit 78 is this repository's "nothing was measured", and it is the honest answer here: the app built,
+  # installed, launched and painted, and the emulator's own GL stack lost the surface before the screen
+  # could be graded. A FAIL here would send someone hunting a launch defect that the evidence does not
+  # show; a PASS would claim a screen that was never seen.
+  verdict "GATE: NOT RUN - FORGE $VERSION installed and launched and its own log shows it rendered, but the emulator lost the surface (GL colour-buffer errors) and the window in front was not ours, so the screen was not graded. This is not a product failure and not a pass."
+  exit 78
+fi
 if [ "$FAILED" = 0 ]; then
   verdict "GATE: PASS - FORGE $VERSION installed, opened, stayed in front, rendered text on screen, and the crash buffer named no crash."
 else
