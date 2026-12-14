@@ -195,47 +195,6 @@ def main():
     #
     # The light figure is the moving-wall measurement, not a still one: no light sample existed when this was
     # written, and it is labelled here so nobody reads it as measured on the same footing as dark.
-
-TOLERANCE = {'dark': 2.9, 'light': 1.3}
-
-
-def tolerance_for(theme, override):
-    """How far a label may drop before it is a regression, and why. Pure, so it can be proved without a device.
-
-    Returns (tolerance, reason). A theme with no measured spread and no override is (None, why): the honest
-    answer is that nobody has measured how much this instrument moves on that theme, and a default there
-    would be a number nothing supports."""
-    if override is not None:
-        return float(override), 'given on the command line'
-    if theme in TOLERANCE:
-        return TOLERANCE[theme], 'measured repeat spread for the %s theme' % theme
-    return None, ('the theme %r has no measured repeat spread, so how far a label may drop before it is a '
-                  'regression was not established. Pass --tolerance, or add the theme to TOLERANCE with the '
-                  'runs that measured it.' % theme)
-
-
-def self_test():
-    ok = 0
-    total = 3
-    t, why = tolerance_for('dark', None)
-    if t == 2.9 and 'measured' in why:
-        ok += 1; print('ok   the dark theme takes the measured spread, not a default')
-    else:
-        print('FAIL dark theme gave %r (%s)' % (t, why))
-    t, why = tolerance_for('sepia', None)
-    if t is None and 'no measured repeat spread' in why:
-        ok += 1; print('ok   a theme nobody measured is a could-not-run rather than a number')
-    else:
-        print('FAIL an unmeasured theme returned %r (%s)' % (t, why))
-    t, why = tolerance_for('sepia', 0.4)
-    if t == 0.4 and 'command line' in why:
-        ok += 1; print('ok   an explicit tolerance is used and says it came from the caller')
-    else:
-        print('FAIL an override returned %r (%s)' % (t, why))
-    print('contrast self-test: %d of %d' % (ok, total))
-    return 0 if ok == total else 1
-
-
     ap.add_argument('--tolerance', type=float, default=None,
                     help='how far a label may drop before it is a regression. Default: the theme\'s measured '
                          'repeat spread, dark 2.9 / light 1.3, from the runs named beside TOLERANCE.')
@@ -586,6 +545,47 @@ def self_test():
     print('PASS: at %s no label regressed against the baseline (worst core median %.2f, %s%s)'
           % (where, rows[0]['median'], rows[0]['label'], spread_note))
     return 0
+
+
+
+TOLERANCE = {'dark': 2.9, 'light': 1.3}
+
+
+def tolerance_for(theme, override):
+    """How far a label may drop before it is a regression, and why. Pure, so it can be proved without a device.
+
+    Returns (tolerance, reason). A theme with no measured spread and no override is (None, why): the honest
+    answer is that nobody has measured how much this instrument moves on that theme, and a default there
+    would be a number nothing supports."""
+    if override is not None:
+        return float(override), 'given on the command line'
+    if theme in TOLERANCE:
+        return TOLERANCE[theme], 'measured repeat spread for the %s theme' % theme
+    return None, ('the theme %r has no measured repeat spread, so how far a label may drop before it is a '
+                  'regression was not established. Pass --tolerance, or add the theme to TOLERANCE with the '
+                  'runs that measured it.' % theme)
+
+
+def self_test():
+    ok = 0
+    total = 3
+    t, why = tolerance_for('dark', None)
+    if t == 2.9 and 'measured' in why:
+        ok += 1; print('ok   the dark theme takes the measured spread, not a default')
+    else:
+        print('FAIL dark theme gave %r (%s)' % (t, why))
+    t, why = tolerance_for('sepia', None)
+    if t is None and 'no measured repeat spread' in why:
+        ok += 1; print('ok   a theme nobody measured is a could-not-run rather than a number')
+    else:
+        print('FAIL an unmeasured theme returned %r (%s)' % (t, why))
+    t, why = tolerance_for('sepia', 0.4)
+    if t == 0.4 and 'command line' in why:
+        ok += 1; print('ok   an explicit tolerance is used and says it came from the caller')
+    else:
+        print('FAIL an override returned %r (%s)' % (t, why))
+    print('contrast self-test: %d of %d' % (ok, total))
+    return 0 if ok == total else 1
 
 
 if __name__ == '__main__':

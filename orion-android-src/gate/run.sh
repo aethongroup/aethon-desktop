@@ -464,8 +464,19 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # fill this capture used.
   python3 "$G/bridges.py" wall-live >/dev/null 2>&1 || true
   if [ -n "$RC$RM" ]; then
-    cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
-    echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
+    # A RECORDING THAT PRINTED NOTHING IS NOT A RECORDING. On 2026-12-14 contrast.py's main() returned before
+    # it parsed its arguments - a bad edit had moved the parser and the whole measurement into self_test(),
+    # after its return - so it printed nothing, wrote nothing, and exited 0. This branch then copied the
+    # committed baseline into ev/ and announced it as this run's recording: two runs produced artifacts
+    # byte-identical to a file recorded hours earlier, and both were read as fresh fill measurements.
+    if [ -z "${CONTRAST_OUT:-}" ]; then
+      echo "  NOT MEASURED: contrast.py printed nothing at all for $1/$2, so nothing was recorded and any"
+      echo "               baseline in the artifact is whatever was already in the tree. A recorder that says"
+      echo "               nothing is not a recorder that agreed."
+    else
+      cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
+      echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
+    fi
   fi
   # An invocation the probe does not accept is not "the contrast was not measured": nothing ran, and a
   # row that says NOT MEASURED for it hides a harness defect behind a measurement that was never tried.
