@@ -98,6 +98,8 @@ jobs:
         env:
           ALLOW: ${{ inputs.allow_missing }}
           WIN_TAG: ${{ steps.gate.outputs.windows_tag }}
+          REDRAFT_ON_FAIL: ${{ steps.gate.outputs.undrafted_by_run }}
+          GH_REPO: ${{ github.repository }}
           ROUTE_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail

@@ -229,6 +229,9 @@ if [ "$VERIFY" = true ]; then
   echo "verify_only: every check passed; $TAG is already public and nothing was written"; exit 0
 fi
 gh release edit "$TAG" --repo "$REPO" --draft=false
+# Said only when this run flipped it: the route check pulls the release back to draft on a timeout, and it
+# must never do that to a release that was already public before this run.
+[ "$ISDRAFT" != true ] || { [ -z "${GITHUB_OUTPUT:-}" ] || echo "undrafted_by_run=true" >> "$GITHUB_OUTPUT"; }
 if [ "$ALLOW" = "mac" ]; then
   echo "$TAG is published with Windows and Linux; the macOS build did not publish and the note says what a Mac user gets instead"
 else

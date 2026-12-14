@@ -12,14 +12,61 @@
 # out without macOS, the mac route must NOT report this version - the note says a Mac user stays on the
 # previous one, and this is what makes that sentence a fact rather than a promise.
 set -euo pipefail
+
+# --self-test: the verdicts below, reached against a stub curl and gh. Nothing is read from a route.
+if [ "${1:-}" = "--self-test" ]; then
+  me="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/bin"; bad=0
+  cat > "$T/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+for a in "$@"; do last=$a; done
+cat "$STUBDIR/${last##*/}.json"
+STUB
+  cat > "$T/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STUBDIR/gh.log"
+case "$*" in *"--json isDraft"*) if grep -q -- '--draft=true' "$STUBDIR/gh.log"; then echo true; else echo false; fi;; esac
+exit 0
+STUB
+  chmod +x "$T/bin/curl" "$T/bin/gh"
+  scen() { # scen <linux version> <windows version>
+    : > "$T/gh.log"
+    printf '{"version":"9.9.9-r4","tag":"cortex-desktop-v9.9.9-r4","file":"w.exe"}' > "$T/windows.json"
+    printf '{"version":"%s","tag":"cortex-desktop-v9.9.9","file":"l.AppImage"}' "$1" > "$T/linux.json"
+    printf '{"version":"9.9.8","tag":"cortex-desktop-v9.9.8","file":"m.dmg"}' > "$T/mac.json"
+  }
+  go() { STUBDIR="$T" PATH="$T/bin:$PATH" ROUTE_HOST=https://route.invalid ROUTE_TRIES=2 ROUTE_SLEEP=0 WIN_TAG=cortex-desktop-v9.9.9-r4 "$@" bash "$me" cortex-desktop-v9.9.9 9.9.9 mac 2>&1; }
+  scen 9.9.9
+  out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
+  if [ "$rc" = 0 ] && grep -q 'all three routes agree' <<<"$out" && ! grep -q -- '--draft=true' "$T/gh.log"; then echo "self-test ok: routes that agree pass, and the release is left public"
+  else bad=$((bad+1)); echo "self-test FAIL: agreeing routes (exit $rc): $out"; fi
+  scen 9.9.8
+  out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
+  if [ "$rc" = 1 ] && grep -q 'FAIL: /version/cortex/linux never reported 9.9.9' <<<"$out" && grep -q 'last answer was 9.9.8' <<<"$out" && ! grep -q 'FAIL: /version/cortex/windows' <<<"$out" \
+     && grep -q 'release edit cortex-desktop-v9.9.9 .*--draft=true' "$T/gh.log" && grep -q 'set back to draft' <<<"$out"; then
+    echo "self-test ok: a linux route that never moves fails naming linux and both versions, and the release goes back to draft"
+  else bad=$((bad+1)); echo "self-test FAIL: stale linux route not handled for its reason (exit $rc): $out"; fi
+  scen 9.9.8
+  out=$(go env REDRAFT_ON_FAIL=) && rc=0 || rc=$?
+  if [ "$rc" = 1 ] && ! grep -q -- '--draft=true' "$T/gh.log" && grep -q 'was already public before this run' <<<"$out"; then
+    echo "self-test ok: a release this run did not undraft is never pulled back, and the output says why"
+  else bad=$((bad+1)); echo "self-test FAIL: redraft condition (exit $rc): $out"; fi
+  [ "$bad" = 0 ] && echo "PASS self-test" || echo "FAIL self-test: $bad case(s)"
+  exit "$bad"
+fi
 TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
 test -n "$TAG" -a -n "$VERSION" || { echo "FAIL: usage: check-cortex-routes.sh <tag> <version> [allow_missing]"; exit 1; }
 # No default host: the caller names the route it wants read. Falling back to the live Worker would make a
 # check aimed at a fixture, or called with the variable forgotten, quietly measure production.
 H="${ROUTE_HOST:?FAIL: ROUTE_HOST is not set. The caller names the route host; there is no default, so nothing is read from production by accident.}"
-# The route caches its release list for 600s, so a fresh publish is not on it the second it happens.
-# Poll rather than call the first stale answer a failure; a bound, not a guarantee.
-TRIES="${ROUTE_TRIES:-20}"; SLEEP="${ROUTE_SLEEP:-30}"
+# The route's document lagged a publish by about 40 minutes on 2026-12-14 (5.87.3: the Linux row moved
+# roughly 40 minutes after the release, and the first window here, 10 minutes, called that a failure).
+# 120 x 30s is 60 minutes: longer than the lag seen, a bound and not a guarantee.
+TRIES="${ROUTE_TRIES:-120}"; SLEEP="${ROUTE_SLEEP:-30}"
+# Set by the workflow to true only when the gate undrafted this tag in this run. On timeout the release goes
+# back to draft, so a release the feed cannot hand out is not left public. A release that was public before
+# this run is never pulled back by it.
+REDRAFT="${REDRAFT_ON_FAIL:-}"
 
 read_route() {  # os -> the route's JSON on stdout, empty when it does not answer
   curl -fsS -m 20 "$H/version/cortex/$1" 2>/dev/null || true
@@ -68,5 +115,15 @@ for os in windows linux mac; do
     fi
   fi
 done
-[ "$fail" = 0 ] || { echo "FAIL: the routes do not agree with what was published"; exit 1; }
+if [ "$fail" != 0 ]; then
+  echo "FAIL: the routes do not agree with what was published (polled up to $TRIES x ${SLEEP}s per platform)"
+  if [ "$REDRAFT" = true ]; then
+    gh release edit "$TAG" --draft=true >/dev/null && [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] \
+      && echo "$TAG was set back to draft: the feed cannot hand out what the release page offers" \
+      || echo "FAIL: could not set $TAG back to draft; it is still public and the feed disagrees with it"
+  else
+    echo "$TAG was already public before this run, so this run does not pull it back"
+  fi
+  exit 1
+fi
 echo "all three routes agree with $TAG"
