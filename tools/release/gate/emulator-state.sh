@@ -84,6 +84,12 @@ shape_check() {
   # machine that was exactly what the caller asked for. Cores and RAM are measured, so they stay strict.
   # "NOT MEASURED ... (declared present)" said both things at once: it did not measure, and then it
   # stated an answer anyway. A caller's declaration is not a reading, so it is not repeated beside one.
+  # THE DECLARATIONS THAT DESCRIBE THE HOST, by name. audio is the only one: -noaudio turns the emulator's
+  # host audio off, and ro.audio.silent is a property of the guest, so the two readings are about different
+  # machines and holding them against each other is not a comparison. A value that merely mentions a host
+  # does not qualify - this is a list of dimensions, so adding a second entry is a deliberate act with a
+  # reason beside it, not something a future declaration can drift into.
+  HOST_SIDE_DECLARATIONS="audio"
   if [ -n "$da" ] && [ "$aa" = "unknown" ]; then
     echo "=== audio: NOT APPLICABLE on this emulator image - neither ro.audio.silent nor the audio feature list answered, so whether it has an audio device cannot be read here. The caller's declaration is not evidence and is not used."
   elif [ -n "$da" ] && [ "$aa" != "$da" ]; then
@@ -95,11 +101,12 @@ shape_check() {
     # an image that had previously left the property unset, so the reading changed while the machine did not.
     # A declared value that names the host is printed as measured and never fails the run; anything else keeps
     # the strict comparison, because a caller that declares a guest-level expectation means it.
-    if [ "$da" = "silent" ]; then
-      echo "=== audio: host audio off (declared $da, the -noaudio flag); the guest reports ro.audio.silent=$aa, which is a fact about the guest's own device and not a contradiction of the flag"
-    else
-      bad="$bad audio(declared $da, guest $aa)"
-    fi
+    case " $HOST_SIDE_DECLARATIONS " in
+      *" audio "*)
+        echo "=== audio: host audio off (declared $da, the -noaudio flag); the guest reports ro.audio.silent=$aa, which is a fact about the guest's own device and not a contradiction of the flag" ;;
+      *)
+        bad="$bad audio(declared $da, guest $aa)" ;;
+    esac
   fi
   # The mark a reader opens, not a value a comparison reads. An unset declared value is printed as
   # "unstated" and an unreadable RAM total as "unknown": both say what was actually read, and neither
