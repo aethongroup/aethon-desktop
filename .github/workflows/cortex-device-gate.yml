@@ -32,6 +32,27 @@ on:
         required: true
         default: '34'
         type: string
+      # The relaunch half of an update, which no gate here could prove until now. CORTEX's updater is the one in
+      # the app itself; after it replaces the package Android kills the process, and the person is left on the home
+      # screen unless a receiver brings the app back (com.aethon.omniverse.AfterUpdateReceiver). Two verdicts come
+      # out of this and both are needed: the version moved, and the app is the resumed activity afterwards. LUCID's
+      # own bench produced the negative one - "reopen: no - 90s of reading, the app was never the resumed activity" -
+      # which is the line that found this defect, so it is the line that has to appear here as "yes".
+      older_apk_url:
+        description: URL of the older CORTEX APK to update from. Empty skips the update half of the gate.
+        required: false
+        default: ''
+        type: string
+      older_apk_sha256:
+        description: sha256 of that older APK, so the build it updates from is a named build
+        required: false
+        default: ''
+        type: string
+      newer_version:
+        description: The version the app must read after updating itself (the versionCode name this APK carries)
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -104,6 +125,36 @@ jobs:
           # not take once tonight - the step inherited the script's exit code and went red on a pass.
           script: "set +e; rc=0; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'perms' ]; then bash cortex-android-src/gate/perms.sh; p=$?; [ $p -ne 0 ] && rc=$p; rm -rf ev-perms; mv ev ev-perms; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'fullscreen' ]; then bash cortex-android-src/gate/fullscreen.sh; f=$?; [ $f -ne 0 ] && rc=$f; rm -rf ev-fullscreen; mv ev ev-fullscreen; fi; exit $rc"
 
+      # The update half. It runs only when an older APK was named, and it fails on "no" and on "not measured",
+      # which is this gate's own contract: a verdict it could not reach fails the ship too.
+      - name: The older build, and that it is the one asked for
+        if: inputs.older_apk_url != ''
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sSL -o older.apk -w '%{http_code}' "${{ inputs.older_apk_url }}" || true)
+          echo "older build: HTTP $CODE"
+          [ "$CODE" = "200" ] || { echo "FAIL: the older build URL answered $CODE"; exit 1; }
+          GOT=$(sha256sum older.apk | cut -d' ' -f1)
+          echo "older build: $(stat -c%s older.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.older_apk_sha256 }}"
+          if [ -n "$WANT" ]; then case "$GOT" in "$WANT"*) echo "PASS: the older build is the one asked for" ;; *) echo "FAIL: $GOT is not $WANT"; exit 1 ;; esac
+          else echo "COULD-NOT-RUN: no sha256 given, so the older build's bytes are reported and held to nothing"; fi
+      - name: Install the older build and let the app update itself, then read the reopen verdict
+        if: inputs.older_apk_url != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # MODE=prove is the script's own name for "drive the updater and read the outcome". TAPS and SETTLE
+          # take its defaults; NEWER is the version the app must read afterwards, and an empty one is refused by
+          # the script itself ("no newer_version was given, so nothing was asserted") rather than passing quietly.
+          MODE: prove
+          NEWER: ${{ inputs.newer_version }}
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: false
+          script: bash tools/release/in-app-update-step.sh
       - name: The frames and the logs, whatever happened
         if: always()
         uses: actions/upload-artifact@v4
