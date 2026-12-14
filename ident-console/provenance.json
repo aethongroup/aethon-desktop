@@ -280,7 +280,7 @@
  "page": {
   "bytes": 407142,
   "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
-  "fetched_at": "2026-12-14T18:36:59Z",
-  "fetched_by": "declared by the release lane on 2026-12-14 when main approved shipping the gunmetal passage and the Arabic template copy; the deploy re-reads the page from the host after it lands and records what it actually served"
+  "fetched_at": "2026-12-14T18:39:14Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
