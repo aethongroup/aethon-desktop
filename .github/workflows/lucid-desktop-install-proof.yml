@@ -1,0 +1,154 @@
+name: LUCID desktop - install it and photograph the running app
+# He has no computer. Every desktop release we cut is installed by nobody, so "it installs and runs" has been a
+# claim we could not make - and a silent failure to start would never reach us, because the person who would
+# notice has a phone.
+#
+# So the proof is ours to produce: install the published artifact on a clean machine, launch it the way a person
+# launches it (from the installed shortcut, not from a build directory), and photograph the app's own window
+# from inside that machine. The installer's success screen is not the proof - a process that starts and dies is
+# still a failure, and a black screenshot must fail rather than pass as a picture of a dark app.
+#
+# Runs on a tag that is already published, so it never gates a cut - it proves one. The next cut gets it as a
+# step; 1.10.35 gets it by dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release tag, e.g. lucid-desktop-v1.10.35'
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\proof | Out-Null
+          gh release download "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --pattern '*.exe' --dir C:\proof --clobber
+          $exe = Get-ChildItem C:\proof -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "the release carries no .exe"; exit 1 }
+          "INSTALLER=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "installer: $($exe.FullName) $($exe.Length) bytes"
+      - name: Install it silently, the way the product ships
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath $env:INSTALLER -ArgumentList '/S' -Wait -PassThru
+          Write-Output "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Write-Error "the installer exited $($p.ExitCode)"; exit 1 }
+      - name: Launch it from the installed shortcut, not from a build directory
+        shell: pwsh
+        run: |
+          $shortcut = @(
+            "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\LUCID.lnk",
+            "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\LUCID\LUCID.lnk"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($shortcut) {
+            Write-Output "launching from the Start Menu shortcut: $shortcut"
+            Start-Process -FilePath $shortcut
+          } else {
+            # No shortcut is itself a finding: a product a person cannot find is not installed for them.
+            Write-Output "NO START MENU SHORTCUT FOUND - looking for the installed executable instead"
+            $cands = @(
+              "$env:LOCALAPPDATA\Programs\lucid\LUCID.exe",
+              "$env:LOCALAPPDATA\Programs\LUCID\LUCID.exe",
+              "$env:ProgramFiles\LUCID\LUCID.exe"
+            ) | Where-Object { Test-Path $_ }
+            if (-not $cands) { Write-Error "nothing was installed where a person could launch it"; exit 1 }
+            Start-Process -FilePath $cands[0]
+            "NO-SHORTCUT" | Out-File -FilePath C:\proof\shortcut-missing.txt -Encoding utf8
+          }
+          Start-Sleep -Seconds 25
+      - name: Is it actually running, and photograph its window
+        shell: pwsh
+        run: |
+          $procs = Get-Process | Where-Object { $_.MainWindowTitle -ne '' -and $_.ProcessName -match 'lucid' }
+          if (-not $procs) {
+            Get-Process | Where-Object { $_.ProcessName -match 'lucid' } | Format-Table -AutoSize | Out-String | Write-Output
+            Write-Error "no LUCID window is open after a launch from the installed shortcut - a process that starts and dies is a failure"
+            exit 1
+          }
+          $procs | ForEach-Object { Write-Output "window: '$($_.MainWindowTitle)' process=$($_.ProcessName) pid=$($_.Id)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save('C:\proof\lucid-windows-running.png', [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Write-Output "screenshot: C:\proof\lucid-windows-running.png $((Get-Item C:\proof\lucid-windows-running.png).Length) bytes"
+      - name: A black screenshot is a failure, not a picture of a dark app
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = [System.Drawing.Bitmap]::FromFile('C:\proof\lucid-windows-running.png')
+          $sum = 0L; $n = 0
+          for ($x = 0; $x -lt $bmp.Width; $x += 17) {
+            for ($y = 0; $y -lt $bmp.Height; $y += 17) { $c = $bmp.GetPixel($x, $y); $sum += ($c.R + $c.G + $c.B); $n++ }
+          }
+          $bmp.Dispose()
+          $mean = if ($n) { $sum / ($n * 3) } else { 0 }
+          Write-Output ("mean pixel value: {0:N1} over {1} samples" -f $mean, $n)
+          if ($mean -lt 8) { Write-Error "the screenshot is black (mean $mean) - the app did not draw anything, so this proves nothing"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-windows-install-proof
+          path: C:\proof\*
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published package and the tools to look at it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/proof
+          gh release download "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --pattern '*.deb' --dir /tmp/proof --clobber
+          ls -l /tmp/proof
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick libgtk-3-0 libnss3 libasound2t64 >/dev/null
+      - name: Install it
+        run: |
+          set -e
+          DEB=$(ls /tmp/proof/*.deb | head -1)
+          echo "installing $DEB"
+          sudo apt-get install -y "$DEB"
+      - name: Launch it from the installed desktop entry, on a display nobody is watching
+        run: |
+          set -e
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          ENTRY=$(grep -rl '^Exec=' /usr/share/applications/*lucid* 2>/dev/null | head -1 || true)
+          if [ -z "$ENTRY" ]; then echo "NO DESKTOP ENTRY - a product a person cannot find is not installed for them"; ls /usr/share/applications | head; exit 1; fi
+          echo "desktop entry: $ENTRY"
+          grep -E '^(Name|Exec)=' "$ENTRY" || true
+          EXEC=$(grep -m1 '^Exec=' "$ENTRY" | sed 's/^Exec=//; s/ %[fFuU]//g')
+          echo "launching: $EXEC"
+          setsid $EXEC >/tmp/lucid.log 2>&1 &
+          sleep 25
+          if ! pgrep -f -i lucid >/dev/null; then echo "the app is not running after a launch from its desktop entry"; tail -40 /tmp/lucid.log; exit 1; fi
+          pgrep -a -f -i lucid | head -5
+      - name: Photograph the running app
+        run: |
+          set -e
+          export DISPLAY=:99
+          import -display :99 -window root /tmp/proof/lucid-linux-running.png
+          identify -format 'geometry %wx%h, mean %[mean]\n' /tmp/proof/lucid-linux-running.png
+          MEAN=$(identify -format '%[mean]' /tmp/proof/lucid-linux-running.png)
+          # ImageMagick's mean is 0..65535 for a 16-bit quantum; below ~2000 the screen is effectively black.
+          python3 -c "import sys; m=float('$MEAN'); print('mean %.1f' % m); sys.exit(0 if m > 2000 else 1)" || { echo "FAIL: the screenshot is black, so it proves nothing"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-linux-install-proof
+          path: /tmp/proof/*
