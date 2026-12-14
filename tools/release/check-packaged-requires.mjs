@@ -33,7 +33,11 @@ export function walk(dir) {
     // are removed before the scan; a require on a code line is still read.
     const src = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
     const asked = new Set();
-    for (const m of src.matchAll(/require\(\s*['"](\.[^'"]*)['"]\s*\)/g)) asked.add(m[1]);
+    // A require wrapped in try { ... } catch on its own line cannot stop the app: PRISM's main.js loads its
+    // drive-chain self-test that way, from a file that is deliberately not in the package. It is not counted
+    // as a requirement and not followed.
+    const guardedLine = (idx) => { const ls = src.lastIndexOf('\n', idx) + 1; return /\btry\s*\{/.test(src.slice(ls, idx)); };
+    for (const m of src.matchAll(/require\(\s*['"](\.[^'"]*)['"]\s*\)/g)) { if (!guardedLine(m.index)) asked.add(m[1]); }
     for (const m of src.matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]*)['"]/g)) asked.add(m[1]);
     for (const rel of asked) {
       const base = path.resolve(path.dirname(file), rel);

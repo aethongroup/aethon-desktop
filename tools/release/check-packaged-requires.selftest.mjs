@@ -34,5 +34,13 @@ else { bad++; console.log('self-test FAIL: a commented require was reported (exi
 r = run(layout('aftercomment', { 'main.js': "/* header */\n// note\nconst u = require('./gone.cjs');" }));
 if (r.status === 1 && /MISSING: main\.js requires \.\/gone\.cjs/.test(r.stdout)) console.log('self-test ok: a real require after comments is still checked');
 else { bad++; console.log('self-test FAIL: comment stripping hid a real require (exit ' + r.status + '): ' + r.stdout); }
+// A require inside try { } on its own line cannot stop the app (PRISM's drive-chain self-test): not required.
+r = run(layout('guarded', { 'main.js': "const u = require('./u.cjs');\nif (X) { setTimeout(() => { try { require('./tools/not-shipped')(1); } catch (e) {} }, 1) }", 'u.cjs': 'exports.u=1' }));
+if (r.status === 0 && /PASS/.test(r.stdout)) console.log('self-test ok: a try-guarded require of a file that is not shipped is not a requirement');
+else { bad++; console.log('self-test FAIL: a guarded require was reported (exit ' + r.status + '): ' + r.stdout); }
+// ...but the same file required unguarded on the next line is.
+r = run(layout('unguarded', { 'main.js': "try { require('./a.cjs') } catch (e) {}\nconst x = require('./tools/not-shipped');", 'a.cjs': '1' }));
+if (r.status === 1 && /MISSING: main\.js requires \.\/tools\/not-shipped/.test(r.stdout)) console.log('self-test ok: guarding one line does not hide an unguarded require on the next');
+else { bad++; console.log('self-test FAIL: guard hid an unguarded require (exit ' + r.status + '): ' + r.stdout); }
 fs.rmSync(t, { recursive: true, force: true });
 console.log(bad ? `FAIL self-test: ${bad} case(s)` : 'PASS self-test'); process.exit(bad ? 1 : 0);
