@@ -25,11 +25,19 @@ on:
       previous:
         description: the older build that must be offered an update, e.g. 1.9.6
         required: true
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   live:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -37,8 +45,13 @@ jobs:
         with:
           node-version: 22
       - name: Take the payload and prove its bytes
+        # RELEASE_TOKEN, not the default token: on 48774353509 this step answered "release not found" for
+        # lucide-payload-v890, which is published and public, so the token could not see it. A check that
+        # cannot read must not report the words of a fact it never established - here it said the release
+        # did not exist when the truth was that it was not allowed to look. The other LUCID workflows
+        # already use RELEASE_TOKEN for every release read and write.
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir /tmp/pl --clobber
@@ -47,30 +60,40 @@ jobs:
           test "$_got_tmp_pl_inputs_payload_asset" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx work && mkdir -p /tmp/plx work && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx
           cp -r /tmp/plx/* work/
-          test -f work/main.js && test -f work/qa/updater-e2e.js || { echo "FAIL: the payload carries no shell or no updater harness"; exit 1; }
+          # The harness is the test's, not the artifact's. A payload ships the app; requiring qa/ inside
+          # the tarball made this run fail on a payload that was correct (48773880839), and the file it
+          # wanted had never existed in the tree either - so the only test that can answer "does it
+          # update itself" was unrunnable from the day it was written. It is copied from the checkout.
+          test -f work/main.js || { echo "FAIL: the payload carries no main.js, so there is no shell to test"; exit 1; }
+          mkdir -p work/qa
+          test -f qa/updater-e2e.js || { echo "FAIL: this checkout carries no qa/updater-e2e.js, so this run has no harness to run"; exit 1; }
+          cp qa/updater-e2e.js work/qa/updater-e2e.js
           (cd work && npm install --no-audit --no-fund)
-      - name: The harness must report the version under test, not a pinned 0.0.1
-        run: |
-          set -e
-          python3 - <<'PY'
-          p = 'work/qa/updater-e2e.js'
-          s = open(p).read()
-          old = "let appVersion = LIVE ? '0.0.1' : (process.env.LUCID_TEST_VERSION || require(path.join(__dirname, '..', 'package.json')).version);"
-          new = "let appVersion = process.env.LUCID_TEST_VERSION || (LIVE ? '0.0.1' : require(path.join(__dirname, '..', 'package.json')).version);"
-          assert old in s, 'the harness no longer pins 0.0.1 in the shape this patch expects'
-          open(p, 'w').write(s.replace(old, new))
-          print('harness patched: the version under test comes from LUCID_TEST_VERSION in live mode too')
-          PY
+      # The step that used to sit here rewrote a pinned "let appVersion = LIVE ? '0.0.1' : ..." line in
+      # the harness. That harness was never committed, and qa/updater-e2e.js takes LUCID_TEST_VERSION from
+      # the environment in every mode, so there is nothing to pin and nothing to patch. A run that edits
+      # the file under test before testing it is also the shape that hides a harness which reports a
+      # version it was told rather than the one it ran as.
       - name: Warm the release cache, then run both cases against the real route
         run: |
           set -e
-          B=https://aethon-dl.aethongroup.workers.dev
+          B=${{ vars.DL_WORKER_HOST }}
           curl -sf "$B/version/lucid/linux?refresh=1" | head -c 200; echo
           ROUTE=$(curl -sf "$B/version/lucid/linux")
           echo "route: $ROUTE"
-          echo "$ROUTE" | grep -q "\"version\":\"${{ inputs.current }}\"" || { echo "FAIL: the route does not answer ${{ inputs.current }} yet"; exit 1; }
+          # The route prints its JSON with a space after the colon, and this grep demanded none: on
+          # 48775144822 it answered "the route does not answer 1.10.16 yet" while the body printed above
+          # it carried 1.10.16 and every 1.10.16 asset. A check that cannot read must not report the
+          # words of a fact it never established, so the pattern allows the space and the failure prints
+          # what it compared.
+          if ! echo "$ROUTE" | grep -qE "\"version\": *\"${{ inputs.current }}\""; then
+            echo "FAIL: the route does not answer ${{ inputs.current }} yet"
+            echo "      wanted: \"version\": *\"${{ inputs.current }}\""
+            echo "      route:  $ROUTE"
+            exit 1
+          fi
           echo "== case 1: the published build must be offered nothing"
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
+          LUCID_UPDATE_BASE="https://${{ vars.DL_WORKER_HOST }}" LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
           grep -E "app version under test|live route offers" /tmp/case1.log | head -3 || echo "no version or route lines in case1.log"
           # The harness is written for the older-build case, so it exits non-zero here by design.
           # The launch-check line is what this case reads, and it must say exactly "current":
@@ -78,10 +101,15 @@ jobs:
           S1=$(grep -oE "status=[a-z]+" /tmp/case1.log | head -1)
           V1=$(grep -oE "route version=[0-9.]+" /tmp/case1.log | head -1)
           echo "case1 $S1 $V1"
-          if [ "$S1" != "status=current" ]; then echo "FAIL: ${{ inputs.current }} did not report current against its own route ($S1)"; exit 1; fi
+          if [ "$S1" != "status=current" ]; then
+            echo "FAIL: ${{ inputs.current }} did not report current against its own route ($S1)"
+            echo "      the harness's own log, so a failure to start is not read as a wrong answer:"
+            tail -8 /tmp/case1.log
+            exit 1
+          fi
           echo "== case 2: the older build must be offered ${{ inputs.current }}"
           set +e
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case2.log 2>&1
+          LUCID_UPDATE_BASE="https://${{ vars.DL_WORKER_HOST }}" LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case2.log 2>&1
           C2=$?
           set -e
           echo "case2 harness exit: $C2"

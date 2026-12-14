@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -208,4 +212,4 @@ jobs:
           sha256sum PRISM-Android-1.0.35.apk > PRISM-Android-1.0.35.apk.sha256
           gh release create prism-v1.0.35 --draft --title "PRISM 1.0.35" --notes "PRISM 1.0.35 for Windows, Linux and Android. Installs as an update over your current PRISM; your data and settings are kept. Free. Tested on CI runners and an Android emulator (API 34): update-over-old, offline use, and real OS permission prompts (camera and microphone granted through the real dialogs; notifications denied through the real dialog and re-askable). Not tested on a physical phone. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build in this release." PRISM-Android-1.0.35.apk PRISM-Android-1.0.35.apk.sha256
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}

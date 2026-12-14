@@ -1,5 +1,18 @@
 name: Desktop release
 
+# Known shape in this file, measured 2026-12-13, not yet linted: 22 references to a variable that is assigned
+# inside one step and read in a different step with no $GITHUB_ENV export, across five names - HEAD_SHA, TAG,
+# VERSION, SHELL_BUILD, FETCHED_FROM. One of them produced a real hole: the release note read "at commit  (no
+# site: ...)" because HEAD_SHA is set in an earlier step's shell and a variable set in one step does not exist in
+# another step's shell at all - it is not empty, it is absent - so nothing was ever going to fill it. That one is
+# fixed by computing the commit where it is used.
+#
+# The rest are unverified. A rough pass cannot tell a variable exported through GITHUB_ENV in a form the pattern
+# did not match from one that is genuinely absent, and a job-level env: block is legitimate. Expect false
+# positives until the lint exists; the number is here so the next person starts from it rather than re-deriving
+# it. The lint's cases must include the legitimate version - assigned in one step, exported to GITHUB_ENV, read in
+# a later step, which must PASS - or it will be turned off within a week.
+
 # One desktop workflow for every product, driven by inputs.
 #
 # EON, CORTEX, LUCID, FORGE and PRISM each have a version-pinned workflow file per release -
@@ -49,8 +62,14 @@ on:
         required: true
         type: string
       site:
-        description: The live shell to wrap (https://orion-2t5.pages.dev)
-        required: true
+        # Optional, because a product whose page ships inside its package has no site to name, and GitHub
+        # refuses to dispatch a required input that is empty: measured 2026-12-13 on gh 2.104.0, `-f site=`
+        # answered HTTP 422 "Required input 'site' not provided", and the REST dispatch answered 422 for ""
+        # and for " ". A required input that must be empty for one product is a dispatch nobody can make:
+        # FERRY could not re-dispatch its mac leg and carried it to the next version instead.
+        description: 'The live shell to wrap (https://orion-2t5.pages.dev). Empty for a product whose page ships inside its package: the fetcher then takes the committed page and records committed:<path> as where it came from.'
+        required: false
+        default: ''
         type: string
       tag:
         description: Release tag to publish to (orion-desktop-v0.5.2)
@@ -124,7 +143,10 @@ on:
       product: { required: true, type: string }
       slug: { required: true, type: string }
       app_id: { required: true, type: string }
-      site: { required: true, type: string }
+      # Optional for the same reason as the dispatch input above: a caller may pass an empty site for a
+      # product whose page is committed, and a required input would make that call the only shape GitHub
+      # refuses. Empty is not absent here - the fetch step below says what it means.
+      site: { required: false, type: string, default: '' }
       tag: { required: true, type: string }
       version: { required: true, type: string }
       expected_shell: { required: false, type: string, default: '' }
@@ -203,6 +225,41 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
+      - name: The commit this platform was built from
+        shell: bash
+        # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
+        # resolves its own HEAD and hands it to finalize, which writes one line per platform into the
+        # note; a leg that recorded nothing stops the release rather than being quietly left out.
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+          echo "this leg built $SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -255,6 +312,12 @@ jobs:
           # answered with a page this build cannot identify. The fetcher's own output says which URLs it saw
           # and how each answered, so it is kept and printed either way, and a failure prints it plus the
           # status a single probe gets.
+          # An empty site is a decision this step states, not something it infers from a missing value: a
+          # product whose page ships inside its package has nothing to fetch, and its fetcher takes the
+          # committed page. Saying so here is what makes the log answer "where did this page come from".
+          if [ -z "${SITE:-}" ]; then
+            echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
+          fi
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
             # The old wording said the fetch "did not complete", which read as a network failure every time
@@ -292,6 +355,13 @@ jobs:
           # address the fetcher actually read. The check that refuses a note naming an address the
           # payload does not record is what caught it, on Windows, on 0.1.5.
           if [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi
+          # No site was given, so the committed page is the only thing this build can have carried. If the
+          # fetcher recorded anything else, the package would carry a page from somewhere nobody named, and
+          # the note would describe an address no dispatch asked for. Refuse rather than guess which is right.
+          if [ -z "${SITE:-}" ] && [ "${FETCHED_FROM#committed:}" = "${FETCHED_FROM:-}" ]; then
+            echo "FAIL: no site was given, so this build expected the fetcher to take the committed page, and the fetcher recorded '${FETCHED_FROM:-nothing}'. Give the site this product wraps, or make the fetcher record committed:<path> as the address its page came from."
+            exit 1
+          fi
           echo "fetch: ${FETCHED_FROM:-$SITE} -> $(wc -c < work/renderer/index.html) byte index.html, shell stamp $SHELL_BUILD"
           echo "shell fetched: $SHELL_BUILD"
           # The tree moves under a build. 0.1.3 fetched v87 at 04:47:35Z and v89 went live at 04:51:50Z,
@@ -396,6 +466,29 @@ jobs:
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
+      - name: The checkers still reject what they are meant to reject
+        # ITS OWN STEP, ON PURPOSE. The self-test makes each checker print the rejections it is supposed to
+        # make, and until 2026-12-14 those lines sat in the same stream as the real verdict - a lane grepping
+        # the job log for FAIL reported the harness's own fixtures as the finding. The case lines no longer
+        # speak in the verdict's voice, and this boundary makes the convention unnecessary: above this step
+        # is a demonstration, below it is a measurement.
+        shell: bash
+        run: |
+          set -e
+          # The tools the measurement below needs, installed here because the frame checker's self-test needs
+          # pillow too, and a self-test that cannot import its subject proves nothing.
+          sudo apt-get update -qq || true
+          # imagemagick and x11-apps are what the frame is captured with: the check tries `import` and then
+          # `xwd` + `convert`, and on 2026-12-14 neither was installed, so EON's linux leg found its window
+          # (largest of 3 carrying the product name) and then said 'import on PATH: no ... neither import
+          # nor xwd+convert produced a frame' and exited 3. A capture step that cannot capture is not a
+          # measurement, and the window was there.
+          sudo apt-get install -y -qq xvfb xdotool dbus-x11 imagemagick x11-apps || true
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
+            || python3 -m pip install --quiet pillow
+          bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
+          python3 "$GITHUB_WORKSPACE/tools/release/frame-content.py" --self-test
+
       - name: The deb and the AppImage this leg just built, installed and opened
         # Measured here, before anything is public, on the files this job made. A check that needs a public
         # release either gets skipped or leaks: on 2026-12-13 a two-minute window opened so a download-based
@@ -404,19 +497,39 @@ jobs:
         shell: bash
         run: |
           set -e
-          sudo apt-get update -qq || true
-          sudo apt-get install -y -qq xvfb xdotool dbus-x11 imagemagick x11-apps || true
-          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
-            || python3 -m pip install --quiet pillow
-          bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
-          python3 "$GITHUB_WORKSPACE/tools/release/frame-content.py" --self-test
           DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
           APPIMAGE=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.AppImage | head -1)
           echo "measuring $DEB and $APPIMAGE before they are public"
-          KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" \
+          # PRODUCT, because the check looks for the app's window by name and used to look for the literal
+          # 'FERRY': every other product's window was invisible to it, so EON's 1.12.23 linux leg reported
+          # "window: none" about an app that had opened its window.
+          # ENGINE_DECLARED is the caller's own declaration, from the same inputs.engine the assembler reads.
+          # The check does not decide for itself that a product has no engine - a product that names one can
+          # never skip the engine and api rows, and a product that names none gets them stated as not
+          # applicable in its own terms instead of a red about a port it was never going to open.
+          KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" PRODUCT="$PRODUCT" ENGINE_DECLARED="${ENGINE:+yes}" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
-          KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" \
+          KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" PRODUCT="$PRODUCT" ENGINE_DECLARED="${ENGINE:+yes}" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
+      - name: The package started the engine its caller named
+        # Guarded on the input, not on the log: EON names no engine and its package is supposed to say exactly
+        # "engine: none configured", so the check would red the one product it should leave alone. The guard
+        # reads inputs.engine, the same input the assembler reads, rather than a second list.
+        #
+        # Why it exists: three engine inputs were dropped twice over - a shell that never read CONFIG.engine and
+        # an assembler that never wrote it - so a caller passing engine: got nothing, silently, with every other
+        # check green. The three endings live in tools/release/engine-start-check.sh, which carries five cases so
+        # each branch has been seen: 0 started, 1 did not, 3 nothing was observed. gate-exit.sh carries the 3 into
+        # a green step with the sentence, because a bare exit 3 still fails the job and would make could-not-run
+        # look exactly like a failure.
+        if: inputs.engine != ''
+        shell: bash
+        run: |
+          set +e
+          bash "$GITHUB_WORKSPACE/tools/release/engine-start-check.sh" "$GITHUB_WORKSPACE/ev/deb/app.log" > /tmp/engine-check.txt 2>&1
+          rc=$?
+          cat /tmp/engine-check.txt
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the linux package's engine" "$rc" /tmp/engine-check.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -461,6 +574,41 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
+      - name: The commit this platform was built from
+        shell: bash
+        # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
+        # resolves its own HEAD and hands it to finalize, which writes one line per platform into the
+        # note; a leg that recorded nothing stops the release rather than being quietly left out.
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+          echo "this leg built $SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
@@ -551,6 +699,12 @@ jobs:
         run: |
           set -e
           mkdir -p work/renderer
+          # An empty site is a decision this step states, not something it infers from a missing value: a
+          # product whose page ships inside its package has nothing to fetch, and its fetcher takes the
+          # committed page. Saying so here is what makes the log answer "where did this page come from".
+          if [ -z "${SITE:-}" ]; then
+            echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
+          fi
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
             # The old wording said the fetch "did not complete", which read as a network failure every time
@@ -589,6 +743,13 @@ jobs:
           # address the fetcher actually read. The check that refuses a note naming an address the
           # payload does not record is what caught it, on Windows, on 0.1.5.
           if [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi
+          # No site was given, so the committed page is the only thing this build can have carried. If the
+          # fetcher recorded anything else, the package would carry a page from somewhere nobody named, and
+          # the note would describe an address no dispatch asked for. Refuse rather than guess which is right.
+          if [ -z "${SITE:-}" ] && [ "${FETCHED_FROM#committed:}" = "${FETCHED_FROM:-}" ]; then
+            echo "FAIL: no site was given, so this build expected the fetcher to take the committed page, and the fetcher recorded '${FETCHED_FROM:-nothing}'. Give the site this product wraps, or make the fetcher record committed:<path> as the address its page came from."
+            exit 1
+          fi
           FETCH_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           DEPLOYED_AT=$(curl -sS "${FETCHED_FROM:-$SITE}/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
@@ -732,6 +893,41 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
+      - name: The commit this platform was built from
+        shell: bash
+        # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
+        # resolves its own HEAD and hands it to finalize, which writes one line per platform into the
+        # note; a leg that recorded nothing stops the release rather than being quietly left out.
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+          echo "this leg built $SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
@@ -794,6 +990,12 @@ jobs:
         run: |
           set -e
           mkdir -p work/renderer
+          # An empty site is a decision this step states, not something it infers from a missing value: a
+          # product whose page ships inside its package has nothing to fetch, and its fetcher takes the
+          # committed page. Saying so here is what makes the log answer "where did this page come from".
+          if [ -z "${SITE:-}" ]; then
+            echo "site: none given, so this package carries the committed page - the fetcher is asked for it and must record committed:<path> as where the page came from"
+          fi
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
             # The old wording said the fetch "did not complete", which read as a network failure every time
@@ -832,6 +1034,13 @@ jobs:
           # address the fetcher actually read. The check that refuses a note naming an address the
           # payload does not record is what caught it, on Windows, on 0.1.5.
           if [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi
+          # No site was given, so the committed page is the only thing this build can have carried. If the
+          # fetcher recorded anything else, the package would carry a page from somewhere nobody named, and
+          # the note would describe an address no dispatch asked for. Refuse rather than guess which is right.
+          if [ -z "${SITE:-}" ] && [ "${FETCHED_FROM#committed:}" = "${FETCHED_FROM:-}" ]; then
+            echo "FAIL: no site was given, so this build expected the fetcher to take the committed page, and the fetcher recorded '${FETCHED_FROM:-nothing}'. Give the site this product wraps, or make the fetcher record committed:<path> as the address its page came from."
+            exit 1
+          fi
           FETCH_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           DEPLOYED_AT=$(curl -sS "${FETCHED_FROM:-$SITE}/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
@@ -998,6 +1207,32 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
+      - name: Collect the commit each platform was built from
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-commit-*
+          path: ${{ github.workspace }}/source-commits
+          merge-multiple: true
+
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
@@ -1058,8 +1293,15 @@ jobs:
       # This is the only place a release is created, so a release either does not exist or carries all
       # three platforms: the half-made draft that a cancelled run used to leave behind cannot be made.
       - name: Collect every leg's assets
+        # pattern: release-* and not "everything in the run". Without it this merges every artifact any step
+        # uploaded - FERRY's pre-publish open-check uploads its frames under deb/ and appimage/, those directories
+        # appeared inside the assets dir, `set -- *` picked them up, and publish-release-asset.sh refused with
+        # "[publish-asset]: appimage does not exist" because its [ -f "$f" ] test fails on a directory. Nothing
+        # reached the release and the lane published by hand. The defect only shows on a run that happened to
+        # attach something else, which is why it survived until a run had frames on it.
         uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: ${{ github.workspace }}/assets
           merge-multiple: true
         continue-on-error: true   # a platform this run did not build has no artifact, and that is checked below
@@ -1088,15 +1330,27 @@ jobs:
           # GitHub can answer a tag push with a transient rejection - "Unable to determine if workflow can be
           # created or updated due to timeout" - which is about its own bookkeeping, not about this tag. Retry
           # a few times before believing it; the verification below is what decides.
-          TAG_PUSH=""
-          for attempt in 1 2 3; do
-            TAG_PUSH=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
-            if git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then break; fi
-            echo "note: tag push attempt $attempt did not land, trying again"; sleep 5
-          done
-          if ! git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then
-            echo "FAIL: $TAG is not on the remote after the push, and the release below is created with --verify-tag, so it would fail there instead of here. The push said:"
-            printf '%s\n' "$TAG_PUSH"
+          # THE REF IS CREATED THROUGH THE API, NOT PUSHED WITH git. A tag pointing at a commit that
+          # introduces .github/workflows changes is refused by GitHub when the pushing token is an
+          # installation token, which github.token is: such a token has permissions, not scopes, and
+          # `workflows` is one it cannot hold. The refusal reads "Unable to determine if workflow can be
+          # created or updated due to timeout; `workflows` scope may be required", which names a scope that
+          # cannot be granted and a timeout that is not the cause - so three retries on 2026-12-14 bought
+          # nothing and the same words came back twice. The API creates the ref from the commit and says
+          # what it objected to when it objects. Same fix, same reason, as ferry-android-release.yml:281,
+          # where the android lane hit this on 0.1.2; the shared desktop path never got it.
+          TAG_SHA=$(git rev-parse HEAD)
+          TAG_CREATE=""
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "$TAG already exists as a ref; the release will use it"
+          else
+            TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
+            echo "creating $TAG on $TAG_SHA: ${TAG_CREATE:-no answer}"
+          fi
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "FAIL: $TAG is not on the remote after creating the ref, and the release below is created with --verify-tag, so it would fail there instead of here. The API said:"
+            printf '%s\n' "$TAG_CREATE"
             exit 1
           fi
           bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
@@ -1119,10 +1373,29 @@ jobs:
           # allowance in the note rather than hiding it.
           SOURCE_DESC="${FETCHED_FROM:-$SITE}"
           if [ -z "$SOURCE_DESC" ]; then
-            SOURCE_DESC="committed:${PRODUCT} tree at commit $HEAD_SHA (no site: the page ships inside the package)"
+            # Computed here, not read from an earlier step. HEAD_SHA is set inside another step's shell, and a
+            # variable set in one step does not exist in another step's shell at all - it is not empty, it is
+            # absent - so the note read "at commit  (no site: ...)" with a hole where the commit should be. The
+            # guard below refused to ship that sentence, which is the behaviour to keep; computing it where it is
+            # used is what stops it recurring, because a value read at the moment of use cannot go stale.
+            SOURCE_DESC="committed:${PRODUCT} tree at commit $(git rev-parse HEAD) (no site: the page ships inside the package)"
             ALLOW_UNRECORDED_SITE=1
-            echo "note: this product has no site, so the note names the committed tree at $HEAD_SHA"
+            echo "note: this product has no site, so the note names the committed tree at $(git rev-parse HEAD)"
           fi
+          # One SHA for a release three runners built would claim something none of them can support, so
+          # every leg's own resolved commit goes into the note. A leg that recorded nothing stops the note
+          # rather than being left out of a list that then reads as complete.
+          PLATFORM_COMMITS=$(for f in "$GITHUB_WORKSPACE"/source-commits/*.txt; do
+            [ -s "$f" ] || { echo "::error::$f is empty, so one platform's commit is unknown"; exit 1; }
+            awk '{printf "%s %s; ", $1, $2}' "$f"
+          done)
+          PLATFORM_COMMITS=${PLATFORM_COMMITS%; }
+          if [ -z "$PLATFORM_COMMITS" ]; then
+            echo "::error::no leg handed finalize the commit it built, so the note cannot name what shipped"
+            exit 1
+          fi
+          SOURCE_DESC="$SOURCE_DESC; built by $PLATFORM_COMMITS"
+          echo "note: $SOURCE_DESC"
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
@@ -1308,6 +1581,25 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's

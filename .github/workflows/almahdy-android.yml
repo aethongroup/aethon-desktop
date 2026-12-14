@@ -2,6 +2,14 @@ name: Almahdy Android build, gate and publish
 # المهدي as an Android app: the store at almahdy-store.pages.dev, full screen,
 # no browser bar, back button walking the site, and the same in-app updater
 # ORION uses. The launcher icon is taken from the site's own icon file at build
+#
+# MAIN ONLY. The signing keys live in a GitHub environment called `signing`, and that environment
+# allows the main branch only - deliberately, because a branch can edit its own copy of this workflow
+# and an environment that accepted a branch would be one line away from handing out the keystore.
+# So a dispatch from any other branch fails at job setup, in about a second, with no steps and no log;
+# the reason is only in the check-run annotations:
+#     Branch "<branch>" is not allowed to deploy to signing due to environment protection rules.
+# That is the protection working. Merge to main and dispatch from there.
 # time, so it always matches whatever the store is serving.
 #
 # Signing: the app's own key, almahdy-release.jks, alias almahdy, held in the
@@ -19,6 +27,10 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
       version:
         description: versionName the APK must carry
         required: true
@@ -78,24 +90,34 @@ on:
         required: false
         default: '1.0.21'
         type: string
+      # The three digests below are optional since 11 Dec 2026: empty, the run reads the store's own
+      # and pins itself to them. A branch cut BEFORE that change still carries the old copy of this
+      # workflow, and dispatching it without the three values fails with
+      #   HTTP 422: Required input 'page_md5' not provided
+      # which is not a broken workflow - it is an old branch. Rebase it onto main, or pass the three
+      # values, which anyone can get with curl and md5sum against the store.
       page_md5:
         description: 'md5 of the page at the store the app opens - the build refuses to run against any other page'
-        required: true
+        required: false
         default: ''
         type: string
       mark_md5:
         description: "md5 of the store's icon-512.png - the page's own tile. Nothing in the APK is built from it any more; it is checked so a build cannot be ordered against a page whose tile changed"
-        required: true
+        required: false
         default: ''
         type: string
       opening_md5:
         description: "md5 of the store's mark-512.png, the one-tone opening mark the splash is built from"
-        required: true
+        required: false
         default: ''
         type: string
 
 jobs:
   android:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -107,6 +129,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -161,6 +190,7 @@ jobs:
           bash almahdy-android-src/gate/tests/card-paint-test.sh
           bash almahdy-android-src/gate/tests/publish-permitted-test.sh
           bash almahdy-android-src/gate/tests/anr-window-test.sh
+          bash almahdy-android-src/gate/tests/box-probe-test.sh
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
           bash almahdy-android-src/gate/tests/strip-env-test.sh
 
@@ -168,6 +198,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Install ImageMagick for the mark and the icon
         shell: bash
@@ -203,14 +234,40 @@ jobs:
           # digest the build was ordered with, not against the URL that served
           # them: the edge served the previous page for about twenty seconds
           # after the last deploy.
-          test -n "$PAGE_MD5" || { echo "FAIL: no page digest was given, so there is nothing to check the page against"; exit 1; }
-          test -n "$MARK_MD5" || { echo "FAIL: no mark digest was given, so there is nothing to check the mark against"; exit 1; }
-          test -n "$OPENING_MD5" || { echo "FAIL: no opening-mark digest was given, so there is nothing to check the opening mark against"; exit 1; }
-
+          # The three digests are the store's own, read here and pinned for the rest of the run. A
+          # person no longer has to curl the site to order a build: that was the workflow asking for
+          # something it could fetch, and it made this lane the one that could not prove itself
+          # unattended. A digest given by hand still wins, and a hand-given digest that disagrees with
+          # what the store serves still fails the run - the pin keeps its meaning either way.
           curl -fsS -o /tmp/page.html "$SITE/"
           GOT=$(md5sum /tmp/page.html | cut -d' ' -f1)
+          if [ -z "$PAGE_MD5" ]; then
+            PAGE_MD5="$GOT"
+            echo "no page digest was given: taking the store's own, $PAGE_MD5, and pinning this run to it"
+          fi
           echo "page: $(stat -c%s /tmp/page.html) bytes md5 $GOT"
           test "$GOT" = "$PAGE_MD5" || { echo "FAIL: the store served page $GOT, not the $PAGE_MD5 this build was ordered with"; exit 1; }
+          # The end-of-run step reads this, so a run that took the store's own digest is still tied to
+          # the page it started against.
+          printf 'PAGE_MD5=%s\n' "$PAGE_MD5" > /tmp/md5-pin.env
+          echo "PAGE_MD5=$PAGE_MD5" >> "$GITHUB_ENV"
+
+          # الهوية: نسخة المحتوى اللي الـAPK بيغلفها. بتتاخد من version.json بتاع المتجر (id) وبتتحط
+          # جوه الـAPK نفسه، فالباينري بيقول أي صفحة اتبني عليها - وده اللي بيخلي رقم النسخة (1.0.x)
+          # مايتقالش على إنه نسخة المنتج.
+          SITE_DOC=$(curl -fsS "$SITE/version.json")
+          PAGE_STAMP=$(printf '%s' "$SITE_DOC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or d.get("b") or "")')
+          test -n "$PAGE_STAMP" || { echo "FAIL: the store's version.json names no content id, so the APK cannot say which page it wraps"; exit 1; }
+          # The tag and the id separately: the fleet's apk-vs-site check compares like with like, so the
+          # identity written into the APK carries both, and the tag is what a person reads.
+          SITE_TAG=$(printf '%s' "$SITE_DOC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("b") or "")')
+          SITE_ID=$(printf '%s' "$SITE_DOC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or "")')
+          echo "content id this APK will carry: $PAGE_STAMP (tag ${SITE_TAG:-none}, id ${SITE_ID:-none})"
+          {
+            echo "PAGE_STAMP=$PAGE_STAMP"
+            echo "SITE_TAG=$SITE_TAG"
+            echo "SITE_ID=$SITE_ID"
+          } >> "$GITHUB_ENV"
 
           # The app opens this page live; it is not packaged into the APK. What
           # is checked here is that the page the app will open is the fixed one:
@@ -249,11 +306,13 @@ jobs:
           curl -fsS -o /tmp/icon.png "$SITE/icon-512.png"
           GOT=$(md5sum /tmp/icon.png | cut -d' ' -f1)
           echo "launcher icon source: $(stat -c%s /tmp/icon.png) bytes md5 $GOT"
+          if [ -z "$MARK_MD5" ]; then MARK_MD5="$GOT"; echo "no icon digest was given: taking the store's own, $MARK_MD5"; fi
           test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served icon $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
 
           curl -fsS -o /tmp/mark.png "$SITE/mark-512.png"
           GOT=$(md5sum /tmp/mark.png | cut -d' ' -f1)
           echo "opening mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
+          if [ -z "$OPENING_MD5" ]; then OPENING_MD5="$GOT"; echo "no opening-mark digest was given: taking the store's own, $OPENING_MD5"; fi
           test "$GOT" = "$OPENING_MD5" || { echo "FAIL: the store served opening mark $GOT, not the $OPENING_MD5 this build was ordered with"; exit 1; }
 
           # The launcher icon, the round icon and the opening screen all come from
@@ -366,6 +425,49 @@ jobs:
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
 
+      - name: Write the build's identity into the APK's assets
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code || '10000' }}
+        run: |
+          set -euo pipefail
+          # The artifact has to be able to say what is inside it. Until now the page id lived only in a
+          # BuildConfig field, which nothing outside the app reads, so the fleet's apk-vs-site check
+          # could only answer COULD-NOT-RUN for this product while every other one is compared. These
+          # are the three files that check looks for, written from the same source that stamps the web
+          # build - the store's own version.json - and into the source tree before gradle runs, so they
+          # are packaged into the APK rather than left beside it.
+          A=almahdy-android-src/app/src/main/assets
+          mkdir -p "$A"
+          python3 - "$A" <<'PY'
+          import json, os, sys, datetime
+          a = sys.argv[1]
+          tag = os.environ.get('SITE_TAG', '')
+          sid = os.environ.get('SITE_ID', '')
+          stamp = os.environ.get('PAGE_STAMP', '')
+          if not stamp:
+              print("FAIL: no page stamp reached this step, so the APK would carry no identity")
+              sys.exit(1)
+          built = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          ident = {
+              'product': 'almahdy',
+              'commit': os.environ.get('GITHUB_SHA', ''),
+              'version': os.environ.get('VERSION', ''),
+              'versionCode': os.environ.get('VERSION_CODE', ''),
+              'site': os.environ.get('SITE', ''),
+              'pageTag': tag,
+              'pageId': sid,
+              'pageStamp': stamp,
+              'pageMd5': os.environ.get('PAGE_MD5', ''),
+              'built': built,
+          }
+          open(os.path.join(a, 'version.json'), 'w').write(json.dumps({'b': tag, 'id': sid, 'build': stamp, 'version': ident['version']}, indent=2) + '\n')
+          open(os.path.join(a, 'build-stamp.json'), 'w').write(json.dumps({'stamp': stamp, 'product': 'almahdy', 'version': ident['version'], 'built': built}, indent=2) + '\n')
+          open(os.path.join(a, 'build-identity.json'), 'w').write(json.dumps(ident, indent=2) + '\n')
+          for f in ('version.json', 'build-stamp.json', 'build-identity.json'):
+              print(a + '/' + f + ': ' + open(os.path.join(a, f)).read().replace(chr(10), ' '))
+          PY
+
       - name: Build the APK
         id: build
         shell: bash
@@ -396,7 +498,7 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon assembleRelease
+            ./gradlew --no-daemon assembleRelease -PpageStamp="$PAGE_STAMP"
             APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
@@ -405,9 +507,29 @@ jobs:
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
-          cp "$APK" "$GITHUB_WORKSPACE/Almahdy-Android-$VERSION-$SUFFIX.apk"
+          OUT="$GITHUB_WORKSPACE/Almahdy-Android-$VERSION-$SUFFIX.apk"
+          cp "$APK" "$OUT"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+          test -s "$OUT" || { echo "FAIL: the build wrote no APK to $OUT"; exit 1; }
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+          echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
 
+      - name: The APK carries the identity it was built with
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Written into the source tree above; this reads them back out of the artifact, because a file
+          # in the tree that never reached the zip is exactly the failure this is here to catch.
+          APK=$(ls almahdy-android-src/app/build/outputs/apk/*/*.apk | head -1)
+          echo "reading $APK"
+          for f in assets/version.json assets/build-stamp.json assets/build-identity.json; do
+            unzip -p "$APK" "$f" > /tmp/id.json 2>/dev/null || { echo "FAIL: $APK carries no $f, so nothing can say which build is inside it"; exit 1; }
+            python3 -c 'import json;json.load(open("/tmp/id.json"))' || { echo "FAIL: $f in the APK is not JSON"; exit 1; }
+            echo "$f: $(tr -d '\n' < /tmp/id.json | head -c 140)"
+          done
+          STAMP=$(unzip -p "$APK" assets/build-stamp.json | python3 -c 'import sys,json;print(json.load(sys.stdin).get("stamp",""))')
+          test "$STAMP" = "$PAGE_STAMP" || { echo "FAIL: the APK's stamp is '$STAMP' and this build was ordered for '$PAGE_STAMP'"; exit 1; }
+          echo "identity ok: the APK carries page stamp $STAMP"
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
         run: |
@@ -543,6 +665,7 @@ jobs:
           PAGE_MD5: ${{ inputs.page_md5 }}
         run: |
           set -e
+          if [ -z "$PAGE_MD5" ] && [ -s /tmp/md5-pin.env ]; then . /tmp/md5-pin.env; fi
           # This APK loads the live page, so a green build proves the icon and the
           # version and nothing about what he sees. The page is read again here, at
           # the end, and its digest is printed next to the one the build was ordered
@@ -580,6 +703,28 @@ jobs:
       # anyone with a GitHub account. That was never ours to publish. The gate's own assertions decide
       # pass or fail, the frames stay on the runner, and this step says what was captured and how big
       # each one was so a reader can tell the strip was real without being shown the shop.
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by ALMAHDY's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda' }}
+        run: |
+          set -e
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
+          echo "the APK this run built: $APK"
+          rc=0
+          bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
+          cat /tmp/signer.txt
+          # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
+          # and a 3 read as a red says the app is signed wrong when nothing was compared.
+          bash tools/release/gate-exit.sh "the APK's signing key" "$rc" /tmp/signer.txt || exit $?
       - name: Say what was captured, without publishing it
         if: always()
         shell: bash
@@ -628,6 +773,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -776,6 +928,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -854,7 +1013,11 @@ jobs:
       - name: Publish the APK to its release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN, not the run's own token. gh release create reads the tag before it creates
+          # anything, and github.token is refused on that read - so the command stops before creating and
+          # the failure reads like a publish failure when it is a token-scope failure. It also means the
+          # release is created by a token whose events the feed router can see.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           TAG="almahdy-android-v$VERSION"
@@ -919,8 +1082,12 @@ jobs:
           # 11 and later with no useful message. Nothing here signs v1-only today; this is the line
           # that keeps it that way if a builder or a build-tools default changes under us.
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
-          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # Was a bare upload with --clobber: a re-run replaced the bytes of a published release
           # without asking. The publisher replaces a draft freely and refuses a published release
           # whose bytes differ, printing both digests.
@@ -929,12 +1096,33 @@ jobs:
       - name: Ask the download feed to rebuild
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          # The run's own token, and it has to be: this step dispatches a workflow and creates nothing.
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches a feed rebuild, writes no release
+          VERSION: ${{ inputs.version }}
+          # What this release published, so its own route decides instead of a rebuild run any other lane
+          # can cancel. Same shape as eon-android-build, lucid-build-mac and nur-android.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: almahdy
+          FEED_OS: android
+          FEED_VERSION: ${{ env.VERSION }}
+        run: |
+          # Unset means COULD-NOT-RUN naming the variable, never a plausible host: an empty route base
+          # would ask nobody and then report "nothing measured" as though it were a verdict.
+          if [ -z "${FEED_ROUTE_BASE:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the host that answers /version for this release was not named. Nothing was dispatched and nothing was measured."
+            exit 3
+          fi
+          bash tools/release/ask-feed-rebuild.sh
+          # The ask proves a request was made; this proves the feed agrees afterwards. A step that
+          # dispatches and reports success while the document still names the previous version is the
+          # failure this exists for, and it is the gap every "the update never works" report came from.
+          node tools/release/feed-readback.mjs --product almahdy --os android --version "$VERSION" --wait 300
       - name: Verify the published bytes
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Reads the published release back. Nothing here creates or uploads.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release back, writes nothing
         run: |
           # The rule lives in tools/release/published-bytes.sh. This row compared a SIZE, and a size
           # cannot tell one build from another: the same length with different bytes passed it. The

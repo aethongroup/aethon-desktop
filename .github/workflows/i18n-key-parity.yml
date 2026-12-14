@@ -12,6 +12,12 @@ name: i18n key parity
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'lucid-web/i18n-src.json'
       - 'lucid-web/i18n.js'
@@ -20,6 +26,18 @@ on:
       - 'tools/release/i18n-key-parity.mjs'
       - '.github/workflows/i18n-key-parity.yml'
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   parity:
     runs-on: ubuntu-latest
@@ -33,6 +51,10 @@ jobs:
           node-version: '22'
       - name: Every asked string has a slot and a pack entry
         run: node tools/release/i18n-key-parity.mjs
+      # The placeholder rule is shared by every product that translates a string, so the rule itself is
+      # proved here: a green from a checker nobody has watched fail is not evidence that it can fail.
+      - name: The placeholder rule refuses what it exists for
+        run: node tools/release/i18n-placeholders.mjs --self-test
       # A green that cannot go red is decoration. Plant a key nothing carries and this check has to name it
       # and exit non-zero, or the step above proves nothing about the next key somebody adds.
       - name: The same check must go red on a planted key

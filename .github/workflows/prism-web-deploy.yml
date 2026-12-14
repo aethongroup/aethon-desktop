@@ -48,8 +48,17 @@ permissions:
   actions: write   # the script dispatches prism-web-release.yml and watches it
 
 concurrency:
-  # One deploy of this project at a time. A second dispatch waits rather than replacing the files of a
-  # deploy that is still being proved.
+  # Never cancelled: this run's output is a surface other work reads, so a cancelled deploy leaves it on the
+  # previous bytes while every check downstream reads the new tree - a false green wearing a real deploy's
+  # clothes.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
   group: prism-site-deploy
   cancel-in-progress: false
 
@@ -102,7 +111,7 @@ jobs:
           # (deploy-prism step 1, make-payload, the web release guard) and this is the fourth. The tree is
           # checked for the placeholder; the id is written into the built copy, which the deploy stamps.
           grep -q 'const CACHE="prism-static-vunstamped"' prism/desk-src/app/sw.js \
-            || { echo "FAIL: prism/desk-src/app/sw.js does not carry the placeholder, so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' prism/desk-src/app/sw.js | head -1; exit 1; }
+            || { echo "FAIL: prism/desk-src/app/sw.js does not carry the placeholder, so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' prism/desk-src/app/sw.js | head -1 || true; exit 1; }
           echo "BUILD=$B" >> "$GITHUB_ENV"
           echo "the tree's own bytes are $B"
 
@@ -126,7 +135,7 @@ jobs:
           # deploy-prism.sh asserts this too. It is repeated here because this workflow is a second path to
           # the same project and a change to the script must not be the only thing standing between a
           # deploy without its Functions bundle and a green run.
-          bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json
 
       - name: The whole site, read back through the shared gate
         shell: bash
@@ -141,6 +150,29 @@ jobs:
             --canonical datumhq.pages.dev/datum-oauth.v1.js \
             --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token \
             --document ''
+
+      - name: The page loads the pack for the language it offers
+        shell: bash
+        # A product can ship ninety-eight pack files that no code path reads. The served-i18n gate above
+        # counts files and keys; this reads the rendered page in a real browser, with the language chosen
+        # the way the picker chooses it, and requires three strings that have a pack value to be on the
+        # page in that language. i18n_pack_reach.mjs is the instrument; until now nothing ran it.
+        #
+        # The probes are strings on the first screen on purpose: the check reads innerText, so a probe on
+        # a panel that is not open reports a false red - measured 2026-12-13, "+ New project" read
+        # applied:false on a page that was visibly French, while "Projects", "Export" and "Media" read true.
+        # ?lang= is PRISM's own deep link and the same value the picker stores in prism-lang.
+        run: |
+          set -euo pipefail
+          # The instrument's own fixture first: a pack can reach the app through a keyed runtime object
+          # (window.LUCIDTR["ja"] = {...}) rather than a flat map, and a reader that only knows one shape
+          # reports clean while the other is broken. This proves the reader knows both, and it fails if the
+          # unwrapping is deleted.
+          node tools/release/i18n_pack_reach.mjs --self-test
+          node tools/release/i18n_pack_reach.mjs \
+            --url 'https://prism-axd.pages.dev/?lang=fr' --locale fr \
+            --pack https://prism-axd.pages.dev/i18n/fr.json --wait 6000 \
+            --probe 'Projects' --probe 'Export' --probe 'Media' | tee /tmp/reach.json
 
       - name: The published page is the page this release expects
         shell: bash

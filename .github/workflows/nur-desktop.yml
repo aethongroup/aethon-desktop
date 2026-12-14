@@ -37,7 +37,7 @@ on:
         default: 'false'
         type: string
       platforms:
-        description: 'Build every leg, finish one missing leg, or use none to finalize without building'
+        description: 'Which legs to build: all, or one. none builds nothing and finalizes nothing - this workflow attaches the assets its own legs built, so a release whose assets came from an earlier run cannot be published from here'
         required: false
         default: 'all'
         type: choice
@@ -52,6 +52,13 @@ permissions:
   contents: write
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   preflight:
     # The web form enforces `required`; the API does not, and a dispatch that leaves expected_shell out
@@ -95,6 +102,11 @@ jobs:
   release:
     needs: preflight
     uses: ./.github/workflows/desktop-release.yml
+    # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may
+    # only write a ref at the current tip of a branch, which a long build has usually left behind. A
+    # reusable workflow does not inherit secrets unless the caller says so, and without it the token is
+    # empty - which surfaced as a 401 on the tag read, not as a missing secret.
+    secrets: inherit
     with:
       product: Nur
       slug: nur

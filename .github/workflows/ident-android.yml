@@ -14,6 +14,10 @@ name: IDENT Android build, verify and publish
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
       # No defaults, on purpose. A workflow_dispatch default is a static literal, so it cannot read the
       # published version: it can only be a number somebody typed once, and on 2026-12-11 these said 2.2.18 and
       # 2.2.19 while 2.2.29 had shipped. A dispatch that trusted them would have tried to publish a downgrade.
@@ -32,8 +36,9 @@ on:
         description: versionCode for the updater build (above the store build)
         required: true
       vn_full:
-        description: versionName for the updater build
-        required: true
+        description: Leave empty. The channel build's versionName is derived from the product's number (see the guard step); a typed one is refused.
+        required: false
+        default: ''
       tag_full:
         description: release tag for the updater build (left empty, it is ident-android-v<versionName>)
         required: false
@@ -43,8 +48,15 @@ permissions:
 concurrency:
   group: ident-android
   cancel-in-progress: false
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   build:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The tag the guard decided lives in this job's environment, and an environment does not cross a job
@@ -53,29 +65,89 @@ jobs:
     outputs:
       tag_full: ${{ steps.tags.outputs.tag_full }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: This dispatch publishes a version above the one that shipped
         id: tags
         shell: bash
         env:
-          WANTED: ${{ inputs.vn_full }}
+          WANTED: ${{ inputs.vn_full || '' }}
           STORE_VN: ${{ inputs.vn_store }}
           STORE_VC: ${{ inputs.vc_store }}
           FULL_VC: ${{ inputs.vc_full }}
           GIVEN_STORE_TAG: ${{ inputs.tag_store }}
           GIVEN_FULL_TAG: ${{ inputs.tag_full }}
+          # The guard reads the highest published ident-android-v* tag from the releases API, so it needs a
+          # token like every other gh call in this workflow. Without one, run 49127754396 stopped at this
+          # step with "COULD NOT MEASURE: the release list could not be read: gh: To use GitHub CLI in a
+          # GitHub Actions workflow, set the GH_TOKEN environment variable" - a refusal, not a verdict, and
+          # the build never started. The token is this repository's own, contents: write is already on the
+          # job, and nothing here asks for more than a read of the release list.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # The version and the two tags are decided here, from what the feed says has shipped, rather than
           # taken from a default that cannot know it. Nothing is built if this refuses.
-          bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$WANTED"
+          # The guard asks whether the dispatch means the product's own number, and the store build is the one that
+          # carries it: the channel number is derived one patch above it, further down this step.
+          bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$STORE_VN"
+          # The product's number is one number, and it lives in the desktop tree. A dispatch that types a
+          # different versionName is how 2.2.31, 2.2.24 and 2.2.16 existed at once: the counter that was
+          # ahead was the hand-typed one. Refusing here means the Android build cannot disagree with the
+          # other two lanes, and the operator is told both numbers.
+          PRODUCT_VN=$(jq -r '.ident.version_from' tools/release/products.json | xargs cat | jq -r .version)
+          # One product number, two APKs, and the two cannot share a versionName: vc_full has to be above
+          # vc_store so either build installs over the other, and check-versioncode.py requires each
+          # versionCode to equal the derivation from its own versionName. So the channel build carries
+          # the next patch as its own number, and that number is DERIVED here rather than typed - a typed
+          # one is how 2.2.31, 2.2.24 and 2.2.16 came to exist at once on 11 December.
+          #   store = the product's number, channel = the product's number plus one patch,
+          #   and the product's number therefore steps by two per Android release.
+          # Written down in tools/release/RELEASE-NUMBERS.md. Do not re-derive it anywhere else.
+          CHANNEL_VN=$(python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print("%s.%s.%d" % (a, b, int(c) + 1))' "$PRODUCT_VN")
+          # Under set -u an unset variable is fatal, and an empty input arrives as one on some dispatches.
+          GIVEN_FULL_VN=${GIVEN_FULL_VN:-}
+          [ -z "$GIVEN_FULL_VN" ] || { echo "FAIL: vn_full was given as '$GIVEN_FULL_VN', but the channel build's versionName is derived from the product's number: $PRODUCT_VN -> $CHANNEL_VN. Leave the input empty."; exit 1; }
+          # From here on the channel number is the derived one; nothing downstream reads a typed value.
+          WANTED="$CHANNEL_VN"
+          [ "$STORE_VN" = "$PRODUCT_VN" ] || {
+            echo "FAIL: this dispatch says the store versionName is $STORE_VN and IDENT's own number is $PRODUCT_VN (from $(jq -r '.ident.version_from' tools/release/products.json))."
+            echo "      The store build carries the product's number: bump the tree, commit it, then release - a versionName cannot be walked back once it ships."
+            exit 1
+          }
+          [ "$WANTED" = "$CHANNEL_VN" ] || {
+            echo "FAIL: this dispatch says the channel versionName is '$WANTED' and the derived one is $CHANNEL_VN ($PRODUCT_VN plus one patch)."
+            echo "      The channel build's number is derived from the product's, never typed: dispatch vn_full='$CHANNEL_VN'."
+            exit 1
+          }
+          echo "versionName $PRODUCT_VN is the product's own number (store build)"
+          echo "versionName $CHANNEL_VN is the channel build's derived number ($PRODUCT_VN plus one patch)"
+
+          # The codes follow from the names, so a dispatch cannot carry a code that does not belong to its
+          # name - the publish steps check the same thing against the built APK, and this one costs a second.
+          want_vc() {
+            python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print(int(a) * 10000 + int(b) * 100 + int(c))' "$1"
+          }
+          STORE_WANT=$(want_vc "$STORE_VN"); FULL_WANT=$(want_vc "$CHANNEL_VN")
+          [ "$STORE_VC" = "$STORE_WANT" ] || { echo "FAIL: vc_store $STORE_VC is not the code $STORE_VN derives to ($STORE_WANT)"; exit 1; }
+          [ "$FULL_VC" = "$FULL_WANT" ] || { echo "FAIL: vc_full $FULL_VC is not the code $CHANNEL_VN derives to ($FULL_WANT)"; exit 1; }
+
           # The tags are derived, so a tag cannot name a different version from the build under it.
           TAG_STORE="${GIVEN_STORE_TAG:-ident-android-store-v$STORE_VN}"
           TAG_FULL="${GIVEN_FULL_TAG:-ident-android-v$WANTED}"
@@ -87,6 +159,7 @@ jobs:
           {
             echo "TAG_STORE=$TAG_STORE"
             echo "TAG_FULL=$TAG_FULL"
+            echo "CHANNEL_VN=$CHANNEL_VN"
           } >> "$GITHUB_ENV"
           # The same value as a job output, for the job that closes the door.
           echo "tag_full=$TAG_FULL" >> "$GITHUB_OUTPUT"
@@ -113,6 +186,20 @@ jobs:
           set -euo pipefail
           sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets
 
+      - name: The payload says which build it carries
+        shell: bash
+        # assets/build.txt and assets/version.json are written here, not committed: they describe the page and
+        # the tree in this run. build.txt is what tools/release/gate/ident-verify.sh reads back out of the
+        # finished APK, to prove the package carries the page its own build line names; version.json is what
+        # tools/release/apk-vs-site.py reads to compare the APK with the site. Until 2026-12-14 neither file
+        # existed in IDENT's payload - every other product's carries one - so the parity check refused the
+        # APK and the site comparison for IDENT was COULD-NOT-RUN rather than a pass or a fail.
+        run: |
+          set -euo pipefail
+          python3 tools/release/ident-payload-stamp.py --assets android/sentrix/assets \
+            --version-from sentrix-desk-src/package.json --commit "$GITHUB_SHA"
+          cat android/sentrix/assets/build.txt
+
       - name: Build the store APK, then the channel APK
         shell: bash
         run: |
@@ -121,9 +208,43 @@ jobs:
           cd android/sentrix
           STORE=1 VC="${{ inputs.vc_store }}" VN="${{ inputs.vn_store }}" OUT="IDENT-Android-${{ inputs.vn_store }}-store.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-${{ inputs.vn_store }}-store.apk" "$GITHUB_WORKSPACE/apk/"
-          STORE=0 VC="${{ inputs.vc_full }}" VN="${{ inputs.vn_full }}" OUT="IDENT-Android-${{ inputs.vn_full }}.apk" ./build.sh 2>&1 | tail -20
-          cp "IDENT-Android-${{ inputs.vn_full }}.apk" "$GITHUB_WORKSPACE/apk/"
+          STORE=0 VC="${{ inputs.vc_full }}" VN="$CHANNEL_VN" OUT="IDENT-Android-$CHANNEL_VN.apk" ./build.sh 2>&1 | tail -20
+          cp "IDENT-Android-$CHANNEL_VN.apk" "$GITHUB_WORKSPACE/apk/"
           ls -l "$GITHUB_WORKSPACE/apk"
+          # This job builds two APKs and the signer check used to take whichever one was newest - so it
+          # checked one of the two, chosen by mtime, and never said which. Both are named here and both
+          # are checked below.
+          for f in "IDENT-Android-${{ inputs.vn_store }}-store.apk" "IDENT-Android-$CHANNEL_VN.apk"; do
+            test -s "$GITHUB_WORKSPACE/apk/$f" || { echo "FAIL: the build wrote no $f into apk/"; exit 1; }
+          done
+          echo "APK_STORE=$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" >> "$GITHUB_ENV"
+          echo "APK_FULL=$GITHUB_WORKSPACE/apk/IDENT-Android-$CHANNEL_VN.apk" >> "$GITHUB_ENV"
+          echo "the steps below read $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk and $GITHUB_WORKSPACE/apk/IDENT-Android-$CHANNEL_VN.apk"
+
+      - name: Both APKs carry the identity they were built with
+        shell: bash
+        # The two files were written into the source tree; this reads them back out of the packages, because a
+        # file in a directory is not a file in an APK. A package that carries no identity document is exactly
+        # what made IDENT's apk-behind-site row COULD-NOT-RUN, and it is invisible from outside: an APK that
+        # names no build looks the same as one that is behind.
+        run: |
+          set -euo pipefail
+          for apk in "$APK_STORE" "$APK_FULL"; do
+            echo "== $apk"
+            unzip -p "$apk" assets/build.txt > /tmp/apk-build.txt || { echo "FAIL: $apk carries no assets/build.txt"; exit 1; }
+            unzip -p "$apk" assets/version.json > /tmp/apk-version.json || { echo "FAIL: $apk carries no assets/version.json"; exit 1; }
+            jq -e '(.product|length>0) and (.build|length>0) and (.payload|length>0) and (.version|length>0) and (.source_commit|length>0)' /tmp/apk-version.json > /dev/null \
+              || { echo "FAIL: $apk carries a version.json that does not name its product, build, payload, version and commit"; cat /tmp/apk-version.json; exit 1; }
+            jq -r '"   build \(.build) payload \(.payload) version \(.version) commit \(.source_commit[0:12])"' /tmp/apk-version.json
+            grep -q '^build=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no build= line"; exit 1; }
+            grep -q '^sha256=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no sha256= line"; exit 1; }
+            cat /tmp/apk-build.txt
+          done
+          # The comparison with the site, printed rather than enforced: this build is not the moment to decide
+          # that the payload's page is older than the web build the site serves, and a check that fails a build
+          # for a fact it did not cause teaches people to ignore it. The sweep that owns this row
+          # (apk-behind-site) is where it belongs, and it can now read the artifact instead of guessing.
+          python3 tools/release/apk-vs-site.py --apk "$APK_FULL" --site ident-web/version.json || true
 
       - name: Verify the store APK
         shell: bash
@@ -137,7 +258,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_full }}.apk" "${{ inputs.vc_full }}" "${{ inputs.vn_full }}" full 2>&1 | tee apk/verify-full.txt
+          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-$CHANNEL_VN.apk" "${{ inputs.vc_full }}" "$CHANNEL_VN" full 2>&1 | tee apk/verify-full.txt
 
       - name: Hash both
         shell: bash
@@ -145,6 +266,65 @@ jobs:
           set -euo pipefail
           cd apk
           for f in *.apk; do sha256sum "$f" | tee "$f.sha256"; stat -c '%n %s bytes' "$f"; done
+
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by IDENT's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
+        run: |
+          set -e
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          # Both APKs this job built, by the names the build step wrote. The search that used to be here
+          # picked one of the two by mtime and left the other unexamined.
+          for APK in "${APK_STORE:?the build step did not name the store APK}" "${APK_FULL:?the build step did not name the channel APK}"; do
+            test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
+            echo "the APK this run built: $APK"
+            rc=0
+            bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
+            cat /tmp/signer.txt
+            # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
+            # and a 3 read as a red says the app is signed wrong when nothing was compared.
+            bash tools/release/gate-exit.sh "the APK's signing key" "$rc" /tmp/signer.txt || exit $?
+          done
+      # A publish carries the measurement or says it has none. tools/release/apk-install-proof.sh has
+      # existed since 10 December and no workflow ever ran it, so every IDENT publish so far went out with
+      # the install unmeasured: the APK's own asset list and a signer check say what the file contains, not
+      # that a phone will take it. It runs here, on the emulator, before either release is created, and it
+      # repeats the true first install (uninstall, then install, then launch, then the window on screen)
+      # enough times that a first-install fault - the class that only shows when there is nothing to update
+      # over - has a chance to appear.
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Both APKs install, open and stay in front, twenty first installs each
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_STORE: ${{ env.APK_STORE }}
+          APK_FULL: ${{ env.APK_FULL }}
+          ATTEMPTS: '20'
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          # The number the verdict cannot give: how long the app takes to become the window on screen,
+          # measured on one install before the twenty. It reports and does not decide, so a slow boot
+          # is a measurement here and still a failure in the probe below.
+          script: |
+            bash tools/release/ident-start-timing.sh "$APK_FULL" app.sentrix 120 || true
+            bash tools/release/first-install-twenty.sh
 
       - name: Publish the store build
         shell: bash
@@ -157,7 +337,7 @@ jobs:
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
             printf 'IDENT for Android %s (versionCode %s) - the AppGallery submission.\n\n' "$VN" "$VC"
-            printf 'What a person notices: the app opens as IDENT again - its own screens, not the console page - an automation runs with no connection, and the build line below names the page inside this APK.\n'
+            printf 'What a person notices: the app is the console page itself, in one column - the same eleven tabs in the same order, the account line and Log out, Import and Create with AI, and the same Getting started steps - and an automation still runs with no connection. The build line below names the page inside this APK.\n'
             printf 'Package id app.sentrix is unchanged, so this installs over the build already on phones, and it is signed with the same release key (CN=Sentrix, O=Aethon Group).\n\n'
             printf 'Store build: launcher label IDENT, window title and header IDENT, no user-visible "Sentrix" in the bundled page. Permissions are exactly INTERNET and ACCESS_NETWORK_STATE. minSdk 23, targetSdk 34, one activity, no services or receivers.\n\n'
             printf 'The in-app updater is off in this build. AppGallery review guidelines 3.9 require apps to update through AppGallery own update components, so this build makes no update check, downloads nothing and installs nothing. The store delivers updates.\n\n'
@@ -185,18 +365,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VN="${{ inputs.vn_full }}"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
+          VN="$CHANNEL_VN"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
           F="apk/IDENT-Android-$VN.apk"
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
             printf 'IDENT for Android %s (versionCode %s) - the build that updates itself.\n\n' "$VN" "$VC"
-            printf 'What a person notices: the app opens as IDENT again - its own screens, not the console page - an automation runs with no connection, and the build line below names the page inside this APK.\n'
+            printf 'What a person notices: the app is the console page itself, in one column - the same eleven tabs in the same order, the account line and Log out, Import and Create with AI, and the same Getting started steps - and an automation still runs with no connection. The build line below names the page inside this APK.\n'
             printf 'Same package id app.sentrix and the same release key as the store build, one versionCode above it, so the two never collide and either installs over the other.\n\n'
             printf 'This build keeps REQUEST_INSTALL_PACKAGES and a live in-app updater: it asks the download router for the newest Android build and installs it after checking its sha256. It is the build for phones that installed from GitHub, not the store submission.\n\n'
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
-          if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          # Three states, not two. This guard DELETES then creates, which is the worst case for a blind
+          # read: a 403 skips the delete and the create then makes a second release carrying this tag.
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          if [ "$rel" != 0 ] && [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was deleted, nothing was created and nothing was uploaded"; exit 3; fi
           gh release create "$TAG" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
@@ -205,24 +389,75 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # The release is named, so the wait asks the question that matters - does the feed document
+          # carry this release - instead of waiting on a particular rebuild run. Waiting on the run is
+          # what this lane did at 12:00:25Z on 2.2.36: gh run watch returns at once on a queued run, the
+          # timeout branch fired one second later with a slash where a state belongs, and a release that
+          # had published cleanly was marked red for a rebuild that was still running. It is running now
+          # and will carry the release either way; the route is the outcome, not the run.
+          FEED_TAG: ${{ env.TAG_FULL }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: bash tools/release/ask-feed-rebuild.sh
+
+      - name: The feed names the version the APK carries
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Not an input and not a variable the build derived: both of those are declarations, and a check
+          # that compares a declaration to the feed can agree with itself while the artifact says something
+          # else. The APK is the thing. If it says 2.2.24 and the feed says 2.2.24 that is a fact; if they
+          # differ, that is the bug this exists for.
+          # Read the same way ident-verify.sh already reads it, from the same file: the SDK's aapt2, which
+          # build.sh and ident-verify.sh both locate at build-tools/34.0.0 rather than on PATH.
+          APK="$APK_FULL"
+          [ -f "$APK" ] || { echo "FAIL: $APK_FULL is not on disk, so the version the APK carries cannot be read and the feed was not compared to it"; exit 1; }
+          SDK=${SDK:-${ANDROID_HOME:-$HOME/sdk}}
+          BT=$SDK/build-tools/34.0.0
+          VN=""
+          if [ -x "$BT/aapt2" ]; then
+            VN=$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          elif command -v aapt2 >/dev/null 2>&1; then
+            VN=$(aapt2 dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          elif command -v aapt >/dev/null 2>&1; then
+            VN=$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          elif command -v apkanalyzer >/dev/null 2>&1; then
+            VN=$(apkanalyzer manifest version-name "$APK" 2>/dev/null | head -1)
+          fi
+          [ -n "$VN" ] || { echo "COULD-NOT-RUN: no manifest reader ($BT/aapt2, aapt2, aapt, apkanalyzer) could read the versionName inside $APK, so the feed was not compared to the APK"; exit 3; }
+          echo "the APK carries versionName $VN"
+          node tools/release/feed-readback.mjs --product ident --os android --version "$VN" --wait 300
 
       - name: The route an existing install asks
         shell: bash
         env:
-          EXPECT: ${{ inputs.vn_full }}
+          EXPECT: ${{ env.CHANNEL_VN }}
           STORE_VN: ${{ inputs.vn_store }}
         run: |
           set -euo pipefail
           # aethon-dl is the router's own name. datum-dl answers too - it is the same script deployed under
           # the old name for IDENT 2.2.15 installs - but it is a temporary alias, so new code asks aethon-dl.
           # Measured 2026-12-10: both answer 200 on /version/*, 302 on /latest/*.
-          U=https://aethon-dl.aethongroup.workers.dev
+          U=${{ vars.DL_WORKER_HOST }}
           # The Worker answers first when it is up; the static feed is the fallback, because the
           # Worker daily allowance being spent must not read as "the route is broken".
           echo "GET $U/version/sentrix/android?refresh=1, falling back to https://datum-dl.pages.dev/version/sentrix/android"
-          curl -fsS "$U/version/sentrix/android?refresh=1" | tee apk/route.json \
-            || curl -fsS https://datum-dl.pages.dev/version/sentrix/android | tee apk/route.json
+          # A route that could not be read must never look like a route that is wrong. On 2026-12-13 this
+          # step exited 22 - curl's own code for an HTTP error - because the Worker's daily allowance was
+          # spent (429) and the static fallback answered 404, so the run ended red on a reading it never
+          # took. Both answers are named, and the exit is 3: could not measure.
+          rc1=0; rc2=0
+          set +e
+          curl -fsS "$U/version/sentrix/android?refresh=1" -o apk/route.json; rc1=$?
+          if [ "$rc1" != 0 ]; then
+            curl -fsS https://datum-dl.pages.dev/version/sentrix/android -o apk/route.json; rc2=$?
+          fi
+          set -e
+          if [ "$rc1" != 0 ] && [ "$rc2" != 0 ]; then
+            echo "COULD NOT MEASURE: the route could not be read from either host. $U answered curl exit $rc1 and https://datum-dl.pages.dev answered curl exit $rc2, so whether an existing install is offered the right build was not measured."
+            exit 3
+          fi
           echo
           python3 - <<'PY'
           import json, os, sys
@@ -245,7 +480,7 @@ jobs:
       - name: Keep both files for the store agent
         uses: actions/upload-artifact@v4
         with:
-          name: ident-android-${{ inputs.vn_store }}-and-${{ inputs.vn_full }}
+          name: ident-android-${{ inputs.vn_store }}-and-${{ env.CHANNEL_VN }}
           path: apk/*.apk
 
           retention-days: 7

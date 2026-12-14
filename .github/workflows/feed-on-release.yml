@@ -37,6 +37,14 @@ name: Refresh the feeds when a release is published
 # "did this run publish" field, so that ratio cannot be cut at the trigger - it is what the feed-hash
 # guard in the job below is for, and the two changes are measured separately for that reason.
 #
+# The guard's first version hashed the whole body and could not skip. Measured over the 24 hours to
+# 2026-12-12T07:40Z: 237 firings, 211 of them reached the guard, and the feed had moved on all 211, so
+# it skipped none and the dispatches were cut by the queue rule in that step instead. The cause is in
+# the bytes - every regeneration rewrites `generated`, `staleAfter` and each platform's `checkedAt`
+# inside the body, so a hash of the whole body changes on every rewrite whether or not a release
+# landed. It now hashes the content with those clock fields removed, and the rule is proved both ways
+# on a fixture in the job before it is used.
+#
 # Not a path filter and not a schedule: a release is the event, and there is exactly one of
 # them per publish. The feed workflow has its own concurrency group, so a release and the
 # cron landing together still produce one deploy.
@@ -71,9 +79,28 @@ permissions:
   actions: write
   contents: read
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    # A job with no timeout can sit in progress forever, and a run in progress looks exactly like a run
+    # working: on 2026-12-13 this job hung for two hours on the dispatch below and nothing alerted. The
+    # bound here is the backstop; the `timeout 30` on each gh call is what makes a single hung request fail
+    # the step instead of swallowing the whole job budget.
+    #
+    # 45, and the arithmetic rather than a round number: the feed step now gives up after 600s of its own, the
+    # router step's two loops are 30 x 6s and 80 x 6s with one retry of the second - about 19 minutes at the
+    # very worst - and the other steps are seconds. That is ~30 minutes of honest worst case, so 45 leaves a
+    # third of the budget spare. The first number here was 15, which was below the work the job could do: a
+    # refresh that was working would have been cancelled by GitHub, and a cancelled run reads as somebody
+    # stopping it rather than as a job too short for its own work.
+    timeout-minutes: 45
     # Not gated on the publishing run's conclusion, and the reason is measured rather than cautious: on
     # 9 Dec the PRISM web release run (4835..., dispatched 23:39:13) created prism-web-v147e584 at
     # 23:39:36 and then failed its own post-publish check. This workflow fired at 23:39:40 - so the event
@@ -90,6 +117,35 @@ jobs:
       # firing dispatched dl-worker-deploy, which deployed the router 89 times in eight hours - one
       # deploy for every build that finished, whether or not it published anything. The quota was the
       # symptom; a deploy that has nothing to do with the router is a chance to break every link.
+      # The guard compares two hashes of versions.json, so the hash has to answer "did the content
+      # move", not "was the file rewritten". The three fields removed below are the clock: every
+      # regeneration writes them, and none of them says anything about a release. Everything else stays
+      # in the hash, including every version, tag, url, size, published time and checkedSha256 - those
+      # are what a release moves, and dropping one of them would make the guard skip a real publish.
+      #
+      # The rule goes into a file the later steps read, and it is proved here on a fixture, both ways,
+      # on every run. A normaliser that quietly stopped stripping would bring back a guard that never
+      # skips; one that stripped content would skip a release. Either fails this step by name.
+      - name: The hash rule, written and proved on a fixture before the feed is read
+        run: |
+          set -euo pipefail
+          cat > /tmp/feed-hash.sh <<'RULE'
+          content_hash() {
+            jq -cS 'walk(if type=="object" then del(.generated,.staleAfter,.checkedAt) else . end)' \
+              | sha256sum | cut -d' ' -f1
+          }
+          RULE
+          . /tmp/feed-hash.sh
+          base=$(jq -nc '{generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",generator:"abc",products:{x:{product:"x",generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",platforms:{windows:{version:"1.0.0",tag:"x-v1.0.0",checkedAt:"2026-12-12T08:00:01.000Z",checkedSha256:"aa"}}}}}')
+          clock=$(printf '%s' "$base" | jq -c '.generated="2026-12-12T08:15:00.000Z" | .staleAfter="2026-12-12T09:45:00.000Z" | .products.x.generated="2026-12-12T08:15:00.000Z" | .products.x.staleAfter="2026-12-12T09:45:00.000Z" | .products.x.platforms.windows.checkedAt="2026-12-12T08:15:02.000Z"')
+          release=$(printf '%s' "$base" | jq -c '.products.x.platforms.windows.version="1.0.1" | .products.x.platforms.windows.tag="x-v1.0.1"')
+          a=$(printf '%s' "$base" | content_hash)
+          b=$(printf '%s' "$clock" | content_hash)
+          c=$(printf '%s' "$release" | content_hash)
+          [ "$a" = "$b" ] || { echo "FAIL: two bodies that differ only in their clock hashed differently ($a vs $b), so the guard would dispatch on every regeneration and never skip"; exit 1; }
+          [ "$a" != "$c" ] || { echo "FAIL: a body with a new version hashed the same ($a), so the guard would skip a release"; exit 1; }
+          echo "the hash rule answers both ways: clock-only $a, new version $c"
+
       - name: Read the feed before this run can move it
         id: before
         run: |
@@ -111,9 +167,24 @@ jobs:
             echo "feed before: unreadable, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          hash=$(printf '%s' "$body" | sha256sum | cut -d' ' -f1)
+          # The content hash, not a hash of the bytes: the fixture step above carries the reason and the
+          # proof that the rule answers both ways. A missing rule file or a body that cannot be
+          # normalised leaves the hash empty, and the router step then dispatches - the same fail-open
+          # shape as an unreadable feed, because a comparison that cannot be made is not "nothing moved".
+          if [ ! -f /tmp/feed-hash.sh ]; then
+            echo "hash=" >> "$GITHUB_OUTPUT"
+            echo "feed before: the hash rule file is missing, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          . /tmp/feed-hash.sh
+          hash=$(printf '%s' "$body" | content_hash 2>/dev/null || true)
+          if [ -z "${hash:-}" ]; then
+            echo "hash=" >> "$GITHUB_OUTPUT"
+            echo "feed before: the body could not be normalised, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
-          echo "feed before: sha256 $hash, $(printf '%s' "$body" | wc -c) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "feed before: content sha256 $hash, $(printf '%s' "$body" | wc -c) bytes on the wire" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Ask the feed workflow to run now
         id: feed
@@ -124,17 +195,24 @@ jobs:
         run: |
           set -euo pipefail
           echo "trigger: ${{ github.event_name }} ${RELEASE_TAG:-}${RUN_NAME:-}"
-          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-          gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
+          before=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          timeout 30 gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched feed-freshness.yml at $(date -u +%H:%M:%SZ)"
           # Wait for that refresh to conclude before deciding anything about the feed, or the "after"
           # read below would be the same bytes as the "before" read and every firing would skip. A
           # refresh that never appears or never finishes is not a reason to skip a deploy: it is the
           # one case where the answer is unknown, and unknown dispatches.
+          # One deadline for the whole step, not two loops each with their own opinion. Measured 2026-12-13:
+          # the two loops could wait 40 x 10s and then 60 x 10s - about 17 minutes - inside a job whose
+          # timeout-minutes was 15, so a refresh that was working could have its job cancelled by GitHub, and
+          # a cancelled run reads as somebody stopping it rather than as a job too short for its own work.
+          # A dispatch appears in seconds and a refresh takes a couple of minutes, so 10 minutes for the whole
+          # wait is generous; past that the answer is unknown and unknown dispatches.
+          DEADLINE=$(( SECONDS + 600 ))
           id=0
-          for i in $(seq 1 40); do
+          while [ "$SECONDS" -lt "$DEADLINE" ]; do
             sleep 10
-            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            id=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
             if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
           done
           echo "feed run id: $id"
@@ -143,8 +221,8 @@ jobs:
             echo "the refresh never started: the feed is unknown, so the router will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          for i in $(seq 1 60); do
-            s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+          while [ "$SECONDS" -lt "$DEADLINE" ]; do
+            s=$(timeout 30 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null || echo unreadable)
             case "$s" in
               completed/*) echo "feed refresh $id concluded: $s"; echo "feed=done" >> "$GITHUB_OUTPUT"; exit 0;;
             esac
@@ -177,12 +255,19 @@ jobs:
           set -uo pipefail
           # The guard: the router deploy is asked only when the feed it would regenerate has actually
           # moved. The rule is "dispatch unless the feed provably did not move" - an unreadable feed, a
-          # refresh that never ran, a comparison that cannot be made, all dispatch. Only two hashes that
-          # are both readable and equal skip, because that is the one state where a deploy has provably
-          # nothing to do.
+          # refresh that never ran, a comparison that cannot be made, all dispatch. Only two content
+          # hashes that are both readable and equal skip, because that is the one state where a deploy
+          # has provably nothing to do. Both hashes come from /tmp/feed-hash.sh, which strips the clock
+          # fields first; the fixture step at the top of this job proves that rule both ways.
           url="https://datum-dl.pages.dev/versions.json?t=$(date +%s)"
-          after=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" | sha256sum | cut -d' ' -f1 || true)
-          echo "feed before: ${BEFORE:-unreadable} / after: ${after:-unreadable} / refresh: ${FEED:-unknown}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Same rule as the before-read, from the same file, so the two hashes answer the same question.
+          # No rule file, no after-hash, and the comparison below cannot be made - which dispatches.
+          after=""
+          if [ -f /tmp/feed-hash.sh ]; then
+            . /tmp/feed-hash.sh
+            after=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" | content_hash 2>/dev/null || true)
+          fi
+          echo "feed content before: ${BEFORE:-unreadable} / after: ${after:-unreadable} / refresh: ${FEED:-unknown} (the clock fields are removed before hashing)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "${FEED:-unknown}" = "done" ] && [ -n "${BEFORE:-}" ] && [ -n "${after:-}" ] && [ "$BEFORE" = "$after" ]; then
             echo "the feed did not move: the router deploy is not asked" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -198,6 +283,22 @@ jobs:
             echo "  This is not a stale route: nothing about the route was measured. Fix the read and run again."
             exit 1
           fi
+          # One dispatch per movement, not one per caller. A run already queued or running will deploy the
+          # same feed this step would ask for, and a second one adds a runner, a readback and another entry
+          # in the concurrency queue that the next arrival can cancel. Measured 2026-12-11: nine dispatches
+          # between 08:52Z and 09:00Z, six cancelled with no job ever assigned, and two products withheld on
+          # the live page because the router still named the build before their release. An unreadable list
+          # is not "nothing queued": it dispatches, because the cost of a duplicate is one wasted deploy
+          # while the cost of skipping is a release nobody serves.
+          busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$W" --limit 10 --json status \
+                   --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="requested" or .status=="waiting" or .status=="pending")] | length' 2>/dev/null || echo unreadable)
+          case "$busy" in
+            unreadable) echo "the router deploy's run list could not be read, so a duplicate cannot be ruled out: dispatching" ;;
+            0) : ;;
+            *) echo "a router deploy is already $busy run(s) queued or running, and it will deploy this same feed: not dispatching a second one" | tee -a "$GITHUB_STEP_SUMMARY"
+               echo "router deploy: covered by the run already in the queue"
+               exit 0 ;;
+          esac
           echo "dispatching the router deploy so the static /latest rules are regenerated from the same feed"
 
           # The run this step started, found the way the sidecar step in dl-worker-deploy.yml finds the

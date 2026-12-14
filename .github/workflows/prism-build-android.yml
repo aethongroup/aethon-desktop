@@ -51,12 +51,23 @@ on:
 
 jobs:
   android:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -70,6 +81,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       # The suites that can be compiled without a phone or the Android SDK, run on every build. Neither
       # was run by any workflow before this step: ReleaseLookupTest proves the four facts the update
@@ -100,7 +112,7 @@ jobs:
       - name: The payload must be the newest one for this product
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # The chain is web tree -> payload -> APK, and this is the step that stops it being started at
@@ -708,6 +720,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -754,6 +773,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -796,6 +822,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - uses: actions/setup-node@v4
         with:
           node-version: 22

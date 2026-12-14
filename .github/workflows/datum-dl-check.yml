@@ -5,6 +5,13 @@ on:
     - cron: '17 5 * * *'
 permissions:
   contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   routes:
     runs-on: ubuntu-latest
@@ -22,8 +29,49 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The router host is set before anything reads it
+        # The idiom the host lint reads, and the one dl-route-watch already uses: an empty variable is a
+        # configuration fault, not a network one, and it stops here naming the variable rather than
+        # building a URL on an empty host and reporting whatever that answers as a route problem.
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can read a route}"'
+      - name: The two rules, on fixtures, before either is pointed at the fleet
+        env:
+          DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
+        run: python3 .github/scripts/datum-dl-check.py --self-test
+      - name: The release list is readable before it is read
+        env:
+          GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$GH_TOKEN" ]; then
+            echo "COULD-NOT-RUN: the GH_DL_TOKEN secret is empty, so the release list cannot be read from this workflow."
+            echo "  This workflow runs in aethon-desktop and the release list lives in a private repo; the workflow's own"
+            echo "  GITHUB_TOKEN is scoped to this repo, which is why the read returned 403 Forbidden rather than a list."
+            echo "  A credential problem is not a product failure: this exits 3 so no lane reads it as a red download."
+            exit 3
+          fi
+          CODE=$(curl -sS -o /tmp/releases.json -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=5") || CODE=000
+          if [ "$CODE" = "403" ] || [ "$CODE" = "401" ]; then
+            echo "COULD-NOT-RUN: the release list read returned HTTP $CODE - the token is refused, not the feed."
+            exit 3
+          fi
+          if [ "$CODE" != "200" ]; then
+            echo "FAIL: the release list read returned HTTP $CODE, which is neither a refusal nor a list."
+            exit 1
+          fi
+          echo "release list readable: HTTP 200, $(python3 -c 'import json;print(len(json.load(open("/tmp/releases.json"))))') releases"
       - name: Probe every download route
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The script refuses to guess the host it probes, and this workflow never told it: run
+          # 48930245927 read the release list fine and then died with "neither DATUM_DL_BASE nor
+          # DL_WORKER_HOST is set - refusing to guess the Worker host". Same variable the route watch
+          # uses, so there is one place that names the router.
+          DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
+          GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
           DATUM_DL_ROTATION: ${{ github.run_number }}
         run: python3 .github/scripts/datum-dl-check.py

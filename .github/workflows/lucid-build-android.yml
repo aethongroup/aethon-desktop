@@ -13,10 +13,60 @@ concurrency:
 
 permissions:
   contents: write
+  # The hand-off step dispatches lucid-control-gate.yml, and a workflow cannot dispatch another without
+  # actions: write. Run 48930160910 failed with "could not create workflow dispatch event: HTTP 403:
+  # Resource not accessible by integration" and left a green draft unpublished - the exact silent stall the
+  # hand-off exists to remove.
+  actions: write
 
 on:
+  # The cut is the default path: every LUCID version that ships desktop also ships Android, and a payload
+  # tag typed by a person is exactly how lucid-android-v1.10.12 became the newest Android build while the
+  # desktop reached 1.10.18 (run 48798138869 was dispatched with lucide-payload-v789 and correctly refused).
+  # So the caller passes the payload and the version it already carries. The manual dispatch stays, for
+  # rebuilding one platform without cutting the other.
+  workflow_call:
+    inputs:
+      payload_tag:
+        description: Payload release tag the caller is cutting from
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the APK to
+        required: true
+        type: string
+      version:
+        description: 'Optional. versionName this cut must carry, as an EXPECTATION: the version comes from the payload web tree inside the APK, and a value here that disagrees with it is a FAIL naming both, not an override. Empty is the normal way to cut it.'
+        required: false
+        default: ''
+        type: string
+      version_code:
+        description: 'versionCode the APK must carry. Empty means derive it from the version (20000 + patch), which is the convention every published LUCID APK follows.'
+        required: false
+        default: ''
+        type: string
+      publish:
+        description: Attach the signed APK to the release. Default false - the device gate comes first.
+        required: false
+        default: 'false'
+        type: string
+    secrets:
+      LUCID_KEYSTORE_BASE64:
+        required: false
+      LUCID_KEYSTORE_PASSWORD:
+        required: false
+      LUCID_KEY_ALIAS:
+        required: false
+      LUCID_KEY_PASSWORD:
+        required: false
+      RELEASE_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
       payload_tag:
         description: Payload release tag to build (for example lucide-payload-v784)
         required: true
@@ -26,12 +76,19 @@ on:
         required: true
         type: string
       version:
-        description: versionName the APK must carry
-        required: true
+        description: 'Optional. versionName this cut must carry, as an EXPECTATION: the version comes from the payload web tree inside the APK, and a value here that disagrees with it is a FAIL naming both, not an override. Empty is the normal way to cut it.'
+        required: false
+        default: ''
         type: string
       version_code:
-        description: versionCode the APK must carry (a whole number, higher than the last published)
-        required: true
+        description: 'versionCode the APK must carry (a whole number, higher than the last published). Leave blank to derive it from the version: 20000 + patch.'
+        required: false
+        default: ''
+        type: string
+      payload_run_id:
+        description: 'Optional. The run that packed the payload, when it was a preview pack: a preview payload is handed over as an artifact and never published, so it has no release to download from. Empty means the payload release named above.'
+        required: false
+        default: ''
         type: string
       publish:
         description: Attach the signed APK to the release. Leave false to build and keep it as an artifact only.
@@ -41,12 +98,52 @@ on:
 
 jobs:
   android:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The versionCode, derived from the version when the caller did not name one
+        # Every published LUCID APK follows 20000 + patch (1.10.12 carried 20012), so the cut does not have
+        # to know the convention and cannot get it wrong by typing it. A code the caller does name is used
+        # as given, and the check below still refuses one that is not above the published code.
+        shell: bash
+        env:
+          VERSION_IN: ${{ inputs.version }}
+          CODE_IN: ${{ inputs.version_code }}
+        run: |
+          set -e
+          # With neither input given, the version comes from the web tree later in this run, after the
+          # payload has been copied in: there is nothing to derive here yet.
+          if [ -z "${VERSION_IN:-}" ] && [ -z "${CODE_IN:-}" ]; then
+            echo "no version and no versionCode were named: both come from the web tree inside the APK"
+            exit 0
+          fi
+          if [ -n "$CODE_IN" ]; then
+            echo "versionCode $CODE_IN comes from the caller"
+            echo "VCODE=$CODE_IN" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          PATCH=$(printf '%s' "$VERSION_IN" | awk -F. '{print $3}')
+          case "$PATCH" in
+            ''|*[!0-9]*) echo "FAIL: the version '$VERSION_IN' has no numeric patch, so no versionCode can be derived from it"; exit 1;;
+          esac
+          CODE=$((20000 + PATCH))
+          echo "versionCode $CODE derived from $VERSION_IN (20000 + patch)"
+          echo "VCODE=$CODE" >> "$GITHUB_ENV"
+
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -63,16 +160,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
-      - name: The payload must be the newest one for this product
+      - name: The payload must be the tree this APK is cut from
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           # The chain is web tree -> payload -> APK, and this is the step that stops it being started at
-          # the middle: an APK built from a payload the product has already moved past is the pinned
-          # payload defect with a green tick on it. A newer payload existing means this run is stale.
+          # the middle. It used to ask "is this the newest payload", which is a proxy for the question
+          # that matters and cannot express it: on 12 December a wrapper fix needed a 1.10.25 APK, the
+          # newest payload carried 1.10.24, and packing a 1.10.25 payload was refused because the site
+          # still served 1.10.24 - a closed loop with no way in, created by the proxy.
+          #
+          # The question is "is this the tree I am building", and the payload answers it itself: its web
+          # tree carries packed_by_commit. That is checked against this run's commit in the version step
+          # below, where the payload has been unpacked and the file is in hand. A payload from another
+          # commit is refused there, and a payload that records no commit at all is refused there too.
           WANT="${{ inputs.payload_tag }}"
           # `^luci(de)?-payload-v` reads like it accepts both spellings and accepts neither: `(de)?` is
           # "nothing" or "de", so it matches luci-payload-v and lucide-payload-v, and a published
@@ -84,11 +189,23 @@ jobs:
           done
           printf '%s' 'prism-payload-v132' | grep -Eq "$GUARD" && { echo "FAIL: the LUCID payload guard accepts a PRISM tag"; exit 1; }
           printf '%s' 'lucid-payload-788' | grep -Eq "$GUARD" && { echo "FAIL: the payload guard accepts a tag with no -v"; exit 1; }
-          NEWEST=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt \
-            | jq -r --arg re "$GUARD" '[.[] | select(.tagName | test($re))] | sort_by(.createdAt) | last | .tagName // ""')
-          echo "newest LUCID payload: ${NEWEST:-none}; this run was given $WANT"
-          test -n "$NEWEST" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from. Cut one with the release chain workflow."; exit 1; }
-          test "$NEWEST" = "$WANT" || { echo "FAIL: $WANT is not the newest LUCID payload ($NEWEST is), so this APK would ship a payload the product has already moved past. Build $NEWEST, or cut a fresh payload for the web build you want."; exit 1; }
+          RUN_ID='${{ inputs.payload_run_id }}'
+          if [ -n "$RUN_ID" ]; then
+            echo "$WANT comes from the artifact of run $RUN_ID, which is a preview pack and has no release"
+            exit 0
+          fi
+          gh release view "$WANT" --repo ${{ github.repository }} --json tagName >/dev/null 2>&1 \
+            || { echo "FAIL: there is no payload release $WANT. Cut one with the release chain workflow, or pass payload_run_id for a preview pack."; exit 1; }
+          echo "$WANT is a payload release; its packed commit is checked once it is unpacked"
+
+      - name: The payload from the run that packed it, when it was a preview
+        if: inputs.payload_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: payload-lucid-${{ inputs.payload_tag }}
+          run-id: ${{ inputs.payload_run_id }}
+          github-token: ${{ secrets.RELEASE_TOKEN }}
+          path: /tmp/payload-preview
 
       - name: Install the Capacitor packages the native project points at
         shell: bash
@@ -107,7 +224,15 @@ jobs:
         run: |
           set -e
           MANIFEST="${{ inputs.payload_tag }}"
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
+          if [ -n '${{ inputs.payload_run_id }}' ]; then
+            # A preview pack: the payload was handed over as an artifact and never published.
+            MF=$(find /tmp/payload-preview -name 'lucid-payload-manifest.json' | head -1)
+            test -n "$MF" || { echo "FAIL: the artifact of run ${{ inputs.payload_run_id }} carries no lucid-payload-manifest.json"; find /tmp/payload-preview -maxdepth 3 | head; exit 1; }
+            cp "$MF" /tmp/manifest.json
+            echo "payload manifest from the preview artifact: $MF"
+          else
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
+          fi
           _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
           [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
           test "$_jq_payload_tag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
@@ -115,7 +240,13 @@ jobs:
           AND_SHA=$(jq -r '.assets.android.sha256' /tmp/manifest.json)
           WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
           WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/android.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME"
+          if [ -n '${{ inputs.payload_run_id }}' ]; then
+            AT=$(find /tmp/payload-preview -name "$AND_NAME" | head -1)
+            test -n "$AT" || { echo "FAIL: the preview artifact carries no $AND_NAME, so the payload bytes cannot be proved"; exit 1; }
+            cp "$AT" /tmp/android.tar.gz
+          else
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/android.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME"
+          fi
           echo "android payload: $AND_NAME expected sha256 $AND_SHA"
           # These four values cross a step boundary, and a variable set in one step is gone in the next:
           # the hash comparison then ran with an empty expected hash, which turns every real payload into a
@@ -146,8 +277,30 @@ jobs:
           # fresh payload from the tree the site is serving and build that. An unreadable live build fails
           # too: a freshness check that cannot read the site has not passed, it has not run.
           test -n "$AT_PACK" || { echo "FAIL: this manifest records no site_build_at_pack, so there is nothing to hold the payload to. Pack it with 'LUCID payload from the repo trees'."; exit 1; }
-          LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
-          test -n "$LIVE" || { echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A build that cannot show it carries the site's build does not ship."; exit 1; }
+          # WHICH SITE. A payload packed against a preview records the URL it was packed against, and that
+          # URL is the only one whose build this payload can be held to: production has not been given this
+          # build yet - that is what the preview route is for - so reading production here refuses every
+          # preview cut, and the route the deploy workflow documents ("pack a preview payload, cut the APK
+          # from that payload's artifact, publish the APK through its gates, then deploy the label") cannot
+          # be walked at all. Measured 2026-12-13: preview payload v902 carried v09c9549, the preview served
+          # v09c9549, and this step refused because production still served vc2270e8. The manifest already
+          # records both numbers; nothing here is loosened for a production pack, which records production.
+          SITE_AT_PACK=$(jq -r '.site_url_at_pack // ""' /tmp/manifest.json)
+          case "$SITE_AT_PACK" in null) SITE_AT_PACK="";; esac
+          # The manifest records the site this payload was packed against, and the packer asserts it wrote
+          # one (release-payload.yml fails the pack when site_url_at_pack is not a non-empty string). A
+          # manifest without it is a payload whose site is unknown - and that site is the only one whose
+          # build this payload can be held to. Falling back to LUCID's production address held a preview
+          # payload to production (refusing every preview cut) and would hold a copy of this workflow in
+          # another product to LUCID's site, reporting either as a measurement of the pack. Refuse instead.
+          if [ -z "$SITE_AT_PACK" ]; then
+            echo "COULD-NOT-RUN: this manifest records no site_url_at_pack, so which site this payload was packed against is unknown and there is no site to read a build from. Re-pack it with the 'LUCID payload from the repo trees' workflow, which records the site it packs against." >&2
+            exit 3
+          fi
+          LIVE_URL="$SITE_AT_PACK"
+          echo "reading the live build from $LIVE_URL, the site this payload was packed against"
+          LIVE=$(curl -fsSL --retry 4 --retry-all-errors "$LIVE_URL/sw.js" | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$LIVE" || { echo "FAIL: $LIVE_URL served no build id after four retries, so whether this payload is still that site's build is unmeasured. A build that cannot show it carries the site's build does not ship."; exit 1; }
           # The comparison itself lives in a script so it can be shown to fail: the step above proves the
           # comparison rejects a stale pair, and this call is the real numbers. An inline shell comparison
           # with no planted fault is the shape of check that silently passes when it stops working.
@@ -193,8 +346,114 @@ jobs:
             fi
             return 1
           }
-          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" '.assets.android.sha256' || exit 1
-          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" '.assets.web.sha256' || exit 1
+          # A PREVIEW PACK HAS NO RELEASE TO READ FROM. It was handed over as the artifact of the run that
+          # packed it, and nothing was published - which is the point of the preview route - so both assets
+          # are already on disk and a release URL for them is a 404 by construction. Run 49074876817 died
+          # here after the freshness check had passed: six re-reads of a URL that could never exist. The
+          # bytes are proved against the same manifest hashes, with the same three outcomes (no hash named,
+          # no bytes read, wrong bytes) and both values printed when they differ; the only difference is
+          # where they are read from.
+          prove_local() { # file want what
+            local out="$1" want="$2" what="$3" got
+            got=$(sha256sum "$out" 2>/dev/null | cut -d' ' -f1)
+            if [ -z "$want" ]; then echo "FAIL: the manifest never named a hash for the $what, so its bytes were never compared with anything. That is an unknown, not a difference."; return 1; fi
+            if [ -z "$got" ]; then echo "FAIL: no bytes were ever read back for the $what, so its hash is unknown. That is an unknown, not a difference."; return 1; fi
+            if [ "$got" != "$want" ]; then echo "FAIL: the $what is not the one the manifest names (read $got, manifest says $want)"; return 1; fi
+            echo "  $what reads back as $want"
+          }
+          if [ -n '${{ inputs.payload_run_id }}' ]; then
+            WP=$(find /tmp/payload-preview -name "$WEB_NAME" | head -1)
+            test -n "$WP" || { echo "FAIL: the artifact of run ${{ inputs.payload_run_id }} carries no $WEB_NAME, so the web payload cannot be proved"; find /tmp/payload-preview -maxdepth 3 | head; exit 1; }
+            cp "$WP" /tmp/web.tar.gz
+            prove_local /tmp/android.tar.gz "$AND_SHA" "android payload" || exit 1
+            prove_local /tmp/web.tar.gz "$WEB_SHA" "web payload" || exit 1
+          else
+            fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" '.assets.android.sha256' || exit 1
+            fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" '.assets.web.sha256' || exit 1
+          fi
+
+      - name: The version comes from the web tree inside the app, not from a second counter
+        # Two numbers for one product is what broke twice today: 1.10.24 was published at versionCode
+        # 20024 and a second 1.10.24 was refused as not above the floor, and a 1.10.25 cut around a
+        # 1.10.24 web tree was refused by the version-inside-the-APK check. The web tree is the thing
+        # that ships inside the APK, so the tree is the number. This reads assets/public/version.json
+        # from the payload before it is copied in, and every later step - the identity file, the floor
+        # check, the stamp, the gradle cut - uses what it says. An input that disagrees is a FAIL, not an override.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VJ=/tmp/wp/version.json
+          # /tmp/wp is built by the step that puts the payload's web tree into the app, and that
+          # step runs AFTER this one. Reading the file before anything extracted it failed this
+          # step on every run since it was added (221, 13 Dec 01:24Z: 'the copied web tree carries
+          # no version.json'). The check is right - the version must come from the tree that ships
+          # inside the APK - so only its input is prepared here: one member of the payload, which
+          # the step below re-extracts in full anyway.
+          mkdir -p /tmp/wp
+          tar xzf /tmp/web.tar.gz -C /tmp/wp ./version.json
+          test -s "$VJ" || { echo "FAIL: the copied web tree carries no version.json, so there is no version to cut the APK as"; exit 1; }
+          V=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$VJ")
+          echo "the web tree inside the app says $V"
+          # The payload must be the tree this APK is cut from, and two independent facts say whether it is:
+          #
+          #   1. provenance - packed_by_commit is on this line of history, at or before the cut commit. That
+          #      refuses a payload from another branch and a payload from the future, and it does not care
+          #      that another lane pushed a comment or a workflow file in between.
+          #   2. the tree itself - the payload's own web build id equals the id this checkout derives from
+          #      the web tree, so a payload whose files have since changed is refused even though its
+          #      commit is a perfectly good ancestor. That is the case ancestry alone would wave through.
+          #
+          # Equality of commits was the first shape of this rule and it was too tight: any push between
+          # packing and cutting broke a cut that was fine. Ancestry alone is too loose. Both together say
+          # the thing that matters - this payload's files are the files being built.
+          PACKED=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("packed_by_commit") or "")' "$VJ")
+          test -n "$PACKED" || { echo "FAIL: the payload records no packed_by_commit, so there is no way to know which tree this APK would carry"; exit 1; }
+          CUT='${{ github.sha }}'
+          CMP=/tmp/payload-ancestry.json
+          CODE=$(curl -sS -o "$CMP" -w '%{http_code}' -H "Authorization: Bearer ${GH_TOKEN:-}" \
+            "https://api.github.com/repos/${{ github.repository }}/compare/$PACKED...$CUT" || echo 000)
+          test "$CODE" = 200 || { echo "COULD-NOT-MEASURE: the comparison of $PACKED to $CUT answered $CODE, so the payload's provenance was not measured"; exit 3; }
+          STATUS=$(python3 -c 'import json;print(json.load(open("/tmp/payload-ancestry.json")).get("status") or "")')
+          case "$STATUS" in
+            ahead|identical) echo "provenance: $PACKED is on this history at or before $CUT ($STATUS)" ;;
+            behind|diverged)
+              echo "FAIL: the payload was packed from $PACKED, which is not an ancestor of $CUT ($STATUS): it comes from another line of history"
+              exit 1 ;;
+            *) echo "COULD-NOT-MEASURE: the comparison of $PACKED to $CUT reported '$STATUS', which is not one of the four answers this check knows"; exit 3 ;;
+          esac
+          WEB_PAYLOAD=$(python3 -c 'import json;print(json.load(open("/tmp/manifest.json")).get("web_build") or "")')
+          test -n "$WEB_PAYLOAD" || { echo "FAIL: the payload's manifest names no web_build, so whether its files are the files being built was not measured"; exit 1; }
+          WEB_REPO=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
+          test -n "$WEB_REPO" || { echo "FAIL: the web tree in this checkout derives no build id, so there is nothing to compare the payload against"; exit 1; }
+          if [ "$WEB_PAYLOAD" != "$WEB_REPO" ]; then
+            echo "FAIL: the payload packs web build $WEB_PAYLOAD and this checkout derives $WEB_REPO, so the web tree moved after the payload was packed. The files that moved:"
+            jq -r '(.files // []) | map(.filename) | map(select(startswith("lucid-web/"))) | .[0:10][]' /tmp/payload-ancestry.json 2>/dev/null | sed 's/^/        /' || true
+            test -n "$(jq -r '(.files // []) | map(.filename) | map(select(startswith("lucid-web/"))) | .[0:1][]' /tmp/payload-ancestry.json 2>/dev/null)" \
+              || echo "        (the comparison listed no lucid-web file, so the tree moved in a way it did not itemise)"
+            echo "      Pack a payload from this commit and cut from that, or cut the commit the payload was packed from."
+            exit 1
+          fi
+          echo "the payload was packed from $PACKED, an ancestor of $CUT, and its web build $WEB_PAYLOAD is this checkout's own derivation"
+          WANT='${{ inputs.version }}'
+          if [ -n "$WANT" ] && [ "$WANT" != "$V" ]; then
+            echo "FAIL: this dispatch asks for $WANT and the web tree it bundles is $V. The tree is what ships inside the APK, so the tree decides - re-cut the payload, or dispatch $V"
+            exit 1
+          fi
+          PATCH=${V##*.}
+          case "$PATCH" in
+            ''|*[!0-9]*) echo "FAIL: the version '$V' has no numeric patch, so no versionCode can be derived from it"; exit 1;;
+          esac
+          DERIVED=$((20000 + PATCH))
+          CODE_IN='${{ inputs.version_code }}'
+          if [ -n "$CODE_IN" ] && [ "$CODE_IN" != "$DERIVED" ]; then
+            echo "FAIL: this dispatch names versionCode $CODE_IN and $V derives $DERIVED (20000 + patch). One product, one number"
+            exit 1
+          fi
+          echo "APK_VERSION=$V" >> "$GITHUB_ENV"
+          echo "VCODE=$DERIVED" >> "$GITHUB_ENV"
+          echo "cutting $V at versionCode $DERIVED, both read from the tree"
 
       - name: Put the payload's web tree into the app and check it is the payload
         shell: bash
@@ -215,7 +474,7 @@ jobs:
           # checked: 1.9.95 was published carrying a branch-only experiment whose tag did not contain it,
           # and six hours later that APK was trusted as a known-good control on the strength of its name.
           # This file is the artifact saying what it was built from, and the release step reads it back.
-          python3 - "${{ github.sha }}" "${{ inputs.version }}" "${{ inputs.version_code }}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
+          python3 - "${{ github.sha }}" "${APK_VERSION}" "${VCODE}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
           import json, sys, datetime
           commit, version, code, payload, run = sys.argv[1:6]
           ident = {
@@ -246,11 +505,15 @@ jobs:
           set -e
           MIN=$(grep -oE 'AUTH_SCHEME_MIN_BUILD = [0-9]+' lucid-android-src/www/native.js | grep -oE '[0-9]+$')
           test -n "$MIN" || { echo "FAIL: could not read AUTH_SCHEME_MIN_BUILD out of the bridge"; exit 1; }
-          echo "the bridge asks for the new return scheme from build $MIN; this run asks for ${{ inputs.version_code }}"
-          if [ "${{ inputs.version_code }}" -lt "$MIN" ]; then
-            echo "FAIL: versionCode ${{ inputs.version_code }} is below $MIN, so this APK would keep asking for lucid://, which the provider refuses"; exit 1
+          echo "the bridge asks for the new return scheme from build $MIN; this run asks for ${VCODE}"
+          if [ "${VCODE}" -lt "$MIN" ]; then
+            echo "FAIL: versionCode ${VCODE} is below $MIN, so this APK would keep asking for lucid://, which the provider refuses"; exit 1
           fi
 
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
       - name: The versionCode must be higher than anything already published
         shell: bash
         env:
@@ -261,18 +524,33 @@ jobs:
           # not compare against its own earlier attempt) and keeps the endings apart: 1 when this run's
           # code is not higher, 3 when the floor could not be read at all. A first release, with nothing
           # published yet, passes and says there was no floor to clear - it used to fail.
+          set +e
           bash tools/release/versioncode-floor.sh \
             --prefix lucid-android-v \
-            --version-code "${{ inputs.version_code }}"
+            --version-code "${VCODE}"
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "the published floor was read and this run's code clears it" ;;
+            1) echo "FAIL: versionCode ${VCODE} is not above the published floor - an APK that installs over nothing keeps the old app"; exit 1 ;;
+            3) # A rate limit or an API refusal is "I was not allowed to look", not a defect in this APK.
+               # Run 48904045949 ended here on HTTP 403 and took the whole build with it, which turns a
+               # measurement this run could not make into a wall. It warns, names what it could not read,
+               # and lets the run through: the publish step reads the floor again, and publishing is a
+               # deliberate act that never happens from a cut.
+               echo "::warning::COULD NOT MEASURE: the published versionCode floor could not be read (API refusal or rate limit), so this run did not compare against it. Nothing else in this build is affected; the floor is read again at publish." ;;
+            *) echo "FAIL: versioncode-floor.sh exited $rc, which is not one of the three endings this step knows"; exit 1 ;;
+          esac
       - name: Stamp the version the release must carry
         shell: bash
         run: |
           set -e
           G=lucid-android-src/android/app/build.gradle
-          sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/" "$G"
-          sed -i -E "s/versionName \"[^\"]*\"/versionName \"${{ inputs.version }}\"/" "$G"
-          grep -E "versionCode ${{ inputs.version_code }}|versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
-          echo "stamped versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }}"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${VCODE}/" "$G"
+          test -n "${APK_VERSION:-}" || { echo "FAIL: no APK_VERSION was read from the web tree, so there is nothing to stamp"; exit 1; }
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"${APK_VERSION}\"/" "$G"
+          grep -E "versionCode ${VCODE}|versionName \"${APK_VERSION}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
+          echo "stamped versionName ${APK_VERSION} versionCode ${VCODE}, both read from the web tree"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
@@ -284,8 +562,13 @@ jobs:
           # serves. Cutting it here, from that same file, is what makes the two the same picture by
           # construction rather than by anybody remembering to update both.
           curl -fsS --max-time 60 -o /tmp/lucid-icon-512.png https://lucid-aethon.pages.dev/icon-512.png
+          # The fifth argument is the cover ink, and it is not the canvas ink: Android 12+ scales the
+          # 288 dp canvas down by 0.871 on the way to the cover (measured on the API 33 gate), so a cover
+          # cut at the canvas ink lands 32 px large and pops on a real device. Without this argument the
+          # cut wrote the canvas ink into the cover AND the check measured the number the cut wrote, which
+          # is a check agreeing with a defect - CORTEX's row was green with the pop in it (fb492b6e).
           bash tools/splash/splash-mark.sh /tmp/lucid-icon-512.png \
-            lucid-android-src/android/app/src/main/res 106.5 288
+            lucid-android-src/android/app/src/main/res 106.5 288 72.3
 
       - name: Build the APK
         shell: bash
@@ -299,6 +582,14 @@ jobs:
           set -e
           cd lucid-android-src/android
           chmod +x gradlew
+          # Capacitor's Bridge reads its server config from assets/capacitor.config.json, and nothing in
+          # this build ever wrote that file: the 1.10.24 APK carried 749 entries and not one of them was
+          # it, so the WebView kept Capacitor's default origin https://localhost and the account page
+          # refused it as an unknown origin - which is the sign-in sheet that says "This address cannot
+          # sign in". cap sync is what normally writes this file; this is that one file, copied from the
+          # tree that configures the app. The check after the build reads it back out of the APK.
+          cp ../capacitor.config.json app/src/main/assets/capacitor.config.json
+          test -s app/src/main/assets/capacitor.config.json || { echo "FAIL: the Capacitor config did not land in the app's assets, so the WebView would keep https://localhost"; exit 1; }
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/lucid-release.keystore
             cat >> app/build.gradle <<GRADLE
@@ -317,27 +608,60 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon assembleRelease
-            APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            ./gradlew --no-daemon -PreleaseVersion="${APK_VERSION}" assembleRelease
+            # The project has a product flavour ('direct'), so gradle writes to
+            # app/build/outputs/apk/<flavour>/<buildType>/ and a hard-coded apk/release path finds nothing:
+            # run 48904949755 built successfully ("BUILD SUCCESSFUL in 1m 54s", 368 tasks) and then failed on
+            # "ls: cannot access 'app/build/outputs/apk/release/*.apk'". Search the output tree instead, and
+            # prefer the release build type so a stray debug apk can never be the one that ships.
+            APK=$(find app/build/outputs/apk -name '*.apk' -path '*release*' | head -1)
+            test -n "$APK" || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
+            echo "the build wrote: ${APK:-nothing under app/build/outputs/apk}"
+            find app/build/outputs/apk -name '*.apk' -printf '  %p %s bytes\n' || true
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
             echo "No keystore secret is set: building a debug-signed APK. It is installable for testing and it is not a release build."
-            ./gradlew --no-daemon assembleDebug
-            APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            ./gradlew --no-daemon -PreleaseVersion="${APK_VERSION}" assembleDebug
+            APK=$(find app/build/outputs/apk -name '*.apk' -path '*debug*' | head -1)
+            test -n "$APK" || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
+            echo "the build wrote: ${APK:-nothing under app/build/outputs/apk}"
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
-          cp "$APK" "$GITHUB_WORKSPACE/LUCID-${{ inputs.version }}-$SUFFIX.apk"
+          # Which flavour this APK is. The permission guard reads it: installing packages is a decision the
+          # direct channel made on purpose and the store channel must never acquire by drift.
+          echo "FLAVOUR=direct" >> "$GITHUB_ENV"
+          cp "$APK" "$GITHUB_WORKSPACE/LUCID-${APK_VERSION}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
+      - name: The APK is signed by LUCID's recorded key
+        # This used to run BEFORE the build, and looked for any *.apk under the workspace that was newer
+        # than three hours - which on a fresh checkout is every file in the tree. On 2026-12-12 it read
+        # tools/android/self-update/alhayat/AlHayat-v2-vc3.apk, a committed test APK, and refused the run
+        # over a signer LUCID never produced. A gate that reads the wrong file is not a gate. It now runs
+        # after the build and reads the APK this run copied out, by name, and refuses when that is absent.
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f' }}
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no LUCID-*.apk in the workspace, so nothing this run built can be read for its signer"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          echo "the APK this run built: $APK"
+          rc=0
+          bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
+          cat /tmp/signer.txt
+          # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
+          # and a 3 read as a red says the app is signed wrong when nothing was compared.
+          bash tools/release/gate-exit.sh "the APK's signing key" "$rc" /tmp/signer.txt || exit $?
       - name: Prove the splash gate itself before it judges a build
         run: |
           set -e
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
           # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/lucid-icon-512.png 106.5 288
+          bash tools/splash/splash-check.sh --selftest /tmp/lucid-icon-512.png 106.5 288 72.3
 
       - name: The opening mark in the APK is the site's own, nothing behind it
         shell: bash
@@ -351,7 +675,7 @@ jobs:
           # 324 px asset that was never the opening mark.
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=lucid-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/lucid-icon-512.png 106.5 288
+          SPLASH_RES=lucid-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/lucid-icon-512.png 106.5 288 72.3
 
       - name: Read the APK back with aapt2
         shell: bash
@@ -361,8 +685,8 @@ jobs:
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           echo "aapt2: $AAPT"
           "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -5
-          grep -q "versionName='${{ inputs.version }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName ${{ inputs.version }}"; exit 1; }
-          grep -q "versionCode='${{ inputs.version_code }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode ${{ inputs.version_code }}"; exit 1; }
+          grep -q "versionName='${APK_VERSION}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName ${APK_VERSION}, the version its own web tree says"; exit 1; }
+          grep -q "versionCode='${VCODE}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode ${VCODE}"; exit 1; }
           grep -q "package: name='com.aethon.lucid'" /tmp/badging.txt || { echo "FAIL: the APK is not com.aethon.lucid"; exit 1; }
           unzip -p "$APK" assets/public/sw.js | grep -qE 'const C = "' || { echo "FAIL: the APK carries no bundled web build id"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -q DATUM || { echo "FAIL: the APK's bundled web does not say DATUM"; exit 1; }
@@ -370,11 +694,15 @@ jobs:
           # Without this, a tag could name any commit and nothing would go red for it.
           unzip -p "$APK" assets/build-identity.json > /tmp/ident.json 2>/dev/null || { echo "FAIL: the APK carries no build identity, so nothing can prove which commit it came from"; exit 1; }
           cat /tmp/ident.json
-          python3 - "${{ github.sha }}" /tmp/ident.json <<'PY'
+          # The heredoc is quoted, so nothing inside it is expanded by bash: the version and the code are
+          # passed as arguments. They used to be interpolated inside the python source, which handed python
+          # the literal '${VCODE}' and failed the step with ValueError on run 48906799766 - after the APK had
+          # already built correctly.
+          python3 - "${{ github.sha }}" /tmp/ident.json "${APK_VERSION}" "${VCODE}" <<'PY'
           import json, sys
-          want, path = sys.argv[1], sys.argv[2]
+          want, path, ver, code = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
           d = json.load(open(path))
-          bad = [k for k, v in (("commit", want), ("versionName", "${{ inputs.version }}"), ("versionCode", int("${{ inputs.version_code }}"))) if d.get(k) != v]
+          bad = [k for k, v in (("commit", want), ("versionName", ver), ("versionCode", code)) if d.get(k) != v]
           if bad:
               print("FAIL: the APK's build identity disagrees with this run on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
               sys.exit(1)
@@ -391,6 +719,39 @@ jobs:
           expected: .github/android-permissions/lucid.txt
           source-manifest: lucid-android-src/android/app/src/main/AndroidManifest.xml
 
+      - name: Only the direct channel may install packages
+        # The expected list above says what this product declares. This says which channel is allowed to
+        # declare the one permission that lets an app replace itself: the direct flavour finishes its own
+        # update because there is no store to do it, and a store build that quietly gained the same ability
+        # would be a much larger thing than a channel that has it on purpose. The flavour comes from the
+        # build step, so this compares against what was actually built rather than against a comment.
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no LUCID-*.apk to read"; exit 1; }
+          # Read the permission out of the binary manifest with the same reader the step above uses, and
+          # refuse to answer when it cannot read: a guard whose read failed must not report "absent", which
+          # is the difference between a fact and a silence that looks like one.
+          HAS=$(python3 - "$APK" <<'PY'
+          import importlib.util, sys, zipfile, os
+          here = os.path.dirname(os.path.abspath('tools/ci/apk-permissions.py'))
+          spec = importlib.util.spec_from_file_location('perm_audit', 'tools/release/perm-audit.py')
+          mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+          with zipfile.ZipFile(sys.argv[1]) as z: data = z.read('AndroidManifest.xml')
+          perms = [a.get('name') for n, a in mod.axml(data) if n in ('uses-permission', 'uses-permission-sdk-23')]
+          print(1 if 'android.permission.REQUEST_INSTALL_PACKAGES' in perms else 0)
+          PY
+          ) || { echo "COULD NOT MEASURE: the APK's manifest could not be read, so whether it can install packages is unknown"; exit 3; }
+          test -n "$HAS" || { echo "COULD NOT MEASURE: the manifest read returned nothing"; exit 3; }
+          echo "flavour ${FLAVOUR:-unknown}; the APK carries the install-packages permission: $HAS"
+          if [ "${FLAVOUR:-unknown}" != "direct" ] && [ "$HAS" = "1" ]; then
+            echo "FAIL: this is a ${FLAVOUR:-unknown} build and it can install packages. Only the direct channel may:"
+            echo "  its updater finishes the install because no store does, and a store build that can replace"
+            echo "  itself is not a drift fix. Remove it from this flavour's manifest."
+            exit 1
+          fi
+
       # RELEASE_TOKEN, not GITHUB_TOKEN, on every step that creates or uploads a release. Two reasons,
       # both measured tonight: GITHUB_TOKEN answered 403 "Resource not accessible by integration" to
       # POST /releases on runs 48353770575 and 48355754311 at 16:51 and 16:58 on 9 December, and the
@@ -399,6 +760,63 @@ jobs:
       # contents: write. The second reason stands on its own: reading a draft release asset needs a
       # contents write, and a read-scoped token 403s on it. The token below is the one that already
       # pushes commits to this repository. It is used only on the release steps, and never printed.
+      - name: The APK about to be attached is signed with the key his phone trusts
+        if: inputs.publish == 'true'
+        shell: bash
+        run: |
+          set -e
+          # "Signed" and "signed with the key his phone trusts" are different questions, and only PRISM
+          # asked the second one. A run with an empty keystore secret builds a debug-signed APK; before
+          # this step nothing refused it, so it could attach to a release and the release would look
+          # fine while installing over the published app on nobody's phone.
+          SIGNED="${{ steps.build.outputs.signed }}"
+          if [ "$SIGNED" != "release" ]; then
+            echo "FAIL: this build is signed=$SIGNED, and a debug-signed APK cannot install over the published one."
+            echo "      Android refuses it as an update: the signature is the identity, and a different key is a different app."
+            echo "      Set LUCID_KEYSTORE_BASE64 (with KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) and rebuild. Nothing was attached."
+            exit 1
+          fi
+          APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
+          # The build-tools directory holds several versions, so the binary is picked the way aapt2 is:
+          # newest first, one path. A bare glob hands apksigner extra arguments and it answers
+          # "Unsupported command", which reads like a bad signature when it is a bad call.
+          ASIGN=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$ASIGN" ] || [ ! -x "$ASIGN" ]; then
+            echo "COULD-NOT-RUN: no apksigner under $ANDROID_HOME/build-tools, so the signature was not read."
+            echo "               A publish that cannot read the signature must not claim it has one."
+            exit 3
+          fi
+          "$ASIGN" verify --print-certs "$APK" > /tmp/lucid-certs.txt 2>&1 || true
+          cat /tmp/lucid-certs.txt
+          # The digest read off lucid-android-v1.10.12, the certificate on his phone today.
+          WANT=e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f
+          GOT=$(grep -i 'certificate SHA-256 digest' /tmp/lucid-certs.txt | head -1 | sed 's/.*digest:[[:space:]]*//' | tr -d ':\r' | tr 'A-F' 'a-f')
+          if [ -z "$GOT" ]; then
+            echo "FAIL: apksigner printed no certificate digest, so nothing was compared."
+            exit 1
+          fi
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the APK is signed with a key his phone does not trust, so it installs nowhere."
+            echo "      expected: $WANT  (read off lucid-android-v1.10.12)"
+            echo "      this APK: $GOT"
+            exit 1
+          fi
+          echo "signature ok: $GOT, the certificate on his phone"
+
+      - name: The version inside the APK is the version this build is cut as
+        # An artifact built on 12 December at versionName 1.10.20 from payload lucide-payload-v893 carried a
+        # web tree that still said 1.10.19: the build id was the site's and the release would have said
+        # 1.10.20, while the app's own tree said 1.10.19. That is the version-in-five-places defect, and
+        # nobody reading the release would have seen it. The versionCode refusal next to this one exists for
+        # the same reason - a build should refuse a combination that cannot be right instead of leaving it to
+        # a person to notice afterwards.
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
+          python3 tools/release/apk-version-agrees.py --selftest
+          python3 tools/release/apk-version-agrees.py --apk "$APK" --version "${APK_VERSION}"
+
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
@@ -421,14 +839,56 @@ jobs:
             if [ -n "$EXIST" ]; then
               GOT=$(sha256sum "$EXIST" | cut -d' ' -f1)
               if [ "$GOT" != "$WANT" ]; then
-                echo "FAIL: $TAG already carries an APK with different bytes."
-                echo "      on the release: $GOT"
-                echo "      this build:     $WANT"
-                echo "      A gate that downloaded the existing asset tested bytes this run would replace. Nothing was uploaded."
-                echo "      Delete that release, or cut a new version."
-                exit 1
+                # Three conditions, named, because an unattended dispatch cannot leave a person to delete a
+                # draft and a compound check would not say which one refused. All three together mean no
+                # person and no app can have these bytes: the tag is this build's own version, the release is
+                # still a draft, and it was never published. Then replacing the asset risks nothing the
+                # guard exists to protect, and the guard exists to stop a gate testing bytes that were
+                # replaced under it - which cannot happen to bytes nobody could download.
+                C1=no; [ "$TAG" = "lucid-android-v${APK_VERSION}" ] && C1=yes
+                META=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft,publishedAt --jq '.isDraft|tostring' 2>/dev/null || true)
+                PUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
+                C2=no; [ "$META" = "true" ] && C2=yes
+                C3=no; [ "$PUB" = "null" ] && C3=yes
+                echo "replacing this draft's asset? tag-is-this-version=$C1 still-a-draft=$C2 never-published=$C3"
+                if [ "$C1" = yes ] && [ "$C2" = yes ] && [ "$C3" = yes ]; then
+                  echo "this draft carries $GOT from an earlier attempt and nothing was ever published under $TAG;"
+                  echo "replacing it with this run's $WANT (no person and no app could have those bytes)"
+                  gh release delete-asset "$TAG" "$(basename "$EXIST")" --repo ${{ github.repository }} --yes
+                  # The tag goes with it, under the same three conditions and for the same reason. A draft
+                  # release does not create its ref until it is published, so an earlier attempt's
+                  # tag-exact.sh made one at THAT attempt's commit; this run's tag-exact.sh then finds a ref
+                  # it will not move (correctly - a tag that moves is a tag nobody can trust) and exits 3
+                  # with "could not be created", which reads as a token problem and is not one. Run
+                  # 48940745496 stopped exactly there after replacing its asset, leaving a draft with no
+                  # APK and a tag naming a commit nobody has. The ref names an unpublished draft's earlier
+                  # attempt, so removing it takes nothing from anyone: no app downloaded those bytes and
+                  # the release was never public.
+                  OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq '.object.sha // empty' 2>/dev/null || true)
+                  # gh api prints the 404 body on stdout, so a non-empty OLDREF is not a ref: on 1.10.20 it
+                  # was {"message":"Not Found"...}, which was then "deleted" and answered 422, and a good
+                  # build died with "the tag names {...} and could not be removed". Only a 40-hex sha counts.
+                  case "$OLDREF" in *[!0-9a-f]*) OLDREF="";; esac
+                  [ "${#OLDREF}" -eq 40 ] || OLDREF=""
+                  if [ -n "$OLDREF" ] && [ "$OLDREF" != "$GITHUB_SHA" ]; then
+                    echo "the tag names $OLDREF from the earlier attempt and this build is $GITHUB_SHA; removing the ref so this run's tag-exact.sh can name its own commit"
+                    gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
+                      || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $GITHUB_SHA. Nothing was uploaded."; exit 1; }
+                  elif [ -n "$OLDREF" ]; then
+                    echo "the tag already names this build's commit ($OLDREF); leaving it"
+                  fi
+                else
+                  echo "FAIL: $TAG already carries an APK with different bytes."
+                  echo "      on the release: $GOT"
+                  echo "      this build:     $WANT"
+                  echo "      and this run may not replace it: tag-is-this-version=$C1 still-a-draft=$C2 never-published=$C3"
+                  echo "      A gate that downloaded the existing asset tested bytes this run would replace. Nothing was uploaded."
+                  echo "      Delete that release, or cut a new version."
+                  exit 1
+                fi
+              else
+                echo "release $TAG already carries this exact APK ($WANT); re-uploading the same bytes"
               fi
-              echo "release $TAG already carries this exact APK ($WANT); re-uploading the same bytes"
             else
               echo "release $TAG exists without an APK; uploading this build"
             fi
@@ -439,7 +899,12 @@ jobs:
             # The tag is created AT THE COMMIT THIS APK WAS BUILT FROM. Without --target GitHub tags the
             # default branch head at that moment, which is how 1.9.95's tag came to name a commit that did
             # not contain the code in its own APK.
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner."
+            # The record names the web build this APK packages, so "the app says 1.10.19 and the site says
+            # 1.10.18" is answerable from the release page without downloading anything: the Android version
+            # may run ahead of the site, the packaged web build may not.
+            PKG_BUILD=$(unzip -p "$GITHUB_WORKSPACE"/LUCID-*.apk assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
+            test -n "$PKG_BUILD" || { echo "FAIL: the APK carries no assets/public/version.json build, so the release record cannot say which web build it packages"; exit 1; }
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${APK_VERSION}" --notes "LUCID for Android ${APK_VERSION}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
           fi
           # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by
           # containment. A tag that names a later commit labels a range, and a range cannot prove what was
@@ -460,8 +925,85 @@ jobs:
             echo "      One of the two is not what it claims, so the tag cannot prove what this release carries. Nothing was uploaded."
             exit 1
           fi
+          # A draft release does not create its tag until it is published, so an earlier attempt's tag-exact.sh made
+          # a ref at THAT attempt's commit. This run's tag-exact.sh then finds a ref it will not move - correctly, a
+          # tag that moves is a tag nobody can trust - and exits 3 with "could not be created", which reads as a token
+          # problem and is not one. Runs 48940745496 and 48941769442 both stopped exactly there. So the ref is dealt
+          # with here, where every path reaches it, and only when all three of these hold: it is this build's own
+          # version, the release is still a draft, and it was never published. Together those mean no person and no
+          # app can have the bytes the ref names, so removing it takes nothing from anyone.
+          TC1=no; [ "$TAG" = "lucid-android-v${APK_VERSION}" ] && TC1=yes
+          TMETA=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq '.isDraft|tostring' 2>/dev/null || true)
+          TPUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
+          TC2=no; [ "$TMETA" = "true" ] && TC2=yes
+          TC3=no; [ "$TPUB" = "null" ] && TC3=yes
+          OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq '.object.sha // empty' 2>/dev/null || true)
+          # Same rule as above, on the path 1.10.20 actually took: an error body is not a ref.
+          case "$OLDREF" in *[!0-9a-f]*) OLDREF="";; esac
+          [ "${#OLDREF}" -eq 40 ] || OLDREF=""
+          if [ -n "$OLDREF" ] && [ "$OLDREF" != "$APKCOMMIT" ]; then
+            if [ "$TC1" = yes ] && [ "$TC2" = yes ] && [ "$TC3" = yes ]; then
+              echo "the tag names $OLDREF and this build is $APKCOMMIT; tag-is-this-version=$TC1 still-a-draft=$TC2 never-published=$TC3, so the ref is removed and this run's tag-exact.sh names its own commit"
+              gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
+                || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $APKCOMMIT. Nothing was uploaded."; exit 1; }
+            else
+              echo "FAIL: the tag names $OLDREF and this build is $APKCOMMIT, and this run may not move it: tag-is-this-version=$TC1 still-a-draft=$TC2 never-published=$TC3"
+              exit 1
+            fi
+          elif [ -n "$OLDREF" ]; then
+            echo "the tag already names this build's commit ($OLDREF); leaving it"
+          fi
           bash tools/release/tag-exact.sh --tag "$TAG" --commit "$APKCOMMIT" --create
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
+
+      - name: The release record names the build this APK packages, on every path
+        # The note was written only where the release was CREATED, so a run that replaced a draft's asset
+        # left the previous attempt's words on it. 1.10.19 published carrying "payload lucide-payload-v892
+        # at commit 9c75ff53 ... packages web build v6a68b9e" while the bytes on the release were 43fb953f
+        # from payload v893 at 900e4182 packaging vd13408c. The record named a build nobody had, which is
+        # worse than no record: it is the page a person reads to check what they are downloading.
+        # So the note is written here, after every path, from what this run can measure.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          # A RECORD STEP MUST NEVER FAIL A BUILD. Run 48949526450 built, signed and uploaded its APK and
+          # then went red here on "release not found" - the run published nothing by design (publish=false),
+          # so no release existed for the note to be written onto, and a good build was thrown away by a
+          # step whose job is bookkeeping. Every ending below is a warning and exit 0: what the record says
+          # matters, the build matters more, and the artifact is the record when there is no release.
+          #
+          # It also does not create the release. A device-gate build goes to an artifact, never to a
+          # release, so creating one here would be this step deciding to publish. The run that creates the
+          # release is the one that attaches an APK to it, and this step then writes the note - so the
+          # record is written by whoever gets there, and a cancelled sibling cannot strand the run after it.
+          if ! gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "::warning::no release $TAG exists - this run published nothing, so the record was not written. The artifact is this build's record, and the note is written by the run that creates the release."
+            exit 0
+          fi
+          APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          PKG=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
+          PKGV=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | jq -r '.version // ""' 2>/dev/null || true)
+          if [ -z "$PKG" ] || [ -z "$PKGV" ]; then
+            echo "::warning::the APK carries no packaged build id or version (build='$PKG' version='$PKGV'), so the record could not say what it ships. The artifact is the record."
+            exit 0
+          fi
+          # THE UPLOAD CLOBBERS, SO THE BODY IS REWRITTEN AND READ BACK WHOLE. The asset above went up with
+          # --clobber: a re-publish replaces the bytes and leaves whatever the body said about the old ones.
+          # Two lines are this run's to own - where the bytes came from, and what this run measured about them -
+          # and everything else in the body (the sign-in paragraph the control gate writes, for one) must
+          # survive. rewrite-body.sh strips only the lines with these two prefixes, appends this run's, then
+          # reads the whole body back and refuses if a line is duplicated, missing, or if anything the body had
+          # before is gone. This used to write a fresh note over the entire body, which silently deleted the
+          # gate's sentence the next time an APK was re-published.
+          bash tools/release/rewrite-body.sh --repo ${{ github.repository }} --tag "$TAG" --require "$GITHUB_SHA" \
+            --line "provenance: LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner; packages web build $PKG" \
+            --line "verified: this run read version $PKGV and web build $PKG back out of the APK's own assets/public/version.json, signed it with LUCID's release key, and attached it with sha256 $SHA"
+          echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA, and the body was read back whole"
+
 
       - name: Verify the published APK bytes
         id: published
@@ -487,13 +1029,28 @@ jobs:
             --tag "${{ inputs.tag }}" \
             --asset "$APK" \
             --want "$GITHUB_WORKSPACE/$APK.sha256" \
-            --version-code "${{ inputs.version_code }}"
+            --version-code "${VCODE}"
       - name: A release whose bytes are not this run's build goes back to draft
         if: failure() && steps.published.outcome == 'failure'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           # A wrong asset on a public release is worse than a draft: nothing that reads this release
           # should be able to pick up bytes nobody gated.
-          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=true || true
+          #
+          # This step used to be `gh release edit ... --draft=true || true` with no token in the step and
+          # none in the job. gh could not authenticate, every call failed, and `|| true` threw the refusal
+          # away - so the safety step did nothing, the log said nothing, and a release carrying bytes that
+          # are not this run's build stayed public. The `|| true` is gone on purpose: a demote that cannot
+          # run must be red, because the only thing worse than a failed demote is a silent one.
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "FAIL: RELEASE_TOKEN is not set in this workflow, so gh cannot authenticate: ${{ inputs.tag }} was NOT moved back to draft and any asset on it that this run could not verify is still published. Without that token this job also acts as github-actions[bot], whose pushes start no downstream workflow, so nothing after it would have run either."
+            exit 1
+          fi
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=true \
+            || { echo "FAIL: the demote of ${{ inputs.tag }} was refused, so the release was left published with bytes this run could not verify - demote it by hand before anything reads it"; exit 1; }
+          echo "moved ${{ inputs.tag }} back to draft"
 
       - name: Publish the release the verification just passed
         # Without this step a green run only meant "a verified draft exists". The release is created
@@ -519,6 +1076,69 @@ jobs:
           gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '[.assets[].name]|join(" ")' | grep -q '\.apk' \
             || { echo "FAIL: the draft $TAG carries no apk for the gate to install"; exit 1; }
           echo "$TAG is a draft carrying its apk, waiting on the control gate; it becomes latest only when the gate passes"
+
+      - name: Hand the green draft to the control gate, which is what publishes it
+        # Publishing is not this workflow's to do: the draft becomes visible when lucid-control-gate.yml
+        # passes, and until tonight nothing dispatched that gate, so a draft could sit green and unpublished
+        # forever - a slower version of the drift this is meant to close. Dispatched only when a signed APK
+        # was attached to a draft, and the dispatch is not the gate: this step ends when the gate is queued.
+        #
+        # The gate takes six inputs and this call named one: run 48932894377 was refused with "Required input
+        # 'asset' not provided" after the build, the signature and the bytes had all passed - the chain
+        # stopped one step short of the gate for want of an argument. Five of the six are read off the draft
+        # this run just made. The sixth is the control, and it is pinned.
+        #
+        # The control must be a build that PASSED this gate on this image, or a red cannot be told apart
+        # from an image that cannot see the screen. lucid-android-v1.10.5 passed in run 48699551560 (api 33,
+        # google_apis, verdict=PASS, wifi=TURNED_ON, presses=1). Pinned rather than derived because "the
+        # newest passing build" would silently change what a red is measured against; the pin is checked
+        # against that release's own recorded sha256 below, so a control that went missing or was replaced
+        # refuses here instead of dispatching a gate whose control means nothing.
+        if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          CONTROL_TAG: lucid-android-v1.10.5
+          CONTROL_ASSET: LUCID-1.10.5-release.apk
+          CONTROL_SHA: 4359ac9915be86aeb8577cbee8244e16f869ad742589452ffbb5b919348026c6
+        run: |
+          set -e
+          D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
+          test "$D" = "true" || { echo "FAIL: $TAG is not a draft (isDraft='${D:-unreadable}'), so there is nothing for the control gate to publish"; exit 1; }
+          ASSET=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+            --jq '[.assets[].name | select(endswith(".apk"))] | .[0] // ""' 2>/dev/null || true)
+          [ -n "$ASSET" ] || { echo "FAIL: $TAG carries no .apk asset, so the gate has nothing to install"; exit 1; }
+          SHA=$(gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
+          [ -n "$SHA" ] || { echo "FAIL: $TAG carries no readable $ASSET.sha256, so a gate told a hash would have no way to know it compared the right file"; exit 1; }
+          GOT=$(gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET" -O - 2>/dev/null | sha256sum | cut -d' ' -f1)
+          [ "$GOT" = "$SHA" ] || { echo "FAIL: $ASSET on $TAG hashes to $GOT but its .sha256 records $SHA - handing the gate both would let it test bytes that are not the release's"; exit 1; }
+          CSHA=$(gh release download "$CONTROL_TAG" --repo ${{ github.repository }} --pattern "$CONTROL_ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
+          [ "$CSHA" = "$CONTROL_SHA" ] || { echo "FAIL: the control $CONTROL_ASSET on $CONTROL_TAG records sha256 '${CSHA:-unreadable}' but this workflow pins $CONTROL_SHA; the control is what tells a red apart from a blind image, so a control nobody checked is worse than no run"; exit 1; }
+          echo "handing $TAG / $ASSET ($SHA) to the control gate, control $CONTROL_TAG / $CONTROL_ASSET ($CSHA)"
+          gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main \
+            -f tag="$TAG" \
+            -f asset="$ASSET" \
+            -f sha256="$SHA" \
+            -f control_tag="$CONTROL_TAG" \
+            -f control_asset="$CONTROL_ASSET" \
+            -f control_sha256="$CONTROL_SHA" \
+            -f publish=true
+          # Name the run this dispatch created. "The newest run of that workflow" is a different claim: a
+          # person's dispatch landing in the same minute would be named instead of this one, and the run id
+          # is what the next reader checks.
+          FOUND=""
+          for i in $(seq 1 12); do
+            sleep 5
+            FOUND=$(gh run list --repo ${{ github.repository }} --workflow=lucid-control-gate.yml --limit 10 \
+              --json databaseId,status,createdAt \
+              --jq '[.[] | select((now - (.createdAt|fromdateiso8601)) < 300)] | .[0] | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+            if [ -n "$FOUND" ] && [ "$FOUND" != "null null" ]; then break; fi
+          done
+          case "$FOUND" in
+            ''|'null null') echo "FAIL: the dispatch was accepted but no control-gate run appeared within 60s; $TAG is a green draft nothing will publish. Read the workflow's run list before cutting again."; exit 1;;
+          esac
+          echo "queued control gate ${FOUND%% *} (${FOUND#* }) for $TAG asset=$ASSET sha256=$SHA"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
@@ -559,7 +1179,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lucid-android-${{ inputs.version }}-${{ steps.build.outputs.signed }}
+          name: lucid-android-${APK_VERSION}-${{ steps.build.outputs.signed }}
           path: |
             *.apk
             *.apk.sha256

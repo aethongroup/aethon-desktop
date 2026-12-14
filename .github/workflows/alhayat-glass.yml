@@ -1,0 +1,164 @@
+name: Al-Hayat glass proof
+# The published APK, installed and opened on an emulator: is a person in the shared document with no
+# credential, does anything appear in the notification shade, does it come back after being
+# backgrounded, and does the app offer an update exactly when it is older than the pointer.
+#
+# This is EMULATOR-PROVEN. A stock image is a phone-shaped device with a normal Settings and no OEM
+# skin; it is not his phone. The verdict line says so, and nothing here may be reported as "proven on
+# a device".
+#
+# The assertions live in tools/device/alhayat_glass_run.sh, not in this file: the same script runs
+# under adb on a real phone when one is attached, and a workflow that re-implemented them would be a
+# second copy that drifts.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        type: string
+      asset:
+        description: The asset name to install
+        required: true
+        type: string
+      sha256:
+        description: The sha256 that asset must have, so this run cannot test a different file
+        required: true
+        type: string
+      older_tag:
+        description: 'Optional. A release tag holding an older build, so one run proves both directions of the update offer.'
+        required: false
+        default: ''
+        type: string
+      older_asset:
+        description: 'Optional. The older build to install first. Without it the run proves one direction and the verdict says so.'
+        required: false
+        default: ''
+        type: string
+      older_sha256:
+        description: 'Required whenever older_asset is given: the sha256 that older asset must have. A run that installs a file it did not verify is testing whatever the network handed it.'
+        required: false
+        default: ''
+        type: string
+      api_level:
+        description: Android API level for the image. Default 33.
+        required: false
+        default: '33'
+        type: string
+      target:
+        description: Emulator target. Default google_apis.
+        required: false
+        default: google_apis
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alhayat-glass-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  glass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Take the asset this run was told to test, and refuse anything else
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl" --clobber
+          got=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          if [ "$got" != "${{ inputs.sha256 }}" ]; then
+            echo "FAIL: the asset hashes to $got and this run was told ${{ inputs.sha256 }}, so it would be testing a different file"
+            exit 1
+          fi
+          echo "asset sha256 $got matches"
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/AlHayat.apk"
+
+          # The older build is optional, and the pair is the point of it: without one this run proves
+          # only that a current build is offered nothing. If it is given, its sha256 is not optional.
+          if [ -n "${{ inputs.older_asset }}" ]; then
+            if [ -z "${{ inputs.older_sha256 }}" ] || [ -z "${{ inputs.older_tag }}" ]; then
+              echo "FAIL: an older asset was given without its tag or its sha256, so it could not be verified"
+              exit 1
+            fi
+            gh release download "${{ inputs.older_tag }}" --pattern "${{ inputs.older_asset }}" --dir "$RUNNER_TEMP/dl" --clobber
+            old_got=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.older_asset }}" | cut -d' ' -f1)
+            if [ "$old_got" != "${{ inputs.older_sha256 }}" ]; then
+              echo "FAIL: the older asset hashes to $old_got and this run was told ${{ inputs.older_sha256 }}"
+              exit 1
+            fi
+            echo "older asset sha256 $old_got matches"
+            cp "$RUNNER_TEMP/dl/${{ inputs.older_asset }}" "$GITHUB_WORKSPACE/AlHayat-older.apk"
+          else
+            echo "no older asset given: this run will prove one direction of the update offer, not both"
+          fi
+
+      - name: What the harness needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          # the CDP helper speaks the devtools protocol over a websocket; python's stdlib does not
+          python3 -m pip install --quiet websocket-client
+          python3 -c 'import websocket; print("websocket-client ok")'
+          command -v adb >/dev/null 2>&1 && echo "adb already present" || sudo apt-get install -y android-tools-adb
+
+      - name: Install it and open it on the image
+        uses: ./.github/actions/android-emu
+        env:
+          OUT: ${{ github.workspace }}/glass-evidence
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: ${{ inputs.target }}
+          # The script owns the whole decision and its three states: 0 PASS, 1 FAIL, 3 COULD-NOT-RUN.
+          # Nothing here reinterprets the exit code, because a wrapper that turns 3 into 1 is how a
+          # gate stops being able to say "I could not look".
+          script: "set +e; mkdir -p \"$OUT\"; cd \"$GITHUB_WORKSPACE\"; OLDER=\"\"; [ -f AlHayat-older.apk ] && OLDER=\"$GITHUB_WORKSPACE/AlHayat-older.apk\"; POINTER_URL=https://alhayat-789.pages.dev/version.json bash tools/device/alhayat_glass_pair.sh \"$GITHUB_WORKSPACE/AlHayat.apk\" \"$OLDER\"; rc=$?; cp -r ev-current \"$OUT\"/ 2>/dev/null || true; cp -r ev-older \"$OUT\"/ 2>/dev/null || true; echo \"GLASS_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+
+      - name: What this run is evidence of
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "image: API ${{ inputs.api_level }}, target ${{ inputs.target }} (an emulator, not his phone)"
+            # No default: 'missing' used to be a plausible state that decided an arm, so a run whose exit
+            # code was never read printed "DID NOT RUN" as though it had answered. Now an unread exit code
+            # says exactly that and nothing else.
+            case "${GLASS_EXIT:-}" in
+              0) echo "GLASS: PASS on this image, BOTH DIRECTIONS of the update offer: the current build installs, opens straight into the shared document with no credential, says Connected, shows the class starter, leaves the notification shade empty while backgrounded, comes back into the same document, offers nothing when it is current - and the older build was offered it." ;;
+              1) echo "GLASS: FAILED - an assertion did not hold; the log above names which direction and which assertion." ;;
+              3) if [ -n "${{ inputs.older_asset }}" ]; then
+                   echo "GLASS: COULD-NOT-RUN - the image or the tooling could not make an assertion, so nothing is proven and nothing may be published on this run."
+                 else
+                   echo "GLASS: ONE DIRECTION ONLY - the current build was checked and no older build was supplied, so 'an older install is offered the update' was NOT MEASURED. This run is not evidence for both directions."
+                 fi ;;
+              "") echo "GLASS: COULD-NOT-RUN - the run's own exit code was not read, so nothing can be said about this image." ;;
+              *) echo "GLASS: DID NOT RUN (exit $GLASS_EXIT)." ;;
+            esac
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-glass-${{ inputs.tag }}
+          path: |
+            glass-evidence
+            glass-evidence/**
+          if-no-files-found: warn
+          retention-days: 14

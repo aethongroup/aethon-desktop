@@ -8,7 +8,37 @@ name: Build id invariant
 # flag flips it is enforced.
 on:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
+      # The script this workflow runs is a path too. tree-carries-its-id.mjs was not in either list, so a
+      # change to it never ran the job that uses it - and this workflow's own file was missing as well, so
+      # a change to the trigger could not prove itself. Both are here now.
+      - '.github/workflows/build-id-invariant.yml'
+      - 'tools/release/tree-carries-its-id.mjs'
+      - 'tools/release/build-id.py'
+      - 'tools/release/lucid-stamp.mjs'
+      - 'tools/release/stamp-build.mjs'
+      - 'tools/release/products.json'
+      - 'tools/release/stamp-id.mjs'
+      - 'tests/build-id-*.mjs'
+      - 'lucid-web/**'
+      - 'prism/desk-src/app/**'
+      - 'cortex/site-src/public/**'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
+    paths:
+      # The script this workflow runs is a path too. tree-carries-its-id.mjs was not in either list, so a
+      # change to it never ran the job that uses it - and this workflow's own file was missing as well, so
+      # a change to the trigger could not prove itself. Both are here now.
+      - '.github/workflows/build-id-invariant.yml'
+      - 'tools/release/tree-carries-its-id.mjs'
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
@@ -23,6 +53,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   invariant:
     runs-on: ubuntu-latest
@@ -40,6 +77,18 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: EON's web tree, from the repository that owns it
+        # EON's web build lives in aethongroup/eon, not here, and from 11 to 13 December the fleet check
+        # printed "not tested here" for it and the job stayed green - a product that claims a
+        # content-addressed id and that nothing measured. The claim is only worth having if something asks,
+        # so the owning repository is checked out and its tree handed to the check. The repository is
+        # public, so this needs no secret beyond the run's own token; nothing here writes to it.
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/eon
+          path: .trees/eon
+          fetch-depth: 1
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -48,14 +97,40 @@ jobs:
       - name: LUCID's id is a function of its content
         run: node tests/build-id-invariant.mjs --dir lucid-web
       - name: Every product that claims a content id has one
-        run: node tests/build-id-fleet.mjs
+        # --tree because a product whose tree is in another repository is only measurable when that
+        # repository is here. Without it the check now exits 3 naming the product instead of printing a
+        # line of prose and passing, so a broken checkout step above is a red and not a quiet exclusion.
+        run: node tests/build-id-fleet.mjs --tree eon=.trees/eon
       - name: A tree that must carry its id actually carries the id it derives
         # The two checks above test the id's PROPERTIES. Neither asks whether a tree's own stamp is that
         # tree's own id, and on 10 Dec that gap cost a release: 3c630f5e changed 96 locale packs and left
         # sw.js at the previous build, so main carried a stamp that lied for hours. The first thing to ask
         # was deploy-prism.sh step 1, with a release waiting behind it. Now it is asked here, minutes after
         # the push, and the failure names both numbers and the command that fixes it.
-        run: node tools/release/tree-carries-its-id.mjs
+        # --tree takes the web tree itself, not the checkout: this script reads the carrier inside the tree
+        # (web/public/sw.js) rather than asking git for a file list. Without it EON is a skip that reads as
+        # a pass - the same defect the fleet check had one step above, fixed in c84c5d186 and left here.
+        run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
+
+      - name: No served file still names an id that is not the one its tree derives
+        # A SECOND check, and it must never be the same one as the derivation. The id is derived with its own
+        # literals normalised out - that is what stops writing the id from moving the id - so once that
+        # normalisation exists, no comparison built on the derivation can see a stale carrier. Measured
+        # 2026-12-14: lucid-web/index.html carried <meta name="lucid-build" content="v7188a5f"> beside
+        # <meta name="build" content="vf27fe9f">, every id comparison agreed, restamp-stale-trees printed
+        # "already agrees", and the stale string was found by main grepping the file. So this one reads the
+        # raw bytes of every served file and fails on any id-looking token that is not the current id.
+        # Its own cases first, including the v7188a5f meta as the fixture and a run with the findings exit
+        # removed that must pass - a check nobody has watched fail is a receipt.
+        # A product whose tree lives in another repository is covered only if something fetches it, so EON's
+        # tree - checked out above for the derivation check - is handed over here too. ALMAHDY is not handed
+        # over and cannot be: products.json declares it content-addressed with no web.build.served, so
+        # build-id.py refuses to derive an id for it at all. That refusal is the finding, and the audit names
+        # it and exits 3 rather than reporting four of six products as the fleet.
+        run: |
+          set -e
+          node tools/release/carrier-audit.mjs --selftest
+          node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
@@ -67,4 +142,4 @@ jobs:
     steps:
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::This failure would have been caught before the push by tools/ci/pre-push-consistency.sh - run 'bash tools/ci/pre-push-consistency.sh' in your clone, or install it once with 'bash tools/ci/install-pre-push-hook.sh'."
+          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."

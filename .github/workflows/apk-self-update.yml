@@ -63,6 +63,22 @@ on:
         required: false
         default: ''
         type: string
+      feed_path:
+        description: >
+          Route the app asks its feed on, below the host, e.g. version/cortex/android (optional; default is
+          /version.json only). A product whose updater asks its own route needs this or the proof serves a
+          document nothing reads.
+        required: false
+        default: ''
+        type: string
+      fixture_json:
+        description: >
+          Repo path of the provenance sidecar beside a committed proof APK (optional). When given, the proof
+          refuses as COULD-NOT-RUN if the updater sources it was built from no longer match the tree: a
+          fixture that has fallen behind would otherwise prove something about code that no longer exists.
+        required: false
+        default: ''
+        type: string
       offer_path:
         description: 'Route to the offer as label sets separated by >, tapped in order, for a product that keeps it behind a menu (optional)'
         required: false
@@ -86,9 +102,18 @@ on:
       feed_port: { required: false, default: '8799', type: string }
       offer_labels: { required: false, default: '', type: string }
       offer_path: { required: false, default: '', type: string }
+      fixture_json: { required: false, default: '', type: string }
+      feed_path: { required: false, default: '', type: string }
       persist_log_expect: { required: false, default: '', type: string }
 permissions:
   contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   self-update:
     runs-on: ubuntu-latest
@@ -97,6 +122,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -106,6 +138,12 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: A committed fixture still describes this tree
+        if: inputs.fixture_json != ''
+        env:
+          FIXTURE_JSON: ${{ inputs.fixture_json }}
+        run: python3 tools/android/fixture-provenance.py "$FIXTURE_JSON"
+
       - name: Install the older build, let the app update itself, read the version back
         uses: ./.github/actions/android-emu
         # The values go through env, not through the script text. The emulator action substitutes its
@@ -123,6 +161,7 @@ jobs:
           ACTIVITY: ${{ inputs.activity }}
           LOGCAT_TAG: ${{ inputs.logcat_tag }}
           FEED_PORT: ${{ inputs.feed_port }}
+          FEED_PATH: ${{ inputs.feed_path }}
           OFFER_LABELS: ${{ inputs.offer_labels }}
           OFFER_PATH: ${{ inputs.offer_path }}
           PERSIST_EXPECT: ${{ inputs.persist_log_expect }}
@@ -152,6 +191,11 @@ jobs:
           name: self-update-${{ inputs.package }}
           path: |
             ev
+            # The gate window's logcat, when the emulator action captured one. A run that ends in
+            # COULD-NOT-RUN because the harness could not see the screen keeps its evidence here, and
+            # without the logcat the reader cannot tell an app that never painted from a harness that
+            # never asked - run 48947356588 ended exactly that way with nothing to read.
+            /tmp/gate-logcat.txt
             !ev/**/*.png
             !ev/**/*.jpg
             !ev/**/*.jpeg

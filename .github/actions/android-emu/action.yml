@@ -18,10 +18,30 @@ inputs:
       silently runs auto, so a run that asks for it measures auto while its log says otherwise.
     required: false
     default: swiftshader_indirect
+  panel:
+    description: >
+      Override the guest's panel as WIDTHxHEIGHT@DPI, applied with wm size and wm density after boot and
+      printed beside the renderer lines. This exists for one reason: chromium's "tile memory limits
+      exceeded" is the compositor running out of tile budget, and tile count scales with the number of
+      pixels the guest must draw. The AVD profile is pixel_2 at 1080x1920/420dpi, which is 411dp wide; a
+      720x1280 panel at 280dpi is the same 411dp, so every layout row measures the same layout while the
+      renderer draws 2.25 times fewer pixels. Empty means the profile's own panel, unchanged.
+      Do not change the dpi without changing the size to match: a different dpi is a different dp width and
+      it moves every layout row with it.
+    required: false
+    default: ''
   audio:
     description: Give the emulator an audio device, so microphone capture can be proven. Off by default.
     required: false
     default: 'false'
+  app-id:
+    description: The app under test's package, so its permissions can be granted before the gate runs. Empty skips the grants.
+    required: false
+    default: ''
+  gate-timeout-minutes:
+    description: A ceiling for the gate itself. When it is hit the action says COULD-NOT-RUN with the last row printed and exits 3, instead of the job dying at its own ceiling with no verdict. 0 means no ceiling.
+    required: false
+    default: '0'
   memory:
     description: >
       Guest RAM in MB, and the only place -memory is written on the launch line. It is an input
@@ -82,6 +102,28 @@ inputs:
 runs:
   using: composite
   steps:
+    # THE HARNESS, NOT THE CALLER'S TREE. A composite action inherits the workspace it was called into, so
+    # until 2026-12-14 the gate, the renderer flags and the probe all ran out of whatever tree the calling
+    # workflow had checked out - which is how FERRY's linux leg ran a checker three days behind main, and how
+    # any lane could swap a checker without editing a workflow. The caller checks the harness out at
+    # path: harness; this copies it over tools/ and refuses to run a checker it cannot vouch for.
+    - name: The harness judges this build, not the tree it built
+      shell: bash
+      run: |
+        set -e
+        if [ ! -d harness/tools ]; then
+          echo "FAIL: this workspace has no harness/tools, so the checkers this action runs would come from the"
+          echo "      tree under test - the exact defect this guard exists for. Add to the calling workflow:"
+          echo "        - uses: actions/checkout@v4"
+          echo "          with:"
+          echo "            ref: \${{ github.sha }}"
+          echo "            path: harness"
+          echo "      Nothing was measured."
+          exit 1
+        fi
+        rm -rf tools
+        cp -a harness/tools tools
+        echo "the harness judges this build: tools/ is the copy from $(cd harness && git rev-parse HEAD 2>/dev/null || echo 'the checked-out commit'), not from the tree under test"
     - name: The target is one the runner can name, before anything is downloaded
       shell: bash
       env:
@@ -309,5 +351,98 @@ runs:
           # with "Syntax error: end of file unexpected". That is how this warning cost two harness smoke
           # runs (48323642724, 48323524520) and the script-lines lint on 301f2cbb and 8c9a1222.
           if [ "${{ inputs['api-level'] }}" = "34" ]; then echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)."; fi
+          bash tools/release/gate/webview-renderer-flags.sh
+          # THE PROOF THAT THE FLAGS WERE READ, which was the missing half. webview-renderer-flags.sh writes
+          # the command-line file and prints ro.debuggable, but nothing ever confirmed that chromium read it:
+          # on 2026-12-14 ORION's gate logged 'tile memory limits exceeded' 59 times with the file in place
+          # and ro.debuggable=1, and no 'Command line:' line anywhere in the log to say whether the flags
+          # were honoured. The probe prints the screen, the density, the guest's memory and what the
+          # renderer reports, so the next run answers it instead of leaving it to be assumed.
+          bash tools/ci/webview-tile-probe.sh || echo "=== the tile probe did not complete (exit $?), so what this machine gives the renderer is not established"
+          # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
+          # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
+          # did not get.
+          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== panel asked for: $PANEL"; echo "=== panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
-          ${{ inputs.script }}
+          # The gate window's own logcat, started here and left running: every line this guest logs
+          # between now and the emulator being torn down is in the file the next step reads. It is
+          # started on its own line because reactivecircus runs each line as its own sh -c, so a
+          # capture started inline with the gate would stop when the gate did.
+          ( adb logcat -v time > /tmp/gate-logcat.txt 2>&1 & ) ; echo "=== logcat capture started: the gate window is recorded in /tmp/gate-logcat.txt"
+          if [ -n "${{ inputs.app-id }}" ]; then for p in $(adb shell dumpsys package "${{ inputs.app-id }}" 2>/dev/null | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do adb shell pm grant "${{ inputs.app-id }}" "$p" >/dev/null 2>&1 && echo "=== granted $p"; done; else echo "=== no app-id given, so no permissions were pre-granted and any dialog the gate meets is a wait"; fi
+          if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" ${{ inputs.script }}; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else ${{ inputs.script }}; fi
+
+    - name: Whether this machine could measure anything at all
+      # Two things a guest can do that make a gate's rows say nothing about the app, both the machine's
+      # fault and neither of them visible in an exit code:
+      #   - chromium running out of tile memory, which is a renderer that cannot draw, so a row that
+      #     reports something absent from the glass is reporting the machine. Run 48893261073 (Nur) is
+      #     the case: two "tile memory limits exceeded" lines inside the window, and the story and
+      #     player rows had nothing to measure because nothing was drawn.
+      #   - the system killing the app under test inside the window, which leaves the gate asking a dead
+      #     process. Run 48926743958 (ORION) is that case, reason=12 DEPENDENCY DIED.
+      # This step names both from the guest's own log, and asks for one retry with room to draw.
+      if: always()
+      shell: bash
+      env:
+        MEM: ${{ inputs.memory }}
+      run: |
+        set -u
+        LOG=/tmp/gate-logcat.txt
+        if [ ! -s "$LOG" ]; then
+          echo "note: the gate window's logcat was not captured, so whether chromium could draw and whether the app was killed were not recorded"
+          echo "TILE_HITS=0" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        echo "the gate window's logcat: $(wc -l < "$LOG") line(s)"
+        TILE=$(grep -c 'tile memory limits exceeded' "$LOG" 2>/dev/null || true)
+        echo "TILE_HITS=${TILE:-0}" >> "$GITHUB_ENV"
+        # A kill of an app package, by name. The gate's own stop-and-start of the app under test reads
+        # the same way in logcat as a reclaim, so this reports rather than judges: it names which
+        # process died and why, and the reader can tell a restart from the system reclaiming it.
+        KILLS=$(grep -cE 'am_kill : \[[0-9]+,[0-9]+,com\.' "$LOG" 2>/dev/null || true)
+        echo "KILL_HITS=${KILLS:-0}" >> "$GITHUB_ENV"
+        if [ "${KILLS:-0}" -gt 0 ]; then
+          echo "the guest killed an app process ${KILLS} time(s) inside the window:"
+          grep -E 'am_kill : \[[0-9]+,[0-9]+,com\.' "$LOG" | tail -5 | sed 's/^/    /' || true
+        fi
+        if [ "${TILE:-0}" -gt 0 ]; then
+          echo "NOT MEASURED: chromium said 'tile memory limits exceeded' ${TILE} time(s) during this gate."
+          echo "  A renderer out of tile memory does not draw, so any row that reports something absent"
+          echo "  from the glass is reporting this machine, not the app."
+          grep -m3 'tile memory limits exceeded' "$LOG" | sed 's/^/    /' || true
+          R=$(( MEM + 2048 ))
+          if [ "$R" -gt 6144 ]; then R=6144; fi
+          if [ "$R" -le "$MEM" ]; then R=$(( MEM + 1024 )); fi
+          echo "RETRY_NEEDED=true" >> "$GITHUB_ENV"
+          echo "RETRY_MEMORY=$R" >> "$GITHUB_ENV"
+          echo "  one retry is asked for, with $R MB of guest RAM instead of $MEM"
+        fi
+
+    - name: Retry once, with a guest that has room to draw
+      # Only when the step above asked for it. A gate that failed for a reason the machine is not
+      # responsible for is not retried: a second run of the same red spends twelve minutes to learn
+      # nothing. The lever is guest RAM, named in the report above, and it is capped - these runners
+      # have 7 GB and a guest larger than the host is a different failure.
+      if: failure() && env.RETRY_NEEDED == 'true'
+      uses: reactivecircus/android-emulator-runner@v2
+      env:
+        EXPECT_CORES: '4'
+        EXPECT_RAM: ${{ env.RETRY_MEMORY }}
+        EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
+      with:
+        api-level: ${{ inputs['api-level'] }}
+        target: ${{ inputs.target }}
+        arch: x86_64
+        profile: pixel_2
+        cores: 4
+        disable-animations: true
+        emulator-boot-timeout: 240
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ env.RETRY_MEMORY }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
+        script: |
+          echo "=== retry: the first guest could not draw (tile memory limits exceeded); this one has ${{ env.RETRY_MEMORY }} MB instead of ${{ inputs.memory }}"
+          bash tools/release/gate/webview-renderer-flags.sh
+          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== retry panel asked for: $PANEL"; echo "=== retry panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== retry panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
+          bash tools/release/gate/device-setup.sh
+          if [ -n "${{ inputs.app-id }}" ]; then for p in $(adb shell dumpsys package "${{ inputs.app-id }}" 2>/dev/null | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do adb shell pm grant "${{ inputs.app-id }}" "$p" >/dev/null 2>&1 && echo "=== granted $p"; done; else echo "=== no app-id given, so no permissions were pre-granted and any dialog the gate meets is a wait"; fi
+          if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" ${{ inputs.script }}; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else ${{ inputs.script }}; fi

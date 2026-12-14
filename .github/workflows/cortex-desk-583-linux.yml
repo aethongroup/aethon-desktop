@@ -27,11 +27,19 @@ permissions:
   # actions: write, to dispatch dl-worker-deploy.yml inside the route wait below. The /latest rules are
   # static and that deploy is the only thing that rewrites them.
   actions: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       # No ref: the SHA this run was dispatched at, so the build, the tag and GITHUB_SHA are one commit.
       - uses: actions/checkout@v4
         with:
@@ -175,11 +183,15 @@ jobs:
           node tools/release/version-stamp.mjs --tag "$TAG" --pkg work/package.json --also work/app/version.json --intended "$VERSION" || { echo "FAIL: the tag publishes a version the packaged app does not carry"; exit 1; }
           # A draft is invisible to the route by construction, so a failed or cancelled run leaves
           # nothing servable and there is no cleanup step to remember. Publishing is a later step.
-          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+          # Three states, not two: only a literal not-found may create.
+          bash tools/release/release-exists.sh "$TAG" aethongroup/aethon-desktop && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then
             echo "release $TAG already exists; uploading this platform's assets to it"
-          else
+          elif [ "$rel" = 4 ]; then
             gh release create "$TAG" --target "$GITHUB_SHA" --repo aethongroup/aethon-desktop --draft --title "CORTEX Desktop $VERSION for Linux" --notes "CORTEX $VERSION for Linux (AppImage and deb), by DATUM. Unsigned packages: your desktop may ask you to allow running them. Tested on a CI runner that renders in software, not on a machine with a graphics card."
             echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
+          else
+            echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           # Through the publisher: a draft may be replaced, a published release may not.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "CORTEX-Linux-$VERSION-x86_64.AppImage" "CORTEX-Linux-$VERSION-amd64.deb" "CORTEX-Linux-$VERSION-x86_64.AppImage.sha256" "CORTEX-Linux-$VERSION-amd64.deb.sha256"
@@ -239,7 +251,7 @@ jobs:
           # update themselves (dl-worker-deploy.yml does that deploy). Measured 2026-12-10: both hosts answer
           # 200 on /version/* and 302 on /latest/*. The "datum-dl is dead, 404 error 1042" line in several
           # older workflows was true before that alias was deployed and is not true now.
-          H=https://aethon-dl.aethongroup.workers.dev
+          H=${{ vars.DL_WORKER_HOST }}
           # datum-dl caches its release list for 600s, so a fresh release is not on the route the
           # second it is published. Poll rather than call the first 404 a failure - and rather than
           # declare success on the version alone, HEAD the URL each route hands out.
@@ -264,8 +276,26 @@ jobs:
           # 9m55s, driven by a chain that only fires after the release job ends. Dispatch the router, then
           # wait. The 10 minutes is a bound on a worker deploy that normally takes 2-4 minutes, not a
           # guarantee about propagation: slower than that fails loudly rather than passing on a stale rule.
-          gh workflow run dl-worker-deploy.yml --repo aethongroup/aethon-desktop || \
-            echo "WARN: could not dispatch dl-worker-deploy; the static rules move only on the release-event chain"
+          # One ask per commit, not one per lane: tools/release/ask-router-deploy.sh skips when a router
+          # deploy for this commit is already queued or running, which is what four lanes asking at once for
+          # the same regeneration looked like on 11 Dec.
+          # `|| echo` discarded this script's exit code, so a dispatch that never happened printed a
+          # warning and the step went green - the flattened-exit rule the gates lane now applies. The code
+          # is carried: 0 goes on, 3 means the deploy could not be measured and says so, anything else is a
+          # failure. The message the echo printed is still printed, under the right code instead of instead
+          # of it. ask-router-deploy.sh exits 0 (asked, or already in flight) and 1 (dispatch refused) today;
+          # 3 is mapped here for the could-not-measure it is allowed to grow into, so the mapping does not
+          # have to be remembered later.
+          set +e
+          ASK_OUT=$(bash tools/release/ask-router-deploy.sh 2>&1)
+          ASK_RC=$?
+          set -e
+          printf '%s\n' "$ASK_OUT"
+          case "$ASK_RC" in
+            0) ;;
+            3) echo "COULD-NOT-MEASURE: ask-router-deploy.sh exited 3, so nothing about the static /latest rules was measured and this deploy is unproven"; exit 3 ;;
+            *) echo "FAIL: could not dispatch dl-worker-deploy (ask-router-deploy.sh exited $ASK_RC); the static rules move only on the release-event chain"; exit 1 ;;
+          esac
           for R in /latest/cortex/linux /latest/cortex/linux-deb; do
             CODE=; URL=
             for i in $(seq 1 60); do

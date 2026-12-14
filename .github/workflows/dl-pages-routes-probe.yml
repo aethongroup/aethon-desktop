@@ -1,0 +1,91 @@
+name: Pages Functions probe - does an explicit _routes.json make Pages run the bundle
+# The first probe closed the tool question: the same tree published with wrangler@3 and wrangler@4 both
+# answered the static 404 for /versions/, the one path only _worker.js can answer. So Pages receives the
+# bundle (wrangler says "Uploading Worker bundle") and does not run it.
+#
+# What decides whether a Pages deployment's Function runs is _routes.json: Pages generates one when the
+# upload does not carry it, and a generated file that includes nothing leaves the Function with no path
+# to answer. This probe publishes the same tree with an explicit {"include":["/*"],"exclude":[]} to a
+# PREVIEW branch and reads the two paths back. Production is not touched.
+on:
+  workflow_dispatch:
+    inputs:
+      tree_run:
+        description: 'Run whose edge-tree artifact to publish (the 14:23 generation is 48984277711)'
+        required: false
+        default: '48984277711'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dl-pages-routes-probe
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-dl
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: What the project says about Functions, whole
+        # Two ways a project silently stops running Functions: a deployment config that no longer carries
+        # them, or a compatibility date/flag the bundle cannot start under - Pages then serves the assets
+        # and nothing says why. Printed whole, never asserted: this is evidence for the next decision.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" -o /tmp/proj.json
+          echo "== project"
+          python3 -c "import json;d=json.load(open('/tmp/proj.json'));r=d.get('result') or {};print('success', d.get('success'), d.get('errors'));print('created_on', r.get('created_on'));print('production_branch', r.get('production_branch'));print('build_config', json.dumps(r.get('build_config') or {}));print('deployment_configs', json.dumps(r.get('deployment_configs') or {}, indent=1))"
+          echo "== the five newest deployments, with the fields that say whether a Function was carried"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?per_page=5" -o /tmp/deps.json
+          python3 -c "import json;d=json.load(open('/tmp/deps.json'));print('success', d.get('success'), d.get('errors'));[print(' ', x.get('id'), x.get('created_on'), x.get('environment'), 'uses_functions=', x.get('uses_functions'), 'compatibility_date=', x.get('compatibility_date'), 'compatibility_flags=', x.get('compatibility_flags'), 'aliases=', x.get('aliases')) for x in (d.get('result') or [])[:5]]"
+
+      - name: The tree, plus an explicit _routes.json that gives the Function every path
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf tree && mkdir -p tree
+          gh run download "${{ inputs.tree_run }}" --repo "$GITHUB_REPOSITORY" --name edge-tree --dir tree
+          test -f tree/_worker.js || { echo "FAIL: the tree carries no _worker.js, so this probe would say nothing about _routes.json"; exit 1; }
+          if [ -f tree/_routes.json ]; then echo "the tree already carries _routes.json:"; cat tree/_routes.json; else echo "the tree carries no _routes.json - Pages generates one, and this probe supplies it instead"; fi
+          printf '%s\n' '{"version":1,"include":["/*"],"exclude":[]}' > tree/_routes.json
+          echo "publishing with: $(cat tree/_routes.json)"
+          echo "build $(python3 -c "import json;print(json.load(open('tree/build.json'))['commit'])")"
+
+      - name: Publish to a preview branch and read the paths only the Function can answer
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
+        run: |
+          set -uo pipefail
+          npx --yes wrangler@4 pages deploy tree --project-name "$PROJECT" --branch probe-routes --commit-dirty=true > /tmp/deploy.txt 2>&1
+          rc=$?
+          tail -10 /tmp/deploy.txt
+          url=$(grep -oE 'https://[a-z0-9]+\.'"$PROJECT"'\.pages\.dev' /tmp/deploy.txt | tail -1)
+          if [ -z "$url" ]; then echo "COULD-NOT-RUN: wrangler printed no deployment URL (exit $rc), so there is nothing to read"; exit 3; fi
+          echo "deployment: $url"
+          code=$(curl -sS -o /tmp/a.out -w '%{http_code}' --max-time 25 "$url/versions/" || true)
+          type=$(curl -sS -o /dev/null -w '%{content_type}' --max-time 25 "$url/versions/" || true)
+          echo "/versions/ -> $code $type"
+          head -c 160 /tmp/a.out 2>/dev/null; echo
+          dl=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$url/dl/ferry/windows" || true)
+          echo "/dl/ferry/windows -> $dl"
+          if [ "$code" = "200" ]; then
+            echo "PASS: with an explicit _routes.json the Function answers /versions/ ($code) and /dl/ferry/windows ($dl). The tree needs that file, and the next step is to have the generator write it."
+            exit 0
+          fi
+          echo "FAIL: still $code for /versions/ with an explicit include-all _routes.json, so the path the Function is not getting is not decided by _routes.json either. Next: the project's own deployment_configs and compatibility_flags, printed from the Pages API."
+          exit 1

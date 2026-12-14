@@ -5,6 +5,13 @@ on:
     - cron: '41 5 * * *'
 permissions:
   contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,7 +29,21 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The router host is set before anything reads it
+        # The idiom the host lint reads, and the one dl-route-watch already uses: an empty variable is a
+        # configuration fault, not a network one, and it stops here naming the variable rather than
+        # building a URL on an empty host and reporting whatever that answers as a route problem.
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can read a route}"'
       - name: Compare what each route serves with the newest tag
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The script refuses to guess the router, and this workflow never named it: run 48930242066
+          # spent nine seconds and printed one line - "neither DATUM_DL_BASE nor DL_WORKER_HOST is set
+          # - refusing to guess the Worker host" - which is the whole reason the check now says that
+          # instead of comparing routes against a host it made up. Same variable the route watch uses.
+          DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
+          # The release token, not GITHUB_TOKEN: the tag lookup reads a private repository, and a
+          # scoped token there is a refusal, not an empty tag list.
+          GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
         run: python3 .github/scripts/route-vs-tag-check.py

@@ -23,7 +23,10 @@ on:
       build_artifact:
         description: Artifact name the CI build uploaded
         required: false
-        default: 'stash-test-apk'
+        # stash-build.yml uploads the APK as "stash-apk" (its own line 228). This default said
+        # "stash-test-apk", an artifact no run has ever produced, so every build_run_id dispatch would
+        # have died at gh run download with a name that looked like the build's fault.
+        default: 'stash-apk'
         type: string
       want_sha256:
         description: sha256 the APK must have (a prefix is enough, e.g. 90168440). Empty measures whatever the asset is, and says so.
@@ -34,6 +37,15 @@ on:
         description: Audio-only source for the conversion sample. The gate taps the MP3 row by name, and asks for M4A as a second audio download when the sheet offers one.
         required: false
         default: 'https://soundcloud.com/forss/flickermood'
+        type: string
+      styles_dir:
+        description: >
+          Directory of token sets (.json) to photograph from this same APK after the gate, empty for the
+          gate alone. Theme.java answers every colour through a token and a debuggable build reads a token
+          file at launch, so twenty looks are twenty frames of one APK rather than twenty builds. A frame
+          is only filed under a style's name when the app's own log says it read that style.
+        required: false
+        default: ''
         type: string
       published_asset_id:
         description: Release asset id of the published APK to install before the new one. The run installs it, then installs the new APK over it, because only an over-install proves an update works.
@@ -46,6 +58,13 @@ permissions:
   contents: write
   # and a CI-built APK is read out of the run that built it
   actions: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   emu:
     runs-on: ubuntu-latest
@@ -58,6 +77,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -96,8 +122,8 @@ jobs:
               echo "COULD-NOT-RUN: the APK for run $RUNID could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was measured."
               exit 3
             fi
-            APK=$(find /tmp/ci-build -name '*.apk' | head -1)
-            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
+            APK=$(find /tmp/ci-build -name '*.apk' | head -1 || true)
+            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head || true; exit 1; }
             cp "$APK" stash.apk
             echo "apk from CI run $RUNID: $(basename "$APK")"
           else
@@ -158,14 +184,96 @@ jobs:
           # before an eighteen-minute run depends on its verdict.
           python3 stash-android-gate/tests/icon-check-selftest.py
 
+      - name: Prove the contrast check catches an unreadable look, and passes a readable one
+        shell: bash
+        run: |
+          set -uo pipefail
+          # A check that has never failed is not a check. The bad set is kept out of the styles directory on
+          # purpose - a real run photographs what the styles lane sends, and a permanently bad probe would make
+          # every run red - so it lives in tests/ and is exercised here, before the emulator boots.
+          THEME=stash-android-src/app/src/com/aethon/stash/Theme.java
+          # || RC=$? rather than a bare call: the runner's bash runs with -e, so a check that is supposed to
+          # exit 1 would kill the step before it printed the reason - which is exactly what run 49031957140
+          # did, with no output at all.
+          RC=0
+          python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/tests/probe-bad.json > /tmp/bad.txt 2>&1 || RC=$?
+          cat /tmp/bad.txt
+          if [ "$RC" -ne 1 ]; then
+            echo "FAIL: the contrast check did not reject a set whose text and window are the same near-black (exit $RC, wanted 1)"
+            exit 1
+          fi
+          echo "PASS: the unreadable set was rejected, with the pair and the two colours named"
+          RC=0
+          python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/styles/probe.json > /tmp/good.txt 2>&1 || RC=$?
+          cat /tmp/good.txt
+          if [ "$RC" -ne 0 ]; then
+            echo "FAIL: the contrast check rejected the readable probe set (exit $RC, wanted 0)"
+            exit 1
+          fi
+          echo "PASS: the readable set passes, so the check is not simply saying no"
+
       - name: Install, launch, download and photograph on an emulator
         uses: ./.github/actions/android-emu
         with:
-          script: bash stash-android-gate/run.sh
+          # One line on purpose: the emulator runner runs each line of a script as its own shell, so a
+          # variable set on the line above is empty on the line below. The style shots run after the gate
+          # whether or not the gate passed - the frames are evidence either way - and the gate's own exit
+          # code is the one the run ends with.
+          script: |
+            bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
           api-level: '33'
+          # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and
+          # Al-Mahdi's capture.sh both set wm size 360x640) and 360dp wide at the same time, so a frame
+          # from here can be put beside theirs and shows a real phone's layout rather than the AVD's
+          # 411dp. Changing the dpi without changing the size moves every layout row with it.
+          panel: '360x640@160'
 
-      # The evidence is not uploaded. An artifact in a public repository is downloadable by anyone with read
-      # access, which for a public repository is everyone, and these are photographs of an unreleased product on
-      # a real screen. The gate's own assertions above decide pass or fail; the photographs stay on the runner.
-      # If they need keeping, they belong in the private repository through a write token, which this workflow
-      # does not hold.
+      # The evidence does not go to this repository. An artifact in a public repository is downloadable by
+      # anyone with read access, which for a public repository is everyone, and these are photographs of an
+      # unreleased product on a real screen. The gate's own assertions decide pass or fail; the photographs
+      # go to the private repository instead, where the org can read them and an agent can fetch them and
+      # hand them to him - and nowhere else. This step never decides the run's verdict: a delivery it could
+      # not make is reported as NOT DELIVERED with the reason, and the gate's rows stand as they were.
+      - name: Hand the frames to the private repository, where they can be fetched
+        if: always()
+        shell: bash
+        env:
+          TOKEN_PRIMARY: ${{ secrets.PRIVATE_EVIDENCE_TOKEN }}
+          TOKEN_RELEASE: ${{ secrets.RELEASE_TOKEN }}
+          EVIDENCE_REPO: aethongroup/bench
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          FRAMES=(ev/*.png)
+          if [ "${#FRAMES[@]}" -eq 0 ]; then
+            echo "NOT DELIVERED: the gate left no .png in ev/, so there was nothing to hand over (the run's own rows above say whether it got as far as a screen)."
+            exit 0
+          fi
+          echo "frames on the runner: ${#FRAMES[@]} ($(du -sh ev 2>/dev/null | cut -f1))"
+          # Which secret may write there is asked, not assumed: an absent secret and a secret scoped to this
+          # repository both read as "the upload failed", and the difference decides whether the fix is a new
+          # secret or a wider one. Only the name is ever printed, never any part of a value.
+          PICK=""
+          for pair in "PRIVATE_EVIDENCE_TOKEN:${TOKEN_PRIMARY:-}" "RELEASE_TOKEN:${TOKEN_RELEASE:-}"; do
+            NAME="${pair%%:*}"; TOK="${pair#*:}"
+            if [ -z "$TOK" ]; then echo "  $NAME: not set"; continue; fi
+            CAN=$(GH_TOKEN="$TOK" gh api "repos/$EVIDENCE_REPO" --jq '.permissions.push' 2>/tmp/evidence-$NAME.err || echo "")
+            if [ "$CAN" = "true" ]; then echo "  $NAME: can write to $EVIDENCE_REPO"; PICK="$TOK"; break; fi
+            echo "  $NAME: cannot write to $EVIDENCE_REPO (push=$CAN, $(head -1 /tmp/evidence-$NAME.err 2>/dev/null || echo no reason given))"
+          done
+          if [ -z "$PICK" ]; then
+            echo "NOT DELIVERED: no secret this workflow holds can write to $EVIDENCE_REPO, so the frames stayed on the runner."
+            echo "  What is missing: one fine-grained token with contents:write on $EVIDENCE_REPO, stored as PRIVATE_EVIDENCE_TOKEN."
+            exit 0
+          fi
+          TAG="stash-captures-$GITHUB_RUN_ID"
+          if ! GH_TOKEN="$PICK" gh release create "$TAG" -R "$EVIDENCE_REPO"                  --title "STASH captures, run $GITHUB_RUN_ID"                  --notes "Frames from the STASH emulator gate, run $GITHUB_RUN_ID on $GITHUB_SHA. Private on purpose: these are photographs of an unreleased product."                  >/tmp/evidence-release.log 2>&1; then
+            echo "NOT DELIVERED: the release $TAG could not be created in $EVIDENCE_REPO: $(tail -2 /tmp/evidence-release.log 2>/dev/null)"
+            exit 0
+          fi
+          if ! GH_TOKEN="$PICK" gh release upload "$TAG" -R "$EVIDENCE_REPO" "${FRAMES[@]}" --clobber >/tmp/evidence-upload.log 2>&1; then
+            echo "NOT DELIVERED: the release $TAG was created but the frames did not upload: $(tail -2 /tmp/evidence-upload.log 2>/dev/null)"
+            exit 0
+          fi
+          echo "DELIVERED: ${#FRAMES[@]} frame(s) to https://github.com/$EVIDENCE_REPO/releases/tag/$TAG"
+          GH_TOKEN="$PICK" gh release view "$TAG" -R "$EVIDENCE_REPO" --json assets --jq '.assets[] | "  asset \(.name) \(.size) bytes"' 2>/dev/null || true

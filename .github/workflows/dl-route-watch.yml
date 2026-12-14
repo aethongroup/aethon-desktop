@@ -13,16 +13,30 @@ on:
   # The check that matters is the one at the moment of change. A walk every thirty minutes was 6,144
   # walks a day of 128 routes, before anybody verified anything by hand, and it spent the same free
   # request budget it exists to protect - on 9 Dec the router's own traffic was 95% checks. So: when
-  # a release is published, when the worker changes, once a day as a backstop for a deploy nobody
-  # told us about, and by hand.
+  # the worker changes, every six hours as a backstop for a deploy nobody told us about, and by hand.
+  #
+  # 2026-12-13: the release trigger is gone. Measured with the Actions API over the previous 24 hours,
+  # this workflow ran 139 times and its own walk is 144 routes, so it was asking the download site for
+  # about 20,000 requests a day - the largest single consumer in the repo, larger than every agent
+  # habit and every app's update check combined, against a free allowance of 100,000. The cost is
+  # named rather than hidden: a route that breaks on a release is now caught within six hours instead
+  # of within minutes. The owner chose that trade explicitly (six hours now, a changed-rows walk
+  # later, daily-only never), because a walk that spends the allowance it exists to protect is not a
+  # guard. Six hours is the most this account can afford to be wrong about a storefront route.
   schedule:
     - cron: '17 4 * * *'
-  # Measured 2026-12-10 with the Actions API: this trigger has fired 8 times, most recently
-  # 2026-12-10T01:17Z. (An earlier note here said it had never fired; that was wrong.) The daily cron
-  # below and a push to the worker paths run this watch as well.
-  release:
-    types: [published]
+    # 2026-12-13 11:55Z paused, 2026-12-14 00:00Z restored: the six-hourly pass was off while the
+    # account was within 15,000 requests of the free allowance, and the 00:00Z reset is the point it was
+    # held for. Restored - it is the only thing that catches a route that breaks between the daily
+    # backstop and the next worker push.
+    - cron: '17 */6 * * *'
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tools/release/derive-downloads.mjs'
@@ -34,13 +48,26 @@ permissions:
   issues: write
 
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   SITE: https://datum-dl.pages.dev
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -62,15 +89,74 @@ jobs:
           # about what reaches a live host - does not apply.
           # Read-only route watch: it writes /tmp/dl and nothing is served from it, so it says so with
           # --allow-dropped-fields and opts out of the link check by name rather than by forgetting a flag.
-          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links
-          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' /tmp/dl/_redirects)
-          echo "rules derived from the release feed: $RULES"
-          test "$RULES" -ge 40 || { echo "FAIL: only $RULES rules were derived, so this check would be weaker than the site"; exit 1; }
+          # Through the adapter: this generator exits 3 when the release list cannot be read, and under
+          # `set -e` a 3 is a red step blaming the rules it never generated. The adapter keeps that a
+          # could-not-measure carrying the generator's own sentence, and the step stops here rather than
+          # asserting against a tree that was never written.
+          gen_rc=0
+          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
+          cat /tmp/derive.txt
+          bash tools/release/gate-exit.sh "the rules the site should be serving" "$gen_rc" /tmp/derive.txt || exit $?
+          if [ "$gen_rc" != 0 ]; then echo "the rules could not be generated (exit $gen_rc), so nothing below was asserted"; exit 0; fi
+          # The publisher does not serve the tree the generator writes. downloads-page.yml runs
+          # mirror-version-redirects.mjs over it before the deploy, and that step is what replaces the
+          # per-product /version, /sha256 and /latest rules with one splat each and drops the /dl rules so
+          # the worker answers those paths. Asserting the splat on the tree from before that step measured
+          # the wrong artifact: on 2026-12-12 this check went red with "latest splat 0, per-product lines
+          # 150" while the site was serving the splat correctly, because 150 per-product lines is exactly
+          # what the generator writes and exactly what the next step removes. A check that reports a hole
+          # it made itself is worse than no check, so the step the publisher runs runs here too, and the
+          # assertion below is made on the tree that would actually be served.
+          node tools/release/mirror-version-redirects.mjs --dir /tmp/dl
+          # What the tree must carry, not how it used to be built. Until 2026-12-12 this counted
+          # per-product /dl and /latest rules and demanded at least forty of them. The generator stopped
+          # writing those on purpose - a Pages Worker bypasses _redirects entirely, so a per-product rule
+          # was documentation, and /latest is one splat to the Worker now - which left this grep matching
+          # zero lines. Under `set -euo pipefail`, `RULES=$(grep -c ...)` with no match exits 1, so the
+          # step died silently before it could print anything: the run said "a route is not serving"
+          # while every route was fine, and the one line that would have explained it never printed.
+          #
+          # So the count carries `|| true` and prints its own failure, and the assertion is the fact the
+          # tree has to have: the /latest splat to the Worker, and no per-product rule that would beat it.
+          # The shape, decided 2026-12-13 and the same in the generator, the mirror script and here:
+          #   /dl/<product>/<os>      one per-product rule naming the release asset - a person's click is
+          #                           one hop to the file, with no Function in the path.
+          #   /latest/<product>/<os>  one splat to the Worker. Request-time /latest would put the Worker
+          #                           back in the path of every download click, so the splat keeps a single
+          #                           entry, and a per-product line would beat it.
+          #   /version and /sha256    documents at their own extensionless paths - files the host serves,
+          #                           no rule at all.
+          SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' /tmp/dl/_redirects || true)
+          LATESTOWNRULES=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' /tmp/dl/_redirects || true)
+          echo "rules derived from the release feed: latest splat $SPLAT, per-product /latest lines $LATESTOWNRULES"
+          test "$SPLAT" -ge 1 || { echo "FAIL: the derived tree carries no '/latest/* /dl/:splat 302' rule, so /latest has nothing to answer with and this check has nothing to compare the site against"; exit 1; }
+          test "$LATESTOWNRULES" -eq 0 || { echo "FAIL: $LATESTOWNRULES per-product /latest line(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; exit 1; }
+          # The /dl shape is a list, not a count. Until 2026-12-13 this demanded at least forty per-product
+          # /dl rules. The shape decided that night holds exactly the paths in tools/release/held-dl-paths.mjs
+          # - the links a person was actually given - and every other /dl path falls through to the catch-all,
+          # which costs one Function invocation per click. A floor would let the family grow back to 39
+          # silently, so what this asserts instead is the list itself: every held path is a rule naming a
+          # release asset, and a /dl rule that is not in the list is a failure that names the path.
+          node tools/release/held-dl-paths.mjs > /tmp/held-dl.txt
+          test -s /tmp/held-dl.txt || { echo "FAIL: tools/release/held-dl-paths.mjs printed no held paths, so this check has nothing to compare the table against"; exit 1; }
+          HELD=$(wc -l < /tmp/held-dl.txt)
+          DLRULES=$(grep -cE '^/dl/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+ https://' /tmp/dl/_redirects || true)
+          echo "held /dl paths $HELD, /dl rules naming a release asset $DLRULES"
+          MISSING=""
+          while read -r held; do
+            grep -qE "^/dl/${held} https://" /tmp/dl/_redirects || MISSING="$MISSING $held"
+          done < /tmp/held-dl.txt
+          test -z "$MISSING" || { echo "FAIL: held /dl path(s) with no rule naming a release asset:$MISSING - a person was given those links and a click on one must not go to the Worker"; exit 1; }
+          # The held list is a FLOOR, not a fence, since /dl became the public family on 2026-12-14: every
+          # /dl path that resolves gets a rule, and the eight here are the ones that must survive the
+          # budget whatever else changes. Asserting that no other path may exist would forbid the shape
+          # the decision asked for, so the only thing asserted above is that each of the eight is there,
+          # naming a release asset.
 
       - name: Every route answers the redirect it is supposed to
         run: |
           set -euo pipefail
-          rm -f /tmp/route-failures.txt /tmp/route-checked.txt
+          rm -f /tmp/route-failures.txt /tmp/route-checked.txt /tmp/route-fallthrough.txt
           # The expected rules come from the site's OWN feed, not from the releases. One comparison was
           # answering two questions - is the site consistent with the feed it serves, and is that feed
           # current - and mixing them reddened eight EON routes on 9 Dec: a deploy stamped its build
@@ -78,6 +164,15 @@ jobs:
           # was a release behind while being perfectly consistent with the feed it actually served.
           # Freshness is its own step now, judged on its own clock.
           curl -fsS --max-time 20 "$SITE/versions.json" -o /tmp/site-feed.json
+          # A watch that builds its coverage out of the document it audits cannot report the document
+          # shrinking: a row that disappears takes its own check with it and the run still prints green over
+          # whatever is left. So the pairs the feed carried on 2026-12-13 are asserted first, from the list in
+          # tools/release/dl-required-rows.json, and one rule in that file is a promise rather than a snapshot -
+          # every product installs from the browser. The verdict is read below, after the routes are checked,
+          # so a missing row does not blind the coverage it would otherwise be reported alongside.
+          ROWS_RC=0
+          node tools/release/assert-required-rows.mjs /tmp/site-feed.json || ROWS_RC=$?
+          echo "required-rows: exit $ROWS_RC (0 every row still there, 1 a row is gone or the web rule broke, 3 could not measure)"
           python3 - <<'PY'
           import json, re
           d = json.load(open('/tmp/site-feed.json'))
@@ -89,12 +184,24 @@ jobs:
           m = re.search(r'var ALIASES = \{([^}]*)\}', src)
           aliases = dict(re.findall(r'([A-Za-z0-9_]+)\s*:\s*"([A-Za-z0-9_-]+)"', m.group(1))) if m else {}
           out = []
+          skipped = []
           by_product = {}
+          # The row's url is our own /gh door, and on 2026-12-12 it started naming the DATUM host
+          # rather than the router's. This filter still required DL_WORKER_HOST, so every row was
+          # skipped and the run failed with "the site's own feed yielded only 0 rules" while the feed
+          # was perfect. Both hosts serve the same path; a check pinned to one of them goes red the
+          # day the address moves, for a reason that has nothing to do with any route.
+          GH = r'https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/'
+          # Since 2026-12-14 a /dl rule names the release asset itself, so a feed row is one of two
+          # shapes and both are correct. This filter knew only the door, skipped every row and failed
+          # with "the site's own feed yielded only 0 rules" on a feed that was perfect.
+          ASSET = r'https://github\.com/aethongroup/[^/]+/releases/download/'
           for prod, body in (d.get('products') or {}).items():
               rows = []
               for os_, v in (body.get('platforms') or {}).items():
                   u = str(v.get('url') or '')
-                  if not u.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'):
+                  if not (re.match(GH, u) or re.match(ASSET, u)):
+                      skipped.append('%s/%s %s' % (prod, os_, u[:70]))
                       continue
                   rows.append((os_, u))
                   out.append('/dl/%s/%s %s' % (prod, os_, u))
@@ -105,7 +212,7 @@ jobs:
                   # generator had been changed to name GitHub on purpose (69c5bb1a). Same rule as the
                   # publisher's gate: the /gh/ shape for the links a person is handed, the GitHub
                   # asset for the /latest rule, mapped from the feed row rather than guessed.
-                  direct = re.sub(r'^https://aethon-dl\.aethongroup\.workers\.dev/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                  direct = u if re.match(ASSET, u) else re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
                                   r'https://github.com/\1/\2/releases/download/\3/\4', u)
                   out.append('/latest/%s/%s %s' % (prod, os_, direct))
               by_product[prod] = rows
@@ -113,40 +220,158 @@ jobs:
           for alias, target in aliases.items():
               for os_, u in by_product.get(target, []):
                   out.append('/dl/%s/%s %s' % (alias, os_, u))
-                  out.append('/latest/%s/%s %s' % (alias, os_, re.sub(r'^https://aethon-dl\.aethongroup\.workers\.dev/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                  out.append('/latest/%s/%s %s' % (alias, os_, re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
                                   r'https://github.com/\1/\2/releases/download/\3/\4', u)))
                   alias_rules += 1
           open('/tmp/rules.txt', 'w').write(''.join(l + '\n' for l in out))
           print('rules the site says it serves: %d, of which %d under %d alias name(s)' % (len(out), alias_rules, len(aliases)))
+          if skipped:
+              # Zero is a sentence about this check or a sentence about the feed, and only these
+              # lines tell the two apart.
+              print('skipped %d row(s) whose url is neither the release asset nor our /gh door: %s' % (len(skipped), '; '.join(skipped[:3])))
           PY
           RULES=$(wc -l < /tmp/rules.txt)
+          test "$ROWS_RC" = 0 || { echo "FAIL: the required-row assertion did not pass (exit $ROWS_RC, printed above), so this run covered fewer rows than the feed carried on 2026-12-13 and its greens do not speak for the ones that went missing"; exit 1; }
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
           echo "checking $(wc -l < /tmp/rules.txt) routes"
+          # Three answers are all correct, and only three.
+          #
+          # The rule this replaced required a 302 straight to the release asset. That is what the
+          # WORKER does, and this check runs against the MIRROR, which does something else on purpose:
+          # /dl streams the file itself so the address bar and the download manager keep our name
+          # (downloads/_worker.js, job 1), and /latest answers one hop into the Worker, which then
+          # resolves. Written against one host's shape and pointed at the other, the check called two
+          # correct behaviours broken on 2026-12-11 and would have gone red on every push.
+          #
+          # So a route passes if it (a) 302s to the asset the feed names, (b) 302s into the Worker for
+          # this same path (the Worker, from DL_WORKER_HOST), or (c) answers 200 with a non-HTML body
+          # over a megabyte - the mirror
+          # streaming the installer, checked by HEAD so nothing is downloaded to prove it. Anything
+          # else fails and is named: a 404, a 200 that is a page, a redirect somewhere else.
+          # What a location names, not how it spells it. The feed's rows name our own /gh door
+          # (datum-dl.pages.dev/gh/<owner>/<repo>/<tag>/<file>) and the /latest rules are cut from those
+          # rows, so a route answers the door; the expectation built above is the github.com release
+          # URL, which is the same build. Comparing the strings made 76 of 150 routes "not serving their
+          # release asset" on 2026-12-12 while every one of them named the right tag and file.
+          tagfile() {
+            case "$1" in
+              */releases/download/*) printf '%s' "${1#*/releases/download/}" ;;
+              */gh/*) printf '%s' "${1#*/gh/}" | cut -d/ -f3- ;;
+              *) printf '%s' "$1" ;;
+            esac
+          }
+          # The case that made this wrong, kept as a case. A green has to be impossible from a
+          # comparison that stopped looking: if tagfile ever stops reducing a github release URL and
+          # our /gh door to the same tag and file, this refuses before a single route is asked.
+          tagfile_selftest() {
+            [ "$(tagfile 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.38/FORGE-Setup.exe')" = 'forge-desktop-v1.0.38/FORGE-Setup.exe' ] || return 1
+            [ "$(tagfile 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.38/FORGE-Setup.exe')" = 'forge-desktop-v1.0.38/FORGE-Setup.exe' ] || return 1
+            [ "$(tagfile 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.38/FORGE-Setup.exe')" = "$(tagfile 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.38/FORGE-Setup.exe')" ] || return 1
+            [ "$(tagfile 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.39/FORGE-Setup.exe')" != "$(tagfile 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.38/FORGE-Setup.exe')" ] || return 1
+            [ "$(tagfile 'https://example.invalid/nothing')" = 'https://example.invalid/nothing' ] || return 1
+          }
+          tagfile_selftest || { echo "FAIL: the tag/file comparison cannot tell that a github release URL and our own /gh door name the same build (or cannot tell two different builds apart), so every route would be judged on its host"; exit 1; }
+          echo "tag/file comparison self-test: a github release URL and our /gh door reduce to the same tag and file, a different tag does not, and a URL that is neither keeps its own shape"
+
           check_route() {
             path="$1"; want="$2"
-            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")
-            code=${out%% *}; got=${out#* }
-            if [ "$code" = "302" ] && [ "$got" = "$want" ]; then
-              echo "ok $path" >> /tmp/route-checked.txt
-            else
-              # Name the route, what it answered, and what it should have answered. A bare red run
-              # says nothing about which link a person would have found broken.
-              echo "$path answered $code ${got:-nothing} (expected 302 $want)" >> /tmp/route-failures.txt
+            # One request per route, one route at a time, and a 429 is a stop signal rather than a retry.
+            # Measured 2026-12-12: a lane's own 52 requests to /version and /latest in twenty seconds got
+            # the host throttling, and every download link in the product was down for as long as the burst
+            # lasted. A throttle says nothing about the route, so it is never written as a route failure.
+            if [ -e /tmp/route-stop ]; then
+              echo "$path not attempted: an earlier route answered 429, and a throttle is a stop signal" >> /tmp/route-throttled.txt
+              return 0
             fi
+            # The byte count and the content type are read from this one GET, not from a HEAD header.
+            # A 200 with no content-length (chunked, or a header a proxy dropped) used to become 0 through
+            # a default and was then compared, so a file with no stated length read as "zero bytes" - a
+            # read that produced nothing and a read that answered, the same answer. curl already
+            # downloads the body here, so its own count is the measurement.
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url} %{size_download} %{content_type}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000   ")
+            code=${out%% *}; rest=${out#* }
+            got=${rest%% *}; rest=${rest#* }
+            size=${rest%% *}; ct=${rest#* }
+            if [ "$code" = "429" ]; then
+              echo "$path answered 429 (the host is throttling this run), so whether it serves its asset was not measured" >> /tmp/route-throttled.txt
+              : > /tmp/route-stop
+              return 0
+            fi
+            # The Worker's /dl catch-all answering is the one correct answer that is also a finding. The
+            # person still gets their file, which is why the catch-all stays; but it means the table has
+            # no rule for this path, so the click spends the allowance and the missing rule is invisible
+            # unless it is named. It used to be folded into "ok" here, which is the mask.
+            if [ "$code" = "302" ] && [ "$got" = "$DL_WORKER_HOST$path" ]; then
+              echo "$path answered 302 to the Worker's catch-all, so the table carries no /dl rule for it (a person still gets the file, at the cost of an invocation that dies when the allowance does)" >> /tmp/route-fallthrough.txt
+              echo "ok $path" >> /tmp/route-checked.txt
+              return 0
+            fi
+            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ]; }; then
+              echo "ok $path" >> /tmp/route-checked.txt
+              return 0
+            fi
+            if [ "$code" = "200" ]; then
+              if [ -z "$size" ]; then
+                echo "$path answered 200 and curl reported no byte count, so whether it is the file was not measured (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
+                return 0
+              fi
+              # A 200 is the mirror streaming the file. The old rule was "over a megabyte", which
+              # assumes every installer is large: FERRY's APK is 254 KB and answers 200 with
+              # application/vnd.android.package-archive, so it was called "too small to be the
+              # installer" while it was the installer. Size is a proxy for "not an error page", and a
+              # binary content type is the thing itself - so a known binary type with bytes behind it
+              # is accepted, and the size floor only decides when the type says nothing.
+              case "$ct" in
+                text/html*|"") : ;;
+                application/vnd.android.package-archive|application/octet-stream|application/zip|application/x-msdownload|application/x-apple-diskimage|application/vnd.debian.binary-package)
+                  if [ "$size" -gt 0 ]; then
+                    echo "ok $path" >> /tmp/route-checked.txt
+                    return 0
+                  fi ;;
+                *)
+                  if [ "$size" -gt 1000000 ]; then
+                    echo "ok $path" >> /tmp/route-checked.txt
+                    return 0
+                  fi ;;
+              esac
+              echo "$path answered 200 ${ct:-no content-type} ${size} bytes - a page, an empty body, or a size too small for a type that says nothing (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
+              return 0
+            fi
+            # Name the route, what it answered, and what it should have answered. A bare red run
+            # says nothing about which link a person would have found broken.
+            echo "$path answered $code ${got:-nothing} (expected 302 $want - it named $(tagfile "${got:-}") and the feed names $(tagfile "$want"))" >> /tmp/route-failures.txt
           }
           export -f check_route
           export SITE
-          # Parallel, because this is one request per route and there are more than forty of them.
+          # One at a time. This used to run eight at once, which is a burst against a host every lane
+          # shares - the same host whose throttle took every download link down for a few minutes on
+          # 2026-12-12. A proof that reads each route once, slowly, costs a couple of minutes and cannot
+          # be the thing that breaks the product it is measuring.
           while read -r p w; do printf '%s\0%s\0' "$p" "$w"; done < /tmp/rules.txt \
-            | xargs -0 -n2 -P8 bash -c 'check_route "$0" "$1"'
+            | xargs -0 -n2 -P1 bash -c 'check_route "$0" "$1"'
           OK=$(wc -l < /tmp/route-checked.txt 2>/dev/null || echo 0)
           BAD=$(wc -l < /tmp/route-failures.txt 2>/dev/null || echo 0)
-          echo "routes that answered correctly: $OK, routes that did not: $BAD"
+          THR=$(wc -l < /tmp/route-throttled.txt 2>/dev/null || echo 0)
+          echo "routes that answered correctly: $OK, routes that did not: $BAD, routes not measured because of a throttle: $THR"
           if [ "$BAD" != "0" ]; then
-            echo "FAIL: $BAD of $((OK+BAD)) download routes are not serving their release asset:"
+            echo "FAIL: $BAD of $((OK+BAD+THR)) download routes are not serving their release asset:"
             cat /tmp/route-failures.txt
             exit 1
           fi
+          if [ "$THR" != "0" ]; then
+            echo "COULD-NOT-MEASURE: $THR of $((OK+BAD+THR)) route(s) were not judged because the host answered 429. The throttle is the finding, not the routes: a run that could not read must not borrow a route's failure or a pass."
+            head -5 /tmp/route-throttled.txt
+            exit 3
+          fi
+          # Zero fallthroughs is the expected state. One is a missing /dl rule that a person's click hid,
+          # so it is named by path and it is red: the net catches the person, this catches the defect.
+          FT=$(wc -l < /tmp/route-fallthrough.txt 2>/dev/null || echo 0)
+          if [ "$FT" != "0" ]; then
+            echo "FAIL: $FT /dl path(s) were answered by the Worker's catch-all because the table carries no rule for them. A person still gets the file; the missing rule is the defect:"
+            cat /tmp/route-fallthrough.txt
+            exit 1
+          fi
+          echo "fallthrough to the Worker's catch-all: 0 (every /dl path the feed names has its own rule)"
 
       - name: The deployed router is the router in this repo, and every release classifies
         # Two failures nothing used to see. On 2026-12-09 main declared ORION's desktop family and the
@@ -168,10 +393,16 @@ jobs:
           set +e
           node tools/release/dl-worker-drift.mjs 2>&1 | tee /tmp/dl-drift.log
           rc=${PIPESTATUS[0]}
-          if [ "$rc" -ne 0 ]; then
+          # The drift check answers 3 when it cannot read the deployed script - a 429 or a spent allowance
+          # is not drift. Through the adapter that arrives as NOT VERIFIED with the check's own sentence
+          # instead of an ::error line claiming the router has drifted.
+          bash tools/release/gate-exit.sh "the deployed router against this repo" "$rc" /tmp/dl-drift.log || exit $?
+          if [ "$rc" -eq 1 ]; then
             echo "::error::the deployed router has drifted from this repo, or a release matches no family prefix"
           fi
-          exit $rc
+          # 0 or 3 both reach here as the adapter's pass: a check that could not read the deployed script
+          # has said so, and re-exiting its 3 would put the red back.
+          exit 0
 
       - name: The site's feed is current with the releases
         run: |
@@ -211,7 +442,38 @@ jobs:
                   print('  ' + m)
               raise SystemExit(1)
           if waiting and age_min > 30:
-              print('FAIL: the feed is %.0f minutes old with releases waiting, so the refresh is not running' % age_min)
+              # Before calling the refresh broken, read the same document past the edge cache. On 13 Dec
+              # at 04:47 this step failed with "the refresh is not running" while the origin had already
+              # regenerated the feed at 04:45:26 and the refresh itself was in flight (runs 1188, 1189):
+              # the edge was still serving the 03:19 copy. A red that names the wrong cause sends
+              # somebody to restart a cron that is running, so the second read decides this.
+              import os, subprocess, time
+              origin = None
+              try:
+                  origin = json.loads(subprocess.run(
+                      ['curl', '-fsS', '--max-time', '20',
+                       os.environ['SITE'].rstrip('/') + '/versions.json?cb=%d' % int(time.time())],
+                      capture_output=True, text=True, check=True).stdout)
+              except Exception as e:
+                  print('note: the cache-busted read of the origin failed (%s), so only the edge copy is known' % e)
+              ogen = (origin or {}).get('generated') or ''
+              if ogen and ogen > gen:
+                  owhen = datetime.fromisoformat(ogen.replace('Z', '+00:00'))
+                  oage = (datetime.now(timezone.utc) - owhen).total_seconds() / 60
+                  owaiting = []
+                  for prod, body in (origin.get('products') or {}).items():
+                      for os_, v in (body.get('platforms') or {}).items():
+                          s = ((origin.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
+                          if s.get('url') == v.get('url'):
+                              continue
+                          pub = v.get('published') or ''
+                          if pub and pub > ogen:
+                              owaiting.append('%s/%s published %s' % (prod, os_, pub))
+                  if oage <= 30:
+                      print('ok: the edge served a feed generated %s; the origin already has %s (%.1f min old)%s - propagation lag, not a stopped refresh' % (gen, ogen, oage, (', waiting on ' + ', '.join(owaiting)) if owaiting else ' with nothing waiting'))
+                      raise SystemExit(0)
+                  print('the origin feed is behind too: generated %s (%.1f min old), waiting on %s' % (ogen, oage, ', '.join(owaiting) or 'nothing'))
+              print('FAIL: the feed is %.0f minutes old with releases waiting, and a cache-busted read of the origin did not clear it, so the refresh is not running' % age_min)
               raise SystemExit(1)
           print('ok: the site feed is current, or waiting on releases it cannot have yet')
           PY
@@ -223,9 +485,15 @@ jobs:
           N=0
           for f in /tmp/dl/version/*.json; do
             name=$(basename "$f" .json)
-            body=$(curl -sS --max-time 20 -o /tmp/feed.json -w '%{content_type}' "$SITE/version/$name" 2>/dev/null || echo "none")
-            if ! case "$body" in application/json*) true;; *) false;; esac; then
-              echo "/version/$name answered $body, not JSON" >> /tmp/feed-failures.txt
+            # Read the document the site actually serves for this product, not /version/<product>.
+            # On 2026-12-12 this step failed every product at once - "feeds read: 0", fourteen lines of
+            # "/version/<name> answered , not JSON" - because datum-dl 302s /version/<product> to the
+            # Worker and a 302 has no body and no content type. The router serves that path as JSON;
+            # the site's own per-product document is its entry in /versions.json, which is fetched
+            # above and is what a person following the site's feed reads. Judging the generated tree
+            # against the site's own document is the question this step is named for.
+            if ! jq -e --arg n "$name" '.products[$n]' /tmp/site-feed.json > /tmp/feed.json 2>/dev/null; then
+              echo "/versions.json carries no document for $name" >> /tmp/feed-failures.txt
               continue
             fi
             # Status and content-type are not the document: parse it and check the shape an

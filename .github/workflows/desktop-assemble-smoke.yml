@@ -8,9 +8,22 @@ name: Desktop assemble smoke
 # This runs assemble the way a caller with no scheme does, twice: once with the flag absent and once with
 # it passed empty, which is what desktop-release.yml actually does. It needs no network, no electron and
 # no emulator, so it is cheap enough to run on every change to the shared desktop tooling.
+#
+# THE SECOND JOB IS ON WINDOWS ON PURPOSE. On 11 Dec an absolute path was substituted into the package
+# template and every Windows assembly died with "Bad escaped character in JSON" while the same code
+# assembled cleanly here, because a /tmp path carries no backslashes. A check that runs on a different
+# platform than the thing it checks is measuring a different thing, so the platform that ships the
+# installer gets its own dry assembly. It never packages anything: no electron download, no NSIS, no
+# signing - just assemble and read what it wrote.
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'tools/desktop/**'
       - '.github/workflows/desktop-release.yml'
@@ -18,10 +31,26 @@ on:
       # A product's own caller can reintroduce the same faults - a caller's grant block, or the shape in
       # which it passes an empty flag - so every desktop caller counts as a change to this check.
       - '.github/workflows/*-desktop.yml'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
+    paths:
+      - 'tools/desktop/**'
+      - '.github/workflows/desktop-release.yml'
+      - '.github/workflows/desktop-assemble-smoke.yml'
+      - '.github/workflows/*-desktop.yml'
 
 permissions:
   contents: read
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   assemble:
     runs-on: ubuntu-latest
@@ -41,6 +70,15 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+
+      # Every refusal in assemble.mjs, fired. The file carried seven of them with no case at all until
+      # 12 December: a refusal nobody has watched fail is a refusal that may never have worked. Each
+      # case assembles from a tree broken in exactly one way and requires that exact message back, and
+      # the control case proves a good tree still assembles - so a case cannot pass by everything
+      # failing. Proved able to fail by deleting the icon refusal and watching its case go red.
+      - name: Every refusal in assemble.mjs can fire
+        shell: bash
+        run: node tools/desktop/assemble.mjs --self-test
 
       - name: Assemble with no scheme, the way a caller that sets none does
         run: |
@@ -83,4 +121,147 @@ jobs:
             test -f "/tmp/fx/$d/main.js" && test -f "/tmp/fx/$d/preload.js" \
               || { echo "FAIL: $d is missing the shell's main.js or preload.js"; exit 1; }
           done
+          echo "== a quote, a backslash and an Arabic name are values, not syntax"
+          # Every placeholder in package.json.tmpl is a JSON string value, and until 11 Dec the assembler
+          # filled them by substituting into the template's text. A Windows path then became an invalid
+          # escape and killed Al-Hayat's assembly (run 48781100614), and every other field was still exposed.
+          # These inputs are the ones that break a text substitution and cannot break a value.
+          # Not $ARGS: that already carries --product and --site, and the assembler reads the first of each,
+          # so reusing it would assert against the fixture's own values and prove nothing.
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer /tmp/fx/renderer \
+            --slug fixture --appid com.example.fixture --version 0.0.1 --icon /tmp/fx/icon.png \
+            --out /tmp/fx/app-hostile --product 'Nur "القرآن"' --credit 'A\B' \
+            --description 'He said "hi" from C:\temp\app' \
+            --site 'https://example.invalid/?q="x"'
+          # The expectations live in a quoted heredoc so no shell escaping can edit them: this step is
+          # about what survives into JSON, and an expectation mangled by the shell would test the shell.
+          cat > /tmp/fx/want.json <<'WANT'
+          {"productName":"Nur \"القرآن\"","description":"He said \"hi\" from C:\\temp\\app","homepage":"https://example.invalid/?q=\"x\"","authorName":"A\\B","copyright":"A\\B Technology Group","dmgTitle":"Nur \"القرآن\" ${version}"}
+          WANT
+          node -e '
+            const pkg = require("/tmp/fx/app-hostile/package.json");
+            const want = require("/tmp/fx/want.json");
+            const got = {
+              productName: pkg.productName,
+              description: pkg.description,
+              homepage: pkg.homepage,
+              authorName: pkg.author.name,
+              copyright: pkg.build.copyright,
+              dmgTitle: pkg.build.dmg.title,
+            };
+            let bad = 0;
+            for (const k of Object.keys(want)) {
+              if (got[k] !== want[k]) { console.error("FAIL: " + k + " is " + JSON.stringify(got[k]) + ", not " + JSON.stringify(want[k])); bad = 1; }
+            }
+            if (bad) process.exit(1);
+            console.log("a quote, a backslash, an Arabic name and a query string all arrive as values, and ${version} stays text");
+          '
           echo "ASSEMBLE SMOKE: PASS - no scheme, empty scheme and a set scheme all assemble"
+
+  assemble-windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Assemble on the platform that ships the installer, and read back what it wrote
+        shell: bash
+        run: |
+          set -e
+          # One directory both shells agree on. Git Bash's /tmp is %TEMP%, while a Windows python
+          # reading '/tmp/x' means C:\tmp\x - so the mkdir and the write landed in two different
+          # places and the write is what raised: six runs in a row, 12:49Z to 13:22Z on 2026-12-11,
+          # while the ubuntu job in this same workflow passed. RUNNER_TEMP is the directory the runner
+          # guarantees and it follows the image; mkdir-ing C:\tmp would work only until the image
+          # changed. FXW is the windows path for python and node, FX the posix view for bash, and
+          # FXW is exported because python reads it from the environment rather than from a spliced
+          # string - a windows path pasted into Python source turns \t and \a into escapes.
+          FXW="${RUNNER_TEMP}/fx"
+          export FXW
+          FX=$(cygpath -u "$FXW")
+          mkdir -p "$FX/renderer"
+          printf '<html><head><meta name="build" content="fixture-web-v1"></head><body>fixture</body></html>' \
+            > "$FX/renderer/index.html"
+          python3 - <<'PY'
+          import base64, os
+          d = os.environ['FXW']
+          os.makedirs(d, exist_ok=True)
+          open(os.path.join(d, 'icon.png'), 'wb').write(base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
+          print('fixture written to ' + os.path.join(d, 'icon.png'))
+          PY
+          # The write and the read are the whole defect, so the file the assembler is handed is checked
+          # to exist, in this shell, at the path the assembler will be given. A fixture that was never
+          # written cannot reach the next line.
+          test -s "$FX/icon.png" || { echo "FAIL: no fixture icon at $FXW/icon.png - the write and the read are in different places again"; exit 1; }
+          echo "fixture icon: $(wc -c < "$FX/icon.png") bytes at $FXW/icon.png"
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer "$FX/renderer" \
+            --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
+            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/app-win" --serve-scheme ""
+          echo "assembled on windows; reading the package back"
+          node -e "
+            const fs = require('fs'), path = require('path');
+            const dir = process.env.FXW + '/app-win';
+            // require() parses the JSON, so an invalid escape in a spliced path fails here as it failed in
+            // the release build.
+            const pkg = require(path.join(dir, 'package.json'));
+            const inc = pkg.build && pkg.build.nsis && pkg.build.nsis.include;
+            if (!inc) { console.error('FAIL: the package names no nsis include, so a silent install keeps exiting 0 when it cannot write where it was told'); process.exit(1); }
+            const abs = path.resolve(dir, inc);
+            if (!fs.existsSync(abs)) { console.error('FAIL: nsis.include is ' + JSON.stringify(inc) + ' and nothing is at ' + abs + ' - electron-builder would fail the build, or worse, not use it'); process.exit(1); }
+            const body = fs.readFileSync(abs, 'utf8');
+            if (!/customInit/.test(body) || !/SetErrorLevel 3/.test(body)) { console.error('FAIL: the include at ' + abs + ' is not the one that refuses an unwritable folder'); process.exit(1); }
+            console.log('nsis.include is ' + JSON.stringify(inc) + ', resolves to ' + abs + ', and refuses with exit 3');
+          "
+          echo "ASSEMBLE SMOKE (windows): PASS"
+
+      - name: The plant - the fault this job exists for, put back on purpose, and it has to be caught
+        shell: bash
+        # A check that has only ever been seen to pass has not been tested, and this one guards a fault that
+        # is invisible on the platform we usually look from. So the fault is planted on every run: a copy of
+        # the shell whose template carries an ABSOLUTE PATH as JSON text, which is exactly what killed
+        # alhayat 2.6.14's Windows build. The assembler must refuse it with the same JSON error. On Linux the
+        # same plant parses cleanly, because the path has no backslashes there - that difference is the
+        # reason this job is on windows-2022 and not on the runner above.
+        run: |
+          set -e
+          FXW="${RUNNER_TEMP}/fx"
+          export FXW
+          FX=$(cygpath -u "$FXW")
+          rm -rf "$FX/planted-shell" "$FXW/planted-app"
+          mkdir -p "$FX/planted-shell"
+          cp -r tools/desktop/shell/. "$FX/planted-shell/"
+          python3 - <<'PY'
+          import os
+          p = os.path.join(os.environ['FXW'], 'planted-shell', 'package.json.tmpl')
+          s = open(p, encoding='utf-8').read()
+          old = '"shortcutName": "__PRODUCT__"'
+          assert old in s, 'the template no longer carries the nsis block this plant targets'
+          planted = os.path.abspath(os.path.join(os.environ['FXW'], 'planted', 'inc.nsh'))
+          if '\\' not in planted:
+            # The plant only reproduces the fault where a path carries backslashes. If that ever stops being
+            # true the step is measuring nothing, and saying so is better than a green that proves nothing.
+            raise SystemExit('FAIL: the planted path is ' + planted + ', which carries no backslash, so the plant cannot reproduce the fault on this platform')
+          s = s.replace(old, '"shortcutName": "__PRODUCT__", "include": "' + planted + '"', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('planted ' + planted + ' into the template as JSON text')
+          PY
+          set +e
+          out=$(node tools/desktop/assemble.mjs --template "$FXW/planted-shell" --renderer "$FXW/renderer" \
+            --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
+            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/planted-app" 2>&1)
+          rc=$?
+          set -e
+          printf '%s\n' "$out" | tail -4
+          if [ "$rc" -eq 0 ]; then
+            echo "FAIL: the planted fault assembled cleanly on windows - this job no longer covers the thing it was built for"
+            exit 1
+          fi
+          printf '%s\n' "$out" | grep -q 'Bad escaped character' \
+            || { echo "FAIL: the planted fault was refused, but not with the JSON error this job exists to catch"; exit 1; }
+          test ! -f "$FX/planted-app/package.json" \
+            || { echo "FAIL: the planted fault was refused and still wrote a package.json"; exit 1; }
+          echo "PLANT CAUGHT: an absolute path in the template is refused with the JSON error, and nothing was written"

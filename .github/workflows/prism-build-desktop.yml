@@ -52,8 +52,16 @@ on:
         required: false
         type: string
 
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   resolve:
+    # A release event fires for every product's tags, and on 12 December this workflow answered a
+    # forge-desktop-v1.0.39 tag by resolving and then skipping every job. Scope the listener to its own
+    # product's tags: a listener that answers the wrong product's release will one day do something
+    # worse than nothing.
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'prism-') }}
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.r.outputs.go }}
@@ -62,6 +70,11 @@ jobs:
       version: ${{ steps.r.outputs.version }}
       publish: ${{ steps.r.outputs.publish }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -69,7 +82,7 @@ jobs:
         id: r
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           EVENT: ${{ github.event_name }}
           REL_TAG: ${{ github.event.release.tag_name }}
         run: |
@@ -207,6 +220,9 @@ jobs:
         run: |
           set -e
           SRC=prism/desk-src
+          # The one shared updater log, placed beside main.js so the package carries the same
+          # implementation every product carries instead of its own.
+          cp tools/desktop/shell/updatelog.cjs "$SRC/updatelog.cjs"
           rm -rf "$SRC/app" && mkdir -p "$SRC/app" && cp -a /tmp/payload-web/. "$SRC/app/"
           test -f "$SRC/app/index.html" || { echo "FAIL: staged app has no index.html"; exit 1; }
           # The packaged shell is the repo file or the build stops here.
@@ -294,6 +310,19 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
+      # This job stages the app from artifacts and never checked the repository out, so
+      # $GITHUB_WORKSPACE/tools/... did not exist and the package-require check died with "Cannot find
+      # module .../tools/desktop/shell/check-package-requires.mjs" on all three legs (runs 49081924047,
+      # 49085500434). A sparse checkout of the one directory the checker lives in gives that absolute
+      # path something real without a full tree per leg.
+      # It goes FIRST, before the artifacts, because actions/checkout cleans the workspace by default:
+      # placed after the downloads it deleted `desk` and `wf` and every leg died with "working directory
+      # /Users/.../desk. No such file or directory" (run 49086043597). Measured, not assumed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/desktop/shell
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: prism-desk-staged
@@ -378,6 +407,11 @@ jobs:
           # accepted: the question is what is inside the package, not which separator the tool chose.
           grep -qE '^[/\\]app[/\\]index\.html$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no app/index.html"; exit 1; }
           grep -qE '^[/\\]main\.js$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no main.js"; exit 1; }
+          # Every relative require in the packaged main.js must resolve inside the package: PRISM's
+          # build.files is an allowlist, so a file main.js loads can be dropped while the build is green.
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
+          rm -rf /tmp/pkgreq && npx --yes @electron/asar extract "$ASAR" /tmp/pkgreq
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" /tmp/pkgreq --lane prism-${{ matrix.target }}
           if grep -qE '^[/\\]node_modules' /tmp/asar-list.txt || grep -qE '^[/\\]dist[/\\]' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
           rm -rf /tmp/x && mkdir -p /tmp/x && npx --yes @electron/asar extract "$ASAR" /tmp/x
           grep -q "UPDATE_BASE" /tmp/x/main.js || { echo "FAIL: the packaged main.js has no updater"; exit 1; }
@@ -443,8 +477,11 @@ jobs:
       # the payload's manifest. So on every payload run the desktop assets published, the web step then
       # failed with "jq: error: Could not open file tools/release/products.json", and the run went red
       # after a release that was already out. Sparse: the job needs that one directory, not the tree.
+      # Pinned for the same reason as the build checkout above: this job reads tools/release from the
+      # tree, and an unpinned checkout could hand it a publisher from a commit this run never built.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           sparse-checkout: tools/release
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -467,7 +504,7 @@ jobs:
       - name: Attach, then read the published files back
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # Each platform job writes its own SHA256SUMS.txt over its own output, and merging the
@@ -482,10 +519,16 @@ jobs:
           test "$_lines" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || {
             echo "FAIL: SHA256SUMS.txt does not cover every asset"; exit 1; }
           ls -l out
-          gh release view "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} >/dev/null 2>&1 || \
-            gh release create "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} \
+          # Three states, not two: a 403 reads exactly like "no such release" to a two-state guard.
+          RELTAG="${{ (inputs.tag || needs.resolve.outputs.tag) }}"
+          bash tools/release/release-exists.sh "$RELTAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
+            gh release create "$RELTAG" --repo ${{ github.repository }} \
               --title "PRISM desktop ${{ (inputs.version || needs.resolve.outputs.version) }}" \
               --notes "PRISM ${{ (inputs.version || needs.resolve.outputs.version) }} desktop, built from ${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }} (web build ${{ needs.prepare.outputs.build }})."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $RELTAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # A re-run must not validate one build and publish another. Anything this workflow would upload
           # that already sits under the tag is deleted HERE, loudly, before this run uploads - so the file
           # at the public URL is never a previous attempt's while this one is being checked. (REDLINE's
@@ -534,7 +577,7 @@ jobs:
       - name: Publish the web build the download router reads
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # The router resolves prism/web by the tag prefix prism-web-v, and no such tag existed, so the web
@@ -591,7 +634,7 @@ jobs:
           route_page() {
             local tmp got
             tmp=$(mktemp -d)
-            curl -sL --retry 4 --retry-all-errors "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1" -o "$tmp/route.zip" || { rm -rf "$tmp"; return 1; }
+            curl -sL --retry 4 --retry-all-errors "${{ vars.DL_WORKER_HOST }}/latest/prism/web?refresh=1" -o "$tmp/route.zip" || { rm -rf "$tmp"; return 1; }
             ( cd "$tmp" && unzip -q -o route.zip index.html >/dev/null 2>&1 )
             got=$(sha256sum "$tmp/index.html" 2>/dev/null | cut -d' ' -f1)
             rm -rf "$tmp"
@@ -600,9 +643,13 @@ jobs:
           if route_page; then
             echo "web route ok: prism/web already hands back ${BUILD}, the page the site serves ($SITE_SHA)"
           else
-            gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+            if [ "$rel" = 4 ]; then
               gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web ${BUILD}" \
                 --notes "PRISM web build ${BUILD}, the build the live site serves. This is the release the download router reads for prism/web."
+            elif [ "$rel" != 0 ]; then
+              echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+            fi
             # The route keeps the web zip's own name, whatever the payload called its copy: a person who
             # downloads prism/web gets prism-v<build>-web.zip, the same name the web deploy publishes.
             mkdir -p /tmp/route && cp "$ZIP" "/tmp/route/prism-v${N}-web.zip"
@@ -613,7 +660,20 @@ jobs:
             # flipped at 05:05:29Z, driven by a workflow_run chain that only fires once the release job has
             # ended. A wait for something that cannot happen until you finish is a timeout with extra steps,
             # so the dispatch goes inside the wait.
-            gh workflow run dl-worker-deploy.yml --repo ${{ github.repository }} ||               echo "WARN: could not dispatch dl-worker-deploy; the pointer will move only on the release-event chain, ~10 min"
+            # The exit code is carried, and the script's own output is printed. Two things were wrong with
+            # "|| echo": it discarded the code, so a refused dispatch reported as a success with a line of text,
+            # and it never showed what the script itself said, so a refusal printed only the echo's sentence.
+            # ask-router-deploy.sh exits 0 or 1 today (0 asked or already in flight, 1 refused or nothing to
+            # ask); 3 is mapped because the fleet rule names it and the script may grow into it, but a 3 cannot
+            # come out of it today.
+            ask_code=0
+            ask_out=$(bash tools/release/ask-router-deploy.sh 2>&1) || ask_code=$?
+            if [ -n "$ask_out" ]; then printf '%s\n' "$ask_out"; fi
+            case "$ask_code" in
+              0) ;;
+              3) echo "FAIL: could not measure the router dispatch - ask-router-deploy.sh exited 3, so nothing here proves dl-worker-deploy was asked; the pointer will move only on the release-event chain, ~10 min"; exit 3 ;;
+              *) echo "FAIL: the router dispatch failed - ask-router-deploy.sh exited $ask_code"; exit 1 ;;
+            esac
             # A release asset is readable a moment before it settles, so the read is retried rather than
             # called wrong on the first look. The 10 minutes below is a bound on a worker deploy that
             # normally takes 2-4 minutes, not a guarantee about propagation: if the router is slower than

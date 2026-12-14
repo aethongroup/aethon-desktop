@@ -109,7 +109,7 @@ jobs:
       - name: Verify the packaged packs against the payload manifest
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # This is the windows build job: it has work/dist, not lin/. Listing a directory that is
@@ -133,7 +133,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.RELEASE_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
           tar -xzf kit.tgz
           python3 - <<'KPEOF'
           p = 'host/SetupForm.cs'
@@ -234,7 +234,7 @@ jobs:
             if (-not $vj) { $fails += "the packaged web has no version.json" }
             elseif ($vj.version -ne $ver) { $fails += "version.json says $($vj.version), the package says $ver" }
             if ($datum -lt 1) { $fails += "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { $fails += "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch ($env:DL_WORKER_HOST -replace '^https://','')) { $fails += "update host is not aethon-dl: $ub" }
             $mj = (Get-FileHash rb$i\main.js -Algorithm MD5).Hash.ToLower()
             $wantMj = ((Get-Content web-taken.txt | Where-Object { $_ -match '^mainjs_md5=' }) -replace '^mainjs_md5=','').Trim()
             if ($mj -ne $wantMj) { $fails += "installed main.js is not the one this build wrote: got $mj want $wantMj" }
@@ -249,7 +249,7 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\silent"
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=`"$dir`"" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish in 4 minutes: the host is waiting for a click" }
           Write-Host "silent install exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }
@@ -415,7 +415,7 @@ jobs:
     # gh release download ran unauthenticated here and the runner's shared IP hit the anonymous
     # API rate limit, so the job died before building anything. The job token is not a secret.
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -503,7 +503,7 @@ jobs:
       - name: Verify the packaged packs against the payload manifest
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           for i in 1 2 3 4; do
@@ -695,13 +695,22 @@ jobs:
         if: always()
         run: |
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git clone --depth 1 https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
+          git clone --depth 1 https://x-access-token:${{ secrets.RELEASE_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
           cd repo
           git fetch origin prism1061-evidence-PRISM && git checkout prism1061-evidence-PRISM || git checkout --orphan prism1061-evidence-PRISM
           mkdir -p ev/linux-ui && cp -r ../evidence-linux/* ev/linux-ui/ 2>/dev/null || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add ev
-          git commit -m "linux ui flows evidence" || exit 0
-          git push origin prism1061-evidence-PRISM || git push -f origin prism1061-evidence-PRISM
+          if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
+          git commit -m "linux ui flows evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push origin prism1061-evidence-PRISM || git push -f origin prism1061-evidence-PRISM || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest
@@ -733,7 +742,7 @@ jobs:
           path: lin
       - name: Publish prism-v1.0.61
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           # The pack manifest is read below; this job never downloaded it, so the read died after the
           # artifacts were already checksummed. Same file the other jobs verify against.
@@ -768,7 +777,9 @@ jobs:
           print('locales where the package carries fewer keys than the web: %d' % len(short))
           for loc,p,w in short: print('  %s packaged=%d web=%d' % (loc,p,w))
           PYEOF
-          gh release view prism-v1.0.61 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.61 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.61" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          bash tools/release/release-exists.sh prism-v1.0.61 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then gh release create prism-v1.0.61 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.61" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether prism-v1.0.61 exists, so nothing was created"; exit 3; fi
           # This workflow has no checkout of the repo - it unpacks a tarball into work/ - so the shared
           # publisher is read from main rather than found at a path under the current directory.
           mkdir -p /tmp/guard
@@ -789,7 +800,7 @@ jobs:
       - name: Ask the download feed to rebuild
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/release/ask-feed-rebuild.sh
           echo "prism-v1.0.61 is published"
           echo "every published artifact carries its own checksum"

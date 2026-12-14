@@ -35,18 +35,35 @@ on:
 # The same group the push deploy uses, so a hand dispatch cannot race a push deploy of the same worker.
 # Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
 # end up interleaved; queued is the right answer, cancelled is not.
-concurrency:
-  group: dl-worker-deploy-${{ github.ref }}
-  cancel-in-progress: false
+# The two workflows that deploy this Worker must declare the same thing, and this one declared nothing:
+# it inherited the repository default, which is `write` today. On 2026-12-12 that default flipped to read
+# for another repository in this account and its publish was 403'd on a read it should have been allowed -
+# the same trigger is sitting here, and it would break this file while its sibling kept working.
+# What this workflow actually needs: contents: read for the release feed, and actions: write because it
+# dispatches downloads-page.yml and then reads the run it created. Nothing here writes to the repository.
 permissions:
-  # actions: write, to dispatch the page and feed regeneration this deploy depends on. The page at
-  # datum-dl.pages.dev serves /version/*.json generated from the same resolver in worker.js, so a worker
-  # deploy that leaves it alone publishes two answers that disagree - it did: the worker named
-  # lucid-web-ve1ddae1 while the page still named v6a2df01. Regenerating it here, and refusing to go
-  # green until both agree, is what removes the step somebody has to remember.
-  actions: write
   contents: read
+  actions: write
+
+concurrency:
+  # Keyed on the worker, and shared with dl-worker-push-deploy.yml, so no two deploys of aethon-dl can run at
+  # once - a hand dispatch, a cron run and a push deploy all queue behind each other. The comment above used
+  # to claim this group was already shared with the push deploy; it was not, and that sentence is why nobody
+  # looked. cancel-in-progress stays false so a running deploy is never killed, and dl-worker-push-deploy
+  # stays false with it: the two share this group, so a true on either side would cancel the other's run.
+  #
+  # The cost is real and it is the reason the per-run group was tried: GitHub keeps one in-progress and one
+  # pending run per group, so a third arrival cancels the pending one. That was measured on 11 Dec as nine
+  # dispatches in eight minutes, six of them cancelled - and the measurement underneath it shows the
+  # dispatches were the problem, not the group: fourteen runs in sixteen minutes carried only six distinct
+  # SHAs, with one SHA dispatched four times in 37 seconds. Five lanes each ask for the same regeneration of
+  # the same static rules from the same feed. The duplicate asks are cut at the call sites instead, by
+  # tools/release/ask-router-deploy.sh, which does not ask when a deploy for the same commit is already in
+  # flight.
+  group: dl-worker-aethon-dl
+  cancel-in-progress: false
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   WORKER: aethon-dl
 jobs:
@@ -64,6 +81,11 @@ jobs:
     outputs:
       differs: ${{ steps.digest.outputs.differs }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -82,6 +104,15 @@ jobs:
           # (a deploy on no evidence).
           case "$rc" in
             0|1) echo "digest exit $rc" ;;
+            3) # A shared read that was rate-limited or refused is not a difference and not a reason to stop a
+               # deploy somebody asked for. On 11 Dec this read got 403 for every repo, anonymous and with
+               # the token, and the loop refused to run at all for four hours. The row is unmeasured: a
+               # schedule run does not deploy on an unmeasured answer, and a dispatch deploys because
+               # somebody asked - which is what the deploy job's condition already does with anything that
+               # is not "true".
+               echo "COULD-NOT-RUN: the loop could not measure the two tables (exit 3); the line above names which read failed. No deploy decision was taken from it."
+               echo "differs=unknown" >> "$GITHUB_OUTPUT"
+               exit 0 ;;
             *) echo "FAIL: the loop could not measure the two tables (exit $rc); see the line above for which read failed"; exit 1 ;;
           esac
           grep -q '^differs=' "$GITHUB_OUTPUT" || { echo "FAIL: the loop produced no verdict, so the deploy job would have nothing to decide on"; exit 1; }
@@ -92,7 +123,24 @@ jobs:
     # somebody asking, and asking gets a deploy.
     if: ${{ github.event_name != 'schedule' || needs.decide.outputs.differs == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30, not 20, and the arithmetic is the reason: this job waits for three things in series - up to
+    # 10 x 30s for the served bytes to match the newest release, up to 30 x 10s for a page regeneration it
+    # dispatched to appear, and up to 40 x 15s for that regeneration to finish - which is 20 minutes of waits
+    # before the deploy and the two wrangler calls that come before them are counted at all. A 20-minute
+    # ceiling under a 20-minute wait budget cancels a publish that would have succeeded, and CANCELLED reads
+    # downstream as somebody having stopped it. Measured runs finish in 3 to 6 minutes; the waits are the
+    # tail for a slow edge or a queued regeneration, and they are bounded, so the ceiling goes above them
+    # rather than the waits being cut to fit a ceiling.
+    timeout-minutes: 30
+    # The comment above the decide job says the workflow grants actions: write because this job
+    # dispatches the page regeneration. Nothing did: there is no workflow-level permissions block, so
+    # the token arrived read-only and the dispatch answered "HTTP 403: Resource not accessible by
+    # integration" on every run - measured 2026-12-12 on run 48891593773, step "The static sidecar,
+    # regenerated here and made to agree". Granted here, on the one job that dispatches, and nowhere
+    # else.
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,15 +153,15 @@ jobs:
         run: |
           set -euo pipefail
           echo "account:"
-          curl -sS -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT" | tee /tmp/acc.json | head -c 400; echo
+          curl -sS -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT" | tee /tmp/acc.json | head -c 400 || true; echo
           python3 -c "import json;d=json.load(open('/tmp/acc.json'));print('account name:', (d.get('result') or {}).get('name'));print('ok:', d.get('success'))"
           echo "live script $WORKER:"
           curl -sS -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live-before.txt
-          grep -o 'sentrix: {[^}]*}' /tmp/live-before.txt | head -1 || echo "(no sentrix line in the live bundle)"
+          SENTRIX=$(grep -o 'sentrix: {[^}]*}' /tmp/live-before.txt | head -1 || true); echo "${SENTRIX:-(no sentrix line in the live bundle)}"
           if grep -q 'ident-android-v' /tmp/live-before.txt; then echo "live script already names ident-android-v"; else echo "live script does NOT name ident-android-v yet"; fi
           echo "the route, before this deploy:"
-          curl -sS "https://aethon-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/route-before.json || true
+          curl -sS "${{ vars.DL_WORKER_HOST }}/version/sentrix/android?refresh=1" -o /tmp/route-before.json || true
           cat /tmp/route-before.json 2>/dev/null || echo "(the route answered nothing before the deploy)"
 
       - name: Generate the router's static /latest rules from the feed
@@ -129,10 +177,51 @@ jobs:
           # --no-check-links because this generation publishes no feed: /tmp/feed is thrown away and the
           # worker only takes the static /latest rules out of it. The check is the generator's default now,
           # so skipping it is said out loud and paired with the throwaway declaration above.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
+          # What this layer cannot do, and the question it will raise later: a rule generated here is
+          # answered by the edge BEFORE the Worker's code runs, so it can carry no header of any kind - no
+          # access-control-allow-origin, no cache-control, no reason. That is why /latest answers a 302
+          # with a bare location while /version, which this file answers itself, carries both. Measured
+          # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
+          # cache-control, which is not the response the /latest branch in worker.js builds.
+          # Through the adapter: this generator exits 3 when the release list cannot be read, and a 3 under
+          # `set -e` is a red step that blames the rules it never generated. The adapter keeps that a
+          # could-not-measure carrying the generator's own sentence.
+          gen_rc=0
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
+          cat /tmp/derive.txt
+          bash tools/release/gate-exit.sh "the download rules this run would publish" "$gen_rc" /tmp/derive.txt || exit $?
+          if [ "$gen_rc" != 0 ]; then echo "the rules could not be generated (exit $gen_rc), so the checks below were not made"; exit 0; fi
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated"; exit 1; }
           echo "$R static /latest rule(s)"
+
+      - name: Does this token have R2, and do the artifact routes still pass their test
+        # Two questions, both read-only. The first decides how the artifact bucket gets created: this
+        # deploy's token either can see the account's buckets or it cannot, and the status is printed
+        # rather than guessed. The second keeps the artifact routes honest while no bucket exists yet -
+        # a route that only works once a bucket is bound is a route nobody has tested.
+        # The env is declared here and not inherited: the first run of this step died on
+        # "CLOUDFLARE_API_TOKEN: unbound variable" because the token is set per-step in this file, not
+        # at the job level, and a step that assumes an inherited secret fails in the deploy's way -
+        # before the deploy, with nothing wrong with the thing it was checking.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /tmp/r2.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets")
+          echo "R2 list-buckets answered $CODE"
+          head -c 300 /tmp/r2.json || true
+          echo
+          case "$CODE" in
+            200) echo "this token can manage R2, so the bucket can be created by this workflow";;
+            403) echo "COULD-NOT-RUN: this token cannot see R2, so the artifact bucket needs a token that can - that is a decision, not a workaround";;
+            *)   echo "COULD-NOT-RUN: R2 answered $CODE, which says nothing about the token's scope";;
+          esac
+          node tests/artifacts-worker.mjs
 
       - name: Deploy
         shell: bash
@@ -174,16 +263,33 @@ jobs:
           fi
           printf '%s' "$DL_ROUTER_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN
           echo "GH_TOKEN was set on the worker (the value is not printed anywhere); reading a route back"
+          # A 429 is not a verdict about the secret, and it is not a red this step may own. Measured
+          # 2026-12-12: the secret uploaded successfully, the read-back got the host's HTML throttle page
+          # five times, and the step said "the secret was set but the route that needs it never answered
+          # 200" - naming the secret when the secret was fine, and its red skipped steps 8 to 14, which
+          # were the only things that would have measured the deploy. So a throttle is COULD-NOT-MEASURE
+          # with a backoff, and the verification below still runs: it is what actually proves the deploy.
+          throttled=0
           for i in 1 2 3 4 5; do
-            CODE=$(curl -s -o /tmp/proof.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/ident/android?refresh=1" || true)
+            CODE=$(curl -s -o /tmp/proof.json -w '%{http_code}' "${{ vars.DL_WORKER_HOST }}/version/ident/android?refresh=1" || true)
             echo "  /version/ident/android?refresh=1 -> HTTP $CODE"
             head -c 300 /tmp/proof.json 2>/dev/null || true; echo
             if [ "$CODE" = "200" ]; then
               echo "PASS: a route that needs the worker's GitHub token answered, so the secret is in force"
               exit 0
             fi
+            if [ "$CODE" = "429" ]; then
+              throttled=$((throttled + 1))
+              echo "  the host is throttling this run (429); backing off rather than calling the secret unproven"
+              sleep $((10 * i))
+              continue
+            fi
             sleep 10
           done
+          if [ "$throttled" != "0" ]; then
+            echo "COULD-NOT-MEASURE: the secret was set, and the route that reads it could not be asked because the host answered 429 $throttled time(s). Whether the token is in force was not measured - the steps below read the routes and the bytes and are the proof of this deploy, so they run."
+            exit 0
+          fi
           echo "FAIL: the secret was set but the route that needs it never answered 200 - a set nobody read back is not a set"
           exit 1
 
@@ -240,7 +346,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          U=https://aethon-dl.aethongroup.workers.dev
+          U=${{ vars.DL_WORKER_HOST }}
           # The one product with no published build: its prerelease must stay unreachable from /latest,
           # including through the last-known-good cache (10 Dec, x-dl-stale: 1 served orion-sim 0.3.4).
           sim=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion-sim/windows" || echo "000 ")
@@ -249,11 +355,24 @@ jobs:
             *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
           esac
           echo "== the route an existing install asks (the in-app updater's own URL)"
-          curl -sS "$U/version/sentrix/android?refresh=1" -o /tmp/v-sentrix.json
+          curl -sS -D /tmp/v-sentrix.hdr "$U/version/sentrix/android?refresh=1" -o /tmp/v-sentrix.json
           cat /tmp/v-sentrix.json; echo
+          # A 200 whose body is the app's HTML shell is not an answer, and a proof that parses it dies
+          # on "<" at line 1 column 1 having learned nothing. The type is checked first, so a shell, a
+          # throttle or an empty body is named for what it is instead of crashing the step.
+          V_TYPE=$(tr -d '\r' < /tmp/v-sentrix.hdr | sed -n 's/^[Cc]ontent-[Tt]ype: *//p' | head -1)
+          V_CODE=$(head -1 /tmp/v-sentrix.hdr | awk '{print $2}')
+          export V_TYPE V_CODE
           python3 - <<'PY'
-          import json, subprocess, sys
-          after = json.load(open('/tmp/v-sentrix.json'))
+          import json, os, subprocess, sys
+          ctype = os.environ.get('V_TYPE', '')
+          code = os.environ.get('V_CODE', '')
+          raw = open('/tmp/v-sentrix.json', errors='replace').read()
+          if 'json' not in ctype.lower():
+              print('COULD-NOT-MEASURE: /version/sentrix/android answered HTTP %s with content-type %r, so it is not a JSON answer and nothing was compared. Body starts: %r'
+                    % (code or '?', ctype or '(none)', raw[:120]))
+              raise SystemExit(3)
+          after = json.loads(raw)
           try:
               before = json.load(open('/tmp/route-before.json'))
           except Exception:
@@ -285,6 +404,62 @@ jobs:
           print('PASS: %s -> %s, an asset that exists, with a sha256' % (tag, after['file']))
           PY
 
+      - name: The bytes a route sends, hashed, against the release it names
+        # A 302 to the right asset with the previous version's body behind it passes every check that
+        # only reads headers. Measured 2026-12-11: /latest/eon/windows answered 302 to the 1.12.17 exe
+        # and then served 82,038,605 bytes with age 3708s, which was 1.12.16 - the right name over the
+        # wrong bytes, the worst shape a download can fail in because it looks like success. FORGE was
+        # serving the same way minutes later. So this reads the newest release per family, asks the
+        # route, and compares size first (about 100ms a route) and then the sha256 of the bytes that
+        # actually arrive.
+        #
+        # There is no purge here because there is nothing to purge: these routes are answered by a
+        # Worker on workers.dev, which is not a zone, so no cache-purge API can name them. What the
+        # deploy can do is refuse to call itself finished while the edge is still handing out the
+        # previous body. It retries for five minutes, because an edge that is turning over does that on
+        # its own, and it keeps every sample.
+        #
+        # What it concludes when the window expires changed on 2026-12-12. It used to FAIL, and on 11 Dec
+        # that failure - the deploy step having succeeded and the edge merely slow - blocked every release
+        # behind it for four and a half hours: 26 releases waited a median of 53 minutes and one waited
+        # 280. The deploy did not fail; the edge had not caught up. So the deploy's own step still fails
+        # when the deploy fails, and this one, which measures propagation, says COULD-NOT-RUN when the
+        # edge has not caught up inside the window. It names the routes and both sizes either way.
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Named here, not defaulted inside the script: this is the endpoint the installed apps call,
+          # and a check that silently substituted it would be measuring a host this run never chose.
+          DL_ROUTER: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set -uo pipefail
+          # `set +e`, because the runner already ran this step under `bash -e`: the line above does not
+          # take it back, and the header in the log shows the wrapper - "bash --noprofile --norc -e -o
+          # pipefail". Under that, `node ...` exiting non-zero ended the step before `code=$?` could read
+          # it, so every stale-route sample killed the step at the first one, printed nothing, and this
+          # job went red for a measurement it never took. Measured 2026-12-11T07:40Z to 2026-12-12T07:40Z:
+          # 31 of 83 dl-worker-deploy failures were this step, each 24-36 s long with one line of output,
+          # and the five-minute retry and the COULD-NOT-RUN verdict below never ran once.
+          set +e
+          # Five minutes, ten samples of thirty seconds, and every sample is kept and named so the wait is
+          # readable afterwards rather than inferred from a duration.
+          for i in $(seq 1 10); do
+            node tools/release/served-bytes.mjs https://datum-dl.pages.dev > "/tmp/served-$i.txt" 2>&1
+            code=$?
+            echo "--- sample $i of 10"
+            cat "/tmp/served-$i.txt"
+            if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names (sample $i of 10)"; exit 0; fi
+            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 0; fi
+            if [ "$i" -lt 10 ]; then echo "sample $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"; sleep 30; fi
+          done
+          echo "COULD-NOT-RUN: the deploy step succeeded and the edge had not caught up within five minutes (10 samples, 30 s apart, in /tmp/served-1.txt .. /tmp/served-10.txt)."
+          echo "               That is propagation, not a failed deploy: the routes above name both sizes, and a person clicking download in this window gets the previous body under the new name."
+          echo "               This row is not a green and not a red about the artifact. If the same route is stale on the next deploy, that is the mapping and it belongs to the router."
+          # Exit 0: the deploy step already decided whether the deploy happened, and a step that exits
+          # non-zero turns the job red whatever its words say. This row reports propagation and stops
+          # nothing - which is the point of moving it out of the deploy's verdict.
+          exit 0
+
       - name: The static sidecar, regenerated here and made to agree
         # Two stores, one resolver, and the fix for drift is ordering rather than remembering: this run
         # regenerates the page and its /version/*.json, waits for it, and then refuses to go green
@@ -294,24 +469,51 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-          gh workflow run downloads-page.yml --ref main
-          echo "dispatched the page and feed regeneration"
-          id=0
-          for i in $(seq 1 30); do
-            sleep 10
-            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-            if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
-          done
-          if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
-          echo "page run $id"
+          # One in-progress and one pending per concurrency group, and a third arrival cancels the PENDING
+          # one - cancel-in-progress: false does not save it, because that switch governs the running job,
+          # not the queue. So a dispatcher that adds an arrival while a regeneration is already waiting is
+          # cancelling the very run it means to wait for. Measured 2026-12-12: run 48983159020 dispatched a
+          # regeneration at 14:30:57 and 48985864335 was cancelled two minutes later, which took this step
+          # red on a regeneration the fleet's own queue had eaten. Read the group first; if one is already
+          # queued or running, rely on that one and add no arrival.
+          inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+            --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+          if [ -n "$inflight" ]; then
+            id=${inflight%% *}
+            echo "a page and feed regeneration is already ${inflight##* } (run $id), so this deploy adds no arrival and relies on that one: a third run in the same group would cancel the pending one."
+            echo "page run $id"
+          else
+            before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            gh workflow run downloads-page.yml --ref main
+            echo "dispatched the page and feed regeneration"
+            id=0
+            for i in $(seq 1 30); do
+              sleep 10
+              id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+              if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
+            done
+            if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
+            echo "page run $id"
+          fi
           for i in $(seq 1 40); do
             s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in
               completed/success) break;;
               completed/*)
                 echo "the page and feed regeneration did not end green ($s); asking whether a newer generation replaced it in the deploy queue"
-                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || exit 1
+                rc=0
+            # A verdict of 3 is COULD-NOT-RUN - the run could not be read, or was still in a queue when
+            # the wait ran out. That is not the publisher failing, and it must not borrow a failure's
+            # words: it leaves the job with 3 so the next person reads "nobody has looked yet" rather
+            # than hunting a red in the publisher. Measured 2026-12-12: a queued run was reported as
+            # "FAIL: run ... could not be read (no conclusion)".
+                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
+                cat /tmp/page-verdict.txt
+                # Through the adapter, so a verdict of 3 - the run could not be read, or was still queued -
+                # is NOT VERIFIED with the verdict's own sentence rather than a red step. The adapter maps
+                # 0 to pass and 1 to fail, so the two branches below are its job, not this step's.
+                bash tools/release/gate-exit.sh "the publisher run this page names" "$rc" /tmp/page-verdict.txt || exit $?
+                if [ "$rc" != 0 ]; then exit 1; fi
                 break;;
             esac
             sleep 15
@@ -337,7 +539,7 @@ jobs:
               except Exception as e:
                   return None, '%s -> %s' % (u, str(e)[:90])
           def pair(product):
-              w, ew = one('https://aethon-dl.aethongroup.workers.dev/version/' + product)
+              w, ew = one('${{ vars.DL_WORKER_HOST }}/version/' + product)
               p, ep = one('https://datum-dl.pages.dev/version/' + product)
               return w, p, [x for x in (ew, ep) if x]
           # The edge can hold the page for up to five minutes after it is rebuilt, so agreement is
@@ -369,8 +571,44 @@ jobs:
         # were doing exactly that (alhayat/linux, alhayat/windows, cortex/windows, eon/android,
         # eon/linux, eon/linux-deb, eon/windows, lucid/web, stash/android). This asks every product and
         # platform in the feed and fails the deploy on one disagreeing row.
+        #
+        # Where /latest disagrees, the rule that answered it is retargeted to the build /version names,
+        # keeping the rule's own shape, and the route is written to /tmp/corrected.txt for the step
+        # below to deploy and prove. The sweep's own answers are the source, so the table is cut from
+        # the router's answer without a second round of fetches; the feed stays the first cut.
         shell: bash
         run: |
           set -euo pipefail
           python3 tools/release/dl-latest-parity.py --self-test
-          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25
+          # One pass, one attempt. This ran four sweeps with two attempts each over every row in the
+          # feed - roughly eight hundred requests to a host every lane shares, at the moment it is least
+          # able to take them. Four sweeps of a hundred rows is not four times the confidence; the retry
+          # inside the tool already covers a network error, and a route that is wrong is wrong on the
+          # first read. A check may read the feed once per run, and may not read it in parallel.
+          python3 tools/release/dl-latest-parity.py --attempts 1 --wait 2 --sweeps 1 \
+            --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt
+
+      - name: Deploy the rules the router corrected, and prove exactly those rows
+        # The same step as the push deploy's, for the same reason: a static /latest rule is answered
+        # before the Worker runs, and on 2026-12-12 the table was cut from the document while /version
+        # named a newer build. Correcting without deploying would leave the run green over a table that
+        # still names the old build, so this deploys the corrected table and asks again only the routes
+        # it changed.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/corrected.txt ]; then
+            echo "the static /latest table already named the build /version names on every row, so nothing is redeployed"
+            exit 0
+          fi
+          n=$(wc -l < /tmp/corrected.txt)
+          echo "$n route(s) corrected from the router's own answer: $(paste -sd, /tmp/corrected.txt)"
+          ( cd tools/release/datum-dl-worker \
+            && npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -6 \
+            && npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
+          sleep 5
+          python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
+            --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20

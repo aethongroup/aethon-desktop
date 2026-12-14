@@ -60,7 +60,7 @@ jobs:
           path: out
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1WkTnepZLrs7RsPV2SEr6FiC90U8IATTh&export=download&confirm=t' -o out/PRISM-Android.apk
           echo "4e75d1d18cf27c82459832463b2faf43  out/PRISM-Android.apk" | md5sum -c -

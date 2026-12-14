@@ -1,0 +1,76 @@
+name: Nur scroll frames - what a person sees after a scroll
+# Why this exists: run 48775637939's story loop looked ten times and reported "no story card on the glass",
+# going from 125 text nodes on the first look to 1 on every look after it. A text-node count cannot say
+# whether the screen went blank, scrolled into a sparse area, or is drawing something the counter cannot
+# see. Two screenshots settle it, because a picture of the screen is the thing a person actually gets.
+#
+# What it measures, and nothing else:
+#   00-home.png                 the app as it opens
+#   01-after-one-scroll.png     one swipe up the screen
+#   02-after-two-scrolls.png    a second swipe
+#   focus.txt                   what the window manager said was focused at each of those three moments,
+#                               so "the app never came to the front" is a named state with evidence rather
+#                               than a verdict
+#
+# It does not judge the product and it does not pass or fail on what it sees: it takes pictures and
+# records the focus, and a person reads them. A run that cannot take the pictures says COULD-NOT-RUN.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build run holding the APK artifact
+        required: true
+        default: '48775637939'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Take the APK from the build run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir dl --pattern 'nur-android-*' \
+            || gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir dl
+          APK=$(find dl -name '*.apk' | head -1 || true)
+          test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to open"; exit 1; }
+          cp "$APK" nur.apk
+          echo "candidate: $APK $(stat -c%s nur.apk) bytes sha256 $(sha256sum nur.apk | cut -d' ' -f1)"
+      - name: Install, open, and photograph the screen between two scrolls
+        uses: ./.github/actions/android-emu
+        with:
+          # One line, because reactivecircus runs each line of a script: block as its own sh -c, so a
+          # function defined across lines never becomes a function - the first attempt died with
+          # "Syntax error: end of file unexpected" before the app was even installed. The work lives in a
+          # file the lane owns, and this line calls it.
+          script: bash nur-android-src/gate/scroll-frames.sh
+      - name: Keep the frames and the focus record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-scroll-frames
+          path: ev
+          if-no-files-found: warn

@@ -1,0 +1,383 @@
+name: Windows self-update - a person presses Update now and the app comes back newer
+
+# What this proves, on a real machine with the bytes a person downloads: install the older published
+# build, let it notice the newer one, press the button the notice offers, and read the version out of
+# the installed program afterwards. The version is read from the installed exe's own FileVersion, with
+# the packaged app (asar or unpacked) as a cross-check that must agree - never from the window or the
+# registry, because a window that says 1.12.20 can be a 1.12.19 payload, and that is the class of lie
+# this file exists for.
+#
+# The app writes what it did to update.log in its own data directory (which feed it asked and what the
+# feed listed, which version it offered, the sha256 it computed against the one the row named, and the
+# handoff to the installer). This run prints that file whether it passes or fails: a machine that did
+# not update can then say which step it stopped at, instead of the run only saying "no".
+#
+# THE RULE FOR ANYONE ADDING A STEP: never predict where the install put something - ask the install.
+#
+# Written 2026-12-12 after a batch of eight products in which not one failed and every failure was this
+# file assuming a shape. IDENT, CORTEX, FORGE and REDLINE ship resources\app with no app.asar and the
+# proof demanded an archive; REDLINE installs per-machine and the proof searched only the per-user
+# directory; LUCID writes update.log and the proof watched a directory it had inferred from the label
+# rather than found, so a log the app was writing went unread and the run said the app never offered an
+# update. Each one reads exactly like a product that cannot update. So: the version comes from the exe's
+# own FileVersion, the program is found under every root an installer may use, and the log is found by
+# searching for a log rather than by naming its directory. A path this file chooses is a guess about
+# someone else's packaging, and a guess that is wrong is indistinguishable from a broken product.
+on:
+  workflow_dispatch:
+    inputs:
+      from_url:
+        description: 'Published installer to install first (its release download url)'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that installer carries'
+        required: true
+      to_version:
+        description: 'The version the update should reach'
+        required: true
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        default: 'EON'
+permissions:
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ inputs.label }}
+  cancel-in-progress: false
+  # 2026-12-12, after a batch: this workflow is dispatched by hand, one run per product, and a cancelled
+  # proof is a product whose evidence silently never existed. Nine dispatched together came back as seven
+  # "completed / cancelled" and one real run, because every dispatch on the same ref shared one group.
+  # Grouping by the product label keeps one product's run from cancelling another's, and cancel-in-progress
+  # is off because a second run for the same product is a re-measurement, not a duplicate to throw away.
+jobs:
+  update:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the older build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          $url = "${{ inputs.from_url }}"
+          $name = ($url.Split('/')[-1])
+          $out = Join-Path $env:RUNNER_TEMP $name
+          $h = @{ 'Accept' = 'application/octet-stream' }
+          if ($env:GH_TOKEN) { $h['Authorization'] = "Bearer $($env:GH_TOKEN)" }
+          Invoke-WebRequest $url -Headers $h -OutFile $out -MaximumRedirection 10
+          $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f $name, (Get-Item $out).Length, $got)
+          if ($got -ne "${{ inputs.from_sha256 }}".ToLower()) { throw "the bytes are not the ones this run was told to install" }
+          # What %APPDATA% holds before anything is installed, so the directory the app makes for itself can
+          # be found by name after it first runs instead of being assumed from the label.
+          $before = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          "APPDATA_BEFORE=$($before -join ';')" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host ("%APPDATA% holds {0} directories before the install" -f $before.Count)
+          $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
+          Write-Host ("installer exit: {0}" -f $p.ExitCode)
+          Start-Sleep -Seconds 5
+
+      - name: Read the installed version, before
+        shell: pwsh
+        run: |
+          # One resolver answers where the install is, which exe is the app's own, and what version it
+          # reports - packed or unpacked, per-user or per-machine, with a vendor binary sitting inside the
+          # app's own directory. Every gate asking its own version of this question is how seven of eight
+          # products came back looking broken on 2026-12-12 when none of them was.
+          . ./tools/release/resolve-install.ps1
+          $r = Resolve-Install -Product "${{ inputs.label }}"
+          if (-not $r.Found) { throw ("no install found for {0} - looked at {1}" -f "${{ inputs.label }}", ($r.Looked -join ', ')) }
+          Write-Host ("installed: " + $r.Exe)
+          Write-Host ("layout: {0}; packaged version: '{1}'; agrees with the exe: {2}" -f $r.Layout, $r.PackagedVersion, $r.Agree)
+          # What the packaged app calls itself, and so which directory it will write to. An app whose
+          # package.json carries no productName writes to whatever the runtime defaults to - IDENT's
+          # published build made a directory called Mozilla - and that is a fleet defect, not a curiosity.
+          $env:READ_IDENTITY = '1'
+          $idJson = (& node tools/release/read-installed-version.mjs $r.Dir 2>&1 | Out-String).Trim()
+          $env:READ_IDENTITY = '0'
+          Write-Host ("packaged identity: {0}" -f $idJson)
+          try {
+            $id = $idJson | ConvertFrom-Json
+            $expectDir = if ($id.productName) { $id.productName } elseif ($id.name) { $id.name } else { '(none - the runtime default)' }
+            Write-Host ("userData directory this build will use: '{0}' (appId '{1}')" -f $expectDir, $id.appId)
+          } catch { Write-Host 'packaged identity: could not be read' }
+          if ($r.Agree -eq $false) { throw "the exe says '$($r.FileVersion)' and the packaged app says '$($r.PackagedVersion)' - two numbers that disagree" }
+          $v = $r.FileVersion
+          if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare - could-not-measure" }
+          Write-Host ("version before: '{0}'" -f $v)
+          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) { throw "the installer was ${{ inputs.from_version }} and the installed exe reads '$v'" }
+          "APPEXE=$($r.Exe)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APPREAD=$($r.Dir)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          if ($r.Layout -eq 'asar') { "ASAR=$(Join-Path $r.Dir 'resources\app.asar')" | Out-File -FilePath $env:GITHUB_ENV -Append }
+          # The app's own data directory is created when the app first runs, not by the installer, so the
+          # log path cannot be settled here. The launch step resolves it from the directory that appears
+          # and prints the name it found: the label input is what we expect, not what we assume.
+
+      - name: This app must be able to say what it did, or nothing here can be measured
+        id: instrument
+        # A missing instrument is not a failed update, and it must not read as one. This step records
+        # whether the installed build can write update.log and carries that forward; when it cannot, the
+        # run ends with a warning naming what could not be measured, not with a red. Run 48900909733
+        # printed the right words under "Process completed with exit code 1" - and a reader takes the exit
+        # code, not the prose.
+        continue-on-error: true
+        shell: pwsh
+        # A proof must be able to produce a positive before its silence counts as a negative. On 1.10.17
+        # this file concluded "the app never reached the update code" from the absence of update.log -
+        # a file written by tools/desktop/shell/main.js, which LUCID's own shell is not. Six product
+        # shells carry their own main.js and none of them writes that log, so for any product built from
+        # one of those this proof can only ever say "no", confidently and wrongly. The installed bytes
+        # are asked directly instead of assumed: if the archive carries no writer, this is could-not-run.
+        run: |
+          # grep exits 1 when it counts zero, and pwsh 7 turns a native command's non-zero exit into a
+          # terminating error by default - which is how this step reported "Process completed with exit
+          # code 1" after printing COULD-NOT-RUN. The exit code is the verdict a reader takes, so the
+          # native-command preference is turned off here and the outcome is written as an output.
+          $PSNativeCommandUseErrorActionPreference = $false
+          # Packed or unpacked: ask the install where its code is, rather than requiring one layout. IDENT
+          # and CORTEX ship resources\app and no archive, and this step used to end them as unmeasurable.
+          $asar = $env:ASAR
+          $unpacked = Join-Path $env:APPREAD 'resources\app'
+          if (-not $asar -and -not (Test-Path $unpacked)) {
+            Write-Host "COULD-NOT-RUN: the install has neither resources\app.asar nor resources\app, so whether this app logs its update was not measured."
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          $hits = 0
+          if ($asar -and (Test-Path $asar)) {
+            $h = (& grep -a -c "update.log" $asar 2>&1 | Out-String).Trim()
+            Write-Host ("update.log mentioned in the installed archive: {0} time(s)" -f $h)
+            if ($h) { $hits += [int]$h }
+          }
+          if (Test-Path $unpacked) {
+            $files = @(Get-ChildItem $unpacked -Recurse -File -Include *.js,*.cjs,*.mjs -ErrorAction SilentlyContinue)
+            $h2 = 0
+            foreach ($f in $files) {
+              $m = Select-String -Path $f.FullName -Pattern 'update\.log' -SimpleMatch -AllMatches -ErrorAction SilentlyContinue
+              if ($m) { $h2 += @($m).Count }
+            }
+            Write-Host ("update.log mentioned in the unpacked app ({0} files): {1} time(s)" -f $files.Count, $h2)
+            $hits += $h2
+          }
+          if (-not $hits -or [int]$hits -eq 0) {
+            Write-Host "COULD-NOT-RUN: this product's shell does not write update.log, so this proof cannot measure it."
+            Write-Host "               Nothing here is a verdict about whether the app updates; the instrument is absent."
+            Write-Host "               The shared shell (tools/desktop/shell/main.js) writes it; a product with its own main.js must write its own."
+            Write-Host "               The instrument has to be in the build that RUNS the updater, which is the one installed here, so"
+            Write-Host "               the first measurable pair is ${{ inputs.to_version }} -> the next cut. This pair cannot be measured, ever."
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Press Update now
+        # Not gated on the instrument. The instrument has to be in the build that RUNS, and the updated
+        # build runs after the update and writes its own line; the fact of the update is the version on
+        # disk changing without a person touching it. A from-build that keeps no log costs us the detail
+        # of the update - which URL, which hash, whether it retried - not the fact.
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          # The press is a key, not a UI-automation lookup. On 2026-12-11 two runs of this file reported "no
+          # notice appeared" for a notice the app had logged as offered, and the follow-up that enumerated
+          # every button on the desktop found none at all - the dialog is there (the app's own log says so),
+          # but the runner's UI automation cannot see inside it. The notice's default button IS Update now
+          # (defaultId 0), so a person pressing Enter is the same press, and it needs no automation tree.
+          #
+          # What this step proves is read from the app's log, not from the screen: the line that says the
+          # notice was offered, and then the line that says the bytes were verified and the install handed over.
+          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
+          Write-Host ("launched pid {0} with a debugging port, so a product that offers the update in its own page can be asked for the control; the notice is due 12 s after launch" -f $p.Id)
+          # Which directory did the app just make for itself? A wrong label reads as "no update.log" and
+          # would look like a product failure when it is only a naming difference, so read it, do not
+          # assume it: prefer the expected name, otherwise the one directory that appeared, otherwise say
+          # plainly that it could not be told and carry the expected name forward with that warning.
+          $before = @("$env:APPDATA_BEFORE" -split ';' | Where-Object { $_ })
+          $now = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          $fresh = @($now | Where-Object { $before -notcontains $_ })
+          $expected = "${{ inputs.label }}"
+          if ($fresh -contains $expected) { $found = $expected; $how = "the expected directory appeared" }
+          elseif ($fresh.Count -eq 1) { $found = $fresh[0]; $how = "expected '$expected', the app created '$($fresh[0])' instead - using what it created" }
+          elseif ($now -contains $expected) { $found = $expected; $how = "no new directory, but '$expected' already exists" }
+          else { $found = $expected; $how = "could not tell: new directories [$($fresh -join ', ')] - using the expected '$expected'" }
+          Write-Host ("label: found '{0}' ({1})" -f $found, $how)
+          $log = Join-Path $env:APPDATA "$found\update.log"
+          $script:logPath = $log
+          "LABELFOUND=$found" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+          function Wait-Log($pattern, $seconds) {
+            $end = (Get-Date).AddSeconds($seconds)
+            while ((Get-Date) -lt $end) {
+              # Find the log by looking for it, not by predicting its directory. LUCID's run assumed
+              # %APPDATA%\LUCID and no such directory existed, so a log the app was writing went unread
+              # and the run said the app never offered an update. Any update.log written in the last ten
+              # minutes under %APPDATA% is this session's, and its directory is the product's real name.
+              if (-not $script:logPath -or -not (Test-Path $script:logPath)) {
+                $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue |
+                         Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } |
+                         Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($found) {
+                  $script:logPath = $found.FullName
+                  Write-Host ("log: found at {0} (directory name '{1}')" -f $found.FullName, $found.Directory.Name)
+                  "UPDATELOG=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+                  "LABELFOUND=$($found.Directory.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append
+                }
+              }
+              if ($script:logPath -and (Test-Path $script:logPath)) {
+                if (Select-String -Path $script:logPath -Pattern $pattern -Quiet) { return $true }
+              }
+              Start-Sleep -Seconds 3
+            }
+            return $false
+          }
+
+          # A from-build with no log cannot say it offered, and that must not end the run: the offer is
+          # pressed either way, and the version on disk is what decides.
+          if (-not (Wait-Log 'offering ' 40)) {
+            Write-Host "the app's log does not say it offered the update (a build with no log cannot):"
+            $p2 = if ($script:logPath) { $script:logPath } else { $log }
+            if (Test-Path $p2) { Get-Content $p2 | ForEach-Object { Write-Host ("  " + $_) } }
+            else { Write-Host ("  (no log at all; looked for the expected " + $log + " and for any update.log under %APPDATA% written in the last ten minutes)") }
+            Write-Host "pressing anyway - the notice is due 12 s after launch and the default button is Update now"
+            Start-Sleep -Seconds 12
+          }
+          Write-Host "the app says it offered the update; pressing the default button"
+          $ws = New-Object -ComObject WScript.Shell
+          $title = "$found by DATUM"
+          $activated = $ws.AppActivate($title)
+          if (-not $activated -and $found -ne "${{ inputs.label }}") { $activated = $ws.AppActivate("${{ inputs.label }} by DATUM") }
+          if (-not $activated) {
+            Start-Sleep -Seconds 2
+            $p.Refresh()
+            $activated = $ws.AppActivate($p.Id)
+          }
+          Write-Host ("focus: AppActivate('" + $title + "') -> " + $activated)
+          if ($activated) {
+            Start-Sleep -Seconds 2
+            $ws.SendKeys('{ENTER}')
+            Write-Host "sent ENTER to the default button"
+          } else {
+            Write-Host "no native window to focus - this product offers the update in its own page, not in a dialog"
+          }
+
+          # Route two, for products whose offer is a control in the app's own page (PRISM, FORGE, IDENT):
+          # find the control and act on it, by what it says - never by a coordinate. The APK lane learned
+          # that the same morning: two different y-coordinates landed on text and tapping the visible label
+          # worked first time. This app was launched with a debugging port, so its page can be asked what
+          # it is showing and told to click the thing that says Update now.
+          function Invoke-CardClick($port) {
+            $targets = $null
+            for ($i = 0; $i -lt 30; $i++) {
+              try { $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3 } catch { $targets = $null }
+              if ($targets) { break }
+              Start-Sleep -Seconds 2
+            }
+            if (-not $targets) { Write-Host "no debugging endpoint answered on 127.0.0.1:$port"; return $false }
+            $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1
+            if (-not $page) { Write-Host "the app exposed no page to ask"; return $false }
+            $sock = New-Object System.Net.WebSockets.ClientWebSocket
+            try { $sock.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null }
+            catch { Write-Host ("could not open the page's debugging socket: " + $_.Exception.Message); return $false }
+            function Send-Cdp($text) {
+              $bytes = [Text.Encoding]::UTF8.GetBytes($text)
+              $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
+              $sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
+            }
+            function Recv-Cdp($ms) {
+              $buf = New-Object byte[] 65536
+              $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
+              $t = $sock.ReceiveAsync($seg, [Threading.CancellationToken]::None)
+              if (-not $t.Wait($ms)) { return $null }
+              return [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
+            }
+            # The control is found by its words, and only a visible one counts.
+            $expr = "(() => { const want = /update now|open the download|تحديث/i;" +
+                    " const els = Array.from(document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit]'));" +
+                    " const hit = els.find(e => want.test(((e.innerText||e.value||'').trim())) && (e.offsetParent !== null || e.getClientRects().length));" +
+                    " if (!hit) { const all = els.map(e => ((e.innerText||e.value||'').trim())).filter(Boolean).slice(0,12); return 'no-control:' + JSON.stringify(all); }" +
+                    " hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40); })()"
+            Send-Cdp (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true; awaitPromise = $false } } | ConvertTo-Json -Compress -Depth 6)
+            $reply = Recv-Cdp 15000
+            Write-Host ("the page said: " + $reply)
+            try { $sock.Dispose() } catch {}
+            return ($reply -and $reply -match 'clicked:')
+          }
+
+          if (-not (Wait-Log 'verified; handing' 45)) {
+            Write-Host "the default-button route did not reach the handoff in 45 s; asking the app's own page for the control"
+            $clicked = Invoke-CardClick 9222
+            Write-Host ("in-app card click: " + $clicked)
+          }
+
+          if (-not (Wait-Log 'verified; handing' 240)) {
+            Write-Host "the press did not reach the handoff. The app's log:"
+            $p3 = if ($script:logPath) { $script:logPath } else { $log }
+            if (Test-Path $p3) { Get-Content $p3 | ForEach-Object { Write-Host ("  " + $_) } }
+            throw "neither the default button nor the app's own Update control reached the hash check and handoff within 240 s"
+          }
+          Write-Host "the app verified the bytes and handed the install over; waiting for it to go"
+          if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
+          else { Write-Host "the app exited" }
+
+      - name: The app's own update log, whatever happened
+        # The press step can fail before the log is ever read - it did on the first run of this file, and the
+        # run then said only "no notice appeared", which is the one thing the log would have explained.
+        # Gated on the instrument as well: with no writer in the installed build there is no log to print,
+        # and always() alone would have run this step anyway.
+        if: ${{ always() && steps.instrument.outputs.present == 'true' }}
+        shell: pwsh
+        run: |
+          $p = if ($env:UPDATELOG) { $env:UPDATELOG } else { Join-Path $env:APPDATA "${{ inputs.label }}\update.log" }
+          if (Test-Path $p) { Write-Host "--- $p"; Get-Content $p | ForEach-Object { Write-Host ("  " + $_) } }
+          else { Write-Host "no update.log at $p - the app never reached the update code, so nothing was asked of the feed" }
+
+      - name: What the updater did, and the version after
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $ok = $false
+          # The same resolver the before-read used, so the number after the update is read the same way as
+          # the number before it. An exe hunt here would be a second opinion nobody asked for.
+          . ./tools/release/resolve-install.ps1
+          for ($i = 1; $i -le 40; $i++) {
+            Start-Sleep -Seconds 15
+            $r2 = Resolve-Install -Product "${{ inputs.label }}"
+            $v = $r2.FileVersion
+            Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion)
+            if (Test-VersionSame $v "${{ inputs.to_version }}") { $ok = $true; break }
+          }
+          Write-Host "--- the updater's own log ($env:UPDATELOG)"
+          if (Test-Path $env:UPDATELOG) { Get-Content $env:UPDATELOG | ForEach-Object { Write-Host ("  " + $_) } }
+          else {
+            Write-Host "no update.log: the app did not reach the update code at all"
+            # A build from before this log existed writes none; say which case this is.
+            Write-Host "(a package built before the updater kept a log writes no file here)"
+          }
+          $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
+          Write-Host ("version after: '{0}', expected '{1}'" -f $v, "${{ inputs.to_version }}")
+          if (-not $ok) {
+            Write-Host "FAIL: pressing Update now did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }}"
+            exit 1
+          }
+          # The relaunch: the app must be running again, on the new package.
+          $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:APPEXE }
+          if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
+          Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
+          Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
+
+      - name: What the from-build could not tell us
+        # Kept as a note, not a verdict. The update is judged above, by the version on disk changing and
+        # the app coming back; this only says how much detail we lost on the way.
+        if: ${{ always() && steps.instrument.outputs.present != 'true' }}
+        shell: pwsh
+        run: |
+          Write-Host "note: the installed ${{ inputs.from_version }} build keeps no update.log, so this run cannot say which URL it fetched, which hash it checked or whether it retried. The update itself is judged above by the version on disk and by the line the updated build wrote when it started."

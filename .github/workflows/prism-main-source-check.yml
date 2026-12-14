@@ -1,8 +1,29 @@
 name: PRISM source on main check
 on:
   workflow_dispatch:
+    inputs:
+      expected_index_md5:
+        # Optional, and it says so in its own description: when a person gives it, the built
+        # work/app/index.html must hash to it; when it is empty the pin is skipped. It was read by the
+        # step but never declared here, so `inputs.expected_index_md5` was always empty and the pin
+        # could not apply - a check whose name promised coverage it never had. Declared rather than
+        # deleted: the guard already reads as "pin if given", and deleting the capability would be a
+        # decision for the lane that built it.
+        description: 'Optional: the md5 the built app index.html must have. Leave empty to skip the pin.'
+        required: false
+        default: ''
 permissions:
   contents: read
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: windows-2022
@@ -10,6 +31,11 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -39,7 +65,7 @@ jobs:
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='1.0.55';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='1.0.122';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'PRISM',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
@@ -48,8 +74,19 @@ jobs:
       - name: Build the styled setup host
         shell: bash
         run: |
-          set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          set -euo pipefail
+          # The kit comes from the download worker, not the API: the worker reads the release at request
+          # time, needs no token, and does not spend the installation's hourly quota, which is what made
+          # this step and 50 others fail together on 11 December. With an unauthenticated fetch the sha
+          # pin is the whole guarantee, so it is checked and the step fails closed before tar.
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v2/kit.tgz"
+          KIT_SHA="698f10e522d5e40d67b9badf4bb17695f9810915c39029de5d3f05141eb0d53c"
+          code=$(curl -sS -o kit.tgz -w '%{http_code}' "$KIT_URL") || code="000"
+          echo "kit: HTTP $code from $KIT_URL, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
+          if [ "$code" != "200" ]; then echo "FAIL: the kit fetch answered HTTP $code, not 200"; head -c 400 kit.tgz || true; exit 1; fi
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: the kit is $got, this workflow pins $KIT_SHA"; exit 1; fi
+          echo "kit sha256 $got matches the pin"
           tar -xzf kit.tgz
           python3 - <<'KPEOF'
           p = 'host/SetupForm.cs'
@@ -64,11 +101,11 @@ jobs:
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
           mkdir -p res
-          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
-          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1 || true)
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1 || true); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
           cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
           L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
-          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1 || true)
           echo "loader: $L"
           cp "$L" res/WebView2Loader.dll
           cp ../work/dist/PRISM-Payload.exe res/payload.exe
@@ -89,7 +126,7 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\maincheck"
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=`"$dir`"" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish: the host is waiting for a click" }
           Write-Host "silent install exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }

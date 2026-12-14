@@ -22,6 +22,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-lucid-v56
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: Identity, packaged payload and pin
         run: |
           set -e
@@ -51,6 +58,15 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan lucid-v56-evidence
           git rm -rf -q --cached . || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add -f ev || true
-          git commit -m 'LUCID v56 gate evidence' || true
-          git push -f origin lucid-v56-evidence || true
+          if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
+          git commit -m 'LUCID v56 gate evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin lucid-v56-evidence || true || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

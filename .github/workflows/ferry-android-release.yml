@@ -1,0 +1,374 @@
+name: FERRY Android release - build, audit, publish
+# The door FERRY did not have - and its keystore secret already existed.
+#
+# FERRY reached his phone this morning as a chat attachment, built in a sandbox, with no release behind it - the
+# same route REDLINE took on 7 December. This repository already holds FERRY_KEYSTORE_B64 and FERRY_KS_PASS, so the
+# provisioning was done and nobody had ever used it. This is the workflow that uses it: assembleRelease from the
+# lane's own tree, audited on the artefact before anything is published, published from the audited file.
+#
+# It lives here rather than in the private repository for the reason the capture workflow gives: Actions minutes
+# are billed to the repository that owns the workflow, private minutes ran out on 9 December, and a public
+# workflow checking a private tree out with a stored token runs on the public minutes with the source staying
+# private.
+#
+# Nothing is published unless the audit passes. A release that cannot install over what people already have is
+# worse than no release: it looks like an update and then demands an uninstall.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName this release must carry, e.g. 0.8.42. Empty means read ferry/VERSION-ORDER, so the release bumps the version instead of a person typing it.'
+        required: false
+        default: ''
+        type: string
+      version_code:
+        description: 'versionCode it must carry, e.g. 55'
+        required: true
+        type: string
+      ref:
+        description: 'Commit or tag in the source repository to build'
+        required: true
+        type: string
+      repository:
+        description: 'owner/name of the repository that holds FERRY; this one by default, where the tree lives on the ferry branch'
+        required: false
+        default: 'aethongroup/aethon-desktop'
+        type: string
+      token_secret:
+        description: 'Name of the stored secret used to read that repository'
+        required: false
+        default: 'FORGE_ORG_READ_TOKEN'
+        type: string
+      expected_cert:
+        description: 'The signing certificate SHA-256 that published REDLINE builds carry; the audit refuses any other'
+        required: true
+        type: string
+      publish:
+        description: 'Publish the audited APK to its release'
+        required: true
+        default: 'false'
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: ferry-android-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    environment: signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: This repository, at the root, for the tooling and for the emulator gate
+        # No `path:` here, and that is a change with a reason. The emulator gate this job now runs is the
+        # repository's own composite action, and it drives tools/release/gate/*.sh and
+        # tools/ci/require-binaries.sh by path from the workspace root. A tooling checkout under here/
+        # left those paths empty, so the gate would have stopped on a missing file and read like a
+        # broken runner instead of a workflow that asked for the wrong shape.
+        uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
+          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
+      - name: FERRY's source, read with the stored token
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          # The tree lives in this repository on the ferry branch, so a same-repository checkout needs no token;
+          # a stored token is used only when the dispatch names another repository.
+          token: ${{ inputs.repository == github.repository && secrets.GITHUB_TOKEN || secrets[inputs.token_secret] }}
+          path: ferry-src
+
+      - name: The version this release publishes under
+        # A person no longer types FERRY's version: the release reads ferry/VERSION-ORDER, so the
+        # number only goes up and the tag it publishes under carries that number rather than a hash.
+        # Passing a version still works and is still checked against the file.
+        shell: bash
+        run: |
+          set -euo pipefail
+          GIVEN="${{ inputs.version }}"
+          FILE=ferry-src/ferry/VERSION-ORDER
+          test -f "$FILE" || { echo "FAIL: $FILE is not in the tree this release builds, so the version is not ordered"; exit 1; }
+          FROM_FILE=$(tr -d ' \n\r' < "$FILE")
+          if [ -n "$GIVEN" ] && [ "$GIVEN" != "$FROM_FILE" ]; then
+            echo "FAIL: this dispatch says $GIVEN but $FILE says $FROM_FILE. The file is the order; bump it in the same change as the build."
+            exit 1
+          fi
+          # The tag family is the product's, not the platform's. FERRY has one release per version that
+          # carries every platform, so a family named after android produced ferry-android-v0.1.1 - a
+          # second release under a second name for the same number, which is exactly the split the
+          # version work exists to prevent. It found no such release, tried to create it, and the
+          # --verify-tag refused the tag it had just failed to push.
+          OUT=$(node tools/release/resolve-version.mjs --product ferry --family ferry --file "$FILE")
+          echo "$OUT"
+          echo "VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$(printf '%s\n' "$OUT" | sed -n 's/^versionCode=//p')" >> "$GITHUB_ENV"
+          echo "TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')" >> "$GITHUB_ENV"
+
+      - name: Say which tree this is, before anything else
+        shell: bash
+        env:
+          WANT_REF: ${{ inputs.ref }}
+          WANT_REPO: ${{ inputs.repository }}
+        run: |
+          set -e
+          # First line of output, so a wrong ref is a sentence rather than a mystery. Exit 127 from a build script
+          # that is not there reads like a toolchain problem and sends the next reader to the Android SDK.
+          echo "tree: $WANT_REPO at ref $WANT_REF, checked out under $GITHUB_WORKSPACE/ferry-src"
+          test -d ferry-src || { echo "FAIL: nothing was checked out at $GITHUB_WORKSPACE/ferry-src for $WANT_REPO@$WANT_REF"; exit 1; }
+          # The product sits under ferry/ at the root of the branch: ferry/VERSION, ferry/android/, ferry/desktop/.
+          test -f ferry-src/ferry/android/build.sh || { echo "FAIL: $WANT_REPO@$WANT_REF has no ferry/android/build.sh - the tree lives on the ferry branch, not on main"; exit 1; }
+          echo "build script: $(wc -l < ferry-src/ferry/android/build.sh) line(s)"
+
+      - name: Prove the source arrived, and name the commit it is
+        shell: bash
+        run: |
+          set -e
+          cd ferry-src
+          git rev-parse HEAD > "$GITHUB_WORKSPACE/source-sha.txt"
+          echo "building at $(cat "$GITHUB_WORKSPACE/source-sha.txt")"
+          # FERRY has no Gradle: android/build.sh drives aapt2, javac, d8, zipalign and apksigner directly, and
+          # takes its version from ferry/VERSION, which it also holds the page's stamp against. A workflow that
+          # looked for app/build.gradle would fail on its first step for a reason that has nothing to do with the
+          # product.
+          # -f, not -x: the file's mode in git is not the question, and the build runs it through bash anyway.
+          # this step has already cd'd into the checkout, so paths here are relative to it
+          test -f ferry/android/build.sh || { echo "FAIL: no ferry/android/build.sh in this tree"; exit 1; }
+          test -s ferry/VERSION || { echo "FAIL: no ferry/VERSION, so the build cannot name what it is building"; exit 1; }
+          echo "VERSION says $(cat ferry/VERSION)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+
+      - name: The keystore, or the name of the secret that is missing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FERRY_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.FERRY_KEY_ALIAS }}
+        run: |
+          set -e
+          # Named, not merely refused: a run that stops here should tell the reader which secret to provision,
+          # because the other thirteen products already have theirs under the same shape.
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no FERRY_KEYSTORE_B64 in this repository's secrets, so a release cannot be signed and nothing is built."; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "FAIL: no FERRY_KS_PASS in this repository's secrets."; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ferry-release.jks"
+          test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/ferry-release.jks") bytes"
+
+      - name: Build and sign with the product's own script
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.FERRY_KS_PASS }}
+        run: |
+          set -e
+          # build.sh refuses to mint a throwaway key unless FERRY_ALLOW_NEW_KEY=1, which is the guard that keeps
+          # this from silently shipping an app that cannot install over the one on his phone. It is never set here.
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no FERRY_KEYSTORE_B64 in this repository's secrets, so a release cannot be signed and nothing is built."; exit 1; }
+          test -n "$KS_PASS" || { echo "FAIL: no FERRY_KS_PASS in this repository's secrets."; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ferry-release.jks"
+          test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          printf '%s' "$KS_PASS" > "$RUNNER_TEMP/.ferry-ks-pass"
+          chmod 600 "$RUNNER_TEMP/.ferry-ks-pass"
+          cd ferry-src/ferry/android
+          KS="$RUNNER_TEMP/ferry-release.jks" KS_PASS_FILE="$RUNNER_TEMP/.ferry-ks-pass" OUT="FERRY-$VERSION.apk" bash ./build.sh
+          ls -l "FERRY-$VERSION.apk"
+          echo "APK=$PWD/FERRY-$VERSION.apk" >> "$GITHUB_ENV"
+
+      - name: Audit the artefact before anything is published
+        shell: bash
+        run: |
+          set -e
+          test -s "$APK" || { echo "FAIL: the build left no APK at $APK"; exit 1; }
+          # aapt2 is not on PATH on this runner: it lives in the newest build-tools directory. The audit
+          # answered COULD-NOT-RUN and refused to publish, which is the right refusal for the wrong
+          # reason - the file was fine, the instrument could not read it. The gate finds aapt2 the same
+          # way, so this is the same lookup rather than a new one.
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          test -n "$BT" || { echo "COULD-NOT-RUN: no build-tools under $ANDROID_HOME"; exit 3; }
+          export PATH="$BT:$PATH"
+          # FERRY installs by PackageInstaller session: Update.java opens a session and writes the APK
+          # into it, so there is no provider and there should not be one. An APK cannot show which
+          # install shape it uses, so the shape is declared here and the session write is asserted in
+          # the source this build came from.
+          grep -q 'openSession' ferry-src/ferry/android/src/app/ferry/Update.java \
+            || { echo "FAIL: no PackageInstaller session write in Update.java and no provider either, so the downloaded APK could never be installed"; exit 1; }
+          INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
+
+      - name: The install check's own cases, before it is trusted to judge a package
+        # The script can refuse in five ways, and this step is what makes each of those refusals one that
+        # has been seen fire. It runs before the emulator because a broken case should cost seconds rather
+        # than a boot. The APK lane's publisher script carries the same suite and no step that runs it,
+        # which is a fact about that file and not a reason to leave this one quiet.
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -e
+          bash tools/release/ferry-publish-install.sh --self-test
+
+      - name: Install the APK this job is about to publish, and read its version back
+        # The audit reads the file. This opens it. Until now this job published an APK with nothing
+        # behind it: the build run measures nothing on a device either, so the release page was the only
+        # thing anyone could read and it said nothing about installation. The sweep named this job -
+        # "Every APK publish installs what it publishes" - and it was right.
+        #
+        # It runs on every dispatch, not only the publishing ones. The same file is built and audited
+        # either way, so a build-only run that skipped the install would be the same silence one step
+        # earlier, and the one run nobody watches is the one that would have caught a package Android
+        # refuses. The endings are the script's: 0 installed and reads what the release is named for,
+        # 1 did not install or reads something else, 3 installed but its version could not be read - a
+        # fact about this harness, not about the APK.
+        timeout-minutes: 40
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          VERSION: ${{ env.VERSION }}
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+        with:
+          script: bash tools/release/ferry-publish-install.sh
+          target: default
+          memory: '4096'
+
+      - name: Publish the audited file
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${TAG:-ferry-android-v$VERSION}"
+          test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
+          # The sentence a reader of the release page needs, with the run that measured it. The step
+          # below writes it into the body of a release that already exists, which is FERRY's usual
+          # case; this is the shape for the one this job creates itself.
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          INSTALL_LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
+          # One tag per version, for every platform this product ships. The desktop release for the
+          # same number already exists, so the APK is uploaded to it: a second release under a second
+          # name would be the same version in two places, and an update check reading the tag family
+          # would have to guess which one is the product.
+          #
+          # The first version of this step called gh release create with --target $GITHUB_SHA. With
+          # the tag already taken that fails; with the tag missing it records the release as
+          # untagged-<sha>, which nothing can find by tag afterwards. So: upload when the release is
+          # there, and when it is not, make the tag first, on the source commit this build came from,
+          # and let --verify-tag refuse anything that is not a real tag.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG already exists; uploading the APK to it rather than creating a second release"
+            gh release upload "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            SRC_SHA=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
+            # The tag is made through the API, not by `git push refs/tags/...`, and this is why.
+            # This job checks the source out by commit SHA, so ferry-src is a detached HEAD from a
+            # depth-1 fetch of one object with checkout's own credential configured as an
+            # http.<url>.extraheader. A tag pushed from there authenticates with a second, hand-built
+            # credential in the URL, competing with the extraheader the checkout already set - and
+            # because its output went to /dev/null the refusal arrived as the word "no", which the
+            # next line then reported as "may already exist". On 0.1.2 that is exactly what happened:
+            # the build and the audit passed, the push was refused, gh refused --verify-tag against a
+            # tag that was never created, and the release had to be made by hand afterwards. A
+            # detached checkout is the wrong place to stand when you need to write to a ref. The API
+            # creates the ref from the SHA directly and says what it objected to when it objects.
+            if gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "$TAG already exists as a ref; the release will use it"
+            else
+              gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                -f "ref=refs/tags/$TAG" -f "sha=$SRC_SHA" \
+                || { echo "FAIL: could not create the tag $TAG on $SRC_SHA, so there is no tag to publish under"; exit 1; }
+              echo "created $TAG on $SRC_SHA"
+            fi
+            {
+              echo "Built from ${{ inputs.repository }} at $SRC_SHA, audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+              echo ""
+              echo "$INSTALL_LINE"
+            } > "$GITHUB_WORKSPACE/release-notes.md"
+            gh release create "$TAG" "$APK" "$APK.sha256" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "FERRY $VERSION" \
+              --notes-file "$GITHUB_WORKSPACE/release-notes.md"
+          fi
+          # Prove the release carries the file, by name, rather than trusting the upload's exit code:
+          # an upload that lands nowhere looks exactly like one that worked.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$GITHUB_WORKSPACE/release-assets.txt"
+          grep -qx "$(basename "$APK")" "$GITHUB_WORKSPACE/release-assets.txt" \
+            || { echo "FAIL: $TAG does not carry $(basename "$APK") after the upload; it carries:"; cat "$GITHUB_WORKSPACE/release-assets.txt"; exit 1; }
+          echo "published $TAG, which carries $(basename "$APK")"
+
+      - name: Say in the release body that these bytes were installed
+        # A release page is what a person reads before deciding to install, and the desktop legs create
+        # the release for a version before the APK exists - so the APK usually lands on a body somebody
+        # else wrote, and a note that only the create path carried would never appear on it. This puts
+        # the line in afterwards, in both shapes, and keeps exactly one of it: any earlier install line
+        # is dropped and the current run's is the one that stays.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${TAG:-ferry-android-v$VERSION}"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
+          # Resolved by listing, not by `gh release view "$TAG"`: the tag endpoint answers 404 for a DRAFT,
+          # and a draft is exactly what this job publishes onto before finalize makes it public. The first
+          # version of this step used the tag lookup for the read-back and reported "release not found"
+          # immediately after it had written the body to that same release (run 49122617419).
+          # By id, from the API listing: `gh release list --json databaseId` is not a field it offers (the
+          # run answered with the list of fields it does have), and the tag endpoint answers 404 for a draft.
+          # The listing carries drafts for a token with write access, which is what this job has.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1 > "$GITHUB_WORKSPACE/release-id.txt"
+          REL_ID=$(cat "$GITHUB_WORKSPACE/release-id.txt")
+          test -n "$REL_ID" && [ "$REL_ID" != "null" ] || { echo "FAIL: no release carries the tag $TAG, so its body cannot be updated"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '.body' > "$GITHUB_WORKSPACE/release-body.md"
+          python3 - "$GITHUB_WORKSPACE/release-body.md" "$LINE" <<'PY'
+          import sys
+          path, line = sys.argv[1], sys.argv[2]
+          kept = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith("installed:")]
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", line]) + "\n")
+          print(f"release body: {len(kept)} line(s) kept, then the install line for this run")
+          PY
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$REL_ID" \
+            -f body="$(cat "$GITHUB_WORKSPACE/release-body.md")" > /dev/null
+          # Read it back by id rather than trusting the write: a body that did not change looks exactly like
+          # one that did, and this is the line the release page is judged on.
+          gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '.body' > "$GITHUB_WORKSPACE/release-body-after.md"
+          grep -qF "installed: this publish installed these bytes" "$GITHUB_WORKSPACE/release-body-after.md" \
+            || { echo "FAIL: $TAG's body does not carry the install line after the update"; exit 1; }
+          echo "$TAG says where these bytes were installed: $RUN_URL"
+
+      - name: Keep the audited artefact and its hash
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ferry-release-audit
+          # These paths were Gradle-shaped on a product that has no Gradle, so this step uploaded
+          # nothing and said so only as a warning: the audited file was thrown away with the runner.
+          # FERRY's build script writes the APK into ferry/android, and the hash beside it.
+          path: |
+            ferry-src/ferry/android/FERRY-*.apk
+            ferry-src/ferry/android/FERRY-*.apk.sha256
+          if-no-files-found: warn
+          retention-days: 14

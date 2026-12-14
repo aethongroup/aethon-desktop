@@ -12,6 +12,12 @@ name: LUCID gate tests
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'lucid-android-src/gate/**'
       - 'tests/lucid-*.sh'
@@ -21,10 +27,25 @@ on:
       - 'lucid-web/i18n-src.json'
       - 'lucid-desk-src/main.js'
       - 'tools/release/upd-third-state-gate.mjs'
+      - 'tools/release/lucid-update-card-test.mjs'
+      - 'tools/release/lucid-demote-guard-test.sh'
+      - '.github/workflows/lucid-build-android.yml'
       - 'tools/release/ota-words-gate.mjs'
       - 'tools/release/publish-wait.sh'
       - '.github/workflows/lucid-gate-tests.yml'
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   gate-tests:
     runs-on: ubuntu-latest
@@ -58,9 +79,29 @@ jobs:
           node tools/release/ota-words-gate.mjs .
       - name: The update card's three shapes, in a real page at phone width
         run: node tests/lucid-upd-card.mjs .
+      # tests/lucid-upd-card.mjs proves the card's shapes. This proves the handoff, which is the half
+      # that was silent: a state the shell pushes, a bridge read that rejects, a page with no bridge at
+      # all, and a card taken out of the document by a rebuild 500ms after it painted. Against the page
+      # in payload v896 four of its five cases fail and the fifth reports "no visible card" - the page
+      # that shipped loses a painted offer and never puts it back. It reads window.__lucidOtaLog, so a
+      # run that finds no offer also prints which of the three it was.
+      - name: The update offer survives the handoff, and the page says what it received
+        run: node tools/release/lucid-update-card-test.mjs
+      # The demote step is the only thing that pulls a bad asset off a public release, and it ran with no
+      # token and `|| true` for as long as it has existed: every call failed and the refusal was thrown
+      # away. Three branches from the workflow's own text - no token, a refused demote, a demote that
+      # works - and the text before the fix fails two of the three.
+      - name: A demote that cannot run is red, and a refused demote says the release is still published
+        run: bash tools/release/lucid-demote-guard-test.sh
       # The publish wait's own bound: 90 checks inside a 40-minute job is a wait that gets cut off
       # before it can print why. The self-test drives the deadline arithmetic, including the case that
       # must expire, because a bound that never expires is the same defect as a check that cannot fail.
+      - name: A change to the site's bytes with no version bump is refused
+        # The 4b936288 shape, planted in a throwaway repo: content moves, version.json does not. Also proves
+        # a content change that carries a bump passes, a version-only change passes, and a base that is not
+        # in the clone is could-not-measure rather than a pass.
+        run: bash tools/release/lucid-web-version-guard.sh --selftest
+
       - name: The publish wait stops itself before the job's own timeout
         run: bash tools/release/publish-wait.sh --self-test
       - name: "The bound-service reader, both spellings"
@@ -74,3 +115,8 @@ jobs:
       # red here rather than on his phone.
       - name: "The chat's device sentence: the one task, a refusal in words, or the model"
         run: node tools/release/lucid-control-selftest.mjs --plant
+      # A provider's reason reached his chat as "(Technical details: aborted)" on the word "اهلا".
+      # The check reads every string the page can put in front of him, so the next such path - not
+      # just the one he happened to hit - is caught here, and it plants one to prove it can see it.
+      - name: "No technical string can reach a message he reads"
+        run: node tools/release/lucid-no-tech-in-chat.mjs --fault

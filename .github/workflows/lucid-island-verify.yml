@@ -23,10 +23,21 @@ concurrency:
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'lucid-island/**'
       - '.github/workflows/lucid-island-verify.yml'
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
 jobs:
   verify:
     runs-on: windows-latest
@@ -119,11 +130,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lucid-island-verify-${{ github.sha }}
+          # The frames are kept. A verification whose evidence evaporates with the runner is a
+          # verification nobody can check tomorrow, and these are screenshots of our own window in a
+          # private artifact - there was never a reason to drop them. Video stays out: it is the one
+          # thing here that can be tens of megabytes for a few seconds of the same window.
           path: |
             lucid-island/verify-out/
-            !lucid-island/verify-out/**/*.png
-            !lucid-island/verify-out/**/*.jpg
-            !lucid-island/verify-out/**/*.jpeg
             !lucid-island/verify-out/**/*.mp4
             lucid-island/dist/*.zip
           if-no-files-found: error

@@ -1,0 +1,27 @@
+name: Runner label smoke
+# Why this exists, and it is deliberately this small.
+#
+# On 2026-12-13 aethon-desktop stopped being assigned ubuntu-latest runners while windows-2022 and
+# macos-15-intel jobs in the same run started within four seconds: run 49090914736, three legs created
+# at 09:08:19Z, windows started 09:08:23Z, mac 09:09:02Z, and the linux leg was still queued with no
+# runner two hours later. Nothing in the workflows changed at 09:07; the feed job, the desktop cut and
+# the EON APK cut all sit behind that queue.
+#
+# This workflow answers one question with one job: does a ubuntu-latest job get a runner at all, and
+# when. It builds nothing, reads nothing and touches nothing. If it starts, ubuntu is alive and the
+# fault is in this repository's queue; if it does not start while windows and mac do, the fault is the
+# label itself. Delete it once the queue is understood - it has no other purpose.
+on:
+  workflow_dispatch:
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say when a ubuntu runner arrived
+        run: |
+          echo "queued run started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "runner name: ${RUNNER_NAME:-unknown}"
+          echo "runner os: ${RUNNER_OS:-unknown}"
+          uname -a

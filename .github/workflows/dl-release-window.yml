@@ -1,0 +1,71 @@
+name: /latest against /version across the release window
+# The only time the two routes can disagree is the minutes after a release, which is exactly when
+# nobody is watching and exactly when a person clicks Download.
+#
+# On 2026-12-11 /latest/lucid/windows answered lucid-desktop-v1.10.15 while /version/lucid/windows
+# answered 1.10.16, and by 13:21 both agreed. Both routes call the same describe(); the difference was
+# the cache - the redirect was cached 300 s while the row it derives from was cached 60 s. The handler
+# now takes its lifetime from the row, and this is the check that would have caught the original.
+#
+# It runs on every publish, for the platforms that ship an installer, at 0, 1, 2, 5 and 6 minutes.
+# At each step it records three things, because they can disagree separately:
+#   - the tag /version names and the tag /latest names;
+#   - the sha256 of the first 4 MB each route actually serves, so "same tag, different bytes" is visible;
+#   - the tag the bytes came from, read from the address the redirect lands on.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'product to check (empty runs the standard set)'
+        required: false
+        default: ''
+        type: string
+      os:
+        description: 'platform to check'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ${{ github.event_name == 'workflow_dispatch' && inputs.product != '' && fromJSON(format('["{0}/{1}"]', inputs.product, inputs.os)) || fromJSON('["lucid/windows","eon/windows","prism/windows","ident/windows","forge/windows","cortex/windows","nur/android","orion/android"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The tag reader and the verdict, before anything is measured
+        # A check that cannot read a tag reports disagreement on every row, which is what this one did for
+        # a whole release window on 2026-12-12 (run 48982892277: forty rows, forty DISAGREE, all of them
+        # agreeing). The fixtures run first, so a reader that stops recognising a door is visible here
+        # rather than as a red window.
+        run: |
+          set -euo pipefail
+          node tools/release/tag-from-url.mjs --self-test
+          node tools/release/latest-version-window.mjs --self-test
+      - name: The two routes agree on the tag and on the bytes, at every step
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="${PAIR%%/*}"; O="${PAIR##*/}"
+          echo "watching $P/$O from $(date -u +%H:%M:%SZ)"
+          node tools/release/latest-version-window.mjs --product "$P" --os "$O" --steps 0,60,120,300,360
+        env:
+          PAIR: ${{ matrix.pair }}

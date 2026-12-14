@@ -1,0 +1,80 @@
+name: Nur verse continuity
+# The user's complaint (2026-12-13): «عايز القراءة متقطعش بين كل آية» - the recitation must not break
+# between verses. On the web the boundary measured 225 ms and 246 ms of silence, 220 of it the audio
+# element opening the next file, and that is fixed there. The packaged app takes the other branch: the
+# files are local, the boundary is the app's own file open, and nobody has measured it. This is the row
+# that measures it, on the device, in the app the user holds.
+#
+# It takes an APK from the build run that made it, boots the emulator the other Android gates use,
+# installs, opens, presses play once on a surah of short verses, lets it run across at least four verse
+# boundaries, and reads the gap between one verse ending and the next one starting. It publishes
+# nothing and signs nothing.
+#
+# Exit codes are the proof script's own: 0 four boundaries measured, worst under 30 ms; 1 a boundary at
+# 30 ms or more; 3 the page could not be asked or too few boundaries played (COULD-NOT-RUN).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build run holding the APK artifact
+        required: true
+        type: string
+      surah:
+        description: Surah to play (default 109, Al-Kafirun, six short verses)
+        required: false
+        default: '109'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Take the APK from the build run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -D dl
+          # -print -quit, not a pipe into head: under pipefail a find that is cut off by a closed pipe
+          # reports the signal as the command's status, and a job that found its APK would fail on it.
+          APK=$(find dl -name '*.apk' -print -quit)
+          test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to measure"; exit 1; }
+          cp "$APK" candidate.apk
+          echo "candidate: $APK $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
+      - name: Install, open, and play across the verse boundaries
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          audio: 'true'
+          script: |
+            set -x
+            adb install -r "$GITHUB_WORKSPACE/candidate.apk"
+            adb shell dumpsys package com.aethon.nur | grep -E "versionName|versionCode" | head -2
+            mkdir -p ev
+            # The row opens the app itself with webdebug=true, because the page is what it measures.
+            bash nur-android-src/gate/verse-continuity.sh "${{ inputs.surah }}" > ev/verse-continuity.txt 2>&1
+            rc=$?
+            cat ev/verse-continuity.txt
+            adb exec-out screencap -p > ev/after-run.png || true
+            echo "verse-continuity exit $rc"
+            exit $rc
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-verse-continuity
+          path: ev
+          if-no-files-found: error

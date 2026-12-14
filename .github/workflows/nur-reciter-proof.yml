@@ -1,0 +1,114 @@
+name: Nur reciter proof
+# The defect (reported 2026-12-11): the shell answered every request for a six-digit mp3 with the
+# bundled file, and the bundled files are named by verse id alone, so whichever reciter was picked the
+# same bundled voice played. The fix answers from the bundle only under the folder it carries.
+#
+# The proof is one choice on a device, so this exists to make that choice cheap: it takes an APK from
+# the build run that made it, boots the emulator the other Android gates use, installs, opens, and runs
+# the reciter proof. It publishes nothing and signs nothing.
+#
+# Exit codes are the proof script's own: 0 the source changed to the chosen reciter, 1 it did not,
+# 3 the page could not be asked or no control names that reciter (COULD-NOT-RUN).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build run holding the APK artifact
+        required: true
+        default: '48748178185'
+        type: string
+      reciter:
+        description: Reciter folder to choose (must not be the bundled one)
+        required: true
+        default: MaherAlMuaiqly128kbps
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Take the APK from the build run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -D dl
+          APK=$(find dl -name '*.apk' | head -1 || true)
+          test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to prove"; exit 1; }
+          cp "$APK" candidate.apk
+          echo "candidate: $APK $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
+      - name: The identity this proof installs
+        shell: bash
+        run: |
+          # aapt is not on every runner image and its absence is not a failure of the proof: the
+          # identity is read off the installed package in the emulator step below, which is the one
+          # that matters because it describes the bytes that actually ran.
+          set -uo pipefail
+          AAPT=$(command -v aapt || true)
+          [ -n "$AAPT" ] || AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt 2>/dev/null | head -1 || true)
+          if [ -n "$AAPT" ]; then
+            "$AAPT" dump badging candidate.apk | grep -E "^package:|^launchable-activity:" | head -3 || true
+          else
+            echo "NOTE: no aapt on this image, so the APK's own manifest was not read here."
+          fi
+          echo "candidate sha256 $(sha256sum candidate.apk | cut -d' ' -f1), $(stat -c%s candidate.apk) bytes"
+      - name: The probe's own dependency
+        shell: bash
+        run: |
+          # page-probe.py asks the page over the WebView devtools socket, and that needs websocket-client.
+          # The image does not carry it, and without it the probe exits 3 with "No module named
+          # 'websocket'" - which reads like the app refusing to be asked (run 48777016180, whose evidence
+          # file only became readable after the reason was kept). Installed here rather than assumed.
+          set -uo pipefail
+          if python3 -c 'import websocket' 2>/dev/null; then
+            echo "websocket-client is already present"
+          else
+            python3 -m pip install --quiet --disable-pip-version-check websocket-client \
+              || { echo "COULD-NOT-RUN: websocket-client could not be installed, so the page cannot be asked and nothing here is a verdict about the app"; exit 3; }
+            python3 -c 'import websocket; print("websocket-client installed")'
+          fi
+      - name: Install, open, and choose a reciter that is not the bundled one
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          audio: 'true'
+          # 3072 MB is not enough for this app on this image: run 48808745177 lost the process to
+          # lowmemorykiller after the tap ("Kill ... reason: device is not responding"), with no fatal
+          # exception anywhere in the log, and run 48807828776 hit chromium's tile memory limit in the
+          # same window. A run where the machine kills the app cannot answer whether a tap opens a
+          # reading screen, and asking that question on this shape four times has now produced four
+          # different instrument stories. More memory is the one change: nothing about the product or
+          # the script moves with it.
+          memory: '6144'
+          # One line, because this action runs each line of a script: block as its own sh -c: a variable
+          # set on one line does not exist on the next, and run 48806892591 went green on an empty $rc.
+          # The work lives in a file and the exit code is the proof's own.
+          script: bash nur-android-src/gate/reciter-proof-run.sh "${{ inputs.reciter }}"
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-reciter-proof
+          path: ev
+          if-no-files-found: error

@@ -11,6 +11,9 @@ android.permission.ACCESS_COARSE_LOCATION
 android.permission.ACCESS_FINE_LOCATION
 android.permission.CAMERA
 android.permission.INTERNET
-android.permission.POST_NOTIFICATIONS
 android.permission.RECORD_AUDIO
 android.permission.WRITE_EXTERNAL_STORAGE
+# note: removed android.permission.POST_NOTIFICATIONS 725ff4e9 the owner's rule of 12 Dec: no program
+#   of ours keeps running in the background or appears in the notification shade, so the app posts
+#   nothing and does not ask for the permission. The APK published before that commit still has it,
+#   which is what made run 48923193564 refuse this build as an update that would lose a permission.

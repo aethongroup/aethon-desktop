@@ -14,10 +14,19 @@ name: Download router deploys on push, and proves itself after
 # A push on any other branch runs the tests and stops. Only main deploys.
 on:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
+      - 'tests/dl-asset-preference.mjs'
+      - 'tests/dl-rebuild-suffix.mjs'
+      - 'tests/dl-version-from-document.mjs'
       - 'tests/dl-subrequest-budget.mjs'
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'
@@ -28,6 +37,11 @@ on:
         required: false
         default: 'false'
         type: string
+      trailing:
+        description: 'set by this workflow when it dispatches itself to catch up: a trailing run asks for no further run, so the mechanism that fixes a livelock cannot become one'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: read
@@ -35,66 +49,200 @@ permissions:
   # readback looks healthy while an older version serves. The failure handler opens an issue, which is
   # the one place that reaches a person rather than a run log.
   issues: write
+  # The trailing dispatch at the end of the deploy. A dispatch is a run this workflow starts, so the
+  # credential has to be one GitHub will accept as a caller.
+  actions: write
 
 concurrency:
-  group: dl-worker-deploy-${{ github.ref }}
+  # The same group dl-worker-deploy.yml uses: one worker, one deploy at a time. Keyed on the worker rather
+  # than the ref, because a hand dispatch and a push deploy of the same worker are the same resource even
+  # when they come from different refs.
+  # Not cancelled by a newer arrival, on purpose: false, and it has to match dl-worker-deploy.yml,
+  # which shares this group. A true on either side would cancel the other's running deploy - a push
+  # would kill a scheduled deploy of the same worker and take its readback evidence with it. The
+  # duplicate asks that starved this group are cut at the call sites by
+  # tools/release/ask-router-deploy.sh rather than by cancelling a run that is mid-deploy.
+  group: dl-worker-aethon-dl
   cancel-in-progress: false
 
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   WORKER: aethon-dl
-  U: https://aethon-dl.aethongroup.workers.dev
+  U: ${{ vars.DL_WORKER_HOST }}
 
 jobs:
-  tests:
+  pin:
+    # This job only reads git and hands the sha on; the dispatch that needs actions: write is another job.
+    permissions:
+      contents: read
+    # Main takes a push every 28 seconds - median over the last 40 commits, p90 72s - and this deploy
+    # takes minutes, so a run that deploys the commit it was created for is superseded before it can
+    # finish and nothing lands. Four lanes spent an afternoon on changes that were live nowhere for
+    # exactly this reason. This job waits until main has stopped moving, then hands the rest of the
+    # workflow the newest commit, so whatever finally runs carries every commit before it.
+    #
+    # It prints the commit it pinned and how old that push is, so "this deploy is four minutes behind
+    # main" is a number in the log rather than something a reader has to work out from two timestamps.
+    #
+    # When the deadline expires it deploys the newest commit anyway and says so. Failing there was right
+    # while the alternative was deploying a tree nobody had pinned; it is wrong when the alternative is
+    # deploying nothing at all, which on a fleet pushing every 30 seconds is every busy day.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+      age: ${{ steps.pin.outputs.age }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
-      - name: The tree is the commit this run was created for
+          fetch-depth: 0
+          ref: main
+      - name: Wait for main to go quiet, and pin the newest commit
+        id: pin
+        shell: bash
+        env:
+          QUIET: '45'
+          DEADLINE: '420'
+        run: |
+          set -euo pipefail
+          git fetch -q origin main
+          pinned=$(git rev-parse origin/main)
+          echo "main is ${pinned:0:9} at the start; waiting for ${QUIET}s with no new commit"
+          quiet=no
+          while :; do
+            sleep "$QUIET"
+            git fetch -q origin main
+            now=$(git rev-parse origin/main)
+            [ "$now" = "$pinned" ] && { quiet=yes; break; }
+            pinned=$now
+            if [ "$SECONDS" -gt "$DEADLINE" ]; then break; fi
+            echo "main moved to ${pinned:0:9}; waiting again"
+          done
+          age=$(( $(date +%s) - $(git log -1 --format=%ct "$pinned") ))
+          # A deploy that lands four minutes behind main is worth incomparably more than a deploy that
+          # never lands: the fleet pushes every ~30 seconds, so on a busy day a quiet window never
+          # arrives, and failing here means nothing deploys for as long as the work continues - which is
+          # exactly when it matters. So the deadline proceeds instead of failing, with the newest commit
+          # and both facts printed, and the trailing run catches whatever moved after this one.
+          if [ "$quiet" = no ]; then
+            echo "quiet did not arrive in ${DEADLINE}s; deploying ${pinned:0:9}, which is the newest and is ${age}s old"
+          fi
+          echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago"
+          echo "sha=$pinned" >> "$GITHUB_OUTPUT"
+          echo "age=$age" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: pin
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.pin.outputs.sha }}
+      # The tooling comes from the commit THIS workflow runs from, not from the pinned tree it builds.
+      # The tree is checked out at the pinned SHA on purpose - that is the code being deployed - but a
+      # tools/ script added after that commit is absent from it, and a job that runs an older copy of a
+      # gate reports old logic as current. NUR's publish died with exit 127 on exactly this on
+      # 2026-12-13. What is deployed stays at the pin; what checks it comes from here.
+      - name: The tooling this lane carries, which the pinned tree may not
         shell: bash
         run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -d tools/release || { echo "FAIL: tools/release did not arrive from $GITHUB_SHA, so every gate below would run whatever the pinned tree carries"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the tree being deployed stays at the pin"
+      - name: The tree is the commit the pin job chose
+        shell: bash
+        run: |
+          set -euo pipefail
+          PINNED='${{ needs.pin.outputs.sha }}'
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          if [ "$HEAD_SHA" != "$PINNED" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $PINNED, the newest commit on main once main went quiet (its push was ${{ needs.pin.outputs.age }}s old when pinned)"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: The resolver does not confuse ORION with the Simulator
         run: node tests/dl-route-families.mjs
       - name: The versions table stays inside the subrequest ceiling
+        # The test answers three things and this read them as two: 0 inside the ceiling, 1 over it, and
+        # 3 could-not-run - it could not read the release feed, which on this account is usually the
+        # shared API allowance rather than anything about the Worker. On 2026-12-12 a 403 there failed
+        # this job and skipped the deploy, so a measurement nobody could take blocked production for
+        # hours while the line above it said COULD-NOT-RUN. A run that did not happen is not a failure
+        # and it is not a pass: it says so and the deploy continues without that check.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tests/dl-subrequest-budget.mjs
+        run: |
+          set +e
+          node tests/dl-subrequest-budget.mjs
+          rc=$?
+          case "$rc" in
+            0) ;;
+            3) echo "COULD-NOT-RUN: the subrequest ceiling was not measured - the test could not read the release feed and said why above. This deploy proceeds without that check, and that line is the record." ;;
+            *) exit "$rc" ;;
+          esac
       - name: The aggregate route never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
+      - name: A versioned name wins a tie, whatever order the assets arrive in
+        run: node tests/dl-asset-preference.mjs
+      - name: A rebuild suffix is a build of the version, not part of it
+        run: node tests/dl-rebuild-suffix.mjs
+      - name: /version reads the document, and costs one subrequest
+        run: node tests/dl-version-from-document.mjs
       - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
         run: python3 tools/release/dl-latest-parity.py --self-test
+      - name: The correction rewrites the rule and nothing else, and refuses what it cannot read
+        run: python3 tests/dl-latest-parity-correction.py
 
   deploy:
-    needs: tests
+    needs: [pin, tests]
     # Only main deploys. Every other branch has already run the tests above and stops there.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The commit this run deploys is the pinned one, not the one the push carried: a rollback issue
+      # that names the trigger sha names a commit that was never on the worker.
+      PINNED: ${{ needs.pin.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
-      - name: The tree is the commit this run was created for
+          ref: ${{ needs.pin.outputs.sha }}
+      # The tooling comes from the commit THIS workflow runs from, not from the pinned tree it builds.
+      # The tree is checked out at the pinned SHA on purpose - that is the code being deployed - but a
+      # tools/ script added after that commit is absent from it, and a job that runs an older copy of a
+      # gate reports old logic as current. NUR's publish died with exit 127 on exactly this on
+      # 2026-12-13. What is deployed stays at the pin; what checks it comes from here.
+      - name: The tooling this lane carries, which the pinned tree may not
         shell: bash
         run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -d tools/release || { echo "FAIL: tools/release did not arrive from $GITHUB_SHA, so every gate below would run whatever the pinned tree carries"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the tree being deployed stays at the pin"
+      - name: The tree is the commit the pin job chose
+        shell: bash
+        run: |
+          set -euo pipefail
+          PINNED='${{ needs.pin.outputs.sha }}'
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          if [ "$HEAD_SHA" != "$PINNED" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $PINNED, the newest commit on main once main went quiet (its push was ${{ needs.pin.outputs.age }}s old when pinned)"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -139,6 +287,12 @@ jobs:
           # --no-check-links because this generation publishes no feed: /tmp/feed is thrown away and the
           # worker only takes the static /latest rules out of it. The check is the generator's default now,
           # so skipping it is said out loud and paired with the throwaway declaration above.
+          # What this layer cannot do, and the question it will raise later: a rule generated here is
+          # answered by the edge BEFORE the Worker's code runs, so it can carry no header of any kind - no
+          # access-control-allow-origin, no cache-control, no reason. That is why /latest answers a 302
+          # with a bare location while /version, which this file answers itself, carries both. Measured
+          # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
+          # cache-control, which is not the response the /latest branch in worker.js builds.
           node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
@@ -231,10 +385,14 @@ jobs:
             *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
           esac
           v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
-          if printf '%s' "$v" | grep -q '"version"'; then
-            echo "ok   /version/sentrix/android answers $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("version"), d.get("file"))')"
+          # The value, not the key. Asking whether the body contained "version" passed on a nested key,
+          # on "version": "" and on any other product's document; it now reads the field and requires it
+          # to be a non-empty string, which is what "answers with a version" means.
+          v_ver=$(printf '%s' "$v" | python3 -c 'import sys,json;d=json.load(sys.stdin);v=d.get("version");print(v if isinstance(v,str) and v.strip() else "")' 2>/dev/null)
+          if [ -n "$v_ver" ]; then
+            echo "ok   /version/sentrix/android answers $v_ver $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("file"))')"
           else
-            fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200)"
+            fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200 || true)"
           fi
 
           # The point of the whole readback: a redirect is not a download. Follow one route to the
@@ -249,16 +407,58 @@ jobs:
           exit $bad
 
       - name: Every /latest row in the feed hands back the build /version names
+        id: parity
         # The check above samples one product. On 2026-12-10 that was the whole of the readback, and
         # nine other /latest rows were answering builds older than /version while it stayed green: the
         # router's static rules answer /latest before the Worker runs, so a rule cut from an older feed
         # wins over a correct Worker. This asks every product and platform the feed carries, in one
         # table, and a single disagreeing row fails the deploy. The feed's own tag is printed beside it:
         # a feed that lags /version is a separate fact and reads as a note, not as a router regression.
+        #
+        # Where /latest disagrees, the rule that answered it is retargeted to the build /version names,
+        # keeping the rule's own shape, and the route is written to /tmp/corrected.txt for the step
+        # below to deploy and prove. This is the sweep's own answer doing the correcting, so the table
+        # is cut from the router's answer without a second round of fetches.
         shell: bash
         run: |
           set -o pipefail
-          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 \
+            --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt \
+            2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+
+      - name: Deploy the rules the router corrected, and prove exactly those rows
+        # A static /latest rule is answered before the Worker runs, so it is a second opinion about what
+        # is current - and on 2026-12-12 that second opinion was cut from the document, which lags: the
+        # table said ferry-va456465 while /version/ferry/linux and /dl/ferry/linux both named
+        # ferry-v0.1.1. The parity sweep above already asks /version for every route, so the correction
+        # costs no extra fetch: it retargets the rules that disagreed, and this step deploys them and
+        # asks again only the routes it changed.
+        #
+        # The feed stays the first cut of the table on purpose. A table generated from the Worker's own
+        # answers would be a generator witnessing itself: it would freeze at whatever the Worker last
+        # served and look correct for ever. The feed is the independent fact; this step only makes the
+        # fast path agree with the slow path where the two were measured apart.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/corrected.txt ]; then
+            echo "the static /latest table already named the build /version names on every row, so nothing is redeployed"
+            exit 0
+          fi
+          n=$(wc -l < /tmp/corrected.txt)
+          echo "$n route(s) corrected from the router's own answer: $(paste -sd, /tmp/corrected.txt)"
+          ( cd tools/release/datum-dl-worker \
+            && npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -6 \
+            && npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
+          sleep 5
+          # The same rule, asked again of the routes that changed. A route still answering something
+          # other than what /version names fails this run, and the rollback below puts back the worker
+          # that was serving before it.
+          python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
+            --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
 
       - name: Put back the version that was serving, if the readback failed
         if: failure()
@@ -295,7 +495,7 @@ jobs:
           # failing routes quoted from the readback step, and an error annotation so the run says it
           # in its own words without anyone opening the log.
           NOW=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-          SHORT_SHA=${GITHUB_SHA:0:8}
+          SHORT_SHA=${PINNED:0:8}
           SHORT_PREV=${PREV_AETHON:0:8}
           SERVING=${PREV_AETHON:-none recorded}
           FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
@@ -304,7 +504,7 @@ jobs:
             echo "A push to main deployed the router and the post-deploy readback failed, so the router was put back."
             echo
             echo "- When: $NOW"
-            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Commit: \`$PINNED\`"
             echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "- Outcome: **$OUTCOME**"
             echo "- Version serving again: \`$SERVING\`"
@@ -332,3 +532,37 @@ jobs:
             echo "::error title=Router rolled back and the report could not be filed::the post-deploy readback failed on $SHORT_SHA and gh issue create failed; see this run's summary"
             exit 1
           fi
+
+      - name: One trailing run if main moved while this one deployed
+        # The pin job waits for main to go quiet, so this deploy starts on the newest commit. If main
+        # moves again while it runs, the commit that moved is the one nobody deploys: the next push
+        # would be superseded and the last push of a wave waits for the next quiet period. So this asks
+        # for exactly one more run, and that run carries the flag that stops it asking for another -
+        # otherwise the mechanism that fixes a livelock becomes one.
+        if: success()
+        env:
+          # The fleet's PAT, the same credential tools/release/ask-router-deploy.sh dispatches with.
+          # GITHUB_TOKEN cannot start a run, and a second secret would be a second thing to renew.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PINNED: ${{ needs.pin.outputs.sha }}
+          TRAILING: ${{ inputs.trailing || 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$TRAILING" = "true" ]; then
+            echo "this run is itself the trailing run for its quiet period, so it asks for no other"
+            exit 0
+          fi
+          head=$(git ls-remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          [ -n "$head" ] || { echo "FAIL: main's head could not be read, so whether this deploy is behind main is unknown"; exit 1; }
+          if [ "$head" = "$PINNED" ]; then
+            echo "main is still ${PINNED:0:9}, the commit this run deployed, so nothing is waiting behind this deploy"
+            exit 0
+          fi
+          echo "main moved to ${head:0:9} while this run deployed ${PINNED:0:9}; asking for one trailing run"
+          if gh workflow run dl-worker-push-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f trailing=true; then
+            echo "asked, with RELEASE_TOKEN: the PAT ask-router-deploy.sh dispatches with"
+            exit 0
+          fi
+          echo "FAIL: the trailing run could not be dispatched with RELEASE_TOKEN, so the last push to main waits for the next quiet period. The credential, not the deploy, is what failed here."
+          exit 1

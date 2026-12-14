@@ -35,6 +35,16 @@ on:
         type: boolean
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -42,6 +52,11 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -70,14 +85,20 @@ jobs:
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
           echo "$TAG / $VERSION / allow_missing=${ALLOW:-none}"
           # Exit 0 published, 3 waiting for a leg, 1 this gate cannot pass. A refusal never exits 0.
-          bash tools/release/publish-gate.sh "$TAG" "$VERSION" "$ALLOW"
+          rc=0
+          bash tools/release/publish-gate.sh "$TAG" "$VERSION" "$ALLOW" > /tmp/publish-gate.txt 2>&1 || rc=$?
+          cat /tmp/publish-gate.txt
+          # Through the adapter. The gate's own comment says 3 means "waiting for a leg" - it has not
+          # judged the publish, it has said it cannot yet. Read as a runner red, that became "the CORTEX
+          # desktop publish failed" when the truth was one leg had not landed.
+          bash tools/release/gate-exit.sh "the publish gate for $TAG" "$rc" /tmp/publish-gate.txt || exit $?
 
       - name: The routes agree with what was just published
         shell: bash
         env:
           ALLOW: ${{ inputs.allow_missing }}
           WIN_TAG: ${{ steps.gate.outputs.windows_tag }}
-          ROUTE_HOST: https://aethon-dl.aethongroup.workers.dev
+          ROUTE_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail
           VERSION="${{ inputs.version }}"

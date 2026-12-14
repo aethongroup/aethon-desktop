@@ -20,6 +20,15 @@ on:
     branches: [main]
     paths:
       - 'ident-console/**'
+      # The provenance record lives under ident-console/** and is written by this workflow itself. Without
+      # this negation a record correction is a push that deploys: measured 2026-12-13, a commit that only
+      # corrected provenance.json started a deploy that replaced the look the user was looking at with one
+      # nobody had chosen. A record write must never deploy anything.
+      #
+      # Negation, not paths-ignore: GitHub rejects a workflow that sets both paths and paths-ignore, and it
+      # does so at the workflow level - the run shows zero jobs and a bare "failure", which is how this was
+      # found (run 49044281320).
+      - '!ident-console/provenance.json'
       - '.github/workflows/ident-console-deploy.yml'
   workflow_dispatch:
     inputs:
@@ -29,7 +38,19 @@ on:
         default: ''
 permissions:
   contents: write
+  actions: write
 concurrency:
+  # Never cancelled: this run's output is a surface other work reads, so a cancelled deploy leaves it on the
+  # previous bytes while every check downstream reads the new tree - a false green wearing a real deploy's
+  # clothes.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
   group: sentrix-console-dl
   cancel-in-progress: false
 env:
@@ -59,7 +80,21 @@ jobs:
         with:
           node-version: '22'
 
-      - name: The tree rebuilds the deployed script
+      - name: The web tree is what this console produces
+        # ident-web/ is derived from this console, and its own --check is the only thing that notices a
+        # page change that never reached the tree - the copy that is not deployed is always the one that
+        # looks right. Nothing ran that check until 2026-12-13: the script had been broken against a
+        # renamed console file since the split, so its green had never existed and its red could not fire.
+        run: node ident-web/build.mjs --check
+      - name: The version map cannot be older than the file it names
+        # /dl/versions printed 2.2.24 on 2026-12-12 while /dl/windows served 2.2.32, because it read
+        # datum-dl's /versions - a static copy the edge was answering with age 11125 - instead of the route
+        # with a short TTL, and took the payload's own version field over the path of the file it serves.
+        # These cases run the console's own source against both payloads and are red on the code that shipped.
+        shell: bash
+        run: node tests/dl-versions-freshness.mjs
+
+      - name: The tree joins its sources into the script the deploy bundles
         shell: bash
         run: |
           set -euo pipefail
@@ -77,10 +112,84 @@ jobs:
           d=json.load(open('provenance.json'))['worker']
           b,s=int(sys.argv[1]),sys.argv[2]
           if d['bytes']==b and d['sha256']==s:
-              print('the record already names these bytes')
+              print('note: the record already names these join bytes')
           else:
-              print('STALE RECORD: provenance says %s / %s, this build is %s / %s' % (d['bytes'], d['sha256'], b, s))
-              print('this run moves the record to these bytes after the deploy, and fails if it cannot')
+              # A note, not a refusal: a tree change legitimately moves the join. The refusal belongs to the
+              # bundle check below, where the number is comparable to what production serves.
+              print('note: the join is %s / %s and the record names %s / %s - expected when the tree changed; the bundle check decides' % (b, s, d['bytes'], d['sha256']))
+          PY
+
+      - name: The page this tree builds is the page the record names
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The look lives in the tree, and the tree can build a page nobody chose: on 2026-12-13 main built
+          # 52b868bf while the host served af22fda3, and any push to ident-console/** would have replaced the
+          # page the user was looking at with it. The record holds the digest of the page the host actually
+          # answers with, so the tree has to reproduce that digest before it may deploy. The escapes resolve
+          # here the way the worker resolves them, which is what makes the comparison exact.
+          want=$(python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['page']['sha256'])")
+          node tools/release/console-page-digest.mjs ident-console/dist/worker.mjs --expect "$want"
+
+      - name: The bundle this run would upload is the one the record names
+        # What Cloudflare serves is wrangler's esbuild bundle of dist/worker.mjs, not dist/worker.mjs. The
+        # record therefore holds the BUNDLE's sha, and the only honest comparison is bundle to bundle - the
+        # same command the deploy runs, with --dry-run so nothing is uploaded.
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          rm -rf bundlecheck && mkdir -p bundlecheck
+          cp ident-console/dist/worker.mjs bundlecheck/worker.mjs
+          cd bundlecheck
+          printf 'name = "sentrix"\nmain = "worker.mjs"\ncompatibility_date = "2026-11-20"\n' > wrangler.toml
+          npx --yes wrangler@3 deploy --dry-run --outdir out 2>&1 | tail -5
+          bytes=$(stat -c%s out/worker.js)
+          sha=$(sha256sum out/worker.js | cut -d' ' -f1)
+          echo "bundle this run would upload: $bytes bytes, sha256 $sha"
+          echo "BUNDLE_BYTES=$bytes" >> "$GITHUB_ENV"
+          echo "BUNDLE_SHA=$sha" >> "$GITHUB_ENV"
+          cd ..
+          # Read production with the same reader the drift gate and the record lane use. Until 16:20Z this
+          # step parsed the multipart answer itself - "everything after the first blank line" - and that
+          # includes the closing delimiter, so it hashed 68 bytes of boundary together with the script and
+          # reported a live script of 1,284,177 / c3a80ad5 that production has never served. Two readers of
+          # one endpoint gave two answers; there is one reader now.
+          # The read itself is graded through the shared adapter, so a 429 from the Worker's daily allowance
+          # arrives as could-not-measure with the gate's own sentence rather than as a red step blaming this
+          # deploy. On 2026-12-13 that is exactly what happened: the Worker answered 429, the record could
+          # not match it, and the run read as a defect in the console.
+          drift_rc=0
+          node tools/release/console-drift.mjs --write /tmp/live.mjs > /tmp/console-drift.txt 2>&1 || drift_rc=$?
+          cat /tmp/console-drift.txt
+          bash tools/release/gate-exit.sh "the console drift read" "$drift_rc" /tmp/console-drift.txt || exit $?
+          if [ "$drift_rc" != 0 ]; then
+            echo "the drift read could not measure the live script (exit $drift_rc), so the provenance comparison below was not made"
+            exit 0
+          fi
+          served_bytes=$(stat -c%s /tmp/live.mjs)
+          served_sha=$(sha256sum /tmp/live.mjs | cut -d' ' -f1)
+          # Three numbers, and only one comparison is a verdict. The record must equal what the provider
+          # SERVES: a record that disagrees with production is a lie about production, and this run cannot
+          # account for the bytes it would replace. The tree's bundle differing from the record is normal -
+          # that is what a deploy changes - so that one is printed and not refused.
+          python3 - "$bytes" "$sha" "$served_bytes" "$served_sha" <<'PY'
+          import json,sys
+          b,s,sb,ss=int(sys.argv[1]),sys.argv[2],int(sys.argv[3]),sys.argv[4]
+          d=json.load(open('ident-console/provenance.json'))['worker']
+          print('record:  %s bytes, %s  (built_by: %s)' % (d.get('bytes'), d.get('sha256'), d.get('built_by','(not recorded)').split('.')[0]))
+          print('served:  %d bytes, %s' % (sb, ss))
+          print('this run:%d bytes, %s' % (b, s))
+          if (d.get('bytes'), d.get('sha256')) != (sb, ss):
+              print('FAIL: the provenance record does not describe what production serves. record %s / %s, served %d / %s. '
+                    'Nothing is deployed on a record that disagrees with the provider: either the record is stale, or '
+                    'something deployed outside this workflow, and neither can be told apart from here.'
+                    % (d.get('bytes'), d.get('sha256'), sb, ss))
+              raise SystemExit(3)
+          print('the record describes production; this run would replace it with %d / %s' % (b,s))
           PY
 
       - name: The live script and its bindings, before
@@ -148,6 +257,52 @@ jobs:
           cat vars.toml >> wrangler.toml
           npx --yes wrangler@3 deploy 2>&1 | tail -20
 
+      - name: The record names the bytes this run just put live
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Written here, immediately after the upload, because a record that is only written after the
+          # page checks is a record that stays one deploy behind whenever a check fails. Measured
+          # 2026-12-12: the 14:26 deploy succeeded, the record lane never ran for it, and every later
+          # run refused with record 1284478 / acf7b872 against served 1290901 / e3e59e37 - the bytes
+          # were fine and the record was a lie about production.
+          node tools/release/console-drift.mjs --write /tmp/live-recorded.mjs
+          bytes=$(stat -c%s /tmp/live-recorded.mjs)
+          sha=$(sha256sum /tmp/live-recorded.mjs | cut -d' ' -f1)
+          echo "live script after this deploy: $bytes bytes, sha256 $sha"
+          cd ident-console
+          # `set -e` aborted the script on the recorder's own exit code, so the rc handling below never
+          # ran and a record that already matched production came back as "Process completed with exit
+          # code 3". The recorder is captured rather than fatal, and its 3 still means "nothing to record".
+          rc=0
+          python3 - "$bytes" "$sha" "${{ github.run_id }}" <<'PYREC' || rc=$?
+          import json,sys,datetime
+          b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
+          d=json.load(open('provenance.json'))
+          if d['worker']['bytes']==b and d['worker']['sha256']==s:
+              # Nothing to write. 3 is this step's own "nothing to record", handled below; the handler
+              # was unreachable while set -e killed the script on this exit, which is what the || rc=$?
+              # above fixes. Do not make this 0: the step would then fall through to a git commit with
+              # nothing staged, which is red for a different reason.
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
+          d['worker']['bytes']=b; d['worker']['sha256']=s
+          d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run %s; this is the script production serves' % run
+          d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded at upload time by deploy run %s' % run})
+          open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
+          PYREC
+          if [ "$rc" = "3" ]; then echo "nothing to record"; exit 0; fi
+          [ "$rc" = "0" ] || { echo "FAIL: the record could not be written"; exit 1; }
+          cd ..
+          git config user.name 'Instinct CI'; git config user.email 'ci@datum.local'
+          git add ident-console/provenance.json
+          git commit -q -m "ident console: the record names the bytes deploy run ${{ github.run_id }} put live"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done
+
       - name: The page starts in a browser, or the build comes off
         shell: bash
         env:
@@ -168,17 +323,63 @@ jobs:
             cp live-before.mjs worker.mjs
             CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@3 deploy 2>&1 | tail -10
             curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$SITE/"
+            # The record was written right after the upload, so after a rollback it names a build
+            # production no longer serves. Measured on run 49006971755: it recorded 1374008, the page
+            # check hit the plan limit, the rollback restored 1290901, and the record was wrong again.
+            # A record written early has to be corrected on the way out, or it is the same lie later.
+            cd ..
+            if node tools/release/console-drift.mjs --write /tmp/live-after-rollback.mjs; then
+              rb=$(stat -c%s /tmp/live-after-rollback.mjs); rs=$(sha256sum /tmp/live-after-rollback.mjs | cut -d' ' -f1)
+              # The heredoc body and its terminator sit at the block's own indentation (ten spaces),
+              # because that is what becomes column zero in the generated script. Run 49035220405 died
+              # on a terminator indented deeper: 'wanted PYRB', then 'unexpected end of file', exit 2,
+              # and the record was never corrected after the rollback.
+          python3 - "$rb" "$rs" "${{ github.run_id }}" <<'PYRB'
+          import json,sys,datetime
+          b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
+          d=json.load(open('ident-console/provenance.json'))
+          d['worker']['bytes']=b; d['worker']['sha256']=s
+          d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml after run %s rolled back; this is the script production serves' % run
+          d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded after rollback by deploy run %s' % run})
+          open('ident-console/provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
+          print('record re-written after rollback: %d / %s' % (b,s))
+          PYRB
+              git add ident-console/provenance.json
+              git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record follows the rollback back to what production serves" || true
+              for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
+            fi
             exit 1
           fi
           curl -sS -m 30 -o /dev/null -w 'the install page: http %{http_code}\n' "$SITE/get"
           curl -sS -m 30 "$SITE/dl/versions"; echo
 
-      - name: The record names the bytes this run deployed
+      - name: The record names the page this run serves
         shell: bash
         run: |
           set -euo pipefail
-          bytes=$(stat -c%s ident-console/dist/worker.mjs)
-          sha=$(sha256sum ident-console/dist/worker.mjs | cut -d' ' -f1)
+          # The script digest cannot answer "what does a person receive": /workers/scripts/<name> returns the
+          # most recently UPLOADED script, not the deployed version, and on 2026-12-13 it reported one build
+          # while the page served another. So the record carries the page too, read over HTTPS.
+          curl -sS -m 30 "$SITE/" -o /tmp/served-page.html
+          node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json
+          git add ident-console/provenance.json
+          git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record names the page this run serves" || true
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
+
+      - name: The record names the bytes this run deployed
+        shell: bash
+        # gh needs a token in the environment and the job needs actions:write to dispatch. It had neither on
+        # 11 December: the deploy succeeded, this step printed "moving the record from [...] to [...]" and then
+        # gh exited 4 with "set the GH_TOKEN environment variable" - so the console shipped and the record
+        # stayed on the old bytes, which is drift with the deploy already done.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # the bundle, not the join: that is what Cloudflare serves and what the record holds
+          bytes="${BUNDLE_BYTES}"; sha="${BUNDLE_SHA}"
+          test -n "$bytes" && test -n "$sha" || { echo "FAIL: the bundle step did not record BUNDLE_BYTES/BUNDLE_SHA"; exit 1; }
           cd ident-console
           cur=$(python3 -c "import json;d=json.load(open('provenance.json'))['worker'];print(d['bytes'],d['sha256'])")
           if [ "$cur" = "$bytes $sha" ]; then
@@ -196,42 +397,47 @@ jobs:
           open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
           PY
           cd ..
-          git config user.name 'Instinct CI'
-          git config user.email 'ci@datum.local'
-          git add ident-console/provenance.json
-          git commit -q -m "ident console: provenance records the bytes deploy run ${{ github.run_id }} shipped"
-          # This push carries GITHUB_TOKEN, so no push-triggered gate runs on the commit it lands. Ask
-          # whether the commit touches a path one of them watches and stop if it does, so a record write
-          # cannot become a way to move a watched file past its gate. Not yet proved inside Actions
-          # (2026-12-10, no token to dispatch with): the first real run of this workflow closes it, and the
-          # pass line names the 27 gates it read.
-          git fetch -q origin main
-          python3 tools/release/push-gate-paths.py --diff origin/main
-          for i in 1 2 3 4 5; do
-            if git push origin HEAD:main; then echo "record pushed: $bytes / $sha"; exit 0; fi
-            git pull --rebase --autostash origin main || true
-            sleep 5
-          done
-          echo "FAIL: the deployed bytes are $bytes / $sha and the record could not be written back; provenance.json on main is stale"
-          exit 1
+          # This job does not push the record itself. A push made with GITHUB_TOKEN starts no workflow run,
+          # so the 27 push-triggered gates would never see the commit that moves provenance.json - and the
+          # guard below, which asks whether the commit touches a path one of them watches, refused the push
+          # on 11 December with the script already uploaded and the record left stale.
+          #
+          # A dispatch is a run the gates can see, and it is triggered by the same credentials that just
+          # deployed. console-provenance-record.yml reads the deployed script from the Cloudflare API - the
+          # live script, not this build output, because they are different artifacts - and writes the record
+          # from what production actually serves.
+          gh workflow run console-provenance-record.yml \
+            --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "deploy_run=${{ github.run_id }}"
+          echo "record write dispatched for deploy run ${{ github.run_id }}: this build is $bytes / $sha, and the dispatch records the live script"
+          exit 0
 
       - name: The record on main and the deployed bytes agree
         shell: bash
         run: |
           set -euo pipefail
-          bytes=$(stat -c%s ident-console/dist/worker.mjs)
-          sha=$(sha256sum ident-console/dist/worker.mjs | cut -d' ' -f1)
-          for i in 1 2 3 4 5; do
+          # The record holds the BUNDLE Cloudflare serves, and step 6 measured this run's bundle. Comparing the
+          # join here (1,277,822 / befa1d5b) against a record that names the bundle (1,284,109 / 2ce891e6) is
+          # two different artifacts, and it failed every run for exactly that reason - the last step of the
+          # chain was asking a question whose answer could not be yes.
+          bytes="${BUNDLE_BYTES}"; sha="${BUNDLE_SHA}"
+          test -n "$bytes" && test -n "$sha" || { echo "FAIL: the bundle step did not record BUNDLE_BYTES/BUNDLE_SHA"; exit 1; }
+          # The record is written by a dispatched run, so this wait is for another run's job to finish: it
+          # needs a checkout, a read of the API and a push, about a minute. Five attempts five seconds apart
+          # could only ever confirm the case where nothing needed recording, and would call a healthy dispatch
+          # a failed record. Twenty attempts fifteen seconds apart covers it, and a wait that runs out says so
+          # instead of failing a deploy that succeeded.
+          for i in $(seq 1 20); do
             git fetch -q origin main
             rec=$(git show origin/main:ident-console/provenance.json | python3 -c "import json,sys;d=json.load(sys.stdin)['worker'];print(d['bytes'],d['sha256'])")
             if [ "$rec" = "$bytes $sha" ]; then
               echo "PASS: the record on main names the bytes this run deployed ($bytes / $sha)"
               exit 0
             fi
-            echo "attempt $i: record says [$rec], deployed is [$bytes $sha]"; sleep 5
+            echo "attempt $i: record says [$rec], deployed is [$bytes $sha]"; sleep 15
           done
-          echo "FAIL: provenance.json on main does not name the deployed bytes"
-          exit 1
+          echo "NOT MEASURED: after 5 minutes provenance.json on main still does not name the bytes this run deployed ($bytes / $sha). The deploy itself succeeded and this run dispatched the record write - read console-provenance-record.yml's own outcome for the dispatch before calling the record failed."
+          exit 3
 
       - name: Keep what was deployed
         if: always()

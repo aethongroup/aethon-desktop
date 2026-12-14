@@ -10,6 +10,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   build:
     strategy:
@@ -23,6 +26,11 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-desk-224
@@ -136,7 +144,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\Sentrix-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/latest/sentrix/windows" -OutFile $old
+          Invoke-WebRequest -Uri "${{ vars.DL_WORKER_HOST }}/latest/sentrix/windows" -OutFile $old
           $dir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""
           $env:AETHON_SETUP_AUTO = "en"
@@ -602,6 +610,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The release guard is a script in this repository, so this job has to have the repository: without a
+      # checkout the step fails on a missing file, which reads like a guard refusing when the guard is not
+      # even there. Pinned to the commit the run names.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
@@ -612,12 +626,15 @@ jobs:
           path: lin
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           ls -lR win lin | head -30
           test -f win/${{ matrix.p }}-Setup.exe
-          if gh release view ${{ matrix.tag }} --repo ${{ github.repository }} >/dev/null 2>&1; then echo "FAIL: release ${{ matrix.tag }} already exists. A re-run would gate this run's build and then upload it over bytes that are already there, or the other way round; either way the published bytes would not be the gated bytes. Delete the release or bump the version."; exit 1; fi
+          # Three states, not two: only a literal not-found may create.
+          bash tools/release/release-exists.sh "${{ matrix.tag }}" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then echo "FAIL: release ${{ matrix.tag }} already exists. A re-run would gate this run's build and then upload it over bytes that are already there, or the other way round; either way the published bytes would not be the gated bytes. Delete the release or bump the version."; exit 1; fi
+          if [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether ${{ matrix.tag }} exists, so nothing was created and nothing was uploaded"; exit 3; fi
           if git ls-remote --tags origin "refs/tags/${{ matrix.tag }}" | grep -q .; then echo "FAIL: tag ${{ matrix.tag }} already exists; refusing to publish over it."; exit 1; fi
           gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.8: one opening screen instead of two. The window draws the mark, and the page inside no longer draws a second one after it; the page still draws its own mark when you open the console in a browser. The mark now leaves on a timer rather than on an animation frame, so a busy moment at startup cannot leave it on screen, and the layer never takes a click: any pointer movement, scroll or key press takes it away and the app gets the click you were aiming at. Windows Setup, Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, the window buttons, the in-app updater, and a first click inside the first second of launch); not on a physical machine."
           echo "--- the release must carry the three files, by name"

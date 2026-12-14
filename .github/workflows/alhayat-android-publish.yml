@@ -25,14 +25,16 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'versionName this APK must carry, e.g. 2.6.1 (the tag becomes alhayat-android-v<version>)'
-        required: true
-        type: string
-      version_code:
-        description: 'versionCode this APK must carry - a whole number higher than the published one'
-        required: true
-        type: string
+# The version is not an input. It is read from the page this run wraps, after the page has been
+# hashed and proved to be the one this run was asked for, so the APK cannot carry a version that
+# disagrees with the page inside it - which is how a 2.5 build sat under a 2.6.14 installer.
+#
+# The ordering that follows, and it surprises people: WEB FIRST, THEN APP. Android X needs web X to
+# be live before this can build, because the number comes from the page. A change that touches only
+# this pipeline changes no page bytes and no app bytes, so it is not a reason to cut a version - the
+# cut would produce a second package under a new number that is byte-identical to the last one except
+# for its commit stamp and the signature over it. Measured 2026-12-13:
+# docs/decisions/2026-12-13-app-version-comes-from-the-page.md
       page_sha:
         description: 'sha256 of the page this APK must wrap (prefix is enough). Read from the live site before the build and compared byte for byte.'
         required: true
@@ -52,30 +54,23 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The key is an environment secret, so the job has to declare the environment or the secret is not
+    # readable at all - and tools/ci/lint-keystore-environment.py refuses a job that names a keystore
+    # secret without one. `signing` is the single environment the fleet has, with a deployment branch
+    # policy that allows main only: this workflow cannot be dispatched from a branch.
+    environment: signing
     env:
-      VERSION: ${{ inputs.version }}
-      VCODE: ${{ inputs.version_code }}
       SITE: ${{ inputs.site }}
-      ASSET: AlHayat-${{ inputs.version }}.apk
-      TAG: alhayat-android-v${{ inputs.version }}
-      AH_VERSION_NAME: ${{ inputs.version }}
-      AH_VERSION_CODE: ${{ inputs.version_code }}
       AH_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: The tree is the commit this run was created for
-        shell: bash
-        run: |
-          HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
-            exit 1
-          fi
-          echo "building $GITHUB_SHA, which is what the run record says"
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: The page this run wraps, and nothing else
         shell: bash
         run: |
@@ -93,6 +88,19 @@ jobs:
                exit 1 ;;
           esac
           cp /tmp/page.html alhayat-android-src/app/src/main/assets/app.html
+          # The version comes from the page, now that the page is the one this run was asked for.
+          read -r VCODE VERSION <<VER
+          $(sh tools/apk-version.sh /tmp/page.html)
+          VER
+          echo "derived from the served page: versionName $VERSION versionCode $VCODE"
+          {
+            echo "VERSION=$VERSION"
+            echo "VCODE=$VCODE"
+            echo "ASSET=AlHayat-$VERSION.apk"
+            echo "TAG=alhayat-android-v$VERSION"
+            echo "AH_VERSION_NAME=$VERSION"
+            echo "AH_VERSION_CODE=$VCODE"
+          } >> "$GITHUB_ENV"
 
       - name: The signing key, and JDK 17 with Gradle 8.7
         shell: bash
@@ -119,6 +127,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Build the APK from the source in this repository
         shell: bash
@@ -136,6 +145,59 @@ jobs:
           OUT=alhayat-android-src/app/build/outputs/apk/release/app-release.apk
           test -f "$OUT" || { echo "FAIL: gradle finished but there is no release APK at $OUT"; exit 1; }
           cp "$OUT" "$ASSET"
+          # The APK the device step installs is this file and no other. It is named here, at the path this
+          # step just wrote, and the device step refuses when the name is empty - it never searches the
+          # workspace for an APK. Run 48902339992 failed on exactly this wiring: the proof asked for $APK,
+          # nothing had named it, and it stopped instead of installing whatever it found first.
+          test -s "$ASSET" || { echo "FAIL: the release APK was not written to $ASSET"; exit 1; }
+          echo "APK=$GITHUB_WORKSPACE/$ASSET" >> "$GITHUB_ENV"
+          echo "the device step will install $GITHUB_WORKSPACE/$ASSET ($(stat -c%s "$ASSET") bytes, sha256 $(sha256sum "$ASSET" | cut -d' ' -f1))"
+
+      # The page probe is the instrument for everything the open proof asserts, and asking it means a
+      # WebSocket to the WebView's devtools socket. websocket-client is not in the runner image, so a
+      # missing package would read as every assertion failing rather than as the dependency it is.
+      - name: The page probe's one dependency
+        shell: bash
+        run: |
+          set -e
+          python3 -m pip install --quiet --disable-pip-version-check websocket-client
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+
+      # Installed on a device before it is called built. His rule: nothing reaches him until it has been
+      # run on the thing it will run on. The step asserts the gate closed and open, the page in three
+      # launches, nothing in the shade while backgrounded, and the pill reading Connected again.
+      - name: Install, open, and prove what the page says
+        id: proof
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        env:
+          # Named by the build step, never discovered: a glob or a "newest APK" search here would find
+          # whatever else is in the checkout and report a verdict about that file instead of this build.
+          APK: ${{ env.APK }}
+        with:
+          script: bash tools/release/alhayat-open-proof.sh
+          target: default
+          memory: '4096'
+      # The artifact below is staged with if-no-files-found: warn, because it also runs on a failure and a
+      # second red step there would hide the first. So the assertion lives here instead: if the proof says
+      # it passed, it must have left something behind. A proof that passed and staged nothing is a claim
+      # with no evidence, and the run must not go green on it.
+      - name: The proof says it passed, so it left evidence
+        if: steps.proof.outcome == 'success'
+        shell: bash
+        run: |
+          set -e
+          n=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
+          [ "$n" -gt 0 ] || { echo "FAIL: the device proof passed but left nothing in ev/, so there is no evidence for what it says it saw"; exit 1; }
+          echo "the device proof left $n file(s) in ev/"
+
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-open-proof
+          path: ev/
+          if-no-files-found: warn
 
       - name: The APK says which page and which commit it carries
         id: verify
@@ -165,9 +227,92 @@ jobs:
           else
             echo "NOT MEASURED: no aapt2 on this runner, so the APK's versionCode was not read out of its manifest"
           fi
+          # A signing key is not a build detail. Android will not replace an installed app with one
+          # signed by another key, so a wrong-key package builds, publishes, downloads, hashes - and
+          # then dies on the person's phone at the install step, which reads as "the update failed"
+          # with nothing wrong on their side. The certificate this product ships under is pinned in
+          # alhayat-android-src/publish/accepted-signer.txt, and this is the one place it is enforced:
+          # before the digest is made, so a refused package has nothing to publish.
+          if ! bash tools/android/check-signer.sh "$ASSET"; then
+            echo "FAIL: this package is not signed by the pinned certificate; nothing was hashed or published"
+            exit 1
+          fi
           sha256sum "$ASSET" | cut -d' ' -f1 > "$ASSET.sha256"
           echo "digest beside the asset: $ASSET.sha256 = $(cat "$ASSET.sha256")"
           echo "sha=$(cat "$ASSET.sha256")" >> "$GITHUB_OUTPUT"
+
+      # The build leg stops here as far as the release is concerned. It hands its bytes to the job
+      # that publishes them and creates nothing itself: a release is then either absent or whole,
+      # and a run that fails anywhere above this line leaves no draft for anyone to clean up or to
+      # mistake for a product.
+      - name: Hand the bytes to the job that publishes them
+        shell: bash
+        run: |
+          set -e
+          export WANT_PAGE_SHA=$(sha256sum /tmp/page.html | cut -d' ' -f1)
+          python3 -c "import json,os; m={k:os.environ[k] for k in ('VERSION','VCODE','ASSET','TAG','AH_COMMIT')}; m['PAGE_SHA']=os.environ['WANT_PAGE_SHA']; m['APK_SHA256']=open(os.environ['ASSET']+'.sha256').read().strip(); json.dump(m,open('meta.json','w'),indent=1,sort_keys=True)"
+          cat meta.json
+
+      - name: Upload the APK, its digest and what was measured about it
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-apk
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
+            meta.json
+          if-no-files-found: error
+          retention-days: 7
+
+  finalize:
+    # It creates and edits the release: two gh release steps below.
+    name: Publish the release and its digest
+    # The one job that creates the release, and it runs only after the build leg has uploaded.
+    # Nothing is created here until the bytes are in hand and hash to the digest the build leg made.
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The commit this run is publishing, named rather than defaulted: a bare checkout in a publishing
+      # job takes whatever the default branch holds at that moment, so the scripts that tag the commit
+      # and read the release back could come from a later commit than the one being published.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: The bytes the build leg uploaded
+        uses: actions/download-artifact@v4
+        with:
+          name: alhayat-apk
+          path: dist
+
+      - name: What the build leg measured, and that these are those bytes
+        shell: bash
+        run: |
+          set -e
+          test -s dist/meta.json || { echo "FAIL: the build leg uploaded no meta.json, so this job does not know what it would publish"; exit 1; }
+          cat dist/meta.json
+          # Into this step's own shell as well as into GITHUB_ENV: GITHUB_ENV only reaches the next
+          # step, so the first version of this check ran with $ASSET empty, made "dist/$ASSET" the
+          # dist directory - which test -s calls non-empty - and then failed on a path that could
+          # never exist. The digest check caught it, which is the point of the check, but the check
+          # itself has to hold the value it is checking. Every field is required, none defaulted.
+          for k in VERSION VCODE ASSET TAG AH_COMMIT PAGE_SHA; do
+            V=$(python3 -c "import json;print(json.load(open('dist/meta.json')).get('$k',''))")
+            [ -n "$V" ] || { echo "FAIL: the build leg's meta.json carries no $k"; exit 1; }
+            printf -v "$k" '%s' "$V"
+            export "${k?}"
+            echo "$k=$V" >> "$GITHUB_ENV"
+          done
+          echo "asset $ASSET: $(wc -c < "dist/$ASSET") bytes, version $VERSION versionCode $VCODE, tag $TAG"
+          test -f "dist/$ASSET" || { echo "FAIL: the build leg's artifact carries no regular file $ASSET"; exit 1; }
+          test -f "dist/$ASSET.sha256" || { echo "FAIL: the build leg's artifact carries no digest beside the APK"; exit 1; }
+          GOT=$(sha256sum "dist/$ASSET" | cut -d' ' -f1)
+          WANT=$(cat "dist/$ASSET.sha256")
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the APK in this job hashes $GOT and the build leg's digest says $WANT"; exit 1; }
+          echo "$ASSET here is the bytes the build leg hashed: $GOT"
+          cp "dist/$ASSET" "dist/$ASSET.sha256" .
 
       - name: The tag names the commit the APK was built from
         shell: bash
@@ -183,23 +328,238 @@ jobs:
           # tag-exact.sh creates the ref at the built commit and refuses to move one that names another.
           bash tools/release/tag-exact.sh --tag "$TAG" --commit "$AH_COMMIT" --create
 
-      - name: Publish the APK and its digest to the release
+      # Step 1 of the close. Everything that can fail happens while the release is still a draft, so a
+      # red run means nothing shipped. A version that is already published is never touched again:
+      # replacing the bytes under a version people may have downloaded is how a 2.5 build came to sit
+      # under a 2.6.14 installer.
+      - name: Create the release as a draft, and upload the assets to it
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "release $TAG already exists; the publisher decides whether this run's bytes may replace them (a draft may be replaced, a published release may not)"
+            D=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq .isDraft)
+            if [ "$D" = "false" ]; then
+              echo "FAIL: $TAG is already published. This run will not replace the bytes of a version"
+              echo "      people may already have downloaded - that is how a 2.5 build came to sit under"
+              echo "      a 2.6.14 installer. Cut a new version instead."
+              exit 1
+            fi
+            echo "release $TAG is an unpublished draft; its assets are replaced with this run's bytes"
           else
             gh release create "$TAG" --repo "${{ github.repository }}" --draft --target "$AH_COMMIT" \
               --title "Al-Hayat Android $VERSION" \
               --notes "الحياة for Android $VERSION, wrapping the page ${{ inputs.page_sha }} at commit $AH_COMMIT on a GitHub runner."
           fi
-          # Was a bare upload with --clobber, which replaced the bytes of a published release without
-          # asking anyone. The publisher allows a draft to be replaced and refuses a published release.
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ASSET" "$ASSET.sha256"
-          echo "published $ASSET and $ASSET.sha256 to $TAG through the publisher"
+          gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --repo "${{ github.repository }}" --clobber
+          echo "uploaded $ASSET and $ASSET.sha256 to $TAG, which is still a draft"
+
+      # A clobber replaces the bytes and leaves the body describing the ones that were there before. This
+      # product creates drafts, so the usual re-run is exactly that shape: the same tag, new bytes, and a
+      # body written by whichever run created it - the create path above is the only place a body was ever
+      # written, and a clobber never reaches it. REDLINE found the accident (v0.8.42: the replacing run
+      # happened to have built the same commit) and the shape of the fix is the same here.
+      #
+      # Two lines describe the file: what it was built from, and that it was installed before it was
+      # called built. Both are written by the run that replaced the bytes, after the upload, and then the
+      # WHOLE body is read back rather than the fragment this step wrote - an edit that reads back only its
+      # own line cannot notice what it removed, which is how a whole body was lost once and survived only
+      # because someone read the whole thing afterwards.
+      - name: The body says what these bytes are, because this run may have replaced the last one's
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK_SHA=$(cut -d' ' -f1 "$ASSET.sha256")
+          SRC_LINE="Built from ${{ github.repository }} at $AH_COMMIT, wrapping the page $PAGE_SHA served by ${{ inputs.site }}, versionName $VERSION versionCode $VCODE, sha256 $APK_SHA."
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          # The install claim is this run's own: finalize needs the android job, whose device step ran
+          # adb install -r on this APK and required "Success" before the open proof (alhayat-open-proof.sh).
+          # Nothing here repeats a claim from a previous run, which is what a clobbered body used to do.
+          INSTALL_LINE="installed: the device step in this run installed these bytes on an Android emulator with adb install -r, which reported Success, and opened the page on it - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/body.md
+          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body, so what these bytes are cannot be written into it"; exit 1; }
+          python3 - /tmp/body.md "$SRC_LINE" "$INSTALL_LINE" <<'PY'
+          import sys
+          path, src, line = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and its wrapped continuation
+                  continue
+              if l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/body.md
+          # Two facts, printed as two lines, because they are not the same fact: the edit returning is the
+          # WRITE, and only the read-back below is the GATE. A run that wrote and read back wrong has to be
+          # visibly red rather than visibly written, so the write says what it wrote and the read-back says
+          # what the release now holds - read from the API, never from the file that was just sent.
+          echo "body WRITTEN: gh release edit returned 0 for $TAG, $(printf '%s' "$(cat /tmp/body.md)" | wc -c) bytes sent"
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          INS=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          echo "body READ BACK from the API: ${SRC:-0} provenance line(s), ${INS:-0} install line(s), $(printf '%s' "$BODY" | wc -c) bytes - this, not the write above, is what the gate is"
+          [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
+          [ "${INS:-0}" = "1" ] || { echo "FAIL: the body carries ${INS:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$AH_COMMIT" || { echo "FAIL: the body does not name $AH_COMMIT, which is the commit these bytes were built from"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$APK_SHA" || { echo "FAIL: the body does not name the digest of the bytes this release holds ($APK_SHA)"; exit 1; }
+
+      # Steps 2 and 3 of the close: the pointer is derived from the asset this run just uploaded, and
+      # the site that serves the pointer is deployed with it - both before the release is made public.
+      #
+      # This runs here, in the repository that has runners, rather than in the site's own repository,
+      # whose jobs fail at start with no runner. The site's source is read from that repository with a
+      # read-only token; the Cloudflare token stays where it already is, in this repository, because it
+      # already deploys the download feed. A failure here - a missing token, a wrangler refusal, a
+      # pointer that does not name what was deployed - leaves the release a draft. That is the point:
+      # the pointer and the release cannot disagree in public, because the release is not public yet.
+      # A guard's own failure has to be distinguishable from its verdict. Both leave the release a
+      # draft, and a draft that proves nothing looks exactly like a close that worked - which is how
+      # the apostrophe in the guard below nearly certified a close nobody had watched. So a refusal is
+      # named: it writes verdict=refused, prints its reason, and the step after this one turns a
+      # non-refusal failure into CRASHED with the words "this proves nothing".
+      - name: The read-only token this step needs, or a refusal that names the consequence
+        id: site_token
+        shell: bash
+        env:
+          SITE_READ_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
+        run: |
+          if [ -z "$SITE_READ_TOKEN" ]; then
+            echo "verdict=refused" >> "$GITHUB_OUTPUT"
+            echo "FAIL: SITE_READ_TOKEN is not set, so this run cannot read the site's source and cannot"
+            echo "      deploy the pointer. The release stays a draft: publishing it now would offer a"
+            echo "      build that every installed app is told it is already current with - the"
+            echo "      2.7.4/2.7.5 silence, for the third time."
+            echo "      The token needs contents:read on the site repository and nothing else."
+            echo "REFUSED: a deliberate refusal, not a crash. Nothing was deployed and the release is a draft."
+            exit 1
+          fi
+          echo "verdict=present" >> "$GITHUB_OUTPUT"
+          echo "the read-only site token is present"
+
+      - name: A failure here that is not the refusal above is a crash, and a crash proves nothing
+        if: failure() && steps.site_token.outputs.verdict != 'refused'
+        shell: bash
+        run: |
+          echo "::error::CRASHED - the guard that keeps the release a draft failed without refusing."
+          echo "This is not the close working: nothing was decided, so nothing is proven. Read the step"
+          echo "above for its own error, and do not read the draft release as a refusal."
+          exit 1
+
+      # The committed pointer in the site's repository is a validated input, not a source of truth.
+      # With a read-only token this run writes the pointer on the host and cannot write it back to the
+      # repository, so the committed copy lags what is deployed. That is safe rather than lucky because
+      # tools/deploy-alhayat.sh refuses to deploy a pointer that disagrees with the release lane before
+      # it uploads anything: a stale committed copy cannot roll the host back, it makes a manual deploy
+      # stop and say why. The command that refreshes it is printed at the end of this job.
+      - name: The site's source, read-only
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          ref: main
+          path: site-src
+          token: ${{ secrets.SITE_READ_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: |
+            site
+            tools
+            build.mjs
+            src
+
+      - name: Deploy the site with the pointer this run derived
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/${{ env.ASSET }}
+        run: |
+          set -e
+          SHA=$(cat "$ASSET.sha256")
+          SIZE=$(wc -c < "$ASSET" | tr -d ' ')
+          [ -n "$SHA" ] || { echo "FAIL: this run never measured the APK's sha256, so there is no pointer to write"; exit 1; }
+          # The Worker host is one fact in one place (repository variable DL_WORKER_HOST), and an unset
+          # variable is an empty string - which would build a URL that fails like a network problem
+          # rather than a configuration one. So it refuses here, naming the variable.
+          # No apostrophe in this message: bash does not quote the word of ${VAR:?word}, so one there
+          # opens a string that never closes. Measured on run 49057532250.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the pointer may name is unknown}"
+          # The app's own allowlist, kept beside the app's rule.
+          case "$APK_URL" in
+            "$DL_WORKER_HOST/gh/"*|https://github.com/*/releases/download/*) ;;
+            *) echo "FAIL: the installed app will not accept this pointer URL: $APK_URL"; exit 1 ;;
+          esac
+          # A pointer is a promise about a file. The file is the one this run built, so hash it here
+          # rather than trusting the digest beside it twice.
+          got=$(sha256sum "$ASSET" | cut -d' ' -f1)
+          [ "$got" = "$SHA" ] || { echo "FAIL: the APK hashes to $got and its sidecar says $SHA"; exit 1; }
+          cp "$ASSET" site-src/site/AlHayat.apk
+          # The page stamp the installed app compares against. Without it the update sheet cannot prove
+          # the download is current, so it renders "a build that includes them is being built now; until
+          # it lands, open the courses in the web app" on every install - a line that was built to retire
+          # itself the moment the two agree, reporting the pointer's silence as a fact about the build.
+          # It is read out of the page inside the APK, not assumed from the version, and the two must
+          # agree: the version was derived from that same page, so a disagreement means this run is
+          # publishing something other than what it built.
+          STAMP=$(unzip -p "$ASSET" assets/app.html | sed -n 's/.*alhayat-web-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
+          [ -n "$STAMP" ] || { echo "FAIL: the page inside the APK carries no alhayat-web-<major>.<minor>.<patch> stamp, so the pointer would leave the update sheet unable to prove anything"; exit 1; }
+          [ "$STAMP" = "$VERSION" ] || { echo "FAIL: the page inside the APK carries alhayat-web-$STAMP and this run is publishing $VERSION"; exit 1; }
+          echo "the page inside the APK stamps itself alhayat-web-$STAMP, which is what the pointer will carry"
+          # A content-derived id for the web tree, the way the other products carry one: the page a person
+          # loads, hashed, so the pointer names the bytes it serves instead of only repeating a version
+          # number that a human wrote down twice. The pointer itself is left out because this id is being
+          # written into it, and the APK is left out because it changes on every release and would make the
+          # id a restatement of the version rather than of the page.
+          PAGE_ID=$(cd site-src/site && find . -type f ! -name version.json ! -name 'AlHayat.apk' \
+                     -not -path './.git/*' -print0 | LC_ALL=C sort -z \
+                     | xargs -0 sha256sum | sha256sum | cut -c1-12)
+          echo "pageId: the served site tree hashes to $PAGE_ID"
+          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" "$STAMP" "$PAGE_ID" <<'PY'
+          import json, sys
+          code, name, url, sha, size, stamp, page_id = (int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4],
+                                                        int(sys.argv[5]), sys.argv[6], sys.argv[7])
+          p = 'site-src/site/version.json'
+          feed = {}
+          try:
+              feed = json.load(open(p, encoding='utf-8'))
+          except Exception:
+              feed = {}
+          # Two ids that are allowed to move independently, on purpose:
+          #   versionName names the RELEASE. It is derived from the page when the release is built and it
+          #     moves only when a release is published.
+          #   pageId names the PAGE. It is a hash of the tree that is being served, so it moves when the
+          #     page changes, whether or not a release happened.
+          # pageStamp is the page's own hand-written version and can lag the tree; both are written here so
+          # a page edited without its stamp moving, a page changed without a release, and a release with no
+          # page change are all visible in this file rather than impossible to see.
+          feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size,
+                       'pageStamp': stamp, 'pageId': page_id})
+          open(p, 'w', encoding='utf-8').write(json.dumps(feed, separators=(',', ':')))
+          print('pointer: ' + json.dumps(feed))
+          PY
+          cd site-src
+          npx --yes wrangler@3 pages deploy site --project-name alhayat --branch main --commit-dirty=true 2>&1 | tail -6
+          cd ..
+          # The deployment is not believed: it is read back from the host a person uses.
+          P=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json)
+          echo "$P"
+          echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE and d.get('pageId')=='$PAGE_ID'; sys.exit(0 if ok else 1)" \
+            || { echo "FAIL: the live pointer does not name $VERSION / $SHA after this deploy. The release stays a draft."; exit 1; }
+          D=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/AlHayat.apk | sha256sum | cut -d' ' -f1)
+          [ "$D" = "$SHA" ] || { echo "FAIL: the site serves an APK hashing to $D and the pointer promises $SHA. The release stays a draft."; exit 1; }
+          echo "the live site carries this run's pointer and this run's bytes: $SHA"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
@@ -227,3 +587,40 @@ jobs:
           echo "$TAG is published carrying: $N"
           case "$N" in *"$ASSET"*) ;; *) echo "FAIL: the published release does not carry $ASSET"; exit 1 ;; esac
           case "$N" in *"$ASSET.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
+
+      # Step 5: the pointer an installed build reads, the asset it names, and the lane - all one fact.
+      # This is the same check the six-hourly watch runs, so a run that publishes proves the watch's
+      # subject as it publishes rather than waiting for the next tick.
+      - name: Verify - the pointer names this build, and the bytes match it
+        if: inputs.publish == 'true'
+        shell: bash
+        run: |
+          for i in $(seq 1 12); do
+            if bash tools/android/check-update-pointer.sh; then exit 0; fi
+            echo "  not agreeing yet (the lane and the site can take a moment); retry $i"
+            sleep 20
+          done
+          echo "FAIL: after publishing, the pointer and the lane still do not name one build"
+          bash tools/android/check-update-pointer.sh
+          exit 1
+
+      # The friction here should cost a command, not an investigation. Whoever next runs a manual
+      # deploy from the site's repository will be refused by tools/deploy-alhayat.sh if the committed
+      # pointer lags the lane, so this prints exactly what to run - with this run's values - and the
+      # reminder that the committed copy is an input, not the truth.
+      - name: How to refresh the committed copy of the pointer, if a manual deploy is next
+        if: always()
+        shell: bash
+        run: |
+          echo "The pointer on the host is written by this run. The committed copy in the site's"
+          echo "repository is a validated input, not a source of truth: deploy-alhayat.sh refuses a"
+          echo "stale one, so it can make a manual deploy stop, but it cannot roll the host back."
+          echo
+          echo "To refresh it before a manual deploy:"
+          echo "  cd bench-alhayat"
+          echo "  node tools/write-version-json.mjs --file site/version.json"
+          echo "  git add site/version.json site/AlHayat.apk"
+          echo "  git commit -m 'pointer: ${VERSION:-the published build}' && git push"
+          echo
+          echo "then deploy through tools/deploy-alhayat.sh, which will accept it because it now agrees."
+

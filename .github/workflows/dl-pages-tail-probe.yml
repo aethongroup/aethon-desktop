@@ -1,0 +1,103 @@
+name: Pages Functions probe - tail a deployment while one request is made, and say what the log did
+# The production tail connected, the request came back 404, and the Function logged nothing at all - not
+# an error, not a request. That moves the question from "the bundle throws" to "the request never reaches
+# the bundle", which is routing. This probe tails a named environment's newest deployment (preview by
+# default, so the include-all _routes.json deployment can be read), waits until the deployment is old
+# enough that a 404 means something, makes one request, and prints the log whole.
+#
+# The first version of this step announced a finding because its grep matched the word DOMException inside
+# an npm deprecation warning. So the verdict here is not a keyword match: it counts Function log lines, and
+# NO-LOG-AT-ALL is its own verdict in its own words.
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'Pages project to tail (datum-dl, lucid-aethon, ...)'
+        required: false
+        default: 'datum-dl'
+        type: string
+      environment:
+        description: 'production or preview (preview reads the deployment that carries an include-all _routes.json)'
+        required: false
+        default: 'preview'
+        type: string
+      path:
+        description: 'path to request on the deployment'
+        required: false
+        default: '/versions/'
+        type: string
+      settle_seconds:
+        description: 'how long the deployment is given before the request, so a 404 is not propagation'
+        required: false
+        default: '20'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dl-pages-tail-probe
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: ${{ inputs.project }}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The deployment, its age, and the Function's own log for one request
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          PROBE_PATH: ${{ inputs.path }}
+          SETTLE: ${{ inputs.settle_seconds }}
+        run: |
+          set -uo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?env=$ENVIRONMENT&per_page=1" -o /tmp/deps.json
+          dep=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print(r[0]['id'] if r else '')")
+          created=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print(r[0].get('created_on','') if r else '')")
+          alias=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print((r[0].get('aliases') or [''])[0] if r else '')")
+          if [ -z "$dep" ]; then echo "COULD-NOT-RUN: the API named no $ENVIRONMENT deployment, so there is nothing to tail"; head -20 /tmp/deps.json; exit 3; fi
+          echo "deployment $dep created $created"
+          echo "alias ${alias:-none}"
+          # Age matters: a 404 measured seconds after a deployment is propagation, not a verdict.
+          age=$(python3 -c "import sys,datetime;p=datetime.datetime.fromisoformat('$created'.replace('Z','+00:00'));print(int((datetime.datetime.now(datetime.timezone.utc)-p).total_seconds()))" 2>/dev/null || echo 0)
+          if [ "$age" -lt "$SETTLE" ]; then echo "waiting $((SETTLE - age))s so the deployment is older than ${SETTLE}s before the request"; sleep $((SETTLE - age)); fi
+          url="${alias:-https://$dep.$PROJECT.pages.dev}"
+          : > /tmp/tail.txt
+          npx --yes wrangler@4 pages deployment tail "$dep" --project-name "$PROJECT" --format pretty > /tmp/tail.txt 2>&1 &
+          tailpid=$!
+          sleep 12
+          echo "requesting $url$PROBE_PATH"
+          code=$(curl -sS -o /tmp/body.out -w '%{http_code}' --max-time 25 "$url$PROBE_PATH" || true)
+          echo "  -> $code"
+          sleep 12
+          kill "$tailpid" 2>/dev/null || true
+          sleep 2
+          echo "== the Function's own log, whole"
+          cat /tmp/tail.txt
+          # grep -c prints 0 AND exits 1 when it matches nothing, so `|| echo 0` produced "0\n0" and the
+          # comparison below fell through to the finding's branch. Found in this probe's own log: it printed
+          # "THE FUNCTION RAN: 0". The count is taken once, and normalised, and the branch is numeric.
+          lines=$(grep -cE '\[wrangler:info\]|\[wrangler:error\]|GET /|POST /' /tmp/tail.txt 2>/dev/null || true)
+          lines=${lines:-0}
+          lines=$(printf '%s' "$lines" | tr -dc '0-9')
+          lines=${lines:-0}
+          echo ""
+          echo "== verdict"
+          echo "function log lines for this request: $lines (request answered $code)"
+          if [ "$lines" -eq 0 ]; then
+            echo "NO-LOG-AT-ALL: the tail was connected across the request and the Function logged no request line and no error, so the request never reached the Function. This is routing, not code: the deployment carries a Function (uses_functions=true) and nothing invokes it."
+            exit 1
+          fi
+          echo "THE FUNCTION RAN: $lines log line(s) for the request, and the body it answered is above."
+          exit 0

@@ -44,6 +44,13 @@ permissions:
   # read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
   contents: write
   actions: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -52,6 +59,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -82,8 +96,8 @@ jobs:
               echo "COULD-NOT-RUN: the APK for run $RUNID could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was probed."
               exit 3
             fi
-            APK=$(find /tmp/ci-build -name '*.apk' | head -1)
-            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
+            APK=$(find /tmp/ci-build -name '*.apk' | head -1 || true)
+            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head || true; exit 1; }
             cp "$APK" stash.apk
             echo "apk from CI run $RUNID: $(basename "$APK")"
           else

@@ -15,6 +15,7 @@ on:
       - 'tools/release/site-zip.mjs'
       - 'tools/release/verify-site.mjs'
       - 'tools/release/lucid-build-line.mjs'
+      - 'tools/release/lucid-web-version-guard.sh'
       - '.github/workflows/lucid-site-guard.yml'
   workflow_dispatch:
 
@@ -23,10 +24,24 @@ permissions:
   # actions: read so the guard can ask whether a deploy was ever dispatched for this tree
   actions: read
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  # cancel-in-progress changed to true on 2026-12-14. The note above is about DEPLOYS, and this is not
+  # one: it measures a deploy that already happened and writes nothing. It waits for the deploy of its
+  # own tree, and a newer push starts a guard that waits for the newer tree - which is the tree that
+  # matters. A cancelled guard leaves no half-done work behind.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   guard:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 30, not 10: the step above waits up to 900 s for the deploy of this tree to finish before it
+    # measures, and a job timeout shorter than that wait would kill the guard mid-wait and turn "not yet"
+    # into "failed".
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +55,36 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: A change to the site's bytes moves the version, or it does not ship
+        # 4b936288 landed on main at 06:40 on 12 December and deployed: lucid-web's content changed under
+        # version 1.10.18 without the version moving. The Android chain then could not close its drift, and
+        # was right - no payload may be packed for those bytes at 1.10.18, so no APK could package them.
+        # The payload rule is not too strict; the commit was wrong. An installed phone compares versions, so
+        # content shipped inside an APK under a version that did not move never reaches it.
+        #
+        # The check is a script so its red can be shown: it refuses the 4b936288 shape, passes a content
+        # change that carries a version bump, passes a version-only change, and calls a base it cannot read
+        # could-not-measure rather than a pass. lucid-gate-tests.yml runs its self-test on every push.
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -e
+          BASE="${BEFORE:-}"
+          case "$BASE" in
+            ''|0000000000000000000000000000000000000000) BASE=$(git rev-parse HEAD^ 2>/dev/null || true) ;;
+          esac
+          [ -n "$BASE" ] || { echo "COULD NOT MEASURE: this run names no base commit and HEAD has no parent, so what the push changed cannot be read"; exit 3; }
+          HEAD_SHA="${AFTER:-$(git rev-parse HEAD)}"
+          # A shallow clone does not have the base: fetch that one commit rather than the history.
+          git fetch -q --depth=1 origin "$BASE" 2>/dev/null || true
+          # --live, because the comparison is between two commits and cannot tell a move from a restore: a commit
+          # that puts back the bytes the live site already serves changes files under lucid-web/ and leaves the
+          # version alone. With the site given, the head tree's own derived build id is compared with the build
+          # the site reports, and a restore passes saying so while a real move under the same version is still
+          # refused. Proved both ways in the script's --selftest.
+          bash tools/release/lucid-web-version-guard.sh --base "$BASE" --head "$HEAD_SHA" --live https://lucid-aethon.pages.dev
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,15 +117,59 @@ jobs:
             echo "::warning::THE DEPLOY WAS NEVER DISPATCHED for this tree. The newest site commit is $NEWEST_SITE_COMMIT and the last web deploy ran on $DEPLOY_SHA (run $LAST). A push deploys nothing unless the deploy workflow triggers on it."
             { echo "**The deploy was never dispatched** for $NEWEST_SITE_COMMIT."; echo; echo "Last web deploy run: $LAST"; } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "a deploy HAS been dispatched for this tree ($DEPLOY_SHA); if the live bytes disagree with it, read that run"
+            DEPLOY_ID=$(printf '%s' "$LAST" | awk '{print $1}')
+            DEPLOY_CONC=$(printf '%s' "$LAST" | awk '{print $4}')
+            case "$DEPLOY_CONC" in
+              success)
+                echo "the deploy for this tree ($DEPLOY_ID) finished green; the live bytes should be this tree's" ;;
+              null|'')
+                # A guard that measures the site while the deploy is still writing it measures the PREVIOUS
+                # tree, and then reports three failures that are one fact: not yet. Measured 2026-12-14
+                # (run 49223546073 on d977d19): /api/health read v74f19d1, /sw.js read v74f19d1, and the
+                # guard said "the live site is not the whole site" while the deploy that fixes both was
+                # still running - the deploy finished green two minutes later. So wait for it here, where
+                # the answer is knowable, and then say which of the two things a reader should open.
+                echo "the deploy for this tree ($DEPLOY_ID) has not finished; waiting for it, because a measurement taken while it writes the site is a measurement of the previous tree"
+                if timeout 900 gh run watch "$DEPLOY_ID" --repo "${{ github.repository }}" --exit-status --interval 15 >/dev/null 2>&1; then
+                  echo "the deploy finished green; measuring the site it published"
+                else
+                  STATE=$(gh run view "$DEPLOY_ID" --repo "${{ github.repository }}" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>/dev/null || echo "unknown/unknown")
+                  case "$STATE" in
+                    completed/success) echo "the deploy finished green; measuring the site it published" ;;
+                    completed/*)
+                      echo "FAIL: the deploy for this tree ($DEPLOY_ID) finished $STATE, so the live site is the previous tree and nothing measured here would be about this commit. Read that run."; exit 1 ;;
+                    *)
+                      echo "COULD-NOT-RUN: the deploy for this tree ($DEPLOY_ID) was still $STATE after 900s, so the live site may not be this tree yet. Nothing was measured, and this is not a verdict about the site."; exit 3 ;;
+                  esac
+                fi ;;
+              *)
+                echo "FAIL: the newest deploy for this tree ($DEPLOY_ID) finished $DEPLOY_CONC, so the live site is not this tree. Read that run."; exit 1 ;;
+            esac
           fi
+      - name: The id to compare against is derived from this tree, not read from sw.js
+        # sw.js's const C is a placeholder the deploy overwrites with the id the tree hashes to, so reading
+        # it here compared the live site against a number no deploy serves and the guard failed on every
+        # commit. The id is derived here exactly as the deploy derives it.
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) || {
+            echo "COULD NOT MEASURE: the tree's build id could not be derived"; exit 3; }
+          test -n "$B" || { echo "COULD NOT MEASURE: the derived build id is empty"; exit 3; }
+          echo "this tree hashes to $B"
+          echo "BUILD=$B" >> "$GITHUB_ENV"
       - name: Prove the live site is the whole site
-        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
+        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web --expect "$BUILD"
 
       # The build line a person reads inside the app comes from <meta name="lucid-build">, and the build's
       # own version is the CACHE constant in sw.js. If those two drift, the app tells him a build number
       # that is not the bytes it is running. This checks the served pair, and the selftest first, so a
       # comparison that stopped working cannot pass by saying nothing.
+      - name: The site guard's own refusals can fire, and this proves it
+        # Every way verify-site.mjs can refuse, plus the control that the comparison can also pass. The
+        # coverage gate was red on this file because it had four refusals and no case; a refusal nobody
+        # has watched fire is one being trusted on faith.
+        run: node tools/release/verify-site.mjs --selftest
+
       - name: The build-line comparison can fail, and this proves it
         run: node tools/release/lucid-build-line.mjs --selftest
       - name: The build line the app prints is the build the site serves
@@ -105,4 +194,4 @@ jobs:
           # pre-push-consistency.sh cannot catch this: its own last line is "Nothing here needs the network",
           # and a live-site drift is a network fact. Naming it here sent the next person to a file that
           # could not have helped, so the notice names what actually covers the site instead.
-          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web. tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."
+          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) && node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --expect "$B". tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."

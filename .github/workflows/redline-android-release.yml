@@ -1,0 +1,373 @@
+name: REDLINE Android release - build, audit, publish
+# The door REDLINE did not have.
+#
+# On 7 December a REDLINE package reached his phone as a chat attachment, and on 12 December nobody could say
+# what certificate it carried, because a sandbox built it and no workflow had ever cut one. This is that
+# workflow: assembleRelease from the lane's own tree, signed with the keystore the other products already use,
+# audited on the artefact before anything is published, and published from the audited file.
+#
+# It lives here rather than in the private repository for the reason the capture workflow gives: Actions minutes
+# are billed to the repository that owns the workflow, private minutes ran out on 9 December, and a public
+# workflow checking a private tree out with a stored token runs on the public minutes with the source staying
+# private.
+#
+# Nothing is published unless the audit passes. A release that cannot install over what people already have is
+# worse than no release: it looks like an update and then demands an uninstall.
+#
+# One repository, and it is aethongroup/redline-downloads: that is where his download page points and where the
+# app's own updater looks. This workflow used to cut a redline-android-v* release here as well, and that tag
+# family matches no router family, so the copy was invisible to every route - reachable by nobody and noticed by
+# nothing until the route watch redded on it (redline-android-v0.8.42, 12 Dec). The file now goes to one place,
+# with the audit and the source commit in its notes.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName this release must carry, e.g. 0.8.42'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode it must carry, e.g. 55'
+        required: true
+        type: string
+      ref:
+        description: 'Commit or tag in the source repository to build'
+        required: true
+        type: string
+      repository:
+        description: 'owner/name of the private repository that holds REDLINE'
+        required: false
+        default: 'aethongroup/overdrive'
+        type: string
+      token_secret:
+        description: 'Name of the stored secret used to read that repository'
+        required: false
+        default: 'FORGE_ORG_READ_TOKEN'
+        type: string
+      expected_cert:
+        description: 'The signing certificate SHA-256 that published REDLINE builds carry; the audit refuses any other'
+        required: true
+        type: string
+      publish:
+        description: 'Publish the audited APK to its release'
+        required: true
+        default: 'false'
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: redline-android-release-${{ inputs.version }}
+  cancel-in-progress: false
+jobs:
+  release:
+    environment: signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: This repository, for the tooling
+        # At the root, with no path, and that is a change with a reason: the emulator gate this job now runs
+        # is the repository's own composite action and it drives tools/release/gate/*.sh by path from the
+        # workspace root. A tooling checkout under here/ left those paths empty, so the gate would have
+        # stopped on a missing file and read like a broken runner instead of a workflow asking for the wrong
+        # shape.
+        uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
+          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
+      - name: REDLINE's source, read with the stored token
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets[inputs.token_secret] }}
+          path: redline
+
+      - name: Prove the source arrived, and name the commit it is
+        shell: bash
+        run: |
+          set -e
+          cd redline
+          git rev-parse HEAD > "$GITHUB_WORKSPACE/source-sha.txt"
+          echo "building ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt")"
+          # The tree's Android module is Kotlin DSL (android/app/build.gradle.kts) and carries no gradle wrapper,
+          # so this step asks only that an Android build file is here. The version a dispatch asks for is checked
+          # against the built APK below, not against the source: reading the artifact is the only check that
+          # survives the version being declared in more than one place - on v0.8.41 the Android version sat in
+          # build.gradle.kts and did not move with the tag, so the release published 0.8.40's bytes unchanged.
+          if [ ! -f android/app/build.gradle.kts ] && [ ! -f android/app/build.gradle ]; then
+            echo "FAIL: the source carries no android/app/build.gradle or build.gradle.kts, so there is nothing to build"
+            exit 1
+          fi
+          echo "android build file: $(ls android/app/build.gradle* 2>/dev/null | tr '\n' ' ')"
+
+      - name: Android SDK
+        # The build needs the platform and build-tools the app compiles against. Run 49027888571 died inside
+        # gradle at :app:checkKotlinGradlePluginConfigurationErrors with exit code 3 because nothing had
+        # installed them - the capture workflow installs them for the same tree, and this lane did not.
+        run: |
+          set -e
+          SDKM="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || { echo "FAIL: no sdkmanager at $SDKM, so the platform the app compiles against cannot be installed"; exit 1; }
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+          echo "sdk: platforms $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ') build-tools $(ls "$ANDROID_HOME/build-tools" 2>/dev/null | tr '\n' ' ')"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.9 }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+
+      - name: The keystore, or the name of the secret that is missing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.REDLINE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.REDLINE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.REDLINE_KEY_ALIAS }}
+        run: |
+          set -e
+          # Named, not merely refused: a run that stops here should tell the reader which secret to provision,
+          # because the other thirteen products already have theirs under the same shape.
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no REDLINE_KEYSTORE_B64 in this repository's secrets, so a release cannot be signed and nothing is built."; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "FAIL: no REDLINE_KEYSTORE_PASSWORD in this repository's secrets."; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/redline-release.jks"
+          test -s "$RUNNER_TEMP/redline-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/redline-release.jks") bytes"
+
+      - name: Build the release APK
+        shell: bash
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/redline-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.REDLINE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.REDLINE_KEY_ALIAS }}
+        run: |
+          set -e
+          cd redline/android
+          # gradle, not ./gradlew: this tree carries no wrapper, and a wrapper that is not there reads as a build
+          # fault rather than a missing file. setup-gradle above puts 8.9 on PATH, the same version the capture
+          # workflow builds this tree with.
+          gradle assembleRelease --no-daemon
+
+      - name: The APK says the version this release is
+        shell: bash
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          APK=$(ls redline/android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          test -s "$APK" || { echo "FAIL: assembleRelease left no APK, so there is nothing to check or publish"; exit 1; }
+          GOT_NAME=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          GOT_CODE=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          echo "the APK carries versionName '$GOT_NAME' versionCode '$GOT_CODE'; this dispatch asks for ${{ inputs.version }} / ${{ inputs.version_code }}"
+          if [ "$GOT_NAME" != "${{ inputs.version }}" ] || [ "$GOT_CODE" != "${{ inputs.version_code }}" ]; then
+            echo "FAIL: the APK is $GOT_NAME / $GOT_CODE and this release is ${{ inputs.version }} / ${{ inputs.version_code }}. The version is declared in the source as well as in this dispatch; a release that publishes the previous version's bytes with a new name on it is the failure this check exists for."
+            exit 1
+          fi
+
+      - name: The build tools the audit reads the file with
+        # apk-release-audit.sh reads the APK with aapt2 and apksigner, which live in build-tools and are not on
+        # PATH in this job: run 49028161964 got all the way through the build, passed the version check, and
+        # then stopped with "COULD-NOT-RUN: no aapt2 on PATH, so the artefact cannot be read". GITHUB_PATH
+        # applies to the steps after this one, which is where the audit is.
+        shell: bash
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          [ -n "$BT" ] || { echo "FAIL: no build-tools under $ANDROID_HOME, so the audit cannot read the APK"; exit 1; }
+          for t in aapt2 apksigner; do
+            [ -x "$BT/$t" ] || { echo "FAIL: $t is not in $BT, so the audit cannot read the APK"; exit 1; }
+          done
+          echo "$BT" >> "$GITHUB_PATH"
+          echo "build-tools on PATH: $BT ($(ls "$BT" | grep -cE '^(aapt2|apksigner)$') of the two the audit reads with)"
+
+      - name: Audit the artefact before anything is published
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls redline/android/app/build/outputs/apk/release/*.apk | head -1)
+          test -s "$APK" || { echo "FAIL: assembleRelease left no APK"; exit 1; }
+          # The four facts and the certificate, read out of the file rather than the tree, and held to the key
+          # published builds carry, which the dispatch names. An APK signed with anything else cannot install
+          # over what people already have, so it is not published at all.
+          bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Install the APK this job is about to publish, and read its version back
+        # The audit reads the file; this opens it. Until now this job published an APK with nothing behind
+        # it - the build measures nothing on a device either, so the release page was the only thing anyone
+        # could read and it said nothing about whether Android would take the package. The sweep named this
+        # job and it was right.
+        #
+        # It runs on every dispatch, not only the publishing ones: the same file is built and audited either
+        # way, and the run nobody watches is the one that would have caught a package Android refuses.
+        timeout-minutes: 40
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        with:
+          script: bash tools/release/redline-publish-install.sh
+          target: default
+          memory: '4096'
+
+      - name: The downloads repository can be written before anything is published
+        # His download page points at aethongroup/redline-downloads, and that is now the only place a
+        # REDLINE release is published. The token is asked for its permission first: if it cannot write
+        # there, this run stops before publishing anywhere, rather than failing after a build that looked
+        # like it shipped.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DOWNLOADS_REPO: aethongroup/redline-downloads
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "FAIL: RELEASE_TOKEN is not set, so the file could not reach $DOWNLOADS_REPO and nothing is published anywhere"
+            exit 1
+          fi
+          CAN=$(gh api "repos/$DOWNLOADS_REPO" --jq '.permissions.push' 2>/tmp/dl-probe.err || echo "")
+          if [ "$CAN" != "true" ]; then
+            echo "FAIL: RELEASE_TOKEN cannot write to $DOWNLOADS_REPO (push=$CAN, $(head -1 /tmp/dl-probe.err 2>/dev/null || echo no reason given)). Nothing is published: his page points at that repository, not at this one."
+            exit 1
+          fi
+          echo "PASS: RELEASE_TOKEN can write to $DOWNLOADS_REPO, so the file will reach the place his page points at"
+          echo "one repository: $DOWNLOADS_REPO and no other. This run publishes no release in $GITHUB_REPOSITORY - a redline-android-v* tag here matches no router family, so a copy cut here would be reachable by nobody and noticed by nothing (redline-android-v0.8.42, 12 Dec 2026, removed 13 Dec)."
+
+      - name: The same bytes reach the downloads repository
+        # One address for downloads, and it is this one. A REDLINE release is published here and nowhere
+        # else: this repository's own redline-android-v* tag family is unknown to the router, so a release
+        # cut there was invisible to every route - it existed, nobody was sent to it, and nothing would have
+        # noticed it (13 Dec 2026: redline-android-v0.8.42 sat in aethon-desktop until the route watch went
+        # red on it). The audit and the source commit travel with the file in the notes below, so nothing
+        # that used to be recorded here is lost by publishing only where people are sent.
+        # Byte for byte, and read back afterwards.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DOWNLOADS_REPO: aethongroup/redline-downloads
+        run: |
+          set -euo pipefail
+          TAG="v${{ inputs.version }}"
+          test -s "$APK" || { echo "FAIL: nothing audited, so nothing to mirror"; exit 1; }
+          # The name carries the version. The desktop packages in this same release already do, and a file
+          # called only REDLINE-android.apk cannot be told apart from last week's once it is mirrored or
+          # cached - which is exactly what the route check caught on v0.8.43: the chain ended on a signed
+          # address whose file named no release. Old releases keep the name they were published under, so
+          # every link anyone saved still resolves; only new releases publish this one.
+          NAME="REDLINE-${{ inputs.version }}-android.apk"
+          cp "$APK" "/tmp/$NAME"
+          WANT=$(sha256sum "/tmp/$NAME" | cut -d' ' -f1)
+          ( cd /tmp && sha256sum "$NAME" > "$NAME.sha256" )
+          NOTES="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before
+          publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider
+          present, and the signing certificate checked against the published key.
+          The Windows, macOS and Linux packages are built by redline-desktop-release.yml in this same repository,
+          which reads the private tree with the same token; this job publishes only the APK.
+          installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          if gh release view "$TAG" -R "$DOWNLOADS_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$DOWNLOADS_REPO" --clobber "/tmp/$NAME" "/tmp/$NAME.sha256"
+          else
+            gh release create "$TAG" -R "$DOWNLOADS_REPO" --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
+          fi
+          GOT=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq ".assets[] | select(.name==\"$NAME\") | .size")
+          GOT_SHA=$(gh release download "$TAG" -R "$DOWNLOADS_REPO" --pattern "$NAME" -O /tmp/readback.apk >/dev/null 2>&1 && sha256sum /tmp/readback.apk | cut -d' ' -f1 || echo unreadable)
+          echo "mirrored: $GOT bytes, read back sha256 ${GOT_SHA}"
+          if [ "$GOT_SHA" != "$WANT" ]; then
+            echo "FAIL: the file in $DOWNLOADS_REPO is $GOT_SHA and the audited file is $WANT - the download page would serve a different build"
+            exit 1
+          fi
+          echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG ($NAME, $WANT)"
+
+      - name: The combined checksum list names every file in this release
+        # The desktop lane used to write SHA256SUMS.txt before this job had published, so the list named five files and
+        # omitted the APK. The list belongs to the release, not to a lane: this writes it after both have published.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/release/sums.sh "v${{ inputs.version }}"
+
+
+      - name: Say in the release body what these bytes are and where they came from
+        # The body is what a person reads before deciding to install, and the usual case here is an upload to
+        # a release that already exists - a note that only the create path carried would never appear on it.
+        # So the line is written afterwards, in both shapes, read back from the API rather than trusted from
+        # the write, and exactly one of it is kept: any earlier install line is dropped.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DOWNLOADS_REPO: aethongroup/redline-downloads
+        run: |
+          set -euo pipefail
+          TAG="v${{ inputs.version }}"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          SRC_LINE="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+          LINE="installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $RUN_URL"
+          gh release view "$TAG" -R "$DOWNLOADS_REPO" --json body --jq '.body' > /tmp/body.md
+          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body in $DOWNLOADS_REPO, so what these bytes are cannot be written into it"; exit 1; }
+          # Two lines are rewritten here, not one, and the second is the one that matters: this path
+          # REPLACES an asset with --clobber, so a body that keeps the source commit of whatever was in the
+          # release before becomes a claim about a file that is no longer there. On 13 Dec v0.8.42's body
+          # named d3a1a7f5 and the run that replaced its bytes had also built d3a1a7f5 - so it happened to
+          # be true, which is exactly the kind of accident that stops being true without anyone noticing.
+          # Any release whose bytes can change after creation has its body updated by whatever changes them.
+          python3 - /tmp/body.md "$SRC_LINE" "$LINE" <<'PY'
+          import sys
+          path, src, line = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and its wrapped continuation
+                  continue
+              if l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" -R "$DOWNLOADS_REPO" --notes-file /tmp/body.md
+          BODY=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json body --jq '.body')
+          READ=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          echo "body after the write: ${READ:-0} install line(s), ${SRC:-0} provenance line(s)"
+          [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$(cat "$GITHUB_WORKSPACE/source-sha.txt")" || { echo "FAIL: the body of $TAG does not name $(cat "$GITHUB_WORKSPACE/source-sha.txt"), which is the commit these bytes were built from"; exit 1; }
+
+      - name: Keep the audit output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redline-release-audit
+          path: |
+            redline/android/app/build/outputs/apk/release/*.apk.sha256
+          if-no-files-found: warn
+          retention-days: 14

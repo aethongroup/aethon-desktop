@@ -1,8 +1,29 @@
 name: FORGE source on main check
 on:
   workflow_dispatch:
+    inputs:
+      expected_index_md5:
+        # Optional, and it says so in its own description: when a person gives it, the built
+        # work/app/index.html must hash to it; when it is empty the pin is skipped. It was read by the
+        # step but never declared here, so `inputs.expected_index_md5` was always empty and the pin
+        # could not apply - a check whose name promised coverage it never had. Declared rather than
+        # deleted: the guard already reads as "pin if given", and deleting the capability would be a
+        # decision for the lane that built it.
+        description: 'Optional: the md5 the built app index.html must have. Leave empty to skip the pin.'
+        required: false
+        default: ''
 permissions:
   contents: read
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     strategy:
@@ -19,6 +40,11 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -46,6 +72,13 @@ jobs:
           set -e
           mkdir -p work
           cp -r forge-desk-src/. work/
+          # The uninstall cleanup is shared: one file under tools/release/nsis that forge-desk-src's
+          # build/installer.nsh includes, so the fix lands once and not per product. An include is
+          # resolved next to the script, so the copy is what makes it resolvable - without it NSIS
+          # refuses line 11 and this job dies five minutes into a forty-minute build, which is exactly
+          # what run 48738685730 did at 07:46 on 2026-12-11.
+          test -f tools/release/nsis/uninstall-cleanup.nsh || { echo 'the shared uninstall cleanup is missing from this checkout'; exit 1; }
+          cp tools/release/nsis/uninstall-cleanup.nsh work/build/uninstall-cleanup.nsh
           (cd work && npm install)
           node -e "const fs=require('fs');const f='work/package.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@datumhq.pages.dev'};j.build.linux.maintainer='DATUM <hello@datumhq.pages.dev>';fs.writeFileSync(f,JSON.stringify(j,null,2));if(!j.version){console.error('FAIL: the payload carries no version, so this build has nothing to assert against');process.exit(1)};fs.writeFileSync('payload-version.txt','payload_version='+j.version+'\n');console.log('payload version: '+j.version)"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
@@ -74,7 +107,7 @@ jobs:
           # time, needs no token, and does not spend the installation's hourly API quota - which is what
           # made this step and 50 others fail together on 11 December. The sha pin is the whole guarantee
           # now that the fetch is unauthenticated, so it is checked and the step fails closed before tar.
-          KIT_URL="https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/setup-kit-v2/kit.tgz"
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v2/kit.tgz"
           KIT_SHA="698f10e522d5e40d67b9badf4bb17695f9810915c39029de5d3f05141eb0d53c"
           code=$(curl -sS -o kit.tgz -w '%{http_code}' "$KIT_URL") || code="000"
           echo "kit: HTTP $code from $KIT_URL, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
@@ -86,12 +119,12 @@ jobs:
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
           mkdir -p res
-          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
-          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1 || true)
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1 || true); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
           ls -l res/app.ico
           cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
           L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
-          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1 || true)
           echo "loader: $L"
           cp "$L" res/WebView2Loader.dll
           cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
@@ -116,7 +149,7 @@ jobs:
         continue-on-error: true
         run: |
           $d = "$env:RUNNER_TEMP\direct"
-          $p = Start-Process -FilePath "$PWD\work\dist\FORGE-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru -Wait
+          $p = Start-Process -FilePath "$PWD\work\dist\FORGE-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru -Wait
           Write-Host "direct payload exit: $($p.ExitCode)"
           Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { Write-Host $_.Name }
           Get-ChildItem "$PWD\work\dist" | ForEach-Object { Write-Host "dist:" $_.Name $_.Length }
@@ -197,7 +230,7 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\silent"
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -ArgumentList "/S","/D=`"$dir`"" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish in 4 minutes: the host is waiting for a click" }
           Write-Host "silent install exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }

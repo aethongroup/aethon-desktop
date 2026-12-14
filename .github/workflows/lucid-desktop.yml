@@ -23,12 +23,17 @@ on:
       version:
         description: Version every leg must carry (must equal the live site's version)
         required: true
-        default: '1.10.15'
+        default: '1.10.17'
         type: string
       payload_tag:
-        description: Payload release to build from (for example lucide-payload-v889)
+        description: Payload release to build from (for example lucide-payload-v891)
         required: true
-        default: 'lucide-payload-v889'
+        default: 'lucide-payload-v891'
+        type: string
+      ratchet_override:
+        description: 'Reason to ship without the id-definition list shrinking. Empty means the ratchet decides: a patch cut warns, a minor or major cut fails. Set it and the cut prints what it skipped.'
+        required: false
+        default: ''
         type: string
       platforms:
         description: 'Build all legs, one leg, or only run the guard'
@@ -40,11 +45,19 @@ on:
           - windows
           - linux
           - mac
+          - android
           - guard
 
 permissions:
+  # contents: write because this file now calls lucid-build-android.yml, and a workflow that calls a
+  # reusable workflow must itself hold every permission the callee needs. With contents: read here,
+  # GitHub refused the whole run at startup: "No jobs were run", 2.0 seconds, and nothing in the log.
+  # That is how the android job added in 83115eb5 failed every time the cut was dispatched - it read as a
+  # run that had not started yet, so a lane watching for reds would wait forever. Found by bisecting on a
+  # throwaway branch: the file without the job started; the bare call failed; the same call to a different
+  # callee failed; and raising this permission made it start. The callee's inputs were never the problem.
   actions: write   # to dispatch the three leg workflows
-  contents: read
+  contents: write
 
 concurrency:
   # A release is not a queue: two dispatches for the same version would race on the same tag. The group
@@ -54,54 +67,126 @@ concurrency:
 
 jobs:
   guard:
+    # Checkout and comparisons only. It inherited actions: write from the workflow because the job that dispatches
+    # lives in the same file; declaring its own read keeps the two apart.
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
-      - name: The site must serve the version this cut names
-        run: |
-          set -e
-          VJ=$(curl -fsS --max-time 30 https://lucid-aethon.pages.dev/version.json) || {
-            echo "FAIL: could not read https://lucid-aethon.pages.dev/version.json, so whether the site serves ${{ inputs.version }} was not measured"
-            exit 3
-          }
-          LIVE=$(printf '%s' "$VJ" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("version",""),d.get("build",""))')
-          LV=${LIVE%% *}; LB=${LIVE##* }
-          echo "site version: $LV, build: $LB; this cut: ${{ inputs.version }}"
-          if [ -z "$LV" ]; then
-            echo "FAIL: version.json has no version field, so this was not measured: $VJ"
-            exit 3
-          fi
-          if [ "$LV" != "${{ inputs.version }}" ]; then
-            echo "FAIL: the desktop package would carry ${{ inputs.version }} while the site serves $LV (web build $LB)."
-            echo "      Publish the site first, or cut the version the site is serving."
-            exit 1
-          fi
-          echo "OK: the site serves ${{ inputs.version }} (web build $LB), so the package and the window it loads agree"
-
-      - name: The site's bytes must be the payload's bytes
+      - name: The payload must carry the version this cut names
         env:
           GH_TOKEN: ${{ github.token }}
           LUCID_PAYLOAD_TAG: ${{ inputs.payload_tag }}
         run: |
           set -e
-          echo "payload: $LUCID_PAYLOAD_TAG"
-          rc=0
-          python3 lucid-android-src/gate/fetch-live.py https://lucid-aethon.pages.dev "$RUNNER_TEMP/lucid-site" || rc=$?
-          case "$rc" in
-            0) echo "OK: every file the site serves is the payload's file, and every payload file is served" ;;
-            1) echo "FAIL: the site and the payload disagree, and the fetcher named the file above"; exit 1 ;;
-            3) echo "COULD NOT MEASURE: the fetcher could not read the site or the payload, and it says which above." ; echo "      That is not 'no differences found': nothing was compared, so this cut has no byte verdict."; exit 3 ;;
-            *) echo "FAIL: the fetcher exited $rc, which is not one of its three verdicts"; exit 1 ;;
-          esac
+          # The caller checks the payload and the version. It does NOT check the site: the site is deployed
+          # after the release is published, and a caller that required the site first would deadlock with
+          # the deploy gate, which refuses to deploy a version whose release is not published. Each gate was
+          # right on its own and together they made the order impossible - so the rule lives in one place,
+          # the deploy, which is the only place that can see the deployed bytes.
+          work="$RUNNER_TEMP/payload-check"
+          mkdir -p "$work"
+          # A rate-limited 403 is the API refusing to look, not the payload being absent: on 2026-12-11 this
+          # step reported "release not found" for a payload release that was published and readable, because
+          # the installation budget was out. It retries with backoff and quotes gh's own words when it gives
+          # up, so a budget never reads as a missing payload again.
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if gh release download "$LUCID_PAYLOAD_TAG" --repo "${{ github.repository }}" \
+                 --pattern '*-web.tar.gz' --dir "$work" --clobber 2>"$work/gh.err"; then ok=1; break; fi
+            if grep -qiE 'rate limit|HTTP 403' "$work/gh.err"; then
+              echo "rate limited, retrying in $((i * 20))s (attempt $i of 6)"
+              sleep $((i * 20)); continue
+            fi
+            echo "FAIL: the payload release could not be read: $(tail -1 "$work/gh.err")"; exit 1
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "FAIL: still rate limited after 6 attempts: $(tail -1 "$work/gh.err") - nothing here is a verdict about the payload"
+            exit 1
+          fi
+          TAR=$(ls "$work"/*-web.tar.gz | head -1)
+          [ -n "$TAR" ] || { echo "FAIL: $LUCID_PAYLOAD_TAG carries no web tarball, so the version was not measured"; exit 3; }
+          mkdir -p "$work/x"
+          tar xzf "$TAR" -C "$work/x"
+          PV=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("version",""))' "$work/x/version.json")
+          echo "payload $LUCID_PAYLOAD_TAG version.json says: ${PV:-<empty>}; this cut: ${{ inputs.version }}"
+          if [ -z "$PV" ]; then
+            echo "COULD NOT MEASURE: the payload's version.json has no version, so nothing was compared"; exit 3
+          fi
+          if [ "$PV" != "${{ inputs.version }}" ]; then
+            echo "FAIL: the payload carries $PV and this cut names ${{ inputs.version }}"
+            exit 1
+          fi
+          echo "OK: the payload carries ${{ inputs.version }}"
+
+      - name: The payload's web is the web the site serves now
+        # The check that stopped the workflow lane's v889 proof, in the place that can stop all three legs
+        # at once. The Android leg has had this since IDENT's app fell behind its web version; none of the
+        # desktop legs did, so a desktop build from a lagging payload went through and only a gate in
+        # another lane happened to catch it once. A release named after today's version that ships
+        # yesterday's web is the defect this product started with.
+        run: |
+          set -e
+          work="$RUNNER_TEMP/payload-check"
+          HAVE=$(grep -o 'const C = "[^"]*"' "$work/x/sw.js" | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$HAVE" || { echo "COULD-NOT-RUN: the payload's sw.js carries no build id, so the freshness of its web was not measured"; exit 3; }
+          LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$LIVE" || { echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A freshness check that cannot read the site has not passed, it has not run."; exit 1; }
+          # The comparison is the same script the Android leg uses, so it can be shown to fail: it exits 0
+          # when the payload is the site's build, fails when the payload is behind, and prints both numbers.
+          node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$HAVE" --live "$LIVE"
+
+      - name: The id-definition list, held to the kind of cut this is
+        # The stores still deriving their build id under an older definition. The list may only shrink, and a
+        # MINOR or MAJOR cut that does not shrink it fails - that is the cut where the migration should have
+        # moved. A PATCH cut warns instead: a security or one-line fix must never wait for an unrelated
+        # migration, because his rule is that every tested update ships. The override exists so shipping a
+        # fix never means editing the baseline: it prints the list it did not move.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RATCHET_OVERRIDE: ${{ inputs.ratchet_override }}
+        run: |
+          set -e
+          node tools/release/id-def-ratchet.mjs --selftest
+          if [ -n "$RATCHET_OVERRIDE" ]; then
+            node tools/release/id-def-ratchet.mjs --for-cut "${{ inputs.version }}" --override "$RATCHET_OVERRIDE"
+          else
+            node tools/release/id-def-ratchet.mjs --for-cut "${{ inputs.version }}"
+          fi
 
       - name: The fetcher's own cases must pass before its verdict counts
         run: |
           set -e
           python3 lucid-android-src/gate/fetch-live-test.py
 
-  legs:
+  # Named for what it does: it dispatches one workflow run per leg, which is a write.
+  android:
+    # A reusable publish lane: the called workflow builds and publishes the Android package.
+    name: Build and publish the Android package
+    # Every LUCID version that ships desktop also ships Android, and a payload tag typed by a person is how
+    # Android came to sit at 1.10.12 while desktop reached 1.10.18: run 48798138869 was dispatched with
+    # lucide-payload-v789 and its own guard refused it. So the cut builds Android itself, from the payload
+    # and version it already carries. The manual dispatch on that workflow stays, for rebuilding one
+    # platform without cutting the other; this is the default path.
+    needs: [guard]
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/lucid-build-android.yml
+    with:
+      payload_tag: ${{ inputs.payload_tag }}
+      tag: lucid-android-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      # Never true from the cut: an APK nobody has installed is not what a phone downloads. The device gate
+      # comes first, and publishing is its own deliberate dispatch. Written as an expression because
+      # actionlint types a bare quoted scalar here as a bool and refuses to assign it to a string input
+      # (it caught this at .github/workflows/lucid-desktop.yml:174 on 2026-12-12); the expression is a
+      # string literal to both actionlint and GitHub.
+      publish: ${{ 'false' }}
+    secrets: inherit
+
+  dispatch-legs:
     needs: guard
     if: inputs.platforms != 'guard'
     runs-on: ubuntu-latest
@@ -128,9 +213,20 @@ jobs:
           LEG: ${{ matrix.workflow }}
         run: |
           set -e
-          echo "dispatching $LEG for $VERSION from $PAYLOAD"
+          # The legs build from a sha, not a branch: a branch is a place that moves, and a run that named
+          # main's sha while its bytes came from another branch's tip at the moment the job started is how
+          # a tag came to name a moment instead of a tree. Each leg now requires source_sha and refuses one
+          # that is not on the app branch, so the caller resolves that branch's tip and names it here.
+          # 48777661824 failed with "Required input 'source_sha' not provided" for exactly this gap.
+          SHA=$(gh api "repos/${{ github.repository }}/git/ref/heads/gate-lucid-v58-desktop" -q .object.sha 2>/dev/null || true)
+          if [ -z "$SHA" ]; then
+            echo "COULD-NOT-RUN: could not resolve the tip of gate-lucid-v58-desktop, so no leg was dispatched."
+            echo "               A build from a sha nobody read is a build from a guess."
+            exit 3
+          fi
+          echo "dispatching $LEG for $VERSION from $PAYLOAD at source_sha=$SHA (tip of gate-lucid-v58-desktop)"
           gh workflow run "$LEG" --repo "${{ github.repository }}" --ref main \
-            -f payload_tag="$PAYLOAD" -f tag="lucid-desktop-v$VERSION" -f version="$VERSION"
+            -f payload_tag="$PAYLOAD" -f tag="lucid-desktop-v$VERSION" -f version="$VERSION" -f source_sha="$SHA"
           # The dispatch is not the build: this job ends when the leg is queued. The release is public
           # when every leg has published, and each leg's own publish step is what decides that.
           sleep 5

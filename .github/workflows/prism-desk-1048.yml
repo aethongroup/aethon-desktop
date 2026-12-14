@@ -458,6 +458,15 @@ jobs:
           cd repo
           git fetch origin prism1048-evidence-PRISM && git checkout prism1048-evidence-PRISM || git checkout --orphan prism1048-evidence-PRISM
           mkdir -p ev/linux-ui && cp -r ../evidence-linux/* ev/linux-ui/ 2>/dev/null || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add ev
-          git commit -m "linux ui flows evidence" || exit 0
-          git push origin prism1048-evidence-PRISM || git push -f origin prism1048-evidence-PRISM
+          if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
+          git commit -m "linux ui flows evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push origin prism1048-evidence-PRISM || git push -f origin prism1048-evidence-PRISM || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

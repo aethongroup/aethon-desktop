@@ -18,3 +18,11 @@ android.permission.INTERNET
 android.permission.POST_NOTIFICATIONS
 android.permission.RECORD_AUDIO
 com.aethon.lucid.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+
+# 2026-12-12: the direct flavour's in-app updater completes the install itself. The product decided this
+#   channel updates from inside the app with no manual reinstall, and on the direct channel there is no
+#   store to finish the install: without this the updater can download a build and then be unable to
+#   install it, which looks exactly like "the update did nothing". IDENT's channel build carries it for
+#   the same reason and its store build does not. The store flavour must NOT carry it, and the step after
+#   this check refuses the permission on any flavour that is not 'direct'.
+android.permission.REQUEST_INSTALL_PACKAGES

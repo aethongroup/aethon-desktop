@@ -21,6 +21,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-android-224
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -41,7 +45,13 @@ jobs:
           # One line: the work is in a script that runs under its own errexit and nounset. The `set -e` this
           # block carried set errexit in a process that exited immediately, so nothing after it was protected.
           script: |
-            bash tools/device/sentrix_226_run.sh
+            set +e
+            bash tools/device/sentrix_226_run.sh > /tmp/device-gate.txt 2>&1
+            rc=$?
+            cat /tmp/device-gate.txt
+            # Through the adapter: this script can answer 3 for could-not-measure (an emulator that never
+            # booted, a probe that could not run), and a 3 read as a red blames the app for the device.
+            bash tools/release/gate-exit.sh "the device probe sentrix_226_run" "$rc" /tmp/device-gate.txt || exit $?
       - name: The app must not draw under the status bar or the gesture bar
         run: |
           python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
@@ -80,6 +90,14 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan sentrix-android-226-evidence
           git rm -rf -q --cached . || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add -f ev
-          git commit -m 'Sentrix Android 2.2.6 safe-area and launch evidence'
-          git push -f origin sentrix-android-226-evidence
+          git commit -m 'Sentrix Android 2.2.6 safe-area and launch evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin sentrix-android-226-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

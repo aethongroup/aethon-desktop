@@ -1,11 +1,9 @@
 name: CORTEX Android build (rebuild over the installed app)
-# CORTEX's number: unify on the desktop line at the next Android cut (decided 2026-12-09).
-# Desktop is 5.85.x and Android 5.16.16, which is not drift but two numbering schemes, and a person
-# with the phone and the laptop cannot tell which is newer without a changelog. The next Android
-# release takes the desktop number (and a versionCode above the last one, which is never reused).
-# If CORTEX Full turns out to be a genuinely different product rather than the same shell on a phone,
-# rename it instead - a name that invites the comparison and a number that cannot answer it is worse
-# than either alone. See tools/release/README.md, "One product wears one number".
+# CORTEX's number: the 2026-12-09 decision was carried out on 2026-12-14. CORTEX Android is the same
+# shell on a phone, not a second product - it loads the same index.html and app.js the desktop shell
+# loads, under the same applicationId com.aethon.omniverse - so the Android release took the desktop
+# number instead of being renamed: 5.87.2, versionCode 58702. Evidence and numbers are in
+# tools/release/README.md, "CORTEX: one product, one number, answered 2026-12-14".
 # CORTEX's wrapper rebuilt from the three real classes, signed with the key the
 # APK on the phone already carries, at a versionCode above the one it carries.
 # Same package id and same key is what makes this an update rather than a second
@@ -13,15 +11,25 @@ name: CORTEX Android build (rebuild over the installed app)
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
       version:
-        description: versionName the APK must carry
-        required: true
-        default: '5.16.3'
+        description: >
+          Optional second opinion. The tree's cortex-android-src/app/build.gradle is the source of
+          record; leave this empty and the build uses the tree. A value here that disagrees with the
+          tree is refused, naming both numbers - a version in a file that nothing reads is worse than
+          no version there, because the next person trusts it.
+        required: false
+        default: ''
         type: string
       version_code:
-        description: versionCode the APK must carry (above the installed 50)
-        required: true
-        default: '51'
+        description: >
+          Optional second opinion on versionCode, same rule: empty follows the tree, a value that
+          disagrees is refused.
+        required: false
+        default: ''
         type: string
       site:
         description: URL of the live site to package
@@ -43,13 +51,33 @@ on:
         required: false
         default: ''
         type: string
+      feed_base:
+        description: >
+          Where the built APK's updater asks for its release row. Empty means production, which is what
+          ships. The only other value anyone needs is http://10.0.2.2:8799, for building the fixture that
+          tools/android/self-update-proof.sh installs - a proof build. The publish step refuses any APK
+          whose classes.dex names a local host, so a proof build cannot become a release by accident.
+        required: false
+        default: ''
+        type: string
 
 permissions:
   actions: write   # to dispatch the download feed rebuild once the release is public
   contents: write
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   android:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -61,6 +89,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -101,10 +136,17 @@ jobs:
           echo "VERSION=$VN" >> "$GITHUB_ENV"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
 
+      - name: The package-identity suite still catches a refusal that has been taken out
+        # Every refusal in tools/release/package-identity.py is removed from a copy of the tool, one at a
+        # time, and the case that proves it must go red. A case that still passes with its refusal gone is
+        # a case that proves nothing, which is the defect this suite exists to catch one level up.
+        run: python3 tools/release/package-identity.py --self-test
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: The web layer in this APK is today's live site
         run: |
@@ -124,6 +166,36 @@ jobs:
           ls cortex-android-src/app/src/main/assets | head -20
           test -s cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: no index.html in assets"; exit 1; }
           echo "assets: $(find cortex-android-src/app/src/main/assets -type f | wc -l) files, $(du -sh cortex-android-src/app/src/main/assets | cut -f1)"
+
+      - name: The identity inside this package names the package, not only the site
+        # Measured 2026-12-14 from the APK published as cortex-android-v5.16.25: assets/version.json
+        # carried the site's identity - build v1c5d0f4, version 5.161.0, source_commit - and nothing
+        # naming the package's own versionName or versionCode. Whoever holds the APK could say which tree
+        # the web layer came from and not which build of the app it is, which is the question an update,
+        # a bug report and a support call all start with.
+        #
+        # Both numbers are known here and nowhere else: the site's document arrives with the pull, and the
+        # package's numbers come from the same build.gradle this build compiles.
+        #
+        # Two versions, and each says whose it is. The site's 5.161.0 and the app's 5.87.2 sat in one
+        # document as `version` and package.versionName, and two fields that both read as "the version"
+        # nineteen minor versions apart is a bug waiting for a reader. So the site's is `site_version`,
+        # the app's is package.version, and the tool rewrites a document made before the rename so the one
+        # artifact carrying the old shape still reads. apk-vs-site.py reads both names into one bucket, so
+        # the comparison it makes did not change - checked, not assumed: with no build id in the document
+        # it compares site_version with the site's version and still says IN STEP, where before the change
+        # it said COULD-NOT-RUN.
+        shell: bash
+        run: |
+          set -e
+          G=cortex-android-src/app/build.gradle
+          APPID=$(sed -n -E 's/.*applicationId "([^"]+)".*/\1/p' "$G" | head -1)
+          SUF=$(sed -n -E 's/.*applicationIdSuffix "([^"]+)".*/\1/p' "$G" | head -1)
+          test -n "$APPID" || { echo "FAIL: $G declares no applicationId, so the document cannot name the package it ships in"; exit 1; }
+          if [ "$EDITION" = "full" ]; then APPID="$APPID${SUF:+.full}"; fi
+          python3 tools/release/package-identity.py write \
+            --assets cortex-android-src/app/src/main/assets \
+            --name "$APPID" --version-name "$VERSION" --version-code "$VCODE" --edition "$EDITION"
 
       - name: Every language the site promises is a file in this payload
         # cortex-datum asked for /i18n/en-us.json and got a 404 on 2026-12-09. The payload was fine - it
@@ -238,7 +310,7 @@ jobs:
           # mark the site and the PWA icon draw: #10B981, #0F8F65 and #FFD86B. Before this the app
           # opened on a brown stack of bars that appears nowhere else in the product.
           bash cortex-android-src/gate-port/mark.sh \
-            cortex-android-src/design/mark-512.png "$RES" 83 288 none 3
+            cortex-android-src/design/mark-512.png "$RES" 83 288 72.3 none 3
 
       - name: Stamp the version
         run: |
@@ -249,6 +321,8 @@ jobs:
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
 
       - name: Build and sign
+        # -PfeedBase only when a dispatch names one: an empty input must leave the default alone rather
+        # than pass an empty property that would build an APK asking "/version/cortex/android".
         shell: bash
         env:
           # The Sentrix key: the certificate the installed CORTEX already
@@ -272,7 +346,14 @@ jobs:
           cd cortex-android-src
           chmod +x gradlew
           CAP=$(echo "$EDITION" | sed 's/^./\U&/')
-          ./gradlew --no-daemon ":app:assemble${CAP}Release"
+          # A proof build names its host; a shipped build names nothing and takes the default. An empty
+          # input must not become an empty property, which would build an APK asking "/version/...".
+          FEED_ARGS=""
+          if [ -n "${{ inputs.feed_base }}" ]; then
+            FEED_ARGS="-PfeedBase=${{ inputs.feed_base }}"
+            echo "this build's updater will ask ${{ inputs.feed_base }} - a proof build, not a release"
+          fi
+          ./gradlew --no-daemon ":app:assemble${CAP}Release" $FEED_ARGS
           APK=$(ls app/build/outputs/apk/"$EDITION"/release/*.apk | head -1)
           test -f "$APK" || { echo "FAIL: no APK for edition $EDITION"; exit 1; }
           if [ "$EDITION" = "full" ]; then
@@ -283,6 +364,14 @@ jobs:
           cp "$APK" "$OUT"
           ls -l "$OUT"
           rm -f release.jks
+          # The APK this run built, named at the path this step wrote and no other. Every step below
+          # reads $APK and refuses when it is empty; none of them searches the workspace. On 12 Dec the
+          # signer step searched for the newest *.apk in the checkout, and gate-input/CORTEX-5.16.3-release.apk
+          # is committed with the recorded certificate fa3ea50e..., so the search could hand the signer
+          # check a file this run did not build and the check would pass.
+          test -s "$OUT" || { echo "FAIL: the release APK was not written to $OUT"; exit 1; }
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+          echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes, sha256 $(sha256sum "$OUT" | cut -d' ' -f1))"
 
       - name: Prove the splash gate itself before it judges a build
         shell: bash
@@ -292,7 +381,7 @@ jobs:
           # cuts a strip from the mark and requires its own verdict to PASS that, then plates the same
           # mark and requires its own verdict to FAIL it. Same rule EON and LUCID are held to.
           command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
-          bash tools/splash/splash-check.sh --selftest cortex-android-src/design/mark-512.png 83 288
+          bash tools/splash/splash-check.sh --selftest cortex-android-src/design/mark-512.png 83 288 72.3
 
       - name: The opening mark in the APK is the mark the cut wrote, at every density
         shell: bash
@@ -300,8 +389,8 @@ jobs:
           SPLASH_RES: cortex-android-src/app/src/main/res
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk 2>/dev/null | head -1 || true)
-          test -f "$APK" || { echo "FAIL: no CORTEX APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no CORTEX APK at $APK"; exit 1; }
           # This step replaces a set of greps that only proved the strings 'splash_mark' and
           # 'SplashMarkDrawable' appear in the tree: a wrong product's mark under the same name passed
           # them, so the check could not go red for the thing it named. It compares pixels instead -
@@ -316,12 +405,13 @@ jobs:
           # design/mark-512.png: rendered from the site's own icon.svg, and pinned by md5 in the step
           # above (b268c4a51f3a68bf769bf63366753631). That pin is the anchor, and a mark from another
           # product cannot pass through it.
-          bash tools/splash/splash-check.sh "$APK" cortex-android-src/design/mark-512.png 83 288
+          bash tools/splash/splash-check.sh "$APK" cortex-android-src/design/mark-512.png 83 288 72.3
 
       - name: Read the APK back
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no CORTEX APK at $APK"; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
@@ -337,6 +427,10 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
           grep -q "application-label:'$LABEL'" /tmp/badging.txt || { echo "FAIL: the label is not $LABEL"; exit 1; }
+          # Which package this is, and which tree it was assembled from, answered by the package alone -
+          # and cross-checked against the manifest the same APK carries, so the document cannot agree with
+          # itself and disagree with the app.
+          python3 tools/release/package-identity.py check --apk "$APK" --badging /tmp/badging.txt
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           grep -qi 'fa3ea50e' /tmp/certs.txt || { echo "FAIL: not signed with the Sentrix key"; exit 1; }
           # Every permission the old APK declares must still be here, except the
@@ -372,16 +466,17 @@ jobs:
         uses: ./.github/actions/apk-permissions
         with:
           product: CORTEX ${{ inputs.edition }}
-          apk: ${{ github.workspace }}/CORTEX-*Android-*.apk
+          apk: ${{ env.APK }}
           expected: .github/android-permissions/cortex-${{ inputs.edition }}.txt
           source-manifest: cortex-android-src/app/src/${{ inputs.edition == 'full' && 'full' || 'main' }}/AndroidManifest.xml
 
       - name: The update must not lose a permission the installed app has
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no CORTEX APK at $APK"; exit 1; }
           BASE=""
           NOTE=""
           # Three states, not two. "There is nothing to compare against" and "a permission was lost"
@@ -428,8 +523,61 @@ jobs:
           if [ "$EDITION" = "plain" ]; then
             ALLOW="--allow-removed android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
           fi
+          # The expected list carries the removals record (`# note: removed <perm> <commit> <why>`), so a
+          # permission this build no longer declares is named with the commit that removed it and why,
+          # instead of failing as if it had been lost by accident. A loss with no record still fails.
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
+            --removals ".github/android-permissions/cortex-$EDITION.txt" \
             --label "CORTEX $EDITION $VERSION" $ALLOW
+
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by CORTEX's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
+        run: |
+          set -e
+          # The file the build step wrote, by name. The search that used to be here - the newest *.apk
+          # anywhere in the workspace - is how LUCID's signer check came to validate a committed Al-Hayat
+          # test APK, and gate-input/ in this repository holds CORTEX-5.16.3-release.apk with the same
+          # certificate this step expects, so the same search here could pass on a file nobody built.
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
+          echo "the APK this run built: $APK"
+          rc=0
+          bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
+          cat /tmp/signer.txt
+          # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
+          # and a 3 read as a red says the app is signed wrong when nothing was compared.
+          bash tools/release/gate-exit.sh "the APK's signing key" "$rc" /tmp/signer.txt || exit $?
+      # His rule: nothing reaches him until it has been run on the thing it will run on. A build that is
+      # signed, gated and read back correctly has still never been installed, so this is the last thing
+      # between the APK and a release. Same shape as Al-Hayat's: install the artifact this run built,
+      # open it, and assert what is on the glass - the page's own first-paint signal, the opening gone,
+      # the app's own index.html committed, a frame with content in it, nothing in the shade, no service
+      # of its own, the same process after leaving and returning, and a control that proves the page's
+      # console is a live channel rather than a swallowed one.
+      - name: Install, open, and prove what is on the glass
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        env:
+          # Named by the build step, never discovered: a glob or a "newest APK" search here would find
+          # whatever else is in the checkout and report a verdict about that file instead of this build.
+          APK: ${{ env.APK }}
+        with:
+          script: bash tools/release/cortex-open-proof.sh
+          target: default
+          memory: '4096'
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-open-proof-${{ inputs.edition }}
+          path: ev/
+          if-no-files-found: warn
 
       - name: Publish the release, when this build was asked to
         # Off unless asked: a build run by hand leaves an artifact and changes nothing public. The drift
@@ -437,11 +585,30 @@ jobs:
         # nobody downloads. A release is only ever made here, from an APK whose gates above passed.
         if: ${{ inputs.publish == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Added 2026-12-14: this step published with secrets.GITHUB_TOKEN and POST /releases answered
+          # 403 "Resource not accessible by integration" (run 49233183937), with this workflow's own
+          # `contents: write` declaration in place. So on this account the declaration is not the
+          # authority: the workflow-permissions policy caps the integration token. Every other release
+          # lane here publishes with RELEASE_TOKEN - the CORTEX desktop lane in cortex-desk-584.yml, and
+          # EON's Android lane, which hit this same 403 on 2026-12-12 and wrote the same reasoning. This
+          # names the token the fleet actually publishes with; GITHUB_TOKEN stays as a fallback that
+          # fails loudly (the same 403) rather than one that looks like a publish.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no APK at $APK, so there is nothing to publish"; exit 1; }
           NAME=$(basename "$APK")
+          # A build whose updater asks a proof host must never be published. FEED_BASE is a build field -
+          # production by default, overridable only with -PfeedBase so the self-update proof can serve a
+          # feed on the emulator's 10.0.2.2 - and this is the gate that keeps a proof build out of a
+          # release. It reads the artifact, not the tree: what ships is the APK.
+          if unzip -p "$APK" classes.dex 2>/dev/null | grep -aqE 'http://10\.0\.2\.2|http://127\.0\.0\.1|http://localhost'; then
+            echo "FAIL: this APK's updater points at a local proof host, so it would never find an update on a phone."
+            echo "      Rebuild with the default feed base (no -PfeedBase) and publish that."
+            exit 1
+          fi
+          echo "updater feed base: no local proof host in classes.dex"
           # The full edition is a different package with a different audience: it cannot
           # install from a browser, so it is not "an update over the CORTEX on the phone" and
           # it does not share the plain edition's tag. Publishing it as cortex-android-v<V>
@@ -471,7 +638,7 @@ jobs:
               "" \
               "Checked before this release was made: the page inside the APK is the live build, compared at build time; the signing key is the one the other CORTEX packages carry; the opening mark is the app's own." \
               "" \
-              "Not device-tested in this run." \
+              "Device-tested before this release was made: the APK was installed on an Android 33 emulator, opened, and asserted - the page signalled its own first painted frame, the opening was removed and the app's own index.html committed, the captured frame had content in it, nothing of the app's appeared in the notification shade while it was backgrounded, no service of its own was registered, and it came back in the same process after leaving and returning. The build cannot publish without that gate passing." \
               > /tmp/notes.md
           else
           printf '%s\n' \
@@ -483,7 +650,7 @@ jobs:
             "" \
             "Checked before this release was made: the page inside the APK is the live build, compared at build time; the signing key is the one the installed app carries; every permission the previous package declares is still declared; the opening mark is the app's own." \
             "" \
-            "Not device-tested in this run. The launch, permission and composer checks run in the device gate, separately from this build." \
+            "Device-tested before this release was made: installed on an Android 33 emulator, opened, and asserted - the page's own first-paint signal, the opening removed, the app's own index.html committed, a frame with content in it, nothing of the app's in the shade while backgrounded, no service of its own, and the same process after leaving and returning. The build cannot publish without that gate passing." \
             > /tmp/notes.md
           fi
           # versionCode derived from the version name and floored per package: a phone compares codes,
@@ -491,22 +658,108 @@ jobs:
           # whatever the version name says.
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/$NAME"
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/$NAME"
+          # --target "$GITHUB_SHA", not main. On 12 Dec this read --target main and the tag came out on
+          # a commit that landed while the run was in flight (737e6086) rather than the one the APK was
+          # built from (c667c0876), so the tag named a tree nobody built. A tag is the evidence of which
+          # source made the artifact; a moving target makes it evidence of when someone pressed publish.
           gh release create "$TAG" "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target main \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "CORTEX$( [ "$EDITION" = full ] && echo ' Full') Android $VERSION" --notes-file /tmp/notes.md
           echo "published $TAG with $NAME"
-
-      - name: Ask the download feed to rebuild
+      - name: The tag names the commit the APK was built from
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        # Only a publish run creates a tag, so only a publish run can be asked whether the tag names what it
+        # built. On publish=false this check compared a tag the run was never going to make against its own
+        # commit and went red - 48946795799 ended that way after uploading a perfectly good proof APK, and a
+        # red that teaches people the proof is broken will hide the next real one.
+        if: ${{ inputs.publish == 'true' }}
+        run: |
+          set -e
+          if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
+          GOT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          echo "tag $TAG names $GOT; this run built from $GITHUB_SHA"
+          [ "$GOT" = "$GITHUB_SHA" ] || { echo "FAIL: $TAG names $GOT and the APK was built from $GITHUB_SHA, so the tag points at source nobody built"; exit 1; }
+          N=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | tr '\n' ' ')
+          case "$N" in *"$NAME"*) ;; *) echo "FAIL: the published release does not carry $NAME (carries: $N)"; exit 1 ;; esac
+          case "$N" in *"$NAME.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
+          echo "PASS: $TAG names the commit the artifact was built from and carries $NAME and its digest"
+
+      - name: A build asked to publish must have published, and a tag must have a release
+        # The class this closes: a publish step that skips is neither green nor red, so a run can ask for
+        # a release, produce none, and end without one line anywhere saying the release was never made.
+        # ORION 0.5.2 is the example - dispatched publish=true, the APK came out debug-signed because no
+        # keystore secret was set, the publish step's own condition excluded it and skipped, and the run
+        # went red on a different job. So this judges the outcome rather than the step: a tag with no
+        # release behind it is a promise of a download that does not exist, and publish=true with no
+        # release is the same promise made more quietly.
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
+          REL=no; TAG_EXISTS=no
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && REL=yes
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1 && TAG_EXISTS=yes
+          echo "this build: version=$VERSION edition=$EDITION publish=${PUBLISH:-false} tag=$TAG tag_exists=$TAG_EXISTS release_exists=$REL"
+          if [ "$TAG_EXISTS" = yes ] && [ "$REL" = no ]; then
+            echo "FAIL: tag $TAG exists and no release carries it, so the tag promises a download that does not exist"
+            exit 1
+          fi
+          if [ "${PUBLISH:-false}" = "true" ] && [ "$REL" = no ]; then
+            echo "FAIL: this build was dispatched with publish=true and made no release - a publish step that skipped is neither green nor red, which is how a version gets a tag and no download"
+            exit 1
+          fi
+          if [ "${PUBLISH:-false}" = "true" ]; then
+            echo "PASS: publish was asked for, and $TAG is a release with its asset"
+          else
+            echo "PASS: this build was not asked to publish, and it made no tag and no release"
+          fi
+
+      - name: Ask the download feed to rebuild
+        # Only when this run published. A build asked to leave an artifact has no arrival to announce, and on
+        # 2026-12-14 one such run went red here with "a download feed rebuild is already ... pending" - a
+        # step reporting on a queue it does not own, against a build that changed nothing public. The
+        # publish step above carries the same condition, so this follows it rather than deciding alone.
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          # What this release published, so its own route decides instead of a rebuild run any other lane
+          # can cancel. Same shape as eon-android-build, lucid-build-mac and nur-android.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: cortex
+          FEED_OS: android
+          FEED_VERSION: ${{ inputs.version }}
+        run: |
+          # Unset means COULD-NOT-RUN naming the variable, never a plausible host: an empty route base
+          # would ask nobody and then report "nothing measured" as though it were a verdict.
+          if [ -z "${FEED_ROUTE_BASE:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the host that answers /version for this release was not named. Nothing was dispatched and nothing was measured."
+            exit 3
+          fi
+          # The row is the fact; the ask's exit code is not: a dispatch that was refused and a feed that
+          # never catches up are different problems, and only the row tells them apart. The ask is allowed
+          # to fail here and say so; what decides this step is the row read below.
+          set +e
+          bash tools/release/ask-feed-rebuild.sh
+          ask=$?
+          set -e
+          echo "the ask to rebuild exited $ask; the verdict below is the row's, not the ask's"
+          # The ask proves a request was made; this proves the feed agrees afterwards. A step that
+          # dispatches and reports success while the document still names the previous version is the
+          # failure this exists for, and it is the gap every "the update never works" report came from.
+          node tools/release/feed-readback.mjs --product cortex --os android --version "$VERSION" --wait 300
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cortex-${{ inputs.edition }}-android-${{ inputs.version }}-release
-          path: |
-            CORTEX-*Android-*.apk
+          path: ${{ env.APK }}
           if-no-files-found: warn
 
           retention-days: 7

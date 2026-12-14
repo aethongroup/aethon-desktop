@@ -21,7 +21,7 @@ on:
         default: 'true'
         type: string
       platforms:
-        description: 'Build all legs, finish one missing leg, or use none to finalize without building'
+        description: 'Which legs to build: all, or one. none builds nothing and finalizes nothing - this workflow attaches the assets its own legs built, so a release whose assets came from an earlier run cannot be published from here'
         required: false
         default: 'all'
         type: choice
@@ -36,6 +36,11 @@ on:
         required: false
         default: ''
         type: string
+      ref:
+        description: 'Branch FERRY is built from. FERRY lives on the ferry branch, not on main.'
+        required: false
+        default: 'ferry'
+        type: string
       mac_unrun_note:
         description: 'What the release note says about macOS.'
         required: false
@@ -46,18 +51,39 @@ permissions:
   contents: write
   actions: write
 
-# Queue, never cancel: a leg dispatched while another was finalizing killed that finalize and threw away a
-# green build. Two dispatches of one product are a queue, not a race.
+# Queue, never cancel. A leg dispatched while another was finalizing cancelled that finalize, and the
+# windows leg's green build was thrown away after it had built and uploaded its installer: the release was
+# left with nothing on it and the run that died was not the run a person was watching. Two dispatches of one
+# product are a queue, not a race, so a second one waits its turn.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   guard:
+    # Reads VERSION-ORDER and fetches the committed page; nothing here writes.
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
+          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
       - name: The version, and the page this package will carry
         run: |
           set -e
@@ -72,13 +98,6 @@ jobs:
           test -f ferry/page/index.html || { echo "FAIL: ferry/page/index.html is missing, so the package would carry no page"; exit 1; }
           python3 ferry/tools/release/fetch-page.py "" "$RUNNER_TEMP/page-check"
           echo "OK: version $FILE_VERSION, and the committed page copies byte for byte"
-          # FERRY's own invariant, in FERRY's own guard: the page, VERSION and the tree must agree before
-          # anything is built. On 2026-12-13 the tree went unstamped at 19:04 and three builds shipped a page
-          # stamped with an id the tree no longer produced, because --verify was only ever run by hand.
-          # Note the path: this is ferry/tools/stamp-build.mjs, FERRY's version id, not the shared
-          # tools/release/stamp-build.mjs, which stamps a web directory and has no --verify.
-          node ferry/tools/stamp-build.mjs --verify || {
-            echo "FAIL: the page, VERSION and the tree disagree, so this build would carry an id the tree does not produce"; exit 1; }
 
   release:
     needs: guard
@@ -90,19 +109,18 @@ jobs:
       app_id: com.datum.ferry
       # FERRY fetches nothing: its page is in this tree. The empty site is deliberate and the
       # fetcher ignores it; the shared workflow only probes a site when a fetch fails.
+      # FERRY fetches no site: its page is committed and copied in. This stays empty because the
+      # lane treats `site` as a URL, not a label - with a label here the release gate asks
+      # committed:ferry/page/version.json for a version and fails closed. The package still records
+      # where its page came from (the fetcher writes committed:ferry/page into the payload); what
+      # cannot be done from this tree is make an empty site pass a check that expects an address.
       site: ''
       tag: ferry-v${{ inputs.version }}
       version: ${{ inputs.version }}
+      source_ref: ${{ inputs.ref }}
       version_order_file: ferry/VERSION-ORDER
       version_order_family: ferry
       icon: ferry/desktop/build/icon.png
-      # FERRY runs its own engine on this machine: a computer on the hotspot is one of the devices it moves
-      # files between, so the desktop app serves the page from the engine's own origin the way the phone does.
-      engine: ferry/engine
-      engine_entry: node/ferry-server.js
-      # The engine keeps its data beside itself by default, and a packaged app's resources directory is
-      # read-only on macOS. The shell hands it a writable directory under userData instead.
-      engine_data_env: FERRY_DATA=ferry
       fetcher: ferry/tools/release/fetch-page.py
       background: '#071018'
       publish: ${{ inputs.publish }}

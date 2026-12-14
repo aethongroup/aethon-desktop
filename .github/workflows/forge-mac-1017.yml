@@ -10,6 +10,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  # actions: write, or the step that asks the download feed to rebuild is a 403 and the mac lane can never
+  # finish green. Run 48981691832 proved it on 12 Dec: after publishing forge-mac-v1.0.39 the rebuild step
+  # died with could-not-create-workflow-dispatch, HTTP 403 Resource not accessible by integration.
+  # forge-desktop2.yml has carried this permission for exactly this reason; the mac lane never did, which is
+  # why the fix added after the 9 Dec red had never worked.
+  actions: write
 jobs:
   mac:
     # Intel, on purpose. macos-15 is arm64-only and its hosted capacity is constrained: the first
@@ -32,6 +38,12 @@ jobs:
         run: |
           set -e
           mkdir -p work && cp -r forge-desk-src/. work/
+          # The one shared updater log, beside main.js in the package. forge-desktop2 carries this line
+          # and the mac lane did not, so main.js required ./updatelog.cjs inside a bundle that never had
+          # it: run 48985118521 packaged both dmgs, then the app died on launch with "Cannot find module
+          # './updatelog.cjs'" and the publish step was skipped. The check that caught it was the one that
+          # opens the app and waits 15s, which is why this never reached a release.
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           # Which pack release to build with is one value, in products.json, read here rather than typed.
           # Packs move on their own version, so this is not the app version and must not follow it; but a pin
           # that only exists on this line turns a pack bump into an edit here and a wrong pin into a 404 in
@@ -67,6 +79,22 @@ jobs:
           # a number that stops being true the first time the product moves.
           V=$(node -p "require('./work/package.json').version")
           case "$V" in ''|*[!0-9.]*) echo "FAIL: the payload's version reads '$V', which is not a version"; exit 1;; esac
+          # The same gate the Windows path carries, and this path did not have. On 2026-12-12 the Windows
+          # build refused with "the tree says 1.0.39 and the site serves 1.0.38, so this build would name a
+          # version no other surface carries" while this workflow shipped a 1.0.39 dmg carrying the 1.0.38
+          # page - two paths over one tree, opposite verdicts, and not because they disagreed about the rule
+          # but because this one never had it. A version no other surface carries is a lie on a person's
+          # desktop whichever platform it is installed on.
+          SITE_JSON=$(curl -fsS --max-time 30 https://aethonforge.pages.dev/version.json 2>&1) || {
+            echo "cannot compare: the site's version.json could not be read, so whether it serves $V is unknown"
+            echo "curl said: $(printf '%s' "$SITE_JSON" | head -c 300)"; exit 3; }
+          SITE_VER=$(printf '%s' "$SITE_JSON" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          echo "site serves: version $SITE_VER"
+          if [ -z "$SITE_VER" ]; then echo "cannot compare: the site's version.json carries no version field"; exit 3; fi
+          test "$V" = "$SITE_VER" || {
+            echo "FAIL: this build would publish $V and the site serves $SITE_VER, so the app would name a version no other surface carries"
+            exit 1; }
+          echo "PASS: the payload, and so this mac release, names $V, which is what the site serves"
           echo "FORGE_VERSION=$V" >> "$GITHUB_ENV"
           echo "FORGE_TAG=forge-mac-v$V" >> "$GITHUB_ENV"
           echo "this run publishes forge-mac-v$V, read from the payload it copies"
@@ -186,23 +214,61 @@ jobs:
           (cd work/dist && shasum -a 256 *.dmg) > FORGE-macOS.sha256
           cat FORGE-macOS.sha256
           TAG="${FORGE_TAG:?the version was not resolved earlier in this run}"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          bash tools/release/release-exists.sh "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
+            # Draft first: a published release exists for every reader the moment it is created, and the
+            # 1.0.39 cut proved what that costs - forge-mac-v1.0.39 was public at 15:08:51Z with zero
+            # assets, and its dmgs finished uploading at 15:09:16 and 15:09:17. Nothing re-wrote them
+            # afterwards and the bytes are final, but for 26 seconds a public release was still being
+            # written. A release must not exist while any of its assets is still being written.
+            gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # Through the shared publisher: a published release's assets are immutable, so a run that tries to
           # publish different bytes under this tag is refused and told to cut a new version.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" work/dist/*.dmg FORGE-macOS.sha256
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
+          # Nothing goes public until every asset is written and non-empty. The expected set is named, so a
+          # missing or zero-byte asset keeps the release a draft instead of publishing a hole.
+          WANT=$(ls work/dist/*.dmg | wc -l | tr -d ' '); WANT=$((WANT + 1))
+          GOT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.size > 0)] | length')
+          echo "assets written: $GOT of $WANT expected (dmgs plus the sha256 file)"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: $TAG has $GOT non-empty assets and $WANT were expected, so it stays a draft. A published release is not the place to finish an upload."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+          echo "published $TAG with all $WANT assets written"
       - name: Ask the download feed to rebuild, and wait for it
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # The request is this lane's job; the waiting is below, in a loop that actually waits.
+          FEED_REBUILD_WAIT: '0'
         run: |
           set -e
           # Publishing a release does not make the download feed serve it: the rebuild it triggers with
           # our own token never fires, which is why tools/release/ask-feed-rebuild.sh exists. The mac
           # lane published 1.0.18 on 9 Dec and then asked the live host for it without ever asking for
           # the rebuild, so the check failed on a feed that was simply one version behind.
-          bash tools/release/ask-feed-rebuild.sh
+          # The ask can fail for a reason that is not a wrong build: a token that may not dispatch another
+          # workflow. Run 48981691832 died here with "could not create workflow dispatch event: HTTP 403:
+          # Resource not accessible by integration" and reported it as a FAIL, which reads like the release
+          # is wrong when the truth is that the feed was never asked. A permission is could-not-measure, so
+          # it leaves as exit 3 and says so; anything else the script refuses keeps its own exit code.
+          set +e
+          ASK_OUT=$(bash tools/release/ask-feed-rebuild.sh 2>&1); ASK_RC=$?
+          set -e
+          printf '%s\n' "$ASK_OUT"
+          if [ "$ASK_RC" -ne 0 ]; then
+            case "$ASK_OUT" in
+              *"Resource not accessible"*|*"HTTP 403"*)
+                echo "cannot measure: this run may not dispatch the feed rebuild, so the feed was never asked and its state is unknown - a permission, not a wrong build"
+                exit 3 ;;
+              *) exit "$ASK_RC" ;;
+            esac
+          fi
           sleep 5
           RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId')
           echo "feed rebuild run: ${RUN:-none}"
@@ -210,20 +276,42 @@ jobs:
             echo "NOT RUN: the rebuild was asked for but no downloads-page run appeared, so the check below would read a stale feed."
             exit 78
           fi
-          if timeout 600 gh run watch "$RUN" --exit-status --interval 15 >/tmp/feed-watch.log 2>&1; then
-            echo "PASS: the download feed rebuilt from this release"
-          else
-            # A deploy replaced in the `edge-deploy` queue ends its run cancelled, and this watcher would
-            # then skip a check on a feed that is in fact live. Ask what published, not what conclusion
-            # the run reached: a cancelled run whose successor is serving is a replacement.
-            if SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$RUN"; then
-              echo "PASS: the rebuild this lane asked for was replaced in the edge-deploy queue, and the generation that published is live"
-            else
-              echo "NOT RUN: the download feed rebuild (run $RUN) did not finish green, so the check below would be reading a stale feed, not a wrong build."
-              tail -6 /tmp/feed-watch.log || true
+          # The wait happens here, and it says which of the two endings happened.
+          # Run 48988720875 asked for a rebuild and reported "still queued/ after 1500s" 0.3 s after it
+          # dispatched: gh run watch returns at once on a queued run, so the timeout branch fired with no
+          # time spent, no status read, and a slash where a state belongs. A wait that never waits, dressed
+          # as patience, is the same fault as a guard that reads green on nothing.
+          start=$(date +%s); deadline=$(( start + ${FEED_WAIT_SECONDS:-900} ))
+          st=""; concl=""
+          while :; do
+            got=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
+              --jq '(.status) + " " + ((.conclusion // "none") | if . == "" then "none" else . end)' 2>/dev/null || echo "unknown none")
+            st=${got%% *}; concl=${got##* }
+            [ "$st" = "completed" ] && break
+            now=$(date +%s)
+            if [ "$now" -ge "$deadline" ]; then
+              echo "NOT RUN: the feed rebuild run $RUN was still $st after $(( now - start ))s of waiting here, so the feed was not rebuilt and its state is unknown - nothing was measured"
               exit 78
             fi
-          fi
+            sleep 15
+          done
+          case "$concl" in
+            success)
+              echo "PASS: the download feed rebuilt from this release" ;;
+            cancelled)
+              # A deploy replaced in the `edge-deploy` queue ends its run cancelled, and calling that a
+              # release failure asks a question that cannot be answered. Ask what published, not what
+              # conclusion the run reached: a cancelled run whose successor is serving is a replacement.
+              if SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$RUN"; then
+                echo "PASS: the rebuild this lane asked for was replaced in the edge-deploy queue, and the generation that published is live"
+              else
+                echo "FAIL: the feed rebuild run $RUN was cancelled and no newer generation is serving, so the feed was not rebuilt"
+                exit 1
+              fi ;;
+            *)
+              echo "FAIL: the feed rebuild run $RUN finished $concl, so the routes still answer the last deploy. That run is the failure, not a timeout waiting for it."
+              exit 1 ;;
+          esac
 
       - name: The packaged updater asks the live host and gets a build number back
         shell: bash

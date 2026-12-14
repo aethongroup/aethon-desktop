@@ -10,17 +10,29 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-android-icons-1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Fetch the currently released apps
         run: |
-          B=https://aethon-dl.aethongroup.workers.dev
+          B=${{ vars.DL_WORKER_HOST }}
           for p in prism forge eon lucid sentrix; do
             u=$(curl -s $B/version/$p/android | python3 -c "import sys,json;print(json.load(sys.stdin)['url'])")
             curl -fsL "$u" -o old-$p.apk
@@ -116,9 +128,26 @@ jobs:
           sha256sum PRISM-Android-1.0.46.apk > PRISM-Android-1.0.46.apk.sha256
           sha256sum FORGE-Android-1.0.6.apk > FORGE-Android.apk.sha256
           cp FORGE-Android-1.0.6.apk FORGE-Android.apk
-          gh release create prism-v1.0.46 $R --draft --title "PRISM 1.0.46 for Android" --notes "PRISM 1.0.46 for Android. Fixes the launcher icon: the PRISM tri-blade icon now shows on the home screen and in the app list (1.0.36 to 1.0.45 had no icon set). Installs as an update over your current PRISM, data kept. Tested on an Android emulator (API 34), not on a physical phone." || true
+          # `gh release create ... || true` could not tell "the draft is already there" from "the API
+          # would not answer": on a 403 the view fails, the guard reads "no such release", and it creates
+          # one - LUCID got a duplicate draft that way, and a tag carrying two releases is worse than a
+          # red. release-exists.sh answers in three: 0 exists, 4 absent (the only answer that may create),
+          # 3 could not read, which stops here and names why.
+          create_if_absent() {
+            tag=$1; shift
+            set +e
+            "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$tag" aethongroup/aethon-desktop
+            verdict=$?
+            set -e
+            case $verdict in
+              0) echo "PASS: $tag exists; the upload below goes to it"; return 0 ;;
+              4) echo "PASS: $tag is absent, so it is created now"; gh release create "$tag" $R "$@" ;;
+              *) echo "FAIL: could not read whether $tag exists (release-exists.sh exited $verdict), so nothing was created. A release that cannot be checked for is how one tag ends up carrying two."; exit 1 ;;
+            esac
+          }
+          create_if_absent prism-v1.0.46 --draft --title "PRISM 1.0.46 for Android" --notes "PRISM 1.0.46 for Android. Fixes the launcher icon: the PRISM tri-blade icon now shows on the home screen and in the app list (1.0.36 to 1.0.45 had no icon set). Installs as an update over your current PRISM, data kept. Tested on an Android emulator (API 34), not on a physical phone."
           gh release upload prism-v1.0.46 $R PRISM-Android-1.0.46.apk PRISM-Android-1.0.46.apk.sha256
-          gh release create forge-v1.0.6 $R --draft --title "FORGE 1.0.6 for Android" --notes "FORGE 1.0.6 for Android. New FORGE icon on the home screen and in the app list, and the app now carries the current Forge web version. Installs as an update over your current FORGE. Tested on an Android emulator (API 34), not on a physical phone." || true
+          create_if_absent forge-v1.0.6 --draft --title "FORGE 1.0.6 for Android" --notes "FORGE 1.0.6 for Android. New FORGE icon on the home screen and in the app list, and the app now carries the current Forge web version. Installs as an update over your current FORGE. Tested on an Android emulator (API 34), not on a physical phone."
           gh release upload forge-v1.0.6 $R FORGE-Android.apk FORGE-Android.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

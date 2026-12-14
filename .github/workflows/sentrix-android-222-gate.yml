@@ -14,13 +14,25 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   offline:
     runs-on: ubuntu-latest
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-android-222
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Take the built APK and check its identity
         run: |
           set -e
@@ -29,7 +41,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-build-tools >/dev/null 2>&1 || true
           unzip -o -q Sentrix-Android.apk classes.dex -d dex
           strings dex/classes.dex | grep -q 'datum-dl.aethongroup.workers.dev'
-          ! strings dex/classes.dex | grep -q 'aethon-dl.aethongroup.workers.dev'
+          ! strings dex/classes.dex | grep -q "${DL_WORKER_HOST#https://}"
           echo "dex carries the datum-dl host and no aethon-dl host"
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET
@@ -71,7 +83,13 @@ jobs:
           # One line: the work is in a script that runs under its own errexit and nounset. The `set -e` this
           # block carried set errexit in a process that exited immediately, so nothing after it was protected.
           script: |
-            bash tools/device/sentrix_222_run.sh
+            set +e
+            bash tools/device/sentrix_222_run.sh > /tmp/device-gate.txt 2>&1
+            rc=$?
+            cat /tmp/device-gate.txt
+            # Through the adapter: this script can answer 3 for could-not-measure (an emulator that never
+            # booted, a probe that could not run), and a 3 read as a red blames the app for the device.
+            bash tools/release/gate-exit.sh "the device probe sentrix_222_run" "$rc" /tmp/device-gate.txt || exit $?
       - name: Save evidence
         if: always()
         run: |
@@ -79,6 +97,14 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan sentrix-android-222-evidence
           git rm -rf -q --cached . || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add -f ev
-          git commit -m 'Sentrix Android 2.2.2 gate evidence'
-          git push -f origin sentrix-android-222-evidence
+          git commit -m 'Sentrix Android 2.2.2 gate evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin sentrix-android-222-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

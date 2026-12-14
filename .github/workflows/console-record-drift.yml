@@ -1,0 +1,60 @@
+name: The console record describes what is served
+
+# ident-console/provenance.json is written by the deploy lane at upload time, so it is accurate for
+# deployments that went through that step and blind to every other route. Measured 2026-12-12: the
+# console was deployed twice at 23:18 and 23:23 with source "api" in the Cloudflare deployment list,
+# and the record could not have known. A record that only sees the road it owns is not a record of
+# what is live.
+#
+# This asks the provider, on a schedule, because the drift happens after the upload: the served bytes
+# are true and the record is the thing that is wrong when they disagree. Correct the record to the
+# served bytes, never the other way round.
+on:
+  workflow_dispatch:
+  schedule:
+    # Hourly, a few minutes past the hour so it does not pile onto the top-of-hour fleet.
+    - cron: '7 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - ident-console/provenance.json
+      - tools/release/console-record-drift.mjs
+      - .github/workflows/console-record-drift.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    # The console this record describes, named once for both steps. It is the subject, not a caller's
+    # choice: sentrix.aethongroup.workers.dev is the console the provenance file records, and a run
+    # that did not say which console it read would be measuring whatever the last default happened to
+    # be. The self-test does not read it (it runs before the requirement, on fixtures).
+    env:
+      PAGE_URL: https://sentrix.aethongroup.workers.dev/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The comparison itself, against fixtures
+        run: node tools/release/console-record-drift.mjs --self-test
+      - name: What production serves, against the record
+        # Through the shared adapter, so a Worker that cannot be read - the daily allowance answers 429 and
+        # 1027 until 02:00 - arrives as NOT VERIFIED with the gate's own sentence instead of a red that
+        # blames the record. On 2026-12-13 this run printed "COULD-NOT-MEASURE: ... answered HTTP 429, so
+        # nothing was compared" and went red anyway, which reads as a defect in the console.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set +e
+          node tools/release/console-record-drift.mjs > /tmp/record-drift.txt 2>&1
+          rc=$?
+          cat /tmp/record-drift.txt
+          bash tools/release/gate-exit.sh "the console record drift" "$rc" /tmp/record-drift.txt

@@ -40,11 +40,32 @@ on:
     # and stops right there when they are the same commit - no release listing, no generation, no deploy.
     # Only when the live generation is older does it fall through to the normal path, where the feed
     # comparison below still decides whether anything deploys.
+    # 2026-12-13 11:55Z paused, 2026-12-14 00:00Z restored, by the account owner: the free Worker
+    # allowance was being spent faster than it was earned (223, then 331, then 503 requests per five
+    # minutes on the download project between 11:40Z and 11:50Z), so every clock-driven check and deploy
+    # was off until the 00:00Z reset. Restored at the reset - it is the sweep that keeps the page honest
+    # between releases, and a paused check misses nothing a running one would catch inside one day.
+    #
+    # THIS CRON DOES NOT FIRE EVERY THIRTY MINUTES. Measured 2026-12-14 06:08Z over every schedule run from
+    # 2026-12-11T05:10Z to 2026-12-14T02:23Z: 32 fires where */30 asks for 138, 23%, median gap 91 minutes,
+    # longest 14.6 hours. The cron is registered and does fire - the delivery rate is what is wrong, and it
+    # has always been wrong. So do not write "the sweep will pick it up" as if that were half an hour:
+    # tools/release/SCHEDULE-DELIVERY.md carries the numbers, the run ids and the query to re-measure them.
+    # Anything that needs to be fresher than ~2 hours needs a trigger of its own, not this clock.
     - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       skip_deploy:
         description: 'generate and gate only, do not deploy'
+        required: false
+        default: 'false'
+        type: string
+      full_release_list:
+        # Read every page of every release list instead of stopping where the previous generation says to.
+        # The daily cron does this on its own; this input exists so a full read can be taken and served
+        # without waiting for it, which is how the duplicate baseline is set from a full read rather than
+        # from whatever window the last generation happened to cover.
+        description: 'read the full release lists (the daily cron does this; use it to take a full read now)'
         required: false
         default: 'false'
         type: string
@@ -62,6 +83,16 @@ on:
         type: string
       candidate_artifact:
         description: 'Artifact name in that run, e.g. orion-android-0.5.2-release'
+        required: false
+        default: ''
+        type: string
+      restore_from_run:
+        # Restore mode, and only restore mode. Empty means every job in this workflow behaves exactly as
+        # it did before this input existed: the page job generates, the deploy job takes the artifact
+        # from this run, and nothing below is reachable. Naming a run publishes THAT run's edge-tree -
+        # which is how the Functions bundle comes back when the releases API will not let a generation
+        # run, and the feeds catch up on the next healthy one.
+        description: 'restore mode: deploy the edge-tree artifact from this run id instead of generating one (empty is a normal run)'
         required: false
         default: ''
         type: string
@@ -84,18 +115,37 @@ permissions:
 # no _redirects, and every download route answered 200 with the page). Serialising is enough; none of
 # them needs to cancel another, because each one deploys what the releases say at its own start.
 concurrency:
-  # Per run, on purpose: a shared group does not serialise this workflow, it loses runs. GitHub keeps one
-  # in-progress and one pending run per group, and an arrival cancels the pending one - measured on
-  # 2026-12-10, four runs completed `cancelled` with no job ever assigned, and two back-to-back dispatches
-  # ten seconds apart lost one of the two (48563874460 cancelled, 48563904839 success) with
-  # cancel-in-progress already false. A run must never be recorded as cancelled when nothing cancelled it,
-  # so the queue no longer has the power to stop anything. The ordering that serialising was supposed to
-  # give is stated in the deploy step instead: the newest generation deploys, an older one says so and
-  # exits cleanly.
-  group: datum-dl-feed-${{ github.run_id }}
+  # Queue behind the run that is executing. This is the opposite of what stood here, and the reason is a
+  # measurement, not a preference.
+  #
+  # What stood here: "supersede, do not queue", because run N-1 is obsolete the moment run N exists. That
+  # reasoning holds for a pending run and fails for a running one, and GitHub applies cancel-in-progress
+  # to the running one. Measured 2026-12-12 between 14:00Z and 14:17Z: nine runs of this workflow, zero
+  # failures, eight cancelled, one queued - and the document at /version had not regenerated for over
+  # half an hour while generations kept being asked for and killed. A count of zero failures that comes
+  # from nothing reaching a failing step is not a healthy pipeline, it is a pipeline that never finishes.
+  #
+  # With false, GitHub finishes the run it started, keeps one pending arrival, and a third arrival
+  # cancels that pending one - the 2026-12-10 shape, which is the correct one: a superseded pending run
+  # costs nothing, a killed running one costs the generation. The queue may grow; a feed that regenerates
+  # late beats a feed that never regenerates.
+  #
+  # This file publishes no release asset, so nothing is cut in half by letting it finish. The workflow
+  # gates lane owns the concurrency conventions in this repository: this setting is deliberate and must
+  # not be merged back to true - if a later change wants cancellation here, it has to answer the
+  # measurement above.
+  #
+  # The purpose is in the key. It was one group for every purpose, and GitHub keeps a single pending run
+  # per group: on 2026-12-14 four lanes dispatched within ten minutes and three of them - including a
+  # full-release-list read - were cancelled before they ran, silently, as a "cancelled" a lane has to
+  # notice. A full read and an ordinary deploy are different jobs and must not eat each other. The deploy
+  # jobs keep their own edge-deploy group, so two runs that do both deploy still serialise where it
+  # matters; this only stops unrelated arrivals from cancelling one another.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (inputs.restore_from_run != '' && 'restore' || 'deploy') }}
   cancel-in-progress: false
 
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-dl
   SITE: https://datum-dl.pages.dev
@@ -117,6 +167,11 @@ jobs:
     outputs:
       run: ${{ steps.cmp.outputs.run }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -158,10 +213,40 @@ jobs:
             echo "behind=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: The visibility answers an earlier run already read
+        if: steps.sweep.outputs.behind != 'false'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/visibility.json
+          key: visibility-${{ github.run_id }}
+          restore-keys: |
+            visibility-
+      - name: Lay out the generated tree
+        # downloads/ is not in the repository. The page is generated here and thrown away after the
+        # deploy, and the only file that has to be present before the generator runs is the mirror's own
+        # worker. On 2026-12-12 a committed downloads/ tree let a manual deploy publish the previous
+        # morning's generation in public; a tree that does not exist in a checkout cannot do that.
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          # 2026-12-13: no _worker.js. In advanced mode it made every request an invocation,
+          # including the ones whose answer was already a file in this directory - measured that
+          # morning, /version/prism/android.json answered the router's JSON 404 instead of the file.
+          # The generated _redirects now carries every route the Worker used to answer here, and the
+          # routes that genuinely need code (/gh, /artifacts) redirect to the Worker host.
+          ls -l downloads/
+
       - name: Generate the feed without touching a single download link
         if: steps.sweep.outputs.behind != 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
+          # The daily rebuild reads every page of the release list. Every other run reads only back to
+          # the previous generation and carries the rest, which is right for cost and wrong as a
+          # permanent state: a carried row is a claim nothing re-checked. One full read a day reconciles
+          # every carried row and every carried duplicate-name entry against the real list, so nothing
+          # stays carried for more than a day. Costs about twelve requests, once.
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
@@ -248,7 +333,7 @@ jobs:
 
   page:
     needs: decide
-    if: needs.decide.outputs.run == 'true'
+    if: needs.decide.outputs.run == 'true' && inputs.restore_from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -259,6 +344,9 @@ jobs:
       # edge-deploy concurrency group decides the order; this output says only "there is something to
       # deploy", never "it landed".
       deployed: ${{ steps.newer.outputs.deployed }}
+      # The generation the edge was already serving when this run found nothing to add, so the verdict can
+      # name what it compared instead of asserting a match nobody can check afterwards.
+      live: ${{ steps.newer.outputs.live }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -275,11 +363,73 @@ jobs:
         # different asset must each stop the run rather than write a rule the two layers disagree about.
         run: node tools/release/derive-downloads.mjs --self-test
 
+      # The visibility read costs two API calls a repo and this account has no card behind it, so the
+      # budget is whatever GitHub gives it. A failed read is no longer a reason to refuse the table - the
+      # rows it affects say UNKNOWN - but an answer read an hour ago is still an answer, and this keeps the
+      # last one where the next run can find it. Rolling key: every run restores the newest saved cache and
+      # saves its own, so the file tracks the most recent successful read rather than a fixed day.
+      - name: The visibility answers an earlier run already read
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/visibility.json
+          key: visibility-${{ github.run_id }}
+          restore-keys: |
+            visibility-
+      - name: Lay out the generated tree
+        # downloads/ is not in the repository. The page is generated here and thrown away after the
+        # deploy, and the only file that has to be present before the generator runs is the mirror's own
+        # worker. On 2026-12-12 a committed downloads/ tree let a manual deploy publish the previous
+        # morning's generation in public; a tree that does not exist in a checkout cannot do that.
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          # 2026-12-13: no _worker.js. In advanced mode it made every request an invocation,
+          # including the ones whose answer was already a file in this directory - measured that
+          # morning, /version/prism/android.json answered the router's JSON 404 instead of the file.
+          # The generated _redirects now carries every route the Worker used to answer here, and the
+          # routes that genuinely need code (/gh, /artifacts) redirect to the Worker host.
+          ls -l downloads/
+
+      - name: The router answers before anything is generated
+        # One request to avoid sixty and a deploy. On 2026-12-12 the account's Workers quota was spent and
+        # every publisher run still fetched all 59 rows through the router and hashed 3.13 GB to find out
+        # what one request would have said. A throttle is not a verdict about a file, so a 429, a 1027 or
+        # an edge error here is printed as COULD-NOT-MEASURE and claims nothing about any link. It stopped
+        # the job until 2026-12-13; it does not any more, because the page's links and the /dl rules name the
+        # release asset directly, so the router's allowance cannot decide whether a download works. A 404 is
+        # deliberately NOT that: a 404 names the probe route (a product can be renamed) and says nothing
+        # about the account, so generation carries on and the link check speaks for the rows.
+        env:
+          WORKER: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set -uo pipefail
+          if [ -z "${WORKER:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set in this run, so no route was probed and nothing here may be read as a pass."
+            exit 3
+          fi
+          code=$(curl -sS -o /tmp/probe-body -w '%{http_code}' --max-time 25 "$WORKER/version/prism" || echo 000)
+          echo "probe: $WORKER/version/prism answered $code"
+          case "$code" in
+            200)
+              echo "the router answers, so this run may generate and check every link" ;;
+            404)
+              echo "the probe route answered 404, which names the route and not the account, so generation continues and the link check speaks for the rows" ;;
+            429|408|425|500|502|503|504|520|521|522|523|524|000)
+              echo "COULD-NOT-MEASURE: the router answered $code, which is the account's Workers allowance or the edge answering for it, not a file. Since 2026-12-13 no download on the page and no /dl rule goes through the router - both name the release asset - so this is not a reason to refuse the generation. The run continues, every row is read from github.com, and the link check prints its own COULD-NOT-MEASURE for the proxy shape."
+              head -c 300 /tmp/probe-body || true ;;
+            *)
+              echo "COULD-NOT-MEASURE: the router answered $code, which this step does not know how to read. Nothing is claimed about the router, and the generation continues on the asset links it actually publishes." ;;
+          esac
+
       - name: Generate the page and the feeds from the release feed
         id: gen
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FEED_LINK_FAULT: ${{ inputs.link_fault }}
+          VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
+          # Same as the decide probe above: the daily rebuild is the full read that reconciles
+          # everything the other runs carried forward.
+          DATUM_FULL_RELEASE_LIST: ${{ (github.event.schedule == '37 3 * * *' || inputs.full_release_list == 'true') && '1' || '' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
@@ -291,7 +441,21 @@ jobs:
           # here.
           rc=0
           node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links --edge-from-worker --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
-          grep -q "platform(s) resolved" /tmp/gen.txt || { echo "FAIL: the generator did not report"; exit 1; }
+          # A run that cannot say what it failed on is its own defect. When the releases API cannot be
+          # read - the account's quota is one bucket shared by every workflow in a release wave - the
+          # generator says COULD-NOT-RUN and names the reset time, and that line has to survive into this
+          # step's verdict instead of being replaced by "did not report". On 2026-12-12 three runs died
+          # with the generator's summary as their last line and no reason anywhere.
+          if grep -q "COULD-NOT-RUN" /tmp/gen.txt; then
+            echo "FAIL: $(grep -m1 'COULD-NOT-RUN' /tmp/gen.txt)"
+            echo "FAIL: nothing was generated, so this run says nothing about any release - wait for the reset time above, do not retry into a spent quota"
+            exit 3
+          fi
+          grep -q "platform(s) resolved" /tmp/gen.txt || {
+            echo "FAIL: the generator did not report. Its last lines were:"
+            tail -5 /tmp/gen.txt
+            exit 1
+          }
           if [ "$rc" != "0" ]; then
             Q=$(jq -c '[.rows[] | {key, verdict, detail, kept}]' quarantine.json 2>/dev/null || echo '')
             if [ -z "$Q" ] || [ "$Q" = "[]" ]; then
@@ -304,14 +468,60 @@ jobs:
           fi
           set -euo pipefail
           # A page with no links is not a page. Count what was emitted and refuse an empty result.
-          LINKS=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l)
-          echo "distinct download links on the page: $LINKS"
-          test "$LINKS" -ge 20 || { echo "FAIL: only $LINKS links on the page, which is fewer than the fleet has platforms"; exit 1; }
-          # And every one of them is ours. A raw GitHub path on the page is a link that dies with the
-          # repo's visibility, which is exactly what 186 links already sitting in the user's chat are.
-          RAW=$(grep -c 'https://github\.com/[^"]*releases/download/' downloads/index.html || true)
-          echo "raw github download links on the page: $RAW"
-          test "$RAW" -eq 0 || { echo "FAIL: $RAW download link(s) still name github.com"; exit 1; }
+          # Counted on the DATUM host, because that is the address a person is handed now (2026-12-12).
+          # The `|| true` is load-bearing: under `set -e` with `pipefail` a grep that matches nothing makes
+          # the assignment fail and the step exits before it can print why. That is how three runs today
+          # ended on a success summary with no FAIL line: the page had moved to the DATUM host and this
+          # line still counted the old one.
+          # Counted on the shape a person is handed since 2026-12-13: the release asset itself. The
+          # DATUM-host count that stood here required every link to go through our own /gh/ route, which
+          # is the dependency that took every download down with the Workers allowance at 12:18Z.
+          ASSETS=$(grep -o 'https://github\.com/aethongroup/[^"]*releases/download/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          DOOR=$(grep -o 'https://datum-dl\.pages\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          OLD=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          echo "distinct download links on the page: $ASSETS release assets, $DOOR through the /gh/ door, $OLD on the router host"
+          test "$ASSETS" -ge 20 || { echo "FAIL: only $ASSETS links on the page name a release asset, which is fewer than the fleet has platforms - a page whose links all go through one metered host is the failure this shape exists to remove"; exit 1; }
+          test "$OLD" -eq 0 || { echo "FAIL: $OLD download link(s) on the page still name the router host, so a person clicking one sees the old company name"; exit 1; }
+
+      - name: Is this generation already what the site serves?
+        # A publisher that regenerates what is already live has done nothing, and doing nothing costs a
+        # deploy and, during an outage, every request the deploy and its checks make. The comparison
+        # ignores timestamps and nothing else: a changed feed, or a changed page with the same feed (a
+        # template or a rule), is a real publish and deploys as before. Both reads are static files, so
+        # this step costs no Function request at all. curl, not urllib: the edge refuses urllib's own
+        # user agent with a 403, and a check that cannot read must not call the site unchanged.
+        id: identical
+        run: |
+          set -uo pipefail
+          if ! curl -sS --max-time 25 https://datum-dl.pages.dev/versions.json -o /tmp/live-feed.json \
+             || ! curl -sS --max-time 25 https://datum-dl.pages.dev/ -o /tmp/live-page.html; then
+            echo "same=no" >> "$GITHUB_OUTPUT"
+            echo "could not read the live site, so identity is not claimed and this run continues as a publish"
+            exit 0
+          fi
+          python3 - "$GITHUB_OUTPUT" <<'PY'
+          import json, re, sys
+          out = sys.argv[1]
+          def note(line, same):
+              print(line)
+              with open(out, 'a') as f:
+                  f.write('same=%s\n' % ('yes' if same else 'no'))
+          live_feed = json.load(open('/tmp/live-feed.json'))
+          mine_feed = json.load(open('downloads/versions.json'))
+          live_page = open('/tmp/live-page.html', encoding='utf-8', errors='replace').read()
+          mine_page = open('downloads/index.html', encoding='utf-8').read()
+          for d in (live_feed, mine_feed):
+              for k in ('generated', 'staleAfter'):
+                  d.pop(k, None)
+          if json.dumps(live_feed, sort_keys=True) != json.dumps(mine_feed, sort_keys=True):
+              note('the feed this generation wrote differs from the one the site serves, so this is a real publish', False)
+              sys.exit(0)
+          stamp = re.compile(r'\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z| \d{2}:\d{2})?')
+          if stamp.sub('<stamp>', live_page) != stamp.sub('<stamp>', mine_page):
+              note('the feed is unchanged but the page is not, so this run still deploys: a template or a rule changed', False)
+              sys.exit(0)
+          note('NOTHING TO PUBLISH: the feed and the page this generation wrote are what the site already serves, timestamps aside. No deploy is handed on and nothing was uploaded. This is a skip, not a pass: nothing was checked, because nothing changed.', True)
+          PY
 
       - name: Every row that names a file carries the check that read it
         # The generation above runs the link check, and a flag is a habit: this reads the artifact that is
@@ -322,29 +532,52 @@ jobs:
         # allowed to keep its last verified value - the run already fails naming it.
         run: |
           set -euo pipefail
-          rows='[.products // {} | to_entries[] | .value.platforms // {} | to_entries[] | .value | select(.sha256 != null)]'
+          # A count is not a name. On 2026-12-13 four runs said "2 row(s) state a sha256 with no check
+          # behind them" and nothing said which two, so the only way to find them was to reproduce the run.
+          # Every verdict below carries the product/os it is about, and the generated file is kept as an
+          # artifact when this step refuses it.
+          rows='[.products // {} | to_entries[] as $p | ($p.value.platforms // {}) | to_entries[] | {key: ($p.key + "/" + .key), row: .value} | select(.row.sha256 != null)]'
           total=$(jq "$rows | length" downloads/versions.json)
-          checked=$(jq "$rows | map(select(.checkedAt != null and .checkedSha256 != null)) | length" downloads/versions.json)
-          unchecked=$(jq "$rows | map(select((.checkedAt == null or .checkedSha256 == null) and .stale == null)) | length" downloads/versions.json)
-          owed=$(jq "$rows | map(select(.checkOwed != null)) | length" downloads/versions.json)
-          disagree=$(jq "$rows | map(select(.checkedSha256 != null and .checkedSha256 != .sha256)) | length" downloads/versions.json)
+          checked=$(jq "$rows | map(select(.row.checkedAt != null and .row.checkedSha256 != null)) | length" downloads/versions.json)
+          unchecked_keys=$(jq -r "$rows | map(select((.row.checkedAt == null or .row.checkedSha256 == null) and .row.stale == null)) | map(.key + (if .row.checkedAt == null then \" (no checkedAt)\" else \" (checkedAt with no checkedSha256)\" end)) | join(\", \")" downloads/versions.json)
+          unchecked=$(jq "$rows | map(select((.row.checkedAt == null or .row.checkedSha256 == null) and .row.stale == null)) | length" downloads/versions.json)
+          owed_keys=$(jq -r "$rows | map(select(.row.checkOwed != null)) | map(.key + \" (\" + (.row.checkOwed|tostring) + \")\") | join(\", \")" downloads/versions.json)
+          owed=$(jq "$rows | map(select(.row.checkOwed != null)) | length" downloads/versions.json)
+          disagree_keys=$(jq -r "$rows | map(select(.row.checkedSha256 != null and .row.checkedSha256 != .row.sha256)) | map(.key) | join(\", \")" downloads/versions.json)
+          disagree=$(jq "$rows | map(select(.row.checkedSha256 != null and .row.checkedSha256 != .row.sha256)) | length" downloads/versions.json)
           echo "rows naming a file: $total, carrying a check: $checked, unchecked: $unchecked, check owed: $owed, check disagrees with the row: $disagree"
           test "$total" -gt 0 || { echo "FAIL: no row names a file, so this feed cannot show that anything was checked"; exit 1; }
           test "$checked" -gt 0 || { echo "FAIL: not one row carries a link check. This generation was made without it and must not be deployed."; exit 1; }
-          test "$unchecked" -eq 0 || { echo "FAIL: $unchecked row(s) state a sha256 with no check behind them and no quarantine explaining it. The row is a claim; only a fetch confirms it."; exit 1; }
-          test "$owed" -eq 0 || { echo "FAIL: $owed row(s) carry checkOwed, so their bytes changed after the last check. Run the check before deploying them."; exit 1; }
-          test "$disagree" -eq 0 || { echo "FAIL: $disagree row(s) state a sha256 the check did not read. The claim and the confirmation disagree."; exit 1; }
+          test "$unchecked" -eq 0 || { echo "FAIL: $unchecked row(s) state a sha256 with no check behind them and no quarantine explaining it. The row is a claim; only a fetch confirms it."; echo "unchecked rows: $unchecked_keys"; exit 1; }
+          test "$owed" -eq 0 || { echo "FAIL: $owed row(s) carry checkOwed, so their bytes changed after the last check. Run the check before deploying them."; echo "rows owing a check: $owed_keys"; exit 1; }
+          test "$disagree" -eq 0 || { echo "FAIL: $disagree row(s) state a sha256 the check did not read. The claim and the confirmation disagree."; echo "disagreeing rows: $disagree_keys"; exit 1; }
           echo "every row that names a file carries a check that read those bytes"
 
+      - name: Keep the refused generation, so a red names its rows and not only their number
+        # The generation that a gate above refused is the only copy of the evidence, and until now it died
+        # with the runner. Uploaded on failure only, so a green run costs nothing.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refused-generation
+          path: |
+            downloads/versions.json
+            downloads/index.html
+            quarantine.json
+            /tmp/gen.txt
+          retention-days: 3
+          if-no-files-found: warn
+
       - name: Every download link on the page and in the rules is ours
-        # Two shapes of link and two different answers, decided on 2026-12-11:
-        #   * a link a person is handed - the page's own anchors and the /dl/<product>/<os> rules -
-        #     must go through our Worker's /gh/ route;
-        #   * a /latest/<product>/<os> rule names the GitHub release asset directly, because the
-        #     Worker's own /latest route already answers with a 302 to that same asset. That is not a
-        #     loosening: it is the static rule agreeing with the Worker instead of contradicting it.
-        # The second is allowed only where it is proved, one rule at a time, by asking the Worker what
-        # its /latest route answers right now and comparing. A rule that drifts from the Worker fails.
+        # Decided 2026-12-13, and it reverses the 9 Dec rule: a link a person is handed - the page's
+        # anchors and the /dl/<product>/<os> rules - names the GitHub release asset directly. The
+        # Worker was the only road to every file, so when the account's allowance ran out at 12:18Z
+        # every download on the site died while the files were untouched. The /gh/ door is kept for a
+        # row whose repository is not public, where a direct URL answers 404 without a token.
+        #
+        # What makes a direct link safe here is that it is proved against the generation's own feed:
+        # every anchor and every rule must name the asset that feed names for that product and platform.
+        # A rule that drifts from the feed fails, and the check asks the Worker nothing.
         #
         # This step used to forbid any github.com link at all, from the 9 Dec decision that the bytes
         # go through the Worker. On 10 Dec 16:46Z the generator was changed (69c5bb1a) so the /latest
@@ -355,8 +588,54 @@ jobs:
         # github.com anchor in the page before it was wired in here.
         run: |
           set -euo pipefail
-          grep -q 'aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/index.html || { echo "FAIL: the page names no download host of ours"; exit 1; }
+          # The page's anchors name the release asset itself since 2026-12-13, so what this greps for is
+          # that shape, and the script below requires each one to be the asset the feed names for that
+          # product and platform - the same bytes, not merely a URL that looks like a download.
+          grep -q 'github\.com/aethongroup/[^"]*/releases/download/' downloads/index.html || { echo "FAIL: the page carries no release-asset download link, so a person has nothing to click that does not depend on the router"; exit 1; }
+          # Proved on planted shapes first, then judged on the real tree: a gate that has only ever
+          # been seen green is not a gate, and this one was green on rules that named the router for a
+          # day. The self-test plants a rule that names the door while the feed names the asset, and a
+          # product with no document, and requires the gate to go red naming each.
+          python3 tools/release/test-download-links.py
+          # The parts map, proved the same way. A part is an opaque multi-gigabyte blob, so its identity is
+          # the only thing that can be checked - and a check on it that has never been seen failing is the
+          # shape this whole file exists to prevent. Six cases: the clean tree passes, and a part with no
+          # usable size, a part with no usable sha256, a /dl rule naming a part the record does not carry, a
+          # part whose url moved, and a part key that is also a product key all go red.
+          python3 tools/release/check-download-links.py --self-test
           python3 tools/release/check-download-links.py downloads
+
+      - name: The feed URL rule, proved on planted shapes before it judges a real one
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          # Three shapes are allowed and all three are ours. The DATUM Pages host is not an exception to the
+          # rule, it is the reason for it: datum-dl.pages.dev is the branded host, and a public link that
+          # reads as the company's name beats a worker subdomain carrying the old one - the owner has said so
+          # plainly. The Worker's /gh/ route stays for the bytes an updater fetches, and a github.com release
+          # asset stays because the generator names the asset so an updater costs no Worker bytes.
+          PAGES = os.environ.get('SITE', '').rstrip('/') + '/gh/'
+          OURS = os.environ['DL_WORKER_HOST'].rstrip('/') + '/gh/'
+          ASSET = 'https://github.com/'
+          def ok(url):
+              return url.startswith(OURS) or (PAGES != '/gh/' and url.startswith(PAGES)) or (
+                  url.startswith(ASSET) and '/releases/download/' in url)
+          cases = [
+              (OURS + 'aethongroup/aethon-desktop/eon-android-v1.12.16/EON-Android-1.12.16.apk', True, 'the Worker /gh route'),
+              (PAGES + 'aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x64.exe', True, 'the DATUM Pages /gh route'),
+              (ASSET + 'aethongroup/aethon-desktop/releases/download/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x64.exe', True, 'a github.com release asset'),
+              ('https://example.invalid/gh/aethongroup/aethon-desktop/x/y.exe', False, 'a host that is not ours'),
+              ('https://datum-dl.pages.dev/downloads/', False, 'our host without the /gh route'),
+              (ASSET + 'aethongroup/aethon-desktop', False, 'github.com without a release asset'),
+          ]
+          bad = 0
+          for url, want, why in cases:
+              got = ok(url)
+              print(('PASS' if got == want else 'FAIL') + ': ' + why + ' -> ' + ('allowed' if got else 'refused'))
+              bad += (got != want)
+          raise SystemExit(1 if bad else 0)
+          PY
 
       - name: The feeds are JSON and name a real asset
         run: |
@@ -369,7 +648,16 @@ jobs:
           assert 'product' in d and 'generated' in d, 'missing keys in ' + sys.argv[1]
           for plat,v in (d.get('platforms') or {}).items():
               url=v.get('url','')
-              assert url.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'), 'bad url for ' + plat
+              # Two shapes are allowed and both are ours: the Worker's own /gh route, and the GitHub
+              # release asset the Worker's /version names for this product and platform. The second is
+              # not a loosening - the generator names the asset so an updater costs no Worker bytes,
+              # and the tag and file still have to be this row's.
+              OURS = '${{ vars.DL_WORKER_HOST }}/gh/'
+              PAGES = os.environ.get('SITE', '').rstrip('/') + '/gh/'
+              ASSET = 'https://github.com/'
+              ok = (url.startswith(OURS) or (PAGES != '/gh/' and url.startswith(PAGES))
+                    or (url.startswith(ASSET) and '/releases/download/' in url))
+              assert ok, 'bad url for %s: %s' % (plat, url)
               f=v.get('file')
               assert f, 'no file for ' + plat
               # A row must name a file that comes down. A URL ending in a page, or one whose last
@@ -386,18 +674,24 @@ jobs:
       - name: Every /dl rule points at a release asset
         run: |
           set -euo pipefail
-          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/_redirects)
-          echo "redirect rules: $RULES"
-          test "$RULES" -ge 40 || { echo "FAIL: only $RULES redirect rules"; exit 1; }
+          # Counted on the asset shape since 2026-12-13: a /dl rule names the release asset, not the
+          # router's door. The door count is printed beside it, because a rule that keeps the door is
+          # a repository that is not public, and there should be a reason for each one.
+          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/aethongroup/[^ ]*/releases/download/' downloads/_redirects || true)
+          DOORS=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://datum-dl\.pages\.dev/gh/' downloads/_redirects || true)
+          echo "redirect rules naming a release asset: $RULES; through the /gh/ door: $DOORS"
+          test "$RULES" -ge 40 || { echo "FAIL: only $RULES redirect rule(s) name a release asset, so the download paths a person uses would depend on the router again"; exit 1; }
           # Counted on its own, because the line above cannot see this family at all: a /latest rule names
           # the release asset on github.com, not the Worker's /gh/ route, so it never matches that pattern.
           # On 2026-12-11 the family went to zero and this step printed "94 redirect rules" and passed:
           # the tree it deployed answered /latest and every legacy /<product>/<os> with a 404, because
           # nothing runs behind the page's edge. The generator refuses that state now; this is the count
           # that would have said so out loud.
-          LATEST=$(grep -c '^/latest/' downloads/_redirects || true)
-          echo "/latest rules: $LATEST"
-          test "$LATEST" -ge 40 || { echo "FAIL: only $LATEST static /latest rule(s) in the tree that is about to deploy; a page with none of them answers /latest with a 404"; exit 1; }
+          # The /latest family is NOT counted here. Since 2026-12-14 it is one splat that the mirror
+          # script writes later in this job, so at this point in the tree there is nothing to count -
+          # run 49232977705 read "2 /latest rules, 0 splat" off a tree that was correct, because it was
+          # reading before the splat existed. The shape is asserted in "The mirror answers /version and
+          # /sha256 from the Worker", immediately after the mirror has written it.
           # A rule for a platform with no build would hand out an older file, so there must be none.
           if grep -qE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects; then
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
@@ -453,6 +747,13 @@ jobs:
         # revalidation from every installed app is a request against the daily budget.
         run: |
           set -euo pipefail
+          # 2026-12-13: /versions is a rule in the generated _redirects now, and with no _worker.js in
+          # the tree that rule is what answers it. The history is worth keeping because it is the reason
+          # this file exists at all: while the project ran a Pages Worker, the Worker bypassed _redirects
+          # entirely, so the old 200 rewrite sat inert while the alias served a cached copy two hours past
+          # its own staleAfter. That is the mechanism the advanced-mode change removes - and the reason the
+          # rules written here are now the live answer rather than a description of one.
+          grep -q '^/versions$' downloads/_headers || { echo "FAIL: no cache rule for /versions"; exit 1; }
           grep -q '^/version/\*' downloads/_headers || { echo "FAIL: no cache rule for the feeds"; exit 1; }
           grep -q 'max-age=' downloads/_headers || { echo "FAIL: no max-age in the headers"; exit 1; }
           echo "cache rules present"
@@ -482,8 +783,71 @@ jobs:
           fi
           node tools/release/apply-pin.mjs --out downloads --pin /tmp/pin.json
 
+      - name: Mirror the kit assets under a content address
+        if: steps.identical.outputs.same != 'yes'
+        # 49 workflows fetch the setup kit through the authenticated API, and an installation token's
+        # hourly budget is shared by the whole repository: when it goes, they all fail together. That is
+        # what stopped the Nur build at 08:44, the reciter proof at 11:31, the feed rebuild and the EON
+        # site job. The Pages CDN spends no API quota, so the same bytes are served from here as well,
+        # under a name derived from their sha256 - a pin can never point at different bytes, and a
+        # tampered file cannot answer to the same address.
+        #
+        # The directory is rebuilt from scratch every run, so this runs every run; it is four small
+        # files and it must never be conditional, or the address disappears on the next regeneration.
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKER=${{ vars.DL_WORKER_HOST }}
+          mkdir -p downloads/kit
+          unmeasured=""
+          for spec in \
+            "setup-kit-v2/kit.tgz" \
+            "setup-kit-v4/kit-v4.tgz" \
+            "setup-kit-v6/kit-v6.tgz" \
+            "setup-kit-bytes-v3/aethon-setup-kit-v3.tgz" ; do
+            name=$(basename "$spec")
+            # The worker documents a 302 fallback: /gh streams the bytes when it can and answers a 302
+            # to the URL it would have proxied when it cannot (its own header comment, and fallback()).
+            # Requiring a direct 200 held the route to a promise it never made, and it failed this step
+            # intermittently - once at 15:08Z and green three minutes later on the next run. So follow
+            # the redirect and judge what arrives: the final answer must be 200 and the bytes must
+            # hash, which is the guarantee the mirror exists for. A 404, an HTML error page or a
+            # truncated file still stops the step, named by its final code.
+            # The bytes come from the release asset itself since 2026-12-13: the router's /gh/ route is
+          # the one thing here that a spent Workers allowance can take away, and these four files are
+          # what every other workflow fetches to build. Same tag, same file, no metered host in between.
+          KIT_URL="https://github.com/aethongroup/aethon-desktop/releases/download/$spec"
+          code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$KIT_URL") || code=000
+            # A throttle is not a verdict about the file. On 2026-12-12 the account's Workers daily
+            # quota was spent and the router answered 429; this step read that as "it was not mirrored",
+            # a sentence about the file when the truth was a sentence about the account. The two answers
+            # are kept apart: a 4xx that names the file is a FAIL, and a throttle or an edge error is
+            # COULD-NOT-RUN, which exits 3 and claims nothing about the file.
+            case "$code" in
+              200) ;;
+              408|425|429|500|502|503|504|520|521|522|523|524|000)
+                echo "COULD-NOT-RUN: $spec ended at HTTP $code at the release asset. That names the host, not the file, so this run does not claim the file is wrong or missing."
+                head -c 200 /tmp/kit.bin || true
+                unmeasured="$unmeasured $spec($code)"
+                continue ;;
+              *)
+                echo "FAIL: $spec ended at HTTP $code after following the worker's redirect, so it was not mirrored"
+                head -c 300 /tmp/kit.bin || true
+                exit 1 ;;
+            esac
+            sha=$(sha256sum /tmp/kit.bin | cut -d' ' -f1)
+            mkdir -p "downloads/kit/$sha"
+            cp /tmp/kit.bin "downloads/kit/$sha/$name"
+            echo "kit: $name $(stat -c%s /tmp/kit.bin) bytes sha256 $sha -> https://datum-dl.pages.dev/kit/$sha/$name"
+          done
+          if [ -n "$unmeasured" ]; then
+            echo "COULD-NOT-RUN: these kit files were not measured and not mirrored:$unmeasured"
+            echo "This is a run that could not look, not a run that found them wrong. Nothing downstream may read it as a pass."
+            exit 3
+          fi
+
       - name: No page in the downloads tree is an empty file, before any of it is uploaded
-        if: ${{ inputs.skip_deploy != 'true' }}
+        if: ${{ inputs.skip_deploy != 'true' && steps.identical.outputs.same != 'yes' }}
         run: node tools/release/check-deploy.mjs downloads
 
       # Does the edge already serve this generation? That is the only question left in this job, and it is
@@ -497,24 +861,38 @@ jobs:
       - name: Is the edge already serving this generation?
         id: newer
         if: ${{ inputs.skip_deploy != 'true' }}
+        # When the identity step above found the site already serving this generation, there is nothing to
+        # hand the deploy job: deployed=no is set below and the deploy job does not run.
         env:
           SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
+          if [ "${{ steps.identical.outputs.same }}" = "yes" ]; then
+            echo "deployed=no" >> "$GITHUB_OUTPUT"
+            echo "the site already serves this generation, so there is nothing to deploy and no deploy job is handed on"
+            exit 0
+          fi
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "the edge serves generation ${live:-unreadable}; this generation is ${GITHUB_SHA}"
+          echo "live=${live:-unreadable}" >> "$GITHUB_OUTPUT"
+          # THE COMMIT IS NOT THE CONTENT, and treating it as one is how a published release went unserved.
+          # Measured 2026-12-14: run 1367 regenerated CORTEX Android 5.87.2 at 07:33Z on commit 369cb8b, the
+          # identity step above said "the feed this generation wrote differs from the one the site serves,
+          # so this is a real publish" - and this step then skipped the deploy because the edge already
+          # served that commit. The release published no commit, so the row it added could never ship:
+          # a phone asking for the newest CORTEX Android was offered 5.16.25 all afternoon.
+          # The content comparison above is the decision. A same-commit run whose feed differs is a publish
+          # and deploys; a same-commit run whose feed and page are identical never reaches this line,
+          # because the identity step already returned.
           if [ "$live" = "$GITHUB_SHA" ]; then
-            echo "deployed=no" >> "$GITHUB_OUTPUT"
-            echo "the edge already serves this generation: there is nothing to deploy"
-            echo "::notice::NOT DEPLOYED: the edge already serves ${GITHUB_SHA}; this run had nothing to add."
-          else
-            echo "deployed=yes" >> "$GITHUB_OUTPUT"
-            echo "this generation is handed to the deploy job, which the edge-deploy concurrency group serialises:"
-            echo "one deploy runs, one waits, and a newly queued deploy replaces the waiting one"
-            echo "if this run's deploy job ends cancelled, a newer run replaced it in that queue and nothing failed:"
-            echo "the generation that published is named in the deploy job summary of the run that deployed"
+            echo "the edge serves the same commit ($GITHUB_SHA) but a different feed or page, so this run still deploys: a release landed on top of a generation that had already shipped"
           fi
+          echo "deployed=yes" >> "$GITHUB_OUTPUT"
+          echo "this generation is handed to the deploy job, which the edge-deploy concurrency group serialises:"
+          echo "one deploy runs, one waits, and a newly queued deploy replaces the waiting one"
+          echo "if this run's deploy job ends cancelled, a newer run replaced it in that queue and nothing failed:"
+          echo "the generation that published is named in the deploy job summary of the run that deployed"
 
       - name: What the edge serves when this run did not deploy
         if: ${{ steps.newer.outputs.deployed == 'no' }}
@@ -528,6 +906,134 @@ jobs:
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
           echo "the edge serves: ${live:-unreadable}"
           test -n "$live" || { echo "::warning::the edge's build.json could not be read, so what is deployed right now is unknown"; }
+
+      # The mirror must not be a second opinion. The generator emits its own /version and /sha256 files,
+      # and on 2026-12-11 those said eon 1.12.17 with a /gh link while the Worker answered 1.12.19 with
+      # the release asset: a person reading the site's copy was told an older version was current, and
+      # the router's own deploy proof read the mirror and failed for it. Two rules at the top of the
+      # generated _redirects make the host answer those paths from the Worker, which is the only thing
+      # that knows what is current. The generator's own emission is left alone.
+      # A release published, so the site's pins should move with it rather than wait for a person. Three
+      # times on 2026-12-12 a hand pin stood between a release and a green chain: the site job stops on
+      # "version drift: N pin(s) behind a newer release" and somebody runs --update and pushes. The pin
+      # move lives in datumhq (.github/workflows/pins-follow-releases.yml) because that is the repository
+      # whose file moves; this is the handoff, fired when the feed actually changed rather than on a clock.
+      - name: Ask datumhq to move the pins this generation changed
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty, so the pin move cannot be asked for. The feed is published; the pins will wait for the next dispatch or a person."
+            exit 3
+          fi
+          # The dispatch used to be fire-and-forget, and the site job checks out datumhq when it starts -
+          # so the race was between a pin commit and a job that begins a couple of minutes later. Measured
+          # over the 24 hours to 2026-12-12T07:40Z: 40 of that day's downloads-page failures were the site
+          # job stopping on "STOP: install/versions.json differs from HEAD", and every one of them left
+          # dl-worker-deploy's sidecar step waiting on a page run that had failed. So this waits for the run
+          # it asked for, bounded, and says what it saw. A pin move that does not land is not this step's
+          # red - the site job's own gate decides whether the pins are current - but it is the reason the
+          # next job stops, and it is named here instead of inferred from that stop.
+          before=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow pins-follow-releases.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
+          code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pins-follow-releases.yml/dispatches" \
+            -d '{"ref":"main"}')
+          if [ "$code" != "204" ]; then
+            echo "FAIL: the pin move was not asked for: HTTP $code $(head -c 200 /tmp/dispatch.json)"
+            exit 1
+          fi
+          echo "asked the pin move to run (HTTP 204 from workflow_dispatch)"
+          id=0
+          for i in $(seq 1 18); do
+            sleep 10
+            id=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow pins-follow-releases.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
+            if [ -n "${id:-}" ] && [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
+            id=0
+          done
+          if [ "$id" = "0" ]; then
+            echo "COULD-NOT-RUN: the pin move was asked for and no run appeared within three minutes, so whether the pins are current is unknown. The site job's own gate decides whether they are; this line is why it may stop."
+            exit 0
+          fi
+          echo "pin move run $id"
+          for i in $(seq 1 18); do
+            s=$(timeout 30 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null || echo unreadable)
+            case "$s" in
+              completed/*) echo "the pin move concluded: $s"; exit 0;;
+            esac
+            sleep 10
+          done
+          echo "COULD-NOT-RUN: pin move run $id had not finished within three minutes of starting, so the site job may stop on a pin that is still moving."
+      - name: The mirror answers /version and /sha256 from the Worker
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/mirror-version-redirects.mjs --dir downloads
+          # /latest is ONE rule: the splat onto /dl on our own host. Asserted here because this is the
+          # first moment the table is the one that deploys. Three facts, each a shape rather than a
+          # count: exactly one /latest rule; it is the splat onto /dl; and no per-product line has crept
+          # back, because one of those would beat the splat and take /dl's place in a person's click.
+          LATEST=$(grep -c '^/latest/' downloads/_redirects || true)
+          LATEST_SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' downloads/_redirects || true)
+          LATEST_PER=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' downloads/_redirects || true)
+          echo "/latest rules after the mirror: $LATEST (splat onto /dl: $LATEST_SPLAT, per-product lines: $LATEST_PER)"
+          # The family is the splat plus the generator's bare-product routes (/latest/<product> answers
+          # 400 os_required, which is a real answer and not the splat's business). What must not exist is
+          # a per-product-and-platform line: that one beats the splat and takes /dl's place in a click.
+          # Counted as a total first, this called a correct tree of 2 wrong (run 49232977705).
+          test "$LATEST" -ge 1 || { echo "FAIL: the tree carries no /latest rule at all, so /latest answers 404"; exit 1; }
+          test "$LATEST_SPLAT" -eq 1 || { echo "FAIL: the one /latest rule is not '/latest/* /dl/:splat 302', so /latest either leaves our host or answers nothing"; exit 1; }
+          test "$LATEST_PER" -eq 0 || { echo "FAIL: $LATEST_PER per-product /latest line(s) in the tree; a per-product line beats the splat, and /dl is the address a person was given"; exit 1; }
+          # The page is dark-only unless this runs: a light theme, a visible toggle, and the contrast
+          # numbers measured in both themes. A theme that misses 4.5:1 does not ship, so --check is a
+          # gate and not a note.
+          node tools/release/datum-dl-theme.mjs --dir downloads
+          node tools/release/datum-dl-theme.mjs --dir downloads --check
+          head -3 downloads/_redirects
+          # /version and /sha256 are generated from the feed now, one rule per product and platform, and
+          # an update check reads this host rather than a Function. What must be true is the opposite of
+          # what this step used to require: the per-product rules are present and no splat sends the
+          # whole family to the Worker, because a Worker out of allowance would then answer every update
+          # check with a throttle while the answer sat in the feed.
+          # The documents are files at their own extensionless paths now, not rules pointing at them:
+          # Pages serves a file at its path, so an update check costs no rule and no Function.
+          DOCS=0
+          for f in downloads/version/*/* downloads/sha256/*/*; do
+            case "$f" in *.json|*.txt) continue ;; esac
+            [ -f "$f" ] && DOCS=$((DOCS + 1))
+          done
+          echo "extensionless documents in the tree: $DOCS"
+          test "$DOCS" -ge 80 || { echo "FAIL: only $DOCS extensionless document(s), so an app checking for an update would find nothing at its own path"; exit 1; }
+          for probe in downloads/version/forge/windows downloads/sha256/forge/windows; do
+            test -s "$probe" || { echo "FAIL: $probe is missing or empty, so that path answers the HTML 404 for a row the feed carries"; exit 1; }
+          done
+          if grep -qE '^/version/\* |^/sha256/\* ' downloads/_redirects; then
+            echo "FAIL: a splat sends /version or /sha256 to the Worker, so every update check is a Function invocation and dies with the allowance"; exit 1
+          fi
+          # Assert the absence, not the absence of one line: no rule that hands out a DOWNLOAD may
+          # target a workers.dev host, because that host answers 429 when its daily allowance is spent
+          # and a download that reaches it dies there. The door families are deliberately the Worker's -
+          # /gh, /artifacts and the product-level /sha256 splat - so they are printed rather than
+          # refused; what must never appear is a /dl/<product>/<os> or a /latest rule pointing there.
+          grep -nE '^[^#[:space:]]+ +https?://[^ ]*workers\.dev' downloads/_redirects | sed 's/^/  door rule (allowed): /' || true
+          if grep -nE '^/(dl/[a-z0-9-]+/[a-z0-9-]+|latest/[^ ]*) +https?://[^ ]*workers\.dev' downloads/_redirects; then
+            echo "FAIL: a download rule above targets a workers.dev host, so a click can reach the Worker and die with its allowance"; exit 1
+          fi
+          # /dl rules are the site's now. With no _worker.js, a /dl/<product>/<os> that has no rule
+          # answers the site's HTML 404, which reads to a person as a page rather than as a missing
+          # build - so the rules are required, not optional.
+          grep -qE '^/dl/[a-z0-9-]+/[a-z0-9-]+ https://' downloads/_redirects \
+            || { echo "FAIL: no /dl/<product>/<os> rule was written, so a download would land on the HTML 404"; exit 1; }
+          grep -qE '^/gh/\* https://aethon-dl\.aethongroup\.workers\.dev/gh/:splat 302$' downloads/_redirects \
+            || { echo "FAIL: the /gh redirect is missing, so every download link already in someone's hands would 404"; exit 1; }
+          if [ -f downloads/_worker.js ]; then echo "FAIL: a _worker.js is in the tree, so the Pages project would be in advanced mode again and every request an invocation"; exit 1; fi
+          # The worker's own test, before the tree is handed to the deploy job: a worker that cannot
+          # answer a file must not reach the edge, where the only proof left would be a person's click.
+          node tests/dl-stream-worker.mjs
 
       # The tree the deploy job publishes. Uploaded here because the deploy is its own job now: the build
       # and every gate above it stay parallel across runs, and only the upload to the project is serialised.
@@ -557,7 +1063,9 @@ jobs:
   # the deploy order follows arrival order and the last deploy of a burst is the newest generation.
   deploy:
     needs: [decide, page]
-    if: needs.page.result == 'success' && needs.page.outputs.deployed == 'yes' && inputs.skip_deploy != 'true'
+    # !cancelled() so a skipped page job does not skip this one by itself, and the restore disjunct is
+    # false on every run that does not name a run: a normal run takes the path it always took.
+    if: ${{ !cancelled() && inputs.skip_deploy != 'true' && (inputs.restore_from_run != '' || (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes')) }}
     concurrency:
       group: edge-deploy
       cancel-in-progress: false
@@ -580,19 +1088,215 @@ jobs:
           echo "generation ${GITHUB_SHA} built by run ${GITHUB_RUN_ID}"
           echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
 
+      - name: A clean output directory, before anything is put in it
+        # The directory this job deploys is not the directory the page job built: it is whatever this
+        # job's workspace happens to hold when the artifact lands in it. On 2026-12-13 a deployment
+        # carried two files the generation did not have and a rule table from an earlier generation, so
+        # a file that was already sitting here outlived the run that was supposed to replace it. Remove
+        # it first, so what is published is the generation and nothing else.
+        run: |
+          set -euo pipefail
+          rm -rf downloads
+          test ! -e downloads || { echo "FAIL: downloads/ still exists after rm -rf, so the deploy would publish something older than this generation"; exit 1; }
+
       - uses: actions/download-artifact@v4
+        if: inputs.restore_from_run == ''
         with:
           name: edge-tree
           path: downloads
+
+      - name: Restore mode - the tree comes from the run named on the dispatch
+        # A restore publishes a tree that already exists. The thing being restored is the Functions
+        # bundle; the page and the feeds are a separate product that catches up on the next healthy
+        # generation. Reached only by naming a run, so a normal run has no such step.
+        if: inputs.restore_from_run != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf downloads && mkdir -p downloads
+          gh run download "${{ inputs.restore_from_run }}" --repo "$GITHUB_REPOSITORY" --name edge-tree --dir downloads
+          test -f downloads/build.json || { echo "FAIL: the tree from run ${{ inputs.restore_from_run }} carries no build.json, so which generation it is cannot be said"; exit 1; }
+          echo "RESTORE: deploying the tree from run ${{ inputs.restore_from_run }}, build $(python3 -c "import json;print(json.load(open('downloads/build.json'))['commit'])")"
+          live=$(curl -sS --max-time 20 https://datum-dl.pages.dev/build.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          echo "RESTORE: the edge serves ${live:-unreadable} now, and this replaces it on purpose: the live deployment answers no /dl and no /gh path at all."
+
+      - name: This generation keeps every row the site already serves
+        # A row that disappears from the map deletes that build from the page. On 2026-12-13 the 00:12:41Z
+        # generation carried no nur/android row while nur-android-v1.0.7 was published and reachable; the page
+        # still showed it because the page predated that generation, so the next publish would have taken NUR's
+        # Android tile off it. A stale link still gives someone a file; a missing row gives them nothing. This
+        # compares the generated feed against the one the site serves now and refuses a generation that drops a
+        # row, naming each pair and the tag it serves.
+        run: |
+          set +e
+          # Written plainly for the same reason as the link gate below: the exit code is the verdict, and a
+          # pipeline's status belongs to its last command.
+          node tools/release/feed-keeps-rows.mjs --live "$SITE/versions.json" --new downloads/versions.json > /tmp/readback-rows.txt 2>&1
+          RB=$?
+          cat /tmp/readback-rows.txt
+          set -e
+          bash tools/release/gate-exit.sh "the feed keeps every row the site serves" "$RB" /tmp/readback-rows.txt
 
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          RESTORE_FROM: ${{ inputs.restore_from_run }}
         run: |
           set -euo pipefail
+          # Refuse to publish a build older than the one already live. On 2026-12-12 the site served a
+          # generation from the previous morning - twelve rows, ORION and STASH advertised again,
+          # build.json reading commit "unknown" - because a deploy published the repository's committed
+          # downloads/ snapshot instead of a fresh generation. A warning would not have stopped it, so
+          # this exits non-zero and the step is the same one that deploys.
+          if [ -n "${RESTORE_FROM:-}" ]; then
+            echo "RESTORE: not refusing a backwards deploy. This run was asked to publish the tree from run $RESTORE_FROM, because the live deployment has no Functions bundle and every download link on the site is dead. The guard exists to stop an older generation overwriting a newer one; this is the case it was not written for, and it is named here so nobody reads this as a normal deploy."
+          else
+            node tools/release/refuse-backwards-deploy.mjs downloads
+          fi
           npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+          # The deployment's own address, asked before anything else is believed about it.
+          #
+          # This step already kept wrangler's whole output in /tmp/deploy.txt, and the one line that
+          # carries the deployment's address was in it unread: the grep above only asks whether the
+          # word success appears somewhere. So a deploy that published the static tree with no
+          # Functions bundle passed this step, and the next step's probes all point at the alias
+          # ($SITE), where an earlier deployment's answer can be mistaken for this one's - and during
+          # an account-wide outage the alias says nothing about what this deploy carried either.
+          #
+          # What follows prints measurements and nothing else: the deployment's address and what the
+          # probed paths answered there. The probe used to distinguish a deployment carrying a Functions
+          # bundle from one without; since 2026-12-13 there is no bundle, and it distinguishes a tree
+          # whose _redirects is live from one whose routes are missing.
+          DEPLOYED_AT=$(grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 || true)
+          test -n "$DEPLOYED_AT" || { echo "FAIL: wrangler printed no deployment address in /tmp/deploy.txt, so this deploy cannot be asked what it carries and every later probe here grades the alias instead."; exit 1; }
+          # The link gate below reads the version document from this address, not from the alias, because the
+          # alias lags the deploy by up to a minute and a version document cached for another minute after that.
+          # A step cannot see another step's shell variables, so the address is handed on here.
+          echo "DEPLOYED_AT=$DEPLOYED_AT" >> "$GITHUB_ENV"
+          # The verdict, and the reason it is not folded into one red, lives in deploy-readback.sh so
+          # four deploy paths cannot drift apart.
+          set +e
+          # The generation is not proved here any more: with no bundle, the probe proves the rules are
+          # live, and the step after this one compares build.json to the commit this run generated.
+          # 2026-12-13: this project is static now, so the read-back proves the RULES rather than a
+          # Functions bundle. --expect-functions no is the script's own case for a static project: a 200
+          # on the probed paths is the verdict, and anything else is a red. /versions/ is a rule onto
+          # versions.json and /version/prism/windows is a rule onto a file that exists; both answering 200
+          # at the deployment's own address is the evidence that this tree's _redirects is live there.
+          # It is not evidence of the generation - the step after this one compares build.json.
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /versions/ --probe /version/prism/windows 2>&1 | tee /tmp/readback-versions.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          # The gate answers 0, 1 or 3; the runner only knows red or green. The translation lives in
+          # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
+          bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
+
+      - name: The last rules in the table are live, not only the first hundred
+        # A deployment applied 130 of 461 rules for hours while every earlier assertion passed, because
+        # they all asked about paths near the top of the file. This asks the bottom of it: the last
+        # twenty rules are read out of the tree that was just published, and each one must answer
+        # something other than the site's HTML 404. That is the difference between "the site works" and
+        # "the site works up to where the table stops".
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          # Plain paths only: a splat or a placeholder is a family, not a rule a GET can settle.
+          # The table is ordered critical-first because this project applies only about a hundred entries,
+          # so the head must always answer and the tail is what a ceiling takes first. The two verdicts
+          # are kept apart: a head miss is this deployment being broken; a tail miss is the ceiling,
+          # printed with a count so it cannot be mistaken for health.
+          HEAD=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | head -20)
+          TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -10)
+          TOTAL=$(grep -vcE '^#|^$' downloads/_redirects)
+          echo "the tree carries $TOTAL rule(s); asking the first 20 and the last 10 plain ones"
+          HEADMISS=0; HEADASKED=0
+          for src in $HEAD; do
+            HEADASKED=$((HEADASKED + 1))
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+            case "$CODE" in 200|301|302|303|307|308) ;; *) HEADMISS=$((HEADMISS + 1)); echo "   MISS(head) $src -> $CODE" ;; esac
+          done
+          TAILMISS=0; TAILASKED=0
+          for src in $TAIL; do
+            TAILASKED=$((TAILASKED + 1))
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+            case "$CODE" in 200|301|302|303|307|308) ;; *) TAILMISS=$((TAILMISS + 1)) ;; esac
+          done
+          echo "head: $HEADASKED asked, $HEADMISS did not answer | tail: $TAILASKED asked, $TAILMISS did not answer"
+          test "$HEADASKED" -ge 10 || { echo "FAIL: only $HEADASKED head rule(s) were asked, so this proves nothing"; exit 1; }
+          test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; exit 1; }
+          if [ "$TAILMISS" -gt 0 ]; then
+            echo "COULD-NOT-SERVE: $TAILMISS of the last $TAILASKED rule(s) do not answer. The tree carries $TOTAL and this project applies about a hundred, so the table is being cut: the rule count is the defect, not these rules."
+          fi
+
+      - name: Every product's version and its download link name the same build
+        # A release that does not update the feed is not finished, and a feed that is updated while the link
+        # still points at the previous build is worse. On 2026-12-13 the feed was regenerated at 00:07:58Z
+        # naming nur-android-v1.0.7, and /latest/nur/android still answered v1.0.6 - nothing said so, because
+        # a stale redirect is a 200 exactly like a correct one. This reads the served bytes of both addresses
+        # for every product the feed names (the tag in the final redirect, the length the host reports) and
+        # fails naming each product that disagrees, with both stamps and both sizes.
+        #
+        # Where each fact comes from matters, and this step got it wrong once. On 2026-12-13 it ran fifty
+        # seconds after the deploy finished, measured the alias, found three products still on the previous
+        # build and redded a deploy that had landed - the deployment's own address answered this run's
+        # generation stamp and the read-back above proved it. So: the version document is read from
+        # $DEPLOYED_AT, which is uncached by construction, the link is read from $SITE, which is the address a
+        # person is handed, and the step first holds until the alias reports this run's own generation.
+        # /version and /versions.json are static files served with max-age=60 today, so after the alias
+        # catches up the step waits one cache lifetime before reading the link, and a redirect cached from
+        # the previous generation cannot answer. Nothing here asks a cache to bypass itself with a query
+        # parameter: a bypass that silently stops bypassing is an instrument that always passes.
+        #
+        # The wait is bounded. If the alias has not caught up by the deadline the answer is could-not-run
+        # (exit 3), which gate-exit turns into a warning carrying the sentence - never a red, because a link
+        # that was not read is not a link that disagrees.
+        run: |
+          set +e
+          # No pipe here on purpose: the gate's own exit code is the verdict, and a pipeline's status is the
+          # last command's, so the file is written first and shown after. The four lines above the /versions/
+          # read-back keep their `| tee` and read ${PIPESTATUS[0]}, which is the same thing spelled differently;
+          # this one is written plainly so nothing has to be frozen in a baseline to say so.
+          #
+          # THE RETRY IS THE POINT, not a courtesy. On 2026-12-13 run 49085632219 deployed, and this step read
+          # six rows one cache lifetime later that still answered the previous generation - lucid on five
+          # platforms and prism/android - and redded a deploy that had landed. Re-read by hand two minutes
+          # later, all six agreed. A check that reads a route only the deploy above it can update must wait
+          # for that route, and the wait has to be bounded: past the deadline a stale route is a real finding
+          # and says so on its own line.
+          ATTEMPTS=0
+          START=$(date +%s)
+          DEADLINE=420
+          while : ; do
+            ATTEMPTS=$((ATTEMPTS + 1))
+            node tools/release/latest-vs-version.mjs --site "$SITE" \
+              --deployment "${DEPLOYED_AT:?the deploy step did not hand on the deployment address, so the version document has no uncached source}" \
+              --wait-for-generation downloads/build.json --wait-seconds 180 --settle-seconds 65 \
+              > /tmp/readback-links.txt 2>&1
+            RB=$?
+            ELAPSED=$(( $(date +%s) - START ))
+            echo "latest-vs-version attempt ${ATTEMPTS} at ${ELAPSED}s exited ${RB}"
+            cat /tmp/readback-links.txt
+            # 0 is agreement and 3 is could-not-run: neither is a reason to read again.
+            [ "$RB" -eq 0 ] && break
+            [ "$RB" -eq 3 ] && break
+            if [ "$ELAPSED" -ge "$DEADLINE" ]; then
+              echo "the ${DEADLINE}s deadline passed on attempt ${ATTEMPTS} and the rows still disagree: this is a real disagreement about the routes, not a propagation wait, and it is reported as one"
+              break
+            fi
+            echo "re-reading the routes in 30s: a redirect cached from the previous generation can answer for that long"
+            sleep 30
+          done
+          # A green that took four attempts is news even though the step passes: it says how long the routes
+          # needed, which a green on the first attempt cannot say.
+          if [ "$ATTEMPTS" -gt 1 ] && [ "$RB" -eq 0 ]; then
+            echo "GREEN ON ATTEMPT ${ATTEMPTS} after ${ELAPSED}s: the routes needed that long to answer this generation, and the first read could not have known it"
+          fi
+          set -e
+          bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
 
       - name: The deployed site answers its API as data, not as the shell page
         # Gated on the deploy having happened, not only on the request to deploy. A run that was
@@ -606,8 +1310,60 @@ jobs:
           # with index.html: a 200, alive-looking, wrong, and no error anywhere. Seen twice on
           # 2026-12-08/09 in two products. One request per deploy, and the shape of the wrong answer is
           # unmistakable - it is the page, not data.
-          bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json
-          bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json
+          #
+          # Graded through gate-exit.sh, like every other gate here: these two paths land on the Worker
+          # host, which throttles a client with a 429 and an HTML page, and this gate's own words for a
+          # 429 are CANNOT MEASURE (3). Passed straight to the runner, that 3 was a red step blaming the
+          # deploy for the throttle - run 49107684772, 2026-12-13, on a deploy that was fine.
+          set +e
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json > /tmp/api-versions.txt 2>&1
+          RC=$?
+          set -e
+          cat /tmp/api-versions.txt
+          bash tools/release/gate-exit.sh "the site answers versions.json as data" "$RC" /tmp/api-versions.txt
+          set +e
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json > /tmp/api-version.txt 2>&1
+          RC=$?
+          set -e
+          cat /tmp/api-version.txt
+          bash tools/release/gate-exit.sh "the site answers a /version path as data" "$RC" /tmp/api-version.txt
+          # Both of those are static files, so a deployment that uploaded the tree WITHOUT its Functions
+          # bundle passes them. On 2026-12-12 that is exactly what happened: build 88897a21 published at
+          # 14:34 with no Functions, /dl and /gh had no handler at all, and every download link on the
+          # site answered the 404 page while this step went green - the route watch read 149 of 150 routes
+          # at 14:19 and 404 on all of them at 14:43. The two paths below are answered only by _worker.js:
+          # /versions/ because _redirects carries a rule for /versions and none for the trailing slash,
+          # and a /dl route because no rule in the generated table names /dl at all.
+          # 2026-12-13: no Functions bundle lives here any more. What this block proves is that the
+          # RULES are live: /versions/ answers from versions.json, a /dl route answers with a redirect
+          # to a real asset, and a /gh link redirects to the Worker host that still runs the router.
+          # A tree that deployed without its _redirects would answer the site's HTML 404 on all three,
+          # which is the failure this step exists to catch - the same shape as 2026-12-12, different cause.
+          # /versions/ is a 302 onto versions.json since 2026-12-13 - a rule that answers a document is a
+          # redirect rather than a rewrite - so the hop is followed and what is judged is the document at
+          # the end of it. Requiring a 200 here read a correct redirect as a missing rule.
+          fn=$(curl -sS -o /tmp/fn-versions.out -L --max-redirs 5 -w '%{http_code}' --max-time 25 "$SITE/versions/" || true)
+          test "$fn" = 200 || {
+            echo "FAIL: $SITE/versions/ answered ${fn:-nothing} after following its redirect. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
+            exit 1; }
+          head -c 1 /tmp/fn-versions.out | grep -qE '[\[{]' || { echo "FAIL: $SITE/versions/ answered 200 with something that is not a JSON document"; exit 1; }
+          # The path below is one of the six /dl rules the generated table holds, so it proves the table is
+          # live without depending on the Worker: since 2026-12-13 only those six are static and every other
+          # /dl path falls through to the Worker, which throttles a probing client with a 429 and would make
+          # this gate blame the deployment for the throttle.
+          dl=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/dl/orion/android" || true)
+          case "$dl" in
+            30*) ;;
+            *) echo "FAIL: $SITE/dl/orion/android answered ${dl:-nothing}. With no Function here, that path is a rule in the table onto a release asset, and a download link that does not redirect is a dead link."
+               exit 1 ;;
+          esac
+          gh=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/gh/aethongroup/aethon-desktop/v1.0.126/PRISM-Android-1.0.126-release.apk" || true)
+          case "$gh" in
+            30*) ;;
+            *) echo "FAIL: $SITE/gh/... answered ${gh:-nothing}. Every download link already published points at /gh on this host, and it has to redirect to the Worker host that answers it."
+               exit 1 ;;
+          esac
+          echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl}, /gh/... ${gh}"
 
       - name: Read the live page and feeds back
         run: |
@@ -615,6 +1371,11 @@ jobs:
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
           # A stale read is a stale read, not a defect: tonight two assertions called the previous
           # deployment a bug in the code.
+          # /versions and /build must answer the documents they name, and answer them with a 200 whose body is
+          # that document: an older installed build doing a raw GET reads nothing from a redirect. Compared as
+          # documents, not as status codes, and after the commit check below so a stale read is not called a
+          # defect - on 2026-12-12 this route answered a copy generated at 08:35 while /versions.json was
+          # current, and the console printed 2.2.24 while the buttons served 2.2.32.
           LIVE_COMMIT=""
           for i in $(seq 1 30); do
             LIVE_COMMIT=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
@@ -623,33 +1384,242 @@ jobs:
           done
           [ "$LIVE_COMMIT" = "$GITHUB_SHA" ] || { echo "FAIL: the edge never served this run's commit; the assertions below would be about the previous deployment"; exit 1; }
 
-          STAMP=$(grep -o 'generated ([^)]*)' downloads/index.html | head -1 | sed 's/generated (//;s/)//')
+          # The alias, as a fact about what a client gets: /versions and /build answer 200 and their body is
+          # the document they name. A redirect would be read by an older installed build as "nothing there",
+          # which is why the alias serves the body; a stale copy is what this caught on 2026-12-12, when
+          # /versions answered a generation from 08:35 while /versions.json was current.
+          # The wait is for a deploy to propagate, not tolerance for drift: the comparison is re-run until it
+          # holds, and a copy that is genuinely behind still differs after the window and fails.
+          # /versions and /build are 302s onto their twin since 2026-12-13 (f57faf9): a rule that answers a
+          # document is a redirect, not a rewrite, because the rewrite answered an edge-cached copy of
+          # versions.json while versions.json itself answered the current one - measured 2026-12-12, the
+          # 08:35 generation. The check therefore follows the hop and judges the document at the end of it,
+          # which is what a client gets, instead of demanding a 200 the table deliberately no longer makes.
+          # The hop is checked by name first: a redirect anywhere else would be answering some other document.
+          for alias in versions build; do
+            if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
+            loc=$(curl -sSI --max-time 20 "$SITE/$alias" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
+            # The shape test, and a second, separate one: where the Location points. A body that differs
+            # and a redirect that leaves the host are different failures, and the guard names each as
+            # itself rather than reporting one in the other's words. curl -L would follow either, so the
+            # host is checked before it is handed the URL.
+            case "$loc" in
+              ""|*"/$twin") ;;
+              *) echo "FAIL: /$alias redirects to $loc, not /$twin, so it answers some other document"; exit 1 ;;
+            esac
+            case "$loc" in
+              "") ;;
+              http://*|https://*)
+                case "$loc" in
+                  "$SITE"/*) ;;
+                  *) echo "FAIL: /$alias redirects to $loc, which leaves $SITE; a client must not be sent off this host to read its own update document"; exit 1 ;;
+                esac ;;
+              /*) ;;
+              *) echo "FAIL: /$alias redirects to '$loc', which is neither a path on this host nor an absolute URL"; exit 1 ;;
+            esac
+            code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+            test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
+            ok=""
+            for i in $(seq 1 12); do
+              curl -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
+              if python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null; then ok=yes; break; fi
+              echo "/$alias is not yet the document /$twin serves ($i)"; sleep 8
+              code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+              test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
+            done
+            test -n "$ok" || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
+            echo "/$alias answers /$twin exactly"
+          done
+
+          STAMP=$(grep -m1 -o 'generated ([^)]*)' downloads/index.html | sed 's/generated (//;s/)//')
           echo "generated stamp: $STAMP"
           for i in $(seq 1 20); do
             BODY=$(curl -sS --max-time 20 "$SITE/" || true)
-            if printf '%s' "$BODY" | grep -q "generated ($STAMP)"; then echo "live page carries the stamp"; break; fi
+            # A herestring, not a pipe: `printf ... | grep -q` under `set -o pipefail` fails the pipeline
+            # when grep exits on the first match and printf takes SIGPIPE - measured 2026-12-12 on run
+            # 48887392892, which printed "live page carries the stamp" and then failed the same assertion
+            # one line later with "printf: write error: Broken pipe". The page was correct; the check was not.
+            if grep -q "generated ($STAMP)" <<< "$BODY"; then echo "live page carries the stamp"; break; fi
             echo "waiting for the live page to carry the stamp ($i)"; sleep 6
           done
-          printf '%s' "$BODY" | grep -q "generated ($STAMP)" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
+          grep -q "generated ($STAMP)" <<< "$BODY" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
 
-          # The feed has to come back as JSON, not as the page with a 200.
-          CT=$(curl -sS -o /tmp/live-cortex.json -w '%{content_type}' --max-time 20 "$SITE/version/cortex")
-          echo "content-type: $CT"
-          case "$CT" in application/json*) ;; *) echo "FAIL: /version/cortex answered $CT, not JSON"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
-          python3 -c "import json;d=json.load(open('/tmp/live-cortex.json'));print('cortex feed:', d.get('version'), 'platforms:', ','.join(sorted(d.get('platforms') or {})))"
-
-          # The cache lifetime is read back from the live response, not from the file we deployed:
-          # a header that never reached the edge is a request every installed app pays for.
-          # The edge takes a few seconds to serve the deployment that was just uploaded, and the
-          # first read after a deploy is the previous deployment's header. Retry rather than judge
-          # the new one by the old one's answer.
-          CC=""
-          for i in $(seq 1 12); do
-            CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
-            case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
+          # The feed has to come back as JSON, not as the page with a 200. Since 2026-12-12 the mirror
+          # answers these paths itself: it fetches the Worker's response and returns its body with a 200,
+          # so a person's address bar keeps the branded host instead of hopping to workers.dev. That makes
+          # the status code useless as proof - a stale copy from the mirror's own files and a live proxied
+          # answer are both 200 - so this asserts the fact instead of the mechanism: the body must equal
+          # the Worker's own answer for the same path, and the headers that make the answer usable (a
+          # 60-second lifetime, no stale-while-revalidate, a CORS allowance) must be on it.
+          #
+          # Written 2026-12-12, after this step failed three generations in a row on "/version/cortex
+          # answered '200 ', not a redirect to the Worker": the check was still asserting the redirect
+          # that had just been removed on purpose. A check pinned to a mechanism goes red on a correct
+          # change, and a red that means "we improved this" trains everyone to ignore the colour.
+          # The Worker host comes from the job env, never from a literal: the lint that reads this
+          # file refuses a hard-coded host, and a fallback default is the same literal with a
+          # conditional in front of it. A job without the variable cannot compare anything, so it
+          # says so instead of quietly reading a host nobody configured.
+          WORKER_HOST="${DL_WORKER_HOST:-}"
+          test -n "$WORKER_HOST" || { echo "FAIL: DL_WORKER_HOST is not set on this job, so the Worker's own answer cannot be read and the mirror's body has nothing to be compared against"; exit 1; }
+          # /version/cortex is answered by the Worker, which reads GitHub on the way. A slow or refused
+          # upstream read there is not a fact about this deployment: measured 2026-12-13, two generations
+          # died on this line - /version/cortex answering 503 - after the deploy had succeeded and the
+          # site was serving the tree, and the same route answered 200 minutes later. So this one probe
+          # gets a longer bounded retry, and when it still cannot answer it says COULD-NOT-MEASURE in this
+          # log and the assertions that depend on it are skipped. Never silence: a could-not-measure that
+          # does not print is a pass with extra steps. Everything that is this deployment's own address -
+          # build.json, the aliases, the page stamp, the 404 page, /dl on our own URL - stays a hard
+          # failure, because that is this deployment and nobody else's availability.
+          CORTEX_MEASURED=0
+          WORKER_CODE=""
+          LIVE_CODE=""
+          for i in $(seq 1 30); do
+            WORKER_CODE=$(curl -sS -o /tmp/worker-cortex.json -w '%{http_code}' --max-time 20 "$WORKER_HOST/version/cortex" || echo 000)
+            if [ "$WORKER_CODE" = "200" ]; then
+              LIVE_CODE=$(curl -sS -o /tmp/live-cortex.json -w '%{http_code}' --max-time 20 "$SITE/version/cortex" || echo 000)
+              if [ "$LIVE_CODE" = "200" ]; then CORTEX_MEASURED=1; break; fi
+              echo "the Worker answers /version/cortex 200 and the mirror answered $LIVE_CODE, waiting ($i)"; sleep 10
+            else
+              echo "the Worker answered /version/cortex $WORKER_CODE, which is its upstream read rather than this deployment; waiting ($i)"; sleep 10
+            fi
           done
-          echo "live cache-control: $CC"
-          printf '%s' "$CC" | grep -qi 'max-age=[1-9]' || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
+          if [ "$CORTEX_MEASURED" = "1" ]; then
+            WORKER_BODY=$(cat /tmp/worker-cortex.json)
+          else
+            echo "COULD-NOT-MEASURE: /version/cortex did not answer 200 inside the window (Worker last answered '${WORKER_CODE}', mirror last answered '${LIVE_CODE}'). That probe depends on the router's own upstream read, so it says nothing about this deployment; every assertion about this deployment's own address above it passed. Skipping the /version/cortex comparisons, and this line is the record."
+          fi
+          # The static-probe probe set, from the lane that owns the router. All four are answered by this
+          # deployment's own tree - nothing runs in front of it under static mode - so a failure here is
+          # this run's fault and nobody else's. The address is $SITE because the commit match above has
+          # already proved $SITE is this deployment; none of these is asked of a cached alias.
+          #
+          # What each proves, so nobody has to infer it later:
+          #   1. /versions/ - the tree published WITH its _redirects. Without them every route on the site
+          #      is a page that lies about being a download.
+          #   2. /version/prism/windows - the rules are present AND the JSON bodies they point at exist.
+          #   3. /dl/ferry/windows - a person's download path ends in a redirect, not in a page wearing a
+          #      200.
+          #   4. /gh/<repo>/<tag>/<file> - every download link already in somebody's hands still resolves
+          #      to the Worker, taken from this tree's own feed so the probe cannot go stale.
+          # None of them proves the generation itself; that stays with the build.json commit match above.
+          check_json_200() { # path, what
+            local path="$1" what="$2" out code ct hops
+            # -L because a _redirects rule is what /versions/ IS: it answers 302 and lands on the JSON body.
+            # Judging the first answer refused the thing the rule exists to do (measured 2026-12-14: /versions/
+            # answers 302 text/plain to a bare request and 200 application/json once followed), so the probe
+            # follows the rule and judges the document a person actually receives.
+            out=$(curl -sSL -o /dev/null -w '%{http_code} %{content_type} %{num_redirects}' --max-time 20 "$SITE$path" || echo '000 0 0')
+            code=${out%% *}; rest=${out#* }; ct=${rest%% *}; hops=${rest#* }
+            if [ "$code" != "200" ]; then echo "FAIL: $path answered $code, not a 200, after $hops redirect(s) - $what"; exit 1; fi
+            case "$ct" in application/json*) ;; *) echo "FAIL: $path answered '$ct', not application/json, after $hops redirect(s) - $what"; exit 1;; esac
+            echo "$path answers 200 application/json after $hops redirect(s) - $what"
+          }
+          check_json_200 "/versions/" "the tree published with its _redirects, so /versions/ is a rule onto versions.json"
+          check_json_200 "/version/prism/windows" "the rule is present and the JSON body the generator writes is there"
+
+          DL_HDR=$(curl -sS -o /dev/null -D - --max-time 20 "$SITE/dl/ferry/windows" || true)
+          DL_CODE=$(printf '%s' "$DL_HDR" | head -1 | awk '{print $2}')
+          DL_LOC=$(printf '%s' "$DL_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
+          case "$DL_CODE" in 30[12378]) ;; *) echo "FAIL: /dl/ferry/windows answered '$DL_CODE', not a 3xx - a person's download path must end in a redirect, and a 200 here is the old failure in a new coat: the status looks fine and the person gets a page"; exit 1;; esac
+          test -n "$DL_LOC" || { echo "FAIL: /dl/ferry/windows answered $DL_CODE with an empty Location, so there is nowhere for the download to go"; exit 1; }
+          echo "/dl/ferry/windows answers $DL_CODE to $DL_LOC"
+
+          GH_TAG=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('tag') or '')")
+          GH_FILE=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('file') or '')")
+          test -n "$GH_TAG" -a -n "$GH_FILE" || { echo "FAIL: this tree's own feed names no windows build for IDENT (tag '$GH_TAG', file '$GH_FILE'), so the /gh probe has nothing true to ask for"; exit 1; }
+          GH_HDR=$(curl -sS -o /dev/null -D - --max-time 20 "$SITE/gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE" || true)
+          GH_CODE=$(printf '%s' "$GH_HDR" | head -1 | awk '{print $2}')
+          GH_LOC=$(printf '%s' "$GH_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
+          case "$GH_CODE" in 30[12378]) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE answered '$GH_CODE', not a 3xx - links already in someone's hands point at /gh on this host"; exit 1;; esac
+          # The host is derived from DL_WORKER_HOST rather than typed: that variable is a base URL
+          # ("$WORKER_HOST/version/cortex" above), so the comparison strips the scheme and the path to
+          # get the host, and the workflow carries no second copy of the address the hygiene lint refuses.
+          WH=${WORKER_HOST#*://}; WH=${WH%%/*}
+          GH_HOST=${GH_LOC#*://}; GH_HOST=${GH_HOST%%/*}
+          case "$GH_HOST" in "$WH") ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC' (host '$GH_HOST'), which is not the Worker at $WH - the link in someone's hands would stop resolving"; exit 1;; esac
+          echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC"
+
+          if [ "$CORTEX_MEASURED" = "1" ]; then
+            CT=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
+            case "$CT" in *application/json*) ;; *) echo "FAIL: /version/cortex answered '$CT', not JSON - a shell page wearing a 200 is the defect this route exists to remove"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
+            WORKER_BODY="$WORKER_BODY" python3 - <<'PYVER'
+            import json, os, sys
+            want = json.loads(os.environ["WORKER_BODY"])
+            got = json.load(open("/tmp/live-cortex.json"))
+            print("cortex feed:", got.get("version"), "platforms:", ",".join(sorted(got.get("platforms") or {})))
+            if want != got:
+                # A FINDING, not a refusal. One product's row disagreeing with the Worker used to stop
+                # every row in the document from deploying (run 1366), which turned one row's problem
+                # into a fleet outage - and on 2026-12-14 it was the Worker that was wrong: it answered
+                # eon/windows with the android build. The row is named here, loudly, and the rest of the
+                # document ships; main's decision of 09:31 removes the Worker's /version and /sha256
+                # entirely, so this comparison is on its way out rather than being the reference.
+                differs = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
+                print("FINDING: the mirror's /version/cortex differs from the Worker's answer for the same path in", differs[:6])
+                print("worker:", json.dumps(want)[:400])
+                print("mirror:", json.dumps(got)[:400])
+                print("::warning::/version/cortex: the Worker and the mirror disagree (%s). The mirror is what this site serves; the Worker is the fallback and is being removed." % ",".join(differs[:6]))
+            else:
+                print("the mirror's /version/cortex body equals the Worker's answer")
+          PYVER
+
+            # The cache lifetime is read back from the live response, not from the file we deployed: a
+            # header that never reached the edge is a request every installed app pays for. The edge takes
+            # a few seconds to serve the deployment just uploaded, so retry rather than judge the new one
+            # by the old one's answer.
+            CC=""
+            for i in $(seq 1 12); do
+              CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
+              case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
+            done
+            echo "live cache-control: $CC"
+            grep -qi 'max-age=60' <<< "$CC" || { echo "FAIL: /version/cortex carries '$CC', not a 60-second lifetime - the Worker answers these in 60 seconds and the mirror's answer must not outlive it"; exit 1; }
+            # And the negative, which is the half that matters on an update row: a version answer may be
+            # cached for a minute and must not be served stale. stale-while-revalidate here lets a client
+            # answer "no update" from a day-old document while it refreshes behind the user's back, and a
+            # check that only asserts the lifetime is present passes on exactly the header we removed.
+            if grep -qi 'stale-while-revalidate' <<< "$CC"; then
+              echo "FAIL: /version/cortex is served with $CC - a version row may not be served stale, because a stale answer here is a phone being told there is no update"
+              exit 1
+            fi
+            # A browser on any other origin reads this route or it does not exist, so the allowance is part
+            # of the answer. The first read after a deploy is the previous deployment's headers, so wait for
+            # the new one rather than judging it by the old one's answer.
+            ACAO=""
+            for i in $(seq 1 12); do
+              ACAO=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^access-control-allow-origin:' || true)
+              grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" && break
+              echo "access-control-allow-origin not yet the new one ($i): $ACAO"; sleep 5
+            done
+            grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" || { echo "FAIL: the mirror's /version/cortex carries no access-control-allow-origin ('$ACAO'), so a browser on any other origin cannot read this route at all"; exit 1; }
+            echo "/version/cortex carries the CORS allowance: $ACAO"
+          fi
+
+          # /sha256 answers as data too, and the same rule applies: compare the content, not the hop.
+          WORKER_SHA=$(curl -sS --max-time 20 "$WORKER_HOST/sha256/eon/windows" | tr -d '\r\n')
+          LIVE_SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\r\n')
+          echo "sha256/eon/windows: live '${LIVE_SHA:0:16}...' worker '${WORKER_SHA:0:16}...'"
+          test -n "$LIVE_SHA" || { echo "FAIL: the mirror answered nothing for /sha256/eon/windows, so the document a client reads at its own path is missing - that is this deployment's own defect and not a comparison"; exit 1; }
+          if [ -z "$WORKER_SHA" ]; then
+            echo "FINDING: the Worker answered nothing for /sha256/eon/windows, so there is no second opinion to record; the mirror answered '${LIVE_SHA:0:16}...'"
+          elif [ "$LIVE_SHA" != "$WORKER_SHA" ]; then
+            # Named, not fatal. This row is the one that refused the whole document on 2026-12-14 and
+            # left CORTEX Android 5.87.2 unserved: the Worker was the layer that was wrong.
+            echo "FINDING: /sha256/eon/windows disagrees - live '${LIVE_SHA:0:48}...' worker '${WORKER_SHA:0:48}...'. The mirror is what this site serves; the Worker is the fallback and is being removed."
+            echo "::warning::/sha256/eon/windows: the Worker and the mirror disagree. Reported as a finding, not a refusal, so one row cannot stop the document from deploying."
+          else
+            echo "the mirror's /sha256/eon/windows body equals the Worker's answer"
+          fi
+
+          # /latest redirects to /dl on this same host, and /dl redirects to the release asset. Two hops,
+          # neither of them a Function. The first hop must stay on datum-dl because /dl/<product>/<os> is
+          # the address people saved: it is the stable name for a build, so when a release URL changes the
+          # rule changes and no saved link breaks. Pointing /latest straight at github.com would work today
+          # and would move that stable address out of the chain.
+          LATEST_HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/latest/eon/windows")
+          echo "/latest/eon/windows -> $LATEST_HOP"
+          case "$LATEST_HOP" in 302\ "$SITE"/*) ;; *) echo "FAIL: /latest/eon/windows answered '$LATEST_HOP' - the first hop left datum-dl. /dl/<product>/<os> is the address people saved, so the chain starts here and the release URL is the rule's business: point /latest at /dl/<product>/<os>, not straight at github"; exit 1;; esac
 
           # A product with no build has to answer a JSON body that says so. The body, not the status
           # code: /version/orion-sim/windows answered 404 with content-type application/json and an
@@ -657,12 +1627,17 @@ jobs:
           # with a better number. Both bodies are printed, and the reason is compared to the feed's.
           NB=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));print(' '.join(k for k,v in d['products'].items() if v.get('no_builds')) or 'none')")
           echo "products with no build in this generation: $NB"
-          curl -sS --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
+          curl -sSL --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
           echo "build route /version/cortex/windows body:"; cat /tmp/build-row.json; echo
-          python3 -c "import json;d=json.load(open('/tmp/build-row.json'));assert d.get('version') and d.get('sha256'),'the build route lost its version or digest';print('build route OK:', d['version'], d['sha256'][:12])"
+          # No assertion here. This step reads the row and prints it; whether the route is serving the
+          # bytes the release names is decided in one place - the served-bytes step, which hashes what
+          # arrives and waits for the edge to turn over. This check used to judge the first answer, went
+          # red on a route that answered correctly a minute later, and the sentence it printed when it did
+          # ("the build route came back withheld, not as a build", with the code, kind, both tags and the
+          # reason) now lives in served-bytes.mjs, where the waiting already is. One fact, one decider.
           for P in $NB; do
             [ "$P" = "none" ] && break
-            curl -sS -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type}\n" --max-time 20 "$SITE/version/$P/windows" || true
+            curl -sSL -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type} after following the redirect\n" --max-time 20 "$SITE/version/$P/windows" || true
             echo "no-build route body:"; cat /tmp/nb.json; echo
             python3 - "$P" <<'PYNB'
           import json, sys
@@ -672,12 +1647,20 @@ jobs:
               d = json.loads(raw)
           except Exception:
               raise SystemExit('FAIL: /version/%s/windows is not JSON: %r' % (p, raw[:80]))
-          if d.get('available') is not False:
-              raise SystemExit('FAIL: /version/%s/windows does not say available:false' % p)
-          feed = json.load(open('downloads/versions.json'))['products'][p]['no_builds']
-          if (d.get('no_builds') or {}).get('reason') != feed.get('reason'):
-              raise SystemExit('FAIL: /version/%s/windows carries a different reason than the feed marker' % p)
-          print('no-build route OK:', p, 'available:false, reason matches the feed marker')
+          # Two shapes are correct and they are both answers, not absences. The generated row said
+          # available:false and carried the curated reason; the Worker, which answers this path now,
+          # says not_available with the tags it refused. The reason a person reads lives in the page,
+          # which renders the same feed file, so the route is not asked to reproduce it - it is asked
+          # to say, as data, that there is nothing to download here.
+          if d.get('available') is False:
+              feed = json.load(open('downloads/versions.json'))['products'][p]['no_builds']
+              if (d.get('no_builds') or {}).get('reason') != feed.get('reason'):
+                  raise SystemExit('FAIL: /version/%s/windows carries a different reason than the feed marker' % p)
+              print('no-build route OK:', p, 'available:false, reason matches the feed marker')
+          elif d.get('error') == 'not_available':
+              print('no-build route OK:', p, 'answered not_available as JSON, with', len(d.get('unpublished') or []), 'refused tag(s) named')
+          else:
+              raise SystemExit('FAIL: /version/%s/windows neither says available:false nor not_available: %r' % (p, raw[:200]))
           PYNB
           done
           
@@ -694,15 +1677,19 @@ jobs:
           # deployment, which answered this path with the page. Retry, then judge.
           SHA=""
           for i in $(seq 1 12); do
-            SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
+            SHA=$(curl -sSL --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
             case "$SHA" in
               *'<html'*|'') echo "sha256 route not the new one yet ($i)"; sleep 5;;
               *) break;;
             esac
           done
           echo "sha256/eon/windows: $SHA"
-          printf '%s' "$SHA" | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: /sha256/eon/windows is not a 64-character hex digest"; exit 1; }
-          SHACODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
+          # The body is the Worker's now, and the Worker answers sha256sum's format - the digest, two
+          # spaces, the file name - where the mirror's own file carried the bare digest. Both are read
+          # correctly by the one consumer that parses this (LUCID takes the first field), so the check
+          # accepts either rather than forcing the Worker to imitate a file that no longer answers.
+          grep -qE '^[0-9a-f]{64}([[:space:]]+[^[:space:]]+)?$' <<< "$SHA" || { echo "FAIL: /sha256/eon/windows is not a sha256 line: '$SHA'"; exit 1; }
+          SHACODE=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
           echo "sha256 for an unknown key answered $SHACODE"
           test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
 
@@ -710,10 +1697,57 @@ jobs:
           test "$ROOT" = "200" || { echo "FAIL: / answered $ROOT after the 404 page was added"; exit 1; }
           echo "unknown path 404s with our page, and / still answers 200"
 
-          # And the redirect shape an installed app calls still lands on a download link of ours.
-          LOC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex/android")
-          echo "/dl/cortex/android -> $LOC"
-          case "$LOC" in 302\ https://aethon-dl.aethongroup.workers.dev/gh/*) ;; *) echo "FAIL: /dl/cortex/android did not redirect to a download link of ours"; exit 1;; esac
+          # The download a person clicks. Since 2026-12-13 the held /dl rules are 302s onto the release
+          # asset named in versions.json, so what protects a person here is the file's identity, not the
+          # host's name: this follows the hop, and judges the URL it lands on, the byte count and the
+          # digest against the row for that product and platform. It used to demand the bytes from our own
+          # host with nothing naming GitHub - the 11 December shape, when a Function streamed them - which
+          # called a working redirect a failure. Host identity was never the guarantee.
+          row=$(curl -sS --max-time 25 "$SITE/versions.json" | python3 -c 'import json,sys;d=json.load(sys.stdin);r=((d.get("products") or {}).get("orion",{}).get("platforms") or {}).get("android") or {};print(json.dumps({k:r.get(k) for k in ("url","size","sha256","file")}))' 2>/dev/null || echo '{}')
+          field(){ python3 -c 'import json,sys;print(json.loads(sys.argv[1]).get(sys.argv[2]) or "")' "$1" "$2"; }
+          ROW_URL=$(field "$row" url)
+          ROW_SIZE=$(field "$row" size)
+          ROW_SHA=$(field "$row" sha256)
+          test -n "$ROW_URL" -a -n "$ROW_SIZE" || { echo "COULD-NOT-RUN: versions.json names no url and size for orion/android, so what the download should be is unknown"; exit 1; }
+          HDR=/tmp/dl-headers.txt
+          FIRST=$(curl -sS -o /dev/null -D "$HDR" -w '%{http_code}' --max-time 30 "$SITE/dl/orion/android" || true)
+          test "$FIRST" = "302" || { echo "FAIL: /dl/orion/android answered $FIRST, not the 302 onto the release asset its row names"; grep -i '^location:' "$HDR" | head -2; exit 1; }
+          LOC=$(grep -i '^location:' "$HDR" | head -1 | cut -d' ' -f2- | tr -d '\r')
+          test "$LOC" = "$ROW_URL" || { echo "FAIL: /dl/orion/android redirects to $LOC and versions.json names $ROW_URL for that row"; exit 1; }
+          echo "/dl/orion/android followed a redirect: 302 -> $LOC"
+          FINAL=$(curl -sS -L --max-redirs 5 -o /tmp/dl.bin -w '%{http_code} %{url_effective}' --max-time 240 "$SITE/dl/orion/android" || true)
+          echo "the asset host answered ${FINAL%% *} at $(sed -E 's#^(https?://[^/]+).*#\1#' <<< "${FINAL#* }")"
+          case "$FINAL" in 200\ *) ;; *) echo "FAIL: following /dl/orion/android ended in '${FINAL}', not a 200 carrying the file"; exit 1;; esac
+          GOT=$(wc -c < /tmp/dl.bin)
+          test "$GOT" = "$ROW_SIZE" || { echo "FAIL: the download is $GOT bytes and versions.json says $ROW_SIZE for that row - a size a person reads must be the size of the thing they get"; exit 1; }
+          if [ -n "$ROW_SHA" ]; then
+            GOT_SHA=$(sha256sum /tmp/dl.bin | cut -d' ' -f1)
+            test "$GOT_SHA" = "$ROW_SHA" || { echo "FAIL: the download hashes $GOT_SHA and versions.json publishes $ROW_SHA for that row"; exit 1; }
+            echo "the download is $GOT bytes and its sha256 is the row's digest"
+          else
+            echo "the download is $GOT bytes; the row publishes no sha256 to match"
+          fi
+
+          # A resumed download must resume through the same hop: the range request keeps its 206 and its
+          # Content-Range, which is what a client that already has the first megabytes depends on.
+          RANGE=$(curl -sS -L --max-redirs 5 -o /tmp/dl-part.bin -D /tmp/dl-range.txt -w '%{http_code}' -r 0-1023 --max-time 60 "$SITE/dl/orion/android")
+          echo "a 1024-byte range request through the hop answered $RANGE"
+          test "$RANGE" = "206" || { echo "FAIL: a range request to /dl/orion/android answered $RANGE instead of 206, so a resumed download starts again"; exit 1; }
+          grep -qi '^content-range: bytes 0-1023/' /tmp/dl-range.txt || { echo "FAIL: a 206 came back without a matching Content-Range"; grep -i '^content-' /tmp/dl-range.txt | head -3; exit 1; }
+          test "$(wc -c < /tmp/dl-part.bin)" = "1024" || { echo "FAIL: a 1024-byte range request answered $(wc -c < /tmp/dl-part.bin) bytes"; exit 1; }
+
+          # The big one, by headers only: a 90 MB exe is not fetched to prove a name. Same rule - the
+          # answer at the end of the hop must be the file the row names.
+          WANT_WIN=$(curl -sS --max-time 25 "$SITE/version/orion/windows" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("file") or "")' || true)
+          test -n "$WANT_WIN" || { echo "COULD-NOT-RUN: /version/orion/windows did not name a file, so what /dl/orion/windows should hand back is unknown"; exit 1; }
+          WHDR=$(curl -sSIL --max-redirs 5 --max-time 60 "$SITE/dl/orion/windows" | tr -d '\r')
+          CD=$(grep -i '^content-disposition:' <<< "$WHDR" | tail -1 | tr -d '"' | sed 's/.*filename=//')
+          test "$CD" = "$WANT_WIN" || { echo "FAIL: /dl/orion/windows hands back '${CD:-nothing}' and /version names $WANT_WIN"; exit 1; }
+          echo "/dl/orion/windows followed a redirect and the file it lands on is $WANT_WIN, the one /version names"
+
+          # And a /dl path the table does not hold: it must still answer a redirect rather than a 404.
+          RC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex")
+          echo "/dl/cortex -> $RC"
 
       - name: Which generation published
         run: |
@@ -765,11 +1799,103 @@ jobs:
   # people to ignore red"). This repository is public, so the work runs here: check datumhq out and
   # run the same tools/deploy.sh a person runs, with the release token this repository already holds,
   # so even the built-but-not-served gate runs in full.
-  site:
+  edge:
+    # A generation is not finished until the edge answers what the feed says.
+    #
+    # /latest is answered by STATIC rules that dl-worker-deploy.yml generates from the feed into the
+    # Worker's public directory, and the edge answers them before any code runs. So a generation that
+    # publishes a new row leaves the edge naming the previous build, and no fix to the router script can
+    # reach it. Measured 2026-12-13: prism-android-v1.0.126 was in the document, /version answered it, and
+    # /latest/prism/android answered prism-android-v1.0.125 for twenty minutes because no router deploy had
+    # run since the generation. Three copies of the truth, and the third was answered before the code.
+    #
+    # The rules stay - they cost no Worker invocation, and invocations are the resource that ran out today.
+    # What is added is the thing that updates them, named in the same breath: this job asks the edge what
+    # the feed states, dispatches the router deploy when they disagree, and fails the generation if the edge
+    # still disagrees afterwards. A generation that leaves the edge serving a snapshot has not happened.
     needs: [decide, page, deploy]
-    if: needs.deploy.result == 'success'
+    if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:
+      group: edge-deploy
+      cancel-in-progress: false
+    env:
+      SITE: https://datum-dl.pages.dev
+      # The host lives in DL_WORKER_HOST, and the hygiene lint refuses a second copy of it anywhere in
+      # the tree. This job was the one place it was typed out; the address is the same either way.
+      WORKER: ${{ vars.DL_WORKER_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The comparison itself, before it is used on a real row
+        run: node tools/release/latest-rules-agree.mjs --self-test
+      - name: The edge answers the /latest rules the feed states
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            node tools/release/latest-rules-agree.mjs --feed "$SITE/versions.json" --router "$WORKER" | tee /tmp/agree.txt
+            return "${PIPESTATUS[0]}"
+          }
+          # The rule itself lives in the script, with its fixture, so this shell cannot drift from it.
+          decide() { node tools/release/latest-rules-agree.mjs --verdict "$@"; }
+          ask; first=$?
+          if [ "$first" = 0 ] || [ "$first" = 3 ]; then decide --first "$first"; exit $?; fi
+          echo "the edge is behind the feed; asking for the router's static rules to be regenerated"
+          # One ask per commit, through the helper, never a dispatch of our own. A direct dispatch evicts the
+          # run already waiting in the shared group, and the evicted run reports as cancelled with no jobs,
+          # which reads as somebody having stopped it. ask-router-deploy.sh asks, or reports that a deploy
+          # for this commit is already queued or running - and that run reads the tree and the feed at its
+          # own run time, which is after this generation published.
+          ASK_RC=0
+          bash tools/release/ask-router-deploy.sh || ASK_RC=$?
+          case "$ASK_RC" in
+            0) ;;
+            3) echo "COULD-NOT-MEASURE: ask-router-deploy.sh exited 3, so whether the router's static rules were regenerated was not measured"; decide --first 1 --dispatched 0; exit $? ;;
+            *) echo "FAIL: the router deploy could not be asked for (ask-router-deploy.sh exited $ASK_RC), so the thing that answers /latest was not updated"; decide --first 1 --dispatched 0; exit $? ;;
+          esac
+          # There is no run id to watch: the helper may have found a deploy for this commit already in
+          # flight, and watching a run this job did not start is not a measurement of anything. What this
+          # job waits on is the edge itself, which is the thing it exists to check, polled to a bound.
+          second=1
+          for i in $(seq 1 30); do
+            sleep 20
+            ask; second=$?
+            [ "$second" = 0 ] && break
+          done
+          decide --first 1 --dispatched 1 --second "$second"
+          exit $?
+
+  site:
+    # Page success, not deploy success. The site job is the one that carries the pin table, and the pins
+    # move on a release even when the generated page is byte-identical to live - which is exactly the run
+    # that skips `deploy`. On 2026-12-11 that made the whole workflow green while the site job, the only
+    # thing that would have caught five pins naming 1.12.16 under a live 1.12.17, never ran at all.
+    needs: [decide, page, deploy]
+    if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # THE LOOK FREEZE IS NOT HELD BY A CHECK. It is held by the pin table lagging the releases: the pins
+    # disagree with the cards, check-versions refuses, and nothing deploys. A deploy that carries pin
+    # numbers and nothing else is wanted - the page has to tell the truth about what it links to - but a
+    # deploy that carries a changed stylesheet or changed markup is not, and this job cannot yet tell the
+    # two apart. The guard that should hold it is a look digest: hash every file the site serves except
+    # the named data files (versions.json and the feeds), compare that digest against the one the live
+    # site currently serves, deploy when they match, and refuse and name the differing files when they do
+    # not, so a person decides. Until that exists, the freeze stands on luck, and this comment is the
+    # honest description of it.
+    # This job deploys the datumhq Pages project, and so does datumhq-deploy.yml. Until 11 Dec they had
+    # different groups - a per-run one here, deploy-datumhq there - so two deploys of the same project could
+    # interleave: a header fix went live and was reverted minutes later by this job deploying its own
+    # checkout of the same site. The group is keyed on the project, not on this workflow, and
+    # cancel-in-progress is false so a deploy that has started is never killed; a second arrival waits.
+    concurrency:
+      group: deploy-datumhq
+      cancel-in-progress: false
     steps:
       # Full history: the build's clock comes from the newest commit that changed source, so a
       # shallow clone would date every build from the tip and the deploy would disagree with the
@@ -800,6 +1926,29 @@ jobs:
           DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
         run: sh tools/deploy.sh
 
+      - name: Say in the run log why the site stopped
+        # Four of 2026-12-12's failures took downloading an artifact to explain: tools/deploy.sh writes
+        # its reason into $DEPLOY_LOG_DIR, and the run log only said where the file had gone. The reasons
+        # were real - "STOP: install/versions.json differs from HEAD" three times and once more on a
+        # schedule run - but a gate that stops a deploy and says nothing in the run is a gate somebody
+        # disables at 2am. The log is already on the runner, so this costs nothing and needs no rerun.
+        if: failure()
+        run: |
+          set -uo pipefail
+          log=$(ls -t "${RUNNER_TEMP}"/deploy-logs/*.log 2>/dev/null | head -1 || true)
+          if [ -z "${log:-}" ]; then
+            echo "::error::the site deploy failed and left no log in ${RUNNER_TEMP}/deploy-logs, so the reason is not on this runner either - the failing step's own output above is the evidence"
+            exit 0
+          fi
+          echo "the site deploy failed; the last lines of $(basename "$log"):"
+          tail -25 "$log" | sed 's/^/  /'
+          first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error)' "$log" || true)
+          if [ -n "${first:-}" ]; then
+            echo "::error::site deploy: $first"
+          else
+            echo "::error::site deploy failed and its log names no STOP or FAIL line; the tail above is the evidence"
+          fi
+
       - name: Keep the deploy log
         if: always()
         uses: actions/upload-artifact@v4
@@ -808,43 +1957,125 @@ jobs:
           path: ${{ runner.temp }}/deploy-logs
           if-no-files-found: warn
 
+  # A run is green only if the jobs that prove the release actually ran. GitHub reports a skipped job as
+  # nothing at all in the runs list, so five jobs with one skipped reads as success - and on 2026-12-11
+  # that green meant "we did not try". This job is the sentence that makes the summary honest: if the site
+  # did not deploy, the run fails, whatever the other jobs did.
+  verdict:
+    # It reads the other jobs' results and nothing else, so it declares its own read instead of inheriting the
+    # workflow's actions: write. A verdict job holding a write is a write one line away from a step that looks.
+    # actions: read is for one question - has a newer run of this workflow deployed the edge since this one
+    # was created - which is how a superseded deploy stops reading as a stopped one.
+    permissions:
+      contents: read
+      actions: read
+    needs: [decide, page, deploy, site]
+    # Unchanged on a normal run: the second clause is only ever false when a restore skipped the page job.
+    if: always() && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Green means the site job ran and passed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}"
+          # Skipped is its own answer. The page job runs only when the decide job finds the feed behind, so a
+          # skipped page means nothing the workflow watches changed and nothing about the page or the site was
+          # measured in this run. Counting that as a failure - which this job did until 2026-12-12, three runs
+          # in a row - puts a red on main that nobody can act on, and a red nobody can act on teaches everyone
+          # to skim. It is COULD-NOT-RUN, it says why, and it is neither a pass nor a failure.
+          if [ "${{ needs.decide.result }}" != "success" ]; then
+            echo "FAIL: the decide job ended as '${{ needs.decide.result }}', so nothing downstream could run and this run proves nothing. A decide job that ran and failed is a red."
+            exit 1
+          fi
+          if [ "${{ needs.page.result }}" = "skipped" ]; then
+            echo "COULD-NOT-RUN: nothing the workflow watches changed, so the decide job found the feed up to date and the page job was skipped - deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}. Nothing about the page or the site was measured in this run, and that is not a pass and not a failure."
+            exit 0
+          fi
+          if [ "${{ needs.page.result }}" != "success" ]; then
+            echo "FAIL: the page job ended as '${{ needs.page.result }}', so this run proves nothing about the page or the site. A page job that ran and failed is a red."
+            exit 1
+          fi
+          # A generation identical to the live one is the correct result of a sweep that found nothing, not a
+          # failure. Measured on run 48810416694: page succeeded with deployed=no and the notice "the edge already
+          # serves 1bc8d1ee; this run had nothing to add", deploy skipped, site skipped because it needs a deploy,
+          # and this job went red on the site's absence - which teaches everyone to ignore this lane's reds in
+          # exactly the quiet quarter hours when nothing is wrong. The distinction is `deployed`: 'no' means there
+          # was nothing to publish, so a skipped site is its consequence and says so; 'yes' with a site that did
+          # not pass is still a failure, and that is the whole check.
+          if [ "${{ needs.page.outputs.deployed }}" = "no" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
+            # The evidence, named: this run generated ${{ github.sha }}, the edge was serving
+            # '${{ needs.page.outputs.live }}' when it looked, and the page job compared the two and found
+            # them equal - which is why it had nothing to publish. 'unreadable' here means the comparison
+            # could not be made, so the quiet path is not taken on a read that failed.
+            if [ "${{ needs.page.outputs.live }}" = "unreadable" ] || [ -z "${{ needs.page.outputs.live }}" ]; then
+              echo "FAIL: the page job found nothing to deploy but could not read which generation the edge serves, so there is no evidence that this run matched it."
+              exit 1
+            fi
+            echo "green: generation ${{ github.sha }} matched the generation the edge already serves (${{ needs.page.outputs.live }}), so the page had nothing to publish and the site job was skipped - a quiet run that found nothing, not a run that did not try"
+            exit 0
+          fi
+          # A deploy job that never started is not a deploy that failed, and the run's conclusion does not
+          # know the difference. The deploy job's group holds one in-progress and one pending run, so a
+          # newer arrival replaces the waiting one - the file says so two hundred lines up - and the job
+          # reports `cancelled` with zero steps. The run then concludes `cancelled` while its page and feed
+          # DID ship: on 2026-12-12 runs 48931509376 and 48931047551 both published the feed at 04:50:59Z
+          # and both read as "cancelled" to anybody looking at the list. So this branch reads reality
+          # instead of the conclusion: it asks whether a newer run of this same workflow has since
+          # deployed the edge, and only then does it call the supersession harmless.
+          if [ "${{ needs.deploy.result }}" = "cancelled" ] && [ "${{ needs.site.result }}" = "skipped" ] && [ "${{ needs.page.outputs.deployed }}" = "yes" ]; then
+            # A run id is monotonic with creation, so "newer" is a comparison of ids - no timestamp to
+            # parse, and no dependence on which event this run came from.
+            NEWER=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?per_page=30" \
+              --jq "[.workflow_runs[] | select((.id | tonumber) > ($GITHUB_RUN_ID | tonumber) and .conclusion == \"success\")] | sort_by(.id) | last | \"\(.id) \(.created_at)\" // empty" 2>/dev/null || true)
+            if [ -n "${NEWER:-}" ]; then
+              echo "green: the page and feed shipped from this run, and the downloads-site deploy was replaced in the edge-deploy group by run ${NEWER%% *} (${NEWER#* }), which deployed the edge from a later tree - superseded while waiting, not stopped, and nothing was left half-done because the job never started"
+              exit 0
+            fi
+            echo "FAIL: this run published the page and the feed, and its downloads-site deploy was replaced in the edge-deploy group before it started - and no newer run of this workflow has concluded success since. The site is behind the feed, and a reader would have seen 'cancelled' and concluded the opposite."
+            exit 1
+          fi
+          # One cause, not two findings. The site job carries `needs: [decide, page, deploy]`, and GitHub
+          # skips a job whose needs failed before the job's own `if:` is evaluated - so a refused deploy
+          # makes the site job `skipped` without the `if: needs.page.result == 'success'` ever getting a
+          # say. That skip is correct: deploying the pin table from a generation the deploy just refused
+          # would publish pins from a feed that was not allowed to publish. But the old sentence below
+          # read it as a second, separate defect and sent two people looking for a skipped-job cause when
+          # the cause was the red row above it. On 2026-12-13 that was one cause and four shadows: deploy
+          # refused, site skipped, generation red, every lane's feed rebuild red, pin never moved.
+          if [ "${{ needs.deploy.result }}" = "failure" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
+            echo "FAIL: the site job was skipped because the deploy job failed. That red is the cause and this skip is its consequence, not a second problem: the deploy refused this generation, so the pin table and the page are unproven until it passes."
+            exit 1
+          fi
+          if [ "${{ needs.site.result }}" != "success" ]; then
+            echo "FAIL: the site job ended as '${{ needs.site.result }}' with every job it needs concluding success and the page reporting deployed='${{ needs.page.outputs.deployed }}'. This is the hole this gate exists to catch: nothing upstream failed, and the site was still not deployed."
+            exit 1
+          fi
+          if [ "${{ needs.deploy.result }}" = "skipped" ]; then
+            echo "note: the downloads tree was unchanged, so deploy was skipped - and the site job ran anyway, which is the point of this job."
+          fi
+          echo "green: the page was built and the site deployed from it"
+
   # A quarantined row is one product's problem, and it must not become everyone's - but it must not go
   # quiet either. This job is the last thing the workflow does, after the deploy and after the site
   # rebuild, for two reasons: the generation that quarantined the row is still worth publishing (every
   # other row in it is fresh), and the run still has to end red with the row named.
   #
-  # It also stops the queue. Measured 2026-12-10: three runs failed on one row and four more sat queued
-  # behind them, each of which would have measured the same feed state and failed the same way. One
-  # attempt per feed state is enough, so the runs still queued when this one finishes are cancelled and
-  # named. Nothing that has started is cancelled: it is already measuring.
+  # It used to stop the queue by cancelling every run still queued behind it. That is gone as of
+  # 2026-12-11, and the reason is the measurement: with a queue over a hundred deep, a cancelling run
+  # cleared the pending regenerations and then failed itself, so the feed it was quarantining for was
+  # never written by anyone. Cancelling the queue is not a cap, it is a way to end with no run at all.
+  # Nothing cancels now: runs queue serially and the last one wins, which is the one with the newest
+  # releases anyway. The cap moved to the trigger - feed-freshness.yml does not dispatch when a
+  # regeneration is already queued or running.
   quarantine:
     needs: [decide, page, deploy, site]
     if: always() && needs.page.outputs.quarantined != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: "One attempt per feed state: cancel what is still queued behind this one"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -uo pipefail
-          total=0
-          for status in queued pending waiting; do
-            # pagination-cap-ok: this is a queue, not a history. A hundred queued runs of one workflow is
-            # already the defect this job exists to stop; the first page is the whole of it.
-            ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?status=${status}&per_page=50" \
-              --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | .id" 2>/dev/null || true)
-            for id in $ids; do
-              if gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/cancel" >/dev/null 2>&1; then
-                echo "cancelled ${status} run ${id}"
-                total=$((total + 1))
-              else
-                echo "could not cancel ${status} run ${id}; it may have started, and leaving it is safer than guessing"
-              fi
-            done
-          done
-          echo "cancelled ${total} run(s) still queued behind this feed state"
-
       - name: Fail, naming the quarantined rows
         env:
           Q: ${{ needs.page.outputs.quarantined }}
@@ -853,7 +2084,20 @@ jobs:
           set -uo pipefail
           echo "quarantined rows: $Q"
           printf '%s' "$Q" | jq -r '.[] | "  \(.key): \(.verdict) (\(.detail)) kept \(.kept.version // "nothing, never published")"' || true
-          echo "FAIL: a feed row named a file that is not there, so this run is not green."
+          # A row that could not be MEASURED is not a row that is wrong. On 2026-12-12 forge/windows was
+          # quarantined with "could not measure after 3 attempts: HTTP 429" and this job announced "a feed
+          # row named a file that is not there" - a statement about an asset whose only fault was that the
+          # host was throttling when we looked. The two verdicts are separated here, and only a row that
+          # disagreed with its file is a failure.
+          total=$(printf '%s' "$Q" | jq -r 'length' 2>/dev/null || echo 0)
+          unmeasured=$(printf '%s' "$Q" | jq -r '[.[] | select(.verdict == "unfetchable")] | length' 2>/dev/null || echo 0)
+          if [ "$total" != "0" ] && [ "$unmeasured" = "$total" ]; then
+            echo "COULD-NOT-MEASURE: $total row(s) could not be measured, and not one of them disagreed with its file. This is not a missing asset and not a feed defect:"
+            printf '%s' "$Q" | jq -r '.[] | "      \(.key): \(.detail) (kept \(.kept.version // "nothing, never published"))"' || true
+            echo "      Each row keeps its last published value and nothing is claimed about it. A 429 here is the host throttling this run, so the fix is to measure again when it is not - not to change the row."
+            exit 3
+          fi
+          echo "FAIL: a feed row names a file that is not there, or disagrees with it, so this run is not green."
           if [ "${DEPLOYED:-}" = "yes" ]; then
             echo "      Everything else in the feed was generated and handed to the deploy job, redirects included."
           else

@@ -2,41 +2,86 @@ name: Setup kit check
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - '.github/workflows/kit-check.yml'
+      # The record this check reads. Without this the file could name a different kit and nothing would run.
+      - 'tools/release/setup-kit-shipped.json'
 permissions:
   contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
-      - name: Fetch the current setup kit
+      - name: This run's own record of which kit ships
+        # The job never needed the tree before: it curled one asset URL and built it. It needs the record
+        # file now, and without a checkout it is not on the runner - measured 2026-12-14 on run 49227202440:
+        # "sed: can't read tools/release/setup-kit-shipped.json: No such file or directory", exit 2, before
+        # anything was fetched. Sparse, because this job reads one file and the tree is large.
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release/setup-kit-shipped.json
+          sparse-checkout-cone-mode: false
+      - name: Fetch the shipped setup kit, by name
         shell: bash
         run: |
           set -euo pipefail
-          # The status code is kept and printed. `curl -f` turned every refusal into exit 22, so a 403,
-          # a 404 and a broken handshake read the same - which is how this job went red twice on
-          # 11 December with nothing in the log saying why. A transport failure is 000, distinct from
-          # any answer the server gave.
-          url="https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855070575"
-          code=$(curl -sS -o kit.tgz -w '%{http_code}' \
-                   -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-                   -H "Accept: application/octet-stream" "$url") || code="000"
+          # The kit is named in tools/release/setup-kit-shipped.json, next to this workflow, and this step
+          # reads that name. It used to fetch asset id 855070575 - kit-v4 - which belonged to no release and
+          # was two days older than the kit IDENT is built from (setup-kit-v9), so this check was green on a
+          # kit nobody installs. An asset id is a fact nobody can read; a release and an asset name can be
+          # found on the releases page, and the sha256 in that file is what makes a replaced asset visible.
+          #
+          # The URL is the public release download, not api.github.com: no token, so no hourly API quota to
+          # run out of, and no 302 whose empty body used to be read as the answer (measured 2026-12-12 on run
+          # 48911078818: without -L, 302 and 0 bytes; with -L, 200 and the kit).
+          RECORD=tools/release/setup-kit-shipped.json
+          release=$(sed -n 's/.*"release": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          asset=$(sed -n 's/.*"asset": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          want=$(sed -n 's/.*"sha256": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          if [ -z "$release" ] || [ -z "$asset" ] || [ -z "$want" ]; then
+            echo "FAIL: $RECORD does not name a release, an asset and a sha256, so this run does not know what to test"
+            exit 1
+          fi
+          url="https://github.com/${{ github.repository }}/releases/download/$release/$asset"
+          code=$(curl -sSL -o kit.tgz -w '%{http_code}' "$url") || code="000"
           echo "fetch: HTTP $code from $url, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
           if [ "$code" != "200" ]; then
-            echo "FAIL: the kit fetch answered HTTP $code, not 200, so there is no kit to check"
-            echo "--- the first 400 bytes of the answer, which is where the API says why:"
+            echo "FAIL: the kit named in $RECORD - $release/$asset - answered HTTP $code, not 200."
+            echo "      That release or that asset name is gone. Read $RECORD and the releases page."
+            echo "--- the first 400 bytes of the answer:"
             head -c 400 kit.tgz || true
             echo
             exit 1
           fi
-          sha256sum kit.tgz
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          echo "sha256: $got"
+          if [ "$got" != "$want" ]; then
+            echo "FAIL: the asset named $release/$asset is not the kit $RECORD records."
+            echo "      recorded $want"
+            echo "      fetched  $got"
+            echo "      The name is stable and the bytes moved: either the kit was re-cut under the same name,"
+            echo "      or the record is stale. Update $RECORD in the same commit that changes the kit."
+            exit 1
+          fi
           tar -xzf kit.tgz
           ls -l
           echo "--- silent mode present:"
           grep -c "WantsSilent" host/Program.cs
-          grep -n "RunPayload\|/silent\|--silent" host/Program.cs | head -6 || echo "host/Program.cs matched none of RunPayload, /silent, --silent"
+          HITS=$(grep -n "RunPayload\|/silent\|--silent" host/Program.cs | head -6 || true); echo "${HITS:-host/Program.cs matched none of RunPayload, /silent, --silent}"
           echo "--- notes present:"
           head -3 KIT-NOTES.md
       - name: Build the host from the kit

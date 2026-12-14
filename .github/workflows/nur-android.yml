@@ -14,6 +14,10 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
       version:
         # No default on purpose. A required input that pre-fills 1.0.0 is a silent downgrade: the run
         # builds 1.0.0/10000, the update check refuses it because it is older than what is published,
@@ -24,6 +28,11 @@ on:
       version_code:
         description: versionCode the APK must carry (whole number, higher than the last published)
         required: true
+        type: string
+      run_s:
+        description: "Measurement window in seconds for the verse-boundary row (default 34)"
+        required: false
+        default: '34'
         type: string
       site:
         description: URL of the site to package
@@ -42,6 +51,9 @@ on:
         type: string
 jobs:
   android:
+    # The MISHKAT signing keystore lives in the `signing` environment: a job that has not declared it cannot read
+    # a keystore. Branch policy is main only, no required reviewer, so a dispatch still signs without a person.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -52,6 +64,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -88,12 +107,17 @@ jobs:
           # published", which lets a downgrade pass. A tag only exists once a release is published, so the
           # tags answer the question that was actually asked. If the refs cannot be read, that is not
           # "nothing published" either - it is a refusal, and it says so.
-          if ! REFS=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nur-android-v" --paginate --slurp 2>/tmp/refs.err); then
+          # Read over the git protocol, not the REST API. This row asks one question - which tags
+          # exist - and an installation token's budget is shared by every workflow in the repository:
+          # on 11 Dec this step refused run 48747332534 with "API rate limit exceeded for installation"
+          # before anything was built, so a budget spent elsewhere read as a downgrade check failing.
+          # ls-remote answers the same question with no quota and no pagination.
+          if ! REFS=$(git ls-remote --tags origin 'refs/tags/nur-android-v*' 2>/tmp/refs.err); then
             echo "FAIL: the tag refs for nur-android-v could not be read ($(head -1 /tmp/refs.err)), so whether"
             echo "      this version is a downgrade is unknown. Not a pass: the row that decides it never ran."
             exit 1
           fi
-          newest=$(printf '%s' "$REFS" | jq -r 'add | [.[].ref | ltrimstr("refs/tags/nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
+          newest=$(printf '%s\n' "$REFS" | awk '{print $2}' | sed -e 's#^refs/tags/nur-android-v##' -e 's#\^{}$##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
           echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
           if [ -n "$newest" ]; then
             higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
@@ -108,6 +132,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Install ImageMagick and an SVG rasteriser
         # librsvg is not optional here: the opening mark is the site's own SVG, and ImageMagick only
         # rasterises SVG through a delegate. Without one it produced a blank mark and the build
@@ -137,9 +162,21 @@ jobs:
             *) echo "FAIL: $S/build.json names no immutable deployment address (deployment_url='${PACK}'), so a build from here could only package a moving alias"; exit 1 ;;
           esac
           echo "entry point $S is $(printf '%s' "$LIVE" | jq -r '.stamp') at $PACK; packaging $PACK"
+          # The build id, not only the stamp. 1.0.8 published a build-stamp.json whose build field read
+          # "null": the step that writes it reads .build.build out of the pinned manifest, and a manifest
+          # written by nur-manifest-from-deploy.sh carries the stamp, count, bytes and digest but no build
+          # id. The deployment's own build.json does carry it, so the id is taken from the same document
+          # this step already pins to, and a deployment naming no build id refuses the run rather than
+          # publishing a stamp that can be matched on one field only.
+          BUILD_ID=$(printf '%s' "$LIVE" | jq -r '.build // empty')
+          case "$BUILD_ID" in
+            ''|null) echo "FAIL: $S/build.json names no build id (build='${BUILD_ID:-nothing}'), so the package could not say which build it holds"; exit 1 ;;
+          esac
+          echo "the deployment's build id is $BUILD_ID"
           {
             echo "PACK_SITE=$PACK"
             echo "ENTRY_SITE=$S"
+            echo "BUILD_ID=$BUILD_ID"
           } >> "$GITHUB_ENV"
           if ! curl -fsSL "$PACK/nur-files.json" -o /tmp/site-manifest.json; then
             echo "FAIL: $PACK publishes no nur-files.json, so this deployment cannot say which files it holds"
@@ -151,6 +188,12 @@ jobs:
 
       - name: Package the site into the APK
         shell: bash
+        # The step reads a release asset with gh, and without this env gh goes anonymous: run 48807174521
+        # died on "HTTP 403: API rate limit exceeded" from the runner's shared address, a red that says
+        # nothing about the build. mirror.sh refuses by name when no token is in the environment, so the
+        # next lane that copies this step is told rather than rate-limited.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # The step's own ceiling. Every fetch inside it is now bounded per request, and this bounds the
         # step: on 10 Dec this step ran thirteen minutes against a 5m39s history with no new output, and
         # the only thing that would have ended it was the job's 90-minute timeout. A stalled step now
@@ -279,8 +322,21 @@ jobs:
               print("FAIL: the package is not the tree the manifest describes, so it is not signed")
               sys.exit(1)
           PYCHECK
+          # The reciter the bundle holds is a fact this build measured, so the stamp carries it and the
+          # shell reads it from there. A constant in the app cannot know what the site's DEFAULT_REC
+          # was on the day of the build, and a stale one streams the voice the device already has.
+          BUNDLED_RECITER=$(cat "$GITHUB_WORKSPACE/bundled-audio.txt.reciter" 2>/dev/null || true)
+          test -n "$BUNDLED_RECITER" || { echo "FAIL: the build did not record which reciter it bundled, so the app could not tell the bundled voice from a streamed one"; exit 1; }
+          # The build id comes from the deployment this run pinned to, captured in the pin step. A
+          # manifest that carries one of its own has to agree with it: two documents in one package that
+          # name different builds is the same defect as naming none.
+          test -n "${BUILD_ID:-}" || { echo "FAIL: this run captured no build id from the pinned deployment, so the stamp would name the cut and not the build"; exit 1; }
+          MBUILD=$(jq -r '.build.build // empty' "$M")
+          if [ -n "$MBUILD" ]; then
+            test "$MBUILD" = "$BUILD_ID" || { echo "FAIL: the pinned manifest names build $MBUILD and the deployment's build.json names $BUILD_ID"; exit 1; }
+          fi
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE"}
+          {"stamp":"$STAMP","build":"$BUILD_ID","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE","bundled_reciter":"$BUNDLED_RECITER"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 
@@ -348,6 +404,30 @@ jobs:
           set -e
           cd nur-android-src
           chmod +x gradlew
+          # A repository refusing a dependency is not a verdict on the app. This function runs gradle,
+          # keeps its output, and when the build fails it separates "a host would not serve us" from
+          # "the app does not build": the first is COULD-NOT-MEASURE with the host named and the number
+          # of failed resolutions, the second is a plain failure. Measured 2026-12-13, run 49089320213:
+          # repo.maven.apache.org returned 429 for four dependencies and the run read as a red on NUR.
+          build_apk() {
+            echo "repository retries: $(grep -E 'repository.max.retries|repository.initial.backoff' gradle.properties | tr '\n' ' ')"
+            set +e
+            ./gradlew --no-daemon "$1" 2>&1 | tee /tmp/gradle-build.log
+            local status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -ne 0 ]; then
+              local hosts attempts
+              hosts=$(grep -oE "Could not GET 'https://[^/']+" /tmp/gradle-build.log | sed "s|.*//||" | sort -u | paste -sd, -)
+              attempts=$(grep -cE "Could not GET 'https://|status code (429|5[0-9][0-9])" /tmp/gradle-build.log || true)
+              if [ -n "$hosts" ]; then
+                echo "::error::COULD-NOT-MEASURE - ${hosts} refused this build's dependencies (${attempts} failed resolution line(s)). Nothing was measured about the app: this is a repository refusing to serve, not a defect in NUR."
+                echo "COULD-NOT-MEASURE: ${hosts} refused the build's dependencies" >> "$GITHUB_STEP_SUMMARY"
+                exit 3
+              fi
+              echo "::error::FAIL - the build failed and no repository refusal is in the log, so this is the app or the build itself. The log is above."
+              exit 1
+            fi
+          }
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/nur-release.keystore
             cat >> app/build.gradle <<'GRADLE'
@@ -366,17 +446,21 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon assembleRelease
+            build_apk assembleRelease
             APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
-            ./gradlew --no-daemon assembleDebug
+            build_apk assembleDebug
             APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
-          cp "$APK" "$GITHUB_WORKSPACE/Nour-Android-$VERSION-$SUFFIX.apk"
+          OUT="$GITHUB_WORKSPACE/Nour-Android-$VERSION-$SUFFIX.apk"
+          cp "$APK" "$OUT"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+          test -s "$OUT" || { echo "FAIL: the build wrote no APK to $OUT"; exit 1; }
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+          echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
       - name: "Read the APK back: version, signature, bundle size"
         shell: bash
         run: |
@@ -425,6 +509,21 @@ jobs:
           unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
           echo "PASS: the APK says it is $S from $PACK_SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
+      - name: The page inside the APK is one digest
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The rows that ask the page what it is showing need the WebView devtools channel, which a
+          # release build never opens - so they run against a debug build, and that is only honest if the
+          # debug build carries the same page as the one people install. tools/release/apk-page-digest.sh
+          # prints one digest over every file under assets/www (path and sha256 of each, sorted, hashed
+          # once), and it was written for exactly this and never run. It runs here on the package this
+          # build made, so every build's log carries the page's identity and two builds can be compared
+          # without anyone reading a file list by eye. Exit 3 is the script's own could-not-run: an APK
+          # that cannot be read, or that carries no page at all, is not a pass.
+          rc=0
+          bash tools/release/apk-page-digest.sh "$APK" || rc=$?
+          [ "$rc" = 0 ] || { echo "FAIL: the page inside $APK could not be measured (apk-page-digest.sh exited $rc), so this build does not say which page it carries"; exit 1; }
       - name: Where the eight .gz names change, stage by stage
         shell: bash
         run: |
@@ -653,15 +752,67 @@ jobs:
           APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
           test -f "$APK" || { echo "FAIL: the build produced no Nur APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
-          "$AAPT" dump permissions "$APK" > /tmp/new-perms.txt 2>/dev/null || true
+          # Same disease as the manifest dump below, caught in the same sweep: a dump that failed left an
+          # empty file, and every check under it then passed because nothing was there to find. A build
+          # with an unreadable permission list is a build this row cannot speak about.
+          if ! "$AAPT" dump permissions "$APK" > /tmp/new-perms.txt 2>/tmp/perms-err.txt; then
+            echo "FAIL: this build's permissions could not be read ($(head -c 300 /tmp/perms-err.txt))"; exit 1
+          fi
+          test -s /tmp/new-perms.txt || { echo "FAIL: the permission dump is empty, so this row read nothing"; exit 1; }
           echo "permissions in this build: $(grep -c "uses-permission" /tmp/new-perms.txt || true)"
-          # The adhan depends on these three. Losing one in a later build would break a permission
-          # the user already granted, which is exactly what an in-app update must never do.
+          # This loop used to demand four permissions, with the comment "the adhan depends on these
+          # three". That was true of the product that played the adhan from a background service on a
+          # schedule, and it is not the product any more: the adhan plays in the page.
+          # FOREGROUND_SERVICE_MEDIA_PLAYBACK has since come back, by the owner's decision on 2026-12-12:
+          # playback and the adhan are different features, and a player without the mediaPlayback type
+          # permission stops when the screen locks - which is carry-on playback and the sleep timer, both
+          # asked for by name. So it is out of this list. The other three stay: nothing of ours posts a
+          # notification, sets an alarm, or starts itself at boot. A gate that forbids what the product
+          # now needs, with a comment saying it was removed on purpose, is a check that has outlived its
+          # reason - and this one had.
           for P in android.permission.POST_NOTIFICATIONS android.permission.SCHEDULE_EXACT_ALARM \
-                   android.permission.RECEIVE_BOOT_COMPLETED android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
-            grep -q "name='$P'" /tmp/new-perms.txt || { echo "FAIL: this build does not declare $P"; cat /tmp/new-perms.txt; exit 1; }
+                   android.permission.RECEIVE_BOOT_COMPLETED; do
+            if grep -q "name='$P'" /tmp/new-perms.txt; then
+              echo "FAIL: this build declares $P, which Nur removed on purpose - the adhan plays in the page and needs no background path"; cat /tmp/new-perms.txt; exit 1
+            fi
           done
-          echo "PASS: the adhan's permissions are all declared in this build"
+          echo "PASS: none of the three background permissions is declared (FOREGROUND_SERVICE_MEDIA_PLAYBACK is back on purpose, see .github/android-permissions/nur.txt)"
+          # And the components those permissions existed for: a service that plays the adhan, or a
+          # receiver that wakes the app to schedule it. Read from the built APK's manifest, not from the
+          # source tree, because the merge is what ships.
+          # A dump that could not be read is not a manifest with nothing in it. The first version of
+          # this check swallowed aapt2's error with `|| true` and grepped an empty file, so it passed
+          # on run 48886920231 while the emulator, in the same run, showed a service declared in this
+          # APK. An empty read fails the row now.
+          MANIFEST=/tmp/new-manifest.txt
+          if ! "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" > "$MANIFEST" 2>/tmp/manifest-err.txt; then
+            echo "FAIL: the built APK's manifest could not be read ($(head -c 300 /tmp/manifest-err.txt)), so this row cannot say whether a background component came back"; exit 1
+          fi
+          test -s "$MANIFEST" || { echo "FAIL: the manifest dump is empty, so this row read nothing and says nothing"; exit 1; }
+          echo "manifest read: $(grep -cE 'E: (service|receiver)' "$MANIFEST" || true) service/receiver element(s), $(grep -c 'com.aethon.nur' "$MANIFEST" || true) line(s) naming this package"
+          # Nur's own components, not the libraries'. Every WebView app carries Chromium's sandboxed
+          # process service, and androidx carries its own; those are code we did not write and cannot
+          # remove. What must not come back is a service or receiver of Nur's: the adhan service, the
+          # boot receiver, the alarm path. The name attribute sits within three lines of its element.
+          # One of Nur's own is allowed by name: com.aethon.nur.PlaybackService, which exists only while
+          # audio is playing, is started by the person pressing play and stops when playback stops. It is
+          # the exception the owner decided on 2026-12-12 - without it a player dies when the screen locks,
+          # and carry-on playback and the sleep timer are features asked for by name. Everything else of
+          # Nur's own still fails: the adhan service, the boot receiver, the alarm path, and anything new
+          # that nobody has written a reason for.
+          NUR_COMPONENTS=$(grep -E -A3 'E: (service|receiver)' "$MANIFEST" | grep -o 'com\.aethon\.nur[A-Za-z0-9_.]*' | sort -u || true)
+          OTHERS=$(printf '%s\n' "$NUR_COMPONENTS" | grep -v '^com\.aethon\.nur\.PlaybackService$' | grep -v '^$' || true)
+          if [ -n "$OTHERS" ]; then
+            echo "FAIL: this build carries a service or receiver of Nur's own besides PlaybackService:"
+            printf '%s\n' "$OTHERS" | sed 's/^/      /'
+            grep -E -A3 'E: (service|receiver)' "$MANIFEST" | head -20
+            exit 1
+          fi
+          if printf '%s\n' "$NUR_COMPONENTS" | grep -qx 'com\.aethon\.nur\.PlaybackService'; then
+            echo "PASS: the only service or receiver of Nur's own is PlaybackService, which exists only while audio plays"
+          else
+            echo "PASS: no service and no receiver of Nur's own in the built APK"
+          fi
           # Against the last published build, when there is one. This step used to run with no token
           # in its env at all: gh failed, the `|| true` swallowed it, and an unreadable API looked
           # exactly like "no release exists" - the silent pass this check exists to prevent. It asks
@@ -730,7 +881,13 @@ jobs:
           ALLOW="${{ inputs.allow_permission_drop }}"
           ALLOW="${ALLOW//,/ }"
           [ -n "${ALLOW// /}" ] && echo "this run declares these permissions dropped on purpose: $ALLOW"
-          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" --allow-removed $ALLOW
+          # --removals, not just --allow-removed: the expected list carries the recorded decisions
+          # ("# note: removed <perm> <commit> <why>") and until now nothing passed that file to this
+          # check, so every deliberate removal read as unrecorded even when the reason was written down
+          # in the same directory. Run 48932363179 is that failure: three permissions had their decision
+          # in .github/android-permissions/nur.txt and the row said "no recorded reason" three times.
+          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" \
+            --removals .github/android-permissions/nur.txt --allow-removed $ALLOW
 
       # The back row decides whether the app left from more than one read, because one read taken during
       # a page load called a live app "left" on 10 Dec. That fix has two ways to be wrong - a flake read
@@ -756,6 +913,16 @@ jobs:
         run: |
           set -e
           bash nur-android-src/gate/theme-persist-selftest.sh
+      # The lock-screen row answers the one thing a person feels: does the sound keep going when the
+      # phone goes dark. Its three endings are planted here, before the emulator - a playing phone must
+      # come back green, a phone that stopped must come back red, and a screen that will not go off, a
+      # page that cannot be asked and a sample that wavers must all come back NOT MEASURED rather than
+      # as a verdict on the app.
+      - name: The lock-screen row can go green on a playing phone and red on one that stops
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/lock-screen-selftest.sh
       - name: The chooser opens a card, answers a not-responding dialog with Wait, and never taps a way out
         shell: bash
         run: |
@@ -784,8 +951,19 @@ jobs:
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
+        env:
+          # The measurement window for the verse-boundary row, as a knob and not a constant: a spike that
+          # sits on the boundary just before the window ends may be the harness reading its own device
+          # while the boundary settles, and the way to tell is to move the window and see whether the
+          # spike follows it. Default is the value the row has always used, so nothing changes unless a
+          # run asks.
+          RUN_S: ${{ inputs.run_s || '34' }}
         with:
-          script: bash nur-android-src/gate/gate.sh
+          # One file, not two commands: the action runs each line of this input as its own sh -c, so a
+          # second line would start without the gate's exit code. The wrapper runs the gate and then the
+          # NUR lane's verse-continuity row in the same session, and returns the gate's status unless
+          # that row measured a real defect.
+          script: bash nur-android-src/gate/gate-and-continuity.sh
           audio: 'true'
           # No Play Services on the machine that measures Nur. On 10 Dec the gate's own logcat said why
           # a launch died: "am_kill: [0,5366,com.aethon.nur,0,depends on provider
@@ -805,6 +983,20 @@ jobs:
           # measured the machine. 6 GB is the next step on the same single variable, with nothing else on
           # the launch line changed.
           memory: '6144'
+          # The tile budget, not the RAM. The guest already had 6144 MB and chromium still reported tile
+          # memory exceeded 50 times in run 48962591244, with the renderer flags written and ro.debuggable=1,
+          # so guest RAM is not the budget that ran out. Tile count scales with pixels drawn: a 720x1280
+          # panel at 280dpi is the same 411dp as pixel_2's 1080x1920 at 420dpi, so every layout row measures
+          # the same layout while the compositor draws 2.25 times fewer pixels. One variable, this dispatch.
+          panel: '540x960@210'
+          # THE ROW THAT HAS NOW STOPPED NUR FOURTEEN TIMES GETS A CEILING AND A VERDICT. Ten runs died here
+          # at 25, 26, 29, 32, 33 and 35 minutes, one was cancelled at the job's own 95-minute ceiling, and
+          # none of them produced a row that said what it could not measure - the job simply ran out. The
+          # ceiling is 22 minutes, below every one of those, so a stuck gate is stopped while there is still
+          # time to say so, and the action prints COULD-NOT-RUN naming the last row it printed and exits 3.
+          gate-timeout-minutes: '22'
+          # Permissions granted before the gate runs, so a dialog is never something the run waits for.
+          app-id: com.aethon.nur
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -855,12 +1047,72 @@ jobs:
             exit 1
           fi
 
+      - name: The emulator row's last line, written before the big upload
+        # The row's own logcat is in /tmp on the runner and dies with the job. On 49182851408 the row
+        # failed at 00:38 with a verdict and then the APK upload hung until the job ceiling, and the
+        # cancellation took every line of it. This copies the row's last lines into a small file before
+        # the APK is touched, so a stuck upload can cost the upload and not the evidence. It never fails
+        # the run: an absence is written into the file, because a missing log here is a fact about the
+        # row, not a verdict on the build.
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT=emu-lastline.txt
+          : > "$OUT"
+          echo "written at $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$OUT"
+          if [ -f /tmp/gate-logcat.txt ]; then
+            echo "=== /tmp/gate-logcat.txt: $(wc -l < /tmp/gate-logcat.txt) line(s); the last 200 follow" >> "$OUT"
+            tail -n 200 /tmp/gate-logcat.txt >> "$OUT"
+          else
+            echo "=== /tmp/gate-logcat.txt is not on this runner: the emulator row never reached its logcat capture" >> "$OUT"
+          fi
+          for f in /tmp/emulator-install-*.log; do
+            [ -f "$f" ] || continue
+            echo "=== $f: the last 40 lines" >> "$OUT"
+            tail -n 40 "$f" >> "$OUT"
+          done
+          echo "wrote $OUT ($(wc -c < "$OUT") bytes)"
+
+      - name: Upload the emulator row's last line
+        if: always()
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-emulator-lastline
+          path: emu-lastline.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by NUR's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d' }}
+        run: |
+          set -e
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
       - name: Hand the APK to the publish job
         # Always, because a build that passed every gate and then failed its own emulator proof is
         # still a build worth keeping: on 10 Dec this step was skipped after "back left the app" and
         # the only APK of a green 18-step build died with the runner. The proof still decides whether
         # anything is published; it does not decide whether the file survives to be looked at.
+        #
+        # Its own ceiling, because upload-artifact has none. Run 49182851408 spent 64 minutes here on a
+        # 161 MB APK, then the job's 90-minute ceiling cancelled the run and took the log with it - so a
+        # stuck artifact service cost a whole dispatch and returned nothing to read. Fifteen minutes is
+        # generous for a file this size on a runner that is working.
         if: always()
+        timeout-minutes: 15
         uses: actions/upload-artifact@v4
         with:
           name: nur-android-${{ env.VERSION }}-release
@@ -877,6 +1129,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -911,6 +1170,7 @@ jobs:
           CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)
           echo "$CERT"
           test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
+          echo "CERT=$CERT" >> "$GITHUB_ENV"
           NOTES=$(mktemp)
           {
             echo "نور $VERSION for Android."
@@ -924,10 +1184,72 @@ jobs:
           # installs, and this is the check whose absence shipped 1.0.2 with its content missing. It
           # reads assets/www straight out of the zip, so what is checked is what is signed.
           python3 tools/release/check-www-refs.py --apk Nour.apk
-          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
 
+      - name: Say in the release body what signed the bytes that are there now, what built them, and that they were installed
+        # This step uploads with --clobber, so a release that already existed keeps the body an earlier run
+        # wrote - including the certificate of whatever was in it before. That is a claim about a file that
+        # may no longer be there. Three lines are rewritten after the upload: what signed these bytes, the
+        # commit they were built from, and that this run installed them. The body is then read back WHOLE
+        # from the API, not the fragment written here, and each of the three is required exactly once - an
+        # edit that only reads back its own fragment cannot notice what it removed, which is how REDLINE
+        # v0.8.42 kept a body naming a commit that only happened to still be true.
+        #
+        # The commit is the one this run was created for: the step above checked the tree on disk against
+        # GITHUB_SHA, and the APK uploaded here is the artifact the android job built from that tree.
+        #
+        # The same rule is in nur-publish-from-build.yml and redline-android-release.yml. It is owed in the
+        # lanes that also replace their own assets (lucid-build-android, alhayat-android-publish,
+        # forge-desktop2) and each of those is its own lane's to add.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="nur-android-v$VERSION"
+          test -n "${CERT:-}" || { echo "FAIL: the certificate this run read out of the APK is not in the environment, so the body cannot say what signed these bytes"; exit 1; }
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          SRC_LINE="Built from ${{ github.repository }} at $GITHUB_SHA, audited before publication: versionCode and versionName read out of the package, the signing certificate required installable, and the assets inside the APK read back for the pages they reference."
+          LINE="installed: this run installed these bytes on an Android emulator and read versionName $VERSION back out of the package before this publish uploaded them - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/nur-body.md
+          test -s /tmp/nur-body.md || { echo "FAIL: $TAG has no readable body, so what signed these bytes cannot be written into it"; exit 1; }
+          python3 - /tmp/nur-body.md "signing: $CERT" "$SRC_LINE" "$LINE" <<'PY'
+          import sys
+          path, sign, src, line = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and any wrapped continuation
+                  continue
+              if l.startswith("signing:") or l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign, "", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the signing line, the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/nur-body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          N=$(printf '%s\n' "$BODY" | grep -c '^signing:' || true)
+          S=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          I=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          echo "body after the write: ${N:-0} signing line(s), ${S:-0} provenance line(s), ${I:-0} install line(s)"
+          [ "${N:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${N:-0} signing line(s) after the write, so what signed these bytes is not stated exactly once"; exit 1; }
+          [ "${S:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${S:-0} provenance line(s) after the write, so the commit these bytes were built from is not stated exactly once"; exit 1; }
+          [ "${I:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${I:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$GITHUB_SHA" || { echo "FAIL: the body of $TAG does not name $GITHUB_SHA, which is the commit these bytes were built from"; exit 1; }
+          echo "body after the write: one signing line, one provenance line naming $GITHUB_SHA, one install line"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
@@ -951,4 +1273,25 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          # The outcome, not the mechanism. Without these the script has no target and falls back to waiting
+          # on the run it dispatched - and on 13 Dec that run was cancelled by concurrency while the feed
+          # caught up behind it, so a publish that had succeeded reported red for a reason that had nothing to
+          # do with the release. Named here, the step asks whether the route answers this version and goes
+          # green when it does, however the rebuild got there.
+          FEED_BASE: https://datum-dl.pages.dev
+          # The Worker host is one fact in one place - the repository variable - and an unset one must
+          # stop the step rather than fall back to a literal that stays correct until somebody changes
+          # the variable and this line does not.
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: nur
+          FEED_OS: android
+          FEED_VERSION: ${{ inputs.version }}
+          FEED_TAG: nur-android-v${{ inputs.version }}
+        run: |
+          # The guard names the variable the host actually comes from, not the local alias it is copied
+          # into: tools/ci reads this file for a refusal that mentions DL_WORKER_HOST, and a guard on
+          # FEED_ROUTE_BASE is invisible to it - so the file was flagged as using the host without
+          # refusing to run when it is empty. Same refusal, named where the lint can see it.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
+          : "${FEED_ROUTE_BASE:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
+          bash tools/release/ask-feed-rebuild.sh

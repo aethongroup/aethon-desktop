@@ -4,13 +4,41 @@ name: Download route family tests
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
+      - 'tests/dl-asset-preference.mjs'
+      - 'tests/dl-rebuild-suffix.mjs'
+      - 'tests/dl-version-from-document.mjs'
+      - '.github/workflows/dl-route-tests.yml'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
+    paths:
+      - 'tools/release/datum-dl-worker/**'
+      - 'tests/dl-route-families.mjs'
+      - 'tests/dl-asset-binding.mjs'
+      - 'tests/dl-asset-preference.mjs'
+      - 'tests/dl-rebuild-suffix.mjs'
+      - 'tests/dl-version-from-document.mjs'
       - '.github/workflows/dl-route-tests.yml'
 permissions:
   contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   families:
     runs-on: ubuntu-latest
@@ -39,7 +67,34 @@ jobs:
         run: node tests/dl-subrequest-budget.mjs
       - name: The aggregate route reads the feed once and never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
+      # The duplicate-draft bug, as a test: a read that failed must never come back as "no release".
+      # It failed on the code before the fix - 404 no_release on a feed whose second page 403'd - and
+      # passes after, which is the only reason to believe the fix.
+      - name: A refused read fails the route instead of rendering an empty feed
+        run: node tests/dl-refusal.mjs
       - name: A name alone is never a selection
         # Two releases can carry the same file name with different bytes. The tag has to be in the
         # selection, in the cache and in every generated static rule, or a route picks by filename.
         run: node tests/dl-asset-binding.mjs
+      # The other half of the same problem: the name alone is not a selection, and the selection must
+      # not depend on which of two equal candidates the provider listed first. The desktop lanes
+      # publish the versioned name now and the old releases keep the unversioned one, so both shapes
+      # can sit on one release and a coin toss is not an answer.
+      - name: A versioned name wins a tie, whatever order the assets arrive in
+        run: node tests/dl-asset-preference.mjs
+      # A rebuild is the same version built again: cortex-desktop-v5.87.1-r35 states 5.87.1 and sorts
+      # after the plain build, instead of handing callers a version string that is not a version.
+      - name: A rebuild suffix is a build of the version, not part of it
+        run: node tests/dl-rebuild-suffix.mjs
+      # /version answers from the generated document instead of walking a feed past a thousand releases:
+      # one subrequest, and the same row /versions.json carries.
+      - name: /version reads the document, and costs one subrequest
+        run: node tests/dl-version-from-document.mjs
+      # No shipped app may name the Worker host. The Worker answered 429 to every path twice this week
+      # and every updater went dark with it, and an address compiled into an app cannot be changed from
+      # the field: ORION was reading it while the comment above the constant said Pages. The rule has a
+      # control - the step runs the scanner's own fixtures first, so a scanner that cannot fail is a red.
+      - name: No updater names the Worker host
+        run: |
+          node tests/updaters-never-name-the-worker.mjs --self-test
+          node tests/updaters-never-name-the-worker.mjs

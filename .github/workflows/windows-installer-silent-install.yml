@@ -5,7 +5,12 @@ name: Published Windows installers - silent install (diagnostic)
 #
 # Each installer is tried in two shapes on a clean machine, and every product lands in one of three states:
 #   A. /S alone              - the shape a deployment tool uses when it does not name a folder
-#   B. /S /D=<path> unquoted - the same silent install, naming its folder the way the payload reads it
+#   B. /S /D=<path> unquoted - the same silent install, naming a folder under Program Files, which a
+#                              per-user installer cannot write. The interesting answer here is a NON-ZERO
+#                              exit: an installer that cannot write there and says so is honest.
+#   C. /S /D=<writable>      - the same /D with a folder under the user's profile that the install can
+#                              write. This is the shape that answers "is /D broken, or is the folder". An
+#                              installer that ignores /D lands somewhere else and leaves C empty.
 #   both        - installs either way. Nothing to fix.
 #   only /D     - a silent no-op unless the caller names a folder. This is the one that silently breaks
 #                 anyone deploying unattended: the deployment tool sees exit 0 and installs nothing.
@@ -17,6 +22,18 @@ name: Published Windows installers - silent install (diagnostic)
 #   survey    - for each product, the newest release asset named *Setup.exe, drafts included. It picks by
 #               recency, so it answers "what is out there" and never "what will this product ship": two
 #               releases existing at once is exactly when a recency pick is wrong. Survey only.
+#
+# The image is windows-2022, and that is a measurement, not a preference: the installer was measured
+# installing clean on windows-2022 and crashing with 0xC0000005 on windows-latest. On windows-latest a pass
+# would mean nothing - and worse, it would say "the installer works" about an image where it does not. Do
+# not move this job back to windows-latest for tidiness; if the image has to change, measure the installer
+# on the new one first and write the result here.
+#
+# One machine per shape. The first version measured /S and then /S /D on the same machine, cleaning up
+# between them, and run 48775241909 reported four products as "neither" whose own /S column showed three
+# executables appearing - a label contradicted by the numbers beside it. Two shapes measured in sequence
+# are not two clean machines, and a table built that way is a claim about the harness. Each shape now runs
+# on a runner that has never seen the product, and the two are joined only at the end.
 #
 # Exit codes: 0 every installer installed when told where to go; 1 an installer left nothing even with a
 # folder named (the finding); 3 the sweep could not measure - a download failed or a file did not match
@@ -33,15 +50,30 @@ on:
         required: false
         default: 'published'
       tags:
-        description: 'For source=tags: comma-separated release tags to measure, e.g. forge-desktop-v1.0.28,ident-v2.2.24. A named tag with no *Setup.exe is NOT MEASURED, not a pass.'
+        description: 'For source=tags: comma-separated release tags to measure, e.g. forge-desktop-v1.0.28,ident-v2.2.24, or product:owner/repo@tag for a release in another repository (redline:redline-downloads@v0.8.41 becomes redline:aethongroup/redline-downloads@v0.8.41). A named tag with no *Setup.exe is NOT MEASURED, not a pass.'
         required: false
         default: ''
 permissions:
   contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   silent:
-    runs-on: windows-latest
+    # windows-2022, measured. windows-latest crashes this installer with 0xC0000005, so a pass there
+    # would be a green about an image where the product does not install. See the header.
+    runs-on: windows-2022
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # A: /S alone, B: /S /D=<path>. One shape per machine, because the two measured in sequence on one
+        # machine is not the same measurement - see the header.
+        shape: [A, B, C]
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -63,7 +95,7 @@ jobs:
             $rels = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,createdAt | ConvertFrom-Json
             foreach ($r in ($rels | Sort-Object createdAt -Descending)) {
               $assets = gh release view $r.tagName --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
-              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' -or $_.name -like '*-Setup.exe' })
+              $exe = @($assets.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*.blockmap' })
               if ($exe.Count -eq 0) { continue }
               Write-Host ("  {0,-28} draft={1}  {2}  {3} bytes" -f $r.tagName, $r.isDraft, $exe[0].name, $exe[0].size)
             }
@@ -104,20 +136,32 @@ jobs:
             # Exactly the tags named, because a number worth quoting has to name its bytes. A tag with no
             # *Setup.exe is recorded as not measured and the run exits 3 - an installer that was never
             # downloaded must not read as one that passed.
+            # A tag is measured in this repository unless it names another one: product:owner/repo@tag.
+            # REDLINE's installers live in redline-downloads, which carries no source and no workflows, so
+            # without this the one product whose refusal is unknown would stay unknown for want of a
+            # download path rather than for want of an installer.
             foreach ($t in @("${{ inputs.tags }}".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
-              $product = ($t -split '-')[0]
+              $repo = $env:GITHUB_REPOSITORY
+              $tag = $t
+              if ($t -match '^([^:]+):([^@]+)@(.+)$') { $product = $Matches[1]; $repo = $Matches[2]; $tag = $Matches[3] }
+              else { $product = ($t -split '-')[0] }
               if ($only.Count -gt 0 -and $only -notcontains $product) { continue }
-              $assets = gh release view $t --repo $env:GITHUB_REPOSITORY --json assets 2>$null | ConvertFrom-Json
-              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' } | Select-Object -First 1)
-              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $t carries no *Setup.exe"); $unmeasured += $t; continue }
+              Write-Host ("  measuring {0} from {1} at {2}" -f $product, $repo, $tag)
+              $assets = gh release view $tag --repo $repo --json assets 2>$null | ConvertFrom-Json
+              # Any executable asset, not only one named *Setup.exe. Measured 11 Dec: alhayat, nur and
+              # orion publish "Al-Hayat-2.6.13-x64.exe", "Nur-0.1.5-x64.exe" and "ORION-0.5.3-x64.exe", so
+              # the *Setup.exe pattern found nothing and the run reported NOT MEASURED for all three - the
+              # right answer to the wrong question. A blockmap is not an installer.
+              $exe = @($assets.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*.blockmap' } | Select-Object -First 1)
+              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $tag in $repo carries no *.exe asset"); $unmeasured += $t; continue }
               $path = Join-Path $work "$product-tag.exe"
               try {
-                gh release download $t --repo $env:GITHUB_REPOSITORY --pattern $exe[0].name --dir $work --clobber
+                gh release download $tag --repo $repo --pattern $exe[0].name --dir $work --clobber
                 Move-Item (Join-Path $work $exe[0].name) $path -Force
                 $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
-                $targets[$product] = @{ version = $t; path = $path; sha = $sha; tag = $t }
+                $targets[$product] = @{ version = $tag; path = $path; sha = $sha; tag = "$repo@$tag" }
               } catch {
-                Write-Host ("  NOT MEASURED: $t could not be downloaded - " + $_.Exception.Message)
+                Write-Host ("  NOT MEASURED: $tag in $repo could not be downloaded - " + $_.Exception.Message)
                 $unmeasured += $t
               }
             }
@@ -197,35 +241,116 @@ jobs:
             $result
           }
 
+          $shape = "${{ matrix.shape }}"
           $results = @()
           foreach ($k in ($targets.Keys | Sort-Object)) {
             $t = $targets[$k]
-            Write-Host ("=== {0} {1}  sha {2}" -f $k, $t.version, $t.sha)
-            $target = "C:\Program Files\$k-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))"
-            $a = TryInstall $t.path '/S'
-            Write-Host ("  A /S alone:              exit {0}, {1} exe(s) appeared" -f $a.exit, $a.count)
-            $b = TryInstall $t.path "/S /D=$target"
-            Write-Host ("  B /S /D=<path> unquoted: exit {0}, {1} exe(s) appeared" -f $b.exit, $b.count)
-            if ($b.count -gt 0) { Write-Host ("     " + $b.exes) }
-            $state = if ($a.count -gt 0 -and $b.count -gt 0) { 'both' } elseif ($a.count -eq 0 -and $b.count -gt 0) { 'only /D' } else { 'neither' }
-            Write-Host ("  state: {0}" -f $state)
-            $results += [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha.Substring(0,16); state = $state; exitA = $a.exit; countA = $a.count; exitB = $b.exit; countB = $b.count }
+            Write-Host ("=== {0} {1}  sha {2}  shape {3}" -f $k, $t.version, $t.sha, $shape)
+            if ($shape -eq 'C') { $target = Join-Path $env:USERPROFILE "silent-d-$([guid]::NewGuid().ToString('N').Substring(0,6))" }
+            else { $target = "C:\Program Files\$k-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))" }
+            if ($shape -eq 'A') { $argline = '/S' } else { $argline = "/S /D=$target" }
+            $r = TryInstall $t.path $argline
+            Write-Host ("  {0}: exit {1}, {2} exe(s) appeared" -f $argline, $r.exit, $r.count)
+            if ($shape -eq 'C') {
+              # For shape C the named folder is the only place that counts: an installer that ignored /D
+              # would put the app in its own default and leave this folder empty, which is a failure of
+              # /D even though exe(s) appeared elsewhere.
+              $named = @(Get-ChildItem $target -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+              Write-Host ("     named folder: {0} exe(s) in {1}" -f $named.Count, $target)
+              if ($named.Count -gt 0) { Write-Host ("     " + ($named -join '; ')) }
+              # Keep the identity fields. The first version replaced the record with one carrying only
+              # exit/count/exes, so every shape C row in silent-C.json arrived at the join with no product
+              # and no shape - the join then had nothing to put in the /D-ok columns, and the table showed
+              # that measurement as blank while the job's own log had it (run 48795397621).
+              $r = [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha; shape = $shape; exit = $r.exit; count = $named.Count; exes = ($named -join '; ') }
+              Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            if ($r.count -gt 0) { Write-Host ("     " + $r.exes) }
+            $results += [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha.Substring(0,16); shape = $shape; exit = $r.exit; count = $r.count; exes = $r.exes }
             Remove-Item $t.path -Force -ErrorAction SilentlyContinue
           }
-
-          Write-Host ''
-          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-6}" -f 'product','version','sha256','state','/S exit','/S exes','/D exes')
-          foreach ($r in $results) {
-            Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-6}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.countB)
-          }
-          $both = @($results | Where-Object { $_.state -eq 'both' })
-          $onlyD = @($results | Where-Object { $_.state -eq 'only /D' })
-          $neither = @($results | Where-Object { $_.state -eq 'neither' })
-          Write-Host ("measured {0}: installs both ways {1}, silent no-op unless a folder is named {2}, installs neither way {3}" -f $results.Count, $both.Count, $onlyD.Count, $neither.Count)
-          if ($onlyD.Count -gt 0) { Write-Host ("only /D: " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          $results | ConvertTo-Json -Depth 4 | Set-Content "silent-$shape.json"
+          Write-Host ("shape {0}: measured {1} installer(s), each on this machine for the first time" -f $shape, $results.Count)
           if ($unmeasured.Count -gt 0) { Write-Host ("NOT MEASURED: " + ($unmeasured -join ', ') + " - no installer was read for these, so nothing about their silent install is known"); exit 3 }
           if ($results.Count -eq 0) { Write-Host "NOT MEASURED: no installer was downloaded, so nothing about silent install was read here"; exit 3 }
-          if ($neither.Count -gt 0) {
-            throw ("these installers exit without installing anything even when told where to go: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
+      - name: Keep this shape's numbers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: silent-shape-${{ matrix.shape }}
+          path: silent-${{ matrix.shape }}.json
+          if-no-files-found: warn
+
+  # The two shapes are joined here and nowhere else: a state is a fact about both machines, so it is read
+  # once both have reported rather than inferred inside either.
+  join:
+    needs: silent
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: silent-shape-*
+          path: shapes
+      - name: Join the two shapes into one state per product
+        shell: pwsh
+        run: |
+          $rows = @{}
+          foreach ($f in @(Get-ChildItem -Recurse -Filter 'silent-*.json' shapes)) {
+            foreach ($r in @(Get-Content $f.FullName -Raw | ConvertFrom-Json)) {
+              if (-not $rows.ContainsKey($r.product)) {
+                $rows[$r.product] = [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; exitA = ''; countA = ''; exitB = ''; countB = ''; exitC = ''; countC = '' }
+              }
+              # THREE shapes, three columns. The else branch used to catch B and C together, so whichever
+              # file was read last overwrote the other and the joined table showed one of them twice. On
+              # 11 Dec that hid the most useful row in the run: shape C (a writable /D) installed all three
+              # products into the folder it was told, which is the proof that /D itself works.
+              if ($r.shape -eq 'A') { $rows[$r.product].exitA = $r.exit; $rows[$r.product].countA = $r.count }
+              elseif ($r.shape -eq 'C') { $rows[$r.product].exitC = $r.exit; $rows[$r.product].countC = $r.count }
+              else { $rows[$r.product].exitB = $r.exit; $rows[$r.product].countB = $r.count }
+            }
           }
-          Write-Host "every measured installer installs when its folder is named"
+          if ($rows.Count -eq 0) { Write-Host "COULD-NOT-RUN: neither shape reported any product, so no state was read"; exit 3 }
+          $out = @()
+          foreach ($k in ($rows.Keys | Sort-Object)) {
+            $r = $rows[$k]
+            # Four states, because there are four things that can happen. "neither" used to absorb
+            # "installs with /S alone but not when a folder is named", and run 48775241909 reported four
+            # products that way whose own /S column showed three executables appearing.
+            # Five states, because "exit 0 and installed nothing" and "exited 3 and installed nothing" are
+            # different facts about an installer: the first lies to a deployment tool, the second tells it.
+            # A build carrying tools/desktop/shell/nsis/installer-check.nsh answers shape B with exit 3,
+            # which used to be reported here as the finding it was built to prevent.
+            $state = if ($r.countA -gt 0 -and $r.countB -gt 0) { 'both' }
+                     elseif ($r.countA -gt 0 -and $r.countB -eq 0 -and "$($r.exitB)" -ne '0' -and "$($r.exitB)" -ne '') { 'refuses /D' }
+                     elseif ($r.countA -eq 0 -and $r.countB -gt 0) { 'only /D' }
+                     elseif ($r.countA -gt 0 -and $r.countB -eq 0) { 'only /S' }
+                     else { 'neither' }
+            # Every column the table prints has to be carried onto the output row. The shape C values were
+            # read, assigned and then dropped here - the third time in this harness that a measurement
+            # existed and never reached the table (run 48815524764 showed /D ok blank while the C job's own
+            # log said 3 exe(s) in the named folder).
+            $out += [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; state = $state; exitA = $r.exitA; countA = $r.countA; exitB = $r.exitB; countB = $r.countB; exitC = $r.exitC; countC = $r.countC }
+          }
+          Write-Host ''
+          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-11} {4,-7} {5,-7} {6,-7} {7,-7} {8,-9} {9,-7}" -f 'product','version','sha256','state','/S exit','/S exe','/D! exit','/D! exe','/D ok exit','/D ok exe')
+          Write-Host '  (/D! is a folder under Program Files that a per-user install cannot write; /D ok is a writable folder under the user profile)'
+          foreach ($r in $out) { Write-Host ("{0,-12} {1,-26} {2,-16} {3,-11} {4,-7} {5,-7} {6,-7} {7,-7} {8,-9} {9,-7}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.exitB, $r.countB, $r.exitC, $r.countC) }
+          $both = @($out | Where-Object { $_.state -eq 'both' })
+          $refuses = @($out | Where-Object { $_.state -eq 'refuses /D' })
+          $onlyD = @($out | Where-Object { $_.state -eq 'only /D' })
+          $onlyS = @($out | Where-Object { $_.state -eq 'only /S' })
+          $neither = @($out | Where-Object { $_.state -eq 'neither' })
+          Write-Host ("measured {0}: both ways {1}, refuses /D {2}, only /S {3}, only /D {4}, neither {5}" -f $out.Count, $both.Count, $refuses.Count, $onlyS.Count, $onlyD.Count, $neither.Count)
+          if ($refuses.Count -gt 0) { Write-Host ("refuses /D (nothing installed and a non-zero exit, which a deployment tool can act on): " + (($refuses | ForEach-Object { "$($_.product) $($_.version) exit $($_.exitB)" }) -join ', ')) }
+          if ($onlyD.Count -gt 0) { Write-Host ("only /D (a silent no-op unless the caller names a folder): " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          if ($onlyS.Count -gt 0) { Write-Host ("only /S (installs unattended, leaves nothing when a folder is named): " + (($onlyS | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          if ($neither.Count -gt 0) { throw ("these installers leave nothing either way, each measured on a machine that had never seen them: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          # "only /S" is the finding this file was built to name, and the first clean-machine run
+          # (48776214245) produced four of them. It must fail the run: the closing line used to say
+          # "every measured installer installs when its folder is named" while four of them did not, which
+          # is the same defect as a label contradicted by the column beside it.
+          if ($onlyS.Count -gt 0) {
+            throw ("these installers install with /S alone and leave nothing when the caller names a folder: " + (($onlyS | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
+          }
+          Write-Host "every measured installer installs both with /S alone and when its folder is named"

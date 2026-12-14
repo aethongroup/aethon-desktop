@@ -16,7 +16,15 @@ name: The door hands out what the router says is newest
 # older than that is a door that disagrees with an answer the router would give fresh.
 on:
   schedule:
-    - cron: '17 * * * *'
+    # Every six hours, not hourly. Measured 2026-12-12: this walks all 94 routes through both hosts -
+    # the router for the truth and the Pages door for the answer - which is 188 requests against an
+    # account whose Workers quota (100,000 a day, shared with every Pages Function) was spent that
+    # afternoon, and it did that every hour on top of the same walk inside feed-freshness.yml.
+    # The backstop does not need to be the first line: every publisher already runs
+    # door-reconcile.mjs --fix as its last job, and feed-freshness walks the same routes every fifteen
+    # minutes. A door that lags is still caught within six hours by the worst case here, and within
+    # one publish by the publishers themselves.
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read

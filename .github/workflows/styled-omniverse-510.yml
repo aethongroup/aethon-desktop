@@ -297,4 +297,20 @@ jobs:
           _draft_omniverse_desktop_v5_1_0="$(gh release view omniverse-desktop-v5.1.0 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null || true)"
           if [ -z "$_draft_omniverse_desktop_v5_1_0" ]; then echo "nothing was compared: gh could not read omniverse-desktop-v5.1.0, so whether it is a draft is unknown and no delete is attempted"; fi
           if [ "$_draft_omniverse_desktop_v5_1_0" = "true" ]; then gh release delete omniverse-desktop-v5.1.0 --repo ${{ github.repository }} --yes; fi
-          gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "OMNIVERSE desktop app v${{ matrix.ver }}. A real app: the whole OMNIVERSE home screen ships inside the app and opens with no connection. Custom title bar. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Free. Tested on a Windows and a Linux CI runner, not on a physical PC. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build."
+          # The published names carry the version. IDENT-Setup.exe on one release and the next release's file under
+          # the same name are one name to anyone who saved a link, which is the defect IDENT's lane fixed for 2.2.32:
+          # the rename happens here, on the way out, so the build artifact the probe steps consume keeps its name.
+          VER="${{ matrix.ver }}"
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$f" in *"$VER"*) continue;; esac
+            b="${f%.*}"; e="${f##*.}"; mv "$f" "$b-$VER.$e"
+          done
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in *"$VER"*) ;; *) echo "FAIL: $(basename "$f") does not carry $VER, so the next release would reuse the name"; exit 1;; esac
+          done
+          # The rename and the publish line have to agree on the name, so it is asked for by name: a case
+          # difference between the built file and matrix.p would publish the unversioned one.
+          test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
+          gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "OMNIVERSE desktop app v${{ matrix.ver }}. A real app: the whole OMNIVERSE home screen ships inside the app and opens with no connection. Custom title bar. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Free. Tested on a Windows and a Linux CI runner, not on a physical PC. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build."

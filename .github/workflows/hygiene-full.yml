@@ -1,0 +1,156 @@
+name: Hygiene full run
+# Every gate in the tree, once an hour, in a run that no push can cancel - and a record on the commit it measured.
+#
+# The failure this exists for, measured 2026-12-11 at 03:04Z: main took 33 commits in the hour, one push every
+# ~110 seconds, and a full run took 142 seconds wall. The per-push verdict therefore loses the race by design,
+# and five consecutive runs were cancelled while a lane watched. Supersession records made the cancellations
+# visible but they are not verdicts: a commit whose own run was cancelled has no measurement, and a tree where
+# every commit is superseded has never been measured at all.
+#
+# Then on 2026-12-13 the other half showed up. The daily sweep did finish, and its run 49066654724 was red in
+# seventeen jobs - a gate that had been failing since the previous day, record ratchets the tree had already
+# beaten, a red alarm nobody had looked at - and no commit said any of it, because a run writes its verdict on
+# its own run page and nowhere else. Seventeen red gates sat in a room with nobody in it.
+#
+# So this is the run that always finishes and always writes down what it found:
+#
+#   1. The per-push set and the sweep, called as they are rather than copied. A second copy of thirty gate steps
+#      would drift from the first one inside a week, and the drift would be invisible because both copies pass.
+#   2. Its own concurrency group, cancel-in-progress false. A push cannot enter this group at all: the per-push
+#      verdict lives in hygiene-checks.yml, which cancels itself on purpose because a verdict an hour late is
+#      worse than none. This run is the opposite trade - it is late on purpose, and it must not be killed.
+#   3. tools/ci/record-full-runs.sh writes hygiene/full on the head, and on every commit since the last completed
+#      full run, naming the run that covered its tree. "No record" reads as "nothing to see"; a record that says
+#      which run covered a commit reads as what it is.
+#   4. The head's state comes from the measured red set against tools/ci/hygiene-full-known-reds.json: a declared
+#      red that is still red is green WITH the count in the line, so green never reads as all clear; a red the
+#      record does not know is red naming itself; and a declared red that is gone is red too, because a fix has to
+#      move the number rather than be absorbed by it. Without this, main's head would have carried the same ten
+#      reds every hour until they were fixed, and an alarm that is always red is one nobody reads - which is the
+#      state this workflow was built to end.
+#
+# The base for the gates inside is the head of the last completed full run, not the previous commit:
+# tools/ci/gate-vs-base.py asks for it, because on a schedule there is no push to be a base and the previous
+# commit is usually another lane's work. Everything since that head is genuinely unmeasured, and that is what
+# "introduced" means here.
+#
+# Cost, measured 2026-12-13 on the runs of both sets: the per-push set is 84s wall and the sweep is 112s, and
+# they run in parallel, so a full run is about two minutes of wall clock and roughly eleven runner-minutes. This
+# repository is public, so those minutes are free; the budget this spends is concurrency, not money. Hourly is
+# chosen for how fast a commit gets a verdict, not for what it costs.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      why:
+        # The marker. A cron tick carries no inputs at all; anything that dispatches this run says what it is, and
+        # run-name puts that word in the run's display_title, which the runs API returns. Without it a dispatched
+        # run and a fired tick are the same row, and an alarm that cannot tell them apart reports a fallback as
+        # health - the defect this whole morning is about, rebuilt with better intentions.
+        description: Why this was dispatched, when something other than the cron started it
+        required: false
+        default: ''
+        type: string
+
+run-name: "${{ inputs.why != '' && format('dispatched: {0}', inputs.why) || github.workflow }}"
+
+concurrency:
+  group: hygiene-full-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish-per-push-receipts:
+    # This call runs the per-push gate set AND carries its receipts - the supersession status and the red issue -
+    # so it holds statuses: write and issues: write. A job that holds a write has to say it writes, and the word
+    # for what it does with them is publish; tools/ci/lint-job-permissions.py refuses a name that reads as a
+    # check and holds a write, which is exactly the shape this would otherwise have had.
+    name: Publish the per-push receipts, in a run no push can cancel
+    # The union of what this file's jobs declare, because a called workflow can only narrow the token it is given
+    # and never widen it: statuses for the supersession record, issues for the red receipt, actions for reading
+    # the runs it compares against.
+    permissions:
+      contents: read
+      statuses: write
+      actions: read
+      issues: write
+    uses: ./.github/workflows/hygiene-checks.yml
+
+  sweep:
+    # Named for what it publishes as well as what it checks: this call carries the sweep's own red receipt, which is
+    # why it holds issues: write. A job that writes has to say so in its name, and the finding that said this one did
+    # not was right - the grant is the correct width, the name was the wrong word.
+    name: Publish the sweep's receipts, in a run no push can cancel
+    # The group the sweep used to carry inside its own file. A called workflow cannot hold a workflow-level
+    # concurrency - the first version of this file had the call and the run failed at startup, before any job
+    # started, which is the one failure that looks like nothing happened. This is where the guarantee belongs
+    # now: the call is one job, and nothing that runs on a push can enter this group.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/workflow-hygiene.yml
+
+  selftest-suites:
+    # 178 scripts in this tree answer --self-test and nothing ran them: the fixture-coverage lint counts cases, and a
+    # case that no run executes is a file, not a check. This job runs every one that can run here and says in numbers
+    # what it ran - found, runs, skip with a reason, unread - on the green line as well as the red one, because a
+    # count that only appears on failure is a count nobody watches. It holds no write and publishes nothing, so its
+    # name reads as the check it is.
+    name: Every self-test in the tree runs, or the record says why it cannot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The runner's own four controls, before it is trusted to judge 178 scripts
+        run: python3 tools/ci/selftest-suites.py --self-test
+      - name: Every self-test the tree exposes, in numbers
+        run: python3 tools/ci/selftest-suites.py
+
+  record:
+    name: The commit this measured says what it measured
+    needs: [publish-per-push-receipts, sweep]
+    # always(), because the record is most needed when a set failed or never ran: a run that only writes down its
+    # green is the same silence in a nicer place.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FAST_RESULT: ${{ needs.publish-per-push-receipts.result }}
+      SWEEP_RESULT: ${{ needs.sweep.result }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          # The whole history, because the record walks every commit between the last completed full run and this
+          # one. A shallow clone would silently cover only the commits it happens to carry.
+          fetch-depth: 0
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "recording $GITHUB_SHA, which is what the run record says"
+      - name: A run's conclusion maps to green, red or could-not-run, and a red inside a cancelled run survives
+        run: bash tools/ci/run-verdict.sh --self-test
+      - name: The record still refuses to call an unmeasured commit a pass
+        # Four cases: a verdict and the commits a completed run covers, a failed set, a set that never ran, and a
+        # first full run with nothing before it. The head is never recorded as covered by anything, and a set that
+        # was cancelled is error rather than success - both are proved by removing the rule and watching the case
+        # go red, which is how they were written.
+        run: bash tools/ci/record-full-runs.sh --self-test
+      - name: Every commit since the last completed full run says which run covered it, and this one says its verdict
+        run: bash tools/ci/record-full-runs.sh

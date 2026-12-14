@@ -1,0 +1,477 @@
+name: Deploy the Mahdy site to Pages
+# The yard's site had no deploy path a person could review or repeat. This is that path.
+#
+# Why it runs here and not in the site's own repository: aethongroup/almahdy is private, and
+# private-repository Actions on this account does not start a job at all. Every run in that repository
+# since 2026-12-10T03:04Z failed in 3 seconds with runner_id 0, runner_name empty and no steps,
+# including the workflow that was already there before this one ("Al-Mahdi APK from this repository",
+# five times on 11 Dec: 00:42, 04:09, 05:31, 08:20, 10:28Z). aethon-desktop is public and its runners
+# work, so the deploy runs here and reads the site with a token (ALMAHDY_REPO_TOKEN, scope repo).
+#
+# What that costs, said plainly: the trigger is a push here, so a site change reaches production on
+# the next push to this repository or on a manual run. Every run builds and deploys a PREVIEW; only a
+# run whose build is consistent with what the store serves promotes it, and a promotion follows the
+# same proof the local deploy did (content guard, then the API answers as an API).
+on:
+  # Not every push: on 11 Dec four other lanes pushed to main every 20 to 30 seconds and each push
+  # queued a run here, so no run ever finished (48774727890, 48774831408, 48774852642, 48775030800 all
+  # cancelled). Those pushes have nothing to do with the site, whose source is a different repository.
+  # So: a push that touches this workflow proves the trigger, a dispatch deploys now, and the schedule
+  # picks up a site change within six hours without anyone remembering to.
+  push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
+    paths:
+      - '.github/workflows/almahdy-site-deploy.yml'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      site_ref:
+        description: branch or sha of aethongroup/almahdy to deploy
+        required: false
+        default: t216-content-ready
+        type: string
+      preview_only:
+        description: stop after the preview is proven, and do not touch production
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  # Never cancelled: this run's output is a surface other work reads, so a cancelled deploy leaves it on the
+  # previous bytes while every check downstream reads the new tree - a false green wearing a real deploy's
+  # clothes.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
+  group: mahdy-site-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PROJ: almahdy-store
+  ACCT: 958e5017e0e74e6858938ea978382ae9
+  BASE: https://almahdy-store.pages.dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the release tools
+        uses: actions/checkout@v4
+        with:
+          path: rel
+
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
+          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
+      - name: Checkout the site
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/almahdy
+          ref: ${{ inputs.site_ref || 't216-content-ready' }}
+          token: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+          path: site
+
+      - name: Name the site commit and the build tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s site/build.py || { echo "FAIL: the site checkout has no build.py, so ALMAHDY_REPO_TOKEN could not read aethongroup/almahdy (it needs the repo scope)"; exit 1; }
+          SITE_SHA=$(git -C site rev-parse HEAD)
+          # The tag is the one the site's own version.json carries, not one invented here: the tag is
+          # written into index.html and sw.js, so it is part of the bytes the content id is derived
+          # from. A tag invented by CI would make the same site commit build different bytes here than
+          # on a machine, and the id the app compares itself against would move for no reason.
+          TAG=$(python3 -c 'import json;print(json.load(open("site/version.json"))["b"])')
+          test -n "$TAG" || { echo "FAIL: the site's version.json names no build tag, so this build would deploy as a label"; exit 1; }
+          echo "SITE_SHA=$SITE_SHA" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "site commit $SITE_SHA, build tag $TAG"
+
+      - name: Build the page and the worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd site
+          python3 build.py "$TAG"
+          cd ..
+          test -s site/index.html || { echo "FAIL: the build wrote no index.html"; exit 1; }
+          test -s site/_worker.js || { echo "FAIL: the build wrote no _worker.js"; exit 1; }
+          grep -q "$TAG" site/index.html || { echo "FAIL: the built page does not carry the build tag $TAG"; exit 1; }
+          echo "built $TAG: index.html $(stat -c%s site/index.html) bytes, _worker.js $(stat -c%s site/_worker.js) bytes"
+
+      - name: Assemble the tree that gets uploaded
+        shell: bash
+        run: |
+          set -euo pipefail
+          D=/tmp/dist
+          rm -rf "$D"; mkdir -p "$D"
+          # Every file the page asks for by name. A missing one is a 404 on his phone, not a cosmetic
+          # gap, so each is checked rather than copied with a wildcard and hoped for. This list is the
+          # page's own references, not the shorter list the local deploy script checks: on 11 Dec the
+          # store's live tree was missing four of these (favicon-16, favicon-32, favicon.ico,
+          # logo-hdr.png) and still served them from an older upload, which is a 404 waiting for the
+          # next fresh project.
+          for f in index.html _worker.js sw.js version.json 404.html _routes.json manifest.webmanifest \
+                   icon-192.png icon-512.png apple-touch-icon.png mark-512.png favicon.ico \
+                   favicon-16.png favicon-32.png logo-hdr.png; do
+            test -s "site/$f" || { echo "FAIL: $f is missing or empty in the site repository"; exit 1; }
+            cp "site/$f" "$D/"
+          done
+          for d in fonts tess; do
+            test -d "site/$d" || { echo "FAIL: $d is not in the site repository, so the deploy would ship without it"; exit 1; }
+            cp -r "site/$d" "$D/"
+          done
+          test -s "$D/fonts/fonts.css" || { echo "FAIL: the fonts are not in the upload"; exit 1; }
+          test -s "$D/tess/ara.traineddata" || { echo "FAIL: the on-phone reader's Arabic data is not in the upload, so the camera would read nothing"; exit 1; }
+          echo "upload tree: $(find "$D" -type f | wc -l) file(s), $(du -sb "$D" | cut -f1) bytes"
+
+      - name: Gates that need no network
+        shell: bash
+        run: |
+          set -euo pipefail
+          D=/tmp/dist
+          node site/gate/lint-edits.mjs "$D/index.html" "$D/_worker.js" "$D/sw.js" \
+            || { echo "FAIL: a line in the built tree looks like a half-finished edit"; exit 1; }
+          node site/gate/routegate.mjs "$D/index.html" "$D/_worker.js" \
+            || { echo "FAIL: a route this product claims is not reachable in the built bytes"; exit 1; }
+          node site/gate/smoke.mjs --file "$D/index.html" \
+            || { echo "FAIL: the built page does not render a login, so it does not deploy"; exit 1; }
+          node site/gate/bootguard.mjs --file "$D/index.html" \
+            || { echo "FAIL: a throw while loading leaves a blank page, so it does not deploy"; exit 1; }
+
+      - name: Derive the content id and name the payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          D=/tmp/dist
+          python3 site/buildstamp.py --dir "$D" \
+            || { echo "FAIL: no id was derived from this tree, so it would deploy as a label rather than a build"; exit 1; }
+          BUILT_ID=$(python3 -c 'import json;print(json.load(open("/tmp/dist/version.json"))["id"])')
+          test -n "$BUILT_ID" || { echo "FAIL: version.json carries no content id"; exit 1; }
+          echo "BUILT_ID=$BUILT_ID" >> "$GITHUB_ENV"
+          echo "built id $BUILT_ID, tag $TAG"
+          python3 site/mkmanifest.py --dir "$D" --tag "$TAG" --out /tmp/dist-payload \
+            || { echo "FAIL: the payload manifest was not written, so this deploy would release an unnamed payload"; exit 1; }
+
+      - name: What production would get, and whether it may have it
+        id: live
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIVE=$(curl -s "$BASE/version.json?cb=$RANDOM$GITHUB_RUN_ID" || true)
+          LIVE_ID=$(printf '%s' "$LIVE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
+          LIVE_TAG=$(printf '%s' "$LIVE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b",""))' || true)
+          echo "live id ${LIVE_ID:-none} tag ${LIVE_TAG:-none}; built id $BUILT_ID tag $TAG"
+          if [ "$LIVE_ID" = "$BUILT_ID" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "NOTHING TO DEPLOY: the store is already serving $BUILT_ID, which is what this commit builds."
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          # Two different situations wearing the same numbers, kept apart on purpose. Same id: the
+          # store already serves these bytes. Same TAG with a different id: two different builds would
+          # carry one release name, so the app's own version card would read one label for two builds.
+          # Refused here, before production, with what differs said out loud.
+          if [ -n "$LIVE_TAG" ] && [ "$LIVE_TAG" = "$TAG" ]; then
+            echo "--- which files the store serves differently"
+            cd /tmp/dist
+            for f in $(find . -type f | sed 's|^\./||' | sort); do
+              case "$f" in _worker.js|_routes.json) continue ;; esac   # not public assets: one is the function, one is the router
+              S=$(curl -s -o /tmp/served -w '%{http_code}' "$BASE/$f?cb=$RANDOM" || true)
+              if [ "$S" != "200" ]; then
+                echo "  not served by the store: $f"
+              elif [ "$(md5sum < /tmp/served | cut -d' ' -f1)" != "$(md5sum < "$f" | cut -d' ' -f1)" ]; then
+                echo "  different bytes: $f"
+              fi
+            done
+            echo "FAIL: the store serves tag $LIVE_TAG with id $LIVE_ID, and this commit builds tag $TAG with id $BUILT_ID. Two different builds would carry one release name, so nothing was promoted. Bump the tag in the site's version.json and run again."
+            exit 1
+          fi
+          echo "PRODUCTION WOULD RECEIVE: tag $TAG, id $BUILT_ID (the store serves ${LIVE_TAG:-none} / ${LIVE_ID:-none})"
+
+      - name: Deploy a preview
+        if: steps.live.outputs.skip != 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CLOUDFLARE_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "FAIL: no CLOUDFLARE_ACCOUNT_ID in this repository's secrets"; exit 1; }
+          npx -y wrangler@3 pages deploy /tmp/dist --project-name "$PROJ" --branch "preview-$TAG" \
+            --commit-hash "$SITE_SHA" --commit-message "preview $TAG from site $SITE_SHA" 2>&1 | tee /tmp/preview-out.txt | tail -5
+          URL=$(grep -oE 'https://[a-z0-9-]+\.'"$PROJ"'\.pages\.dev' /tmp/preview-out.txt | tail -1)
+          test -n "$URL" || { echo "FAIL: the preview URL was not in wrangler's output, so the preview was never checked"; exit 1; }
+          echo "PREVIEW_URL=$URL" >> "$GITHUB_ENV"
+          echo "preview: $URL"
+
+      - name: Prove the preview before production sees it
+        if: steps.live.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The preview is the same bytes a promote would upload, served by Cloudflare. A page that
+          # cannot render its login here is not promoted, and nothing in production changes.
+          node site/gate/smoke.mjs --url "$PREVIEW_URL" \
+            || { echo "FAIL: the preview does not render a login, so it is not promoted. Nothing in production changed."; exit 1; }
+          GOT_ID=$(curl -s "$PREVIEW_URL/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
+          test "$GOT_ID" = "$BUILT_ID" || { echo "FAIL: the preview serves id ${GOT_ID:-none}, the build is $BUILT_ID"; exit 1; }
+          # What a preview can prove about the API, and what it cannot. A preview deployment has no
+          # production bindings: on 11 Dec this preview answered /api/health with 500 and the body
+          # {"error":"no-db"} while production answered 401 - the function was in the upload and
+          # answering as data, which is the thing this check exists to prove, and the database was
+          # simply not attached to that environment. So the row here is "the API path answers as
+          # data, not as the shell page", and the 401 proof stays where the bindings are, after the
+          # promote. A shell page with 200 is the failure this refuses; a JSON error is not.
+          # A fresh alias keeps answering from the previous deployment for a moment. Run 48972803247
+          # read it once, got Cloudflare's own 404 page, and failed a preview that answered
+          # {"error":"no-db"} ten seconds later - the same read-too-early defect as the camera rows.
+          # Poll until the alias serves this build and its API answers as data, then judge.
+          S=""; CT=""; BODY=""
+          for i in $(seq 1 12); do
+            S=$(curl -s -o /tmp/papi -w '%{http_code}' "$PREVIEW_URL/api/health?cb=$RANDOM" || true)
+            CT=$(curl -s -o /dev/null -w '%{content_type}' "$PREVIEW_URL/api/health?cb=$RANDOM" || true)
+            BODY=$(head -c 200 /tmp/papi | tr -d '\n')
+            echo "preview /api/health (try $i) -> $S ($CT) $BODY"
+            case "$CT" in
+              application/json*) break ;;
+            esac
+            sleep 5
+          done
+          case "$CT" in
+            application/json*) ;;
+            *) echo "FAIL: the preview answers an API path with '$CT' after 60s, not data - that is the shell page, so the worker is not in the upload"; exit 1 ;;
+          esac
+          if [ "$S" = "401" ]; then
+            echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API (401)"
+          else
+            echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as data (HTTP $S, $BODY). The preview has no production bindings, so 401 is proven after the promote, not here."
+          fi
+
+      - name: The release checklist is clear
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A fix that waits for the next tag is a fix nobody remembers. site/docs/PENDING-RELEASE.md
+          # lists the branches that must be in the tree before a NEW tag goes out, and this refuses the
+          # promote while one of them is not. An entry whose commit is already in the tree is ignored,
+          # so a stale line cannot block a release forever.
+          P=site/docs/PENDING-RELEASE.md
+          if [ ! -f "$P" ]; then
+            echo "no $P in the site tree, so there is no pending list to check"
+            exit 0
+          fi
+          LIVE_TAG=$(curl -s "$BASE/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b",""))' || true)
+          if [ "$LIVE_TAG" = "$TAG" ]; then
+            echo "this is not a new tag ($TAG is already live), so the pending list does not gate it"
+            exit 0
+          fi
+          ENTRIES=$(awk '/^ *- *branch: *[^ ]+/{b=$0; sub(/^ *- *branch: */,"",b)}
+                          /^ *commit: *[^ ]+/{c=$0; sub(/^ *commit: */,"",c); if(b!=""){print b" "c; b=""}}' "$P")
+          if [ -z "$ENTRIES" ]; then
+            echo "the pending list is empty: nothing is waiting for this tag"
+            exit 0
+          fi
+          BLOCK=""
+          while read -r b c; do
+            [ -n "$b" ] || continue
+            if git -C site merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+              echo "ok: $b ($c) is already in this tree"
+            else
+              echo "WAITING: $b ($c) is listed in $P and is not in the tree being deployed"
+              BLOCK="$BLOCK $b($c)"
+            fi
+          done <<< "$ENTRIES"
+          if [ -n "$BLOCK" ]; then
+            echo "FAIL: this is a new tag and the release checklist is not clear:$BLOCK. Merge the branch, or delete its line from $P if it is not going out."
+            exit 1
+          fi
+
+      # When this deploy was generated, and from which tree. mahdy-site answered 404 on /build.json, so a deploy
+      # could not be compared with what the site was already serving. Written here, after the dist is assembled
+      # and its manifest derived, and before the upload - a file added to the tree before a hash is derived
+      # changes the hash, which is the CORTEX failure of 12 December.
+      - name: Stamp when this build was generated
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          d = {
+              'product': 'almahdy',
+              'commit': os.environ['SITE_SHA'],
+              'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000),
+          }
+          open('/tmp/dist/build.json', 'w').write(json.dumps(d, indent=2) + '\n')
+          print('/tmp/dist/build.json:', json.dumps(d))
+          PY
+
+      - name: Promote to production
+        id: promote
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # The deploy's own output is the only record of what it uploaded and where. `| tail -5`
+          # threw it away, so a deploy that published the static site with no Functions could still
+          # report success: the page renders, and every API path answers as the shell page. This is
+          # the same shape the preview branch above already uses - capture the whole output, keep
+          # wrangler's own exit code, and probe the address wrangler printed rather than the
+          # production alias, because the alias has a propagation window and, during an account-wide
+          # outage, tells you nothing about the deployment just made.
+          OUT=/tmp/promote-out.txt
+          set +e
+          npx -y wrangler@3 pages deploy /tmp/dist --project-name "$PROJ" --branch main \
+            --commit-hash "$SITE_SHA" --commit-message "deploy $TAG from site $SITE_SHA" 2>&1 | tee "$OUT"
+          RC=${PIPESTATUS[0]}
+          set -e
+          echo "wrangler exit code: $RC"
+          if [ "$RC" -ne 0 ]; then
+            echo "FAIL: wrangler exited $RC, so the deploy did not complete and nothing below is a reading of a deployment"
+            exit "$RC"
+          fi
+          # The line that says the Functions went up with the site. Its absence is the failure that
+          # looks like a healthy deploy: 200s on every page, and no API behind any of them.
+          if grep -q "Uploading Worker bundle" "$OUT"; then UP=present; else UP=ABSENT; fi
+          echo "upload line in wrangler's output: $UP"
+          if [ "$UP" = "ABSENT" ]; then
+            echo "FAIL: wrangler's output carries no 'Uploading Worker bundle' line, so this deploy published the site without its Functions"
+            exit 1
+          fi
+          ADDR=$(grep -oE "https://[A-Za-z0-9]+\."$PROJ"\.pages\.dev" "$OUT" | tail -1 || true)
+          if [ -z "$ADDR" ]; then
+            echo "FAIL: wrangler printed no deployment address, so the deployment it just made cannot be identified or probed"
+            exit 1
+          fi
+          echo "deployment address: $ADDR"
+          S=""; CT=""; BODY=""
+          for i in $(seq 1 12); do
+            S=$(curl -s -o /tmp/dapi -w '%{http_code}' "$ADDR/api/health?cb=$RANDOM" || true)
+            CT=$(curl -s -o /dev/null -w '%{content_type}' "$ADDR/api/health?cb=$RANDOM" || true)
+            BODY=$(head -c 200 /tmp/dapi | tr -d '\n')
+            echo "deployment /api/health (try $i) -> $S ($CT) $BODY"
+            case "$CT" in
+              application/json*) break ;;
+            esac
+            sleep 5
+          done
+          echo "deployment /api/health: status=$S content-type=$CT"
+          case "$CT" in
+            application/json*) echo "PROMOTE OK: $ADDR answers an API path as data (HTTP $S), so the Functions are in this upload" ;;
+            *) echo "FAIL: the deployment at $ADDR answers an API path with '$CT' after 60s, not data - the Functions are not in the upload"; exit 1 ;;
+          esac
+
+      - name: The edge serves this build, not a mix
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Production is not a test rig: this costs two requests when the edge already serves the new
+          # bytes, which is the normal case, and only repeats while it is mixing old and new.
+          B=$(md5sum < /tmp/dist/index.html | cut -d' ' -f1)
+          OK=0; GOT=""; A=""; T0=$(date +%s)
+          for i in $(seq 1 10); do
+            GOT=$(curl -s "$BASE/version.json?cb=$RANDOM$$$i" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b",""))' || true)
+            if [ "$GOT" = "$TAG" ]; then
+              curl -s "$BASE/?cb=$RANDOM$$$i" -o /tmp/served.html
+              A=$(md5sum < /tmp/served.html | cut -d' ' -f1)
+              if [ "$A" = "$B" ]; then OK=1; break; fi
+            fi
+            sleep 5
+          done
+          echo "version built=$TAG live=$GOT"
+          test "$GOT" = "$TAG" || { echo "FAIL: live still serves $GOT after 50s"; exit 3; }
+          test "$OK" = "1" || { echo "FAIL: served html never matched the build within 50s (served=$A built=$B)"; exit 5; }
+          echo "content guard ok after $(( $(date +%s) - T0 ))s: served html md5 $A carries $TAG"
+
+      - name: The site's API answers as an API
+        id: api
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The class of failure that looks like a healthy site: a Pages deploy that carried no
+          # Functions bundle answers /api/* with index.html, 200, and no error anywhere.
+          U=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/users")
+          S=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/state")
+          # The liveness route: public, answers ok and nothing else, and reads no state. Without it a
+          # monitor gets 401 for "down" and for "not allowed to ask", which is the same reading.
+          H=$(curl -s -o /tmp/apihealth -w '%{http_code}' "$BASE/api/health")
+          HC=$(curl -s -o /dev/null -w '%{content_type}' "$BASE/api/health")
+          HB=$(head -c 80 /tmp/apihealth | tr -d '\n')
+          echo "api/users=$U api/state=$S api/health=$H ($HC) $HB"
+          test "$U" = "401" || { echo "FAIL: /api/users is $U (must refuse without a session - it lists people)"; exit 2; }
+          test "$S" = "401" || { echo "FAIL: /api/state is $S (worker missing or broken)"; exit 2; }
+          test "$H" = "200" || { echo "FAIL: /api/health is $H without a token (it is the liveness route and must answer 200)"; exit 2; }
+          case "$HC" in
+            application/json*) ;;
+            *) echo "FAIL: /api/health answers '$HC', not JSON"; exit 2 ;;
+          esac
+          # The body carries ok and nothing about the yard: no counts, no names, no state.
+          case "$HB" in
+            *'"ok"'*) ;;
+            *) echo "FAIL: /api/health body does not carry ok: $HB"; exit 2 ;;
+          esac
+          case "$HB" in
+            *'count'*|*'users'*|*'items'*|*'sales'*) echo "FAIL: /api/health leaks state: $HB"; exit 2 ;;
+          esac
+          # The control route is declared once, as the repository variable, so no lane carries a copy of
+          # the account's address. rel/ is a checkout of another repo, so its copy of the script may not
+          # require this yet; passing it is what makes the two agree when that copy is next vendored.
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" \
+            bash rel/tools/release/assert-pages-api.sh "$BASE" /api/health --expect-json \
+            || { echo "FAIL: the API assert failed - the site is answering an API path as the shell page"; exit 4; }
+          echo "deploy verified: $BASE serves $TAG ($BUILT_ID)"
+
+      - name: What this run did, in one line
+        if: always()
+        shell: bash
+        run: |
+          # This line is derived from what happened, not written beside it. The first version of it
+          # printed "promoted to https://..." on a run whose promote step was skipped, which is the
+          # same defect as a PASS row printed over a red check: a summary that can disagree with the
+          # rows is the thing people read.
+          if [ "${{ steps.live.outcome }}" = "failure" ]; then
+            echo "RESULT: stopped before production. Nothing was promoted; the red step above says why."
+          elif [ "${{ steps.live.outputs.skip }}" = "true" ]; then
+            echo "RESULT: nothing to deploy, the store already serves $BUILT_ID."
+          elif [ "${{ inputs.preview_only }}" = "true" ]; then
+            echo "RESULT: preview proven at ${PREVIEW_URL:-none}, production untouched."
+          elif [ "${{ steps.promote.outcome }}" = "success" ] && [ "${{ steps.api.outcome }}" = "success" ]; then
+            echo "RESULT: built $TAG ($BUILT_ID), preview proven, promoted to $BASE and its API answers as an API."
+          else
+            echo "RESULT: the promote or the API proof did not finish (promote=${{ steps.promote.outcome }} api=${{ steps.api.outcome }}); the red step above says why."
+          fi

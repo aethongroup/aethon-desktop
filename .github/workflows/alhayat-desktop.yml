@@ -27,9 +27,21 @@ permissions:
   contents: write
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   release:
     uses: ./.github/workflows/desktop-release.yml
+    # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may
+    # only write a ref at the current tip of a branch, which a long build has usually left behind. A
+    # reusable workflow does not inherit secrets unless the caller says so, and without it the token is
+    # empty - which surfaced as a 401 on the tag read, not as a missing secret.
+    secrets: inherit
     with:
       product: Al-Hayat
       slug: alhayat
@@ -50,3 +62,70 @@ jobs:
       fetcher: alhayat-desktop/fetch-alhayat-web.py
       background: '#0a0d12'
       publish: ${{ inputs.publish }}
+
+  payload-vs-deployment:
+    # The page inside the package must be the page the deployment serves. The release reads the packaged
+    # page back and compares its <meta name="build"> stamp with the shell the site served at fetch time,
+    # and a stamp is a claim the page makes about itself: a page edited without its stamp moving passes
+    # that check, and the manifest beside it is never read at all. tools/release/check-package-matches-
+    # deployment.py compares bytes instead, and until now nothing ran it.
+    #
+    # It runs here rather than inside desktop-release.yml because that workflow is the shared shell every
+    # desktop product goes through; the Al-Hayat caller is the place this product's payload rule lives.
+    # The linux asset is the one read because all three legs assemble from the same fetched page, so the
+    # payload question has one answer per release, not three.
+    needs: release
+    # No platform condition: this caller declares no `platforms` input, so a condition on one would read
+    # an undefined property and this job would be skipped in every run - a check wired to nothing, which
+    # is the failure it exists to catch. The linux leg always runs for this product.
+    #
+    # Ten minutes, measured rather than rounded. This job has no runs of its own yet, so the figures are
+    # from running its two steps here against the published 2.6.17 asset: unpacking the 75 MB deb and
+    # extracting app.asar 4.9 s, the digest comparison 0.24 s. On a runner, add the checkout, the
+    # artifact download and a cold `npx @electron/asar` fetch - call it two minutes. The ceiling that
+    # matters is inside the check itself: each url it fetches has --max-time 120, and there are two, so
+    # four minutes is the worst case it can spend before it says COULD-NOT-RUN. Ten is that plus room,
+    # and short enough that a hung fetch cannot hold a release open. Replace this with the job's own
+    # maximum plus headroom once it has run a few times.
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tooling is main's, not the product branch's: the package came out of the artifact and
+          # this job only reads it back.
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: dist
+      - name: Read the page out of the package the release built
+        run: |
+          set -e
+          deb=$(ls dist/*.deb 2>/dev/null | head -1)
+          [ -n "$deb" ] || { echo "::error::no .deb in the release artifact, so there is no package to read"; ls -la dist; exit 1; }
+          echo "reading $deb"
+          mkdir -p unpack && cd unpack
+          ar x "../$deb"
+          tar xf data.tar.xz
+          ASAR=$(find . -name app.asar -path '*resources*' | head -1)
+          [ -n "$ASAR" ] || { echo "::error::the package carries no resources/app.asar"; find . -name '*.asar'; exit 1; }
+          echo "asar: $ASAR"
+          npx --yes @electron/asar@3 extract "$ASAR" rb
+          test -f rb/renderer/index.html || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
+          echo "packaged page: $(wc -c < rb/renderer/index.html) bytes, version.json $(node -p "require('./rb/renderer/version.json').version")"
+      - name: The page in the package is the page the deployment serves
+        run: |
+          set -e
+          # The address comes from the package, not from this file: version.json records the site the
+          # shell was fetched from, which is the address the package says it wraps. A constant here
+          # would be a second copy of that fact and could compare against a site this build never read.
+          site=$(node -p "require('./unpack/rb/renderer/version.json').site")
+          echo "the package says it wraps: $site"
+          rc=0
+          python3 tools/release/check-package-matches-deployment.py --asar-dir unpack/rb --site "$site" || rc=$?
+          case "$rc" in
+            0) ;;
+            1) echo "::error::the package carries a page the deployment does not serve - an installed app would show a page the site has moved past"; exit 1 ;;
+            *) echo "::error::the comparison could not be made, so nothing in this run says the package matches the deployment"; exit 1 ;;
+          esac

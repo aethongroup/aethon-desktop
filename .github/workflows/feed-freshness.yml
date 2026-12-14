@@ -23,7 +23,12 @@ name: Update feeds stay fresh
 # that means to write such a feed - says so with --allow-dropped-fields and throws it away.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Every 15 minutes cost 235 runs on 2026-12-12, each one a full generation plus a probe, and each
+    # dispatch of the publisher behind it is a deploy with a link check over about 2 GB. Halved on
+    # 2026-12-13 while the family came back from the pause: a stale feed is a release that is not offered
+    # for half an hour, and that is the trade this makes against the request budget. The probe still only
+    # asks for a publish when the live feed is actually behind, so a quiet day is cheap.
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -86,33 +91,19 @@ jobs:
 
       - name: Is the live feed behind the release feed?
         id: behind
+        env:
+          SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
-          # `generated` is a timestamp, not content. Comparing it would say "different" on every run
-          # and turn this into an unconditional deploy every quarter hour.
-          #
-          # checkedAt and checkedSha256 are the record of one link check, not part of the build list:
-          # this probe cannot write them without paying for --check-links, so comparing them would say
-          # "different" on every run and dispatch the publisher every quarter hour. They are used for
-          # the opposite question, below.
-          strip() { jq -S 'walk(if type == "object" then del(.generated, .checkedAt, .checkedSha256) else . end)'; }
-          live=$(curl -sS --max-time 20 "$SITE/versions.json" || echo '{}')
-          want=$(strip < downloads/versions.json)
-          got=$(printf '%s' "$live" | strip 2>/dev/null || echo '{}')
-          # A row that states a sha256 and carries no checkedAt is a row whose link check was lost, not
-          # a row that was never checked: on 2026-12-10 every one of the 63 rows had both, then none
-          # did. The publisher's decide step refuses to skip while this is true, so ask it to run.
-          unchecked=$(printf '%s' "$live" | jq '[.. | objects | select(has("sha256")) | select(has("checkedAt") | not)] | length' 2>/dev/null || echo 0)
-          if [ "${unchecked:-0}" != "0" ]; then
-            echo "behind=true" >> "$GITHUB_OUTPUT"
-            echo "the live feed has $unchecked row(s) that state a sha256 and carry no checkedAt: their link check is missing"
-          elif [ "$want" = "$got" ]; then
-            echo "behind=false" >> "$GITHUB_OUTPUT"
-            echo "the live feed already names every published build"
-          else
-            echo "behind=true" >> "$GITHUB_OUTPUT"
-            echo "the live feed does not match the release feed"
-          fi
+          # The verdict lives in tools/release/feed-behind.mjs so a fixture can drive it in both
+          # directions with no network. It used to be inline bash here, and it was the one step in this
+          # job that 24 consecutive runs had never seen go red: a step nobody has seen fail is a step
+          # nobody knows works. The same job spent an hour producing eight reds that all meant "correct
+          # build", which is that failure from the other side.
+          node tools/release/feed-behind.mjs --self-test
+          curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json \
+            || echo "the live feed could not be fetched, so the verdict below asks for a publish rather than claiming either answer"
+          node tools/release/feed-behind.mjs --live /tmp/live-versions.json --want downloads/versions.json --github-output "$GITHUB_OUTPUT"
 
       - name: Ask the download page to regenerate and deploy
         if: steps.behind.outputs.behind == 'true'
@@ -140,6 +131,17 @@ jobs:
             exit 3
           fi
           before=${before:-0}
+          # One regeneration at a time, and nothing cancels. The publisher's quarantine job used to
+          # cancel everything queued behind it - and with a queue this deep that meant a cancelling run
+          # cleared the pending regenerations and then failed itself, so the feed was never written.
+          # The cap lives here instead: if a regeneration is already waiting or running, this tick adds
+          # nothing, because the one already queued carries the newer releases anyway.
+          BUSY=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")] | length' 2>/dev/null || echo "")
+          if [ -n "${BUSY:-}" ] && [ "${BUSY:-0}" != "0" ]; then
+            echo "skip: ${BUSY} regeneration(s) already queued or running, and none of them is cancelled. This tick adds nothing; the queued one carries the newer releases."
+            exit 0
+          fi
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
           id=""
@@ -165,7 +167,15 @@ jobs:
             # is whether a newer generation published, and the edge answers it.
             echo "the publisher run did not end green; asking whether a newer generation replaced it in the deploy queue"
             gh run view "$id" --repo "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -20 || true
-            SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || exit 1
+            rc=0
+            # A verdict of 3 is COULD-NOT-RUN - the run could not be read, or was still in a queue when
+            # the wait ran out. That is not the publisher failing, and it must not borrow a failure's
+            # words: it leaves the job with 3 so the next person reads "nobody has looked yet" rather
+            # than hunting a red in the publisher. Measured 2026-12-12: a queued run was reported as
+            # "FAIL: run ... could not be read (no conclusion)".
+            SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || rc=$?
+            if [ "$rc" = 3 ]; then exit 3; fi
+            if [ "$rc" != 0 ]; then exit 1; fi
           fi
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
 
@@ -198,37 +208,99 @@ jobs:
           test -f downloads/versions.json || { echo "FAIL: this run has no generated feed to compare the edge against, so its freshness was not measured"; exit 1; }
           row=$(jq -r '[.products | to_entries[] | .key as $p | .value.platforms | to_entries[]
                         | select(.value.published != null and .value.file != null)
-                        | {p: $p, os: .key, published: .value.published, file: .value.file}]
+                        | {p: $p, os: .key, published: .value.published, file: .value.file, tag: .value.tag}]
                        | sort_by(.published) | .[-1]
-                       | "\(.published)|\(.p)|\(.os)|\(.file)"' downloads/versions.json)
+                       | "\(.published)|\(.p)|\(.os)|\(.file)|\(.tag)"' downloads/versions.json)
           test -n "$row" && test "$row" != "null" || { echo "FAIL: the generated feed carries no published row, so there is nothing to compare the edge against"; exit 1; }
           rel_at=${row%%|*}; rest=${row#*|}
           p=${rest%%|*}; rest=${rest#*|}
-          os=${rest%%|*}; file=${rest#*|}
+          os=${rest%%|*}; rest=${rest#*|}
+          file=${rest%%|*}; row_tag=${rest#*|}
+          # jq prints the word null for a row that carries no tag, and a row with no tag is compared by file name.
+          [ "$row_tag" = "null" ] && row_tag=""
           age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
           echo "the newest release in the feed is ${p}/${os}, ${file}, published ${rel_at} (${age} minute(s) ago)"
           if [ "$age" -le "$TOLERANCE_MIN" ]; then
             echo "that is inside the ${TOLERANCE_MIN}-minute window a release has to reach the edge, so freshness is not judged yet"
             exit 0
           fi
-          loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
-          test -n "$loc" || { echo "FAIL: the edge answers nothing for /latest/${p}/${os}, so it is not serving the newest release"; exit 1; }
-          want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
-          echo "the edge answers /latest/${p}/${os} with: ${loc}"
-          case "$loc" in
-            *"$want") echo "the edge names the newest release's own file, so the edge is fresh" ;;
+          # Where the chain ENDS, not what its first hop says. Since the /gh shim went in, /latest answers
+          # 302 to the router and the router answers 302 to the asset, so the first Location is a different
+          # string from the release URL by construction. Comparing that first hop made this step red for
+          # correct builds - 8 in 20 in one hour, every one of them a correct build - and it would have been
+          # equally red for a stale one, which is the worst state a check can be in: the alarm it exists for
+          # becomes invisible behind its own noise.
+          #
+          # The tag is the thing that carries meaning. The /gh form and the release form of the same release
+          # are two spellings of one fact, so the tag is compared and the rest of the URL is not.
+          final=$(curl -sSLI -o /dev/null -w '%{http_code} %{url_effective}' --max-time 40 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+          code=${final%% *}; url=${final#* }
+          case "$code" in
+            200|206) ;;
             *)
-              echo "FAIL: the newest release is ${age} minutes old and the edge still answers /latest/${p}/${os} with"
-              echo "      ${loc}"
-              echo "      which is not ${file}. Every app that reads this route is offered the older build."
-              echo "      This is not a slow deploy. Read the publisher's runs: a green one that yielded did not deploy,"
-              echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
-              exit 1 ;;
+              # A HEAD that one hop will not answer is not a stale edge. Ask again for one byte before judging.
+              final=$(curl -sSL -o /dev/null -H 'range: bytes=0-0' -w '%{http_code} %{url_effective}' --max-time 60 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+              code=${final%% *}; url=${final#* } ;;
+          esac
+          test -n "${code:-}" || { echo "FAIL: the edge answers nothing for /latest/${p}/${os}, so it is not serving the newest release"; exit 1; }
+          case "$code" in
+            200|206) ;;
+            *) echo "FAIL: following /latest/${p}/${os} end to end answered ${code} at ${url:-<no url>}, so the route does not lead to a file"; exit 1 ;;
+          esac
+          # The tag sits in the path in both shapes: /releases/download/<tag>/<file> and /gh/<owner>/<repo>/<tag>/<file>.
+          path_only=${url%%\?*}
+          case "$path_only" in
+            */releases/download/*) after=${path_only#*/releases/download/}; end_tag=${after%%/*} ;;
+            */gh/*) after=${path_only#*/gh/}; after=${after#*/}; after=${after#*/}; end_tag=${after%%/*} ;;
+            *) end_tag="" ;;
+          esac
+          echo "the chain for /latest/${p}/${os} ends at ${url} (${code}); the tag in its path is '${end_tag}', the feed names '${row_tag}'"
+          if [ -n "$end_tag" ] && [ -n "$row_tag" ]; then
+            if [ "$end_tag" = "$row_tag" ]; then echo "the chain ends on the tag the feed names, so the edge is fresh"; exit 0; fi
+            echo "FAIL: the newest release is ${age} minutes old and the chain from /latest/${p}/${os} ends on tag ${end_tag},"
+            echo "      while the feed names ${row_tag} (${file}). Every app that reads this route is offered the older build."
+            echo "      This is not a slow deploy. Read the publisher's runs: a green one that yielded did not deploy,"
+            echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
+            exit 1
+          fi
+          # No tag in the path: a shape this does not know (an R2 signed address, say). Then the file name is
+          # the only fact left that means anything, and it is compared rather than guessed at.
+          want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
+          case "$path_only" in
+            *"$want") echo "the chain ends on ${file}, the file the feed names, so the edge is fresh" ;;
+            *)
+              # A row with no tag is compared by file name, so the message says there was no tag rather
+              # than substituting a placeholder for it: a placeholder is a value, and this is an absence.
+              if [ -n "$row_tag" ]; then tag_phrase="the tag $row_tag"; else tag_phrase="no tag (the feed names none for this row)"; fi
+              echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}"; exit 1 ;;
           esac
 
+      - name: Restore the last route walk
+        uses: actions/cache@v4
+        with:
+          path: .audit-state
+          key: route-audit-${{ github.run_id }}
+          restore-keys: route-audit-
+      - name: Decide whether the router must be walked this run
+        id: audit_gate
+        run: |
+          want=$(node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))")
+          have=$(cat .audit-state/digest 2>/dev/null || echo none)
+          walked=$(cat .audit-state/walked_at 2>/dev/null || echo 0)
+          age=$(( $(date -u +%s) - walked ))
+          if [ "$want" != "$have" ]; then
+            echo "walk=yes" >> "$GITHUB_OUTPUT"
+            echo "the feed changed since the last walk ($have -> $want), so every route will be walked"
+          elif [ "$age" -gt 7200 ]; then
+            echo "walk=yes" >> "$GITHUB_OUTPUT"
+            echo "the feed has not changed, but the last walk was $((age/60)) minutes ago, so the router is walked again: a router that breaks under a standing feed is what this audit is for"
+          else
+            echo "walk=no" >> "$GITHUB_OUTPUT"
+            echo "SKIPPED: the feed is unchanged and was walked $((age/60)) minutes ago, so no route was walked this run. A skip is not a pass and says nothing about the router."
+          fi
       - name: What do the two hosts actually answer on /latest? (read-only, reports only)
         # Two hosts answer /latest/<product>/<os> and they are not the same object: the Worker
-        # (aethon-dl.aethongroup.workers.dev) resolves live against the release list, and datum-dl.pages.dev
+        # (the Worker host, DL_WORKER_HOST) resolves live against the release list, and datum-dl.pages.dev
         # serves a static _redirects snapshot frozen at the last regeneration. On 2026-12-11 a lane read the
         # Worker at 00:25:50 and the Pages host at 00:28:20, saw two prism-web tags, and concluded the Worker
         # had gone backwards. It had not; two different hosts had been read as one. So this step names the
@@ -242,8 +314,64 @@ jobs:
         # published release on all 94 routes, and the Pages snapshot named prism-web-vcd4b96c on
         # /latest/prism/web while the Worker named prism-web-v9f2e37f - a person clicking a download on the
         # Pages host getting an older build than the router names.
-        if: always()
+        # Gated 2026-12-12: this walk is 94 routes through the router and 94 through the Pages door,
+        # 188 requests every quarter hour, and it spent the account's Workers quota along with the rest
+        # of the fleet (Error 1027 on both Worker hosts that afternoon, while static documents answered
+        # in 0.19s). It now walks when the feed it audits has changed, or when the last walk is more
+        # than two hours old. The staleness bound is the part that matters: a router that breaks while
+        # the feed stands still is exactly the state this audit exists to see, so "nothing changed" is
+        # never a reason to skip it for good. A skip prints its own sentence and is not a pass.
+        if: always() && steps.audit_gate.outputs.walk == 'yes'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/release/edge-route-audit.mjs --feed downloads
+      - name: Record that this feed has been walked
+        if: always() && steps.audit_gate.outputs.walk == 'yes'
+        run: |
+          mkdir -p .audit-state
+          node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))" > .audit-state/digest
+          date -u +%s > .audit-state/walked_at
+      - name: The live feed is not behind when this job ends
+        # The dispatch step above can end green without publishing anything: when a regeneration is
+        # already queued or running it prints "skip" and exits 0. That skip is right about content - the
+        # queued run carries the newer releases - but it leaves a green that means "someone else is on
+        # it", which reads exactly like "nothing to do". Measured 2026-12-12: the live feed was behind
+        # from 11:56Z and ticks in that window ended green for that reason.
+        #
+        # So the job ends by asking the question again, of the live feed, and this is the only step whose
+        # green means the fact rather than the action taken. The same tolerance the edge check above uses
+        # applies: a release younger than the publish-to-pointer window may legitimately still be in the
+        # queue, and a check that reds on every release is the noise that hid the real alarm this morning.
+        if: always()
+        env:
+          SITE: https://datum-dl.pages.dev
+          # The tolerance is passed by the workflow that owns the decision, not defaulted in the step: a
+          # step that invents "45 minutes is probably fine" is a step whose verdict nobody chose.
+          TOLERANCE_MIN: '45'
+        run: |
+          set -euo pipefail
+          if [ -z "${TOLERANCE_MIN:-}" ]; then
+            echo "COULD-NOT-RUN: TOLERANCE_MIN is not set, so how long a release may take to reach the edge was not known and the live feed was not judged. Nothing was measured."
+            exit 3
+          fi
+          test -f downloads/versions.json || { echo "FAIL: this run generated no feed, so whether the live feed is behind was not measured"; exit 1; }
+          rel_at=$(jq -r '[.products | to_entries[] | .value.platforms | to_entries[]
+                          | select(.value.published != null and .value.file != null) | .value.published]
+                         | sort | .[-1] // empty' downloads/versions.json)
+          test -n "$rel_at" || { echo "FAIL: the generated feed carries no published row, so there is no age to judge against"; exit 1; }
+          age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
+          echo "the newest release in the generated feed was published ${rel_at} (${age} minute(s) ago)"
+          curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/after.json || echo "the live feed could not be fetched at the end of this run, so the verdict below asks for a publish rather than claiming either answer"
+          out=$(node tools/release/feed-behind.mjs --live /tmp/after.json --want downloads/versions.json) || { echo "FAIL: the live feed could not be compared at the end of this run"; exit 1; }
+          echo "$out"
+          case "$out" in
+            *behind=true*)
+              if [ "$age" -le "$TOLERANCE_MIN" ]; then
+                echo "the live feed is behind, and the newest release is ${age} minute(s) old - inside the $TOLERANCE_MIN-minute window a release has to reach the edge, so this is not judged yet"
+                exit 0
+              fi
+              echo "FAIL: this job ended with the live feed still behind the release feed, and the newest release is ${age} minute(s) old, past the $TOLERANCE_MIN-minute window. The line above names the row that is stale, so this is not a slow deploy."
+              exit 1 ;;
+          esac
+          echo "the live feed names every published build at the end of this job"

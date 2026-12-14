@@ -1,0 +1,88 @@
+name: IDENT screen frames
+
+# Captures what the published package actually shows, on a device, per screen.
+# The build gate proves the app opens and stays in front; it does not prove the screens are there.
+# This installs a published APK the way a user installs it, taps the app's own navigation by the
+# text it renders, and uploads one frame per screen, in both themes.
+#
+# It does not photograph an empty app and stop there. After the at-rest set it adds two templates
+# from the built-in library, runs one to success, starts the approval template and photographs the
+# queue with a real decision waiting, then takes the decision and photographs the result. The
+# numbers on those frames are numbers the app produced.
+#
+# It builds nothing and publishes nothing: an input names the release to photograph.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag holding the APK to photograph (for example ident-android-v2.2.37)"
+        required: true
+      asset:
+        description: "Asset name inside that release (blank = the first .apk)"
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Fetch the published APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          if [ -n "$ASSET" ]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir apk
+          else
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+          fi
+          ls -l apk
+          test -n "$(ls apk/*.apk 2>/dev/null)" || { echo "FAIL: no APK in $TAG"; exit 1; }
+
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Photograph every screen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          # Each line below is run in its own shell by this action - a variable set on one line is
+          # gone on the next, and so is `set -e`. The first attempt at this step set APK on one line
+          # and used it on the next, so the script was handed an empty path and adb reported
+          # "filename doesn't end .apk or .apex: -g". One line, no shared state.
+          script: |
+            python3 tools/release/ident-screen-frames.py "$(ls apk/*.apk | head -1)" frames
+            ls -l frames
+
+      # Always, not only on success: when the drive stops halfway, the frames it did take and the
+      # dump that shows where it stopped are the evidence. The capture step itself decides whether
+      # a frame is usable; this one only carries the frames out of the runner.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ident-screen-frames
+          path: frames/
+          if-no-files-found: warn

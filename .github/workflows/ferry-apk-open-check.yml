@@ -1,0 +1,87 @@
+name: FERRY APK open check - the published bytes, installed and opened
+# What a person does with the link: download it, install it, open it. This does exactly that with the
+# bytes the release serves rather than with a rebuild of the same sources, and it keeps the frame of the
+# screen it lands on. The gate proves the tree; this proves the file somebody can actually get.
+#
+# FERRY's build is not byte-reproducible - three builds of one commit and version gave three sha256 - so
+# "the gate passed" and "this download installs and comes up" are different sentences. This is the second.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'URL of the published APK to install and open'
+        required: true
+        type: string
+      apk_sha256:
+        description: 'sha256 the download must have (a prefix is enough); empty measures whatever the URL serves and says so'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: Fetch the published build and hold it to the sha256 the release publishes
+        shell: bash
+        env:
+          URL: ${{ inputs.apk_url }}
+          WANT: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          # No token and no cookie: this is the request a person's phone makes from the link, and a URL
+          # that needs a session is not a link that opens on a phone.
+          CODE=$(curl -sSL -o FERRY.apk -w '%{http_code}' "$URL" || true)
+          echo "published build: HTTP $CODE from $URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the link answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum FERRY.apk | cut -d' ' -f1)
+          echo "published build: $(stat -c%s FERRY.apk) bytes, sha256 $GOT"
+          if [ -z "$WANT" ]; then
+            echo "no sha256 was given, so this run measures whatever the link served and does not hold it to the release"
+          else
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the bytes are the ones the release names ($WANT)" ;;
+              *) echo "FAIL: the link served $GOT and the release names $WANT, so what would install is not what was published"; exit 1 ;;
+            esac
+          fi
+          echo "APK=$PWD/FERRY.apk" >> "$GITHUB_ENV"
+
+      - name: The open check's own cases, before it is trusted to judge a download
+        # Eight cases, each one isolating the rule it names: removing any of the six rules and running this
+        # takes the suite red and names the case. A case that carried empty facts let the next rule answer
+        # for it, and removing that rule left the suite green - which is what these cases are shaped to stop.
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -e
+          bash tools/release/ferry-open-check.sh --self-test
+
+      - name: Install it, open it, and photograph the screen it lands on
+        timeout-minutes: 35
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          EV: ${{ github.workspace }}/ev
+        with:
+          script: bash tools/release/ferry-open-check.sh
+          target: default
+          memory: '4096'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-open-check
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14

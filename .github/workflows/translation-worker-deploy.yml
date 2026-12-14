@@ -11,15 +11,41 @@ name: Translation worker deploys, and proves the door is bounded after
 # translation, so a failed readback rolls the worker back to the version that was serving before.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'tools/translation-worker/**'
-      - '.github/workflows/translation-worker-deploy.yml'
-
+  # NO PUSH TRIGGER, ON PURPOSE, AND IT MUST NOT COME BACK.
+  #
+  # The worker this file deploys is datum-tr, and the script that is running is not the copy in this
+  # repo. aethongroup/prism/tools/translation-worker/worker.js is byte-identical to the deployed module
+  # (sha256 6a369663... on the fetched module, the repo file and origin/main, 2026-12-14) and it carries
+  # what the copy here does not: the /spend route, which books one row per Workers AI call to the
+  # Analytics Engine dataset `ai_spend` with the caller's `product` from the request body, and the
+  # per-IP and per-day neuron caps. The copy here is an older source of the same worker, 757 lines
+  # against prism's 894.
+  #
+  # Measured 2026-12-14: GET https://datum-tr.aethongroup.workers.dev/spend answers 405
+  # {"error":"method_not_allowed","use":"POST /spend"}, so the route is live; the 404 this repo's copy
+  # returns lists three paths and /spend is not one of them. A push under tools/translation-worker/**
+  # therefore deployed the older copy over the running one and stopped every product's spend
+  # attribution, silently: translation kept working, the rows stopped, nothing went red.
+  #
+  # Until the live script is the copy in this repository - which it is not, and which is a decision for
+  # whoever owns prism rather than something to fix by adding a third copy - a deploy from here is a
+  # rollback. Dispatch by hand only when the tree here is known to be the newer one, which today it is
+  # not.
 permissions:
   contents: read
 
 concurrency:
+  # Never cancelled: this run's output is a surface other work reads, so a cancelled deploy leaves it on the
+  # previous bytes while every check downstream reads the new tree - a false green wearing a real deploy's
+  # clothes.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
   group: translation-worker-deploy-${{ github.ref }}
   cancel-in-progress: false
 
@@ -40,9 +66,58 @@ jobs:
         with:
           node-version: '22'
 
+      - name: The worker's source comes from its owner, at a commit in the owner's history
+        # datum-tr's source lives in aethongroup/prism. This repository keeps the deploy, not the source:
+        # it had a second, older copy of the worker once, and a push here deployed that copy over the
+        # running one and stopped every product's spend attribution without a red step. One owner, one
+        # deployer, and the pin is what stops this workflow running a tree nobody reviewed.
+        #
+        # The pin is a 40-character sha and it has to be a commit in prism's own history - a pin naming a
+        # tree that exists nowhere in the owner's branch is the same failure as deploying an uncommitted
+        # bundle, only quieter. The ancestry check below is the one that would have caught that.
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/prism
+          ref: b55e128652e81684b3266ffda1925a913b4d5fb6
+          path: pinned
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: The pinned commit is in the owner's history, and the tree can still spend and stop
+        shell: bash
+        run: |
+          set -euo pipefail
+          PIN=$(python3 - <<'PY'
+          import re
+          for line in open('.github/workflows/translation-worker-deploy.yml'):
+              m = re.search(r'ref: ([0-9a-f]{40})$', line.strip())
+              if m:
+                  print(m.group(1)); break
+          PY
+          )
+          test -n "$PIN" || { echo "FAIL: this workflow names no 40-character pin, so what would be deployed is whatever the branch holds now"; exit 1; }
+          GOT=$(git -C pinned rev-parse HEAD)
+          echo "pinned $PIN, checked out $GOT"
+          test "$GOT" = "$PIN" || { echo "FAIL: the checkout is at $GOT and the workflow pins $PIN"; exit 1; }
+          git -C pinned rev-parse --verify --quiet origin/main >/dev/null || { echo "COULD-NOT-RUN: prism's main branch is not in this checkout, so whether the pin is in the owner's history was not measured"; exit 3; }
+          git -C pinned merge-base --is-ancestor "$PIN" origin/main \
+            || { echo "FAIL: $PIN is not an ancestor of prism's main, so this deploy would run a tree the owner's history does not contain"; exit 1; }
+
+          # The guard, and then its own self-test: a tree with the spend route taken out has to be refused,
+          # or the guard is the only thing between this workflow and a repeat of the rollback it was
+          # written for and nobody has seen it fire.
+          bash tools/release/assert-worker-source.sh pinned/tools/translation-worker
+          bash tools/release/assert-worker-source.sh pinned/tools/translation-worker --self-test
+
       - name: The limits pass their own tests before anything is deployed
         shell: bash
-        run: node tools/translation-worker/test-limits.mjs
+        run: |
+          set -euo pipefail
+          # Run from the pinned tree, so what is tested is what ships.
+          for t in test-limits test-spend test-fragment test-script-guard test-short-label; do
+            echo "--- $t"
+            node "pinned/tools/translation-worker/$t.mjs"
+          done
 
       - name: Remember the version serving now, so a bad deploy can go back to it
         shell: bash
@@ -67,8 +142,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -euo pipefail
-          grep -q 'name = "datum-tr"' tools/translation-worker/wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          npx --yes wrangler@3 deploy -c tools/translation-worker/wrangler.toml 2>&1 | tail -12
+          W=pinned/tools/translation-worker
+          grep -q 'name = "datum-tr"' "$W/wrangler.toml" || { echo "FAIL: the pinned tree's wrangler.toml does not deploy the worker the routes live on"; exit 1; }
+          npx --yes wrangler@3 deploy -c "$W/wrangler.toml" 2>&1 | tail -12
 
       - name: The live route says it is alive and nothing more
         shell: bash
@@ -94,21 +170,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          R=$(curl -sS -m 30 -X POST "$U/translate" -H 'content-type: application/json' \
-            --data '{"source":"en","target":"fr","strings":["Archive project"]}')
-          echo "translate: $R"
-          python3 - "$R" <<'PY'
+          R=$(curl -sS -m 30 -o /tmp/tr.json -w '%{http_code}' -X POST "$U/translate" -H 'content-type: application/json' \
+            --data '{"source":"en","target":"fr","strings":["Archive project"]}' || echo 000)
+          echo "translate: http $R $(cat /tmp/tr.json 2>/dev/null | head -c 400 || true)"
+          python3 - "$R" /tmp/tr.json <<'PY'
           import json, sys
-          b = json.loads(sys.argv[1])
-          one = (b.get("results") or [{}])[0]
-          # Either an answer or the account's quota refusal is a pass: both prove the AI binding is
-          # intact and the request reached the model. A 400 or an exception is the deploy's fault.
-          if one.get("out"):
-              print("ok: the binding answered with a translation")
-          elif one.get("rejected") in ("account_quota", "model_error"):
-              print("ok: the binding answered with a quota refusal (%s), so the binding is intact" % one.get("rejected"))
+          status, path = sys.argv[1], sys.argv[2]
+          # A pass here means the request reached the model binding and came back with an answer from it.
+          # Exactly two answers prove that: a translation, or the account's own quota refusal. Everything
+          # else is the deploy's fault and must fail the readback, including a body that does not parse
+          # (a 500 page, a missing secret) and model_error - "invalid data for input" is the model being
+          # handed something it cannot use, which is what a broken binding or a bad model id looks like,
+          # and this step used to accept it as proof that the binding was intact.
+          try:
+              raw = open(path, encoding='utf-8', errors='replace').read()
+              b = json.loads(raw)
+          except Exception as e:
+              print("FAIL: the route did not answer with JSON (http %s): %s" % (status, e))
+              raise SystemExit(1)
+          if status != '200':
+              print("FAIL: the route answered http %s: %r" % (status, b))
+              raise SystemExit(1)
+          one = (b.get('results') or [{}])[0] if isinstance(b, dict) else {}
+          if one.get('out'):
+              print('ok: the binding answered with a translation')
+          elif one.get('rejected') == 'account_quota':
+              print('ok: the binding answered with the account quota refusal, so the binding is intact')
+          elif one.get('rejected') == 'model_error':
+              print('FAIL: the binding refused with model_error (%r), which is a model or input fault, not proof the binding works' % (one.get('message'),))
+              raise SystemExit(1)
           else:
-              print("FAIL: the request did not reach the model: %r" % (b,))
+              print('FAIL: the request did not reach the model: %r' % (b,))
               raise SystemExit(1)
           PY
 
@@ -130,6 +222,113 @@ jobs:
               print("FAIL: a 5,000-cell request was not refused by the cap: %r" % (b,))
               raise SystemExit(1)
           PY
+
+      - name: The deployed prompt names every invariant name the repo holds
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Two facts, and neither can stand in for the other. The self-test proves the check can fail
+          # on this run, by dropping a name from the tree's own list and requiring the comparison to see
+          # it. The check itself reads the script Cloudflare is serving, because /health answers ok:true
+          # and nothing more, and the model's own answer is not a count of what it was told.
+          node tools/translation-worker/assert-deployed-names.mjs --selftest
+
+          curl -sS -f -D /tmp/hdr.txt -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" \
+            -o /tmp/deployed-worker.bin \
+            || { echo "COULD-NOT-RUN: the deployed script could not be fetched, so what the Worker was told is unknown. This is not a pass."; exit 3; }
+
+          # A single-module worker comes back as its own source; anything else comes back as multipart.
+          # Both are read here so the check never has to guess which shape it was given.
+          CT=$(grep -i '^content-type:' /tmp/hdr.txt | tail -1 | tr -d '\r')
+          echo "$CT"
+          python3 - "$CT" <<'PY'
+          import re, sys
+          ct = sys.argv[1]
+          raw = open('/tmp/deployed-worker.bin', 'rb').read()
+          if 'multipart' in ct:
+              parts = re.split(rb'\r?\n--[0-9A-Za-z\'\-]+', raw)
+              best = b''
+              for part in parts:
+                  if b'.js' in part.split(b'\r\n\r\n', 1)[0] and len(part) > len(best):
+                      best = part
+              raw = best.split(b'\r\n\r\n', 1)[1] if b'\r\n\r\n' in best else best
+          open('/tmp/deployed-worker.js', 'wb').write(raw)
+          print('deployed script: %d bytes' % len(raw))
+          PY
+
+          node tools/translation-worker/assert-deployed-names.mjs --file /tmp/deployed-worker.js
+
+      - name: The spend row lands, and the deploy kept the binding that writes it
+        # A deploy that drops SPEND_ANALYTICS turns the per-product counter into a silent no-op: no error,
+        # no row, and every product's spend merges back into one unattributable pile. So the bindings are
+        # read off the running script, and a row is written and read back out of the dataset rather than
+        # assumed from the fact that the POST answered ok.
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          grep -q '"/spend"' /tmp/deployed-worker.js || { echo "FAIL: the deployed script carries no /spend route, so no call site outside the worker can book its spend"; exit 1; }
+          grep -qi 'SPEND_ANALYTICS' /tmp/deployed-worker.js || { echo "FAIL: the deployed script never names SPEND_ANALYTICS, so the rows it would write have nowhere to go"; exit 1; }
+
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings" -o /tmp/settings.json \
+            || { echo "COULD-NOT-RUN: the running script's settings could not be read, so whether the bindings survived is unknown."; exit 3; }
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open('/tmp/settings.json'))
+          if not d.get('success'):
+              print('COULD-NOT-RUN: the settings call failed: %s' % json.dumps(d.get('errors'))[:200]); sys.exit(3)
+          names = {b.get('name'): b.get('type') for b in (d.get('result') or {}).get('bindings') or []}
+          print('bindings: %s' % json.dumps(names, sort_keys=True))
+          missing = [n for n in ('AI', 'TR_ANALYTICS', 'SPEND_ANALYTICS') if n not in names]
+          if missing:
+              print('FAIL: the running script is missing %s - spend rows or request rows would stop being written' % ', '.join(missing)); sys.exit(1)
+          PY
+
+          PRODUCT="verify-cortex-$RANDOM"
+          curl -sS -X POST "https://$WORKER.aethongroup.workers.dev/spend" -H 'content-type: application/json' \
+            -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" | tee /tmp/spend-post.json
+          # The route answers with the worker's own json(), which is pretty-printed: read the field, not
+          # the spacing. A grep for "ok":true passed on nobody's machine and failed this one.
+          python3 - <<'PY' || { echo "FAIL: POST /spend did not answer ok: $(cat /tmp/spend-post.json)"; exit 1; }
+          import json, sys
+          b = json.load(open('/tmp/spend-post.json'))
+          print('POST /spend answered %s' % json.dumps(b))
+          sys.exit(0 if b.get('ok') is True else 1)
+          PY
+
+          # Analytics Engine is not instant. Thirty seconds is the window the sync lane measured; a row
+          # that is not there after that is not a slow row.
+          sleep 30
+          for i in 1 2 3; do
+            CODE=$(curl -sS -o /tmp/ae.txt -w '%{http_code}' -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/analytics_engine/sql" \
+              -H "Authorization: Bearer $CF" \
+              --data "SELECT blob1, blob2, blob3, sum(double1) AS neurons, count() AS rows FROM ai_spend WHERE blob1 = '$PRODUCT' AND timestamp > NOW() - INTERVAL '1' HOUR GROUP BY blob1, blob2, blob3 FORMAT JSON")
+            if [ "$CODE" != "200" ]; then
+              echo "COULD-NOT-MEASURE: the ai_spend query answered HTTP $CODE, so whether the row landed was not measured: $(head -c 200 /tmp/ae.txt)"
+              exit 3
+            fi
+            if python3 - "$PRODUCT" <<'PY'
+          import json, sys
+          want = sys.argv[1]
+          rows = json.load(open('/tmp/ae.txt')).get('data') or []
+          hit = [r for r in rows if r.get('blob1') == want]
+          print('ai_spend rows for %s: %s' % (want, json.dumps(hit)))
+          sys.exit(0 if hit else 1)
+          PY
+            then
+              echo "PASS: the row this deploy wrote is in ai_spend, so the counter is not a no-op"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "FAIL: POST /spend answered ok but no row appeared in ai_spend within 70s, so the counter is a no-op"
+          exit 1
 
       - name: Roll back when the readback failed
         if: failure()

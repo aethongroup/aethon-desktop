@@ -21,6 +21,25 @@ inputs:
 runs:
   using: composite
   steps:
+    # The same guard as android-emu: this action runs a script out of the calling workspace, so the caller
+    # must have the harness checked out at path: harness and this copies it over tools/ first.
+    - name: The harness judges this build, not the tree it built
+      shell: bash
+      run: |
+        set -e
+        if [ ! -d harness/tools ]; then
+          echo "FAIL: this workspace has no harness/tools, so the checker this action runs would come from the"
+          echo "      tree under test. Add to the calling workflow:"
+          echo "        - uses: actions/checkout@v4"
+          echo "          with:"
+          echo "            ref: \${{ github.sha }}"
+          echo "            path: harness"
+          echo "      Nothing was measured."
+          exit 1
+        fi
+        rm -rf tools
+        cp -a harness/tools tools
+        echo "the harness judges this build: tools/ is the copy from $(cd harness && git rev-parse HEAD 2>/dev/null || echo 'the checked-out commit')"
     - shell: bash
       env:
         PRODUCT: ${{ inputs.product }}

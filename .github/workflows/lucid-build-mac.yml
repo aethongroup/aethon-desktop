@@ -27,6 +27,10 @@ on:
         description: Version the release must carry; the run fails if the payload disagrees
         required: true
         type: string
+      source_sha:
+        description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
+        required: true
+        type: string
 jobs:
   mac:
     runs-on: macos-15-intel
@@ -34,7 +38,58 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v58-desktop
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
+          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
+      # The tooling comes from the commit THIS workflow runs from, not from the tree it builds.
+      # The tree is checked out at ${{ inputs.source_sha }} on purpose - that is the code being built - but a
+      # tools/ script added after that commit is simply absent from it, and a job that runs an older
+      # copy of a gate reports old logic as current. NUR's publish died with exit 127 on exactly this
+      # on 2026-12-13, and it read as a dead emulator the first time. What is built stays at ${{ inputs.source_sha }};
+      # what checks it comes from here.
+      - name: The tooling this lane carries, which the build tree may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -d tools/release/ || { echo "FAIL: tools/release/ did not arrive from $GITHUB_SHA, so every gate below would run whatever the build tree happens to carry"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the tree being built stays as checked out"
+      - name: The tree is the sha this run names, and that sha is on the app branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH=gate-lucid-v58-desktop
+          WANT="${{ inputs.source_sha }}"
+          echo "source_sha=$WANT   branch=$BRANCH"
+          if ! git cat-file -e "${WANT}^{commit}" 2>/dev/null; then
+            echo "FAIL: $WANT is not a commit in this repository, so there is no tree to build."
+            exit 1
+          fi
+          git fetch --no-tags origin "$BRANCH"
+          TIP=$(git rev-parse FETCH_HEAD)
+          if ! git merge-base --is-ancestor "$WANT" "$TIP"; then
+            echo "FAIL: $WANT is not on $BRANCH, so it is not the app tree this workflow builds."
+            echo "      $BRANCH is at $TIP"
+            echo "      Pass a sha from that branch, or move the tree you meant onto it."
+            exit 1
+          fi
+          echo "HEAD is $(git rev-parse HEAD), which is what this run names"
+          echo "tree at HEAD: $(git ls-tree --name-only HEAD | tr '\n' ' ')"
+          echo "branch tip at start: $TIP" 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -101,7 +156,7 @@ jobs:
           # agent-client.js is required by main.js, and this leg never copied it: 1.10.12 shipped a dmg that
           # died at require('./agent-client') with no window (48702755760, 48700017198). The copy and its
           # hash check live in a script because this step is at GitHub's 21000-character dispatch limit.
-          bash tools/release/payload-file-guard.sh --payload /tmp/p --manifest /tmp/manifest.json --dest work --file agent-client.js
+          bash tools/release/payload-file-guard.sh --payload /tmp/p --manifest /tmp/manifest.json --dest work --file agent-client.js --file updatelog.cjs
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
           _got_work_www_index_html="$(shasum -a 256 work/www/index.html | cut -d' ' -f1 || true)"
           _want_work_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
@@ -178,7 +233,12 @@ jobs:
           # Inspect the package before launching it: a missing module reads at the probe as "no window", and
           # the module check that used to run after the probe never got a turn (1.10.12, three runs).
           bash ../tools/release/package-requires-guard.sh --dist dist --expect agent-client.js
-          rc=0; bash ../tools/release/mac-launch-check.sh || rc=$?; [ "$rc" = 0 ] || exit "$rc"
+          rc=0; bash ../tools/release/mac-launch-check.sh > /tmp/mac-launch.txt 2>&1 || rc=$?; cat /tmp/mac-launch.txt
+          # The comment above says 3 is could-not-measure - an x64 runner asked for the arm64 bundle - and
+          # that the run before this one printed "MAC LAUNCH NOT MEASURED" and then exited 1, so the one
+          # code that says "nothing was measured" was reported as "the app is broken". It still exited 3
+          # here, which the runner reads as a red. The adapter is what makes that comment true.
+          bash ../tools/release/gate-exit.sh "the packaged app launches and paints a window" "$rc" /tmp/mac-launch.txt || exit $?
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
           # Measure an app this step launched, with a user-data-dir of its own. The launch check leaves its
@@ -223,12 +283,36 @@ jobs:
           TAG="${{ inputs.tag }}"
           node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route, so a failed run leaves nothing servable.
-          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-            echo "release $TAG already exists; uploading to it"
-          else
-            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
-            echo "created $TAG as a draft"
-          fi
+          # Create-if-absent, and only on a real absence. On 1.10.16 this step ran `gh release view`
+          # against an exhausted API budget, read the 403 as "no such release", and created a SECOND
+          # draft carrying the same tag - which then refused the publish ("2 releases carry the tag
+          # lucid-desktop-v1.10.16"). A lookup that could not be read is not an absence.
+          _exists=unknown
+          _err=""
+          for _try in 1 2 3 4 5; do
+            if _err="$(gh release view "$TAG" --repo aethongroup/aethon-desktop 2>&1 >/dev/null)"; then
+              _exists=yes; break
+            fi
+            if printf '%s' "$_err" | grep -qiE 'release not found|HTTP 404|Not Found'; then
+              _exists=no; break
+            fi
+            echo "the release lookup could not be read (attempt $_try/5): $_err"
+            sleep $((_try * 10))
+          done
+          case "$_exists" in
+            yes)
+              echo "release $TAG already exists; uploading to it"
+              ;;
+            no)
+              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+              echo "created $TAG as a draft"
+              ;;
+            *)
+              echo "COULD-NOT-RUN: could not read whether $TAG exists, so creating it could make a second release carrying the same tag"
+              echo "               last answer: $_err"
+              exit 3
+              ;;
+          esac
           # A gate must never validate one build and ship another: if this release already carries a
           # .dmg, it is from an earlier attempt and may already have been downloaded and tested.
           node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" *.dmg *.dmg.sha256
@@ -251,6 +335,36 @@ jobs:
           WEBV=$(grep -oE 'const C = "[^"]+"' /tmp/p/www/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the payload has no sw.js cache version to compare the site against"; exit 1; }
           node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-mac-${{ inputs.version }}
+          path: |
+            *.dmg
+            *.dmg.sha256
+            mac-screen.png
+          compression-level: 0
+
+          retention-days: 3
+
+      - name: The release says which build it packages, beside its artifacts
+        # A desktop release is a .dmg, an .exe, an AppImage and a .deb, and none of them can be opened without a
+        # reader per format - which is why /dl/lucid/mac could hand out a release four versions behind the site
+        # and nothing said so. The leg that built the container writes down the one fact a comparison needs,
+        # from the sw.js it packaged rather than from a number typed into a workflow, and uploads it while the
+        # release is still a draft.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${{ inputs.tag }}"
+          WEBV=$(grep -oE 'const C = "v[0-9a-z]+"' rb/www/sw.js | grep -oE 'v[0-9a-z]+' | head -1)
+          test -n "$WEBV" || { echo 'FAIL: the packaged web has no build id in its sw.js, so the release cannot say which build it carries'; exit 1; }
+          node tools/release/desk-identity.mjs --container mac --build "$WEBV" --version "${{ inputs.version }}" --commit "$GITHUB_SHA" --payload "${{ inputs.payload_tag }}" --out build-identity-mac.json
+          gh release upload "$TAG" build-identity-mac.json --repo aethongroup/aethon-desktop --clobber
+          gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' | grep -qx 'build-identity-mac.json' || { echo 'FAIL: the identity document is not on the release after the upload'; exit 1; }
+
       - name: Publish the draft, now that the dmgs are read back and checked
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -271,22 +385,99 @@ jobs:
           # It is also bounded by this job's own timeout-minutes (35) minus two minutes, because a wait
           # longer than the job is a wait that gets cut off mid-line and reports nothing: run 48667566933
           # died at 40m13s and the log never said which leg had failed nineteen minutes earlier.
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .dmg,.exe,.AppImage,.deb --checks 60 --job-budget-seconds 2100 --siblings lucid-build-win.yml,lucid-build-linux.yml || exit 1
+          # The budget is only a bound when the wait knows when the job started: without --since the script
+          # measured its deadline from 1970, said "no bound", and fell back to --checks alone - 90 checks at
+          # 30s is 45 minutes inside a 40-minute job. That is how 1.10.17's Windows leg published at 13:14
+          # and was killed by the job clock at 13:29 with GitHub reporting "cancelled", which reads as a
+          # person cancelling a release. The run's own start is passed so the wait stops itself first.
+          RUN_START=$(gh api "repos/${{ github.repository }}/actions/runs/${GITHUB_RUN_ID}" -q .created_at 2>/dev/null || true)
+          if [ -z "$RUN_START" ]; then
+            echo "COULD-NOT-RUN: this run's own start could not be read, so the wait would have no bound and the job clock would cut it off mid-line."
+            exit 3
+          fi
+          # The wait's own code, carried through instead of flattened. A 3 from it is "could not measure":
+          # nothing failed, another platform's asset was not in the draft yet. Flattening that to 1 is how a
+          # red stops meaning anything - the reader cannot tell a broken leg from a slow one, and the next
+          # person to see it treats both as the same news. The release stays a draft on all three endings.
+          rc=0
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .dmg,.exe,.AppImage,.deb --checks 60 --since "$RUN_START" --job-budget-seconds 2100 --siblings lucid-build-win.yml,lucid-build-linux.yml || rc=$?
+          case "$rc" in
+            0) echo "every platform's asset is in $TAG; this leg publishes" ;;
+            3) echo "COULD NOT MEASURE: the wait stopped without a verdict - nothing failed, an asset was still missing from $TAG. The release stays a draft."; exit 3 ;;
+            *) echo "FAIL: the wait ended $rc - a sibling leg concluded failure, or the wait could not read $TAG. The release stays a draft."; exit 1 ;;
+          esac
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
+          # A leg that has published must stay verifiable after the run is gone. On 1.10.17 the Windows leg
+          # published at 13:14:07Z and was cancelled at 13:29:25Z while waiting for the feed, leaving a
+          # release whose proof is a run that says "cancelled". The run id and the tree go into the body,
+          # which a cancel cannot reach, so a reader can always name what published these bytes.
+          _body=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json body -q .body 2>/dev/null || echo "")
+          _prov="Published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} from ${GITHUB_SHA}"
+          case "$_body" in
+            *"$_prov"*) : ;;
+            *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
+          esac
           echo "$TAG is published"
+          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. This is the last step of this job: nothing after it can turn it red." >> "$GITHUB_STEP_SUMMARY"
+
+  mac-feed:
+    # The feed and the route are checked HERE, after the publish job, and not in it. A release that is
+    # public cannot be made un-public by a red step, so a step that can still fail must not live in the
+    # job that publishes: on 1.10.26 all three legs published a complete set and then went red on
+    # "Ask the download feed to rebuild", and a red run stopped telling anyone whether anything had
+    # shipped. Now the build job ends at the publish step - green there means shipped - and this job
+    # owns the part that can still be behind: the page and the routes catching up to the release.
+    needs: mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check out of
+          # the ferry branch and reported "needs 2000" three runs after the floor was recalibrated on main.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the release tools from main
+        shell: bash
+        run: |
+          git fetch --depth=1 origin main
+          git checkout origin/main -- tools gate-common
+          ls -l tools/release/
       - name: Ask the download feed to rebuild
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: lucid-mac-${{ inputs.version }}
-          path: |
-            *.dmg
-            *.dmg.sha256
-            mac-screen.png
-          compression-level: 0
-
-          retention-days: 3
+          VERSION: ${{ inputs.version }}
+          # WHAT IS BEING WAITED FOR: the route answering this version, not a run id. Without these the
+          # script waits on the rebuild it dispatched, and a rebuild superseded by a newer arrival reports
+          # completed/cancelled - which is how 1.10.29's control gate and an APK lane before it went red
+          # after a successful publish. A rebuild's cancellation cannot fail a question about the route.
+          FEED_TAG: ${{ inputs.tag }}
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_PRODUCT: lucid
+          FEED_OS: mac
+          FEED_VERSION: ${{ inputs.version }}
+          # The host comes from the repository variable, and the guard below names that variable rather
+          # than the alias it is copied into: a check on FEED_ROUTE_BASE would pass while the variable
+          # itself was never set, which is the shape this rule exists to stop.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this step can ask the feed for a route}"
+          bash tools/release/ask-feed-rebuild.sh
+          # The ask proves a request was made; this proves the feed agrees afterwards. A step that
+          # dispatches and reports success while the document still names the previous version is the
+          # failure this exists for, and it is the gap every "the update never works" report came from.
+          node tools/release/feed-readback.mjs --product lucid --os mac --version "$VERSION" --wait 300

@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.RELEASE_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
           tar -xzf kit.tgz
           python3 - <<'KPEOF'
           p = 'host/SetupForm.cs'
@@ -142,7 +142,7 @@ jobs:
             if (-not $wantVer) { throw "the build wrote no package.json version, so this check tested nothing" }
             if ($ver -ne $wantVer) { throw "installed app version is $ver" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { throw "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch ($env:DL_WORKER_HOST -replace '^https://','')) { throw "update host is not aethon-dl: $ub" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }
           Write-Host ("styles: " + ($styles -join ", "))
@@ -153,7 +153,7 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\silent"
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=`"$dir`"" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish in 4 minutes: the host is waiting for a click" }
           Write-Host "silent install exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }
@@ -496,19 +496,34 @@ jobs:
         if: always()
         run: |
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git clone --depth 1 https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
+          git clone --depth 1 https://x-access-token:${{ secrets.RELEASE_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
           cd repo
           git fetch origin prism1054-evidence-PRISM && git checkout prism1054-evidence-PRISM || git checkout --orphan prism1054-evidence-PRISM
           mkdir -p ev/linux-ui && cp -r ../evidence-linux/* ev/linux-ui/ 2>/dev/null || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add ev
-          git commit -m "linux ui flows evidence" || exit 0
-          git push origin prism1054-evidence-PRISM || git push -f origin prism1054-evidence-PRISM
+          if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
+          git commit -m "linux ui flows evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push origin prism1054-evidence-PRISM || git push -f origin prism1054-evidence-PRISM || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      # The release guard is a script in this repository, so this job has to have the repository: without a
+      # checkout the step fails on a missing file, which reads like a guard refusing when the guard is not
+      # even there. Pinned to the commit the run names.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: setup-PRISM-141
@@ -519,7 +534,7 @@ jobs:
           path: lin
       - name: Publish prism-v1.0.54
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           ls -l win lin
@@ -527,5 +542,7 @@ jobs:
           cp lin/*.AppImage PRISM-Linux-x86_64.AppImage
           cp lin/*.deb PRISM-Linux-amd64.deb
           for f in PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb; do sha256sum $f > $f.sha256; cat $f.sha256; done
-          gh release view prism-v1.0.54 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.54 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.54" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          bash tools/release/release-exists.sh prism-v1.0.54 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then gh release create prism-v1.0.54 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.54" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether prism-v1.0.54 exists, so nothing was created"; exit 3; fi
           gh release upload prism-v1.0.54 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber

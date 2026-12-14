@@ -3,6 +3,10 @@ name: CORTEX desktop 5.84.0 DATUM release (Windows)
 # main with a `with:` block orphaned onto a `run:` step, which made them unparseable, and GitHub
 # created a failed run named after each of them on every push to main. History keeps them; the
 # Actions list no longer lies about them. This file is the current desktop release path.
+# BEFORE DISPATCHING: look at this workflow's runs and do not dispatch while one is queued or running.
+# The concurrency group below is per run, so nothing here stops two dispatches becoming two releases of one
+# version number. Measured 2026-12-13: two lanes dispatched 5.87.2 sixty seconds apart and only a lucky queue
+# position made the second cancellable. Rule and reasoning: tools/release/gate-lessons.md.
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -90,7 +94,7 @@ jobs:
           # "the mirror did not report a build stamp" - which reads as a broken mirror and was a pattern
           # written for a naming convention that had changed. Measured 2026-12-10: the mirror printed
           # "live build vaff0c99, 154 files" and this line refused it.
-          STAMP=$(grep -oE 'live build [A-Za-z0-9._-]+' mirror.log | head -1 | awk '{print $3}')
+          STAMP=$(grep -oE 'live build [A-Za-z0-9._-]+' mirror.log | head -1 | awk '{print $3}' || true)
           test -n "$STAMP" || { echo "FAIL: the mirror did not report a build stamp"; exit 1; }
           echo "packaged live build $STAMP"
           echo "live_build=$STAMP" >> "$GITHUB_OUTPUT"
@@ -112,6 +116,7 @@ jobs:
         run: |
           set -e
           cp -r cortex/desk-src work
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
@@ -168,6 +173,13 @@ jobs:
           echo "payload sha256: $(sha256sum work/dist/CORTEX-Payload.exe | cut -d' ' -f1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          # Every relative require in the packaged main.js must resolve inside the package. CORTEX ships
+          # resources/app with no asar and its build.files is an allowlist, so the file can be dropped
+          # silently; this reads the package, not work/.
+          PKGDIR=work/dist/win-unpacked/resources/app
+          test -d "$PKGDIR" || { echo "FAIL: no resources/app in the packaged CORTEX at $PKGDIR, so what the package requires is unknown"; ls -l work/dist/win-unpacked/resources 2>/dev/null || true; exit 1; }
+          node tools/desktop/shell/check-package-requires.mjs --selftest
+          node tools/desktop/shell/check-package-requires.mjs "$PKGDIR" --lane cortex-desk-584
           cat unpacked.size
       - name: Build the styled setup host
         shell: bash
@@ -479,8 +491,36 @@ jobs:
           test -n "${VERSION:-}" || { echo "FAIL: the build reported no payload version, so the tag cannot be named"; exit 1; }
           TAG="cortex-desktop-v$VERSION-r${{ github.run_number }}"
           echo "creating refs/tags/$TAG at $GITHUB_SHA, the commit this run is building"
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
-          echo "tag $TAG created at $GITHUB_SHA"
+          # The same status-aware read and write as the shared publish path: a refused read is not an
+          # absent tag, and a create that fails says what it was told instead of dying quietly.
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          code=$(curl -sS -o /tmp/tag.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" "$API/git/ref/tags/$TAG") || code=000
+          case "$code" in
+            200)
+              EXISTING=$(jq -r '.object.sha // ""' /tmp/tag.json)
+              if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+                echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+                exit 1
+              fi
+              echo "tag $TAG already exists at $GITHUB_SHA" ;;
+            404)
+              ccode=$(curl -sS -o /tmp/cref.json -w '%{http_code}' -X POST \
+                -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                -d "{\"ref\":\"refs/tags/$TAG\",\"sha\":\"$GITHUB_SHA\"}" "$API/git/refs") || ccode=000
+              if [ "$ccode" != "201" ]; then
+                echo "FAIL: creating tag $TAG at $GITHUB_SHA answered $ccode: $(head -c 300 /tmp/cref.json)"
+                exit 1
+              fi
+              echo "tag $TAG created at $GITHUB_SHA" ;;
+            401|403)
+              echo "COULD-NOT-RUN: reading tag $TAG was refused with $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+            *)
+              echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+          esac
       - name: Publish evidence branch
         if: always()
         shell: bash
@@ -503,6 +543,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      # THE CHECKOUT GOES FIRST. actions/checkout cleans the workspace by default, so placed after the
+      # artifact download it deletes `win/` - and the publish step then died on `ls: cannot access 'win'`
+      # with exit 2, on a build that had taken twelve minutes and produced the installer.
+      # Measured 2026-12-13, run 49088151040. Same defect as prism-build-desktop.yml the same morning;
+      # the rule is in tools/release/gate-lessons.md: in a job that stages artifacts, the checkout goes
+      # first and the downloads go after it.
+      - uses: actions/checkout@v4
+        if: inputs.publish == 'true'
+        with:
+          # same-repo checkout in a job that stages artifacts: the run's own commit is the only
+          # tree this run can be evidence about
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: setup-CORTEX
@@ -556,7 +608,9 @@ jobs:
           test -n "$STAMP" || { echo "FAIL: the build job did not report the live build it packaged"; exit 1; }
           # A body that only names the cut build cannot tell a reader it is already behind. Read the
           # site's stamp again now, at publish time, and say which of the two this binary is.
-          NOW=$(curl -fsS https://cortex-datum.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9]*\)".*/\1/p' | head -1)
+          # The id is not a number: v-hex ids made a [0-9]* pattern match nothing, so every release body said
+          # "Current or stale: not checked" while the site answered fine. Third time this class has bitten us.
+          NOW=$(curl -fsS https://cortex-datum.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9a-z]*\)".*/\1/p' | head -1)
           if [ -z "$NOW" ]; then
             STATE="**Current or stale: not checked.** The site's build stamp could not be read at publish time."
           elif [ "$NOW" = "$STAMP" ]; then
@@ -569,6 +623,36 @@ jobs:
           printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://cortex-datum.pages.dev at build time.\n%s\n' "$ASSET" "$STAMP" "$STATE" >> body2.md
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"
+      - name: The package on the release carries every file its main.js loads
+        # Every gate above this ran on the build, in this workspace. None of them ran on the bytes on the
+        # release, and a package that installs a window whose main.js loads a file the installer does not
+        # carry is something a person finds, not something a build finds. tools/release/guard-published.sh
+        # was written for exactly this and never ran anywhere. It downloads the published asset, unpacks
+        # it, finds main.js (inside app.asar if the product packs one) and runs requires-guard.mjs on it.
+        #
+        # Every answer is a different sentence and none of them is a pass: 1 is the package failing the
+        # guard its build passed, 3 is could-not-run (the host refused, or the unpacker is missing on this
+        # runner) which is printed as what it is and still fails this run - a gate that goes quiet when it
+        # cannot measure is the shape this repository keeps paying for.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.payload_version }}
+        run: |
+          set -uo pipefail
+          TAG="cortex-desktop-v$VERSION-r${{ github.run_number }}"
+          ASSET="CORTEX-Setup-$VERSION-${{ github.run_number }}.exe"
+          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$ASSET"
+          rc=0
+          # --built: the installer the build produced, from the artifact this job downloaded. A Windows Setup.exe
+          # cannot be unpacked into a comparable tree, so publish time answers the question it can: are the
+          # bytes on the release the bytes the build made. The package's contents are proven by the build job.
+          bash tools/release/guard-published.sh "$URL" "cortex-windows-$TAG" --built win/CORTEX-Setup.exe || rc=$?
+          case "$rc" in
+            0) echo "PASS: the published $ASSET carries every file its main.js loads" ;;
+            3) echo "COULD-NOT-RUN: the published $ASSET could not be measured (guard-published.sh exited 3, reason above). This run does not claim the package people download is intact, and the release is already up - it needs a person, not a re-run."; exit 1 ;;
+            *) echo "FAIL: the published $ASSET does not pass the guard its build passed (guard-published.sh exited $rc). The release is already up and carries a package this run cannot vouch for."; exit 1 ;;
+          esac
       # Unconditional, on failure as well as success: a tag whose run never published must not survive, and
       # a tag that outlives its release is an invisible thing that reads as a version. It deletes the tag
       # only when no release exists behind it, because deleting a tag a release points at would leave the

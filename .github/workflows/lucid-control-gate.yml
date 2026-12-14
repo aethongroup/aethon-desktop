@@ -63,6 +63,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -107,7 +114,14 @@ jobs:
           # The pair script owns the whole decision, including the three states: 0 PASS, 1 FAIL, 3
           # COULD-NOT-RUN. Nothing here reinterprets its exit code, because a wrapper that turns 3 into 1
           # is how a gate stops being able to say "I could not look".
-          script: "set +e; timeout 2400 bash lucid-android-src/gate/control-gate-pair.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+          # The pair script owns the three states - 0 PASS, 1 FAIL, 3 COULD-NOT-RUN - and this wrapper
+          # tells them apart one layer up: it drives again ONLY on 3, never on 1, prints and records the retry,
+          # and maps a persistent 3 to GATE_STATE=could_not_run rather than to a red. On run 49052768863 the
+          # pair said "not measured" on its first drive and the step turned that into a failure of the whole
+          # run, so a build that passed on the second drive went red and only a person could get the truth.
+          # The publish step below requires GATE_STATE=pass, so nothing publishes on a run that measured nothing.
+          # Its own cases: bash lucid-android-src/gate/drive-control-gate-selftest.sh
+          script: "set +e; timeout 4800 bash lucid-android-src/gate/drive-control-gate.sh lucid-android-src/gate/control-gate-pair.sh 2; rc=$?; exit \"$rc\""
 
       - name: What this run is evidence of
         if: always()
@@ -130,7 +144,9 @@ jobs:
       # first. A publish step that lives in one gate can release a build on that gate alone, which is how
       # 1.9.97 went public on a sign-in pass with the control gate never run against it.
       - name: Publish the release, now that this gate and the sign-in gate have both passed
-        if: success() && inputs.publish == 'true'
+        # GATE_STATE=pass, not merely success(): a run whose gate could not measure exits 0 by design
+        # (not measured is not a failure), and it must not publish anything.
+        if: success() && inputs.publish == 'true' && env.GATE_STATE == 'pass'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -148,6 +164,35 @@ jobs:
             [ "$c" = "success" ] && GREEN=yes
           done
           [ "$GREEN" = yes ] || { echo "REFUSING to publish: every sign-in gate run for ${{ inputs.tag }} failed, so this build has not passed both gates."; exit 1; }
+          # THE RETURN LEG, AND WHY ITS ABSENCE IS NOT A REFUSAL. The sign-in gate proves the sheet opens
+          # inside the app and the screen changes; it cannot prove the account control shows a real email,
+          # because that needs a password and a password does not go into CI. Evidence for that half is a
+          # person's own sign-in, recorded once against the tag as <tag>-signin-return-evidence, and once is
+          # enough while the half itself does not change. Holding the release for it would put a step on the
+          # user's side every release; saying nothing would let a sheet-level pass read as "sign-in works".
+          # So this looks, prints which half it saw, and writes that sentence into the release body. The
+          # stub-provider proof (lucid-signin-return-stub todo) is the automated fix; until then this is the
+          # honest record, not a gate.
+          RETURN_RUNS=$(gh api "/repos/${{ github.repository }}/actions/artifacts?name=${{ inputs.tag }}-signin-return-evidence&per_page=100" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
+          RETURN_STATE=""
+          for r in ${RETURN_RUNS:-}; do
+            c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null || echo unknown)
+            echo "return-leg evidence run $r: conclusion ${c:-unknown}"
+            [ "$c" = "success" ] && RETURN_STATE="run $r"
+          done
+          if [ -n "$RETURN_STATE" ]; then
+            SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate), and the return leg is recorded in $RETURN_STATE."
+          else
+            SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate). The return leg - the account control showing a real email after a real sign-in - is NOT VERIFIED for this tag: no ${{ inputs.tag }}-signin-return-evidence artifact exists. That is not a failure of this release; it is the part no workflow can drive without a password."
+          fi
+          echo "$SIGNIN_LINE"
+          # The body carries it, so the claim travels with the download rather than living in a run log
+          # that expires. Any earlier line of this shape is replaced, never duplicated.
+          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json body -q .body 2>/dev/null \
+            | grep -v '^Sign-in: ' > /tmp/body.txt || true
+          printf '%s\n%s\n' "$(cat /tmp/body.txt)" "$SIGNIN_LINE" > /tmp/body-new.txt
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --notes-file /tmp/body-new.txt
+
           # Exact or nothing, and read from the release rather than from the build log. gate-lessons.md
           # records that every LUCID Android tag before 10 December named a commit its APK was not built
           # from (1.9.95, 1.9.97, 1.9.98). The tag, the asset's bytes and the build identity inside the
@@ -169,12 +214,73 @@ jobs:
           fi
           echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
 
+      - name: The site, again, in case the label landed after this build
+        # The chain is now deploy, then payload, then APK - the reverse of what it was this morning, and the
+        # reason is in lucid-web-deploy.yml: the APK's freshness gate refuses a payload whose web build is not
+        # what the live site serves, so the site has to serve the new tree before the APK is cut. This step is
+        # therefore a catch-up, not the first step: a deploy on the push that bumped the label already ran. A
+        # second dispatch is idempotent - it re-uploads the same tree - and it covers the case where the label
+        # was bumped after this gate started.
+        if: success() && inputs.publish == 'true' && env.GATE_STATE == 'pass'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # Both of these are required by the deploy, and an EMPTY value is not a value: GitHub answers
+          # 422 "Required input 'expect_absent' not provided" and the whole gate goes red AFTER the release
+          # has already been published. Measured twice - 49106389099 at 12:06Z on 1.10.33 and 49170866247 at
+          # 22:32Z on 1.10.34, both with the release already public and both with -f expect_absent= - which
+          # is why the previous repair did not hold: it passed an empty string and called that "provided".
+          # The deploy has its own word for "this catch-up asserts nothing about index.html", and it is none:
+          # both steps below read `inputs.expect_present || 'none'` and print NOT CHECKED for it.
+          gh workflow run lucid-web-deploy.yml --repo "${{ github.repository }}" --ref main \
+            -f expect_present=none -f expect_absent=none
+          echo "dispatched the LUCID web deploy now that ${{ inputs.tag }} is published"
+
       - name: Ask the download feed to rebuild
         if: success()
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          # WHAT IS BEING WAITED FOR. Without these the script waits on the run id it dispatched, and a
+          # rebuild superseded by a newer arrival reports completed/cancelled - which is how 1.10.29's
+          # control gate went red at 06:55 after a successful publish, and how the APK lane's did an hour
+          # earlier. With them it never waits on a run: it asks whether the route answers this version,
+          # which is the question a publish actually has, and a cancellation cannot fail it. A red step
+          # everyone learns to read as "that one again" is worse than no step.
+          FEED_TAG: ${{ inputs.tag }}
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_PRODUCT: lucid
+          FEED_OS: android
+          # The host comes from the repository variable, and the guard below names that variable rather
+          # than the alias it is copied into: a check on FEED_ROUTE_BASE would pass while the variable
+          # itself was never set, which is the shape this rule exists to stop.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          # A run that published nothing has nothing to ask the feed for. This step used to run on
+          # success() alone, so a control gate that could not measure - exit 3, green by design, publish
+          # step skipped - still dispatched a rebuild and then spent 900 s waiting for a feed that could
+          # not carry a release still sitting in draft. Run 49167379200 went red at 00:10:49 on exactly
+          # that, after the gate had correctly refused to publish. The verdict is the gate's; this step
+          # is about the feed, and the feed only has something new to carry once the release is public.
+          DRAFT=$(gh release view "$FEED_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          case "${DRAFT:-unreadable}" in
+            false) echo "$FEED_TAG is public, so the feed has something to carry: asking it." ;;
+            *) echo "not asking the feed: $FEED_TAG reads isDraft='${DRAFT:-unreadable}', so this run published nothing and the feed has nothing new to carry. Nothing was dispatched and nothing was waited on."
+               exit 0 ;;
+          esac
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this step can ask the feed for a route}"
+          set -euo pipefail
+          # The version is read out of the tag rather than typed, and only when the tag is the shape this
+          # gate publishes. A tag of another shape leaves FEED_VERSION unset, so the script asks the
+          # document whether it carries the tag and says nothing about a route it cannot name.
+          case "$FEED_TAG" in
+            lucid-android-v*) export FEED_VERSION="${FEED_TAG#lucid-android-v}"; echo "asking the feed for $FEED_PRODUCT/$FEED_OS $FEED_VERSION (tag $FEED_TAG)" ;;
+            *) echo "note: $FEED_TAG is not a lucid-android tag, so this asks the document about the tag and not a route about a version" ;;
+          esac
+          bash tools/release/ask-feed-rebuild.sh
 
       - name: Keep the evidence, whatever happened
         if: always()

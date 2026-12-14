@@ -1,0 +1,466 @@
+name: Hygiene checks
+# Three checks that each started their own run on the same push, merged into one workflow with three
+# jobs. Measured 2026-12-12: gate-rules 105 runner-minutes over 123 runs, workflow-hygiene-push 115 over
+# 73, hygiene-coverage 157 over 120 - 377 minutes a day across three workflows whose medians are 0.4,
+# 1.0 and 0.6 minutes, on a repository taking a push every 2.3 minutes. Each push queued three runs
+# instead of one, and the queue depth was the thing lanes were waiting behind.
+#
+# What each check keeps, because merging must not cost it:
+#   - its own concurrency intent. workflow-hygiene-push cancels in progress on purpose (a verdict that
+#     arrives an hour late is worse than none); gate-rules refuses to cancel on purpose (a cancelled
+#     check means a merge was never checked, measured 2026-12-10); hygiene-coverage does not cancel.
+#     One workflow has one workflow-level group, so each job carries its own.
+#   - its own event. gate-rules answers pull requests; the other two do not, and say so in their `if:`.
+#   - the receipt. A red still files an issue through gate-red-reaches-a-person.yml, now with all three
+#     checks in its `needs`, so a red in any of them is reported and the issue names the run whose jobs
+#     say which one failed.
+on:
+  push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
+    paths:
+      - '.github/**'
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
+  pull_request:
+    paths:
+      - '.github/**'
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  # Called by hygiene-full.yml, the hourly run that no push can cancel. The gates below are the per-push
+  # verdict; the full run needs the same set inside a run that is guaranteed to finish, so it calls this file
+  # rather than keeping a second copy of these steps that would drift.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  gate-rules:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so
+    concurrency:
+      # Cancelled when superseded, but only on a push. Seven lanes committed to main inside twenty
+      # minutes on 2026-12-12 and each one started a full run of this job: the seventh covers the other
+      # six, because main is linear and the newest tree contains every earlier commit. A pull request is
+      # the case the no-cancel rule was written for - a cancelled check there means a merge was never
+      # checked - so the expression keeps that: never cancel a PR, always supersede a push.
+      group: gate-rules-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The rule still catches a planted copy, and leaves a pointer alone
+        run: python3 tools/ci/lint-gate-rules.py --self-test
+      - name: Every lane README points at the shared list and carries no rule of its own
+        run: python3 tools/ci/lint-gate-rules.py
+
+      - name: A workflow that runs a gate runs it through the adapter
+        # The contract is 0 pass, 1 fail, 3 could not measure, and the runner only knows non-zero. A gate
+        # that honestly says "I could not see" therefore arrives as a red step and blames whatever ran it -
+        # twice on 2026-12-13. The debt is declared in tools/ci/gates-without-adapter.txt and this fails any
+        # workflow that adds to it, or that leaves a line behind after paying it off.
+        run: python3 tools/ci/lint-gate-adapter.py
+      - name: The shell a workflow runs parses before the workflow is allowed to be green
+        # 0240148 moved --no-check-links off a generator line and left it after the closing `fi`. That is a
+        # bash syntax error, bash exits 2 on one, and nothing here could see it: actionlint parses the
+        # workflow, not the shell inside it. The router deploy died on it at 19:32, and because the log had
+        # already printed COULD-NOT-MEASURE, twenty minutes went into a router that had done nothing wrong.
+        run: |
+          set +e
+          python3 tools/ci/lint-workflow-shell.py > /tmp/shell-lint.txt 2>&1
+          rc=$?
+          cat /tmp/shell-lint.txt
+          bash tools/release/gate-exit.sh "every shell block a workflow runs" "$rc" /tmp/shell-lint.txt || exit $?
+      - name: The shell lint itself has been seen to fail on a planted block
+        run: python3 tools/ci/lint-workflow-shell.py --self-test
+      - name: A gate that cancels in progress can be dispatched on a ref
+        # Measured 2026-12-14: 29 commits in two hours became 134 runs, and Hygiene's own push job cancels in
+        # progress with a run longer than the four-minute average push interval, so every run it started was
+        # cancelled by the next push - eleven in a row, none completed. The escape is a dispatch run, which the
+        # group's event key keeps out of the push group's way. This fails any workflow that cancels without one.
+        run: python3 tools/ci/lint-cancel-dispatch.py
+      - name: The cancel/dispatch lint itself has been seen to fail on a planted workflow
+        run: python3 tools/ci/lint-cancel-dispatch.py --self-test
+      - name: The adapter lint itself has been seen to fail on a planted offender
+        # It is a gate too, and until 2026-12-13 it had four refusals and no case at all - the fixture
+        # coverage lint said so. Five cases now: an undeclared offender fails, a declared one passes, a
+        # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
+        # script cannot pass.
+        run: python3 tools/ci/lint-gate-adapter.py --self-test
+      - name: The publish script's page-sha rule still refuses what is not a sha256
+        # tools/alhayat-publish.sh is run by a person, not by a workflow, so nothing would ever run its
+        # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
+        # check named every commit on main for it. This runs the cases here, where a person reads reds.
+        run: bash tools/alhayat-publish.sh --self-test
+      - name: The guards whose refusals had no case still refuse, and their cases still fail when a rule goes
+        # These seven were named by the push-path audit on 12 December for adding a refusal with no fixture.
+        # Each case was proved by removing its rule and watching that case go red; this step is what keeps them
+        # running, since a build script's self-test is not otherwise invoked by anything.
+        shell: bash
+        run: |
+          set -e
+          for f in tools/release/payload-file-guard.sh \
+                   tools/release/icon-png-check.py \
+                   tools/make-open-mark.py \
+                   tools/release/draft-janitor.sh \
+                   tools/android/eon-shade-proof.sh \
+                   tools/release/build-lucid-desktop-linux.sh \
+                   tools/release/build-lucid-desktop-win.sh; do
+            echo "== $f --self-test"
+            case "$f" in
+              *.py) python3 "$f" --self-test ;;
+              *)    bash "$f" --self-test ;;
+            esac
+          done
+      - name: The export checker still sees the editor's selection box, and passes a file without one
+        # tools/release/export-clean-check.mjs reads the picture rather than the source: it decodes the video and
+        # looks for a dashed white outline, 8 px on and 6 px off, repeated along a straight row - the mark only
+        # the editor draws. A grep for a function name is a check on a string that goes green or red on a
+        # comment, which is why this looks at pixels.
+        #
+        # No workflow produces a PRISM export, so this proves the checker rather than any shipped file: one
+        # frame is built with the mark and one without, and the first must fail while the second passes. A
+        # checker nobody has watched fail is the defect it exists to catch, one level up.
+        shell: bash
+        run: |
+          set -e
+          # The runner image ships no ffmpeg, and the first version of this step died with exit 127 having
+          # measured nothing. Assert the binaries before doing real work, the way every other gate here does.
+          bash tools/ci/require-binaries.sh ffmpeg
+          D=$(mktemp -d)
+          F=""
+          for i in $(seq 0 28); do F="${F}drawbox=x=$((i*14)):y=50:w=8:h=2:color=white:t=fill,"; done
+          ffmpeg -v error -y -f lavfi -i color=c=black:s=400x100:d=1 -vf "${F%,}" -r 2 -pix_fmt yuv420p "$D/marked.mp4"
+          ffmpeg -v error -y -f lavfi -i color=c=black:s=400x100:d=1 -r 2 -pix_fmt yuv420p "$D/clean.mp4"
+          set +e
+          node tools/release/export-clean-check.mjs "$D/marked.mp4" > "$D/marked.txt" 2>&1; M=$?
+          node tools/release/export-clean-check.mjs "$D/clean.mp4" > "$D/clean.txt" 2>&1; C=$?
+          set -e
+          cat "$D/marked.txt" "$D/clean.txt"
+          if [ "$M" != "1" ]; then
+            echo "FAIL: the export checker did not flag a frame carrying the editor's dashed mark (exit $M), so its pass on a real file would mean nothing"
+            exit 1
+          fi
+          if [ "$C" != "0" ]; then
+            echo "FAIL: the export checker failed a file with no mark on it (exit $C)"
+            exit 1
+          fi
+          echo "the export checker sees the mark, and passes a clean file"
+
+      - name: The desktop-shell require check still catches a copy that drifted, and a tree with nothing to compare
+        # tools/release/desk-requires-resolve.mjs, from the site lane, committed at b0b75beda and wired here. On
+        # 2026-12-13 a commit added require('./updatelog.cjs') to prism/desk-src/main.js and created the shared
+        # module, and only two of the six shells ended up holding a copy: PRISM's release build failed at prepare,
+        # build and publish skipped, so 1.0.124 could not ship - and FORGE, sentrix and cortex had the same hole
+        # waiting for their next build. The commit that wires a require is the only place this is cheap to catch.
+        #
+        # It has no gate file of its own to run its cases, which is why they run here. The case that matters most is
+        # the one it got wrong twice: it built its canonical map from the real repository while grading a fixture,
+        # so every comparison passed for the wrong reason, and a directory inside the shared shell made a read throw
+        # and the catch swallowed the rest of the loop - the check compared nothing and reported clean. A check that
+        # compared nothing must not be able to exit green, whatever the reason, and that is now a finding in the
+        # script rather than a hope here.
+        run: node tools/release/desk-requires-resolve.mjs --self-test
+      - name: Every relative require in a desktop shell resolves, and every shared module is the canonical bytes
+        # Whole-tree, and it names the shells by the shape of the directory name, so the next product's shell is
+        # covered the day it lands rather than the day somebody remembers to add it to a list.
+        run: node tools/release/desk-requires-resolve.mjs
+
+  touched:
+    name: The files this push changed, and the two lints that read them
+    concurrency:
+      group: hygiene-push-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: true
+    # Anything but a pull request. A pull request is the case this job's lints are not scoped for - they read
+    # the whole tree - and a scheduled or called run has no push to diff against, which the step already handles
+    # by treating every file as in scope. Leaving the schedule out meant the daily sweep ran these lints on
+    # nothing: the condition read as if it covered the schedule and did not.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which files this push touched
+        shell: bash
+        run: |
+          set -e
+          SHA='${{ github.sha }}'
+          BEFORE='${{ github.event.before }}'
+          # github.event.before is all zeroes on a branch's first push, where there is no base to diff
+          # against; the whole tree is then the honest answer.
+          if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+            echo "no base commit on this ref (${{ github.event_name }}), so every file is in scope"
+            git ls-files > changed.txt
+          else
+            # A base this clone cannot read is a lint that could not read its input, not a finding about a
+            # workflow file. On 6ae5660 this step printed "FAIL: could not diff <before>..<sha>" and exited 1,
+            # which reads as a defect in the file it was checking and cost a hunt for a workflow that was fine.
+            # So: the recorded base, then the previous commit on this branch, then the whole tree - each a real
+            # answer, and the last one over-approximates the push without ever under-approximating it. Only when
+            # none of them can be produced is this a COULD-NOT-RUN, and it names every range it tried.
+            GOT=no; TRIED=""
+            for BASE in "$BEFORE" "$SHA~1"; do
+              if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null 2>&1; then
+                TRIED="$TRIED ${BASE}(no such commit in this clone)"; continue
+              fi
+              if git diff --name-only "$BASE" "$SHA" > changed.txt 2>/tmp/touched-diff.err; then
+                echo "diffed ${BASE}..${SHA}"
+                GOT=yes; break
+              fi
+              TRIED="$TRIED ${BASE}..${SHA}($(head -1 /tmp/touched-diff.err 2>/dev/null || true))"
+            done
+            if [ "$GOT" = no ]; then
+              if git ls-files > changed.txt; then
+                echo "no base this clone can read (tried:${TRIED}), so every file is in scope - more than this push touched, never less"
+              else
+                echo "COULD-NOT-RUN: the files this push touched could not be read, so nothing below measured anything"
+                echo "  every range tried:${TRIED}"
+                echo "  the event's base was $BEFORE and its commit is $SHA"
+                exit 3
+              fi
+            fi
+          fi
+          echo "changed files: $(wc -l < changed.txt)"
+          cat changed.txt
+      - name: The continuation lint still catches a planted case
+        run: python3 tools/ci/lint-continuation-comments.py --self-test
+      - name: No continuation in a changed file carries a comment inside the command
+        shell: bash
+        run: |
+          set -e
+          # Scoped to the files this push touched, which is the question a push can answer. A file this
+          # push did not touch is the sweep's business, and the sweep runs every night.
+          mapfile -t CAND < <(grep -E '\.(yml|yaml|sh)$' changed.txt || true)
+          # A DELETION IS NOT A FILE TO LINT. git diff lists a path a push removed exactly like one it edited,
+          # and handing a removed path to a lint that reads files makes the lint report could-not-run - which
+          # then reads as a defect in the files it was checking. Measured on 7a3a230, 13 December: six changed
+          # paths, three of them workflow files that push deleted, and the step went red with "not one file
+          # could be read" over a push that was fine. So the paths that are gone are named and skipped, and the
+          # count is printed, because a silent skip is how a lint stops covering something without saying so.
+          FILES=(); GONE=0
+          for f in "${CAND[@]}"; do
+            if [ -f "$f" ]; then FILES+=("$f"); else GONE=$((GONE+1)); echo "  $f was changed by this push and is not in the tree now, so there is nothing to read in it"; fi
+          done
+          if [ "$GONE" -gt 0 ]; then
+            echo "$GONE of ${#CAND[@]} changed workflow or shell path(s) are deletions, not files this lint can read"
+          fi
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "this push touched no workflow or shell file that still exists, so there is nothing here for this lint to read"
+            exit 0
+          fi
+          python3 tools/ci/lint-continuation-comments.py "${FILES[@]}"
+      - name: The shell-declaration lint still catches a planted case
+        run: python3 tools/ci/lint-shell-declarations.py --self-test
+      - name: Every bash body on a Windows-capable job declares its shell
+        # Whole-tree, and deliberately: the lint reads every workflow file and takes seconds. Scoping it to
+        # changed files would miss a job that a changed file's shell declaration now covers.
+        run: python3 tools/ci/lint-shell-declarations.py
+      - name: The workflow-shape lint still catches a planted case
+        run: python3 tools/ci/lint-workflow-shape.py --self-test
+      - name: Every workflow in the tree parses, and carries no key the schema rejects
+        # Whole-tree on every push. It is the cheapest check here - 441 files in about three seconds - and it
+        # guards the worst outcome: a workflow that does not parse cannot be dispatched at all, so the lane it
+        # belongs to stops running with no failed run to look at. On 11 December a scripted edit joined the job
+        # name onto the jobs: line in 41 PRISM files and those lanes were dead until another lane's check found
+        # them, because this lint ran only in the full sweep, which was minutes behind the push.
+        run: python3 tools/ci/lint-workflow-shape.py
+      # The promote step in the Mahdy site deploy refuses a deploy that published the site without its
+      # Functions. That refusal is only worth having if it can fail, so its own five cases run here on
+      # a schedule: the test lifts the step out of the workflow YAML, so what is proved is what ships,
+      # and it runs in a tenth of a second with a stubbed npx, curl and clock. A failing case fails
+      # this job - the script exits non-zero and the step stops there.
+      - name: The promote step still refuses a deploy with no Functions behind it
+        shell: bash
+        # --self-test runs the five cases and then proves the suite itself: each refusal is taken out
+        # of the step and the case that proves it must go red, and a deliberately wrong expectation
+        # must be reported rather than swallowed.
+        run: bash tools/ci/site-deploy-promote-test.sh --self-test
+
+      - name: The Worker host is written once, in a variable, and nowhere else
+        # The lint that keeps DL_WORKER_HOST from drifting back into fifteen files. It reads the whole
+        # tree in about four seconds, so it is not scoped to the changed files: a file that stops
+        # naming the host is as much a violation as one that starts.
+        run: node .github/scripts/no-literal-worker-host.mjs .
+      # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
+      # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
+      - name: The parse check still catches a workflow GitHub would refuse to load
+        run: node tools/ci/lint-workflow-parse.mjs --self-test
+      - name: Every workflow file parses, and uses only the contexts its position allows
+        # 2026-12-11: a job-level `env: X: ${{ runner.temp }}` made desktop-assemble-smoke.yml stop
+        # loading. Nothing went red - each push created a run with zero jobs and the file path as its
+        # name, which reads as queue depth. This is the check that would have refused it before the push.
+        run: node tools/ci/lint-workflow-parse.mjs
+      - name: The fixture-coverage check still catches a rule added without a fixture
+        run: python3 tools/ci/lint-fixture-coverage.py --self-test
+      - name: No gate gained a rule without a fixture that must fail it
+        # Green on today's tree and red only on a rule added without a case, so it cannot be noisy - that is
+        # the one shape worth blocking a push for. It prints the count of gate files with no self-test at all
+        # on every run: 121 today. That number is the debt, and a number printed on every push is a number
+        # somebody eventually lowers; a number in a file nobody opens is not.
+        run: python3 tools/ci/lint-fixture-coverage.py
+      - name: The job-timeout rule still names a job with no timeout
+        # `if: always()` for the reason the rule exists: on 2026-12-13 this step and the gate below were
+        # SKIPPED because an earlier lint in the same job failed, so the answer to "does every job declare a
+        # timeout" was unknown while the run's summary said red. A step skipped because the one before it was
+        # red has told you nothing, and its absence looks exactly like its success.
+        if: always()
+        run: python3 tools/ci/lint-job-timeouts.py --self-test
+      - name: Every job declares a timeout, or is a recorded pre-existing gap
+        # A job with no timeout-minutes can sit in progress forever, and a run in progress looks exactly like a
+        # run that is working: on 2026-12-13 two runs hung for two hours on dispatch steps and the feed stayed a
+        # release behind while nothing alerted. 313 jobs were already without one when this rule was written;
+        # they are recorded in tools/ci/job-timeouts-baseline.json, so this reds on a new job without a timeout
+        # and on a recorded job that has since gained one (the baseline may only shrink).
+        if: always()
+        run: python3 tools/ci/lint-job-timeouts.py
+      - name: A web tree whose bytes changed carries a stamp that is that tree
+        # CORTEX served a stale title and a stale build stamp for hours on 11 Dec because c5ab5e3c2 changed the
+        # page's bytes without re-stamping: the tree's carriers still said one build while the bytes derived
+        # another. The product's own guard refused it correctly, and the deploy was the only place that guard
+        # ran, so nothing forced the re-stamp until somebody ran the build by hand. A gate that refuses at the
+        # deploy turns the fix into a habit; this runs where the commit happens.
+        #
+        # One tool for every tree, called with the tree: three copies of this logic would be three places to
+        # fix when a carrier is added. The trees are named here because a push that touches none of them has
+        # no stamp to check, and saying that is different from passing silently.
+        shell: bash
+        run: |
+          set -uo pipefail
+          TREES=""
+          for t in cortex/site-src lucid-web eon-web; do
+            grep -qE "^$t/" changed.txt && TREES="$TREES $t"
+          done
+          if [ -z "$TREES" ]; then
+            echo "no web tree changed in this push, so no stamp was checked"
+            exit 0
+          fi
+          rc=0
+          for t in $TREES; do
+            node tools/release/web-tree-stamp.mjs --tree "$t" || rc=$?
+          done
+          # CORTEX also derives a content-addressed id from its bytes, and only its own guard knows which
+          # fields are blanked before hashing. That guard imports esbuild, so the install is part of running it.
+          case " $TREES " in
+            *" cortex/site-src "*)
+              if ! ( cd cortex/site-src && npm ci --no-audit --no-fund > /dev/null 2>&1 ); then
+                echo "COULD-NOT-RUN: npm ci failed in cortex/site-src, so its content id was not measured"
+                exit 3
+              fi
+              ( cd cortex/site-src && node tools/guard-build-stamp.mjs ) || rc=1
+              ;;
+          esac
+          exit $rc
+      - name: The keystore-environment check still catches a job that reads a keystore without declaring it
+        run: python3 tools/ci/lint-keystore-environment.py --self-test
+      - name: Every job that reads a signing keystore declares the signing environment
+        # 2026-12-11: the lanes moved their keystore secrets into an environment called `signing`, whose only
+        # protection is a main-only branch policy. A job reads an environment secret only when it declares the
+        # environment, and the same names still exist at repository scope, so a job that forgets signs green with
+        # no branch restriction and nothing says so. This refuses that job when it is written. Deleting the
+        # repository copies would be the irreversible way to get the same protection - a lost keystore cannot be
+        # read back - so the check is the cheap half and the copies stay.
+        run: python3 tools/ci/lint-keystore-environment.py
+
+  publish-coverage-record:
+    name: A cancelled run says which run covered its commit
+    permissions:
+      contents: read
+      statuses: write
+    concurrency:
+      # Same rule as gate-rules above, for the same reason: a superseded push run is a run whose answer
+      # the next commit already carries. A pull request run is never cancelled.
+      group: hygiene-coverage-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # Ten, not five: since the split this job reads both workflows' runs, and on 2026-12-11 the backlog
+    # of unrecorded cancellations took the dry run past two minutes. It settles as the backlog clears.
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: A run's conclusion maps to green, red or could-not-run, and a red inside a cancelled run survives
+        run: bash tools/ci/run-verdict.sh --self-test
+      - name: Each cancelled run on an ancestor of this commit gets a record naming the run that covers it
+        run: bash tools/ci/record-superseded-runs.sh
+  report-red:
+    name: Publish a red receipt (files an issue)
+    # The receipt for this run, filed by this run.
+    #
+    # This used to be a separate workflow watching `workflow_run: completed`, so every gate run spawned a
+    # second run whether it was green or red - 106 of the 218 queued runs in this repository at 12:33Z on
+    # 11 Dec were that receipt. `needs` lists every job above so a red in any of them is seen; a job added
+    # without being listed is a red nobody reports, which is why tools/ci/check-reporter-needs.mjs fails
+    # when this list and the file disagree. This job reports a failure; the cancelled case has its own
+    # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
+    if: failure()
+    needs: [gate-rules, touched, publish-coverage-record]
+    uses: ./.github/workflows/gate-red-reaches-a-person.yml
+    with:
+      run_id: ${{ github.run_id }}
+      workflow_name: ${{ github.workflow }}
+      conclusion: failure
+      sha: ${{ github.sha }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
+  report-cancelled:
+    name: Publish a cancelled receipt (files an issue)
+    # The same receipt for a run that was cancelled rather than failed. The conclusion is a literal here
+    # because a job's `with:` block cannot see the `job` context; two callers with two literals is how the
+    # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
+    # says the run measured nothing instead of listing failures it did not have.
+    if: cancelled()
+    needs: [gate-rules, touched, publish-coverage-record]
+    uses: ./.github/workflows/gate-red-reaches-a-person.yml
+    with:
+      run_id: ${{ github.run_id }}
+      workflow_name: ${{ github.workflow }}
+      conclusion: cancelled
+      sha: ${{ github.sha }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write

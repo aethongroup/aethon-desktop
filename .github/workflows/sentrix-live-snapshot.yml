@@ -1,0 +1,108 @@
+name: SENTRIX live snapshot
+# Make the repo say what production runs. `sentrix-engine/deployed/worker.mjs` is the record of the deployed
+# Worker script, and on 11 December it was 138 KB smaller than the live script - the drift gate had been
+# saying so daily and nobody had acted, which is worse than the drift itself. This job reads the live script
+# from the Cloudflare API, writes it to that file, and then compares it with the console build so the
+# question "is the console the same artifact as the Worker" is answered in bytes rather than in deltas.
+#
+# It writes a record, not a deployment: nothing is uploaded to Cloudflare here. The push that carries the
+# record uses RELEASE_TOKEN so the push-triggered gates actually run - a push made with GITHUB_TOKEN starts
+# no workflow run, which is exactly how the console deploy failed to record its own provenance.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Write the live script to sentrix-engine/deployed/worker.mjs and push it'
+        required: true
+        default: 'no'
+permissions:
+  contents: write
+concurrency:
+  # Never cancelled: this run's output is a commit another check reads, so a cancelled run does not save a
+  # runner, it loses the record - the provenance and drift checks then compare against a file that quietly
+  # stopped updating, forever, with nothing red anywhere.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  # `snapshot` said what it produces and not that it commits and pushes to main, which is a write.
+  publish-snapshot:
+    if: inputs.commit == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "recording the live script as of $GITHUB_SHA"
+      - name: Read the live script and write it to the record
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # A guard that tests one variable and not the other turns a missing secret into a request with no
+          # account, which reads as a provider error rather than as a missing secret. Both are named here.
+          if [ -z "${CF_ACCOUNT_ID:-}" ]; then
+            echo "NOT MEASURED: this repository has no CF_ACCOUNT_ID secret, so the Cloudflare account was not named and nothing was read. Add CF_ACCOUNT_ID, or set it to the same value as CLOUDFLARE_ACCOUNT_ID if that is the same account, then re-run."
+            exit 3
+          fi
+          node tools/release/console-drift.mjs --write sentrix-engine/deployed/worker.mjs
+          sha256sum sentrix-engine/deployed/worker.mjs | tee /tmp/record.sha
+      - name: Is the console the same artifact as the Worker
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The console build refuses when the tree does not reproduce the deployed script, and it writes
+          # nothing when it refuses - so the comparison joins src/*.mjs exactly as build.mjs does, which is
+          # the artifact it would produce, and does not depend on the build agreeing with provenance.
+          node -e '
+            const fs = require("node:fs"), path = require("node:path");
+            const dir = "ident-console/src";
+            const files = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs")).sort();
+            const built = Buffer.from(files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n"), "utf8");
+            const live = fs.readFileSync("sentrix-engine/deployed/worker.mjs");
+            const same = built.length === live.length && built.equals(live);
+            console.log(`console src joined: ${built.length} bytes (${files.length} modules); live script: ${live.length} bytes`);
+            console.log(same
+              ? "SAME ARTIFACT: the console src joins to exactly the live Worker script"
+              : "DIFFERENT ARTIFACTS: the console src and the live Worker script are not the same file, so deployed/worker.mjs is the Worker record and not the console build output");
+          '
+      - name: Commit the record if it changed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "aethon-ci"; git config user.email "ci@users.noreply.github.com"
+          if git diff --quiet -- sentrix-engine/deployed/worker.mjs; then
+            echo "the record already matches the live script; nothing to commit"
+            exit 0
+          fi
+          git add sentrix-engine/deployed/worker.mjs
+          git commit -m "sentrix: record the live Worker script as deployed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # main moves constantly in this repo; a push straight after a fifteen-minute run is rejected with
+          # 'fetch first' and the record is lost. Rebase onto what is there now and push once.
+          git fetch origin main
+          git rebase origin/main || { echo "FAIL: the record could not be rebased onto main; it was not pushed"; exit 1; }
+          git push origin HEAD:main
+          echo "record pushed: $(cat /tmp/record.sha)"

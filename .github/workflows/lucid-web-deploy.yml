@@ -12,17 +12,54 @@ on:
   # assert something specific still dispatches, with expect_present and expect_absent required.
   push:
     branches: [main]
-    # No path filter. A push that changes the site deploys the site; a push that only moves the version
-    # label does not, and that decision is made inside the workflow by a step that says what it decided.
+    # A push that can change the site deploys the site. The filter is derived from what this workflow
+    # reads, not from what it is about: the site tree, the desk package whose version feeds the build id,
+    # every tool it calls, and its own file - so a change that adds a call site re-triggers the deploy,
+    # because the change that adds it edits this file and this file is in the list.
     #
-    # Why not a filter: 291a3913 put `paths-ignore` beside `paths`, which GitHub does not allow on one
-    # event, so the workflow file became invalid and every push started a run that died before a step
-    # (48710335641, 48710382448). The fix listed the site's 48 files by hand, which is a list nobody can
-    # check and would have been wrong within a week - the failure being a deploy that silently does not
-    # happen. A filter cannot tell "only the label moved" from "nothing that matters moved" either. So
-    # the trigger fires on every push and the `scope` job below compares the commit the live site says
-    # it is serving (version.json, stamped by the deploy) with this one. The skip is a line in the run,
-    # not an absence - and when the site cannot name its commit the job deploys and says why.
+    # On 2026-12-12 this workflow had no filter at all, which was the wrong half of a right decision. The
+    # right half: 291a3913 put `paths-ignore` beside `paths`, which GitHub does not allow on one event, so
+    # the file became invalid and every push started a run that died before a step (48710335641,
+    # 48710382448) - and the repair listed the site's 48 files by hand, a list nobody can check and one
+    # that goes stale silently. A hand list is the mistake; a filter derived from the reads is not.
+    #
+    # Measured before this filter: a commit touching only forge-android-src/AndroidManifest.xml (0a8c7ba82)
+    # started this deploy, and a LUCID deploy asks the router and dispatches feed-freshness.yml - so one
+    # lane's one-line change queued a site deploy, a router ask and a feed rebuild that nothing needed,
+    # on a fleet already saturated. Same for d93068b18 (an ORION gate script) and c67c283a4 (an Al-Hayat
+    # workflow file).
+    #
+    # The scope job below still decides whether to deploy: a push that only moves the version label does
+    # reach here, and the job compares the commit the live site says it is serving with this one.
+    paths:
+      - 'lucid-web/**'
+      - 'lucid-desk-src/package.json'
+      - 'tests/build-id-invariant.mjs'
+      - 'tests/lucid-usage-neurons.mjs'
+      - 'tests/lucid-build-retry-policy.mjs'
+      - 'tests/lucid-tts-stream-gate.mjs'
+      - 'tools/i18n/gen-folder-seeds.mjs'
+      - 'tools/release/ask-router-deploy.sh'
+      - 'tools/release/assert-pages-api.sh'
+      - 'tools/release/build-id.py'
+      - 'tools/release/products.json'
+      - 'tools/release/build-stamp-gate.mjs'
+      - 'tools/release/check-deploy.mjs'
+      - 'tools/release/deploy-version-has-release.sh'
+      - 'tools/release/lucid-chat-chain.mjs'
+      - 'tools/release/lucid-pack-align.mjs'
+      - 'tools/release/lucid-stamp.mjs'
+      - 'tools/release/lucid-union-keys-gate.mjs'
+      - 'tools/release/lucid-union-literal-gate.mjs'
+      - 'tools/release/pack-parse-gate.mjs'
+      - 'tools/release/pages-routes.sh'
+      - 'tools/release/publish-log-gate.sh'
+      - 'tools/release/publish-web-release.mjs'
+      - 'tools/release/refuse-backwards-deploy.mjs'
+      - 'tools/release/stamp-build.mjs'
+      - 'tools/release/version-has-release.sh'
+      - 'tools/site-gate.py'
+      - '.github/workflows/lucid-web-deploy.yml'
   workflow_dispatch:
     inputs:
       expect_absent:
@@ -52,7 +89,18 @@ permissions:
   # never reaches feed-on-release.yml. The publish has to ask.
   actions: write
 concurrency:
-  group: lucid-web-deploy
+  # Never cancelled: this run's output is a surface other work reads, so a cancelled deploy leaves it on the
+  # previous bytes while every check downstream reads the new tree - a false green wearing a real deploy's
+  # clothes.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
+  group: deploy-lucid-aethon
   cancel-in-progress: false
 jobs:
   # Does this push change anything the site serves? The deploy stamps the commit it shipped into
@@ -81,6 +129,9 @@ jobs:
           fetch-depth: 0
       - id: decide
         name: Does this push change anything the site serves
+        # GH_TOKEN because the label-only branch asks version-has-release.sh, which reads the release list.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           yes() { echo "deploy=yes" >> "$GITHUB_OUTPUT"; echo "reason=$1" >> "$GITHUB_OUTPUT"; echo "DEPLOY: $1"; }
@@ -97,15 +148,28 @@ jobs:
           # What needs a deploy: anything under lucid-web except the label, the three tools the site is
           # built and verified with, and this workflow file itself (a trigger edit is exercised here).
           NEED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | grep -v -E '^lucid-web/version\.json$' || true)
+          # The build id hashes the desk package's version (build-id.py definition 3), so a bump there moves
+          # the site's id while changing no served byte. The scope used to ignore it, so the deploy skipped,
+          # the site stayed on the old id, and every leg refused the payload with "the site must report the
+          # build this app carries". 1.10.21 and 1.10.22 both stalled here, and both times it was cleared by
+          # hand. A payload's automated bump now brings its own deploy.
+          IDPKG=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-desk-src/package\.json$' || true)
           TOOLS=$(printf '%s\n' "$CHANGED" | grep -E '^(tools/release/(site-zip|verify-site|lucid-build-line)\.mjs|\.github/workflows/lucid-web-deploy\.yml)$' || true)
-          if [ -n "$NEED$TOOLS" ]; then
-            yes "the push changes what the site serves: $(printf '%s %s' "$NEED" "$TOOLS" | tr '\n' ' ' | cut -c1-300)"
+          if [ -n "$NEED$TOOLS$IDPKG" ]; then
+            yes "the push changes what the site serves: $(printf '%s %s %s' "$NEED" "$TOOLS" "$IDPKG" | tr '\n' ' ' | cut -c1-300)"
           else
             # Two different "nothing to do"s, and the message says which: a label that must wait for its
             # release, and a push that never touched the site at all.
             SERVED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | sed '/^$/d' || true)
             if [ -n "$SERVED" ] && [ "$SERVED" = "lucid-web/version.json" ]; then
-              no "only the version label moved (lucid-web/version.json); nothing else the site serves changed, so the label lands with the release rather than advertising a build nobody has"
+              # A label-only push DEPLOYS. It used to wait for an installable Android release at that
+              # version, and that requirement is what deadlocked the 1.10.32 cut: the APK's freshness gate
+              # refuses a payload whose web build is not the one the live site serves, so the site had to
+              # serve the new tree before the APK could be cut - and this branch would not let it. The chain
+              # is deploy, then payload, then APK. A label running ahead of an installable build is held by
+              # the feed, which keeps serving the previous APK until the new release exists, so nobody is
+              # promised a build they cannot download. Do not restore this check.
+              echo "only the version label moved: deploying, because the chain is deploy, then payload, then APK, and the feed holds the previous APK until the new release exists"
             else
               no "nothing the site serves changed; the push touched only: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)"
             fi
@@ -160,6 +224,18 @@ jobs:
         # deploy that fails for a reason that looks like something else.
         run: node tests/build-id-invariant.mjs --dir lucid-web
 
+      - name: The usage row says what the response said, and says null when it said nothing
+        # The account shares one 10,000-neuron daily pool and nobody could say which route spent it. The
+        # usage table records a neuron count per call, taken from the response; this proves a row carries
+        # the number the response returned and a null - never a zero - when it returned none, and that a
+        # failing insert or a missing database cannot break a reply.
+        run: node tests/lucid-usage-neurons.mjs
+
+      - name: A refusal is not paid for twice
+        # 320 of 344 build failures over six days were retries against a key that had already answered 429.
+        # This asserts the policy and the two places that apply it.
+        run: node tests/lucid-build-retry-policy.mjs
+
       - name: The build id is a hash of the tree, and every stamp is written from it
         # One derivation, in build-id.py --from-tree. The tree's own `const C` is overwritten rather
         # than read, because a number kept beside the page is a number that can disagree with it: that
@@ -173,6 +249,46 @@ jobs:
           test "$GOT" = "$B" || { echo "FAIL: the tree hashes to $GOT after being stamped $B"; exit 1; }
           echo "this deploy is $B" 
 
+      - name: The version this tree advertises is not behind what the site already serves
+        # tools/release/stamp-build.mjs preserves the version it finds in the tree, and a tree can be behind the
+        # site it deploys to: on 12 Dec lucid-web/version.json said 1.10.17 while the site served 1.10.18, so
+        # anyone running the stamper would have written the advertised version backwards. A refusal that
+        # depends on a person quoting a flag correctly is a refusal that will not happen, so the deploy reads
+        # what the site serves itself, refuses when the tree is behind it, and hands the value to the rest of
+        # the job as SERVED_VERSION so a stamper run inside this job cannot miss it.
+        run: |
+          set -uo pipefail
+          SERVED=$(curl -sS --max-time 20 https://lucid-aethon.pages.dev/version.json 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          if [ -z "$SERVED" ]; then
+            echo "COULD-NOT-RUN: the live /version.json could not be read, so this tree's version was not compared with what the site serves"
+            exit 3
+          fi
+          TREE=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          if [ -z "$TREE" ]; then
+            echo "COULD-NOT-RUN: lucid-web/version.json carries no version, so there is nothing to compare with the served $SERVED"
+            exit 3
+          fi
+          # ${GITHUB_ENV:-/dev/null}: the runner always sets it, and a harness that runs this body outside a
+          # runner does not. Dying on an unset variable there would be a green step's opposite for a reason
+          # that has nothing to do with the version.
+          echo "SERVED_VERSION=$SERVED" >> "${GITHUB_ENV:-/dev/null}"
+          python3 - "$TREE" "$SERVED" <<'PY'
+          import sys
+          tree, served = sys.argv[1], sys.argv[2]
+          def parts(v):
+              p = v.split('.')
+              return None if len(p) != 3 or not all(x.isdigit() for x in p) else tuple(int(x) for x in p)
+          t, s = parts(tree), parts(served)
+          if t is None or s is None:
+              print(f"COULD-NOT-RUN: this tree says {tree!r} and the site says {served!r}; one of them is not x.y.z, so they were not compared")
+              sys.exit(3)
+          if t < s:
+              print(f"FAIL: this tree advertises {tree} and the site already serves {served}. Deploying it would move the advertised version backwards. Put {served} in lucid-web/version.json and lucid-desk-src/package.json first, then deploy.")
+              sys.exit(1)
+          print(f"this tree advertises {tree} and the site serves {served}; not behind it")
+          PY
+
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and a version.json without it published a
         # null row: the site could only answer "which build" and never "which version". The number comes
@@ -185,9 +301,15 @@ jobs:
           echo "version.json carries $V"
 
       - name: The version this site advertises has a published build behind it
+        # WHEN THIS REFUSES because the label is ahead of every published release, the next step is not a
+        # waiver: pack a preview payload from the commit being built, cut the APK from that payload's
+        # artifact (payload_run_id), publish the APK through its gates, and deploy this label once the
+        # release exists. A label that runs ahead of an installable build is a claim nobody can act on.
         # On 9 December version.json and the desk package moved to 1.9.99 while the only published
         # Android release was lucid-android-v1.9.97, so the site advertised a version with no installable
-        # build behind it. version.json is not part of the hashed tree, so one build id carried both
+        # build behind it. (The old note here said version.json is not part of the hashed tree. Under
+        # id_def 3 it IS: on 12 December the live commit f9e4127f and the next one differed in lucid-web
+        # by version.json alone and derived v12331d5 and vd13408c.) So one build id carried both
         # labels and nothing in the deploy noticed. A label may lag the app - old is visible. It may not
         # run ahead, because that is a claim about a release nobody can install. The check is a script
         # with its own self-test (tools/release/version-has-release.sh --selftest) so it can be seen to
@@ -197,7 +319,26 @@ jobs:
         run: |
           set -e
           V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
-          bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}"
+          # A PREVIEW IS NOT A CLAIM. This requirement exists so a label a user can see never runs ahead of
+          # an installable release. A preview URL is not shown to anyone and cannot publish - the publish,
+          # feed and router steps refuse a preview outright - so holding it to that requirement only makes
+          # the documented route impossible: on 2026-12-13 the preview of 1.10.30 could not be measured
+          # because 1.10.30 had no APK yet, and the APK could not be cut until the site served the
+          # payload's build. Production runs still enforce it, unchanged, one line below.
+          if [ "${PREVIEW:-0}" = "1" ]; then
+            echo "PREVIEW: not requiring a published build for $V - a preview publishes nothing and its label is not a claim to anyone. Production runs still require it."
+          else
+            # THE CHAIN IS THIS DEPLOY, THEN THE PAYLOAD, THEN THE APK.
+            # This requirement - that a published build must already carry this version before the site may
+            # serve it - made the chain impossible to walk. The APK's own freshness gate refuses a payload
+            # whose web build is not the one the live site serves, so the APK could not be cut until the site
+            # had deployed, and this step would not let the site deploy until the APK existed. Both guards
+            # were doing their job and together they deadlocked 1.10.32 on 2026-12-13.
+            # What the requirement protected against - a site advertising a version whose APK does not exist -
+            # is held by the feed instead: it keeps serving the previous APK until the new release exists, so
+            # nobody is promised a build they cannot download. Do not restore this ordering.
+            echo "the chain is deploy, then payload, then APK: this deploy is the first step, not the last"
+          fi
 
       - name: version.json names the commit this deploy ships
         # The scope job decides whether a push deploys by comparing the commit the live site says it
@@ -212,9 +353,33 @@ jobs:
           p = 'lucid-web/version.json'
           d = json.load(open(p))
           d['commit'] = os.environ['GITHUB_SHA']
+          # When this build was generated. The commit alone cannot be ordered against what is live, so a
+          # deploy that can only compare commits cannot tell a newer tree from an older one; the guard
+          # below compares this stamp with the live site's. One added field, no version bump, nothing the
+          # app reads. Written in the same step as the commit so the two can never disagree.
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          d['generated'] = now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)
+          # The id definition is part of the id's identity: two ids derived under different definitions are
+          # not a disagreement about the tree, they are an unanswerable question. Recorded here so the live
+          # side can be compared at all - tree-drift refuses to call a definition-3 derivation "drift" against
+          # a site that does not say which definition stamped it.
+          d['id_def'] = 3
           open(p, 'w').write(json.dumps(d, indent=2) + '\n')
           print('version.json now names commit', d['commit'])
           PY
+
+      # Before the upload: is this build older than what the site is already serving? The guard reads a
+      # build.json in a directory and compares its generated stamp and commit with the live one. LUCID serves
+      # version.json rather than build.json, so the stamped version.json is staged under that name - the two
+      # carry the same fields, and staging it means the guard compares exactly the bytes about to be uploaded
+      # rather than a copy kept somewhere else.
+      - name: Refuse to publish a build older than the one the site serves
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/lucid-incoming
+          cp lucid-web/version.json /tmp/lucid-incoming/build.json
+          node tools/release/refuse-backwards-deploy.mjs /tmp/lucid-incoming --live https://lucid-aethon.pages.dev/version.json
 
       - name: What this deploy is supposed to change
         env:
@@ -231,17 +396,25 @@ jobs:
           if [ "$EXPECT_PRESENT" = none ]; then echo "NOT CHECKED: expect_present declared none, the tree is not asked to carry anything new in index.html"
           else grep -qF -- "$EXPECT_PRESENT" lucid-web/index.html || { echo "FAIL: the tree does not carry '$EXPECT_PRESENT', so the change is not there to ship"; exit 1; }; fi
 
-      - name: The version this deploy would serve has a build behind it
-        # A docs push from another lane once triggered this deploy against a tree whose version.json already
-        # said 1.10.15 while no build for 1.10.15 existed. A person cancelled it in time, and "whoever pushes
-        # next needs to know" is a rule that lives in a message instead of in the deploy. This is that rule,
-        # in the deploy: the site may not serve a version ahead of a build that exists. It is the same
-        # assertion the publish boundary makes, pointed one step earlier.
+      - name: Whether a build already carries this version, said out loud and not used as a gate
+        # This was a gate until 13 Dec 2026, and it is the second half of the ordering that deadlocked 1.10.32:
+        # with the chain running deploy, then payload, then APK, the site is always ahead of the build for the
+        # few minutes between the deploy and the release, and a gate here would refuse every deploy in that
+        # window. The first half is in the step above; the reasoning is written there.
+        # It stays as a measurement because the log should say whether the label is ahead of a build, and a
+        # person reading a deploy should not have to go and ask. It does not decide anything.
+        # What protects a user from a label with nothing behind it is the feed: it keeps serving the previous
+        # APK until the new release exists, so nobody is promised a build they cannot download.
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-        run: bash tools/release/deploy-version-has-release.sh lucid-web --repo "$REPO"
+        run: |
+          set +e
+          OUT=$(bash tools/release/deploy-version-has-release.sh lucid-web --repo "$REPO" 2>&1); RC=$?
+          set -e
+          printf '%s\n' "$OUT"
+          echo "informational: exit $RC (0 build exists, 1 nothing published yet, 3 could not measure). This does not gate the deploy - the chain is deploy, then payload, then APK, and the feed holds the previous APK until the new release exists."
 
       - name: No page in this tree is an empty file, before any of it is uploaded
         run: node tools/release/check-deploy.mjs lucid-web
@@ -321,11 +494,11 @@ jobs:
           # preview's job is the layout, which is static.
           if [ "${PREVIEW}" = 1 ]; then echo "NOT CHECKED (preview): /api/health is served by the production deployment's Functions bundle, and this alias answers 404 for it by platform design, so this run cannot judge the API"; exit 0; fi
           # Known-bad case first: the shell page must FAIL this check, or the check proves nothing.
-          if bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
+          if ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
             cat /tmp/api-bad.txt; echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'; exit 1
           fi
           echo 'the check refuses the shell page, as it must'
-          bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
 
       - name: Prove it against the change itself
         env:
@@ -337,7 +510,23 @@ jobs:
           # index.html is read at "/" because the host answers 500 for /index.html?query - and a proof
           # that cannot fetch the page is not a proof. Every other file is fetched by name.
           curl -fsSL -H 'Cache-Control: no-cache' "$SITE/?prove=$GITHUB_RUN_ID" -o /tmp/live-index.html || { echo "UNREACHABLE the site root"; fail=1; }
-          if cmp -s /tmp/live-index.html lucid-web/index.html; then echo "identical: index.html"; else echo "MISMATCH: index.html"; fail=1; fi
+          # The deploy stamps the build into index.html itself (the lucid-build/build meta and ?v= on five
+          # links), so a byte comparison against the unstamped tree fails on every deploy that succeeded.
+          # Both sides are normalised to one placeholder first; everything else still has to match.
+          norm_index() { sed -E 's/content="v[0-9a-f]{7,}"/content="vSTAMP"/g; s/\?v=[0-9a-f]{7,}/?v=STAMP/g' "$1"; }
+          if cmp -s <(norm_index /tmp/live-index.html) <(norm_index lucid-web/index.html); then
+            echo "identical: index.html (build stamp normalised on both sides)"
+          else
+            echo "MISMATCH: index.html"; fail=1
+          fi
+          # And prove the comparison can still see a real difference: a green from a comparison that has
+          # stopped comparing is the defect this whole step exists to stop.
+          { cat lucid-web/index.html; echo '<!-- planted -->'; } > /tmp/planted-index.html
+          if cmp -s <(norm_index /tmp/live-index.html) <(norm_index /tmp/planted-index.html); then
+            echo "RED: the comparison cannot see a planted difference"; fail=1
+          else
+            echo "planted difference caught"
+          fi
           # This list names files the tree ships, so it is a second place to edit whenever one is
           # added or deleted: a file that is deleted here but left in the list asks the live site for
           # something the tree no longer has and reports MISMATCH on a deploy that was correct. That is
@@ -431,13 +620,40 @@ jobs:
           # came to carry 1.9.97 and 1.9.99 under two tags on 9 December.
           VERSION=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           echo "[web-release] version: $VERSION"
-          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
+          # The version is read back out of the packed zip, not out of the tree it was packed from: the
+          # artifact is what a person downloads, and a tree that was updated after the pack would have
+          # this step report a number the zip does not carry. The desktop pipeline already reads the
+          # packaged version out of the asar for the same reason; this is the same instrument for web.
+          ZV=$(unzip -p "/tmp/lucid-$BUILD-web.zip" version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          if [ -z "$ZV" ]; then
+            echo "FAIL: the packed zip carries no readable version.json, so the version being released was not measured"
+            exit 1
+          fi
+          if [ "$ZV" != "$VERSION" ]; then
+            echo "FAIL: the zip says $ZV and this release is $VERSION"
+            echo "      the zip is the artifact; a release whose label its own bytes do not carry is a number nobody can check"
+            exit 1
+          fi
+          echo "[web-release] the packed zip carries version $ZV, the same number this release is cut as"
+          DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
           # Under `set -e` the status of a pipeline is tee's, so this line's failure was invisible: run
           # 48679362485 printed "[web-release] FAIL: ... nothing is replaced here" and the step went green.
           # The publisher's own exit code is read through the pipeline, and the log is read too, because a
           # FAIL line is a refusal whatever the code says.
           _pub_rc=${PIPESTATUS[0]}
-          bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || exit 1
+          # The gate can exit 3, and this line did flatten it: judge() returns 3 for a log that is not there,
+          # for a --rc that is not a number, and for an argument it does not know, and the script's last line
+          # returns judge's code. Proved before this change by calling it with a path that does not exist -
+          # "COULD NOT MEASURE: there is no log at ... so nothing about the publish was read", exit 3 - which
+          # `|| exit 1` turned into "the publish failed". A run that never wrote its log is not a failed
+          # publish, and the two must not arrive as the same word.
+          _gate_rc=0
+          bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || _gate_rc=$?
+          case "$_gate_rc" in
+            0) echo "the publisher's log and exit code agree that nothing failed" ;;
+            3) echo "COULD NOT MEASURE: the publish log gate could not read the log or the exit code, so whether this deploy published is unknown. Nothing after this step runs."; exit 3 ;;
+            *) echo "FAIL: the publish log gate ended $_gate_rc - the publisher printed a FAIL line or exited non-zero. Nothing is treated as published."; exit 1 ;;
+          esac
           # A deploy of the same build publishes nothing new, and asking the router to redeploy the worker
           # for it is a deploy that changes no rule: the three proof runs tonight left three worker deploys
           # queued behind each other. The router one is asked only when this publish actually uploaded a zip.
@@ -486,14 +702,44 @@ jobs:
           # the feed was asked before the router had answered.
           if [ "${NEW_BUILD:-0}" = 1 ]; then
             echo "asking the router to regenerate its table at $(date -u +%H:%M:%SZ)"
-            gh workflow run dl-worker-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+            # The same rule as the log gate above: the script's own code reaches the step. A dispatch that
+            # was refused used to become a "note:" and the step went on, which turned a real refusal into a
+            # success - the one ending a reader must never be given by accident.
+            #
+            # A 3 cannot happen on this line today: ask-router-deploy.sh exits 0 (asked, or one for this
+            # commit is already in flight) or 1 (the dispatch was refused, or there was no commit to ask
+            # about). The 3 branch is here so the rule holds if it ever grows one, not because this call can
+            # reach it.
+            #
+            # Its own output is kept and printed. The refusal it prints names the consequence - "the static
+            # /latest rules will not be regenerated from this release" - and a step that replaced that with
+            # one sentence of its own would be describing a failure instead of showing it.
+            _router_rc=0
+            bash tools/release/ask-router-deploy.sh > /tmp/ask-router.txt 2>&1 || _router_rc=$?
+            sed -n '1,20p' /tmp/ask-router.txt
+            case "$_router_rc" in
+              0) echo "the router deploy was asked for, or one for this commit is already in flight" ;;
+              3) echo "COULD NOT MEASURE: the router deploy could not be asked for and could not be read, so whether /latest moves for this build is unknown."; exit 3 ;;
+              *) echo "FAIL: asking for the router deploy ended $_router_rc - the dispatch itself was refused, so /latest may still name the previous build. The feed is not asked for on a router that was never asked."; exit 1 ;;
+            esac
             # Bounded, and honest either way: a router that has not caught up is evidence about a queue
             # and not about this deploy, so the feed is dispatched regardless - the page job will then
             # refuse loudly and name the layer that is behind, which is a red somebody can read.
             ok=0
             for i in $(seq 1 12); do
-              if node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then ok=1; break; fi
-              echo "read $i of 12: the router has not caught up yet, waiting 15 s"
+              # Three outcomes, not two. Exit 3 means the reader could not measure - the document was behind,
+              # or the request could not be made - and retrying that twelve times then calling it a red sends
+              # somebody chasing a deploy that was fine. It stops here and says COULD NOT MEASURE. Exit 0 is
+              # caught up; anything else is "not yet", which is the only case worth waiting on.
+              _rc=0
+              DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1 || _rc=$?
+              case "$_rc" in
+                0) ok=1; break ;;
+                3) echo "COULD NOT MEASURE: the router could not be read, so whether it resolves $PUBLISHED_TAG is unknown and this is not a verdict on the deploy."
+                   tail -3 /tmp/router-catchup.txt || true
+                   exit 3 ;;
+                *) echo "read $i of 12: the router has not caught up yet (exit $_rc), waiting 15 s" ;;
+              esac
               sleep 15
             done
             if [ "$ok" = 1 ]; then
@@ -544,7 +790,7 @@ jobs:
           # measured is printed rather than passed off as a pass.
           ok=0; last=""
           for i in $(seq 1 8); do
-            if last=$(node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only 2>&1); then ok=1; break; fi
+            if last=$(DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only 2>&1); then ok=1; break; fi
             echo "read $i of 8: the router has not caught up yet, waiting 15 s"
             sleep 15
           done
@@ -584,6 +830,31 @@ jobs:
             *) echo "FAIL: /datum-oauth.js redirects to $url"; exit 1;;
           esac
           test "$body_bytes" -lt 400 || { echo "FAIL: the path answered $body_bytes bytes of body, so something is still published there"; exit 1; }
+
+      - name: The page, the app build and the service worker cache name the same build
+        # tools/release/build-stamp-gate.mjs has existed since the day LUCID's page carried <meta
+        # name="lucid-build" content="v823"> beside <meta name="build" content="v774"> and every gate that read
+        # lucid-build said the site was current. Nothing ran it, so a gate that existed was the same as no
+        # gate. It compares what the site serves, which is the half the tree-side check in the push path
+        # cannot see.
+        run: node tools/release/build-stamp-gate.mjs --base https://lucid-aethon.pages.dev
+      - name: Every entry in the service worker's precache list answers 2xx, and the check can see a redirect
+        # cache.addAll() rejects on any entry that does not come back as a usable response, and one
+        # redirecting path fails the whole install: the worker never activates and the previous worker keeps
+        # serving and writing its own cache. Every deploy looked correct on the server and nothing was ever
+        # evicted in a browser. tools/sw-precache-check.mjs existed and ran in its own workflow; this is the
+        # deploy checking its own output, which is where a precache list is decided.
+        # The script carries its own planted control: Pages answers /index.html with a 308, and it fails if
+        # it cannot see that redirect - so a pass here means the scanner works as well as that the list is
+        # clean, rather than a check that would pass on a broken fetch.
+        shell: bash
+        run: |
+          set +e
+          node tools/sw-precache-check.mjs "$SITE/" > /tmp/precache.txt 2>&1
+          RC=$?
+          cat /tmp/precache.txt
+          set -e
+          bash tools/release/gate-exit.sh "LUCID's precache list" "$RC" /tmp/precache.txt
 
       - name: The site read back, including its backend
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind

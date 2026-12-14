@@ -1,0 +1,96 @@
+name: PRISM console is quiet
+
+# A standing rule that has never been enforced: after a deploy, the console must have no errors. Done by eye
+# it is skipped exactly when a release is rushed, which is when it matters. tools/release/console-clean.mjs
+# loads the live app in a real Chrome profile, exercises first paint, a mode switch and two language switches
+# through the app's own picker, and fails on an uncaught exception, a console error, or a non-empty
+# window.__I18NFAIL - the app's own record of a surface it could not translate.
+#
+# Measured 2026-12-13 against https://prism-axd.pages.dev with --expect-lang ar: PASS, 0 console errors, 0
+# uncaught exceptions, __I18NFAIL 0, lang ar, dir rtl. So this costs nothing today and catches the shape the
+# rule was written for: a deploy that ships a broken surface while every other gate stays green.
+#
+# What this does not do, said plainly: it does not run after the PRISM deploy. That step belongs in
+# prism-web-deploy.yml, which is another lane's file, so until that lane adds it this catches a bad deploy
+# within the schedule below rather than at the moment it lands. The check and the step are here; the wiring
+# at the deploy is a one-line handover.
+#
+# Exit codes follow the fleet's rule: 0 pass, 1 the console is not quiet, 3 could not measure (no browser on
+# the runner, or the page could not be loaded). gate-exit.sh turns 3 into a warning carrying the gate's own
+# sentence, so a runner that cannot drive a browser is never read as a green console.
+#
+# The rule was documented here before it was implemented. Measured 2026-12-13: the first scheduled run
+# (49078817790, 06:52Z) timed out waiting for Chrome's WS endpoint, the script exited 1, and this step
+# printed "FAIL: the live app's console reported a failure" about an app no page had loaded - while the
+# same check against the same site, run by hand eight minutes later, passed with 0 errors, 0 warnings and
+# __I18NFAIL 0. The script now exits 3 for a browser that never started and for a page that never loaded,
+# and the self-test step below asserts both, plus that a page that is not PRISM is still a red.
+#
+# And a green exit 3 does not stay quiet: tools/release/gate-streak.mjs counts the NOT VERIFIED warnings on
+# this workflow's previous runs, so the second consecutive could-not-measure is a red naming both run ids.
+# A check that measures nothing for a week must not look like a check that passed for a week.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 */2 * * *'
+
+permissions:
+  contents: read
+  # gate-streak reads this workflow's own run list and the warning annotations gate-exit.sh wrote on
+  # earlier runs, to tell a first could-not-measure from the second one in a row.
+  actions: read
+  checks: read
+
+concurrency:
+  group: prism-console-clean
+  cancel-in-progress: false
+
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "reading $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # --ignore-scripts: puppeteer's postinstall downloads its own Chromium, and this gate drives the
+      # runner's own browser. A download that is not needed is a minute of runner time on every fire.
+      - name: Install the driver
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: The live app's console is quiet
+        # gate-streak reads this repository's run list, so it says which API it reads instead of
+        # inheriting one. The override that used to be a default existed only for its self-test, which
+        # passes its own fixture server and does not use this.
+        env:
+          GATE_STREAK_API: https://api.github.com
+        run: |
+          set +e
+          node tools/release/console-clean.mjs https://prism-axd.pages.dev --expect-lang ar > /tmp/console.txt 2>&1
+          RC=$?
+          cat /tmp/console.txt
+          set -e
+          bash tools/release/gate-exit.sh "the live app's console" "$RC" /tmp/console.txt
+          # Exit 3 is green above, on purpose. This is what stops it staying green: a second consecutive
+          # could-not-measure is a finding about the check, reported with both run ids. It runs only when
+          # gate-exit.sh passed, so a real console failure is already red and needs no counting.
+          node tools/release/gate-streak.mjs --label "the live app's console" --code "$RC" --workflow prism-console-clean.yml
+      # The fixture for the step above, and it runs whether or not that step passed: the contract is the
+      # exit code, and the three ways this check can be wrong without the app being at fault are a browser
+      # that never started, a page that never loaded, and a page that is not PRISM. If a future edit makes
+      # "could not measure" exit 1 again, the live step would print "the console reported a failure" about
+      # an app nothing loaded - this is the step that says so first.
+      - name: The check can tell could-not-measure from the app failing
+        if: always()
+        run: node tools/release/console-clean.mjs --self-test

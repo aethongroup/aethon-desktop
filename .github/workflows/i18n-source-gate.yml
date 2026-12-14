@@ -16,6 +16,12 @@ name: i18n source gate
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'lucid-web/i18n/**'
       - 'lucid-web/i18n-src.json'
@@ -24,6 +30,12 @@ on:
       - 'eon-android-src/www/i18n/**'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
+      - 'tools/release/i18n-script-gate.mjs'
+      - 'tools/translation-worker/worker.js'
+      - 'tools/translation-worker/test-invariant-names.mjs'
+      - 'tools/release/i18n-invariant-tokens.json'
+      - 'tools/release/i18n-placeholders.mjs'
+      - 'sentrix-desk-src/src/ui/i18n-all.json'
       - '.github/workflows/i18n-source-gate.yml'
   # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
   # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
@@ -39,8 +51,21 @@ on:
       - 'eon-android-src/www/i18n/**'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
+      - 'tools/release/i18n-placeholders.mjs'
       - '.github/workflows/i18n-source-gate.yml'
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -64,6 +89,62 @@ jobs:
         run: node tools/i18n/pack_source.mjs tracked --tree prism/desk-src/app
       - name: every pack key must exist in the product's English source
         run: python3 tools/i18n/source-gate.py
+      - name: Every translated value is in the language's own script
+        # 48,306 of these values are machine-made and no person can read them. A machine can still prove one
+        # thing about each without knowing the language: a value in a pack for a non-Latin script is in that
+        # script. That is the failure that actually happened - on 2026-12-07 a fill returned another language's
+        # text and the packs looked full - and it is invisible to every key and count check above.
+        #
+        # Measured 2026-12-13 on this tree: 97 packs, 37 script-checkable locales, 15,263 values checked, 0 in
+        # the wrong script. The line that matters as much is the one it prints about what it cannot see:
+        # 38,007 values in 60 Latin-script locales, where no codepoint tells Czech from Polish. Read a pass here
+        # as "no value is in the wrong alphabet", never as "the translations are verified".
+        #
+        # Exit 3 is could-not-run and stays distinct from a pass: a gate that cannot read the packs must not
+        # arrive at the runner as a green step.
+        run: node tools/release/i18n-script-gate.mjs --gate
+      - name: No pack carries a placeholder its English string does not
+        # FERRY's fill turned "{when}" into "{متى}" and the page printed the stray token to the reader. The same
+        # defect was in the tree 70 times in SENTRIX's console packs, in 48 languages, and in no product was the
+        # other direction checked at all: a brace token the English string never had. The rule is one file
+        # (tools/release/i18n-placeholders.mjs) and it runs here for every surface this repository holds.
+        #
+        # Measured 2026-12-13 with it: 104 LUCID packs, 103 CORTEX site and 103 CORTEX desk, 96 PRISM, 97 EON web
+        # and 97 EON android, 96 SENTRIX console languages - 0 stray placeholders after SENTRIX's 70 were
+        # restored. FORGE's packs live in aethongroup/forge, so its gate runs there; a surface that is named and
+        # not found exits 3 rather than passing, which is why this step names the seven and not "all".
+        run: node tools/release/i18n-placeholders.mjs --surface lucid-web,cortex-site,cortex-desk,prism,eon-web,eon-android,sentrix-console
+      - name: The placeholder rule still refuses what it exists for
+        # Ten cases, three of them the shapes the rule must NOT refuse: a plural family in the value, a count
+        # carried by a plural reference, and a translated double-brace token (SENTRIX's "{{шаблони}}"). A rule
+        # that cannot be shown failing, and cannot be shown staying quiet on correct work, is decoration.
+        run: node tools/release/i18n-placeholders.mjs --self-test
+      - name: The translation worker's prompt names the same invariant products as the repo
+        # A Worker cannot read tools/release/i18n-invariant-tokens.json at runtime, so its prompt carries a copy.
+        # On 2026-12-11 that copy was an older, shorter list with no "Code Canvas", and 205 values in 71 packs
+        # came back with a translated product name: the prompt was asked to protect a name it had never been
+        # given. Two lists that are supposed to be one are a defect waiting for a fill.
+        run: node tools/translation-worker/test-invariant-names.mjs
+      - name: That comparison still catches a missing name
+        # --fault drops a name and exits 1 when the comparison catches it, and exits 1 with a different
+        # sentence when it does not. So the step asserts the exit code rather than reading the output: a
+        # comparison that cannot fail is the defect this whole workflow exists to catch.
+        shell: bash
+        run: |
+          set +e
+          node tools/translation-worker/test-invariant-names.mjs --fault > /tmp/invariant-fault.txt 2>&1
+          RC=$?
+          set -e
+          cat /tmp/invariant-fault.txt
+          if [ "$RC" != "1" ]; then
+            echo "FAIL: the invariant-name comparison did not catch a planted missing name (exit $RC), so its pass means nothing"
+            exit 1
+          fi
+          echo "the comparison still catches a planted missing name"
+          if grep -q 'so it proves nothing' /tmp/invariant-fault.txt; then
+            echo "FAIL: --fault removed a name and the comparison still passed"
+            exit 1
+          fi
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
@@ -75,4 +156,4 @@ jobs:
     steps:
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::This failure would have been caught before the push by tools/ci/pre-push-consistency.sh - run 'bash tools/ci/pre-push-consistency.sh' in your clone, or install it once with 'bash tools/ci/install-pre-push-hook.sh'."
+          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."

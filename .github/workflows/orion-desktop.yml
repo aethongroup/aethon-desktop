@@ -10,14 +10,31 @@ on:
         required: true
         default: '0.5.2'
         type: string
+      publish:
+        description: 'Make the release public when every platform has published its assets'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: write
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   release:
     uses: ./.github/workflows/desktop-release.yml
+    # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may
+    # only write a ref at the current tip of a branch, which a long build has usually left behind. A
+    # reusable workflow does not inherit secrets unless the caller says so, and without it the token is
+    # empty - which surfaced as a 401 on the tag read, not as a missing secret.
+    secrets: inherit
     with:
       product: ORION
       slug: orion
@@ -25,6 +42,14 @@ jobs:
       site: https://orion-2t5.pages.dev
       tag: orion-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
+      publish: ${{ inputs.publish }}
+      # The multi-size .ico, not the single 1024 png: Windows asks for 16 to 256 and a lone large entry is
+      # downscaled into every one of them. Both files are the same mark, and both are derived from the 1152px
+      # resource inside the published ORION APK - see orion-mark/README.md for where that came from.
+      # The 1024 PNG, because the shared assembly takes a PNG at 512 or larger and refuses anything
+      # else (tools/release/icon-png-check.py). It used to be the multi-size .ico, which was a
+      # reasonable thing to hand electron-builder before that check existed; the .ico is still in
+      # the repo and is still the same mark, it is simply not what this input accepts now.
       icon: orion-mark/orion-mark-1024.png
       fetcher: orion-android-src/gate/fetch-web.py
       background: '#04050A'

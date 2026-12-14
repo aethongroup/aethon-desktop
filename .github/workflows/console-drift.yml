@@ -9,11 +9,29 @@ on:
   schedule:
     - cron: '20 5 * * *'
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - sentrix-engine/deployed/worker.mjs
       - sentrix-engine/port/**
       - tools/release/console-drift.mjs
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   drift:
     runs-on: ubuntu-latest
@@ -36,12 +54,23 @@ jobs:
       - name: Compare the live Worker script with the repo copy
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          # Same account, two secret names in this repo: CLOUDFLARE_ACCOUNT_ID is the one the deploy lane and
+          # wrangler use, and console-drift.mjs carries that same id (958e5017...) as its default. Naming only
+          # CF_ACCOUNT_ID made this gate print NOT MEASURED on every run it ever took.
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CF_API_TOKEN" ]; then
             echo "NOT MEASURED: this repository has no CF_API_TOKEN secret, so the live script was not read and nothing was compared. Add a Cloudflare token with Workers Scripts:Read to make this gate real."
             exit 1
           fi
+          # A guard that tests one variable and not the other turns a missing secret into a request with no
+          # account, which reads as a provider error rather than as a missing secret. Both are named here.
+          if [ -z "${CF_ACCOUNT_ID:-}" ]; then
+            echo "NOT MEASURED: this repository has no CF_ACCOUNT_ID secret, so the Cloudflare account was not named and nothing was read. Add CF_ACCOUNT_ID, or set it to the same value as CLOUDFLARE_ACCOUNT_ID if that is the same account, then re-run."
+            exit 3
+          fi
+          node tools/release/console-drift.mjs --self-test
+          node tools/release/console-deployment.test.mjs
           node tools/release/console-drift.mjs sentrix-engine/deployed/worker.mjs
 
   where-this-would-have-been-caught:
@@ -54,4 +83,4 @@ jobs:
     steps:
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::This failure would have been caught before the push by tools/ci/pre-push-consistency.sh - run 'bash tools/ci/pre-push-consistency.sh' in your clone, or install it once with 'bash tools/ci/install-pre-push-hook.sh'."
+          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."

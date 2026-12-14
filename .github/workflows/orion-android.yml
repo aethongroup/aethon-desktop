@@ -7,7 +7,11 @@ name: ORION Android build, gate and publish
 # (ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS,
 # ORION_KEY_PASSWORD). That key is ORION's own, never a shared one, because an
 # app can only install an update over itself with the same key. Without it the
-# run builds a debug-signed APK, names it -debug, and publishes nothing.
+# run refuses to build at all. There is no debug path: a debug-signed APK cannot
+# install over a release-signed ORION, so building one would produce a file that
+# looks like ORION, installs on nothing, and has to be found by a person. The
+# signer step below is unconditional because every APK this workflow makes is
+# now signed by ORION's key or the run has already stopped.
 #
 # The web the APK carries is fetched from the live site at build time, so the
 # app always starts from the build the site is serving, and the fetched
@@ -22,11 +26,19 @@ permissions:
   # ran at all. Without actions: read that call answers 403, the answer reads as "unknown", and the wait
   # goes on for twenty minutes for a release that cannot come - which is exactly what run 48512556354
   # did while its android job was already red. A permission the row depends on is part of the row.
-  actions: read
+  # actions: write, not read: the feed dispatch at the end of this workflow is `gh workflow run` with
+  # GITHUB_TOKEN, and a dispatch needs write on actions. With read, the call answers 403 and the step
+  # swallows it - which is why this was read until 2026-12-12, when the repository default stopped
+  # covering it.
+  actions: write
 
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
       version:
         description: versionName the APK must carry
         required: true
@@ -52,18 +64,42 @@ on:
         required: false
         default: ''
         type: string
+      record_contrast:
+        description: "Record the contrast baseline from this run instead of judging against it. Off by default: a baseline the row writes for itself cannot catch a regression, which is what run 48950563762 showed. The file leaves as ev/contrast-baseline.json in the run artifact and a person commits it."
+        required: false
+        default: false
+        type: boolean
+
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
 
 jobs:
   android:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
       SITE: ${{ inputs.site || 'https://orion-2t5.pages.dev' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -109,6 +145,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Check the dispatch inputs before spending a build
         shell: bash
@@ -213,9 +250,16 @@ jobs:
           # The committed splash_mark was a plated mark while the site serves the petals bare, and
           # ORION was the one product whose opening no gate looked at. Cutting it here, from the same
           # icon the page shows, is what makes the two the same picture by construction.
+          #
+          # Two sizes, and they are different on purpose. 108 dp is the ink inside the 288 dp canvas
+          # that Android 12+ draws; the platform scales that canvas down when it draws it (0.871,
+          # measured on the API 33 gate), so the launch drawable an older device paints 1:1 carries
+          # 94.1 dp. One number for both was ORION's defect until 2026-12-12: the cover was cut at the
+          # canvas size and popped 32 px wider than the splash it replaces. The ratio is the rule;
+          # 94.1 is only what it gives for 108 dp of ink, and the check below is told both numbers.
           curl -fsS --max-time 60 -o /tmp/orion-icon-512.png "$SITE/icon-512.png"
           bash tools/splash/splash-mark.sh /tmp/orion-icon-512.png \
-            orion-android-src/app/src/main/res 108 288
+            orion-android-src/app/src/main/res 108 288 94.1
 
       - name: Build the APK
         id: build
@@ -275,15 +319,26 @@ jobs:
             APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
-            echo "No keystore secret is set: building a debug-signed APK. It installs for testing and it is not a release build."
-            gradle_build assembleDebug
-            APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)
-            echo "signed=debug" >> "$GITHUB_OUTPUT"
+            # The debug path is dead, deliberately. A debug-signed APK cannot install over a
+            # release-signed ORION, so it is not a test build of this product - it is a file that
+            # looks like ORION, installs on nothing, and has to be found by a person. Run
+            # 48911928535 is why the branch existed at all: it built release-signed and correct,
+            # and a reader of this file could not tell whether a run without the secret would
+            # still publish. It cannot publish and now it cannot build either.
+            echo "FAIL: no ORION keystore reached this step, so no APK was built."
+            echo "      ORION's key is ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS and"
+            echo "      ORION_KEY_PASSWORD in the signing environment. A debug-signed APK cannot install"
+            echo "      over the ORION on the phone, so this run refuses rather than producing one."
+            exit 1
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
-          SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
-          cp "$APK" "$GITHUB_WORKSPACE/ORION-Android-$VERSION-$SUFFIX.apk"
+          SUFFIX=release  # no debug path: a run without ORION's key stopped above
+          OUT="$GITHUB_WORKSPACE/ORION-Android-$VERSION-$SUFFIX.apk"
+          cp "$APK" "$OUT"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+          test -s "$OUT" || { echo "FAIL: the build wrote no APK to $OUT"; exit 1; }
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+          echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
 
       - name: Prove the launcher icon judge, then judge the icon
         shell: bash
@@ -303,8 +358,9 @@ jobs:
           set -e
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
-          # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/orion-icon-512.png 108 288
+          # builds a plated control and requires its own verdict to FAIL it. Its control is cut with
+          # the same two sizes as the build, so it proves itself on the shape it is about to judge.
+          bash tools/splash/splash-check.sh --selftest /tmp/orion-icon-512.png 108 288 94.1
 
       - name: The opening mark in the APK is the site's petals, nothing behind them
         run: |
@@ -314,7 +370,12 @@ jobs:
           test -f /tmp/orion-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=orion-android-src/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png
+          #
+          # The cover size is the fifth argument, and it is what lets this gate fail: told only the
+          # canvas size it measures the cover against 108 dp and passes a tree whose cover was cut at
+          # the canvas size (proved 2026-12-12 - the same APK that reports 5 failures with 94.1 here
+          # reports PASS without it).
+          SPLASH_RES=orion-android-src/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png 108 288 94.1
 
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
@@ -394,12 +455,28 @@ jobs:
                   "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
                   | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))]
                            | sort_by(.published_at) | last | .tag_name // empty' || true)
-          if [ -z "$TAG" ]; then
-            echo "NOT MEASURED: no published orion-android-v* release exists, so there is no installed"
-            echo "              build whose permissions this APK could lose. The comparison runs on the"
-            echo "              next build after a release is published, and fails that build if a"
-            echo "              permission the installed app had is gone."
+          # THREE different facts used to arrive here as one line, and the line said "not measured" and
+          # then exited 0 - a comment wearing a check's clothes. They are separated now, because they
+          # are not the same thing and only one of them is good news:
+          #   no published release at all -> the first cut; there is genuinely no predecessor, and that
+          #     is a fact that passes rather than a measurement that failed;
+          #   the list could not be read -> nothing is known, which is exit 3;
+          #   releases exist but no tag resolved -> a published predecessor exists and could not be
+          #     named, which is also exit 3.
+          COUNT=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
+                  | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))] | length' 2>/dev/null || echo unreadable)
+          if [ "$COUNT" = "unreadable" ]; then
+            echo "COULD-NOT-RUN: the release list could not be read, so whether this APK has a published predecessor - and therefore whether it can lose a permission - was not established."
+            exit 3
+          fi
+          if [ "$COUNT" = "0" ]; then
+            echo "PASS: first ORION Android release - no published orion-android-v* predecessor exists, so there is no installed build whose permissions this APK could lose. That is a fact about a first cut, not a measurement that failed; the comparison starts with the next cut."
             exit 0
+          fi
+          if [ -z "$TAG" ]; then
+            echo "COULD-NOT-RUN: $COUNT published orion-android-v* release(s) exist and none could be resolved to a tag, so the permissions this APK must keep were not compared."
+            exit 3
           fi
           echo "baseline: the newest published release is $TAG"
           URL=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
@@ -450,13 +527,35 @@ jobs:
           python3 -c "import PIL" 2>/dev/null || pip install pillow --quiet
           python3 -c "import PIL; print('pillow', PIL.__version__)"
 
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by ORION's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'd7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180' }}
+        run: |
+          set -e
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
+          echo "the APK this run built: $APK"
+          rc=0
+          bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
+          cat /tmp/signer.txt
+          # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
+          # and a 3 read as a red says the app is signed wrong when nothing was compared.
+          bash tools/release/gate-exit.sh "the APK's signing key" "$rc" /tmp/signer.txt || exit $?
       - name: The published pair the in-app update is proven on
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           if [ "${FIRST_CUT:-0}" = "1" ]; then
-            echo "NOT MEASURED: this is the first ORION Android release, so there is no published build to install and no newer side in the version list to reach. The in-app update is not proven by this run; the next cut proves it from orion-android-v$VERSION."
+            echo "PASS: first ORION Android release - there is no published build to install and no newer side in the version list to reach, so there is nothing for this run to update from. The in-app update is proven by the next cut, from orion-android-v$VERSION."
             exit 0
           fi
           # His rule, 2026-12-07: every update lands inside the app, and nothing
@@ -528,7 +627,56 @@ jobs:
           # the same run shows a camera device and a video track, so adding -camera-back would change a
           # path that already works.
           extra-emulator-options: -allow-host-audio
-          script: bash orion-android-src/gate/run.sh
+          # 4096, the same guest RAM CORTEX's gate runs on. ORION ran at the action's 3072 default and
+          # run 48926743958 lost the app two seconds in - com.aethon.orion killed with reason=12
+          # (DEPENDENCY DIED) because com.google.android.gms.persistent died under it - after four kill
+          # lines had already been logged before the app started. Memory is not proven to be the cause,
+          # which is why the script below now records whether the subject was alive, rather than
+          # trusting the number alone.
+          memory: 4096
+          # default, not google_apis: ORION is a local shell and needs no Google service to draw a grid, and the
+          # Play Services process on the image has now killed this app twice - run 48926743958 and run
+          # 48940423466 attempt 1, both exit-info reason=12 (DEPENDENCY DIED) with a provider in
+          # com.google.android.gms.persistent. The app is then gone before the first row, and the gate spends an
+          # emulator to report that the image died. The action's own note on this input is the rule: a gate that
+          # does not need Play services passes target: default, because an app that needs none cannot be killed by
+          # them. This changes the image the app is measured on, nothing a person sees.
+          target: default
+          # One line, not a block: reactivecircus runs each line of a script: block as its own sh -c,
+          # so a block here would lose rc, and the exit-info would never be written at all because the
+          # first line failing ends the step. This action's own comments record that trap twice.
+          script: bash orion-android-src/gate/run.sh; rc=$?; mkdir -p ev; adb shell dumpsys activity exit-info com.aethon.orion > ev/exit-info.txt 2>&1 || true; adb shell pidof com.aethon.orion > ev/alive-at-end.txt 2>&1 || true; exit $rc
+        env:
+          # A dispatch input, not an ambient variable: recording a baseline is a deliberate act, and
+          # the gate reads "false" as off so a present-but-false env var cannot record anything.
+          RECORD_CONTRAST: ${{ inputs.record_contrast }}
+          # The update feed this gate reads, named here rather than defaulted inside the gate: a host that
+          # stands in when nobody named one is a plausible answer to a question nobody asked.
+          LIST_URL: https://${{ vars.DL_WORKER_HOST }}/version/orion/
+
+      - name: If the app was not running, say so instead of leaving layout rows to be read as findings
+        if: failure()
+        shell: bash
+        run: |
+          set -e
+          # EVERY BRANCH HERE USED TO EXIT 0, so a step that exists to stop dead-subject rows being read as
+          # findings could not itself fail. Two of the three states are not a pass: no record at all is an
+          # unknown, and a dead app is a measurement of a dead subject. Both are exit 3 with the reason,
+          # which is what run.sh's anr_trap already does on its own path - this step must not turn that
+          # back into a green. Only "the app was still running" is a pass, and it says so.
+          if [ ! -s ev/exit-info.txt ]; then
+            echo "COULD-NOT-RUN: the gate left no exit-info, so whether the app was alive at the end was not recorded."
+            exit 3
+          fi
+          ALIVE=$(cat ev/alive-at-end.txt 2>/dev/null | tr -d '\r' | head -1)
+          if [ -n "$ALIVE" ]; then
+            echo "PASS: the app was still running at the end of the gate (pid $ALIVE), so the rows above measured a live subject."
+            exit 0
+          fi
+          echo "COULD-NOT-RUN: the app was not running when the gate finished, so any row it reported after the"
+          echo "process died measured a dead subject. This is not a layout finding. The platform's own record:"
+          grep -E 'process=com.aethon.orion|reason=|timestamp=' ev/exit-info.txt | tail -8 | sed 's/^/    /' || true
+          exit 3
 
       - name: Publish the APK to its release
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
@@ -568,8 +716,14 @@ jobs:
           # release that cannot be read is not a release we vouch for, so it exits non-zero.
           if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
             echo "release $TAG exists; reading what it already carries"
-            HAVE=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
-              --jq ".assets[]|select(.name==\"$APK\")|.name" 2>/dev/null || echo "__unreadable__")
+            # The jq program is a constant and the asset name stays data. Until 2026-12-12 this built the
+            # program by interpolating the name into it, so an asset name holding a quote changed the program
+            # instead of the value it compares against. The three outcomes are kept: the name when the release
+            # has it, empty when it does not, "__unreadable__" when the read itself failed.
+            NAMES=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+              --jq '.assets[].name' 2>/dev/null || echo "__unreadable__")
+            if [ "$NAMES" = "__unreadable__" ]; then HAVE="__unreadable__"
+            else HAVE=$(printf '%s\n' "$NAMES" | awk -v want="$APK" '$0 == want { print; exit }'); fi
             if [ "$HAVE" = "__unreadable__" ]; then
               echo "FAIL: could not read the assets of $TAG; refusing to publish over a release this run cannot see"
               exit 1
@@ -594,7 +748,18 @@ jobs:
           else
             # Draft, not published. Nothing a stranger can download, and nothing an installed app is
             # offered, until the updater proof has passed and the release gate promotes it.
-            gh release create "$TAG" --repo ${{ github.repository }} --draft \
+            #
+            # --target is kept because it creates the ref, not because the draft needs it. This comment
+            # used to say that without it gh creates a draft whose tag is a placeholder, citing run
+            # 48928791740's log line "releases/tag/untagged-5987f63ffc0af1ef31c2". Measured 2026-12-13 on
+            # gh 2.104.0, that reading was wrong: with the tag present, absent, with --verify-tag and with
+            # --target, the release was recorded with the tag that was asked for every time, and
+            # `gh release view <tag>` found it every time. The untagged-<hash> string is what gh PRINTS and
+            # an alias path that answers for the draft; it is not the release's tag. What actually made
+            # the release invisible to that run was GET /releases/tags/<tag>, which answers 404 for a
+            # draft while the same release answers under its alias. The fix is by-id resolution, which
+            # publish-release-asset.sh already does.
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" \
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
@@ -650,7 +815,7 @@ jobs:
           i=0
           while [ "$i" -lt "$PIN_ROUNDS" ]; do
             i=$((i + 1))
-            GOT=$(curl -fsS "https://datum-dl.pages.dev/version/orion/android.json?cb=$RANDOM" \
+            GOT=$(curl -fsS "${{ vars.DL_WORKER_HOST }}/version/orion/android.json?cb=$RANDOM" \
               | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version','?'),'pin' if (d.get('advertised') or {}).get('pin') else 'nopin')" 2>/dev/null || echo "? error")
             if [ "$GOT" = "$VERSION pin" ]; then echo "the feed advertises $VERSION as a pin (attempt $i)"; exit 0; fi
             echo "waiting for the feed to advertise $VERSION as a pin ($i/$PIN_ROUNDS): $GOT"; sleep 15
@@ -661,6 +826,147 @@ jobs:
           fi
           echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
           exit 1
+
+      - name: The published build must be the version the feed offers
+        # The pin step above proves the worker route advertises a temporary pin. It does not prove the
+        # file the app actually reads names this build: the app fetches
+        # https://datum-dl.pages.dev/versions.json and reads products.orion.platforms.android.version
+        # (orion-android-src/app/src/main/java/com/aethon/orion/Updater.java, VERSIONS and PLATFORM),
+        # and until now nothing in this workflow asserted that number after a publish.
+        # On 2026-12-12 the release published while that number stayed 0.5.1, because this workflow's
+        # own `gh workflow run downloads-page.yml` answered 403 - it declared actions: read, and a
+        # dispatch needs write - and the step's failure was swallowed by a wait that then failed for
+        # the pin instead. The phone read 0.5.1, correctly said there was nothing new, and the run's
+        # shape looked like an updater problem rather than a feed that never moved.
+        # So: bounded, and it names both numbers on every round. Ten minutes is two feed rebuilds. A
+        # release that ships a file nobody can find is the failure this asserts against.
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        run: |
+          set -e
+          BOUND=40   # 40 rounds x 15 s = 10 minutes
+          i=0
+          SEEN=""
+          while [ "$i" -lt "$BOUND" ]; do
+            i=$((i + 1))
+            SEEN=$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" \
+              | python3 -c "import json,sys;d=json.load(sys.stdin);o=(d.get('products') or {}).get('orion') or {};print((((o.get('platforms') or {}).get('android')) or {}).get('version',''))" 2>/dev/null || echo "")
+            echo "feed round $i/$BOUND: products.orion.platforms.android.version='${SEEN:-unreadable}' wanted='$VERSION'"
+            if [ "$SEEN" = "$VERSION" ]; then
+              echo "PASS: the feed offers $VERSION, which is what this run published"
+              exit 0
+            fi
+            sleep 15
+          done
+          # The rounds are asserted in their own statement with their own message, so a loop that never
+          # ran cannot read as a wait that found nothing.
+          if [ "$i" -ne "$BOUND" ]; then
+            echo "FAIL: the feed wait ran $i of $BOUND round(s), so it did not wait the ten minutes it says."
+            exit 1
+          fi
+          echo "::error::orion-android-v$VERSION published and the feed did not move: products.orion.platforms.android.version still reads '${SEEN:-unreadable}' after ten minutes. The phone will correctly report that there is nothing new, because the number it reads never changed. The feed rebuild is downloads-page.yml, and this workflow's dispatch of it is the step above."
+          exit 1
+
+      - name: A build asked to publish must have published, and a tag must have a release
+        # The defect this closes is run 48911928535: dispatched publish=true, prove_update_from=0.5.1, the
+        # build ran, and the APK came out debug-signed because no keystore reached the step - so the
+        # publish step's own condition (signed == 'release' && PUBLISH == 'true') was false and it
+        # skipped. A skipped step is neither green nor red, so the run went red on the updater job
+        # instead and nothing anywhere said "0.5.2 was never published". This judges the outcome, from
+        # the API, after everything above it passed - the only way a skipped step can be seen at all.
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="orion-android-v$VERSION"
+          SIGNED='${{ steps.build.outputs.signed }}'
+          REL=no; TAG_EXISTS=no
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && REL=yes
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1 && TAG_EXISTS=yes
+          echo "this build: version=$VERSION publish=${PUBLISH:-false} signed=$SIGNED tag=$TAG tag_exists=$TAG_EXISTS release_exists=$REL"
+          if [ "$TAG_EXISTS" = yes ] && [ "$REL" = no ]; then
+            echo "FAIL: tag $TAG exists and no release carries it, so the tag promises a download that does not exist"
+            exit 1
+          fi
+          if [ "${PUBLISH:-false}" = "true" ] && [ "$REL" = no ]; then
+            if [ "$SIGNED" != "release" ]; then
+              echo "FAIL: this build was dispatched with publish=true and its APK is signed '$SIGNED', so the publish step was excluded by its own condition and no release was made."
+              echo "      A $SIGNED-signed APK cannot install over a release-signed ORION, so this is the one skip that must never be quiet."
+              echo "      ORION's keystore belongs in the signing environment as ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS and ORION_KEY_PASSWORD."
+            else
+              echo "FAIL: publish=true, the APK was release-signed, and no release exists for $TAG - the publish step skipped or died without failing the job"
+            fi
+            exit 1
+          fi
+          if [ "${PUBLISH:-false}" = "true" ]; then
+            echo "PASS: publish was asked for, and $TAG is a release with its bytes verified"
+          else
+            echo "PASS: this build was not asked to publish, and it made no tag and no release"
+          fi
+
+      - name: The layout proof must have produced frames, or it is not a proof
+        # Run 48930021133 uploaded nothing and this job's upload step reported success: "No files were
+        # found with the provided path: ev/fit-*.png ... No artifacts will be uploaded" is a warning, not
+        # a failure, so a run that measured no layout looked partly green. A gate that produces no frames
+        # has not shown anyone the layout, whatever its rows say - so the absence is the failure here.
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          # The frames the fit judgement is made from are the bare-*.png captures - one per viewport per theme,
+          # taken by the gate with bridges.py shot and read beside the fit JSON by contrast.py. The glob here was
+          # ev/fit-*.png, and the gate has never written a file by that name: the fit reading is fit-<size>-<theme>.json
+          # and the picture is bare-<size>-<theme>.png, so this step counted zero on every run that reached it,
+          # including the runs where five fit readings and their frames were on disk (48948169549: "comparing:
+          # ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json ev/fit-844x390.json ev/fit-800x360.json").
+          # A red nobody can clear is a red nobody reads.
+          # Two different absences, and only one of them is a red. A gate that ran and produced no frames has
+          # not shown anyone the layout, and that is the failure this step exists for. A gate that never ran -
+          # the build died on a 429, the emulator never booted - wrote nothing at all to ev/, and counting zero
+          # there is counting the absence of a run: on 48950821172 this step went red with "0 frames" one step
+          # after the build step had already said COULD-NOT-RUN, so the run carried two reds for one cause and
+          # the second one looked like a product fault.
+          if [ ! -d ev ] || [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            echo "NOT MEASURED: the gate wrote nothing to ev/, so it never ran - the step above says why. A frame count here would be counting the absence of a run, not a layout nobody looked at."
+            exit 0
+          fi
+          N=$(ls ev/bare-*.png ev/fit-*.png 2>/dev/null | wc -l || true)
+          echo "fit frames on disk: $N"
+          if [ "$N" -eq 0 ]; then
+            echo "FAIL: the layout proof produced no fit frames, so the rows it reported cannot be looked at."
+            echo "      A step that uploads an empty subject and reports success is a green on nothing."
+            exit 1
+          fi
+          # A FRAME ON DISK IS NOT A FRAME THAT SHOWS ANYTHING. A blank screen writes bare-*.png too, so
+          # counting files passed a step whose whole purpose is to prove something was drawn. Each frame
+          # is read now, with the rule tools/release/frame-content.py already carries for FERRY's window:
+          # a real page holds thousands of distinct colours, a flat or blank surface holds a handful.
+          # --min-accent 0 is deliberate - ORION's accent is not declared in this file, so this row
+          # decides on the colour count alone rather than asserting a colour it was never given.
+          # THE SCALE, so 200 is not a number someone later moves blind: real ORION frames measured
+          # 4892 and 4379 distinct colours at 1600x813 and 390x844, and a flat 400x400 surface
+          # measured 1. The floor sits two orders of magnitude below a real frame and one above a
+          # blank one, which is where a floor belongs.
+          FLAT=0
+          for f in ev/bare-*.png ev/fit-*.png; do
+            [ -f "$f" ] || continue
+            rc=0
+            python3 tools/release/frame-content.py --frame "$f" --min-accent 0 --min-colours 200 || rc=$?
+            if [ "$rc" = "1" ]; then
+              FLAT=$((FLAT+1))
+            elif [ "$rc" != "0" ]; then
+              echo "COULD-NOT-RUN: $f could not be read, so whether it shows a layout was not measured."
+              exit 3
+            fi
+          done
+          if [ "$FLAT" -gt 0 ]; then
+            echo "FAIL: $FLAT of $N frame(s) are a flat or blank surface, so they are not a proof of the layout."
+            echo "      A frame on disk is not a frame that shows anything: a blank screen writes one too."
+            exit 1
+          fi
+          echo "PASS: $N fit frame(s) on disk for the artifact, and every one of them was read: each holds more than 200 distinct colours, so each is a picture of something"
 
       - name: Upload the fit frames, so a layout verdict can be looked at and not only read
         # The gate's own artifact excludes every image, so a row that says the grid's last tile cannot
@@ -674,8 +980,15 @@ jobs:
           name: orion-android-fit-frames
           path: |
             ev/fit-*.png
+            ev/lit-*.png
             ev/bare-*.png
             ev/flat-*.png
+            # The recorded baseline, when a run was asked to record one. The gate writes it and says so
+            # ("this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to
+            # commit"), and until now the artifact did not carry it: run 49237566184 recorded 5 labels at
+            # 844x390 dark and light and at 800x360, and all three artifacts held 60 PNGs and no JSON, so
+            # the file to commit was named by a step that could not deliver it.
+            ev/contrast-baseline.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -717,6 +1030,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -935,13 +1255,26 @@ jobs:
             done
           fi
           if [ -z "$FROM" ]; then
-            echo "::error::COULD-NOT-RUN - no published orion-android-v* release exists, so there is no older build to install and nothing to update from"
+            # A FIRST CUT IS A KNOWN FACT, NOT AN UNMEASURED ROW. FIRST_CUT lives in the build job's
+            # environment and does not cross jobs, so this asks the same question of the same source: how
+            # many published orion-android-v* releases exist. None means there is genuinely nothing to
+            # update from, and the run says so in its own words instead of exiting 3 about a proof that
+            # cannot exist yet. An unreadable list is still a refusal.
+            N=$(gh release list --repo ${{ github.repository }} --limit 40 --json tagName,isDraft \
+              --jq '[.[] | select(.isDraft == false) | .tagName | select(startswith("orion-android-v"))] | length' 2>/dev/null || echo unreadable)
+            if [ "$N" = "0" ]; then
+              echo "PASS: first ORION Android release - no published orion-android-v* release exists, so there is no older build to install and nothing to update from. The in-app update is proven by the next cut, from orion-android-v$VERSION."
+              echo "from=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::COULD-NOT-RUN - no published orion-android-v* release could be resolved, so there is no older build to install and nothing to update from ($N published release(s) reported)"
             exit 3
           fi
           echo "proving the updater from $FROM"
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
 
       - name: Take the older published build
+        if: steps.from.outputs.from != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -952,6 +1285,7 @@ jobs:
           ls -l /tmp/old
 
       - name: Install it and let the app update itself
+        if: steps.from.outputs.from != ''
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
@@ -985,6 +1319,14 @@ jobs:
     needs: [android, updater]
     if: always()
     runs-on: ubuntu-latest
+    # This job's last step dispatches downloads-page.yml, so it needs actions: write and nothing else
+    # here does. It was actions: read at the file level, which is right for the jobs that only read this
+    # run's own job list - and it is why the dispatch answered "HTTP 403: Resource not accessible by
+    # integration" on runs 48911928535 and 48928791740. The grant is scoped to this job because the
+    # permission belongs to the one function that needs it, not to the workflow.
+    permissions:
+      contents: write
+      actions: write
     steps:
       # The last step in this job runs tools/release/feed-diff.mjs, and a job's workspace starts empty: with
       # no checkout the file is not there and the shell says "No such file or directory". The step is gated on
@@ -992,6 +1334,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -1046,6 +1395,17 @@ jobs:
             echo "      job, not the updater proof: nothing was published, so nothing shipped."
             exit 0
           fi
+          # What the updater job actually did, read from its own steps. On a first cut it states the fact
+          # and the two steps that need a published predecessor are skipped, so "the updater proof passed"
+          # would be a claim about a proof that never ran.
+          PROOF=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+            | jq -r '[.jobs[]? | select(.name=="updater") | .steps[]? | select(.name=="Take the older published build")][0] | (.conclusion // .status // "unknown")' 2>/dev/null || echo unknown)
+          echo "the updater job's proof step ended as: $PROOF"
+          if [ "$PROOF" = "skipped" ]; then
+            echo "PASS: first ORION Android release - the run published orion-android-v$VERSION and there was no published build to update from, so the in-app update is not proven by this run. The next cut proves it from this tag."
+            exit 0
+          fi
           if [ "$UPDATER" != "success" ]; then
             echo "FAIL: this run published orion-android-v$VERSION and the updater proof was $UPDATER, so the"
             echo "      in-app update is unproven for the build that shipped. A publishing run may not pass on an"
@@ -1077,9 +1437,19 @@ jobs:
           i=0
           while [ "$i" -lt "$CLEAR_ROUNDS" ]; do
             i=$((i + 1))
-            if ! curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" | grep -q '"advertised"'; then
+            # The pin, read as a field. This asked whether the body contained the string "advertised",
+            # which the live feed does not carry at all today (its keys are generated, staleAfter,
+            # generator, version_parity, products, parts) - so the loop exited on its first round every
+            # time and the wait it describes never happened. A failed read is COULD-NOT-RUN, not "the pin
+            # has gone": the two used to be the same answer.
+            if ! curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" -o /tmp/pin-feed.json; then
+              echo "CANNOT MEASURE: the feed could not be read on attempt $i, so whether the pin has left it is unknown"; exit 3
+            fi
+            PINS=$(node tools/release/feed-pin-count.mjs /tmp/pin-feed.json)
+            if [ "${PINS:-unread}" = "0" ]; then
               echo "the feed carries no pin any more (attempt $i)"; exit 0
             fi
+            echo "the feed still advertises ${PINS:-an unreadable number of} pin(s) (attempt $i/$CLEAR_ROUNDS)"
             echo "waiting for the pin to leave the feed ($i/$CLEAR_ROUNDS)"; sleep 15
           done
           if [ "$i" -ne "$CLEAR_ROUNDS" ]; then

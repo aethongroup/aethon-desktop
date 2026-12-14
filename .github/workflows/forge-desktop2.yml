@@ -24,9 +24,11 @@ on:
 permissions:
   contents: write
 env:
-  # One number for both legs and the release title, so a release cannot be named after a build
-  # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.30
+  # No version is typed in this file. A number pinned here is a fourth place a version lives, and it is
+  # always the one that lags: on 12 Dec it still said 1.0.35 while the payload, the site and the APK were
+  # all 1.0.37, so this lane could only have published a version the other three surfaces disagreed with.
+  # The version is now derived - from the tree for the build, from the tree at the artifact's own commit
+  # plus the .deb's control file for the publish - and both are checked against what the site serves.
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
@@ -48,15 +50,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: The version this run would publish is the tree's version
+      - name: The version this run would publish is the tree's, and the site serves it
         shell: bash
-        # VER is typed in this file, so it can disagree with the tree. On 11 Dec it still said 1.0.28 while
-        # the tree was 1.0.30. A desktop build named 1.0.30 that packaged 1.0.28 would be the same defect as
-        # a payload that cannot say what it is, so the run refuses rather than trusting the number above.
+        # The number is derived from the tree, so it cannot go stale here. What can still be wrong is the
+        # tree: a desktop build named 1.0.38 while the site serves 1.0.37 is the state he notices. Exit
+        # codes mean one thing each - 1 is a disagreement between two versions we read, 3 is a comparison
+        # that could not be made at all, and a comparison that could not be made never passes.
         run: |
+          set -e
           TREE=$(python3 -c "import json;print(json.load(open('forge-desk-src/package.json'))['version'])")
-          echo "tree version: $TREE, this run would publish: $VER"
-          test "$TREE" = "$VER" || { echo "FAIL: the tree says $TREE and this workflow would publish $VER"; exit 1; }
+          echo "tree version: $TREE"
+          # The build step writes this into work/package.json as the packaged version, and it used to read a
+          # VER typed at the top of this file. Removing that constant removed the value that step consumed:
+          # run 48934918129 died in electron-builder with "Please specify 'version' in the package.json"
+          # because process.env.VER was empty and JSON.stringify dropped the key. Derived here, handed on.
+          echo "VER=$TREE" >> "$GITHUB_ENV"
+          SITE_JSON=$(curl -fsS --max-time 30 "$SITE/version.json" 2>&1) || {
+            echo "cannot compare: $SITE/version.json could not be read, so whether the site serves $TREE is unknown"
+            echo "curl said: $(printf '%s' "$SITE_JSON" | head -c 300)"; exit 3; }
+          SITE_VER=$(printf '%s' "$SITE_JSON" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          SITE_BUILD=$(printf '%s' "$SITE_JSON" | python3 -c "import json,sys;print(json.load(sys.stdin).get('build',''))")
+          echo "site serves: version $SITE_VER, build $SITE_BUILD"
+          if [ -z "$SITE_VER" ]; then echo "cannot compare: the site's version.json carries no version field"; exit 3; fi
+          test "$TREE" = "$SITE_VER" || {
+            echo "FAIL: the tree says $TREE and the site serves $SITE_VER, so this build would name a version no other surface carries"
+            exit 1; }
+          echo "PASS: the tree, and so the desktop release, names $TREE, which is what the site serves" 
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -71,6 +90,12 @@ jobs:
           node-version: 22
       - name: Build FORGE installers from the repository source
         shell: bash
+        env:
+          # The pack set comes from a release asset, and without a token that is an anonymous call against
+          # the runner's shared IP: run 48775344147's Linux leg died on "API rate limit exceeded for
+          # 3.42.157.114" five times while the Windows leg built fine. The token makes it an authenticated
+          # read, which is a different and much larger budget.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -e
           # The source is forge-desk-src in this repository, the same directory the macOS leg and
@@ -81,6 +106,8 @@ jobs:
           test -f forge-desk-src/package.json || { echo "forge-desk-src is missing from this checkout"; exit 1; }
           mkdir -p work out
           cp -r forge-desk-src/. work/
+          # The one shared updater log, beside main.js in the package.
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           # The uninstall cleanup is shared: one file under tools/release/nsis that every
           # product's build/installer.nsh includes, so the fix lands once and not per product.
           test -f tools/release/nsis/uninstall-cleanup.nsh || { echo 'the shared uninstall cleanup is missing from this checkout'; exit 1; }
@@ -91,8 +118,28 @@ jobs:
           # fetch it here, once per build, and record which site build it was: the stamp out of the page's
           # own meta tag and the sha256 of the exact bytes wrapped. Both are printed, and both go into the
           # package as app/BUILD-STAMP.json, so "is this app current?" is two printed values compared.
-          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o work/app/index.html
-          curl -fsS --retry 4 --retry-all-errors "$SITE/sw.js" -o work/app/sw.js
+          # The package used to take exactly two files from the site - index.html and sw.js - plus the i18n
+          # packs from a separate tarball, and everything else from forge-desk-src/app in this repo. On 13 Dec
+          # the resulting package asked for six files it did not contain: /datum-mark.svg,
+          # /datum-mark-mono-dark.svg, /forge-open.js, /fonts/plex-arabic-400.woff2, /films/b-poster.png and
+          # /films/b-512.mp4. All six are in the payload and all six answer 200 on the site, so the DATUM mark,
+          # the Arabic font and the opening film failed to load in every desktop build while the site served
+          # them. A list of files somebody remembered is the defect: the whole app directory comes from the
+          # payload now, laid over the repo's copy so nothing the desktop needs (ota.js) is dropped, and the
+          # row below refuses the build if any of the six is absent again.
+          ok=0
+          for a in 1 2 3 4 5; do
+            if gh release download "forge-payload-v$VER" --repo ${{ github.repository }} --pattern "forge-payload-v$VER-desktop.tar.gz" --dir /tmp/pl --clobber; then ok=1; break; fi
+            echo "payload download attempt $a failed; retrying in 15s"; sleep 15
+          done
+          test "$ok" = "1" || { echo "FAIL: the desktop payload for forge-payload-v$VER could not be downloaded, so the package would carry the repo's copy of the app rather than the files the site serves"; exit 1; }
+          rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf "/tmp/pl/forge-payload-v$VER-desktop.tar.gz" -C /tmp/plx
+          test -f /tmp/plx/app/index.html || { echo "FAIL: the payload carries no app/index.html, so there is nothing to wrap"; exit 1; }
+          cp -a /tmp/plx/app/. work/app/
+          for f in datum-mark.svg datum-mark-mono-dark.svg forge-open.js fonts/plex-arabic-400.woff2 films/b-poster.png films/b-512.mp4; do
+            test -s "work/app/$f" || { echo "FAIL: the packaged app carries no $f, so the window would ask for a file the package does not hold"; exit 1; }
+          done
+          echo "app files in the package: $(find work/app -type f | wc -l), payload overlaid on the repo copy"
           # The pack set is fetched, not inherited from the repo copy: forge-desk-src/app carries no
           # i18n/ directory at all, so 1.0.18 shipped a page that offers 98 languages with no packs
           # behind them. 1.0.16 of the set carries the 98 locale packs the site serves, en.json and
@@ -124,7 +171,19 @@ jobs:
           printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$SHELL_STAMP" "$SHELL_SHA" "$SHELL_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > work/app/BUILD-STAMP.json
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
+          # Read it back before three minutes of building. On 12 Dec run 48934918129 the write above put
+          # process.env.VER into work/package.json, and VER was empty because the constant it came from had
+          # been deleted that hour; JSON.stringify drops an undefined key, so the packaged package.json had
+          # no version at all and electron-builder died with "Please specify 'version' in the package.json"
+          # on both legs. The guard at the top of this job could not see it: it compares the tree before the
+          # build, and this is the build's own file. A write with no read-back is a write nobody checked.
+          test -n "${VER:-}" || { echo "FAIL: VER is empty in this step, so the packaged version would be absent rather than wrong"; exit 1; }
+          PKG_VER=$(python3 -c "import json;print(json.load(open('work/package.json')).get('version') or '')")
+          test -n "$PKG_VER" || { echo "FAIL: work/package.json carries no version after the write, so electron-builder would be asked to package a nameless build"; exit 1; }
+          test "$PKG_VER" = "$VER" || { echo "FAIL: work/package.json says $PKG_VER and this run derived $VER"; exit 1; }
+          echo "packaged version reads back as $PKG_VER, which is the version this run derived"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json written for '+v)"
+
           # Windows only: 25.1.8 carries a fixed-size read of the per-user Programs path in
           # templates/nsis/multiUser.nsh, which only a first install reaches, and what it does is die at
           # 0xC0000005 in System.dll+0x1581 before the app is written. Upstream fixed it in 26.12.0. The
@@ -134,9 +193,14 @@ jobs:
             (cd work && npm install --no-save --no-audit --no-fund electron-builder@26.18.0 2>&1 | tail -2)
             test -f "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out, so the NSIS template is unguarded and this build must not proceed"; exit 1; }
             bash "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
-            (cd work && npx --no-install electron-builder ${{ matrix.flag }} --publish never)
+            # GH_TOKEN is unset for the packer on purpose: electron-builder reads it, decides it should
+            # generate update info for a release, and dies in createUpdateInfoTasks with "Cannot read
+            # properties of null (reading 'channel')" - which is what failed both legs of run 48776246232
+            # the moment the step was given a token for the pack-set download. The token stays in the
+            # environment for the download and is removed for the build.
+            (cd work && env -u GH_TOKEN npx --no-install electron-builder ${{ matrix.flag }} --publish never)
           else
-            (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+            (cd work && env -u GH_TOKEN npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
           fi
           ls -l work/dist
           # The package has to carry the bytes that were fetched, not the ones the tree held: prove it by
@@ -159,10 +223,28 @@ jobs:
             echo "package layout: plain resources/app, no app.asar"
             PAGE="$RES/app/app/index.html"
           fi
+
+          # Every relative require in the packaged main.js must resolve inside the package. build.files
+          # here is an allowlist, and on 12 December it did not name updatelog.cjs while main.js required
+          # it: the same defect LUCID's mac lane caught, one site gate away from shipping. The check runs
+          # on the package, not on work/, because work/ is where the copy lands and the allowlist is what
+          # decides whether it travels.
+          node tools/desktop/shell/check-package-requires.mjs --selftest
+          PKGDIR=rb; [ -n "$ASAR" ] || PKGDIR="$RES/app"
+          node tools/desktop/shell/check-package-requires.mjs "$PKGDIR" --lane forge-desktop2
           test -f "$PAGE" || { echo "FAIL: the package carries no app/index.html at $PAGE"; find "$RES" -name index.html | head -5; exit 1; }
           GOT=$(sha256sum "$PAGE" | cut -d' ' -f1)
           echo "packaged app/index.html sha256 $GOT (fetched $SHELL_SHA, stamp $SHELL_STAMP, from $PAGE)"
           test "$GOT" = "$SHELL_SHA" || { echo "FAIL: the package does not carry the page that was fetched"; exit 1; }
+          # The same question about the version, asked of the artifact rather than the build directory: a
+          # packaged app that names a different version than its installer is the "surfaces disagree" defect
+          # inside one download. Read from the extracted package, not from work/app, because work/app is what
+          # the build was told and the package is what a user gets.
+          PAPP=$(dirname "$PAGE")/version.json
+          test -f "$PAPP" || { echo "FAIL: the packaged app carries no version.json at $PAPP, so the download cannot say which version it is"; exit 1; }
+          PVER=$(python3 -c "import json;print(json.load(open('$PAPP')).get('version') or '')")
+          test "$PVER" = "$VER" || { echo "FAIL: the packaged app names version '$PVER' and this run derived $VER"; exit 1; }
+          echo "the packaged app names version $PVER, which is what this run derived and what its installer is called"
           case "${{ matrix.name }}" in
             win) cp work/dist/*.exe out/ ;;
             linux) cp work/dist/*.AppImage out/; cp work/dist/*.deb out/ ;;
@@ -310,6 +392,44 @@ jobs:
       # while the release it just created is fine - a verdict that disagrees with reality.
       actions: write
     steps:
+      - name: The version to publish comes from the tree that built these bytes, not from this file
+        id: ver
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -e
+          # This job has no checkout, so the tree is read at the commit that produced the artifacts: this
+          # run's commit when it built them, and the carried run's commit when it is publishing bytes built
+          # earlier. Deriving from github.sha in carry mode would read a tree that never made these files.
+          RID='${{ inputs.publish_artifact_run_id }}'
+          if [ -n "$RID" ]; then
+            SRC_SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RID" --jq .head_sha 2>/dev/null) || SRC_SHA=''
+            if [ -z "$SRC_SHA" ]; then echo "cannot compare: the head commit of artifact run $RID could not be read, so the version these bytes carry is unknown"; exit 3; fi
+            echo "publishing artifacts built by run $RID at $SRC_SHA"
+          else
+            SRC_SHA="$GITHUB_SHA"
+            echo "publishing artifacts built by this run at $SRC_SHA"
+          fi
+          PKG=$(gh api "repos/${{ github.repository }}/contents/forge-desk-src/package.json?ref=$SRC_SHA" --jq .content 2>/dev/null) || PKG=''
+          if [ -z "$PKG" ]; then echo "cannot compare: forge-desk-src/package.json at $SRC_SHA could not be read"; exit 3; fi
+          VER=$(printf '%s' "$PKG" | base64 -d | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])")
+          echo "the tree at $SRC_SHA says $VER"
+          # The reader is fetched at the commit these bytes came from, which is not github.sha when this
+          # run publishes artifacts an earlier run built. Handing it down keeps one answer to which tree
+          # this release is.
+          echo "SRC_SHA=$SRC_SHA" >> "$GITHUB_ENV"
+          SITE_JSON=$(curl -fsS --max-time 30 "$SITE/version.json" 2>&1) || {
+            echo "cannot compare: $SITE/version.json could not be read, so whether the site serves $VER is unknown"
+            echo "curl said: $(printf '%s' "$SITE_JSON" | head -c 300)"; exit 3; }
+          SITE_VER=$(printf '%s' "$SITE_JSON" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          if [ -z "$SITE_VER" ]; then echo "cannot compare: the site's version.json carries no version field"; exit 3; fi
+          echo "site serves: version $SITE_VER"
+          test "$VER" = "$SITE_VER" || {
+            echo "FAIL: these artifacts name $VER and the site serves $SITE_VER - a release named $VER would disagree with the page it carries"
+            exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "publishing as forge-desktop-v$VER"
       - uses: actions/download-artifact@v4
         if: ${{ inputs.publish_artifact_run_id == '' }}
         with:
@@ -320,12 +440,33 @@ jobs:
         if: ${{ inputs.publish_artifact_run_id != '' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          # RELEASE_TOKEN for the artifact read only, falling back to the workflow token when it is absent.
+          # The installation token's budget is shared with every lane and was spent continuously on
+          # 2026-12-11, which blocked this publish three times while the artifacts were fine. It is not used
+          # for anything else here: run-status polling and log reads stay on the installation token, because
+          # moving those is what exhausted RELEASE_TOKEN last night.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -e
           mkdir -p out
           rid='${{ inputs.publish_artifact_run_id }}'
-          gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" --jq '.artifacts[] | "\(.name) \(.archive_download_url)"' > /tmp/arts.txt
+          # The installation's API limit is shared with every other lane, and at 08:27:11Z on 11 Dec it was
+          # spent: this step died on "API rate limit exceeded for installation" while carrying a run whose
+          # artifacts were fine. Wait it out, and name it as a rate limit rather than as a broken artifact.
+          ok=0; err=""
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if err=$(gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" --jq '.artifacts[] | "\(.name) \(.archive_download_url)"' 2>&1 > /tmp/arts.txt); then ok=1; break; fi
+            if printf '%s' "$err" | grep -qi 'rate limit'; then
+              echo "RATE LIMITED reading run $rid's artifacts (attempt $attempt of 8): waiting $(( attempt * 15 ))s"
+              sleep $(( attempt * 15 )); continue
+            fi
+            break
+          done
+          if [ "$ok" != "1" ]; then
+            echo "FAIL: run $rid's artifacts could not be read: $(printf '%s' "$err" | head -c 300)"
+            echo "      If that is a rate limit, nothing is wrong with the artifacts; re-dispatch when the installation is quieter."
+            exit 1
+          fi
           grep -q 'forge2-win' /tmp/arts.txt || { echo "REFUSING: run $rid has no forge2-win artifact, so the Windows installer was never tested"; exit 1; }
           grep -q 'forge2-linux' /tmp/arts.txt || { echo "REFUSING: run $rid has no forge2-linux artifact"; exit 1; }
           while read -r name url; do
@@ -363,7 +504,9 @@ jobs:
       # the run says "no probe result" in those words.
       - name: The probe result for these bytes, before anything is published
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # An artifact read, so it uses the same token as the carry step for the same reason: the
+          # installation token's budget is shared and was spent at 08:39:28Z with this artifact readable.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           RUN_ID: ${{ inputs.publish_artifact_run_id || github.run_id }}
         run: |
           set -e
@@ -384,18 +527,95 @@ jobs:
           fi
           test -f probe/probe.log || { echo "no probe result: the forge-probe artifact has no probe.log"; exit 3; }
           cat probe/probe.log
-          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.log \
+          # The log is written on Windows, so its lines end CRLF and `$` never matches the final line
+          # without the carriage return stripped. That is what failed run 48746980915: the probe printed
+          # "attempts 20, crashed 0, did not install 0" and the grep for it said it had not.
+          tr -d '\r' < probe/probe.log > probe/probe.lf || { echo "no probe result: probe.log could not be normalised"; exit 3; }
+          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.lf \
             || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
           echo "probe result held: every one of the attempts installed and none crashed"
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # A release write, not a status read: the installation token's shared budget refused this at
+          # 08:42 with HTTP 403 after every gate had passed, so the release goes out on RELEASE_TOKEN.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           ls -l out
+          # The number came from the tree; this reads the bytes that will actually be published. A .deb
+          # carries its version in its control file, so the Debian package is the one surface of these
+          # three that can be asked what it is. If it disagrees, the tree and the artifacts are different
+          # builds and the release name would be a claim about a file it does not describe.
+          DEB=$(ls out/*.deb 2>/dev/null | head -1)
+          test -n "$DEB" || { echo "the release would have no .deb"; exit 1; }
+          if ! command -v dpkg-deb >/dev/null 2>&1; then echo "cannot compare: dpkg-deb is missing, so the .deb's own version was not read"; exit 3; fi
+          DEB_VER=$(dpkg-deb -f "$DEB" Version 2>/dev/null) || { echo "cannot compare: $DEB has no readable control Version"; exit 3; }
+          echo "the .deb says version $DEB_VER, the release would be named $VER"
+          test "$DEB_VER" = "$VER" || { echo "FAIL: the .deb in this release says $DEB_VER and the release would be named $VER"; exit 1; }
           test -n "$(ls out/*.exe 2>/dev/null)" || { echo "the release would have no Windows installer"; exit 1; }
           test -n "$(ls out/*.AppImage 2>/dev/null)" || { echo "the release would have no AppImage"; exit 1; }
           test -n "$(ls out/*.deb 2>/dev/null)" || { echo "the release would have no .deb"; exit 1; }
-          gh release create "forge-desktop-v$VER" out/* --repo ${{ github.repository }} --title "FORGE Desktop $VER" --notes "FORGE desktop $VER, built from forge-desk-src in this repository rather than a Drive link. Windows Setup .exe, Linux .AppImage and .deb, carrying the aethonforge.pages.dev build; AI features use the live Forge service. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway). The macOS .dmg files are published separately as forge-mac-v1.0.18."
+          # One release per tag, drafts included. gh will happily create a second release on a tag that
+          # already has one, and on 12 Dec that left forge-desktop-v1.0.39 carrying an empty draft beside
+          # its published release - two rows for one version.
+          EXIST=$(gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100" \
+            | jq "[.[][] | select(.tag_name == \"forge-desktop-v$VER\")] | length")
+          if [ "$EXIST" != "0" ]; then
+            echo "FAIL: forge-desktop-v$VER already has $EXIST release(s), draft or published. A version is published once; bump the tree for a new one."
+            exit 1
+          fi
+          # Draft, then upload, then publish. forge-mac-v1.0.39 went public at 15:08:51Z and its dmgs
+          # finished writing at 15:09:17, so for 26 seconds a public release was still being written. A
+          # release must not exist while any of its assets is still being written.
+          gh release create "forge-desktop-v$VER" --draft --repo ${{ github.repository }} --title "FORGE Desktop $VER" --notes "FORGE desktop $VER, built from forge-desk-src in this repository rather than a Drive link. Windows Setup .exe, Linux .AppImage and .deb, carrying the aethonforge.pages.dev build; AI features use the live Forge service. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway). The macOS .dmg files are published separately as forge-mac-v1.0.18."
+          gh release upload "forge-desktop-v$VER" out/* --repo ${{ github.repository }} --clobber
+          WANT=$(ls out/* | wc -l | tr -d ' ')
+          GOT=$(gh release view "forge-desktop-v$VER" --repo ${{ github.repository }} --json assets --jq '[.assets[] | select(.size > 0)] | length')
+          echo "assets written: $GOT of $WANT expected"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: forge-desktop-v$VER has $GOT non-empty assets and $WANT were expected, so it stays a draft."
+            exit 1
+          fi
+          echo "$WANT assets written; the release stays a draft until its body says what they are"
+
+      - name: Say in the release body what these bytes are and where they came from
+        # This path uploads with --clobber, so a body written by an earlier run would survive a replacement and
+        # keep describing bytes that are no longer in the release. Same shape as REDLINE's mirror step
+        # (71d9ce06) and NUR's publisher (864eae78): both lines are rewritten after the upload, the whole body is
+        # read back from the API, and exactly one of each is required - an edit that only reads back its own
+        # fragment cannot notice what it removed. The release goes public at the end of this step, not before.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          TAG="forge-desktop-v$VER"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          PROBE=$(grep -E '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.lf | head -1)
+          test -n "$PROBE" || { echo "FAIL: the probe line is not in probe/probe.lf, so the body cannot say these bytes were installed"; exit 1; }
+          SRC_LINE="Built from aethongroup/aethon-desktop at ${SRC_SHA:0:7}, wrapping the aethonforge.pages.dev page this build fetched; the .deb says version $VER and this release is named $VER."
+          LINE="installed: the twenty-first-install probe ran on these bytes before they were uploaded ($PROBE) - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/body.md
+          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body, so what these bytes are cannot be written into it"; exit 1; }
+          python3 - /tmp/body.md "$SRC_LINE" "$LINE" <<'PY'
+          import sys
+          path, src, line = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept = [l for l in open(path, encoding="utf-8").read().splitlines()
+                  if not l.startswith("Built from ") and not l.startswith("installed:")]
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          READ=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          echo "body after the write: ${READ:-0} install line(s), ${SRC:-0} provenance line(s)"
+          [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "${SRC_SHA:0:7}" || { echo "FAIL: the body of $TAG does not name ${SRC_SHA:0:7}, which is the commit these bytes were built from"; exit 1; }
+          gh release edit "$TAG" --draft=false --repo "${{ github.repository }}"
+          echo "published $TAG: assets written, and a body naming the commit they came from"
 
       - name: Ask the download feed to rebuild
         shell: bash
@@ -406,5 +626,31 @@ jobs:
           # This job never checks the repository out, so tools/release/ask-feed-rebuild.sh is not on
           # the runner: the shell would say "No such file or directory" and the feed would stay a
           # version behind a green run. The dispatch is one command, so it is written out here.
-          gh workflow run downloads-page.yml --repo "${{ github.repository }}"
-          echo "download feed rebuild dispatched"
+          # A refused dispatch is not a failed build. "HTTP 403: Resource not accessible by integration"
+          # means the token lacks actions: write - a permission the run never had - and dressing that as a
+          # wrong release sends the reader to look at the release instead of at the permissions block.
+          if out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" 2>&1); then
+            printf '%s\n' "$out" | grep . || true
+            echo "download feed rebuild dispatched"
+          else
+            case "$out" in
+              *"not accessible by integration"*)
+                echo "COULD-NOT-MEASURE: the download feed rebuild was refused, not dispatched - the token lacks actions: write. Nothing about this release was judged by it. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+                exit 3 ;;
+              *"rate limit"*)
+                echo "COULD-NOT-MEASURE: the download feed rebuild could not be dispatched because the API refused it on a rate limit, so the allowance is spent rather than anything about the release being wrong. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+                exit 3 ;;
+            esac
+            echo "FAIL: the download feed rebuild could not be dispatched, so the feed stays a version behind this release. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          fi
+          # The ask proves a request was made; this proves the feed agrees afterwards. This job has no
+          # checkout - that is why the dispatch above is written out inline - so the reader is fetched at
+          # the SHA this run was created for rather than from main: a check must not change under a release
+          # that is already building. A fetch that fails is could-not-measure, not a pass.
+          READER="$RUNNER_TEMP/feed-readback.mjs"
+          if ! curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SRC_SHA}/tools/release/feed-readback.mjs" -o "$READER"; then
+            echo "COULD-NOT-MEASURE: the feed reader could not be fetched at ${SRC_SHA}, the commit these bytes came from, so whether the feed agrees with this release was not measured"
+            exit 3
+          fi
+          node "$READER" --product forge --os windows --version "$VER" --wait 300

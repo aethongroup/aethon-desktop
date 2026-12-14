@@ -49,6 +49,10 @@ on:
 
 jobs:
   android:
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -59,6 +63,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -131,7 +142,7 @@ jobs:
             echo "FAIL: expect_stamp is empty. A build has to name the live build it must match;"
             echo "      with no stamp this check passes whatever the site serves."
             printf '      the site serves: '
-            curl -sS -m 30 https://aethon-eon.pages.dev/ | grep -o '<meta name="build" content="[^"]*"' | head -1 || echo 'no build stamp on the page'
+            BUILD=$(curl -sS -m 30 https://aethon-eon.pages.dev/ | grep -o '<meta name="build" content="[^"]*"' | head -1 || true); echo "${BUILD:-no build stamp on the page}"
             exit 1
           fi
           echo "this APK must ship build $EON_EXPECT_STAMP"
@@ -296,19 +307,21 @@ jobs:
           # serves. Cutting it here, from that same file, is what makes the two the same picture by
           # construction rather than by anybody remembering to update both.
           curl -fsS --max-time 60 -o /tmp/eon-icon-512.png https://aethon-eon.pages.dev/icon-512.png
+          # ONE cut, three numbers: the canvas ink, the canvas, and the cover's ink. The cover is not the
+          # canvas - the platform scales the 288 dp splash canvas down when it draws it, so the same
+          # on-screen mark is 0.871 of the canvas's dp in the SDK<31 cover: 107 dp of canvas ink is 93.2 dp
+          # of cover ink, the same 0.871 that makes Mahdy's 83 dp read 72.3 there. Cut at the canvas size
+          # the cover pops 32 px wider than the splash it replaces, which is what run 48512126525 failed on.
+          #
+          # This used to be two calls - one at 107 288 for the tree, then a second at 93.2 288 whose
+          # splash_mark was copied over the first - because splash-mark.sh had no cover argument. The
+          # numbers in the tree were right and the CHECK was told only 93.2, so it re-cut at 93.2 and
+          # compared the cover with a number derived from the cover. That is the CORTEX defect: a gate
+          # measuring the number the cut wrote. With the fifth argument both sides know the canvas ink and
+          # the cover ink, and a cover cut at the canvas size now fails the check (proved locally: five
+          # "the APK carries no 280x280 PNG" failures).
           bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png \
-            eon-android-src/android/app/src/main/res 107 288
-          # The cover is not the canvas. The platform scales the 288 dp splash canvas down when it
-          # draws it, so the same on-screen mark is 0.871 of the canvas's dp in the SDK<31 cover: 107
-          # dp of canvas ink is 93.2 dp of cover ink, the same 0.871 that makes Mahdy's 83 dp read
-          # 72.3 there. Cut at the canvas size the cover pops 32 px wider than the splash it replaces,
-          # which is what run 48512126525 failed on - the art was right, the cover was cut to the
-          # wrong number.
-          bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png /tmp/eon-cover 93.2 288
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp "/tmp/eon-cover/drawable-$d/splash_mark.png" \
-               "eon-android-src/android/app/src/main/res/drawable-$d/splash_mark.png"
-          done
+            eon-android-src/android/app/src/main/res 107 288 93.2
 
       - name: Cache the Gradle dependencies
         uses: actions/cache@v4
@@ -386,7 +399,7 @@ jobs:
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
           # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 93.2 288
+          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 107 288 93.2
 
       - name: The opening mark in the APK is the site's own, nothing behind it
         shell: bash
@@ -400,7 +413,7 @@ jobs:
           # 324 px asset that was never the opening mark.
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 93.2 288
+          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 107 288 93.2
 
       - name: The APK declares only the permissions EON uses
         shell: bash
@@ -445,9 +458,14 @@ jobs:
           # build that packaged a stale or wrong www fails rather than a build
           # that moved with the app. (This line used to pin 0.78 and failed the
           # 1.12.10 build for carrying 0.83, the tree's real version.)
-          TREEVER=$(grep -o "VER='[0-9.]*'" eon-android-src/www/eon.js | head -1)
+          # The web build id is a content fingerprint now, not a counter: eon.js carries VER='450380cd',
+          # which the numeric pattern this line used to hold matched nothing on. Under `set -e` a grep that
+          # matches nothing kills the step with no message at all - the 1.12.22 build died here, after the
+          # identity line, saying nothing. So the pattern accepts any value and the test below does the
+          # naming, because a check that cannot say why it failed is the fault this step exists to refuse.
+          TREEVER=$(grep -o "VER='[^']*'" eon-android-src/www/eon.js | head -1 || true)
           test -n "$TREEVER" || { echo "FAIL: the tree's eon.js carries no VER"; exit 1; }
-          unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
+          unzip -p "$APK" assets/public/eon.js | grep -o "VER='[^']*'" | head -1 | tee /tmp/webver.txt || true
           grep -qx "$TREEVER" /tmp/webver.txt || { echo "FAIL: the packaged web app ($(cat /tmp/webver.txt)) is not the tree's ($TREEVER)"; exit 1; }
           echo "packaged web app: $TREEVER, the tree's own"
           # The packs are what has actually been going wrong. A translation fix moves no marker, no build
@@ -630,7 +648,13 @@ jobs:
       - name: Publish
         if: ${{ inputs.publish == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The same token the desktop legs upload with. GITHUB_TOKEN here answered 403 "Resource not
+          # accessible by integration" on POST /releases on 2026-12-12 while the desktop release in the
+          # other repository put five artifacts up through RELEASE_TOKEN without a permission error, and
+          # the workflow file was byte-identical between the last green publish and the reds. A publish
+          # that depends on the repo's own workflow-token policy is a publish that stops when the policy
+          # moves; this names the token the fleet actually publishes with.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           cp EON-Android-*.apk EON-Android-$VERSION.apk
@@ -794,4 +818,26 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          VERSION: ${{ inputs.version }}
+          # What this release published, so the release's own route decides instead of the rebuild run's
+          # state: a rebuild can be cancelled by any other lane's dispatch, and its conclusion then says
+          # nothing about whether this APK reached the feed. Same shape as lucid-build-mac and nur-android.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: eon
+          FEED_OS: android
+          FEED_VERSION: ${{ inputs.version }}
+        run: |
+          # Unset means COULD-NOT-RUN naming the variable, never a plausible host: replacing the literal
+          # with vars.DL_WORKER_HOST made the empty string reachable, and an empty route base would ask
+          # nobody and then report "nothing measured" as though it were a verdict. Same shape as the four
+          # workflows converted with it.
+          if [ -z "${FEED_ROUTE_BASE:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the host that answers /version for this release was not named. Nothing was dispatched and nothing was measured."
+            exit 3
+          fi
+          bash tools/release/ask-feed-rebuild.sh
+          # The ask proves a request was made; this proves the feed agrees afterwards. A step that
+          # dispatches and reports success while the document still names the previous version is the
+          # failure this exists for, and it is the gap every "the update never works" report came from.
+          node tools/release/feed-readback.mjs --product eon --os android --version "$VERSION" --wait 300

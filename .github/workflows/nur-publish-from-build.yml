@@ -1,0 +1,249 @@
+name: Nur publish an APK a build run already made
+# Why this exists, and what it is not: it builds nothing and it measures nothing. It takes the signed APK
+# out of a nur-android.yml run that already produced it, proves what it is, and publishes it - the same
+# checks the publish job inside that workflow runs, in the same order, from the same scripts.
+#
+# It exists because the device gate cannot always measure on the runner, and an instrument that cannot
+# see is not a verdict about the app. On 13 Dec the emulator had no GPU and no audio HAL: chromium
+# logged "tile memory limits exceeded" 60 times, the gate's rows that read the glass returned
+# COULD-NOT-RUN, and the publish job - which needs the gate green - was skipped, on an APK whose own
+# readings (the verse boundary, the story and Quran rows, the split, the themes) had been taken. The
+# fix that run carried was the user's own complaint. Holding it behind a machine that cannot draw is
+# the gate agreeing to ignore itself in the other direction.
+#
+# So the honest split: the build run still owns the measurement and says what it could and could not
+# measure; this owns publication of bytes that already exist, and it refuses an APK whose version is not
+# newer than the published one, whose signature is not NUR's, or whose packaged page does not hold
+# together.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'nur-android.yml run id whose APK artifact is to be published'
+        required: true
+        type: string
+      version:
+        description: 'versionName the release is named for. Must be what the APK states.'
+        required: true
+        type: string
+permissions:
+  contents: write
+  # write, because the last step of this job is asking the download feed to rebuild, and that is a
+  # workflow dispatch: with read it comes back "HTTP 403: Resource not accessible by integration" and the
+  # feed stays a version behind until the cron. This is the permission the job's own function needs, not
+  # a widening to make a red go away - and it is on this file alone, which does nothing but publish.
+  actions: write
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      # The Worker host, at job level, the way ident-android.yml declares it - that workflow has carried
+      # it here since the feed route was written, and this one never did. The last step guards on
+      # DL_WORKER_HOST by name before it will ask the feed, and the name was only ever set as
+      # FEED_ROUTE_BASE, so the guard fired on a variable that was never in the environment: run
+      # 49124647908 published the release and then died with "DL_WORKER_HOST is not set" on the last
+      # line of the job. The guard is right to be strict; what was missing was the declaration.
+      DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+    steps:
+      - name: Take the build run's own commit, so the tools are the ones that built the APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN" --jq .head_sha)
+          test -n "$SHA" || { echo "FAIL: run $RUN names no head_sha, so the tree it was built from cannot be read"; exit 1; }
+          echo "build run $RUN was built from $SHA"
+          echo "BUILD_SHA=$SHA" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+      # The tree is checked out at the commit the BUILD run was created for, which is the point - the
+      # APK must be published from the tree that made it. But the tooling is this lane's, and it is not
+      # in that commit: tools/release/nur-publish-install.sh was added after run 49073212693 was built,
+      # so the install step ran `bash tools/release/nur-publish-install.sh`, the file was not there, and
+      # the job died with exit 127 "No such file or directory" - twice, and it read like a dead emulator
+      # the first time. So the tooling comes from the commit this workflow is running from, named
+      # explicitly, exactly as desktop-release.yml does for the same reason.
+      - name: The tooling this lane carries, which the build commit may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/nur-publish-install.sh || {
+            echo "FAIL: tools/release from $GITHUB_SHA has no nur-publish-install.sh, so the install step would run a file that is not here"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the app tree stays at $BUILD_SHA"
+      - name: The tree is the commit the build run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$BUILD_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and the build run was created for $BUILD_SHA"
+            exit 1
+          fi
+          echo "building $BUILD_SHA, which is what the run record says"
+      - name: Take the APK from the run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          rm -rf apk; mkdir -p apk
+          gh run download "$RUN" --repo "${{ github.repository }}" -D apk -n "nur-android-$VERSION-release"
+          N=$(find apk -name '*.apk' | wc -l || true)
+          [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
+          cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
+          ls -l "$GITHUB_WORKSPACE/Nour.apk"
+          sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
+      - name: Install the APK this job is about to publish, and read its version back
+        # The build run installs this APK and runs the gate, and that is where the boundary numbers come
+        # from. This is a different statement: these bytes, the ones about to be uploaded, install. The
+        # publisher used to make neither, which is what the sweep's "publishes an APK with nothing behind
+        # it" was saying - two of the three it named were this job.
+        timeout-minutes: 40
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/Nour.apk
+        with:
+          script: bash tools/release/nur-publish-install.sh
+          target: default
+          memory: '4096'
+
+      - name: Publish the APK to its release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="nur-android-v$VERSION"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
+          CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)
+          echo "$CERT"
+          test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
+          echo "CERT=$CERT" >> "$GITHUB_ENV"
+          NOTES=$(mktemp)
+          {
+            echo "نور $VERSION for Android."
+            echo ""
+            echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
+            echo "signing: $CERT"
+            echo "installed: this publish installed these bytes on an Android emulator and read $VERSION back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          } > "$NOTES"
+          python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
+          python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
+          python3 tools/release/check-www-refs.py --apk Nour.apk
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
+            # --target, not the default branch: gh tags the repository's default branch HEAD when it is
+            # not told otherwise, and main can move between the build run and this publish - which is
+            # exactly what happened on 49040354286, where the tag named the publish workflow's own commit
+            # and the APK inside it named the build run's, and the provenance step refused it.
+            gh release create "$TAG" --repo ${{ github.repository }} --target "$BUILD_SHA" --title "نور Android $VERSION" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
+          gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
+      - name: The release's provenance, read back from the release itself
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="nur-android-v$VERSION"
+          bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
+      - name: Say in the release body what signed these bytes, what built them, and that they were installed
+        # The same rule as REDLINE's, applied to this lane before somebody else finds it: this path uploads
+        # with --clobber, so a body written by an earlier run survives a replacement and keeps claiming the
+        # certificate - and the commit - of whatever was in the release before. Three lines are rewritten
+        # here: the signing certificate, the commit the bytes were built from, and the install line. The
+        # body is read back from the API afterwards as a whole, each line required to appear exactly once,
+        # because a release whose bytes can change has to have its body changed with them.
+        #
+        # The commit is BUILD_SHA, the build run's own head_sha, which this job checked the tree out at and
+        # checked it against. It is not GITHUB_SHA: this workflow's own commit is not what the APK was
+        # built from, and naming it would be the same lie in a new place.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="nur-android-v$VERSION"
+          test -n "${CERT:-}" || { echo "FAIL: the certificate this run read out of the APK is not in the environment, so the body cannot say what signed these bytes"; exit 1; }
+          test -n "${BUILD_SHA:-}" || { echo "FAIL: the build run's commit is not in the environment, so the body cannot say what these bytes were built from"; exit 1; }
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          SRC_LINE="Built from ${{ github.repository }} at $BUILD_SHA, the commit build run ${{ inputs.run_id }} was created for, audited before publication: versionCode and versionName read out of the package, the signing certificate required installable, and the assets inside the APK read back for the pages they reference."
+          LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/nur-body.md
+          test -s /tmp/nur-body.md || { echo "FAIL: $TAG has no readable body, so what signed these bytes cannot be written into it"; exit 1; }
+          python3 - /tmp/nur-body.md "signing: $CERT" "$SRC_LINE" "$LINE" <<'PY'
+          import sys
+          path, sign, src, line = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and any wrapped continuation
+                  continue
+              if l.startswith("signing:") or l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign, "", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the signing line, the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/nur-body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          N=$(printf '%s\n' "$BODY" | grep -c '^signing:' || true)
+          S=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          I=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          echo "body after the write: ${N:-0} signing line(s), ${S:-0} provenance line(s), ${I:-0} install line(s)"
+          [ "${N:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${N:-0} signing line(s) after the write, so what signed these bytes is not stated exactly once"; exit 1; }
+          [ "${S:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${S:-0} provenance line(s) after the write, so the commit these bytes were built from is not stated exactly once"; exit 1; }
+          [ "${I:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${I:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$BUILD_SHA" || { echo "FAIL: the body of $TAG does not name $BUILD_SHA, which is the commit these bytes were built from"; exit 1; }
+          echo "body after the write: one signing line, one provenance line naming $BUILD_SHA, one install line"
+
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The outcome, not the mechanism. Without these the script has no target and falls back to waiting
+          # on the run it dispatched - and on 13 Dec that run was cancelled by concurrency while the feed
+          # caught up behind it, so a publish that had succeeded reported red for a reason that had nothing to
+          # do with the release. Named here, the step asks whether the route answers this version and goes
+          # green when it does, however the rebuild got there.
+          FEED_BASE: https://datum-dl.pages.dev
+          # The Worker host is one fact in one place - the repository variable - and an unset one must
+          # stop the step rather than fall back to a literal that stays correct until somebody changes
+          # the variable and this line does not.
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: nur
+          FEED_OS: android
+          FEED_VERSION: ${{ inputs.version }}
+          FEED_TAG: nur-android-v${{ inputs.version }}
+        run: |
+          # Named on the variable the host comes from, not on the alias it is copied into: the lint that
+          # reads this file looks for a refusal mentioning DL_WORKER_HOST, and a guard on the alias is
+          # invisible to it. Same refusal, in the place it can be seen.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
+          : "${FEED_ROUTE_BASE:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
+          bash tools/release/ask-feed-rebuild.sh
