@@ -346,6 +346,16 @@ export async function applyAssets({ assetName, bytes, sums, remove, deps }) {
   return created;
 }
 
+/* THE RULE: NO ROW WITHOUT ITS DIGEST. A release anyone can download and nobody can verify is not a
+ * publish, and on 2026-12-13 at 23:01:52Z a row was created by an account with exactly one asset and no
+ * sibling and no workflow run behind it (prism-web-v329d65a) - a shape this tool cannot produce, because it
+ * always writes the pair, and one nothing refused either. So every publish reads its own row back and fails
+ * naming what is missing, and a hand-made row cannot stand as a published one. */
+export function missingDigestPair(names, assetName) {
+  const have = new Set(names || []);
+  return [assetName, 'SHA256SUMS.txt'].filter((n) => !have.has(n));
+}
+
 /* The pair a release records about itself. Absent on releases published before the pair existed, and
    absent means unknown, which the guard treats conservatively rather than as a match. */
 export function pairFromBody(body) {
@@ -510,6 +520,15 @@ async function main() {
   }
   if (!plan.needZip) console.log(`[web-release] the tag already carries ${assetName} with these exact bytes`);
 
+  /* Read the row back rather than trusting the uploads above: a row with the zip and no sibling is the
+     shape that made prism-web-v329d65a unverifiable, and it must be impossible to leave one behind. */
+  const written = await gh(`/repos/${repo}/releases/${release.id}`, { token });
+  const missing = missingDigestPair((written.assets || []).map(a => a.name), assetName);
+  if (missing.length) {
+    console.log(`[web-release] FAIL: ${tag} carries no ${missing.join(' and no ')}, so whoever downloads it cannot verify it. A row without its digest is not a publish.`);
+    process.exit(1);
+  }
+
   if (process.argv.includes('--publish-only')) {
     console.log('[web-release] published; the route verification is a separate step, because /latest is answered from static rules the router deploy generates and those cannot name this tag until the feed has been regenerated from it');
     return;
@@ -588,6 +607,21 @@ async function selftest() {
   /* Each case is a shape the check has actually met, and the code is what the caller acts on: 0 pass,
      1 a verdict of failure, 3 could-not-measure. The disagreement cases are the ones this table was
      missing when a stale document was graded as a wrong redirect. */
+  /* The digest rule, proved both ways: a row carrying the zip and no sibling is refused naming what is
+     missing, and the normal row passes. */
+  {
+    const noSibling = missingDigestPair(['lucid-v814-web.zip'], 'lucid-v814-web.zip');
+    const both = missingDigestPair(['lucid-v814-web.zip', 'SHA256SUMS.txt'], 'lucid-v814-web.zip');
+    const empty = missingDigestPair([], 'lucid-v814-web.zip');
+    if (!(noSibling.length === 1 && noSibling[0] === 'SHA256SUMS.txt')) {
+      console.error('selftest FAIL: a row with the zip and no sibling was not refused naming SHA256SUMS.txt: ' + JSON.stringify(noSibling));
+      process.exit(1);
+    }
+    if (both.length) { console.error('selftest FAIL: a row carrying both was refused: ' + JSON.stringify(both)); process.exit(1); }
+    if (!(empty.length === 2)) { console.error('selftest FAIL: an empty row was not refused naming both: ' + JSON.stringify(empty)); process.exit(1); }
+    console.log('selftest ok: a row with the zip and no SHA256SUMS.txt is refused naming it, and a row carrying both passes');
+  }
+
   const cases = [
     ['a publish the router resolves', good, 0],
     ['both readings name the old tag, so the release is not published', { ...good, resolved: old, located: oldLocated }, 1],
