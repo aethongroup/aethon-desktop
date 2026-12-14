@@ -24,6 +24,13 @@ ap.add_argument("--absent", action="store_true")
 ap.add_argument("--tap", action="store_true")
 ap.add_argument("--index", type=int, default=None,
                 help="which match to use when several carry the text; without it, several is a refusal")
+ap.add_argument("--any", action="store_true",
+                help="presence check: exit 0 when at least one node carries the text, 1 when none does. "
+                     "Several nodes is not the same as none - a page can repeat a label and the caller only "
+                     "asked whether it is there")
+ap.add_argument("--area-index", type=int, default=None,
+                help="like --index, but counting only nodes with area on the screen, so a zero-sized "
+                     "duplicate cannot be the one tapped")
 ap.add_argument("--case", action="store_true",
                 help="match case exactly; the default folds case, because the page renders these labels in "
                      "uppercase and the accessibility text follows what is rendered")
@@ -61,15 +68,34 @@ if not hits:
     print(f"not found: no node carries '{a.text}'")
     sys.exit(1)
 
-if len(hits) > 1 and a.index is None:
+if len(hits) > 1 and a.index is None and a.area_index is None and not a.any:
     # Several nodes carry these words. Picking one would be a guess dressed as a measurement, so say how
-    # many and let the caller choose with --index.
+    # many and let the caller choose with --index or --area-index.
     print(f"ambiguous: {len(hits)} nodes carry '{a.text}' and no --index was given")
     for i, node in enumerate(hits[:8]):
         print(f"  #{i} {node.get('bounds')} '{(node.get('text') or node.get('content-desc') or '').strip()[:60]}'")
     sys.exit(3)
 
-hit = hits[a.index] if a.index is not None else hits[0]
+def area(node):
+    n = [int(v) for v in re.findall(r"-?\d+", node.get("bounds") or "")]
+    if len(n) != 4:
+        return 0
+    return max(0, n[2] - n[0]) * max(0, n[3] - n[1])
+
+if a.any:
+    witharea = [n for n in hits if area(n) > 0]
+    print(f"present: {len(hits)} node(s) carry '{a.text}', {len(witharea)} with area")
+    sys.exit(0 if hits else 1)
+
+if a.area_index is not None:
+    witharea = [n for n in hits if area(n) > 0]
+    if a.area_index >= len(witharea):
+        print(f"COULD-NOT-RUN: {len(witharea)} node(s) with area carry '{a.text}', "
+              f"--area-index {a.area_index} asks for more")
+        sys.exit(3)
+    hit = witharea[a.area_index]
+else:
+    hit = hits[a.index] if a.index is not None else hits[0]
 
 nums = [int(n) for n in re.findall(r"-?\d+", hit.get("bounds") or "")]
 if len(nums) != 4:
@@ -80,6 +106,10 @@ y = (nums[1] + nums[3]) // 2
 label = (hit.get("text") or hit.get("content-desc") or "").strip()
 extra = f" (1 of {len(hits)} carrying these words)" if len(hits) > 1 else ""
 print(f"found '{label}' at {x},{y}{extra}")
+if a.tap and area(hit) == 0:
+    # A node with no area is a duplicate the page keeps off-screen; tapping its centre taps the page behind it.
+    print(f"COULD-NOT-RUN: the node for '{a.text}' has zero area ({hit.get('bounds')}), so a tap there lands nowhere")
+    sys.exit(3)
 if a.tap:
     subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], check=False)
     print(f"tapped {x},{y}")

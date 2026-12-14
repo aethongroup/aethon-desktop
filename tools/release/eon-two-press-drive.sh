@@ -29,13 +29,19 @@ dump(){ # <name>
   echo "dump: $out ($(wc -c < "$out") bytes)"
   LAST="$out"
 }
-has(){ $NODE --dump "$LAST" --text "$1" >/dev/null 2>&1; }
-has_prefix(){ $NODE --dump "$LAST" --text "$1" --prefix >/dev/null 2>&1; }
+# Presence is --any, not "exactly one node carries it". Measured 2026-12-14 on run 49287982793: the gallery
+# carried CREATE THIS EON six times (two with area, four zero-sized duplicates) and this helper read the
+# ambiguity as absence, so the drive reported "the app did not reach its first-run gallery" while the dump it
+# had just pulled listed the gallery in full. Several nodes is not none.
+has(){ $NODE --dump "$LAST" --text "$1" --any >/dev/null 2>&1; }
+has_prefix(){ $NODE --dump "$LAST" --text "$1" --prefix --any >/dev/null 2>&1; }
 absent(){ $NODE --dump "$LAST" --text "$1" --absent >/dev/null 2>&1; }
-tap(){ $NODE --dump "$LAST" --text "$1" --tap || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
-# For a label several controls carry - every starter card has its own CREATE THIS EON - the first one is
-# chosen deliberately and said out loud, rather than the matcher quietly picking one.
-tap_first(){ $NODE --dump "$LAST" --text "$1" --index 0 --tap || fail "no control carrying '$1' was on the screen"; sleep 2; }
+# Presses are aimed at a node with area on the screen: a zero-sized duplicate is the page's own copy, and a
+# tap at its centre lands on whatever is behind it. The matcher says how many it found and which it chose.
+tap(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/press: /' || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
+# For a label several controls carry - every starter card has its own CREATE THIS EON - the first one with
+# area is chosen deliberately and said out loud, rather than the matcher quietly picking one.
+tap_first(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/press: /' || fail "no control carrying '$1' was on the screen"; sleep 2; }
 
 step "dismiss the notification prompt the first launch raises"
 # Measured 2026-12-14 on run 49275509261: the whole hierarchy was three nodes - "Allow EON to send you
@@ -74,12 +80,12 @@ step "the first press asks instead of deleting"
 tap "Delete entity and its keys"
 dump armed
 has_prefix "Press again to delete" || fail "after one press the control did not change to 'Press again to delete ...', so the press did not register or the two-press state is not on the control"
-$NODE --dump "$LAST" --text "Press again to delete" --prefix | sed 's/^/armed label: /'
+$NODE --dump "$LAST" --text "Press again to delete" --prefix --area-index 0 | sed 's/^/armed label: /'
 has "Delete entity and its keys" && fail "the resting label is still there beside the armed one, so the control did not change"
 PASS=$((PASS+1)); echo "PASS: one press armed the control and did not delete"
 
 step "the second press deletes, and the entity is gone from the hierarchy"
-$NODE --dump "$LAST" --text "Press again to delete" --prefix --tap || fail "the armed control could not be pressed a second time"
+$NODE --dump "$LAST" --text "Press again to delete" --prefix --area-index 0 --tap | sed 's/^/second press: /' || fail "the armed control could not be pressed a second time"
 sleep 6
 dump after
 has "Delete entity and its keys" && fail "the entity page is still open after the second press, so nothing was deleted"
