@@ -1413,12 +1413,25 @@ else
   VR_JSON=$(printf '%s\n' "$VR" | grep -m1 '^{.*}$' || true)
   VRNUM=$(printf '%s' "$VR_JSON" | python3 -c 'import json,sys
 try:
-    d=json.load(sys.stdin); print("%s %s" % (d.get("cx") or 0, d.get("cy") or 0))
-except Exception: print("0 0")' 2>/dev/null || true)
-  set -- ${VRNUM:-0 0}
-  if [ "${1:-0}" -gt 0 ] && [ "${2:-0}" -gt 0 ]; then
+    d=json.load(sys.stdin)
+    print("%s %s %s %s %s" % (d.get("cx") or 0, d.get("cy") or 0,
+                              d.get("originSource") or "none",
+                              (d.get("origin") or [0,0])[0], (d.get("origin") or [0,0])[1]))
+except Exception: print("0 0 none 0 0")' 2>/dev/null || true)
+  set -- ${VRNUM:-0 0 none 0 0}
+  VRHIT=$(printf '%s' "$VR_JSON" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("hit") or "nothing")
+except Exception: print("nothing")' 2>/dev/null || true)
+  # A coordinate is not a fact about the screen until it says where it starts: the page's rect is in the page's
+  # pixels and the WebView is offset from the top of the screen by the wrapper's own insets. No origin, no tap.
+  if [ "${1:-0}" -gt 0 ] && [ "${2:-0}" -gt 0 ] && [ "${3:-none}" != none ]; then
     VX=$1; VY=$2; TAP=1
-    echo "  the accessibility dump gave no bounds; the page put its own line at ${VX},${VY} in device pixels (${VR_JSON})"
+    echo "  the accessibility dump gave no bounds; the page put its own line at ${VX},${VY} in device pixels,"
+    echo "  adding the wrapper's own origin (${4},${5} px, from ${3}), and says a tap there reaches: ${VRHIT}"
+  elif [ "${1:-0}" -gt 0 ] && [ "${2:-0}" -gt 0 ]; then
+    echo "  NOT MEASURED: the page reports the version line at ${1},${2} but not the origin the WebView starts at,"
+    echo "  so a tap would land wherever that offset puts it - the row does not tap blind. (${VR_JSON:-no answer})"
+    NM=1
   else
     echo "  NOT MEASURED: the accessibility dump gave the version line no bounds (bounds [0,0][0,0]) and the page could not report its own rect either (${VR_JSON:-no answer}), so the tap behind it cannot be aimed and the manual update check was not measured. The line itself is on screen, which the check above proved"
     NM=1

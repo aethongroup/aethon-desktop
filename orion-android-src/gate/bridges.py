@@ -463,18 +463,32 @@ JS = {
     # text but not its position on this image (bounds [0,0][0,0]), so the manual-update row could not aim a tap
     # at it and reported NOT MEASURED on 48945800452 and again on 2026-12-14. The page is the authority on its
     # own layout: this asks it, and converts CSS pixels to the device pixels `input tap` takes.
+    # WHERE THE PAGE PUTS ITS OWN VERSION LINE, and where the screen does. A page rect is in the page's own
+    # pixels and the page does not start at the top of the screen: MainActivity pads the root by the platform
+    # insets and the WebView shrinks inside it, so a tap aimed from the rect alone lands above the control -
+    # FERRY lost two verdicts to a 2-pixel miss on a 48-pixel origin. ORION_HOST.insets() is the wrapper's own
+    # measurement in px (MainActivity.java:347), so it is added after the density factor, not before it.
+    # `hit` is the page naming what is at that point, because a near miss and a wrong control look identical
+    # afterwards.
     'version-line-rect': ("(function(){try{"
                           "var best=null,bestA=1e18;"
                           "var all=document.querySelectorAll('span,div,b,strong');"
                           "for(var i=0;i<all.length;i++){var e=all[i];var tx=(e.textContent||'').trim();"
                           "if(!/^ORION\\s+\\d+\\.\\d+/.test(tx))continue;"
                           "var r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;"
-                          "var a=r.width*r.height;if(a<bestA){bestA=a;best=e}}"
+                          "var ar=r.width*r.height;if(ar<bestA){bestA=ar;best=e}}"
                           "if(!best)return JSON.stringify({err:'no ORION version line on the page'});"
                           "var q=best.getBoundingClientRect();var dpr=window.devicePixelRatio||1;"
                           "var vv=window.visualViewport||{offsetLeft:0,offsetTop:0};"
-                          "return JSON.stringify({cx:Math.round((q.left+q.width/2+(vv.offsetLeft||0))*dpr),"
-                          "cy:Math.round((q.top+q.height/2+(vv.offsetTop||0))*dpr),dpr:dpr,"
+                          "var ox=0,oy=0,src='none';"
+                          "try{var ins=JSON.parse(window.ORION_HOST.insets());"
+                          "if(ins&&typeof ins.left==='number'&&typeof ins.top==='number'){"
+                          "ox=ins.left;oy=ins.top;src='host-insets'}}catch(e){}"
+                          "var cx=Math.round((q.left+q.width/2+(vv.offsetLeft||0))*dpr+ox);"
+                          "var cy=Math.round((q.top+q.height/2+(vv.offsetTop||0))*dpr+oy);"
+                          "var hitEl=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2);"
+                          "return JSON.stringify({cx:cx,cy:cy,dpr:dpr,origin:[ox,oy],originSource:src,"
+                          "hit:hitEl?((hitEl.id||hitEl.className||hitEl.tagName||'')+' '+(hitEl.textContent||'').trim().slice(0,30)):'nothing at that point',"
                           "text:(best.textContent||'').trim().slice(0,40),"
                           "css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height)]})"
                           "}catch(e){return JSON.stringify({err:''+e})}})()"),
