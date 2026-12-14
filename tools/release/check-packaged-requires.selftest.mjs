@@ -42,5 +42,21 @@ else { bad++; console.log('self-test FAIL: a guarded require was reported (exit 
 r = run(layout('unguarded', { 'main.js': "try { require('./a.cjs') } catch (e) {}\nconst x = require('./tools/not-shipped');", 'a.cjs': '1' }));
 if (r.status === 1 && /MISSING: main\.js requires \.\/tools\/not-shipped/.test(r.stdout)) console.log('self-test ok: guarding one line does not hide an unguarded require on the next');
 else { bad++; console.log('self-test FAIL: guard hid an unguarded require (exit ' + r.status + '): ' + r.stdout); }
+// A module that main.js never requires, but that another packaged script does, is still walked.
+r = run(layout('unreached', { 'main.js': "const u = require('./u.cjs');", 'u.cjs': 'exports.u=1', 'helper.js': "require('./helper-dep.cjs')" }));
+if (r.status === 1 && /MISSING: helper\.js requires \.\/helper-dep\.cjs/.test(r.stdout)) console.log('self-test ok: a packaged script main.js never requires is walked too');
+else { bad++; console.log('self-test FAIL: an unreached script was not walked (exit ' + r.status + '): ' + r.stdout); }
+// A file named by path (a preload) must be in the package.
+r = run(layout('bypath', { 'main.js': "const u = require('./u.cjs'); new BrowserWindow({ webPreferences: { preload: path.join(__dirname, 'preload.js') } });", 'u.cjs': 'exports.u=1' }));
+if (r.status === 1 && /MISSING: main\.js requires \.\/preload\.js/.test(r.stdout)) console.log('self-test ok: a preload named by path and missing from the package is refused');
+else { bad++; console.log('self-test FAIL: a missing path-named file passed (exit ' + r.status + '): ' + r.stdout); }
+// A file the app WRITES at that path is not a requirement: ORION's app-start.json, measured 2026-12-14.
+r = run(layout('written', { 'main.js': "const u = require('./u.cjs'); fs.writeFileSync(path.join(__dirname, 'app-start.json'), JSON.stringify({t:1}));", 'u.cjs': 'exports.u=1' }));
+if (r.status === 0 && /PASS: walked/.test(r.stdout)) console.log('self-test ok: a file the app writes at a __dirname path is not counted as a requirement');
+else { bad++; console.log('self-test FAIL: a written file was counted as a requirement (exit ' + r.status + '): ' + r.stdout); }
+// ... and a read of the same path, with no try guard, still is.
+r = run(layout('readjson', { 'main.js': "const u = require('./u.cjs'); const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8'));", 'u.cjs': 'exports.u=1' }));
+if (r.status === 1 && /MISSING: main\.js requires \.\/settings\.json/.test(r.stdout)) console.log('self-test ok: a file the app reads at a __dirname path must be in the package');
+else { bad++; console.log('self-test FAIL: a read path-named file was not required (exit ' + r.status + '): ' + r.stdout); }
 fs.rmSync(t, { recursive: true, force: true });
 console.log(bad ? `FAIL self-test: ${bad} case(s)` : 'PASS self-test'); process.exit(bad ? 1 : 0);
