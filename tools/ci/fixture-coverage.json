@@ -1041,6 +1041,20 @@
    "refusals": 8,
    "state": "cases"
   },
+  "tools/release/check-update-card.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [
+    "FAIL: the card"
+   ],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "ff4d25cc606b6496",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
+  },
   "tools/release/check-update-pointer.py": {
    "cases": 0,
    "kind": "inline-checked",

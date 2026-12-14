@@ -30,7 +30,7 @@ const OSES = (osArg ? osArg.split(',') : ['windows', 'linux', 'linux-deb', 'mac'
 
 let fails = 0;
 const ok = (m) => console.log('PASS: ' + m);
-const bad = (m) => { console.log('FAIL: ' + m); fails++; };
+const bad = (m) => { console.log('FAIL: the card ' + m); fails++; };
 
 /* updater.cjs requires electron for two things: shell.openPath (install only) and app.isPackaged (to refuse a
    repointed base in a shipped build). Stubbing it is what lets this run without a display, and the stub is
@@ -73,6 +73,78 @@ const cmp = updater.cmpVer;
 const bump = (v, n) => { const p = String(v).split('.').map((x) => parseInt(x, 10) || 0); p[2] = (p[2] || 0) + n; return p.join('.'); };
 const fakeApp = (version) => ({ getVersion: () => version });
 
+/* The three questions the card has to answer for one route. They are a function so the cases below can ask
+   them of a feed they wrote: a gate whose questions can only be asked of the live feed has no fixture that can
+   fail, which is how this file carried three refusals and no case for any of them. */
+async function judgeRoute(os, feed, updater, ok, bad) {
+  const bump = (v, n) => { const p = String(v).split('.').map((x) => parseInt(x, 10) || 0); p[2] = (p[2] || 0) + n; return p.join('.'); };
+  const fakeApp = (version) => ({ getVersion: () => version });
+  const older = await updater.updateCheck(fakeApp(bump(feed.version, -1)));
+  if (older && older.available === true && older.version === feed.version && older.url && older.sha256 && older.file) {
+    ok(os + ': an older install is offered ' + feed.version + ' with a url, a sha256 and a file');
+  } else {
+    bad(os + ': an older install got ' + JSON.stringify(older) + ' where the card should offer ' + feed.version + ' with a url, sha256 and file');
+  }
+  const same = await updater.updateCheck(fakeApp(feed.version));
+  if (same && same.available === false && same.latest === feed.version) {
+    ok(os + ': an install on ' + feed.version + ' is told it is the latest');
+  } else {
+    bad(os + ': an install on ' + feed.version + ' got ' + JSON.stringify(same) + ' where the card should say it is the latest');
+  }
+  const newer = await updater.updateCheck(fakeApp(bump(feed.version, 9)));
+  if (newer && newer.available === false) ok(os + ': an install newer than the feed is not offered a downgrade');
+  else bad(os + ': an install newer than ' + feed.version + ' got ' + JSON.stringify(newer) + ', which reads as a downgrade offer');
+}
+
+if (process.argv.includes('--self-test')) {
+  const { spawnSync } = await import('node:child_process');
+  const cases = [];
+  const st_ok = (name, pass, detail) => { cases.push(pass); console.log((pass ? 'ok   ' : 'not ok ') + name + (detail ? ' - ' + detail : '')); };
+  const FEED = { version: '5.87.2', url: 'https://example.invalid/x.dmg', sha256: 'abc', file: 'x.dmg' };
+  const good = { updateCheck: async (app) => {
+    const v = app.getVersion();
+    if (v === FEED.version) return { available: false, latest: FEED.version };
+    const p = v.split('.').map(Number); const f = FEED.version.split('.').map(Number);
+    const older = p[0] < f[0] || (p[0] === f[0] && (p[1] < f[1] || (p[1] === f[1] && p[2] < f[2])));
+    return older ? { available: true, version: FEED.version, url: FEED.url, sha256: FEED.sha256, file: FEED.file } : { available: false };
+  } };
+  let okN = 0, badN = 0;
+  const ok = () => { okN++; }, bad = () => { badN++; };
+  await judgeRoute('fixture', FEED, good, ok, bad);
+  st_ok('a correct card answers all three questions about a feed', okN === 3 && badN === 0, okN + ' ok, ' + badN + ' refused');
+
+  okN = 0; badN = 0;
+  const blind = { updateCheck: async () => ({ available: false }) };
+  await judgeRoute('fixture', FEED, blind, ok, bad);
+  /* Two refusals, not one: a card that offers nothing also fails to say "you are on the latest", and the first
+     version of this case expected one. The fixture was right and the assertion was wrong - which is the reason
+     the case is written down rather than reasoned about. */
+  st_ok('a card that never offers an update is refused on both questions it answers', badN === 2, badN + ' refused');
+
+  okN = 0; badN = 0;
+  const downgrader = { updateCheck: async (app) => (app.getVersion() === FEED.version ? { available: false, latest: FEED.version } : { available: true, version: FEED.version, url: FEED.url, sha256: FEED.sha256, file: FEED.file }) };
+  await judgeRoute('fixture', FEED, downgrader, ok, bad);
+  st_ok('a card that offers a downgrade to an install newer than the feed is refused', badN === 1, badN + ' refused');
+
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--os=no-such-route'], { encoding: 'utf8' });
+  st_ok('a run where no route answers cannot be measured', r.status === 3 && /no route answered for any of/.test(r.stdout), 'exit ' + r.status);
+
+  const failed = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--self-test-bad-case'], { encoding: 'utf8' });
+  st_ok('a failing case ends the run as FAILED and exits 1', failed.status === 1 && /FAIL: the card /.test(failed.stdout) && /FAILED: 1 case\(s\)/.test(failed.stdout), 'exit ' + failed.status);
+
+  const bad_ = cases.filter((c) => !c).length;
+  console.log('self-test: ' + (cases.length - bad_) + ' of ' + cases.length + ' case(s) passed');
+  process.exit(bad_ ? 1 : 0);
+}
+
+if (process.argv.includes('--self-test-bad-case')) {
+  /* One route, a feed the card cannot satisfy, and the verdict the run has to reach. This is the only way to see
+     the FAILED refusal without the live feed, and a refusal nobody has watched fire is a refusal that may not work. */
+  bad('self-test: an older install got nothing where the card should offer a version with a url, sha256 and file');
+  console.log(fails ? 'FAILED: ' + fails + ' case(s)' : 'the card reads the feed and answers correctly');
+  process.exit(fails ? 1 : 0);
+}
+
 let measured = 0;
 for (const os of OSES) {
   process.env.AETHON_UPDATE_OS = os;
@@ -81,24 +153,7 @@ for (const os of OSES) {
   const feed = await res.json();
   if (!feed || !feed.version) { console.log('NOT MEASURED ' + os + ': the route carries no version'); continue; }
   measured++;
-
-  const older = await updater.updateCheck(fakeApp(bump(feed.version, -1)));
-  if (older && older.available === true && older.version === feed.version && older.url && older.sha256 && older.file) {
-    ok(os + ': an older install is offered ' + feed.version + ' with a url, a sha256 and a file');
-  } else {
-    bad(os + ': an older install got ' + JSON.stringify(older) + ' where the card should offer ' + feed.version + ' with a url, sha256 and file');
-  }
-
-  const same = await updater.updateCheck(fakeApp(feed.version));
-  if (same && same.available === false && same.latest === feed.version) {
-    ok(os + ': an install on ' + feed.version + ' is told it is the latest');
-  } else {
-    bad(os + ': an install on ' + feed.version + ' got ' + JSON.stringify(same) + ' where the card should say it is the latest');
-  }
-
-  const newer = await updater.updateCheck(fakeApp(bump(feed.version, 9)));
-  if (newer && newer.available === false) ok(os + ': an install newer than the feed is not offered a downgrade');
-  else bad(os + ': an install newer than ' + feed.version + ' got ' + JSON.stringify(newer) + ', which reads as a downgrade offer');
+  await judgeRoute(os, feed, updater, ok, bad);
 }
 
 if (!measured) { console.log('CANNOT MEASURE: no route answered for any of ' + OSES.join(', ')); process.exit(3); }
