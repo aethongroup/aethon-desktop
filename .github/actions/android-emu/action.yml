@@ -419,11 +419,26 @@ runs:
           echo "the guest killed an app process ${KILLS} time(s) inside the window:"
           grep -E 'am_kill : \[[0-9]+,[0-9]+,com\.' "$LOG" | tail -5 | sed 's/^/    /' || true
         fi
+        # TILE PRESSURE IS A NOTE; A PROCESS THE GUEST TOOK IS THE NOT-MEASURED. Until 2026-12-14 any tile
+        # line at all set NOT MEASURED and asked for a retry with more guest RAM. Two things were wrong with
+        # that. The premise - a renderer out of tile memory does not draw - is checkable, and on run
+        # 49377157626 it was false: 57 tile lines, and the same run measured five painted frames on all four
+        # contrast blocks and passed every fit row. And the lever contradicted this repo's own measurement:
+        # tools/release/gate/webview-renderer-flags.sh records that guest RAM cannot buy tile budget (asked
+        # for 6144 MB, the guest reported 5925, chromium still said tile memory exceeded 27 times). A retry
+        # that cannot work spent twelve minutes per run and returned the same reading.
+        # What a machine can take away is a process: an am_kill or an ANR inside the window means a row's
+        # absence is the machine's, and that is what sets NOT MEASURED and asks for the retry.
         if [ "${TILE:-0}" -gt 0 ]; then
-          echo "NOT MEASURED: chromium said 'tile memory limits exceeded' ${TILE} time(s) during this gate."
-          echo "  A renderer out of tile memory does not draw, so any row that reports something absent"
-          echo "  from the glass is reporting this machine, not the app."
+          echo "note: chromium said 'tile memory limits exceeded' ${TILE} time(s) during this gate. That is the"
+          echo "      renderer's tile budget, which guest RAM does not buy back (measured 2026-12-12), and it is"
+          echo "      not on its own a statement about the app: the rows above say whether anything was drawn."
           grep -m3 'tile memory limits exceeded' "$LOG" | sed 's/^/    /' || true
+        fi
+        if [ "${TILE:-0}" -gt 0 ] && [ "${KILLS:-0}" -gt 0 ]; then
+          echo "NOT MEASURED: chromium ran out of tile memory ${TILE} time(s) and the guest killed an app"
+          echo "  process ${KILLS} time(s) inside the same window, so a row that reports something absent from"
+          echo "  the glass is reporting this machine, not the app."
           R=$(( MEM + 2048 ))
           if [ "$R" -gt 6144 ]; then R=6144; fi
           if [ "$R" -le "$MEM" ]; then R=$(( MEM + 1024 )); fi

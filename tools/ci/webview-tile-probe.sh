@@ -63,6 +63,36 @@ if [ -n "$FOUND" ]; then
   esac
   exit 0
 fi
+# THE SAME FACT, READ A SECOND WAY. The log line is a courtesy chromium may stop printing; the renderer is a
+# real process on this guest and its own argv is the flags it was started with. On 2026-12-14 ORION's gate
+# logged 'tile memory limits exceeded' 57 times with the file in place and ro.debuggable=1, and no
+# 'Command line:' line anywhere - so whether the flags were honoured was left to be assumed. This reads the
+# renderer's command line instead of asking the log for permission to know.
+RCMD=""
+for i in $(seq 1 10); do
+  RCMD=$(adb shell "ps -A -o PID,NAME,ARGS 2>/dev/null | grep -m1 -E 'sandboxed_process|:privileged_process'" 2>/dev/null | tr -d '\r' || true)
+  [ -n "$RCMD" ] && break
+  sleep 2
+done
+RENDERER="not found"
+if [ -n "$RCMD" ]; then
+  echo "renderer process: $RCMD"
+  case "$RCMD" in
+    *force-gpu-mem-available-mb*|*disable-gpu-rasterization*|*disable-oop-rasterization*)
+      RENDERER="honoured"
+      echo "  the renderer's own command line carries the flags written above, so this image read the file" ;;
+    *)
+      RENDERER="ignored"
+      echo "  the renderer's own command line carries none of the flags written above, so this image did not" 
+      echo "  read the file and no flag set here can change this renderer's budget" ;;
+  esac
+else
+  echo "renderer process: not found by ps, so its command line was not read"
+fi
+case "$RENDERER" in
+  honoured) echo "HONOURED: the flags are on the renderer's own command line"; exit 0 ;;
+  ignored) echo "IGNORED: the renderer runs without the flags, measured from its own command line, not from a log line"; exit 3 ;;
+esac
 echo "IGNORED or NOT MEASURED: no 'Command line:' line appeared in logcat after the app was started."
 echo "  That is the reading that matters: on this image the file may simply not be read, in which case no flag"
 echo "  set here can change the renderer's budget and the only lever left is the guest's screen size."

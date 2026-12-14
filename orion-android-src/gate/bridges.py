@@ -459,6 +459,25 @@ JS = {
     # gate could not have done: it measured a launcher with five apps on it. These plant the premise in the
     # app's own settings and save it through the page's own save(), so a restart builds the grid from
     # stored pins exactly the way a person's filled launcher would be built.
+    # WHERE THE PAGE PUTS ITS OWN VERSION LINE, in device pixels. The accessibility dump reports the line's
+    # text but not its position on this image (bounds [0,0][0,0]), so the manual-update row could not aim a tap
+    # at it and reported NOT MEASURED on 48945800452 and again on 2026-12-14. The page is the authority on its
+    # own layout: this asks it, and converts CSS pixels to the device pixels `input tap` takes.
+    'version-line-rect': ("(function(){try{"
+                          "var best=null,bestA=1e18;"
+                          "var all=document.querySelectorAll('span,div,b,strong');"
+                          "for(var i=0;i<all.length;i++){var e=all[i];var tx=(e.textContent||'').trim();"
+                          "if(!/^ORION\\s+\\d+\\.\\d+/.test(tx))continue;"
+                          "var r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;"
+                          "var a=r.width*r.height;if(a<bestA){bestA=a;best=e}}"
+                          "if(!best)return JSON.stringify({err:'no ORION version line on the page'});"
+                          "var q=best.getBoundingClientRect();var dpr=window.devicePixelRatio||1;"
+                          "var vv=window.visualViewport||{offsetLeft:0,offsetTop:0};"
+                          "return JSON.stringify({cx:Math.round((q.left+q.width/2+(vv.offsetLeft||0))*dpr),"
+                          "cy:Math.round((q.top+q.height/2+(vv.offsetTop||0))*dpr),dpr:dpr,"
+                          "text:(best.textContent||'').trim().slice(0,40),"
+                          "css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height)]})"
+                          "}catch(e){return JSON.stringify({err:''+e})}})()"),
     'pin-all': ("(function(){try{var ids=(typeof appIds==='function')?appIds():Object.keys(APPDEF);"
                 "if(!ids||!ids.length)return JSON.stringify({err:'the page offers no app ids'});"
                 "if(!S.settings)S.settings={};if(!S.settings.mx)S.settings.mx={};"

@@ -84,7 +84,23 @@ bar_state() {  # visible | hidden | unknown, from the window manager's own recor
   # whole script dies - which is exactly what happened on run 48959443349: the bars row printed its heading and
   # the run ended with "exit 141 at line 1668, in: BAR_BEFORE=$(bar_state)". A reader of a file kills nobody.
   local f=/tmp/orion-bar-dump.txt
-  adb shell dumpsys window 2>/dev/null | tr -d '\r' > "$f" || true
+  # THE DUMP IS RETRIED, AND AN EMPTY ONE SAYS SO. On 2026-12-14 this row reported "the window manager gave no
+  # readable NavigationBar window" and the parse was not the problem: the same awk prints true on the dump the
+  # same run kept in ev/safe-dumpsys-windows.txt (line 157 "Window #6 Window{7cd86c9 u0 NavigationBar0}:", line
+  # 204 "isVisible=true"). What failed was the read - a dump that came back short or empty, with nothing in the
+  # log saying which. Three attempts, and a short dump is named as a read that did not happen rather than left
+  # to look like a window manager with no navigation bar.
+  local i n=0
+  for i in 1 2 3; do
+    adb shell dumpsys window 2>/dev/null | tr -d '\r' > "$f" || true
+    n=$(wc -l < "$f" 2>/dev/null | tr -d ' ' || echo 0)
+    [ "${n:-0}" -gt 20 ] && break
+    sleep 2
+  done
+  if [ "${n:-0}" -le 20 ]; then
+    echo "=== the window manager's dump was ${n:-0} line(s) after three attempts, so its answer is not a reading" >&2
+    return 0
+  fi
   awk '
     /Window #[0-9]+ Window\{.*NavigationBar/ { inbar = 1; next }
     inbar && /isVisible=/ {
@@ -92,6 +108,10 @@ bar_state() {  # visible | hidden | unknown, from the window manager's own recor
     }
     inbar && /^\s*$/ { inbar = 0 }
   ' "$f" 2>/dev/null || true
+  if [ -z "$(awk '/Window #[0-9]+ Window\{.*NavigationBar/ {print "found"; exit}' "$f" 2>/dev/null || true)" ]; then
+    echo "=== the dump is ${n} line(s) and names no NavigationBar window; what it says about the bar:" >&2
+    grep -m3 -i 'navigationbar' "$f" 2>/dev/null | cut -c1-200 | sed 's/^/      /' >&2 || true
+  fi
   # No `| head -1` after the awk: awk exits on the first match, so head would have nothing to cut, and
   # under pipefail a head that closes the pipe kills the writer with SIGPIPE - the whole script then dies
   # with exit 141 the moment this helper is first called. That is what happened on run 48949462393: the bars
@@ -1380,12 +1400,31 @@ esac
 # position is a tap that cannot be aimed: that is NOT MEASURED, never a FAIL about the app, and the rows below
 # still run because this one says nothing either way.
 VX=${VL%% *}; VY=$(printf '%s' "${VL#* }" | cut -d'|' -f1)
+TAP=0
 if [ "$HOSTCHECK" = 1 ]; then
   : # the host refused the check a moment ago; tapping the line would only re-measure the refusal
-elif [ "$VX" = 0 ] && [ "$VY" = 0 ]; then
-  echo "  NOT MEASURED: the accessibility dump gave the version line no bounds (bounds [0,0][0,0]), so the tap behind it cannot be aimed and the manual update check was not measured. The line itself is on screen, which the check above proved"
-  NM=1
+elif [ "$VX" != 0 ] || [ "$VY" != 0 ]; then
+  TAP=1
 else
+  # THE PAGE KNOWS WHERE ITS OWN LINE IS. The dump reports the text and no position, so the tap was never
+  # aimed and this row measured nothing - twice, 48945800452 and 2026-12-14. The page lays the line out, so
+  # ask it for the rect and aim in device pixels; only if the page cannot say either is the row NOT MEASURED.
+  VR=$(python3 "$G/bridges.py" version-line-rect 2>/dev/null || true)
+  VR_JSON=$(printf '%s\n' "$VR" | grep -m1 '^{.*}$' || true)
+  VRNUM=$(printf '%s' "$VR_JSON" | python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin); print("%s %s" % (d.get("cx") or 0, d.get("cy") or 0))
+except Exception: print("0 0")' 2>/dev/null || true)
+  set -- ${VRNUM:-0 0}
+  if [ "${1:-0}" -gt 0 ] && [ "${2:-0}" -gt 0 ]; then
+    VX=$1; VY=$2; TAP=1
+    echo "  the accessibility dump gave no bounds; the page put its own line at ${VX},${VY} in device pixels (${VR_JSON})"
+  else
+    echo "  NOT MEASURED: the accessibility dump gave the version line no bounds (bounds [0,0][0,0]) and the page could not report its own rect either (${VR_JSON:-no answer}), so the tap behind it cannot be aimed and the manual update check was not measured. The line itself is on screen, which the check above proved"
+    NM=1
+  fi
+fi
+if [ "$TAP" = 1 ]; then
 adb logcat -c >/dev/null 2>&1 || true
 adb shell input tap "$VX" "$VY"
 sleep 3
