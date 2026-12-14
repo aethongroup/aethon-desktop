@@ -12,6 +12,11 @@
 #        apk-install-proof.sh --self-test
 # Exit 0 measured and consistent, 1 the APK did not install or did not come up, 3 could not measure.
 set -uo pipefail
+# Where the evidence goes. Set here rather than assumed by the caller: the failure screenshot below is
+# useless if the variable it writes to is never defined, and a guard that silently does nothing is the
+# class of defect this script exists to catch.
+EVIDENCE_DIR="${EVIDENCE_DIR:-$PWD/apk-proof-evidence}"
+mkdir -p "$EVIDENCE_DIR" 2>/dev/null || true
 
 APK=""; SETTLE=5; OVER=""; EXPECT_VISIBLE=""
 while [ $# -gt 0 ]; do
