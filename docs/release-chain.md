@@ -91,3 +91,31 @@ workflow's identity, and that run can be replaced in a serialised queue - on 202
 watched a run that had been evicted while queued and reported a could-not-run about work that was
 never going to happen. `tools/release/wait-for-feed.mjs --product <p> --os <o> --expect-tag <tag>`
 waits on the served bytes with a ceiling, and when it gives up it says what the feed still names.
+
+## A value read once is stale by the time it is used
+
+Read it again at the moment of use, and refuse if it moved.
+
+This is the same defect wearing four different coats on 2026-12-14, and each one looked like its own bug
+until they were put side by side:
+
+* **A certificate compared as a formatted string rather than as a digest.** The bytes were right and the
+  comparison was about the printing, so a correct certificate failed and a wrong one could have passed.
+* **A version carried across a dispatch while the site moved.** `web-drift.yml` read the live version once
+  at the top of the job and used that reading at the bottom, so run 49269670811 was created with
+  version=1.10.36 while the site served 1.10.37. The receiving gate caught it; a near-miss is not a save.
+* **A packaging path resolved from a directory the tool does not resolve from.** The path was correct
+  where it was written and wrong where it was read.
+* **A version read at the top of a job and used at the bottom.** The same shape as the second, in a
+  different workflow, which is how you know the shape is the class and not the file.
+
+None of these is about workflows, and all of them are about a fact captured earlier than the decision it
+feeds. The repair is the same each time: take the reading where the decision is made, and when it has
+moved, say both numbers and stop - `COULD-NOT-RUN` when the reading itself failed, `NOT APPLICABLE` when
+the reading says the work is already done by someone else. A stale value does not fail loudly; it fails
+somewhere else, later, in a lane that has to work out why.
+
+**And "not applicable" is a fourth answer, not a synonym for either of the other three.** A gate that
+stands down because the artifact says there is nothing left to do - a tag already published, a baseline
+already carrying this build - has not passed and has not been skipped. It exits 4, `gate-exit.sh` turns
+that into a notice, and the word stops the next reader treating it as a pass or a silent skip.
