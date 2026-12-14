@@ -46,6 +46,11 @@ on:
         required: false
         default: 'false'
         type: string
+      run_gate:
+        description: 'Run the device gate even when publish is false, so the gate can be exercised without publishing anything'
+        required: false
+        default: 'false'
+        type: string
       prove_update_from:
         description: 'tag of the package this one must update (empty: use the download route as the baseline)'
         required: false
@@ -597,6 +602,74 @@ jobs:
           path: ev/
           if-no-files-found: warn
 
+      # THE APK IS AN ARTIFACT BEFORE ANYTHING PUBLIC IS CREATED, because the gate reads it by name and a gate
+      # cannot judge a file that does not exist yet. This step used to sit at the end of the run, after the
+      # release was already public.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cortex-${{ inputs.edition }}-android-${{ inputs.version }}-release
+          path: ${{ env.APK }}
+          if-no-files-found: warn
+
+          retention-days: 7
+
+      # From this step on, CORTEX cannot publish until its device gate is green. A build whose gate could not
+      # run does not publish either: COULD-NOT-RUN is not a pass, and the only way past this is a person
+      # writing a named reason into the release body - not a flag whose default is "skip". That is the whole
+      # point: on 2026-12-14 this lane published cortex-android-v5.87.4 and the gate then failed on four real
+      # findings, which is a build nobody had measured going into the feed.
+      - name: The device gate judges this APK before anything public is created
+        if: ${{ inputs.publish == 'true' || inputs.run_gate == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          ARTIFACT: cortex-${{ inputs.edition }}-android-${{ inputs.version }}-release
+          VERSION: ${{ inputs.version }}
+          BASELINE_TAG: ${{ inputs.prove_update_from }}
+        run: |
+          set -euo pipefail
+          # The baseline for the update half: the release this build is meant to update FROM, when the caller
+          # named one. Without it the gate runs its permission and layout halves and says so; it never invents
+          # a baseline, because a gate that updates from nothing proves nothing about updating.
+          OLD_URL=""; OLD_SHA=""
+          if [ -n "${BASELINE_TAG:-}" ]; then
+            OLD_URL=$(gh release view "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --json assets               --jq '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' | head -1)
+            SHA_URL=$(gh release view "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --json assets               --jq '.assets[] | select(.name | endswith(".sha256")) | .browser_download_url' | head -1)
+            if [ -n "$SHA_URL" ]; then OLD_SHA=$(curl -sSL "$SHA_URL" | awk '{print $1}' | head -1); fi
+            echo "baseline: $BASELINE_TAG -> ${OLD_URL:-no apk asset found}"
+          else
+            echo "baseline: none named, so the gate will run its permission and layout halves only"
+          fi
+          BEFORE=$(gh run list --workflow=cortex-device-gate.yml --limit 1 --json databaseId --jq '.[0].databaseId' || echo 0)
+          gh workflow run cortex-device-gate.yml \
+            -f run_id="$GITHUB_RUN_ID" \
+            -f artifact="$ARTIFACT" \
+            -f mode=both \
+            -f api_level=34 \
+            -f older_apk_url="$OLD_URL" \
+            -f older_apk_sha256="$OLD_SHA" \
+            -f newer_version="$VERSION"
+          GATE_ID=""
+          for i in $(seq 1 30); do
+            sleep 10
+            GATE_ID=$(gh run list --workflow=cortex-device-gate.yml --limit 3 --json databaseId,headSha \
+              --jq "[.[] | select(.headSha == \"$GITHUB_SHA\")] | .[0].databaseId // empty" || true)
+            if [ -n "$GATE_ID" ] && [ "$GATE_ID" != "$BEFORE" ]; then break; fi
+            GATE_ID=""
+          done
+          [ -n "$GATE_ID" ] || { echo "COULD-NOT-RUN: the device gate was dispatched but no run of it appeared for this commit, so nothing judged this APK and nothing may publish"; exit 3; }
+          echo "device gate: run $GATE_ID"
+          for i in $(seq 1 90); do
+            READ=$(gh run view "$GATE_ID" --json status,conclusion --jq '.status + " " + (.conclusion // "")' || echo "unknown ")
+            case "$READ" in
+              "completed success") echo "PASS: the device gate is green for this APK (run $GATE_ID)"; exit 0 ;;
+              completed*) echo "FAIL: the device gate did not pass (run $GATE_ID: $READ). Nothing is published from a build the gate has judged and refused, and a gate that could not run is not a pass either - a person who decides otherwise writes the reason into the release body."; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "COULD-NOT-RUN: the device gate (run $GATE_ID) did not finish within 30 minutes, so this APK was never judged and nothing may publish"; exit 3
+
       - name: Publish the release, when this build was asked to
         # Off unless asked: a build run by hand leaves an artifact and changes nothing public. The drift
         # job asks for it, so a package that matches the live site becomes a release instead of an artifact
@@ -799,11 +872,3 @@ jobs:
           ROW_OS=android
           echo "reading the row this run published: /version/$ROW_PRODUCT/$ROW_OS for edition '$EDITION'"
           node tools/release/feed-readback.mjs --product "$ROW_PRODUCT" --os "$ROW_OS" --version "$VERSION" --wait 300
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cortex-${{ inputs.edition }}-android-${{ inputs.version }}-release
-          path: ${{ env.APK }}
-          if-no-files-found: warn
-
-          retention-days: 7
