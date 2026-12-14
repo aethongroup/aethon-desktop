@@ -166,12 +166,19 @@
    "bytes": 1406344,
    "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
    "note": "recorded at upload time by deploy run 49053568503"
+  },
+  {
+   "at": "2026-12-14T08:05:23Z",
+   "bytes": 399757,
+   "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
+   "note": "the page this tree builds after the language change: the picker offers all 96 packs from the engine's generated index, the offered set is data rather than a five-item literal, and a language with no pack falls back to English with one visible line. Corrected in the same commit as the page change, deliberately, because the page legitimately changed."
   }
  ],
  "page": {
-  "bytes": 397116,
-  "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
-  "fetched_at": "2026-12-13T01:55:20Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+  "bytes": 399757,
+  "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
+  "fetched_at": "2026-12-14T08:05:23Z",
+  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
+  "note": "why it moved: the language picker now offers every language that ships instead of five. The offered set is fetched from the engine's /i18n/index.json, which is generated from ui/i18n-all.json, so the page gained the resolver, the picker built from it and the one-line fallback. The page grew 397116 -> 399757 bytes and nothing about the look changed: the markup, the CSS and the shell are untouched, and the only new element is the status line a fallback prints."
  }
 }
