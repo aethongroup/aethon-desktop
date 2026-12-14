@@ -136,10 +136,12 @@ console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd 
 # so the deploy would publish bytes no commit describes" - and the same shape hit cortex/site-src for the i18n
 # files and lucid-web for the stamp. Every refusal was right and every one arrived after the commit existed.
 # These run the generator here, where the fix is a command rather than a failing deploy.
-generated-tree: cortex's site tree is what its build produces|bash tools/ci/generator-current.sh cortex/site-src -- node cortex/site-src/build.mjs|cortex/site-src/
+# Not tools/catalogue: its build writes tools/catalogue/dist/catalogue.json, and dist/ is in .gitignore, so no
+# commit can be missing it and a rule over it could never fail. A rule that cannot fail is not a rule; the
+# catalogue is generated where it is served.
+generated-tree: cortex's site tree is what its build produces|bash tools/ci/generator-current.sh cortex/site-src/public --mask-key version.json:source_commit -- sh -c 'cd cortex/site-src && node build.mjs'|cortex/site-src/
 generated-tree: ident-web is what the console it derives from produces|node ident-web/build.mjs --check|ident-web/ ident-console/
 generated-tree: prism's language manifest is what its packs produce|bash tools/ci/generator-current.sh prism/desk-src/app/i18n -- sh -c 'cd prism/desk-src && node tools/gen-lang-manifest.mjs'|prism/desk-src/
-generated-tree: the catalogue document is what its source produces|bash tools/ci/generator-current.sh tools/catalogue/dist -- node tools/catalogue/build.mjs|tools/catalogue/
 pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/
 # A step whose shell does not parse cannot run at all, and nothing says so until the step is executed or a
 # post-push job parses it. Measured 2026-12-14: cortex-android-build.yml carried a stray `fi` from a refactor
