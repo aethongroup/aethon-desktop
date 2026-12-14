@@ -6,6 +6,7 @@
 //     is up with nothing on it - a blank dark window, worse than the platform splash it replaces;
 //  2. an embed edited by hand or never regenerated after the source mark changed.
 import { readFileSync, existsSync } from 'node:fs';
+import { whyFailed } from '../../../tools/ci/child-failure.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -124,13 +125,9 @@ if (existsSync(htmlPath)) {
 try {
   execFileSync('python3', [path.join(ROOT, 'tools/make-open-mark.py'), '--check'], { stdio: 'pipe' });
 } catch (e) {
-  /* A failure here said nothing for a whole run: the message was read from stdout only, so an interpreter
-     that could not be started, or one that wrote its reason to stderr, produced "failed: " and an empty
-     tail. Both streams and the exit status are reported now, because a check that fails silently is
-     indistinguishable from a check that is broken. */
-  const why = [String(e.stdout || ''), String(e.stderr || '')].join(' ').trim();
-  fails.push('tools/make-open-mark.py --check failed (exit ' + (e.status == null ? 'unknown' : e.status) + '): '
-    + (why ? why.split('\n').slice(0, 3).join(' | ') : 'it printed nothing at all, so the reason is not in this log'));
+  // Through the shared wrapper: stdout, stderr and the exit status, or a plain sentence when all three are
+  // empty. Reading one stream is how this check spent a whole deploy run saying "failed: " and nothing else.
+  fails.push('tools/make-open-mark.py --check failed - ' + whyFailed(e));
 }
 
 // The opening screen's motions move the mark's own blades, so the blade geometry is a copy of
