@@ -349,6 +349,22 @@ jobs:
           bash tools/release/native-apps-row.sh --dump ev/ui-home.xml \
             --catalogue tools/release/cortex-own-apps.txt --pkg "${PKG:-com.aethon.omniverse}"
 
+      # A first screen is evidence about a build, and on 14 December a verdict was passed on LUCID Island
+      # from a candidate APK whose screen was not the screen on main. The frame was real; the commit was not
+      # named anywhere, so nobody could tell. This writes the sidecar that makes the frame answerable: the
+      # commit, the APK's own package and version, its sha256, the text actually on the glass and how many
+      # empty text nodes there were. A missing dump or badging is exit 3 here, never an empty screen.
+      - name: A first screen names the build it came from
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          APK_PATH="${APK:-}"
+          [ -n "$APK_PATH" ] || APK_PATH=$(cat ev/apk.path 2>/dev/null | tr -d '\n')
+          bash tools/release/first-screen-sidecar.sh \
+            --badging ev/badging.txt --dump ev/ui-home.xml --apk "$APK_PATH" \
+            --out ev/first-screen.json --commit "$GITHUB_SHA"
+
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@v4
