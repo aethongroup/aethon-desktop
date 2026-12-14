@@ -1948,9 +1948,9 @@ jobs:
       - name: Check out the site from its own repository
         uses: actions/checkout@v4
         with:
-          repository: aethongroup/datumhq
+          repository: aethongroup/site-datum
           token: ${{ secrets.RELEASE_TOKEN }}
-          path: datumhq
+          path: site-datum
           fetch-depth: 0
 
       # Node 22, not 20: the site's own deploy.sh pins wrangler@4.171.0, and wrangler 4.171.0 refuses to
@@ -1962,7 +1962,11 @@ jobs:
           node-version: '22'
 
       - name: Deploy the site from the tree it holds, then read the alias back
-        working-directory: datumhq
+        # site-datum, not datumhq: datumhq is the Pages project's name, site-datum is the repository that
+        # owns it. The datumhq repository's own deploy.sh refuses for exactly that reason - "site-datum
+        # owns datumhq.pages.dev" - so this job was running a script written to stop it, and the site's
+        # /version fell behind /latest on every release while the run looked like a deploy failing.
+        working-directory: site-datum
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           # The release token, not GITHUB_TOKEN: check-built-not-served and assert-feed-newest read
