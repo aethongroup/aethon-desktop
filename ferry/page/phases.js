@@ -119,10 +119,12 @@
     // so: a wedge at an arbitrary angle is decoration pretending to be information. So the ring is
     // a ring. The address sits in the middle of it and the devices that have moved something sit on
     // it; on a phone no other device has opened it is an empty circle, which is the truth.
-    var dial = (root.FerryDial && root.FerryDial.ring)
-      ? root.FerryDial.ring({ size: 300, stroke: 1.5, pct: 100, arc: 'var(--glass-line)', cap: false })
-      : null;
-    if (dial) { dial.setAttribute('class', 'ph-dialsvg'); radar.appendChild(dial); }
+    // The ring is a circle the page draws itself, not a dial: it holds the address and it is where a
+    // device that has moved something puts itself. It was an SVG ring first, and it rendered at a
+    // fifth of its container on his phone - a hairline circle around the address with the rest of the
+    // dial empty. A circle that has to be exactly as big as its box is one line of CSS, and it cannot
+    // be sized wrong.
+    radar.appendChild(el('div', 'ph-ring'));
     var here = el('button', 'ph-here');
     here.type = 'button';
     here.appendChild(el('span', 'ph-here-t', T('thisDevice')));
