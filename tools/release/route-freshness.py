@@ -851,8 +851,19 @@ def main():
                       "record. Record them on the next acceptance: --accept-baseline now stores the name set."
                       % (dp, rev["payload"], rev.get("accepted_at") or "unknown"))
         elif other_grew:
-            print("RED: installer/other grew by %d against the reviewed %d (reviewed %s by %s: %s)"
-                  % (do, rev["other"], rev["accepted_at"], rev["accepted_by"], rev["reason"]))
+            # Same rule as the payload branch: name the delta. This branch was the one that could not,
+            # which is how a growth of sixteen real product names arrived as a bare number on 2026-12-14.
+            reviewed = set(rev.get("other_names") or [])
+            added = [n for n, _ in other_names if n and n not in reviewed]
+            if reviewed:
+                print("RED: the installer/other class grew by %d name(s) against the reviewed %d. Added: %s"
+                      % (do, rev["other"], ", ".join(sorted(added)) if added else "none by name - the count "
+                         "moved without a name moving, which means the reviewed name set is out of date"))
+            else:
+                print("RED: the installer/other class grew by %d name(s) against the reviewed %d, and the "
+                      "reviewed set was recorded without names (accepted %s), so the added names cannot be "
+                      "named from this record (reviewed by %s: %s)"
+                      % (do, rev["other"], rev.get("accepted_at") or "unknown", rev["accepted_by"], rev["reason"]))
         elif dp < 0 or do < 0:
             # A windowed report cannot answer the duplicate question, and calling its lower number a fall
             # is how a blind audit passes for a clean tree. On 2026-12-13 the generator began reading the
