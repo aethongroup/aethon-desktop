@@ -1163,5 +1163,7 @@
  "Press again to erase everything on this device": "Pritisnite ponovno kako biste izbrisali sve na ovom uređaju",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Preskočite ovo i ploča ostaje prazna: CORTEX prikazuje samo vlastite obavijesti, a ništa od vašeg telefona ne stiže do njega.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Politika privatnosti i uvjeti korištenja, na engleskom i arapskom jeziku.",
- "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Uključite CORTEX u pristup obavijestima. Ako je siva, prvo otvorite informacije o aplikaciji: tri točke, a zatim dopustite ograničene postavke."
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Uključite CORTEX u pristup obavijestima. Ako je siva, prvo otvorite informacije o aplikaciji: tri točke, a zatim dopustite ograničene postavke.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 i noviji čuva sljedeći korak sivenim dok se ovo ne omogući, jer je CORTEX instaliran iz datoteke umjesto iz Playa.",
+ "Turn on phone notifications - two screens": "Uključi obavijesti na telefonu - dvije ekrana"
 }

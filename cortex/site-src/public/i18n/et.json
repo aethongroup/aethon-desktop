@@ -1162,5 +1162,8 @@
  "Press again to erase everything on this device": "Vajutage uuesti, et kustutada kõik selles seadmes",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Ületage see ja paneel jääb tühjaks: CORTEX näitab ainult oma teateid ja teie telefonist ei jõua midagi.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Privaatsuspoliitika ja kasutustingimused, inglise ja araabia keeles.",
- "Turn on phone notifications - two screens": "Lülitage telefoni teated sisse - kaks ekraani"
+ "Turn on phone notifications - two screens": "Lülitage telefoni teated sisse - kaks ekraani",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. Seaded > Teated > Teatiste juurdepääs > CORTEX > Sees, seejärel Lubada.",
+ "Press again to delete": "Vajuta uuesti, et kustutada",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Lülitage CORTEX sisse teatiste juurdepääsu seadetes. Kui see on halli värvusega, avage esmalt Rakenduse info: kolm punkti, seejärel lubage piiratud seaded. Enne seda kuvab CORTEX ainult omaenda teatisi."
 }
