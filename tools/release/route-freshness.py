@@ -408,6 +408,11 @@ DUPFEED = os.environ.get("RF_DUPFEED", "https://datum-dl.pages.dev/duplicate-nam
 # its source is, and refuses to be a green when the source is too old or has gone backwards.
 RF_STATE = os.environ.get("RF_STATE", "/downloads/watch/route-freshness.state.json")
 RF_MAX_AGE_MIN = int(os.environ.get("RF_MAX_AGE_MIN", "180"))
+# A full read is refreshed by the daily cron, not by the half-hourly sweep, so the bound that applies to
+# it is the full-read cadence - not 180 minutes, which was measured against a windowed source that was
+# rewritten every generation. Since 2026-12-14 the served file is only ever a full read (a windowed
+# generation writes duplicate-names.window.json instead), so this is the bound that applies in practice.
+RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
 
 
 def _stamp(value):
@@ -438,9 +443,13 @@ def source_stamp_guard(dupfeed):
     except Exception:
         state = {}
     last = _stamp(str(state.get("last_generated") or ""))
-    if age > RF_MAX_AGE_MIN:
-        print(f"STALE SOURCE: {age:.0f} min old, past the {RF_MAX_AGE_MIN} min limit - this run is not a green")
+    full_read = dupfeed.get("full_read") is not False
+    limit = RF_MAX_AGE_FULL_MIN if full_read else RF_MAX_AGE_MIN
+    kind = "full read" if full_read else "windowed"
+    if age > limit:
+        print(f"STALE SOURCE: {age:.0f} min old, past the {limit} min limit for a {kind} source - this run is not a green")
         return 3
+    print(f"SOURCE AGE: within the {limit} min limit for a {kind} source")
     if last is not None and t < last:
         print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
               f"one already seen, so every number below describes an older state; not a green")

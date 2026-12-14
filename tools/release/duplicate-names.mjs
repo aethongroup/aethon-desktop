@@ -183,12 +183,24 @@ export function writeFeedPair(outDir, versionsBody, duplicateBody) {
     throw new Error('the two feed files would carry different generated stamps (' + vStamp + ' vs ' + dStamp + '), so the pair is not written');
   }
   const vTmp = join(outDir, '.versions.json.tmp');
-  const dTmp = join(outDir, '.duplicate-names.json.tmp');
   writeFileSync(vTmp, versionsBody);
-  writeFileSync(dTmp, duplicateBody);
   renameSync(vTmp, join(outDir, 'versions.json'));
-  renameSync(dTmp, join(outDir, 'duplicate-names.json'));
-  return vStamp;
+  /* THE SERVED DUPLICATE REPORT IS ONLY EVER A FULL READ.
+   *
+   * Measured 2026-12-14: the hourly sweep generates a WINDOWED report (it stops at the previous
+   * generation), and it wrote that window over the served full read at 06:58:55Z. The served file then
+   * said full_read:false and covered releases only since 2026-11-28, so route-freshness could not grade
+   * the duplicate question in either direction and exited 3 - every hour, for ever, because the hourly
+   * run always comes last. The flag was meant to be an honesty marker and became a race.
+   *
+   * A windowed generation still needs its own report, so it writes one under its own name. What it must
+   * not do is replace the file whose whole purpose is to be a complete count. */
+  const fullRead = JSON.parse(duplicateBody).full_read !== false;
+  const name = fullRead ? 'duplicate-names.json' : 'duplicate-names.window.json';
+  const dTmp = join(outDir, '.duplicate-names.json.tmp');
+  writeFileSync(dTmp, duplicateBody);
+  renameSync(dTmp, join(outDir, name));
+  return { stamp: vStamp, duplicateFile: name, fullRead };
 }
 
 export function summaryLine(dup, carried) {

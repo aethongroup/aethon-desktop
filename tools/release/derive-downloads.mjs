@@ -3452,8 +3452,12 @@ async function verifiedParts() {
 }
 const parts = await verifiedParts();
 const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
-writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
+const pair = writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
 console.log(summaryLine(dupes, carried.carried));
+if (!pair.fullRead) {
+  console.log('duplicate report: this generation is WINDOWED, so its report is written to ' + pair.duplicateFile +
+    ' and the served duplicate-names.json is left as the last full read. A windowed report cannot answer the duplicate question in either direction, and writing it over the served file made route-freshness exit 3 every hour (2026-12-14).');
+}
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should
 // poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
