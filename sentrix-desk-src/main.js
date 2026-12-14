@@ -23,7 +23,7 @@ try {
 // IDENT Desktop: runs the full IDENT engine locally (own database, webhooks, cron) and opens the console.
 const { app, dialog } = require('electron');
 const { createShell } = require('./shell');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const path = require('path'), http = require('http'), net = require('net'), fs = require('fs');
 let child = null, win = null, port = 0, engineStopped = false;
 const dataDir = () => { const d = path.join(app.getPath('userData'), 'data'); fs.mkdirSync(d, { recursive: true }); return d; };
@@ -33,7 +33,52 @@ function freePort(pref) {
 function waitHealth(p, tries = 80) {
   return new Promise((res, rej) => { const go = (n) => { http.get({ host: '127.0.0.1', port: p, path: '/health', timeout: 1500 }, (r) => { r.resume(); r.statusCode === 200 ? res() : retry(n); }).on('error', () => retry(n)); }; const retry = (n) => n <= 0 ? rej(new Error('engine did not start')) : setTimeout(() => go(n - 1), 250); go(tries); });
 }
+function healthJson(p, ms = 1200) {
+  return new Promise((res) => {
+    const req = http.get({ host: '127.0.0.1', port: p, path: '/health', timeout: ms }, (r) => {
+      let b = ''; r.setEncoding('utf8'); r.on('data', (d) => { b += d; }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } });
+    });
+    req.on('timeout', () => { req.destroy(); res(null); });
+    req.on('error', () => res(null));
+  });
+}
+function parentOfPid(pid) {
+  try {
+    const out = process.platform === 'win32'
+      ? execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Process -Filter "ProcessId=' + pid + '").ParentProcessId'], { timeout: 5000, encoding: 'utf8' })
+      : execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], { timeout: 3000, encoding: 'utf8' });
+    const n = parseInt(String(out).trim(), 10);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  } catch (e) { return null; }
+}
+function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; } }
+/* An engine left behind by an app that was killed outright still holds 3737 and serves this product's
+   console. The next launch used to step around it with a free port, which works but leaves a process
+   nobody owns running for ever. Two conditions before anything is stopped, because this is the one place
+   the app kills a process it did not start:
+     1. the port must be answering as THIS product - /health names the product and its own pid, so a
+        different program that happens to hold 3737 is left alone;
+     2. only an engine whose parent is gone counts. If the parent is alive, another instance of the app
+        owns it: leave it running and take another port, which is what a second launch does today. */
+async function stopOrphanEngine(pref) {
+  const h = await healthJson(pref);
+  if (!h || h.product !== 'ident' || !Number.isInteger(h.pid)) {
+    if (h) console.log('[engine] ' + pref + ' answers with something that is not this product; leaving it alone and using another port');
+    return false;
+  }
+  if (h.pid === process.pid) return false;
+  const ppid = parentOfPid(h.pid);
+  /* pid 1 means the original parent has already exited and the system re-parented it (POSIX). A parent of
+     1 is therefore the same finding as a dead parent id, which is what a Windows orphan reports. */
+  if (ppid && ppid > 1 && pidAlive(ppid)) {
+    console.log('[engine] ' + pref + ' is held by engine pid ' + h.pid + ', whose owner ' + ppid + ' is still running; using another port');
+    return false;
+  }
+  try { process.kill(h.pid); console.log('[engine] stopped engine pid ' + h.pid + ' on ' + pref + ': its owner ' + (ppid === null ? 'is gone' : ppid + ' is gone')); return true; }
+  catch (e) { console.log('[engine] could not stop engine pid ' + h.pid + ': ' + (e && e.message)); return false; }
+}
 async function start() {
+  await stopOrphanEngine(3737).catch(() => {});
   port = await freePort(3737);
   const dir = dataDir();
   child = spawn(process.execPath, [path.join(__dirname, 'src', 'server-multi.js')], {

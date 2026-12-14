@@ -525,7 +525,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, body, 'application/json; charset=utf-8', { 'cache-control': 'public, max-age=300' });
       } catch { return send(res, 404, { error: 'not found' }); }
     }
-    if (url.pathname === '/health') return send(res, 200, { ok: true });
+    if (url.pathname === '/health') return send(res, 200, { ok: true, product: 'ident', pid: process.pid });
     if (url.pathname === '/status') return send(res, 200, { ok: true, announcement: announcement() }); // public: the console shows the banner even before login
     if (url.pathname === '/metrics') { // Prometheus; off unless SENTRIX_METRICS_TOKEN is set
       const tok = env.SENTRIX_METRICS_TOKEN; if (!tok) return send(res, 404, { error: 'not found' });
