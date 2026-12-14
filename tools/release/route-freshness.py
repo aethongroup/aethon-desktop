@@ -64,13 +64,22 @@ class QuotaExhausted(Exception):
     pass
 
 
+RF_TOKEN = os.environ.get("RF_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+
+
 def get(url, cache=True):
     """GET a JSON document, reusing the last body when the server says nothing changed.
 
     Two reasons this is not a plain urlopen. Unauthenticated GitHub allows 60 requests an hour and one
-    walk of the two repos costs up to twenty, so a plain read ends in a 403 that reads like an outage.
-    And the Pages edge serves an older object of the feed for a while, so the feed read carries a
-    per-run value. ETag/Last-Modified keep an unchanged list at one conditional request per page.
+    walk of the two repos costs up to twenty, so a plain read ends in a 403 that reads like an outage -
+    RF_TOKEN or GITHUB_TOKEN lifts that to the authenticated limit, which is why the check is not left to
+    survive on a cache. And the Pages edge serves an older object of the feed for a while, so the feed
+    read carries a per-run value. ETag/Last-Modified keep an unchanged list at one conditional request
+    per page.
+
+    The cache is only ever a conditional-request optimisation: a 304 reuses the body it asked about. It
+    is never a fallback for a read that failed, because grading an older answer without saying so is the
+    failure this file exists to refuse.
     """
     key = hashlib.sha1(url.encode()).hexdigest()
     path = os.path.join(CACHE_DIR, key + ".json")
@@ -82,6 +91,8 @@ def get(url, cache=True):
         except Exception:
             cached = {}
     headers = {"User-Agent": "datum-route-freshness"}
+    if RF_TOKEN:
+        headers["Authorization"] = "Bearer " + RF_TOKEN
     if cached.get("etag"):
         headers["If-None-Match"] = cached["etag"]
     if cached.get("last_modified"):
@@ -107,7 +118,10 @@ def get(url, cache=True):
         if e.code == 304:
             # A 304 with nothing cached means a conditional request we did not intend to make; read it
             # again with the conditional headers stripped rather than reporting the feed unreachable.
-            plain = urllib.request.Request(url, headers={"User-Agent": "datum-route-freshness"})
+            plain_headers = {"User-Agent": "datum-route-freshness"}
+            if RF_TOKEN:
+                plain_headers["Authorization"] = "Bearer " + RF_TOKEN
+            plain = urllib.request.Request(url, headers=plain_headers)
             with urllib.request.urlopen(plain, timeout=30) as r:
                 return json.loads(r.read().decode())
         if e.code in (403, 429):
@@ -119,8 +133,13 @@ def get(url, cache=True):
             except Exception:
                 pass
             if remaining == "0" or e.code == 429 or "rate limit" in str(e.reason).lower():
-                raise QuotaExhausted("anonymous quota exhausted (unauthenticated GitHub allows 60 requests"
-                                     " an hour and this walk needs up to 20 a run" + when + ")")
+                if RF_TOKEN:
+                    raise QuotaExhausted("the authenticated GitHub read was refused (HTTP %d, remaining %s%s)"
+                                         " - a token was present, so this is a limit or a permission, not the"
+                                         " anonymous allowance" % (e.code, remaining or "unknown", when))
+                raise QuotaExhausted("anonymous quota exhausted (no RF_TOKEN or GITHUB_TOKEN in this run, so"
+                                     " GitHub allows 60 requests an hour and this walk needs up to 20 a run"
+                                     + when + ")")
         raise
 
 
