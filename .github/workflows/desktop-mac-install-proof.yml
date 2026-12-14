@@ -39,6 +39,19 @@ on:
         description: 'Label used for the evidence artifact, e.g. lucid'
         required: true
         type: string
+      check:
+        description: 'launch = mount, install, open it and photograph it; wellformed = mount and inspect the bundle without launching it (the only option for an architecture whose runners are not free)'
+        required: false
+        default: 'launch'
+        type: choice
+        options:
+          - launch
+          - wellformed
+      arch:
+        description: 'Only read in wellformed mode: the architecture the main executable must carry, e.g. arm64 or x86_64'
+        required: false
+        default: 'arm64'
+        type: string
       runner:
         # Measured 14 Dec: macos-15 is arm64, and the first run of this leg sat in the queue for 15 minutes
         # and was then cancelled with "The job was not acquired by Runner of type hosted even after multiple
@@ -79,6 +92,7 @@ jobs:
           echo "DMG=$DMG" >> "$GITHUB_ENV"
 
       - name: Mount it and copy the app to /Applications, the way a person installs it
+        if: inputs.check == 'launch'
         run: |
           set -euo pipefail
           MNT=$(mktemp -d)
@@ -92,6 +106,7 @@ jobs:
           hdiutil detach "$MNT" >/dev/null || true
 
       - name: The bundle says the version this run was told to expect
+        if: inputs.check == 'launch'
         run: |
           set -euo pipefail
           PLIST="/Applications/${{ inputs.app }}/Contents/Info.plist"
@@ -106,6 +121,7 @@ jobs:
           echo "executable: $EXEC"
 
       - name: Launch it the way a person does, and check it is still alive
+        if: inputs.check == 'launch'
         run: |
           set -euo pipefail
           open -a "/Applications/${{ inputs.app }}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
@@ -120,6 +136,7 @@ jobs:
           pgrep -a -f "${{ inputs.app }}/Contents/MacOS/" | head -5
 
       - name: Photograph the screen and refuse a black one
+        if: inputs.check == 'launch'
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png"
@@ -168,6 +185,37 @@ jobs:
             *) echo "FAIL: the screenshot check exited $RC"; exit 1 ;;
           esac
 
+      - name: Well-formed check - the bundle is the build it says it is, on the architecture it claims
+        # A launch proof needs a machine of that architecture; a well-formedness proof does not. This is NOT
+        # the same claim as "it launches" and must never be reported as one - but it does catch the arm64 dmg
+        # that is the wrong build, mislabelled, or missing its bundle, and those reach a user silently.
+        if: inputs.check == 'wellformed'
+        run: |
+          set -euo pipefail
+          MNT=$(mktemp -d)
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+          trap 'hdiutil detach "$MNT" >/dev/null 2>&1 || true' EXIT
+          test -d "$MNT/${{ inputs.app }}" || { echo "FAIL: the dmg carries no ${{ inputs.app }}"; ls -la "$MNT"; exit 1; }
+          PLIST="$MNT/${{ inputs.app }}/Contents/Info.plist"
+          test -f "$PLIST" || { echo "FAIL: the bundle has no Info.plist"; exit 1; }
+          SHORT=$(defaults read "$PLIST" CFBundleShortVersionString)
+          BUNDLE=$(defaults read "$PLIST" CFBundleVersion)
+          EXEC=$(defaults read "$PLIST" CFBundleExecutable)
+          echo "bundle: ${{ inputs.app }} short=$SHORT bundle=$BUNDLE executable=$EXEC"
+          if [ "$SHORT" != "${{ inputs.version }}" ]; then echo "FAIL: the bundle reports $SHORT, this run expected ${{ inputs.version }}"; exit 1; fi
+          BIN="$MNT/${{ inputs.app }}/Contents/MacOS/$EXEC"
+          test -x "$BIN" || { echo "FAIL: the bundle names $EXEC and there is no executable by that name"; exit 1; }
+          ARCHS=$(lipo -archs "$BIN" 2>/dev/null || true)
+          if [ -z "$ARCHS" ]; then echo "COULD-NOT-RUN: lipo read no architectures from $BIN, so the slice was not compared"; exit 3; fi
+          echo "mach-o slices: $ARCHS (expected to include ${{ inputs.arch }})"
+          case " $ARCHS " in
+            *" ${{ inputs.arch }} "*) echo "the executable carries a ${{ inputs.arch }} slice" ;;
+            *) echo "FAIL: the dmg is labelled for ${{ inputs.arch }} and its executable carries: $ARCHS"; exit 1 ;;
+          esac
+          # The bundle identifier is what an installer, an updater and a notarisation check all key on.
+          ID=$(defaults read "$PLIST" CFBundleIdentifier)
+          echo "bundle identifier: $ID"
+          echo "VERDICT: well-formed. NOT LAUNCHED - this run does not claim the app opens."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
