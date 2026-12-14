@@ -8,6 +8,12 @@
 // baseline so the count can only shrink, and export the keys for the translation pass rather than
 // inventing words here.
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+/* A gate must not mutate the tree it grades. Writing the baseline during the build made the tree
+   differ from its commit, so the stamper refused it with "this tree is not its commit" and every
+   product's invariant went red (found 2026-12-14). Regenerating the baseline is its own act: run this
+   with --write, in its own commit, with the new count in the message. */
+const WRITE = process.argv.includes('--write');
+
 const dir = new URL('../public/i18n/', import.meta.url);
 /* ku is here with the other Latin-script languages, on purpose and not as an excuse: this guard's
    untranslated rule is written for non-Latin packs, and after the Sorani values were converted the only
@@ -63,8 +69,8 @@ if (grew) {
   console.log('untranslated: accepting new baseline entries\n' + diff);
 }
 if (grew || shrank) {
-  writeFileSync(baselineUrl, JSON.stringify(report, null, 1));
-  console.log('baseline written: tools/untranslated-baseline.json' + (grew ? ' (grown, accepted)' : ' (shrunk)'));
+  if (WRITE) { writeFileSync(baselineUrl, JSON.stringify(report, null, 1)); } else { console.log('baseline would change: baselineUrl is not written by a build - run this guard with --write and commit it'); }
+  if (WRITE) console.log('baseline written: tools/untranslated-baseline.json' + (grew ? ' (grown, accepted)' : ' (shrunk)'));
 } else {
   console.log('baseline unchanged: tools/untranslated-baseline.json');
 }

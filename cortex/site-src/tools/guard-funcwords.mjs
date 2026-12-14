@@ -8,6 +8,12 @@
 // the other guards: the baseline is read before anything is written, it can only shrink on its own,
 // and growing it needs --accept-new, which prints every entry it accepts.
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+/* A gate must not mutate the tree it grades. Writing the baseline during the build made the tree
+   differ from its commit, so the stamper refused it with "this tree is not its commit" and every
+   product's invariant went red (found 2026-12-14). Regenerating the baseline is its own act: run this
+   with --write, in its own commit, with the new count in the message. */
+const WRITE = process.argv.includes('--write');
+
 const dir = new URL('../public/i18n/', import.meta.url);
 // Unicode letter boundaries, not \b. JavaScript's \b is ASCII-only, so a Latin word inside a non-Latin
 // or accented word matches: Lithuanian "Los Andželas" tripped on "and" inside Andželas, Albanian
@@ -56,7 +62,7 @@ if (grew) {
   console.log('function words: accepting new baseline entries\n' + diff);
 }
 if (grew || shrank) {
-  writeFileSync(baselineUrl, JSON.stringify(report, null, 1));
+  if (WRITE) { writeFileSync(baselineUrl, JSON.stringify(report, null, 1)); } else { console.log('baseline would change: baselineUrl is not written by a build - run this guard with --write and commit it'); }
   console.log('baseline written: tools/funcword-baseline.json' + (grew ? ' (grown, accepted)' : ' (shrunk)'));
 } else {
   console.log('baseline unchanged: tools/funcword-baseline.json');
