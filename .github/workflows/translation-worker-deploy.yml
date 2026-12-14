@@ -11,17 +11,26 @@ name: Translation worker deploys, and proves the door is bounded after
 # translation, so a failed readback rolls the worker back to the version that was serving before.
 on:
   workflow_dispatch:
-  push:
-    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
-    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
-    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
-    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
-    # to every branch.
-    branches: [main]
-    paths:
-      - 'tools/translation-worker/**'
-      - '.github/workflows/translation-worker-deploy.yml'
-
+  # NO PUSH TRIGGER, ON PURPOSE, AND IT MUST NOT COME BACK.
+  #
+  # The worker this file deploys is datum-tr, and the script that is running is not the copy in this
+  # repo. aethongroup/prism/tools/translation-worker/worker.js is byte-identical to the deployed module
+  # (sha256 6a369663... on the fetched module, the repo file and origin/main, 2026-12-14) and it carries
+  # what the copy here does not: the /spend route, which books one row per Workers AI call to the
+  # Analytics Engine dataset `ai_spend` with the caller's `product` from the request body, and the
+  # per-IP and per-day neuron caps. The copy here is an older source of the same worker, 757 lines
+  # against prism's 894.
+  #
+  # Measured 2026-12-14: GET https://datum-tr.aethongroup.workers.dev/spend answers 405
+  # {"error":"method_not_allowed","use":"POST /spend"}, so the route is live; the 404 this repo's copy
+  # returns lists three paths and /spend is not one of them. A push under tools/translation-worker/**
+  # therefore deployed the older copy over the running one and stopped every product's spend
+  # attribution, silently: translation kept working, the rows stopped, nothing went red.
+  #
+  # Until the live script is the copy in this repository - which it is not, and which is a decision for
+  # whoever owns prism rather than something to fix by adding a third copy - a deploy from here is a
+  # rollback. Dispatch by hand only when the tree here is known to be the newer one, which today it is
+  # not.
 permissions:
   contents: read
 
