@@ -364,6 +364,11 @@ const scan = (dir) => {
     const mm = txt.match(/"build"\s*:\s*"([^"]+)"|<meta name="build" content="([^"]+)"/);
     // A carrier already holding this id is not a stray: it agrees, and the stamper has nothing to re-derive.
     const val = mm ? (mm[1] || mm[2]) : null;
+    /* Only a value shaped like an id is a carrier. Measured 2026-12-14: ident-web/build.mjs writes JSON with a
+     * build field, so it contains this scan's own pattern as source text, and the scan read the pattern back as
+     * a carrier holding "[^" - a refusal about a file that carries nothing, which sends the next person to the
+     * wrong file. An id or a cache name is letters, digits, dot, dash and underscore; a regex is not. */
+    if (val && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(val)) continue;
     if (val && val !== build) strays.push([path.relative(out, p), val]);
   }
 };

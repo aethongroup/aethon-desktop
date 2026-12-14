@@ -47,20 +47,41 @@ is holding. Change the placeholder and this flag in ONE commit, or the two disag
   (APK, installer, payload) carries the id of the page it packages and the commit it was built from,
   and a tag must name that same commit (`gh release create --target ${{ github.sha }}`).
 
-## A file the stamp writes is excluded whole, never blanked field by field
+## A file the stamp generates whole is out of the id; a file it edits at a field keeps the field blanked
 
-Decided 2026-12-14, after definition 4 broke the fixed point on two products.
+Decided 2026-12-14, after definition 4 broke the fixed point on two products. Corrected the same day,
+because the first version of the rule said "any file the stamp writes is excluded from the id entirely"
+and that version was wrong.
 
-Definition 4 hashes every tracked, served file, so version.json is in the id. It was blanked in its
-`build` value only - the field the stamper wrote on the day that was written. `lucid-stamp.mjs` then
-rewrote the file end to end (product, version, build, web) and dropped `source_commit`, `server` and
-`id_def`, so the id depended on a document the id is written into: LUCID's tree, stamped v15cb1dd,
-re-derived as v98269f3, and PRISM failed the same test one product over.
+What it would have broken: the stamp writes INTO sw.js (the cache name) and index.html (the meta tag) as
+well as writing version.json whole - `stamp-build.mjs` prints "stamped cortex/site-src/public/index.html
+with build ve2f85b8". Read literally, the rule took the service worker and the page out of the id, so a
+change to the page's own markup would not have moved it. That is the hole definition 4 was written to
+close, reopened by the rule meant to seal it. A rule about the id cannot be read as "whatever the stamper
+touched", because the stamper touches the page.
 
-The rule: a file the stamp writes is excluded from the hash entirely, not blanked field by field. Blanking
-the field the stamper happens to write today means the next field it adds reopens the same hole, and the
-hole is invisible until someone stamps twice and compares. A file that is generated is not evidence about
-the bytes; the bytes behind it are hashed on their own account.
+Why the id broke in the first place: definition 4 hashes every tracked, served file, so version.json is in
+the id. It was blanked in its `build` value only - the field the stamper wrote on the day that was
+written. `lucid-stamp.mjs` then rewrote the file end to end (product, version, build, web) and dropped
+`source_commit`, `server` and `id_def`, so the id depended on a document the id is written into: LUCID's
+tree, stamped v15cb1dd, re-derived as v98269f3, and PRISM failed the same test one product over.
+
+The rule, in two halves:
+
+- A file the stamp GENERATES WHOLE - version.json, manifest-files.json - is out of the hash entirely.
+  Nothing in it is evidence about the bytes: it is built from the id and the version and rewritten end to
+  end. Blanking the field the stamper happens to write today means the next field it adds reopens the
+  hole, and the hole is invisible until someone stamps twice and compares.
+- A file the stamp EDITS AT A FIELD - sw.js's cache name, index.html's meta tag - stays in the id with
+  that field blanked. That is not a guess about what the stamper writes next: the field is declared in
+  products.json beside the regex that reads it, so the derivation and the stamp cannot disagree about
+  where the id lives. A product that moves its carrier moves the declaration with it, which is one edit
+  in one file rather than a rule the code keeps in step by hand.
+
+Which half a file falls in is decided by whether the stamp owns the whole document, not by which tool
+writes it. Ids issued before this correction are not comparable with ids issued after it: every tree that
+carries version.json moved when the file left the hash, and the restamp that followed is the record of
+which trees moved and to what.
 
 ## The trap
 

@@ -49,6 +49,22 @@ const idFromFile = (p, file) => execFileSync('python3', [join(root, 'tools/relea
 /* Each product stamps its own way. LUCID's stamp takes the id; the others read it out of their service
    worker and write the meta, which is the thing this check is about. */
 function stamp(p, dir, id) {
+  /* A stamp that refuses is not the same finding as a stamp that ran and left the wrong bytes, and on
+     2026-12-14 this check printed neither: the row said "Command failed: node .../stamp-build.mjs --src
+     /tmp/...", which names the command and not one word of why. CORTEX was refusing because its committed
+     manifest-files.json still carried vc59b36d while the tree derived ve2f85b8 - a real finding about the
+     tree, invisible in the output, and read instead as a broken stamper. The stamper already says which
+     carrier disagrees; this carries its sentence into the row. */
+  try {
+    return stampUnchecked(p, dir, id);
+  } catch (e) {
+    const text = String((e && (e.stderr || e.stdout)) || '');
+    const fail = text.split('\n').map((l) => l.trim()).filter((l) => /^FAIL/.test(l))[0];
+    throw new Error(fail ? `the stamp refused: ${fail}` : String((e && e.message) || e));
+  }
+}
+
+function stampUnchecked(p, dir, id) {
   if (p === 'lucid') return execFileSync('node', [join(root, 'tools/release/lucid-stamp.mjs'), '--dir', dir, '--build', id], { encoding: 'utf8', stdio: 'pipe' });
   /* --product, because this test copies each tree to a temp directory: stamp-build recognises a product by
      its web.dir inside the repo, and a copied tree is not at that path. The product is the one this check is
