@@ -203,6 +203,18 @@ case "$IG" in 0) ;; *) echo "FAIL: the icon this build names is missing or unusa
 ls -l work/dist
 ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
 ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
+# The .deb must set the SUID sandbox helper itself. Measured 2026-12-14 on a clean Ubuntu runner: the package
+# shipped chrome-sandbox 0755 and the app refused to start ("the SUID sandbox helper binary was found, but is
+# not configured correctly"). electron-builder's default postinst decides the mode with a user-namespace test
+# run as root at install time, and Ubuntu 24.04+ restricts unprivileged user namespaces at runtime - so the
+# test passes where it is made and the sandbox still cannot be used where it matters. The custom after-install
+# script sets it unconditionally; this reads the built package's own control script to prove it took, because
+# a config key that silently does nothing is exactly the shape of the bug it is fixing.
+DEB=$(ls work/dist/*.deb | head -1)
+CTL=$(mktemp -d); dpkg-deb -e "$DEB" "$CTL"
+grep -q 'chmod 4755' "$CTL/postinst" || { echo "FAIL: the deb's postinst does not set chrome-sandbox to 4755, so the app cannot start on a desktop where unprivileged user namespaces are restricted ($DEB)"; cat "$CTL/postinst" | head -20; exit 1; }
+echo "postinst sets the sandbox helper: $(grep -c 'chmod 4755' "$CTL/postinst") line(s)"
+rm -rf "$CTL"
 # The packaged app, not the tree that fed it: agent-client.js spawns the desk agent from
 # resources/agent/src/index.js on Linux too, over a unix socket in the temp dir. Name the missing
 # directory here, where the packaging step is still the suspect, instead of leaving the drain row to

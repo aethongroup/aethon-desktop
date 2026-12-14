@@ -88,7 +88,10 @@
           "!**/*.md"
         ]
       }
-    ]
+    ],
+    "deb": {
+      "afterInstall": "after-install.sh"
+    }
   },
   "homepage": "https://lucid-aethon.pages.dev",
   "repository": {
