@@ -324,7 +324,36 @@ jobs:
           # is a measurement here and still a failure in the probe below.
           script: |
             bash tools/release/ident-start-timing.sh "$APK_FULL" app.sentrix 120 || true
+            # A failure used to leave nothing behind: the probe prints the last forty filtered logcat
+            # lines and then the emulator is destroyed, so the one record that says what took the
+            # foreground - the whole logcat - never left the runner. Kept here, while the device is
+            # still up, and uploaded by the step below. The greps are printed as well, because the
+            # first thing anyone reads is the job output.
+            set +e
             bash tools/release/first-install-twenty.sh
+            rc=$?
+            set -e
+            if [ "$rc" != 0 ]; then
+              DIR="${RUNNER_TEMP:-/tmp}/step17"
+              mkdir -p "$DIR"
+              adb logcat -d -v threadtime > "$DIR/logcat.txt" 2>&1 || true
+              adb shell dumpsys window > "$DIR/dumpsys-window.txt" 2>&1 || true
+              adb shell dumpsys activity activities > "$DIR/dumpsys-activities.txt" 2>&1 || true
+              echo "== what took the foreground (android.intent.action.VIEW, START u0, moveTaskToFront):"
+              grep -nE 'android.intent.action.VIEW|START u0|moveTaskToFront' "$DIR/logcat.txt" | tail -40 || echo "  (none in this logcat)"
+              echo "== the app's own window record, visibility fields included:"
+              grep -A 30 'Window{.*app.sentrix' "$DIR/dumpsys-window.txt" | grep -E 'Window\{|isVisible|mHasSurface|mDrawState|mViewVisibility' | head -20 || true
+            fi
+            exit "$rc"
+
+      - name: Keep what a failed install check left on the device
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ident-android-step17-device-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/step17
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Publish the store build
         shell: bash
