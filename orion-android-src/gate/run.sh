@@ -455,14 +455,24 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # The painted frames first, so the glyph core can be found: the row measures the core, not the blend of
   # glyph and wallpaper that a shadowed label's antialias ring produces (that ring is what reported 1.228
   # for Settings in the dark theme, a number about the fringe rather than about reading the label).
-  # THE LABELS ARE RE-ASKED BEFORE EVERY SHOT. Run 49338522097 recorded both rows on all four combos, and every
-  # row still rested on one frame of five: the label was there for the first shot and gone by the second, so the
-  # page is hiding its own labels inside the capture window. Asking once at the top of the block cannot survive
-  # that; asking before each frame can, and contrast.py then proves on the last frame that the label was still
-  # there (its per-label "painted frames" count). Five samples instead of one, which is what a tolerance needs.
+  # THE PAGE'S OWN INK PASS IS HELD FOR THE LENGTH OF THE BLOCK. Runs 49338522097, 49349808110, 49358613535 and
+  # 49362364792 all recorded "painted frames carrying each label: 1 of 5" on every row, whatever the capture
+  # loop asked for first. The reason is that site.html re-inks its own labels ~40 ms after any text change
+  # anywhere in the document, and the clock and the system monitor tick every second: whatever the harness sets
+  # is overwritten or cleared within a frame or two. Measured on 49362364792's frames: bare-1 carries 0 bright
+  # pixels in the label band, bare-2..5 carry 549, the same as the lit frames - the hide was undone after the
+  # first capture. Holding inkLabels is what makes the block's frames one measurement instead of a race.
+  ink_held=""
+  for i in 1 2 3 4 5; do
+    ink_held=$(python3 "$G/bridges.py" labels-hold 2>&1 || true)
+    case "$ink_held" in
+      *pending*) sleep 0.4 ;;
+      *) break ;;
+    esac
+  done
+  echo "  ink: ${ink_held:-the bridge did not answer, so the page may re-ink between frames}"
   for i in 1 2 3 4 5; do
     f="ev/lit-$1-$2-$i.png"
-    python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
     LITS+=("$f"); sleep 0.3
   done
@@ -489,6 +499,9 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     FLATS+=("$f"); sleep 0.3
   done
   python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
+  # The ink stays held until the last frame of the block: the flat row needs the shadow off for five frames, and
+  # a re-ink between them would put it back.
+  echo "  ink: $(python3 "$G/bridges.py" labels-release 2>&1 || echo 'the bridge did not answer, so the page was left holding its ink')"
   RC=""
   # Off unless a person asks for it, and "false" from a dispatch input is off, not on: an env var that
   # is merely present is not an instruction, which is how this row recorded its own baseline before.

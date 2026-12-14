@@ -154,6 +154,31 @@ JS = {
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
                     "return 'shadows off '+a.length})()"),
+    # THE PAGE RE-INKS ITS OWN LABELS WHILE THE FRAMES ARE BEING TAKEN, WHICH IS WHY ONLY ONE OF FIVE EVER
+    # CARRIED ONE. site.html recomputes every label's ink ~40 ms after any text or structure change anywhere in
+    # the document (inkSoon -> inkLabels; the clock and the system monitor tick every second) and writes
+    # color/textShadow/webkitTextStroke/paintOrder inline - or clears them outright when it cannot read a
+    # wallpaper image. Measured on run 49362364792's own frames: bare-1 has 0 bright pixels in the label band and
+    # bare-2..5 have 549, the same count as the lit frames, so `labels-off` was undone within one frame. Hiding a
+    # label is only good until the page's next ink pass. `labels-hold` takes the page's own inkLabels out of the
+    # loop for the length of the capture block, so what the page chose is what every frame carries;
+    # `labels-release` puts it back. It changes no colour and no layout: the labels keep the ink the page chose
+    # for this viewport and theme.
+    'labels-hold': ("(function(){"
+                    "if(window.__gbInkHold)return 'already held';"
+                    "var g=document.getElementById('homegrid');"
+                    "if(g&&g.hasAttribute('data-inkpending'))"
+                    "return 'pending: the page is still choosing its ink';"
+                    "if(typeof window.inkLabels!=='function')"
+                    "return 'not held: the page has no inkLabels to hold';"
+                    "window.__gbInkSaved=window.inkLabels;window.inkLabels=function(){};"
+                    "window.__gbInkHold=true;"
+                    "return 'held: the page will not re-ink until the block ends'})()"),
+    'labels-release': ("(function(){"
+                       "if(!window.__gbInkHold)return 'not held, so nothing to release';"
+                       "if(window.__gbInkSaved)window.inkLabels=window.__gbInkSaved;"
+                       "window.__gbInkSaved=null;window.__gbInkHold=false;"
+                       "return 'released: the page inks its labels again'})()"),
     'labels-on': ("(function(){var a=window.__gbLabels||[];"
                   "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];"
                   "a[i][0].style.textShadow=a[i][2];}"
