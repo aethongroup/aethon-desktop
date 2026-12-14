@@ -116,9 +116,25 @@ proof() {
     # 40 attempts had the process alive and topResumedActivity naming app.sentrix, with the launcher holding
     # focus - a shape the log could not explain, so it explained nothing.
     echo "  the app's own window record:"
+    # THE BLOCK IS READ TO ITS END, NOT FOR A FIXED NUMBER OF LINES. This used -A 8 and kept only the
+    # visibility fields; on the image used on 2026-12-14 those fields sit further down the Window block,
+    # so the record captured the header and the IME targets and none of the visibility. That is why the
+    # same shape - process alive, activity resumed, launcher still focused - read as "unexplained" on
+    # 2026-12-13 (run 49130515532, 39 of 40) and again as 40 of 40 today: the instrument could not see it.
+    # A larger fixed count would break on the next image, so the block is read from its header to the next.
     $ADB shell dumpsys window windows 2>/dev/null | tr -d '\r' \
-      | grep -A 8 "Window{.*$pkg" | grep -E "Window\{|isVisible|mHasSurface|mDrawState|mViewVisibility" \
-      | head -10 | sed 's/^/    win| /'
+      | awk -v pkg="$pkg" '/^ *Window #/ { if (keep) exit; if (index($0, pkg) > 0) keep = 1 } keep { print }' \
+      | grep -E "Window #|isVisible|mHasSurface|mDrawState|mViewVisibility|mAttrs|ty=" \
+      | head -25 | sed 's/^/    win| /'
+    # The picture at the moment of failure. A person reading this wants it anyway, and it answers "what
+    # was on screen" without anyone having to interpret a dumpsys block.
+    if [ -n "${EVIDENCE_DIR:-}" ]; then
+      if $ADB exec-out screencap -p > "$EVIDENCE_DIR/failure-screen.png" 2>/dev/null; then
+        echo "  screen at failure: $EVIDENCE_DIR/failure-screen.png"
+      else
+        echo "  COULD-NOT-RUN: the screen at failure could not be captured"
+      fi
+    fi
     if [ -n "$pid" ]; then
       # The app's own lines, by pid, rather than the system's chatter about starting other processes. The
       # filter above keeps ActivityManager lines because they carry the crash; on a busy first-boot image
