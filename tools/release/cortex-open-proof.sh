@@ -306,8 +306,12 @@ apk_package() { # <apk> -> the package id, or nothing
 }
 # Does this APK declare the notification listener? Asked of the APK's own binary manifest, the same way the
 # build's read-back step asks it, so the answer is about the file and not about which workflow dispatched it.
-apk_declares_listener() {
-  unzip -p "$1" AndroidManifest.xml 2>/dev/null | strings -el 2>/dev/null | grep -q 'OmniNotifications'
+apk_declares_listener() {  # 0 declared, 1 not declared, 3 the manifest could not be read
+  # NOT `strings -el`: that reads a UTF-16LE pool and nothing else, so a UTF-8 pool (or a missing `strings`)
+  # answers "not declared" about a listener that is declared. tools/release/perm-audit.py decodes the pool in
+  # both encodings and says which of the two answers it is giving. Its exit 3 is carried through here rather
+  # than being read as absent.
+  python3 "$(dirname "$0")/perm-audit.py" --has 'OmniNotifications' "$1"
 }
 # The activity to start, also read out of the APK. Composing it as "$PKG/.MainActivity" is what run
 # 49238199138 died on: the Full flavour changes the applicationId, not the Java package, so
@@ -344,7 +348,13 @@ if [ -z "$CLASS" ]; then
 fi
 ACT="$PKG/$CLASS"
 EXPECT_SVC=""
-if apk_declares_listener "$APK"; then EXPECT_SVC="OmniNotifications"; fi
+LISTENER=0; apk_declares_listener "$APK" || LISTENER=$?
+case "$LISTENER" in
+  0) EXPECT_SVC="OmniNotifications" ;;
+  1) : ;;
+  *) echo "COULD-NOT-RUN: whether $(basename "$APK") declares the notification listener was not measured, so what the proof below would expect on screen is unknown. Nothing was installed and nothing was measured."
+     exit 3 ;;
+esac
 echo "the APK's own identity: package $PKG, activity $ACT, notification listener ${EXPECT_SVC:-none declared}"
 echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
 

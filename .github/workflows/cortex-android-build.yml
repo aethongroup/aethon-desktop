@@ -445,16 +445,25 @@ jobs:
           for p in $WANT; do
             grep -q "android.permission.$p" /tmp/badging.txt || { echo "FAIL: $p was dropped from the manifest"; exit 1; }
           done
+          # THE MANIFEST IS DECODED ONCE AND THE QUESTIONS ARE ASKED OF THE TEXT. Until 2026-12-14 these two
+          # checks piped the binary manifest through `strings -el`, which reads a UTF-16LE pool and nothing
+          # else: a pool whose header sets the UTF-8 flag decodes to no strings at all, so a listener that IS
+          # declared reads as absent, and a missing `strings` reads the same way. Measured in gate-lessons.md
+          # (e225ef3bc): b'REQUEST_INSTALL_PACKAGES' in the raw manifest is False while the decoded pool says
+          # it is declared. aapt2 is already used two lines below for the debuggable check; this reuses it.
+          MANIFEST_TXT=$(mktemp)
+          "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" > "$MANIFEST_TXT" 2>/dev/null \
+            || { echo "COULD-NOT-RUN: aapt2 could not read the manifest out of $(basename "$APK"), so whether it declares the notification listener was not measured"; exit 3; }
           if [ "$EDITION" = "plain" ]; then
             if grep -q 'BIND_NOTIFICATION_LISTENER_SERVICE' /tmp/badging.txt; then
               echo "FAIL: the plain build declares the notification listener; Play Protect blocks browser installs over it"; exit 1
             fi
-            if unzip -p "$APK" AndroidManifest.xml | strings -el | grep -q 'OmniNotifications'; then
+            if grep -q 'OmniNotifications' "$MANIFEST_TXT"; then
               echo "FAIL: the plain build still declares the notification listener service"; exit 1
             fi
             echo "plain: no notification listener, so no Play Protect block"
           else
-            unzip -p "$APK" AndroidManifest.xml | strings -el | grep -q 'com.aethon.omniverse.OmniNotifications' \
+            grep -q 'com.aethon.omniverse.OmniNotifications' "$MANIFEST_TXT" \
               || { echo "FAIL: the full build lost the notification listener service"; exit 1; }
             echo "full: notification listener present"
           fi
