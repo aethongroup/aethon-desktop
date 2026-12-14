@@ -64,3 +64,26 @@ A rule with status 404 serves the **project's `404.html`**, not the target named
 status wins and the body is the site's page. So a JSON body cannot be served on a 404 from
 `_redirects`. Anything that must answer JSON on a missing thing has to be answered by a host that
 runs code; the rules here redirect those paths to the Worker instead.
+
+## Next step for the download path: one standard generation, and no silent catch-all
+
+Recorded 2026-12-14, on the account owner's instruction, after the first night of the static site.
+
+The tree that went live on 13 December carried **8** direct `/dl/<product>/<os>` rules and a catch-all
+`/dl/* -> https://aethon-dl.aethongroup.workers.dev/dl/:splat 302`. Eight is what a `--no-check-links`
+generation can resolve; a `--check-links` generation resolves every row and writes the direct rule for
+all of them. So "is the Worker out of the download path" had two answers depending on which generation
+was live - and the one with the catch-all is not wrong, it is **invisible**, which is worse: a download
+that hops through the Worker looks exactly like one that does not.
+
+Two changes, in this order:
+
+1. **Make `--check-links` the standard for any generation that will be deployed.** A generation that
+   cannot afford the link check is a probe, and a probe must not be publishable.
+2. **Make the generator refuse a deployable generation whose rows it could not resolve**, rather than
+   writing the catch-all for them. A refusal names the rows and the reason; a catch-all hides them.
+   Keep the catch-all only for routes that are genuinely not ours to resolve.
+
+Until both are in, read the download path as "some rows through the Worker", not "none", and check the
+rule count rather than the shape: `grep -c '^/dl/[a-z0-9-]*/[a-z0-9-]* https://github.com' _redirects`
+against the number of rows the feed names.
