@@ -112,6 +112,44 @@ jobs:
         # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
         # script cannot pass.
         run: python3 tools/ci/lint-gate-adapter.py --self-test
+      - name: A catch that handles a failed child names the exit status, and says something when it printed nothing
+        # Measured 2026-12-14: the opening screen mark check printed "failed: " and nothing else for a whole
+        # deploy run, because it read e.stdout and the child wrote to stderr. The rule is
+        # tools/ci/child-failure.mjs; this keeps new code on it. The rule is narrower than "report both
+        # streams" on purpose: 11 of the 15 catches that read one stream already reported the child's message,
+        # and a rule that flags those teaches everyone to ignore it. Name the exit status, say something when
+        # the child printed nothing.
+        #
+        # This step does NOT go through gate-exit.sh, and that is deliberate: the adapter turns 3 into a green
+        # step with a warning, and here a could-not-measure IS the failure. A lint that cannot read its
+        # baseline has compared nothing, and a green step would say it had.
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT=/tmp/child-failure.txt
+          : > "$OUT"
+          rc=0
+          if ! command -v python3 > /dev/null 2>&1; then
+            echo "COULD-NOT-RUN: python3 is not on this runner, so the child-failure rule was not measured" > "$OUT"
+            rc=3
+          elif [ ! -f tools/ci/child-failure-baseline.json ]; then
+            echo "COULD-NOT-RUN: tools/ci/child-failure-baseline.json is missing, so nothing was compared against it" > "$OUT"
+            rc=3
+          elif ! git ls-files --error-unmatch tools/ci/child-failure-baseline.json > /dev/null 2>&1; then
+            echo "COULD-NOT-RUN: the baseline is not a committed file at this sha, so this run would compare against something nobody reviewed" > "$OUT"
+            rc=3
+          else
+            recorded=$(python3 -c 'import json;print(len(json.load(open("tools/ci/child-failure-baseline.json"))["files"]))')
+            echo "baseline: $recorded file(s) recorded, sha256 $(sha256sum tools/ci/child-failure-baseline.json | cut -d" " -f1)" > "$OUT"
+            python3 tools/ci/lint-child-failures.py >> "$OUT" 2>&1
+            rc=$?
+          fi
+          cat "$OUT"
+          case "$rc" in
+            0) echo "PASS: no catch breaks the rule that is not recorded in the baseline" ;;
+            1) echo "FAIL: a catch breaks the rule (above)"; exit 1 ;;
+            *) echo "COULD-NOT-MEASURE: the lint exited $rc, so the rule was not measured - this step fails rather than passing quietly"; exit 1 ;;
+          esac
       - name: The publish script's page-sha rule still refuses what is not a sha256
         # tools/alhayat-publish.sh is run by a person, not by a workflow, so nothing would ever run its
         # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
