@@ -30,6 +30,40 @@ const READS_SHIM = /datum-dl\.pages\.dev\/(version|sha256)\//;
 const USES_VAR = new RegExp(`vars\\.${VAR}|\\$\\{?${VAR}`);
 const GUARD = new RegExp(`\\$\\{${VAR}:\\?|-z "?\\$\\{?${VAR}`);
 
+// A step does not have to test ${VAR} by name: the common shape assigns it to a step env name and tests
+// that, which is the value the script actually uses. On 2026-12-14 check C read five workflows as
+// unguarded - eon-android-build, almahdy-android, cortex-android-build, forge-android, prism-build-mac -
+// and all five had the guard, three lines below the assignment:
+//     FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+//     ...
+//     if [ -z "${FEED_ROUTE_BASE:-}" ]; then
+//       echo "COULD-NOT-RUN: ..." ; exit 3
+//     fi
+// A check that only recognises one spelling of a guard reports the other spelling as an absent guard, and
+// a finding that is not true is worse than no finding: it spends the lane's time and teaches it to edit
+// the checker. So the guard is read as a property - some name carries vars.DL_WORKER_HOST, and that name
+// is tested for empty and the step leaves non-zero - whichever way it is spelled.
+function aliasGuards(text) {
+  const names = new Set();
+  const assigned = new RegExp('([A-Za-z_][A-Za-z0-9_]*)\\s*[:=]\\s*\\$\\{\\{\\s*vars\\.' + VAR + '\\s*\\}\\}', 'g');
+  for (const m of text.matchAll(assigned)) names.add(m[1]);
+  const bare = new RegExp('\\$\\{\\{\\s*vars\\.' + VAR + '\\s*\\}\\}', 'g');
+  for (const m of text.matchAll(bare)) {
+    // same-line shell assignment: NAME="${{ vars.DL_WORKER_HOST }}"
+    const before = text.slice(Math.max(0, m.index - 40), m.index);
+    const shell = before.match(/([A-Za-z_][A-Za-z0-9_]*)=\"?$/);
+    if (shell) names.add(shell[1]);
+  }
+  for (const name of names) {
+    const test = new RegExp('-z\\s+\"?\\$\\{?' + name + '[:\\-]', 'g');
+    for (const t of text.matchAll(test)) {
+      const after = text.slice(t.index, t.index + 600);
+      if (/\bexit\s+[1-9]/.test(after)) return true;
+    }
+  }
+  return false;
+}
+
 const violations = { A: [], B: [], C: [] };
 function walk(dir) {
   let entries;
@@ -45,7 +79,7 @@ function walk(dir) {
       if (line.includes(HOST)) violations.A.push(`${rel}:${i + 1}`);
     });
     if (READS_SHIM.test(text) && !USES_VAR.test(text)) violations.B.push(rel);
-    if (USES_VAR.test(text) && !GUARD.test(text)) violations.C.push(rel);
+    if (USES_VAR.test(text) && !GUARD.test(text) && !aliasGuards(text)) violations.C.push(rel);
   }
 }
 for (const d of SCAN) walk(join(root, d));

@@ -1725,3 +1725,16 @@ The recovery is one line and needs no new token:
 The vault entry holds the classic CI token (repo, workflow) and survives the restart; the store helper file does
 not. Check the file's size before believing a credential error: zero bytes is a restart, not a revocation. And
 if the vault entry is the thing that is missing, that is when to ask - not when the push fails.
+
+## Check the shape of the file, not the shape of your change
+
+On 2026-12-14 a script inserted the same step into thirteen workflows. The step it wrote was correct, so a
+check that asked "is the step I inserted a valid step" answered yes, thirteen times, and the edit went in.
+In seven of those files the insertion had landed between a step's `uses:` and that step's `with:`, which left
+the neighbouring step with `with` and no `uses` - a step GitHub refuses, in a file PyYAML reads without
+complaint. Six zero-job runs on each of the next three pushes.
+
+Two rules come out of it. A scripted edit owes an assertion about the whole file it edited, not about the
+text it added: the object that breaks is often the one next to the object you touched, because an insertion
+changes what its neighbours mean. And a parse is not a validation - "it loads" answers a question about the
+parser, not about the format that consumes the file.

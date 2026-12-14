@@ -17,12 +17,87 @@ Exit 0 when every step is well-formed, 1 with each offending file/job/step named
 read as YAML at all (that is a different fault and is said as such).
 """
 import glob
+import os
 import sys
+import tempfile
 
 import yaml
 
 STEP_ONLY_USES = {"uses"}
 STEP_ONLY_RUN = {"run"}
+
+
+SELF_TEST_CASES = [
+    ("with and no uses - the shape that broke seven workflows on 2026-12-14", 1, """
+name: planted
+on: [push]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: The harness
+        with:
+          ref: abc
+        run: echo hi
+"""),
+    ("both uses and run on one step", 1, """
+name: planted
+on: [push]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both
+        uses: actions/checkout@v4
+        run: echo hi
+"""),
+    ("neither uses nor run", 1, """
+name: planted
+on: [push]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nothing
+"""),
+    ("a uses step with with, and a run step beside it", 0, """
+name: planted
+on: [push]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: abc
+      - name: The harness
+        shell: bash
+        run: echo hi
+"""),
+]
+
+
+def self_test():
+    """The check has to be able to fail. Each case is a whole file, not a snippet of one: the defect this
+    lint was written for was a file that loaded as YAML and was refused by GitHub, and a snippet cannot
+    show that."""
+    failed = 0
+    with tempfile.TemporaryDirectory() as d:
+        for i, (why, want, body) in enumerate(SELF_TEST_CASES):
+            path = os.path.join(d, "case%d.yml" % i)
+            open(path, "w").write(body)
+            got = main([path])
+            ok = got == want
+            print("%s %s (exit %d, wanted %d)" % ("PASS" if ok else "FAIL", why, got, want))
+            failed += 0 if ok else 1
+    if failed:
+        print("%d self-test case(s) did not behave - the check cannot be trusted until they do" % failed)
+        return 1
+    print("all %d self-test cases behave" % len(SELF_TEST_CASES))
+    return 0
 
 
 def main(argv):
@@ -85,4 +160,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    args = sys.argv[1:]
+    if args and args[0] == "--self-test":
+        sys.exit(self_test())
+    sys.exit(main(args))

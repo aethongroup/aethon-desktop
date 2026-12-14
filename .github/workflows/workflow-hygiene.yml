@@ -1946,6 +1946,32 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/ci/zero-job-runs.py 24
 
+  step-shape:
+    name: Every step is exactly one of uses or run, and with only appears with uses
+    # On 2026-12-14 a script inserted a step into thirteen workflow files and, in seven of them, put it
+    # between a step's `uses:` and that step's `with:` - so the original step had run and with and no uses
+    # and GitHub refused the whole file. Six zero-job runs on each of three pushes, and PyYAML loaded every
+    # one of them happily: valid YAML is not a valid workflow. The check that was run at the time asserted
+    # the step that had been inserted, which was valid; the damaged step was the one beside it.
+    #
+    # So this asserts the shape of every step in every file, not the shape of the last edit. Both ways
+    # proved before it landed: against the thirteen files as that commit left them it names 9 malformed
+    # steps and exits 1, and over the repaired tree it exits 0 at 442 files.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that names one
+        # red hides the others behind it.
+        if: always()
+        run: python3 tools/ci/lint-step-shape.py --self-test
+      - name: Every workflow and composite action step is well-formed
+        run: python3 tools/ci/lint-step-shape.py
+
   jq-program-is-not-shell-source:
     name: No jq program is built out of shell data
     # android-migration-gate.yml built its jq program by interpolating an asset glob into it, so the glob was
