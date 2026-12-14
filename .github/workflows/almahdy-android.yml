@@ -946,7 +946,13 @@ jobs:
     # SKIPPED - which reads as a green tick in the run list over a version that was never published.
     # The destination is now read from tools/android/publish-destinations.txt in the first step below and
     # a dispatch that disagrees with it is refused by name, there, where the reason is visible.
-    if: always() && inputs.publish == 'true' && needs.android.result != 'cancelled' && needs.opening-pre12.result != 'failure' && needs.opening-pre12.result != 'cancelled'
+    # The android result is named here as well as opening-pre12's. Until 2026-12-14 it was not, and
+    # run 49324449394 published almahdy-android-v1.0.24 with its android job red: the gate had exited 3
+    # (could not measure - nine rows this machine could not resolve) and the emulator step failed on
+    # that exit, while this condition only asked whether opening-pre12 had failed. A condition that
+    # names one dependency and not the other is the skipped-job bug in its other form: it lets a red leg
+    # through because it never looked at it. Publish on a pass and on nothing else.
+    if: always() && inputs.publish == 'true' && needs.android.result == 'success' && needs.opening-pre12.result == 'success'
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
@@ -1066,6 +1072,14 @@ jobs:
             # What this build was measured on, and what it was not. A release note that only lists the
             # good rows is the same fault as a green that came from a row nobody could measure.
             if [ -f verdict/verdict.txt ]; then
+              # A gate that refused to call itself a pass leads the note. Until 2026-12-14 the body of
+              # almahdy-android-v1.0.24 opened with "rows passed: 20, rows failed: 0" while the gate's own
+              # verdict was COULD-NOT-MEASURE with nine rows it could not resolve: true numbers under a
+              # heading that reads like a pass, which is worse than saying nothing.
+              if grep -q '^verdict=could-not-measure' verdict/verdict.txt; then
+                echo ""
+                echo "NOT A PASS: the gate could not measure this build on the machine it ran on. It did not fail - it refused to call itself a pass, and the rows it could not resolve are named further down in this note. The counts below are what it did measure, and they are not a verdict on the rest."
+              fi
               echo ""
               echo "What the gate measured on this build:"
               sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' verdict/verdict.txt

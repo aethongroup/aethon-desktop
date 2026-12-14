@@ -607,31 +607,16 @@ jobs:
       # This used to print a list of commands for a person to run by hand, because the committed copy of
       # the pointer lives in a private repository whose runners are refused by the account's billing.
       # That is now the `pointer` job below: same derivation, same refusals, in a repository that runs.
-      - name: The committed pointer is written by the job below, not by hand
+      # This used to print a list of commands for a person to run by hand. It is now a step in this job,
+      # before the release is published, because a pointer written after the fact leaves exactly the
+      # window the 2.7.4 and 2.7.5 releases shipped into: an installed app told it was already current.
+      - name: The pointer is written in this job, before the release stops being a draft
         if: always()
         shell: bash
         run: |
-          echo "site/version.json in aethongroup/bench-alhayat is written and deployed by the 'pointer'"
-          echo "job in this run (alhayat-pointer-site.yml), from the release lane, with the asset fetched"
-          echo "and hashed before the pointer names it. There is nothing to run by hand for a release"
-          echo "this workflow publishes."
+          echo "site/version.json in aethongroup/bench-alhayat is written and deployed by the step above,"
+          echo "with SITE_READ_TOKEN, in the same motion as this release - so there is no window in which"
+          echo "the release is public and the pointer still names the build before it."
           echo
-          echo "For a release published before that job existed, dispatch it directly:"
-          echo "  gh workflow run alhayat-pointer-site.yml --repo aethongroup/aethon-desktop -f version=<X.Y.Z>"
-
-
-  pointer:
-    # The pointer an installed phone reads, and the site that serves it. It runs after the release is
-    # public because the pointer is derived from the release lane, and the lane is refreshed when a
-    # release is published (feed-on-release.yml). It lives in this repository because the site's own
-    # repository is private and every job in a private repository on this account is refused before it
-    # starts, which is how the pointer came to depend on someone remembering a script.
-    #
-    # publish=false is a draft run: there is no public release to point at, so there is nothing to
-    # write and the job is skipped by name rather than silently passing.
-    needs: finalize
-    if: inputs.publish == 'true'
-    uses: ./.github/workflows/alhayat-pointer-site.yml
-    secrets: inherit
-    with:
-      version: ''
+          echo "A release published before that step existed can be pointed at by dispatching"
+          echo "alhayat-pointer-site.yml -f version=<X.Y.Z>, which does the same work as a separate run."
