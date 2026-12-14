@@ -1,0 +1,48 @@
+name: CORTEX update card
+# The card in About is a renderer; every word it shows comes from cortex/desk-src/updater.cjs. Nothing ran that
+# function, so "the card exists and reads the feed" was a claim. This runs it against the live route and asserts
+# the four answers a person can see, plus the two facts about where it asks.
+#
+# Added 2026-12-14, and it went red on its first run for a real reason: updater.cjs references `app` at module
+# scope (line 143) where nothing defines it, so the module throws when main.js requires it, installUpdater never
+# runs and the update:check handler is never registered. The gate says that in its own words rather than failing
+# as a mystery. A daily run is deliberate: the card's answer depends on the feed, and the feed moves without
+# anybody touching this repository.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'cortex/desk-src/updater.cjs'
+      - 'tools/release/check-update-card.mjs'
+      - '.github/workflows/cortex-update-card.yml'
+  schedule:
+    # 05:20 UTC, before the fleet's morning work, so a feed that has gone quiet is known early.
+    - cron: '20 5 * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+      - name: The card reads the feed and answers correctly today
+        run: node tools/release/check-update-card.mjs
