@@ -36,6 +36,13 @@ BASE = os.path.join(ROOT, 'tools', 'ci', 'pipe-status-baseline.json')
 # is the ordinary idiom and grep's status IS the answer, so counting it buries the real findings. awk and sed
 # are absent for the same reason - they are filters whose own exit code is the interesting one.
 MASKING = ('tee', 'head', 'tail', 'wc', 'cat', 'sort', 'uniq')
+# sed and awk are filters whose own status is usually the interesting one, so they are only a finding when the
+# stage BEFORE them is the check - a matcher, a test, a gate script. That is the shape the EON lane found on
+# 2026-12-14: its device drive piped a matcher into sed, sed exited 0, and the refusal the matcher printed
+# could never fire. The run said COULD-NOT-RUN and then failed somewhere else, so a broken guard read as the
+# app's fault.
+FILTERS = ('sed', 'awk')
+CHECKERS = ('grep', 'egrep', 'fgrep', 'test', '[', 'cmp', 'diff', 'sha256sum', 'adb', 'python3', 'node')
 PASS, FAIL, COULD_NOT_RUN = 0, 1, 3
 
 
@@ -64,10 +71,23 @@ def run_blocks(path):
         i = j
 
 
+def script_blocks(path):
+    """A shell script is one block, and the line numbers are its own.
+
+    A workflow was the only place this lint looked, and the defect the EON lane found on 2026-12-14 lived in a
+    script: its device drive piped a matcher into sed, sed exited 0, and the refusal could never fire. A rule
+    that only reads workflows cannot see the files where most of the verdicts are decided.
+    """
+    with open(path, encoding='utf-8', errors='replace') as f:
+        lines = f.read().split('\n')
+    return [(1, '\n'.join(lines))]
+
+
 def findings_in(path):
     rel = os.path.relpath(path, ROOT)
     out = []
-    for start, block in run_blocks(path):
+    blocks = script_blocks(path) if path.endswith(('.sh', '.bash')) else run_blocks(path)
+    for start, block in blocks:
         if re.search(r'set\s+-\w*o\s+pipefail|set\s+-o\s+pipefail|pipefail', block):
             continue
         if not re.search(r'set\s+-e|set\s+-[a-z]*e', block):
@@ -76,13 +96,24 @@ def findings_in(path):
             stripped = line.strip()
             if stripped.startswith('#') or '|' not in stripped:
                 continue
+            # `if ! adb ... | grep X | sed ...` puts the keyword in front of the first stage, so the check
+            # looked like a command called "if" and nothing was ever found. The keyword is not the command.
+            raw = stripped
+            stripped = re.sub(r'^(if|elif|while|until)\s+(!\s+)?', '', stripped)
             # every stage of every pipeline on the line
             for pipe in re.split(r'\|\|', stripped):
                 stages = [s.strip() for s in pipe.split('|')]
                 if len(stages) < 2:
                     continue
                 last = stages[-1].split()[0] if stages[-1].split() else ''
-                if os.path.basename(last) not in MASKING:
+                first_stage = stages[0].split()[0] if stages[0].split() else ''
+                runs_a_script = (os.path.basename(first_stage) in ('bash', 'sh', 'zsh', 'source', '.')
+                                 and any(w.endswith(('.sh', '.bash')) for w in stages[0].split()))
+                first_is_check = (os.path.basename(first_stage) in CHECKERS
+                                  or first_stage.endswith('.sh') or runs_a_script)
+                if os.path.basename(last) in FILTERS and not first_is_check:
+                    continue
+                if os.path.basename(last) not in MASKING and os.path.basename(last) not in FILTERS:
                     continue
                 # A first stage with no status to lose - echo, printf - cannot be masked, so the pipeline is
                 # reading the command it means to read and there is nothing here to fix.
@@ -106,16 +137,72 @@ def findings_in(path):
                 in_branch = bool(re.search(r'(;|\bthen\b)[^|]*\|', stripped)) and not re.search(r'\|\|', stripped)
                 if in_branch:
                     continue
-                if os.path.basename(last) == 'tee' and not is_assignment:
+                # A bare `check | sed` in a set -e step means "stop if this fails", and sed's zero makes it
+                # unstoppable - the same reasoning as tee, and the exact shape the EON lane found.
+                if (os.path.basename(last) in ('tee',) + FILTERS) and not is_assignment:
                     used_as_check = True
                 else:
-                    used_as_check = bool(re.search(r'\|\|\s*(exit|\{|echo)', stripped)) or stripped.startswith('if ') or bool(re.search(r'&&\s*(exit|\{)', stripped))
+                    used_as_check = (bool(re.search(r'\|\|\s*(exit|\{|echo)', raw))
+                                     or raw.startswith(('if ', 'elif ', 'while ', 'until '))
+                                     or bool(re.search(r'&&\s*(exit|\{)', raw)))
                 if not used_as_check:
                     continue
                 out.append({'file': rel, 'line': start + n, 'text': stripped[:200],
                             'why': 'the pipeline reads %s\'s status, not %s\'s' % (os.path.basename(last), stages[0].split()[0] if stages[0].split() else '?')})
                 break
     return out
+
+
+def self_test_rules():
+    """Prove the rule catches the shape, proves the sentence a person reads survives, and does not fire on the
+    three shapes that are correct.
+
+    A case that exits non-zero for some other reason is not evidence the guard works, so every finding case
+    also asserts the sentence, and every positive case must pass on its own.
+    """
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    ok = total = 0
+
+    def case(name, body, want_findings, want_text=None):
+        nonlocal ok, total
+        path = os.path.join(tmp, 'case%d.sh' % total)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('#!/bin/sh\n' + body + '\n')
+        got = findings_in(path)
+        total += 1
+        good = len(got) == want_findings and (want_text is None or any(want_text in g['text'] for g in got))
+        if good:
+            ok += 1
+            print('ok   %s' % name)
+        else:
+            print('FAIL %s: %d finding(s), wanted %d%s' % (name, len(got), want_findings,
+                                                           '' if want_text is None else ' carrying %r' % want_text))
+            for g in got:
+                print('       %s' % g['text'])
+
+    case('a matcher piped into sed loses the refusal',
+         'set -e\nif ! adb shell dumpsys window | grep Something | sed "s/^/  /" >/dev/null; then\n'
+         '  echo "COULD-NOT-RUN: nothing matched"\n  exit 3\nfi',
+         1, 'sed')
+    case('a gate script piped into sed loses its exit 3',
+         'set -e\nbash tools/release/apk-install-proof.sh --apk x.apk | sed "s/^/  /"',
+         1, 'sed')
+    case('a check piped into tee loses its status',
+         'set -e\n"$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt',
+         1, 'tee')
+    case('the verdict is taken first, then the text is piped - the fix',
+         'set -e\nOUT=$(bash tools/release/apk-install-proof.sh --apk x.apk) || rc=$?\n'
+         'printf "%s\\n" "$OUT" | sed "s/^/  /"\n[ "${rc:-0}" = 0 ] || exit $rc',
+         0)
+    case('a value echoed into grep -q is the ordinary idiom',
+         'set -e\necho "$V" | grep -q X',
+         0)
+    case('pipefail hands the status back, so there is nothing to lose',
+         'set -euo pipefail\nbash tools/release/apk-install-proof.sh --apk x.apk | sed "s/^/  /"',
+         0)
+    print('self-test: %d/%d' % (ok, total))
+    return 0 if ok == total else 1
 
 
 def tkey(f):
@@ -172,7 +259,9 @@ def self_test():
 
 def main(argv):
     if '--self-test' in argv:
-        return self_test()
+        rules = self_test_rules()
+        compare_ok = self_test()
+        return PASS if rules == PASS and compare_ok == PASS else FAIL
     workflows = os.path.join(ROOT, '.github', 'workflows')
     if not os.path.isdir(workflows):
         print('COULD-NOT-RUN: no .github/workflows here, so no pipeline was read')
@@ -181,6 +270,14 @@ def main(argv):
     for name in sorted(os.listdir(workflows)):
         if name.endswith(('.yml', '.yaml')):
             found.extend(findings_in(os.path.join(workflows, name)))
+    # The scripts too: the defect the EON lane found on 2026-12-14 was in a device drive, not in a workflow.
+    scripts = []
+    for root, _dirs, files in os.walk(os.path.join(ROOT, 'tools')):
+        for name in sorted(files):
+            if name.endswith(('.sh', '.bash')):
+                scripts.append(os.path.join(root, name))
+    for path in scripts:
+        found.extend(findings_in(path))
     if '--write' in argv:
         json.dump({'note': 'Frozen findings for lint-pipe-status.py, matched on file and text with the line as a hint. This list may only shrink.',
                    'findings': sorted(found, key=lambda f: (f['file'], f['line']))},
