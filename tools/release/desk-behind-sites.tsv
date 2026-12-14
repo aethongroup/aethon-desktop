@@ -15,3 +15,9 @@ nur-desktop		https://nur-bpc.pages.dev		NUR desktop	Prophets/NUR lane
 forge-desktop		https://aethonforge.pages.dev		FORGE desktop	FORGE lane
 forge-mac		https://aethonforge.pages.dev		FORGE mac	FORGE lane
 ident-mac		https://sentrix.aethongroup.workers.dev	IDENT mac	IDENT lane
+cortex-desktop		https://cortex-datum.pages.dev		CORTEX desktop	CORTEX lane
+# CORTEX desktop was the one family that published desktop releases and had no row here at all, so this gate
+# never looked at it (measured 2026-12-14: cortex-desktop-v5.87.3-r43 published at 16:11Z and invisible to
+# desk-behind-fleet). A product that is not in this file is a product nobody is watching, which is the rule
+# at the top of it. The row is added now; its release carries no build-identity document yet, so it will read
+# COULD-NOT-RUN until the CORTEX desktop leg publishes one, and that is the honest state rather than a pass.
