@@ -14,3 +14,12 @@ binding = "AI"
 [[analytics_engine_datasets]]
 binding = "TR_ANALYTICS"
 dataset = "tr_requests"
+
+# The dataset that answers "which product spent what". Separate from tr_requests on purpose: that one
+# counts requests and cannot name a product, and the account's own Workers AI dataset has no product
+# dimension at all. A deploy that drops this binding does not fail anything - the counter becomes a
+# silent no-op and every product's spend merges into nothing - so the deploy workflow asserts the three
+# bindings are on the running script afterwards.
+[[analytics_engine_datasets]]
+binding = "SPEND_ANALYTICS"
+dataset = "ai_spend"

@@ -211,6 +211,68 @@ jobs:
 
           node tools/translation-worker/assert-deployed-names.mjs --file /tmp/deployed-worker.js
 
+      - name: The spend row lands, and the deploy kept the binding that writes it
+        # A deploy that drops SPEND_ANALYTICS turns the per-product counter into a silent no-op: no error,
+        # no row, and every product's spend merges back into one unattributable pile. So the bindings are
+        # read off the running script, and a row is written and read back out of the dataset rather than
+        # assumed from the fact that the POST answered ok.
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          grep -q '"/spend"' /tmp/deployed-worker.js || { echo "FAIL: the deployed script carries no /spend route, so no call site outside the worker can book its spend"; exit 1; }
+          grep -qi 'SPEND_ANALYTICS' /tmp/deployed-worker.js || { echo "FAIL: the deployed script never names SPEND_ANALYTICS, so the rows it would write have nowhere to go"; exit 1; }
+
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings" -o /tmp/settings.json \
+            || { echo "COULD-NOT-RUN: the running script's settings could not be read, so whether the bindings survived is unknown."; exit 3; }
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open('/tmp/settings.json'))
+          if not d.get('success'):
+              print('COULD-NOT-RUN: the settings call failed: %s' % json.dumps(d.get('errors'))[:200]); sys.exit(3)
+          names = {b.get('name'): b.get('type') for b in (d.get('result') or {}).get('bindings') or []}
+          print('bindings: %s' % json.dumps(names, sort_keys=True))
+          missing = [n for n in ('AI', 'TR_ANALYTICS', 'SPEND_ANALYTICS') if n not in names]
+          if missing:
+              print('FAIL: the running script is missing %s - spend rows or request rows would stop being written' % ', '.join(missing)); sys.exit(1)
+          PY
+
+          PRODUCT="verify-cortex-$RANDOM"
+          curl -sS -X POST "https://$WORKER.aethongroup.workers.dev/spend" -H 'content-type: application/json' \
+            -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" | tee /tmp/spend-post.json
+          grep -q '"ok":true' /tmp/spend-post.json || { echo "FAIL: POST /spend did not answer ok"; exit 1; }
+
+          # Analytics Engine is not instant. Thirty seconds is the window the sync lane measured; a row
+          # that is not there after that is not a slow row.
+          sleep 30
+          for i in 1 2 3; do
+            CODE=$(curl -sS -o /tmp/ae.txt -w '%{http_code}' -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/analytics_engine/sql" \
+              -H "Authorization: Bearer $CF" \
+              --data "SELECT blob1, blob2, blob3, sum(double1) AS neurons, count() AS rows FROM ai_spend WHERE blob1 = '$PRODUCT' AND timestamp > NOW() - INTERVAL '1' HOUR GROUP BY 1,2,3 FORMAT JSON")
+            if [ "$CODE" != "200" ]; then
+              echo "COULD-NOT-MEASURE: the ai_spend query answered HTTP $CODE, so whether the row landed was not measured: $(head -c 200 /tmp/ae.txt)"
+              exit 3
+            fi
+            if python3 - "$PRODUCT" <<'PY'
+          import json, sys
+          want = sys.argv[1]
+          rows = json.load(open('/tmp/ae.txt')).get('data') or []
+          hit = [r for r in rows if r.get('blob1') == want]
+          print('ai_spend rows for %s: %s' % (want, json.dumps(hit)))
+          sys.exit(0 if hit else 1)
+          PY
+            then
+              echo "PASS: the row this deploy wrote is in ai_spend, so the counter is not a no-op"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "FAIL: POST /spend answered ok but no row appeared in ai_spend within 70s, so the counter is a no-op"
+          exit 1
+
       - name: Roll back when the readback failed
         if: failure()
         shell: bash

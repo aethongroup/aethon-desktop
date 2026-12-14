@@ -264,7 +264,7 @@ function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
 }
 
-async function translateOne(env, input, source, target) {
+async function translateOne(env, input, source, target, product) {
   /* Refused by name before the model is asked: a language it does not have is not a model failure, and
      a caller that receives "model_error" for it can only count it as nothing. */
   const targetLang = langFor(target);
@@ -293,6 +293,7 @@ async function translateOne(env, input, source, target) {
     // The model's own code for the language, not the caller's: ar-EG is arabic to this model, and it
     // says so in as many words when it is handed the region.
     const r = await env.AI.run(MODEL, { text: input, source_lang: langFor(source) || source, target_lang: targetLang });
+    spendPoint(env, product, MODEL, "translate", r && r.usage && r.usage.neurons);
     out = r && (r.translated_text != null ? r.translated_text : r.response);
   } catch (e) {
     const msg = String(e && e.message ? e.message : e);
@@ -388,7 +389,7 @@ function instructionFor(source, target, input) {
     "(" + KEEP_AS_WRITTEN + ") exactly as written, in Latin letters, in every language.";
 }
 
-async function instructRaw(env, modelId, sys, text, maxTokens) {
+async function instructRaw(env, modelId, sys, text, maxTokens, product) {
   const r = await env.AI.run(modelId, {
     messages: [{ role: "system", content: sys }, { role: "user", content: text }],
     max_tokens: maxTokens || 512,
@@ -396,6 +397,7 @@ async function instructRaw(env, modelId, sys, text, maxTokens) {
     // instruct route runs greedy. The cache then keeps that one answer for the life of the key.
     temperature: 0,
   });
+  spendPoint(env, product, modelId, "instruct", r && r.usage && r.usage.neurons);
   const out = r && (r.response != null ? r.response : r.translated_text);
   return out == null ? null : String(out);
 }
@@ -467,7 +469,7 @@ function needsBackcheck(input) {
   return true;
 }
 
-async function instructOne(env, modelId, source, target, input, maxTokens, opts) {
+async function instructOne(env, modelId, source, target, input, maxTokens, opts, product) {
   const useLabel = !opts || opts.label !== false;
   const useRepair = !opts || opts.repair !== false;
   // The key carries the guard version, the model id and the token budget: a run that ran out of
@@ -497,7 +499,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   let why = null;
   let shortLabelBack = null;
   try {
-    raw = await instructRaw(env, modelId, sys, input, maxTokens);
+    raw = await instructRaw(env, modelId, sys, input, maxTokens, product);
     out = raw == null ? null : cleanInstruct(raw);
   } catch (e) {
     const msg = String(e && e.message ? e.message : e);
@@ -507,7 +509,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   why = guard(input, source, target, out);
   if (!why && needsBackcheck(input)) {
     try {
-      const b = await instructRaw(env, modelId, instruction(target, source), String(out), maxTokens);
+      const b = await instructRaw(env, modelId, instruction(target, source), String(out), maxTokens, product);
       back = b == null ? null : cleanInstruct(b);
     } catch (e) {
       back = null;
@@ -530,7 +532,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
     try {
       const fixed = await instructRaw(env, modelId,
         instruction(source, target) + " Your previous answer left English words inside it. Translate every word; keep only product and brand names exactly as written.",
-        "Source: " + input + "\nPrevious answer: " + String(out) + "\nCorrected translation:", maxTokens);
+        "Source: " + input + "\nPrevious answer: " + String(out) + "\nCorrected translation:", maxTokens, product);
       const cand = fixed == null ? null : cleanInstruct(fixed);
       if (cand) {
         const w2 = guard(input, source, target, cand);
@@ -539,7 +541,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
           let back2 = null;
           if (needsBackcheck(input)) {
             try {
-              const b2 = await instructRaw(env, modelId, instruction(target, source), cand, maxTokens);
+              const b2 = await instructRaw(env, modelId, instruction(target, source), cand, maxTokens, product);
               back2 = b2 == null ? null : cleanInstruct(b2);
             } catch (e) { back2 = null; }
             ok = back2 != null && senseKept(input, back2);
@@ -605,12 +607,34 @@ function wantConcurrency(body, fallback) {
    agent, country, ASN and the caller's address in the last blob, sampled so a fill cannot spend the
    analytics quota it is meant to save. */
 const TR_SAMPLE = 5;
+/* One row per model call, in the dataset that answers "which product spent what".
+   TR_ANALYTICS counts requests and cannot name a product: the account's own Workers AI dataset has no
+   product, zone or script dimension and its per-request tag is empty for every request this account has
+   ever made, so attribution has to be made at the call site and written here. A deploy that drops the
+   SPEND_ANALYTICS binding turns this into a silent no-op, which is why the binding is in wrangler.toml
+   and why /spend answers even when the dataset is missing rather than failing the caller. */
+function spendPoint(env, product, model, route, neurons) {
+  const a = env && env.SPEND_ANALYTICS;
+  if (!a || typeof a.writeDataPoint !== "function") return;
+  /* Lowercased here, not only in the handlers: a caller posting to /spend with "CORTEX" and the same
+     product calling /translate would otherwise be two rows in one GROUP BY, and the split would look
+     like two products rather than one sloppy caller. */
+  const p = String(product || "unknown").toLowerCase().slice(0, 40);
+  const n = Number(neurons);
+  a.writeDataPoint({
+    indexes: [p],
+    blobs: [p, String(model || "").slice(0, 80), String(route || "").slice(0, 24)],
+    doubles: [Number.isFinite(n) && n > 0 ? n : 0],
+  });
+}
+
 function record(env, request, res, started) {
   const a = env && env.TR_ANALYTICS;
   if (!a || typeof a.writeDataPoint !== "function") return;
   let u;
   try { u = new URL(request.url); } catch (e) { return; }
-  const route = u.pathname === "/health" ? "/health" : u.pathname === "/translate" ? "/translate" : u.pathname === "/translate-instruct" ? "/translate-instruct" : "/other";
+  const route = u.pathname === "/health" ? "/health" : u.pathname === "/translate" ? "/translate"
+    : u.pathname === "/translate-instruct" ? "/translate-instruct" : u.pathname === "/spend" ? "/spend" : "/other";
   if (route !== "/other" && Math.random() * TR_SAMPLE >= 1) return;
   const cf = request.cf || {};
   a.writeDataPoint({
@@ -656,6 +680,19 @@ async function handle(request, env) {
         },
       });
     }
+    if (url.pathname === "/spend") {
+      /* For a call site outside this worker that spends the same allowance: it says what it spent and
+         who it was. The row is the point; the answer is only that the row was written. */
+      if (request.method !== "POST") return json({ error: "method_not_allowed", use: "POST /spend" }, 405);
+      let b;
+      try {
+        b = await request.json();
+      } catch (e) {
+        return json({ error: "bad_json" }, 400);
+      }
+      spendPoint(env, b.product, b.model, b.route, b.neurons);
+      return json({ ok: true });
+    }
     if (url.pathname === "/health") {
       /* Alive, and nothing else. This used to publish the model list, the language count and every
          limit - which told anyone who found the URL exactly how to fill a single request to its
@@ -675,6 +712,10 @@ async function handle(request, env) {
     } catch (e) {
       return json({ error: "bad_json" }, 400);
     }
+    /* Who is spending. Every caller names itself; a caller that does not is booked as "unknown" and its
+       spend is then indistinguishable from every other silent caller's, which is the state this route was
+       built to end. */
+    const product = String(body.product || "unknown").toLowerCase().slice(0, 40);
     const source = String(body.source || "").toLowerCase();
     const target = String(body.target || "").toLowerCase();
     const strings = Array.isArray(body.strings) ? body.strings : null;
@@ -702,12 +743,12 @@ async function handle(request, env) {
          spends ceil(97 / MAX_TARGETS). */
       const byTarget = {};
       for (const t of targets) {
-        const r = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, t) : Promise.resolve({ in: s, out: s })));
+        const r = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, t, product) : Promise.resolve({ in: s, out: s })));
         byTarget[t] = { target: t, requested: clean.length, translated: r.filter((x) => x.out != null).length, results: r };
       }
       return json({ source, targets, model: MODEL, requested: clean.length, concurrency: conc, byTarget });
     }
-    const results = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, target) : Promise.resolve({ in: s, out: s })));
+    const results = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, target, product) : Promise.resolve({ in: s, out: s })));
     const translated = results.filter((r) => r.out != null).length;
     return json({ source, target, model: MODEL, requested: clean.length, translated, concurrency: conc, results });
   }
@@ -723,6 +764,7 @@ async function handleInstruct(request, env) {
   } catch (e) {
     return json({ error: "bad_json" }, 400);
   }
+  const product = String(body.product || "unknown").toLowerCase().slice(0, 40);
   const source = String(body.source || "").toLowerCase();
   const target = String(body.target || "").toLowerCase();
   const strings = Array.isArray(body.strings) ? body.strings : null;
@@ -742,7 +784,7 @@ async function handleInstruct(request, env) {
   const maxTokens = Math.min(2048, Math.max(64, Number(body.max_tokens) || 512));
   const opts = { repair: body.repair !== false, label: body.label_prompt !== false };
   const conc = wantConcurrency(body, 2);
-  const results = await pool(clean, conc, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens, opts) : Promise.resolve({ in: s, out: s })));
+  const results = await pool(clean, conc, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens, opts, product) : Promise.resolve({ in: s, out: s })));
   const translated = results.filter((r) => r.out != null).length;
   return json({
     source, target, model: modelId, model_alias: want,
