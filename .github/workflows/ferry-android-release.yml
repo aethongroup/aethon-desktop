@@ -218,7 +218,21 @@ jobs:
           # the source this build came from.
           grep -q 'openSession' ferry-src/ferry/android/src/app/ferry/Update.java \
             || { echo "FAIL: no PackageInstaller session write in Update.java and no provider either, so the downloaded APK could never be installed"; exit 1; }
-          INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert || '62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045' }}"
+          # The signing identity is read from tools/android/published-signers.txt, never from an input.
+          # A dispatch that could name the certificate would be a check that agrees with whatever it is
+          # given, which is the hole this replaces: on 11 Dec one FERRY build went out signed by another
+          # key (ferry-v3ef9d64, c6c1edea) between two builds carrying the lineage key, and nothing
+          # refused it. A dispatch whose expected_cert disagrees with the record is refused by name here.
+          PINNED=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="FERRY"{print $2; exit}' tools/android/published-signers.txt)
+          test -n "$PINNED" || { echo "COULD-NOT-RUN: no FERRY line in tools/android/published-signers.txt, so there is nothing to compare against"; exit 3; }
+          GIVEN="${{ inputs.expected_cert }}"
+          if [ -n "$GIVEN" ]; then
+            g=$(printf '%s' "$GIVEN" | sed 's/[^0-9A-Fa-f]//g' | tr 'A-F' 'a-f')
+            p=$(printf '%s' "$PINNED" | sed 's/[^0-9A-Fa-f]//g' | tr 'A-F' 'a-f')
+            [ "$g" = "$p" ] || { echo "FAIL: this dispatch passed expected_cert=$GIVEN, which is not the certificate recorded for FERRY; a dispatch cannot change a product's signing identity"; exit 1; }
+          fi
+          bash tools/android/pin-signer.sh FERRY "$APK"
+          INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "$PINNED"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
 
       - name: The install check's own cases, before it is trusted to judge a package

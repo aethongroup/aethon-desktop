@@ -29,7 +29,18 @@ Measured the same day, the rest of the products:
 | LUCID | https://datum-dl.pages.dev/dl/lucid/android | 7803237 | CN=DATUM, OU=LUCID, O=DATUM, C=EG | e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f |
 | ORION | https://datum-dl.pages.dev/dl/orion/android | 18364025 | CN=DATUM, OU=ORION, O=DATUM, C=EG | d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180 |
 | ALHAYAT | https://datum-dl.pages.dev/dl/alhayat/android | 1254303 | O=DATUM, CN=Al-Hayat | aedee843d1212558706255b471f40606f68574b143f51be06c6c09894c150999 |
-| FERRY | release ferry-v3ef9d64 | 246480 | CN=FERRY by DATUM, O=DATUM, C=EG | 62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045 |
+| FERRY | release ferry-v0.1.2 | 246480 | CN=FERRY by DATUM, O=DATUM, C=EG | 62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045 |
+| FERRY (outlier, do not pin) | release ferry-v3ef9d64 | - | CN=FERRY by DATUM, O=DATUM, C=EG | c6c1edea50f27571d83a1f20f87793f4a31dece10b47d97615106cd5bcdfeaec |
+
+**FERRY's row above cited `ferry-v3ef9d64` until 2026-12-14, and that is the one FERRY file that does
+not carry it.** Measured 2026-12-14 by reading the certificate out of each published FERRY APK:
+`ferry-v29ed374` (11 Dec 08:51) `62a3b71f`, `ferry-v3ef9d64` (09:50) `c6c1edea`, `ferry-va456465`
+(13:23) `62a3b71f`, `ferry-v0.1.2` (12 Dec 22:08) `62a3b71f`. So the lineage key is `62a3b71f` before
+and after, one build in the middle is signed by another key, and the row's value was right while its
+source was wrong - which is how a table stops being evidence. The outlier keeps its own line so it is
+never mistaken for a pin, and anyone who installed the 09:50 build of 11 Dec cannot install over it.
+The one-command form of this check is `tools/android/pin-signer.sh <product> <apk>`, reading
+`tools/android/published-signers.txt`.
 | REDLINE | https://datum-dl.pages.dev/dl/redline/android | 1269397 | O=DATUM, CN=REDLINE | 59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8 |
 
 **ALHAYAT's key was replaced on 12 December 2026 and this row followed it late.** The 2.5.0 builds handed
