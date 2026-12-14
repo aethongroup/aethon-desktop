@@ -116,8 +116,19 @@ const wfGroup = field(text, 'group');
 const wfCancel = field(text, 'cancel-in-progress');
 if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow-level group, so there is no key to test'); process.exit(3); }
 
+// The cases this file proves, declared at the top so the count is in one place and the fixture-coverage
+// lint can compare it against the run. It is 9: the eight properties below plus the case that checks this
+// declaration against the run. It is not the number of refusal sites - a refusal is a line that can say
+// FAIL, a case is one property proved - and two of the properties here would still be proved if the file
+// printed no FAIL line at all.
+const CASES_DECLARED = 9;
 const problems = [];
-const say = (ok, msg) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + msg); if (!ok) problems.push(msg); };
+let casesRun = 0;
+const say = (ok, msg) => {
+  casesRun += 1;
+  console.log((ok ? 'PASS: ' : 'FAIL: ') + msg);
+  if (!ok) problems.push(msg);
+};
 
 // 1. the key, read from the file and evaluated for the event shapes it has to tell apart
 const keyFor = (ctx) => keyExpr(wfGroup, ctx);
@@ -154,17 +165,21 @@ say(startB > finishA && startB !== -1, `two releases deploying do not race: the 
 // 4. and the setting that caused the starvation is still off
 say(/^false$/i.test(String(wfCancel)), `cancel-in-progress is still ${wfCancel}`);
 
-// The cases this file proves, declared so a reader and a lint can count them: the two groupings, the burst
-// under the old key and under the new one, the constant job groups, the two releases deploying, and the
-// setting that caused the starvation still being off.
-const CASES = 8;
-const passed = CASES - problems.length;
+// Counted where the cases run, not read off the declaration: a declaration is a claim about the file and
+// the counter is what happened. The last case is the check on that pair, so a case added without the
+// declaration and a declaration left behind by a deleted case are both refused, by name, from inside a
+// case the counter can see.
+const propertyCases = casesRun;
+say(propertyCases === CASES_DECLARED - 1,
+    `the declaration is backed by the run (${propertyCases} propert${propertyCases === 1 ? 'y' : 'ies'} ran, ${CASES_DECLARED} declared including this check)`);
+console.log(`CASES RUN: ${casesRun}`);
+const passed = casesRun - problems.length;
 if (problems.length) {
-  console.error(`SELFTEST FAIL (${passed} of ${CASES} cases): ${problems.length} of the concurrency properties do not hold - see above`);
+  console.error(`SELFTEST FAIL (${passed} of ${CASES_DECLARED} cases): ${problems.length} of the concurrency properties do not hold - see above`);
   process.exit(1);
 }
 if (process.argv.includes('--self-test')) {
-  console.log(`SELFTEST PASS (${CASES} cases): the key tells releases apart, a burst regenerates, deploys still serialise, and nothing cancels a running run`);
+  console.log(`SELFTEST PASS (${CASES_DECLARED} cases): the key tells releases apart, a burst regenerates, deploys still serialise, and nothing cancels a running run`);
   process.exit(0);
 }
 console.log('concurrency fixture: the key tells releases apart, a burst regenerates, deploys still serialise, and nothing cancels a running run');
