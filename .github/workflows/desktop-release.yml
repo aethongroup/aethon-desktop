@@ -1721,12 +1721,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ inputs.publish }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          MAC_RESULT: ${{ needs.mac.result }}
         run: |
           set -e
           # A platform may be declared missing, and only the one this note has a sentence for. Anything
           # else in this input is a mistake, and a mistake here is what turns "a platform that did not
           # publish is not a release" into a release that quietly lacks one.
           ALLOW="${ALLOW_MISSING:-}"
+          # A macOS leg that could not be acquired must not hold a release hostage. On 2026-12-14 every desktop
+          # release sat as a draft because macos-15-intel never got a runner, and Al-Hayat shipped with no mac
+          # by hand. The rule here is narrow on purpose:
+          #   - linux or windows failing or being cancelled still stops the release. Those can always be built,
+          #     so a release without one of them is a failure, not a capacity accident.
+          #   - macOS failing or being cancelled is waived automatically, with the sentence the feed generator
+          #     writes, and only when linux and windows both built. Nobody has to remember allow_missing.
+          #   - a leg that was skipped was not asked for (platforms names one leg to finish a release whose
+          #     other legs are already on the tag), so it is not a failure and not a waiver.
+          # The macOS row in the feed keeps answering the previous version, which is honest, and the note says
+          # in the generator's own words what a Mac user gets instead.
+          gone() { case "${1:-}" in failure|cancelled|timed_out) return 0 ;; *) return 1 ;; esac; }
+          if gone "$LINUX_RESULT" || gone "$WINDOWS_RESULT"; then
+            echo "FAIL: linux ended '$LINUX_RESULT' and windows ended '$WINDOWS_RESULT'. Only macOS may be missing from a release - linux and windows can always be built, so a release without one of them is a failure and not a capacity accident. Nothing is published."
+            exit 1
+          fi
+          if [ -z "$ALLOW" ] && gone "$MAC_RESULT"; then
+            echo "note: macOS ended '$MAC_RESULT' while linux and windows both built, so this release is finished without macOS and the note says so in the feed's own words. The macOS row in the feed keeps answering the previous version."
+            ALLOW=mac
+            OTHERS_PHRASE="${OTHERS_PHRASE:-Windows and Linux}"
+            export OTHERS_PHRASE
+          fi
           case "$ALLOW" in
             ''|mac) ;;
             *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
