@@ -156,40 +156,17 @@ jobs:
           fi
           export SOURCE_SHA=$(git rev-parse HEAD)
           node tools/pins-from-feed.mjs
-      - name: Write the receipt that says this run judged these pins (site-datum)
-        working-directory: site-datum
-        env:
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          # site-datum's deploy calls tools/release/pins-author-gate.mjs, which refuses a pins file whose
-          # last writer is not this CI identity and accepts a receipt naming a completed, successful run of
-          # this workflow whose tree is an ancestor of the deployed one. Written on every run, including
-          # the runs where no pin moves - that is the case a receipt exists for.
-          export SOURCE_SHA=$(git rev-parse HEAD)
-          echo "this run is $RUN_ID, judging the tree at $SOURCE_SHA"
-          node -e '
-            const fs = require("fs");
-            const p = "tools/pins-at.json";
-            let j = {};
-            try { j = JSON.parse(fs.readFileSync(p, "utf8")); } catch {}
-            j.pins_at = new Date().toISOString();
-            j.run = process.env.RUN_ID;
-            j.source_sha = process.env.SOURCE_SHA;
-            fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
-          '
-          cat tools/pins-at.json
       - name: Commit what moved, and say what did not (site-datum)
         working-directory: site-datum
         run: |
           set -euo pipefail
-          if git diff --quiet -- install/versions.json tools/pins-at.json; then
-            echo "no pin moved and the receipt is unchanged: every row already names the release its route serves"
+          if git diff --quiet -- install/versions.json tools/pins-receipt.json; then
+            echo "no pin moved and the receipt is unchanged: every row already names the tag the feed serves"
             exit 0
           fi
           git config user.name "AETHON CI"
           git config user.email "ci@aethongroup.local"
-          git add install/versions.json tools/pins-at.json
+          git add install/versions.json tools/pins-receipt.json
           git diff --cached --unified=0 -- install/versions.json | grep -E '^[+-] ' | head -40 || true
           git commit -q -m "pins: follow the releases that published
 
