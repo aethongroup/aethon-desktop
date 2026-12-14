@@ -29,9 +29,12 @@ else
     ln -sf '/opt/${sanitizedProductName}/${executable}' '/usr/bin/${executable}'
 fi
 
-for sb in /opt/*/chrome-sandbox; do
-    [ -e "$sb" ] || continue
-    chmod 4755 "$sb" || true
+# AETHON-AFTER-INSTALL-V1 - the marker tools/release/deb-sandbox-gate.sh requires, so a package can say
+# which after-install script it carries and a gate can tell ours from electron-builder's default. Without it
+# the gate refuses a package built from this very script, which is the failure it was written to avoid.
+for f in /opt/*/chrome-sandbox; do
+    [ -e "$f" ] || continue
+    chmod 4755 "$f" || true
 done
 
 if hash update-mime-database 2>/dev/null; then

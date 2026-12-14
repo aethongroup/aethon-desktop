@@ -1,0 +1,179 @@
+name: Nur desktop - install it and photograph the running app
+# He has no computer. Every desktop release we cut is installed by nobody, so "it installs and runs" has been a
+# claim we could not make - and a silent failure to start never reaches us, because the person who would notice
+# has a phone.
+#
+# This is the proof that the sandbox fix works in the artifact and not only in the tree. Nur-0.1.7 shipped
+# /opt/Nur/chrome-sandbox at 0755 and did not start on a current Ubuntu at all ("The SUID sandbox helper binary
+# was found, but is not configured correctly"). The product fix is in the .deb's own after-install script, and the
+# Linux build now refuses a package whose postinst does not carry it - so this workflow checks the artifact, then
+# installs it, then launches it the way a person launches it, and photographs the app's own window.
+#
+# Deliberately absent: any hand-fix of the sandbox mode. LUCID's first proof set it by hand to answer "is the mode
+# the only thing in the way". That question is answered. Here a hand-fix would hide the defect it is meant to
+# catch, so the step after the install only reads the mode back.
+#
+# Runs on a tag that is already published, so it never gates a cut - it proves one. The next cut gets it as a step.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release tag, e.g. nur-desktop-v0.1.8'
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\proof | Out-Null
+          gh release download "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --pattern '*.exe' --dir C:\proof --clobber
+          $exe = Get-ChildItem C:\proof -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "the release carries no .exe"; exit 1 }
+          "INSTALLER=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "installer: $($exe.FullName) $($exe.Length) bytes"
+      - name: Install it silently, the way the product ships
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath $env:INSTALLER -ArgumentList '/S' -Wait -PassThru
+          Write-Output "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Write-Error "the installer exited $($p.ExitCode)"; exit 1 }
+      - name: Launch it from the installed shortcut, not from a build directory
+        shell: pwsh
+        run: |
+          $shortcut = @(
+            "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Nur.lnk",
+            "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Nur\Nur.lnk"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($shortcut) {
+            Write-Output "launching from the Start Menu shortcut: $shortcut"
+            Start-Process -FilePath $shortcut
+          } else {
+            # No shortcut is itself a finding: a product a person cannot find is not installed for them.
+            Write-Output "NO START MENU SHORTCUT FOUND - looking for the installed executable instead"
+            $cands = @(
+              "$env:LOCALAPPDATA\Programs\nur\Nur.exe",
+              "$env:LOCALAPPDATA\Programs\Nur\Nur.exe",
+              "$env:ProgramFiles\Nur\Nur.exe"
+            ) | Where-Object { Test-Path $_ }
+            if (-not $cands) { Write-Error "nothing was installed where a person could launch it"; exit 1 }
+            Start-Process -FilePath $cands[0]
+            "NO-SHORTCUT" | Out-File -FilePath C:\proof\shortcut-missing.txt -Encoding utf8
+          }
+          Start-Sleep -Seconds 25
+      - name: Is it actually running, and photograph its window
+        shell: pwsh
+        run: |
+          $procs = Get-Process | Where-Object { $_.MainWindowTitle -ne '' -and $_.ProcessName -match 'nur' }
+          if (-not $procs) {
+            Get-Process | Where-Object { $_.ProcessName -match 'nur' } | Format-Table -AutoSize | Out-String | Write-Output
+            Write-Error "no Nur window is open after a launch from the installed shortcut - a process that starts and dies is a failure"
+            exit 1
+          }
+          $procs | ForEach-Object { Write-Output "window: '$($_.MainWindowTitle)' process=$($_.ProcessName) pid=$($_.Id)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save('C:\proof\nur-windows-running.png', [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Write-Output "screenshot: C:\proof\nur-windows-running.png $((Get-Item C:\proof\nur-windows-running.png).Length) bytes"
+      - name: A black screenshot is a failure, not a picture of a dark app
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = [System.Drawing.Bitmap]::FromFile('C:\proof\nur-windows-running.png')
+          $sum = 0L; $n = 0
+          for ($x = 0; $x -lt $bmp.Width; $x += 17) {
+            for ($y = 0; $y -lt $bmp.Height; $y += 17) { $c = $bmp.GetPixel($x, $y); $sum += ($c.R + $c.G + $c.B); $n++ }
+          }
+          $bmp.Dispose()
+          $mean = if ($n) { $sum / ($n * 3) } else { 0 }
+          Write-Output ("mean pixel value: {0:N1} over {1} samples" -f $mean, $n)
+          if ($mean -lt 8) { Write-Error "the screenshot is black (mean $mean) - the app did not draw anything, so this proves nothing"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nur-windows-install-proof
+          path: C:\proof\*
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published package and the tools to look at it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/proof
+          gh release download "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --pattern '*.deb' --dir /tmp/proof --clobber
+          ls -l /tmp/proof
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick libgtk-3-0 libnss3 libasound2t64 >/dev/null
+      - name: The package itself must set the sandbox helper
+        # Read out of the artifact before it is installed, so a package that would need a hand-fix is refused here
+        # rather than passing on this runner's kindness. "chmod 4755" alone is not the question: the default
+        # postinst contains that line inside a branch that never runs on Ubuntu 24.04+, and `grep -c 'chmod 4755'`
+        # returns 1 on the published 0.1.7, which ships the helper 0755 and cannot start.
+        run: |
+          set -e
+          DEB=$(ls /tmp/proof/*.deb | head -1)
+          CTL=$(mktemp -d); dpkg-deb -e "$DEB" "$CTL"
+          grep -q 'after-install: ' "$CTL/postinst" || { echo "FAIL: $DEB does not carry an after-install script, so chrome-sandbox keeps electron-builder's default mode"; head -20 "$CTL/postinst"; exit 1; }
+          grep -q 'chmod 4755 "$f"' "$CTL/postinst" || { echo "FAIL: $DEB carries an after-install script that does not set 4755 unconditionally"; exit 1; }
+          echo "the package sets the helper unconditionally: $(grep -c 'chmod 4755 "$f"' "$CTL/postinst") line(s)"
+          rm -rf "$CTL"
+      - name: Install it
+        run: |
+          set -e
+          DEB=$(ls /tmp/proof/*.deb | head -1)
+          echo "installing $DEB"
+          sudo apt-get install -y "$DEB"
+      - name: Read the installed helper back, without touching it
+        # The end state is the question: root-owned 4755 on disk after an install a person would have done.
+        # Nothing here sets it - a step that fixed it would prove the runner, not the product.
+        run: |
+          set -e
+          MODE=$(stat -c '%U:%G %a' /opt/Nur/chrome-sandbox)
+          echo "installed chrome-sandbox: $MODE"
+          [ "$MODE" = "root:root 4755" ] || { echo "FAIL: the installed helper is $MODE, not root:root 4755, so the app cannot use it where unprivileged user namespaces are restricted"; exit 1; }
+      - name: Launch it from the installed desktop entry, on a display nobody is watching
+        run: |
+          set -e
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          ENTRY=$(grep -rl '^Exec=' /usr/share/applications/*nur* 2>/dev/null | head -1 || true)
+          if [ -z "$ENTRY" ]; then echo "NO DESKTOP ENTRY - a product a person cannot find is not installed for them"; ls /usr/share/applications | head; exit 1; fi
+          echo "desktop entry: $ENTRY"
+          grep -E '^(Name|Exec)=' "$ENTRY" || true
+          EXEC=$(grep -m1 '^Exec=' "$ENTRY" | sed 's/^Exec=//; s/ %[fFuU]//g')
+          echo "launching: $EXEC"
+          setsid $EXEC >/tmp/nur.log 2>&1 &
+          sleep 25
+          if ! pgrep -f -i '/opt/Nur/' >/dev/null; then echo "the app is not running after a launch from its desktop entry"; tail -40 /tmp/nur.log; exit 1; fi
+          pgrep -a -f -i '/opt/Nur/' | head -5
+      - name: Photograph the running app
+        run: |
+          set -e
+          export DISPLAY=:99
+          import -display :99 -window root /tmp/proof/nur-linux-running.png
+          identify -format 'geometry %wx%h, mean %[mean]\n' /tmp/proof/nur-linux-running.png
+          MEAN=$(identify -format '%[mean]' /tmp/proof/nur-linux-running.png)
+          # ImageMagick's mean is 0..65535 for a 16-bit quantum; below ~2000 the screen is effectively black.
+          python3 -c "import sys; m=float('$MEAN'); print('mean %.1f' % m); sys.exit(0 if m > 2000 else 1)" || { echo "FAIL: the screenshot is black, so it proves nothing"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nur-linux-install-proof
+          path: /tmp/proof/*
