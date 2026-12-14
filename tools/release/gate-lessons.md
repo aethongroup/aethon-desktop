@@ -2535,3 +2535,30 @@ The rule: compare the cancellation's `updated_at` with the `created_at` of the n
 before calling anything a supersede, and write down which of the two it was. "Cancelled, cause unknown" is the
 state that later gets read as a flake when it was not - and for a run that can publish, an unexplained stop is
 a hole in the provenance of everything built after it.
+
+## A tolerance is a property of a machine image, not of a number
+
+2026-12-14, the ORION dock contrast row. The tolerance had been 2.9 for dark, derived from how much the
+reading moved between runs on a moving wallpaper. Then the backdrop became a deterministic fill and two
+recording runs (49312033233, 49321493423) agreed to the hundredth on every dark label at both viewports, on
+both rows: drift 0.00. The 2.9 was measuring a backdrop that no longer existed.
+
+The question that decides the new figure is not "how much does it move" once the answer is zero. It is "what is
+the smallest real change worth firing on". 1.5 fires on a 1.5-point ink change, four times the observed drift,
+and leaves room for the one variable still unmeasured: the runner image. The two runs above did not share a
+runner instance - they were different VMs - they shared an image (20261129.15.1, swiftshader_indirect software
+GL, so the pixels do not depend on a host GPU). An image rollover can move a label through its font stack
+alone.
+
+So the figure is written down with the image it belongs to, and the judge refuses to compare across images:
+
+  COULD-NOT-RUN: this baseline was recorded on runner image 'ubuntu24 20261129.15.1' and this run is on
+  'ubuntu24 20261210.2'. ... Record a new baseline on this image and say why in the commit.
+
+A rollover then costs one honest re-baseline instead of a red nobody can explain, and the row never reports a
+font change as a design regression. Proved on the run's own frames, all three ways: an unrecorded image is a
+note and the row still judges; a different image is exit 3 with both versions named; the same image judges at
+1.50.
+
+The same rule applies to the guest, which this row already refused to compare across: anything a reading is
+tied to belongs in the baseline beside the reading, and a difference in it is a could-not-run, not drift.

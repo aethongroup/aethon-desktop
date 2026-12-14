@@ -28,6 +28,12 @@ printf '%s pid=%s\n' "$RUN_START" "$$" > ev/gate-started.txt
 # Used by the planted controls below; with set -u an unset G is an unbound variable and
 # kills the run in the middle of the check it was meant to prove.
 G="$(dirname "$0")"
+# WHICH RUNNER IMAGE THIS READING CAME FROM. The contrast tolerance is tied to an image, not to a number: two
+# runs on image 20261129.15.1 agreed to the hundredth on every dark label, and they were different VMs, so the
+# image is what repeated. contrast.py records this beside the guest and refuses to judge across a change, which
+# turns an image rollover into one honest re-baseline instead of a red nobody can explain. Empty when the
+# runner does not say, and then the row notes that whether the tolerance applies here is unknown.
+if [ -n "${ImageVersion:-}" ]; then RUNNER_IMAGE="${ImageOS:-?} ${ImageVersion}"; else RUNNER_IMAGE=""; fi
 
 # The app logs one layout line per page load and per window-size change:
 #   layout=w=411 sw=411 h=914 sh=1820 ua=mobile (page finished)
@@ -491,7 +497,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # with it. A could-not-run is a row's answer, not the end of the gate.
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
-    --lit "${LITS[@]}" --flat "${FLATS[@]}" \
+    --lit "${LITS[@]}" --flat "${FLATS[@]}" --image "${RUNNER_IMAGE:-}" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" --backdrop "${BACKDROP:-fill}" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 

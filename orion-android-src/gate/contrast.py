@@ -235,23 +235,32 @@ def main():
                          'baseline and compared on every judging run: a reading from a different guest '
                          'is not comparable, and on 2026-12-14 the harness retried one gate on a 6144 MB '
                          'guest after a 4096 MB one and the same labels moved by 2.04.')
-    # THE TOLERANCE, derived from the instrument's own repeat spread rather than guessed. Measured
-    # 2026-12-14 on one guest (sdk33 mem5924MB) and one page build (80f2ba51706d): three runs on the moving
-    # wall disagreed by up to 2.41 on one label, and two runs on the pinned wall by 2.85 - pinning pins a
-    # random phase, so it did not help. 2.9 is that spread rounded up to the next tenth. A label is called a
-    # regression only when it drops by more than its theme's tolerance, so the row catches a collapse and
-    # nothing smaller; a 0.2 tolerance reported the wallpaper.
+    # THE TOLERANCE IS TIED TO A RUNNER IMAGE, NOT TO A NUMBER. Re-derived 2026-12-14, after the backdrop
+    # became the deterministic fill: two recording runs on the fill (49312033233 and 49321493423) agreed to
+    # the hundredth on every dark label at both viewports, core and box, which is a drift of 0.00 - and they
+    # did not share a runner instance, they shared an image (20261129.15.1, swiftshader_indirect software GL,
+    # so the pixels do not depend on the host's GPU). The figure that replaced 2.9 is therefore not a spread:
+    # it is the smallest real ink change worth firing on. 1.5 fires on a 1.5-point ink change, which is four
+    # times the worst drift measured on this image and leaves room for a font-stack change.
+    #
+    # An image rollover re-opens the figure: the baseline records the image it was taken on, and a judging
+    # run on a different image is a could-not-run rather than drift, so a rollover costs one honest
+    # re-baseline instead of a red nobody can explain.
     #
     # The conditions, because a tolerance quoted after the thing it measured has gone is worse than none:
     # the guest must match (the baseline records it and refuses a mismatch), the frame count must stay at
-    # five, and the backdrop must be the one this number was measured on. If the backdrop changes to the
-    # deterministic fill, this number must be re-derived - and it should come down.
+    # five, the backdrop must be the fill this number was measured on, and the image must be the one the
+    # baseline names.
     #
-    # The light figure is the moving-wall measurement, not a still one: no light sample existed when this was
-    # written, and it is labelled here so nobody reads it as measured on the same footing as dark.
+    # The light figure is still the moving-wall measurement and is not on the same footing: no light sample
+    # existed on the fill when this was written, because the one run that produced one captured it while the
+    # dock was still coming up. It stays at 1.3 until a settled run says otherwise.
+    ap.add_argument('--image', default='',
+                    help='the runner image this reading came from, recorded beside the guest and refused when '
+                         'it differs from the one the baseline names: the tolerance is tied to an image')
     ap.add_argument('--tolerance', type=float, default=None,
                     help='how far a label may drop before it is a regression. Default: the theme\'s measured '
-                         'repeat spread, dark 2.9 / light 1.3, from the runs named beside TOLERANCE.')
+                         'repeat spread, dark 1.5 / light 1.3, from the runs named beside TOLERANCE.')
     # WHAT BACKDROP THIS READING WAS TAKEN ON, and therefore what the number means. Two different questions
     # share this judge and they must not be read as one:
     #   fill  - the canvas was filled with one colour before the capture. Stable, so it is the REGRESSION
@@ -487,7 +496,18 @@ def main():
 
     guest = (a.guest or '').strip()
     recorded_guest = baseline.get('_guest') if isinstance(baseline, dict) else None
+    image = (a.image or '').strip()
+    recorded_image = baseline.get('_image') if isinstance(baseline, dict) else None
     if not (a.record or a.record_missing):
+        if other_machine(recorded_image, image, 'runner image'):
+            print('COULD-NOT-RUN: this baseline was recorded on runner image %r and this run is on %r. The '
+                  'tolerance this judge applies was measured on one image, and a different image can move a '
+                  'label through its font stack alone, so a difference here is not a finding about the label. '
+                  'Record a new baseline on this image and say why in the commit.' % (recorded_image, image))
+            return 3
+        if not recorded_image:
+            print('  NOTE: this baseline records no runner image, so whether its tolerance was measured on this '
+                  'one is unknown. A recording run from now on writes the image beside the ratios.')
         if recorded_guest and guest and guest != recorded_guest:
             print('COULD-NOT-RUN: this baseline was recorded on %r and this run is on %r, so the two readings '
                   'are from different guests and a difference between them is not a finding about the label. '
@@ -559,6 +579,8 @@ def main():
                 keys.append('%s %.2f' % (k, r['median']))
             if guest:
                 baseline['_guest'] = guest
+            if image:
+                baseline['_image'] = image
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
             print('recorded %d label(s) into %s, under %s:' % (len(keys), a.baseline, key_prefix))
             for k in keys:
@@ -698,7 +720,19 @@ def main():
 
 
 
-TOLERANCE = {'dark': 2.9, 'light': 1.3}
+def other_machine(recorded, current, what):
+    """True when a baseline names a different machine than this run, for a field that makes two readings
+    incomparable. Pure, so it can be proved without a device, and used for both the guest and the runner
+    image: a reading from another machine is not a finding about the label."""
+    return bool(recorded and current and recorded != current)
+
+
+# THE FIGURE AND WHY IT IS THAT FIGURE, per theme, because "measured repeat spread" was no longer true of
+# the dark one once the drift came back 0.00: it is now chosen, not measured, and a reason that misdescribes
+# where a number came from is the defect this row was rebuilt to remove.
+TOLERANCE = {'dark': (1.5, 'the smallest ink change worth firing on, four times the 0.00 drift two fill runs '
+                             'showed on runner image 20261129.15.1'),
+             'light': (1.3, 'the moving-wall repeat spread, not yet re-derived on the fill')}
 
 
 def tolerance_for(theme, override):
@@ -710,7 +744,7 @@ def tolerance_for(theme, override):
     if override is not None:
         return float(override), 'given on the command line'
     if theme in TOLERANCE:
-        return TOLERANCE[theme], 'measured repeat spread for the %s theme' % theme
+        return TOLERANCE[theme][0], 'the %s theme: %s' % (theme, TOLERANCE[theme][1])
     return None, ('the theme %r has no measured repeat spread, so how far a label may drop before it is a '
                   'regression was not established. Pass --tolerance, or add the theme to TOLERANCE with the '
                   'runs that measured it.' % theme)
@@ -718,10 +752,10 @@ def tolerance_for(theme, override):
 
 def self_test():
     ok = 0
-    total = 3
+    total = 6
     t, why = tolerance_for('dark', None)
-    if t == 2.9 and 'measured' in why:
-        ok += 1; print('ok   the dark theme takes the measured spread, not a default')
+    if t == 1.5 and 'ink change' in why:
+        ok += 1; print('ok   the dark theme takes its chosen figure and says it was chosen')
     else:
         print('FAIL dark theme gave %r (%s)' % (t, why))
     t, why = tolerance_for('sepia', None)
@@ -734,6 +768,19 @@ def self_test():
         ok += 1; print('ok   an explicit tolerance is used and says it came from the caller')
     else:
         print('FAIL an override returned %r (%s)' % (t, why))
+    if other_machine('ubuntu24 20261129.15.1', 'ubuntu24 20261210.2', 'runner image'):
+        ok += 1; print('ok   a baseline recorded on another runner image is not a finding about the label')
+    else:
+        print('FAIL a different runner image was treated as comparable')
+    if not other_machine('ubuntu24 20261129.15.1', 'ubuntu24 20261129.15.1', 'runner image'):
+        ok += 1; print('ok   the same runner image is comparable')
+    else:
+        print('FAIL the same runner image was treated as a different machine')
+    if not other_machine(None, 'ubuntu24 20261129.15.1', 'runner image') and \
+            not other_machine('ubuntu24 20261129.15.1', '', 'runner image'):
+        ok += 1; print('ok   an unrecorded or unread machine is not called a mismatch, it is called unknown')
+    else:
+        print('FAIL a missing machine name was called a mismatch')
     print('contrast self-test: %d of %d' % (ok, total))
     return 0 if ok == total else 1
 
