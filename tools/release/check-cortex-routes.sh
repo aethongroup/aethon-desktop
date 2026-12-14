@@ -43,12 +43,13 @@ STUB
   scen 9.9.8
   out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
   if [ "$rc" = 1 ] && grep -q 'FAIL: /version/cortex/linux never reported 9.9.9' <<<"$out" && grep -q 'last answer was 9.9.8' <<<"$out" && ! grep -q 'FAIL: /version/cortex/windows' <<<"$out" \
-     && grep -q 'release edit cortex-desktop-v9.9.9 .*--draft=true' "$T/gh.log" && grep -q 'set back to draft' <<<"$out"; then
+     && grep -q 'release edit cortex-desktop-v9.9.9 .*--draft=true' "$T/gh.log" && grep -q 'set back to draft' <<<"$out" \
+     && grep -q 'workflow run dl-worker-deploy.yml' "$T/gh.log" && grep -q 'router deploy requested' <<<"$out"; then
     echo "self-test ok: a linux route that never moves fails naming linux and both versions, and the release goes back to draft"
   else bad=$((bad+1)); echo "self-test FAIL: stale linux route not handled for its reason (exit $rc): $out"; fi
   scen 9.9.8
   out=$(go env REDRAFT_ON_FAIL=) && rc=0 || rc=$?
-  if [ "$rc" = 1 ] && ! grep -q -- '--draft=true' "$T/gh.log" && grep -q 'was already public before this run' <<<"$out"; then
+  if [ "$rc" = 1 ] && ! grep -q -- '--draft=true' "$T/gh.log" && ! grep -q 'dl-worker-deploy' "$T/gh.log" && grep -q 'was already public before this run' <<<"$out"; then
     echo "self-test ok: a release this run did not undraft is never pulled back, and the output says why"
   else bad=$((bad+1)); echo "self-test FAIL: redraft condition (exit $rc): $out"; fi
   [ "$bad" = 0 ] && echo "PASS self-test" || echo "FAIL self-test: $bad case(s)"
@@ -121,6 +122,15 @@ if [ "$fail" != 0 ]; then
     gh release edit "$TAG" --draft=true >/dev/null && [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] \
       && echo "$TAG was set back to draft: the feed cannot hand out what the release page offers" \
       || echo "FAIL: could not set $TAG back to draft; it is still public and the feed disagrees with it"
+    # A pull must ask for the router deploy in the same operation. The router's static /latest rules name a tag
+    # on purpose (so the edge answers without a Worker invocation, which is the meter) and they follow the feed
+    # only when the router deploy runs. On 2026-12-14 a pulled release stayed named by /latest for about 18-20
+    # minutes because nobody asked. The request is made here, where the pull is made, not left to memory.
+    if gh workflow run dl-worker-deploy.yml >/dev/null 2>&1; then
+      echo "router deploy requested: dl-worker-deploy.yml, so the static /latest rules stop naming $TAG"
+    else
+      echo "FAIL: the pull could not request the router deploy (dl-worker-deploy.yml); the static /latest rules may keep naming $TAG until someone runs it"
+    fi
   else
     echo "$TAG was already public before this run, so this run does not pull it back"
   fi

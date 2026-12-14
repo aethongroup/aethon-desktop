@@ -35,6 +35,8 @@ on:
         type: boolean
 permissions:
   contents: write
+  # actions: write, so a pull back to draft can request the router deploy (dl-worker-deploy.yml) itself.
+  actions: write
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
 

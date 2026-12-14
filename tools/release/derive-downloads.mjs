@@ -4274,6 +4274,17 @@ writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 // missing OS segment, an unknown product, an iOS ask - falls through to the Worker, so its real JSON
 // errors and status codes survive.
 if (ASSETS_OUT) {
+  /* DECISION, so nobody re-litigates it: the router's static /latest rules NAME A RELEASE TAG ON PURPOSE.
+     A static rule is answered at the edge with no Worker invocation, and the Worker request meter is the scarce
+     thing (/latest was 11,050 of aethon-dl's 22,620 requests on 2026-12-09; free Worker quota running out is an
+     open item). A version-agnostic rule would cost one invocation per download, and pointing it at /dl would
+     stream the installer through the Worker, so it was refused. The invariant is therefore not "no tag in a
+     rule" but "THE RULES FOLLOW THE FEED, AND A PULL REDEPLOYS": every rule's tag equals the feed row's tag
+     (checked below against the /version sidecar written in this run), and whatever drafts or pulls a release
+     requests the router deploy in the same operation (check-cortex-routes.sh does, with a fixture). The rules
+     carry Cache-Control: no-store (the _headers written below), so nothing in between holds a redirect. Measured
+     2026-12-14: a pulled release stayed named by /latest for about 18-20 minutes because nobody asked for the
+     deploy; that is the failure this decision is built to stop. */
   /* The router's /latest rules come from the rows this run resolved, one per platform, pointing at the
      same address the feed publishes for that row. Not at the door: the feed names the asset, and two
      surfaces answering the same question must not disagree about where a person goes. The door stays
