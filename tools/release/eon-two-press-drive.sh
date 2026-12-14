@@ -42,6 +42,24 @@ tap(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/press: /
 # For a label several controls carry - every starter card has its own CREATE THIS EON - the first one with
 # area is chosen deliberately and said out loud, rather than the matcher quietly picking one.
 tap_first(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/press: /' || fail "no control carrying '$1' was on the screen"; sleep 2; }
+# A control can be in the hierarchy and off the bottom of the screen: the WebView exposes it with zero area,
+# which is present but not pressable, and a press at its centre lands on whatever is behind it. Measured
+# 2026-12-14 on run 49302281143 - the Governance tab carried the delete card, and every node carrying it had
+# no area. Swipe until it has area, and say how many swipes it took.
+scroll_to(){ # <label> [max swipes]
+  local want="$1" max="${2:-6}" i
+  for i in $(seq 1 "$max"); do
+    if $NODE --dump "$LAST" --text "$want" --area-index 0 >/dev/null 2>&1; then
+      [ "$i" -gt 1 ] && echo "scroll: '$want' has area after $((i-1)) swipe(s)"
+      return 0
+    fi
+    adb shell input swipe 540 1500 540 600 300 >/dev/null 2>&1
+    sleep 1
+    dump scrolled
+  done
+  echo "scroll: '$want' still has no area after $max swipes"
+  return 1
+}
 
 step "dismiss the notification prompt the first launch raises"
 # Measured 2026-12-14 on run 49275509261: the whole hierarchy was three nodes - "Allow EON to send you
@@ -82,6 +100,7 @@ tap "Governance"
 sleep 2
 dump gov
 has "Delete entity and its keys" || fail "the Governance tab did not carry 'Delete entity and its keys', so the entity page is not where this drive expects it"
+scroll_to "Delete entity and its keys" || fail "'Delete entity and its keys' is in the hierarchy but never gained area, so it could not be pressed"
 
 step "the first press asks instead of deleting"
 tap "Delete entity and its keys"
