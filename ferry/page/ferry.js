@@ -776,6 +776,17 @@
       // min(92vw,380px) - zero exactly when the window is zero wide. Without this the report cannot
       // tell "the ring is not drawn" from "the page had no width when it was measured".
       out.vw = window.innerWidth; out.vh = window.innerHeight;
+      // The radar's own box and the width CSS gave it. On the device the ring measured 2x2 with the
+      // window 360 wide, which is only possible if the ring's containing block has no width; this
+      // says which box that is and what the stylesheet computed for it, instead of inferring it.
+      try {
+        var radarEl = document.querySelector('.ph-radar');
+        if (radarEl) {
+          var rb = radarEl.getBoundingClientRect();
+          out.radarrect = [Math.round(rb.width), Math.round(rb.height)];
+          out.radarw = getComputedStyle(radarEl).width;
+        }
+      } catch (e) {}
       add('files', document.getElementById('btnFiles'));
       add('folder', document.getElementById('btnFolder'));
       add('settings', document.getElementById('btnSettings'));

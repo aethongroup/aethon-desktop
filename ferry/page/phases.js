@@ -334,7 +334,7 @@
       var pair = el('div', 'ph-pair');
       pair.appendChild(el('div', 'ph-pair-t', T('scanCode')));
       var frame = el('div', 'ph-qr-frame');
-      try { if (A().drawQR) A().drawQR(frame, main.url, 260); } catch (e) {}
+      try { if (A().drawQR) A().drawQR(frame, main.url, 200); } catch (e) {}
       pair.appendChild(frame);
       wrap.appendChild(pair);
     }
@@ -358,18 +358,17 @@
     folder.setAttribute('data-row', 'folder');
     folder.addEventListener('click', function () { press('btnFolder'); });
     acts.appendChild(folder);
-    // The code button stays on a computer, where the code is not on screen. On a phone the code
-    // sits in the space above, so the button that shows it would be a second control for one thing.
-    if (canDrag) {
-      var qr = el('button', 'ph-btn ph-btn-ghost', T('showMine'));
-      qr.type = 'button';
-      // Named in the page's control report like its neighbours, so the gate can press the control a
-      // person sees and check that it does what its label says. A button the report cannot name is a
-      // button nothing checks.
-      qr.setAttribute('data-row', 'qr');
-      qr.addEventListener('click', function () { press('btnQr'); });
-      acts.appendChild(qr);
-    }
+    // The code button is on every screen: the inline code above is drawn only on a window tall
+    // enough to hold it, and a phone - where it is not drawn - still has to be able to show its code
+    // full-screen. Taking it away there left a phone with no way to show a code at all.
+    var qr = el('button', 'ph-btn ph-btn-ghost', T('showMine'));
+    qr.type = 'button';
+    // Named in the page's control report like its neighbours, so the gate can press the control a
+    // person sees and check that it does what its label says. A button the report cannot name is a
+    // button nothing checks.
+    qr.setAttribute('data-row', 'qr');
+    qr.addEventListener('click', function () { press('btnQr'); });
+    acts.appendChild(qr);
     wrap.appendChild(acts);
 
     host.appendChild(wrap);
