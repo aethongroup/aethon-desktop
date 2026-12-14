@@ -129,5 +129,14 @@
             android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
-    </application>
+      <!-- The app has to come back after it replaces itself: the replacement kills this process and the person is
+         left on the home screen. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so the launch from here is
+         a launch of the new build. Found in LUCID first (77f126311) and applied here under the rule that a fix
+         found in one app applies to all of them. -->
+    <receiver android:name=".update.AfterUpdateReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+      </intent-filter>
+    </receiver>
+  </application>
 </manifest>
