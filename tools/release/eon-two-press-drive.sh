@@ -38,10 +38,15 @@ has_prefix(){ $NODE --dump "$LAST" --text "$1" --prefix --any >/dev/null 2>&1; }
 absent(){ $NODE --dump "$LAST" --text "$1" --absent >/dev/null 2>&1; }
 # Presses are aimed at a node with area on the screen: a zero-sized duplicate is the page's own copy, and a
 # tap at its centre lands on whatever is behind it. The matcher says how many it found and which it chose.
-tap(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/press: /' || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
+PRESSABLE="--min-side 40 --max-bottom 1750"
+tap(){ $NODE --dump "$LAST" --text "$1" --area-index 0 $PRESSABLE --tap | sed 's/^/press: /' || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
 # For a label several controls carry - every starter card has its own CREATE THIS EON - the first one with
 # area is chosen deliberately and said out loud, rather than the matcher quietly picking one.
-tap_first(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/press: /' || fail "no control carrying '$1' was on the screen"; sleep 2; }
+tap_first(){ $NODE --dump "$LAST" --text "$1" --area-index 0 $PRESSABLE --tap | sed 's/^/press: /' || fail "no control carrying '$1' was on the screen"; sleep 2; }
+# A control can be in the hierarchy with area and still be peeking in at the bottom edge, where a tap at its
+# centre lands on the navigation bar. Measured 2026-12-14 on run 49303138525 - one swipe brought the delete
+# control to y 1911 on a 1920-tall screen, the press landed at the very edge, and the control never armed.
+# So "pressable" means at least 40px on a side with its bottom above 1750, not merely non-zero area.
 # A control can be in the hierarchy and off the bottom of the screen: the WebView exposes it with zero area,
 # which is present but not pressable, and a press at its centre lands on whatever is behind it. Measured
 # 2026-12-14 on run 49302281143 - the Governance tab carried the delete card, and every node carrying it had
@@ -49,7 +54,7 @@ tap_first(){ $NODE --dump "$LAST" --text "$1" --area-index 0 --tap | sed 's/^/pr
 scroll_to(){ # <label> [max swipes]
   local want="$1" max="${2:-6}" i
   for i in $(seq 1 "$max"); do
-    if $NODE --dump "$LAST" --text "$want" --area-index 0 >/dev/null 2>&1; then
+    if $NODE --dump "$LAST" --text "$want" --area-index 0 $PRESSABLE >/dev/null 2>&1; then
       [ "$i" -gt 1 ] && echo "scroll: '$want' has area after $((i-1)) swipe(s)"
       return 0
     fi

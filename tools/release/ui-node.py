@@ -28,6 +28,11 @@ ap.add_argument("--any", action="store_true",
                 help="presence check: exit 0 when at least one node carries the text, 1 when none does. "
                      "Several nodes is not the same as none - a page can repeat a label and the caller only "
                      "asked whether it is there")
+ap.add_argument("--min-side", type=int, default=0,
+                help="only count a node whose box is at least this many pixels on each side; a control that "
+                     "is peeking in at the bottom edge has area and still cannot be pressed reliably")
+ap.add_argument("--max-bottom", type=int, default=0,
+                help="only count a node whose bottom edge is at or above this y; 0 means no limit")
 ap.add_argument("--area-index", type=int, default=None,
                 help="like --index, but counting only nodes with area on the screen, so a zero-sized "
                      "duplicate cannot be the one tapped")
@@ -76,21 +81,35 @@ if len(hits) > 1 and a.index is None and a.area_index is None and not a.any:
         print(f"  #{i} {node.get('bounds')} '{(node.get('text') or node.get('content-desc') or '').strip()[:60]}'")
     sys.exit(3)
 
-def area(node):
+def box(node):
     n = [int(v) for v in re.findall(r"-?\d+", node.get("bounds") or "")]
-    if len(n) != 4:
-        return 0
+    return n if len(n) == 4 else [0, 0, 0, 0]
+
+def area(node):
+    n = box(node)
     return max(0, n[2] - n[0]) * max(0, n[3] - n[1])
 
+def usable(node):
+    """Present is not the same as pressable: a control can be in the hierarchy with area and still sit half
+    off the bottom of the screen, where a tap at its centre lands on the navigation bar."""
+    n = box(node)
+    if area(node) == 0:
+        return False
+    if a.min_side and (n[2] - n[0] < a.min_side or n[3] - n[1] < a.min_side):
+        return False
+    if a.max_bottom and n[3] > a.max_bottom:
+        return False
+    return True
+
 if a.any:
-    witharea = [n for n in hits if area(n) > 0]
-    print(f"present: {len(hits)} node(s) carry '{a.text}', {len(witharea)} with area")
+    witharea = [n for n in hits if usable(n)]
+    print(f"present: {len(hits)} node(s) carry '{a.text}', {len(witharea)} pressable")
     sys.exit(0 if hits else 1)
 
 if a.area_index is not None:
-    witharea = [n for n in hits if area(n) > 0]
+    witharea = [n for n in hits if usable(n)]
     if a.area_index >= len(witharea):
-        print(f"COULD-NOT-RUN: {len(witharea)} node(s) with area carry '{a.text}', "
+        print(f"COULD-NOT-RUN: {len(witharea)} pressable node(s) carry '{a.text}', "
               f"--area-index {a.area_index} asks for more")
         sys.exit(3)
     hit = witharea[a.area_index]
@@ -106,9 +125,10 @@ y = (nums[1] + nums[3]) // 2
 label = (hit.get("text") or hit.get("content-desc") or "").strip()
 extra = f" (1 of {len(hits)} carrying these words)" if len(hits) > 1 else ""
 print(f"found '{label}' at {x},{y}{extra}")
-if a.tap and area(hit) == 0:
+if a.tap and not usable(hit):
     # A node with no area is a duplicate the page keeps off-screen; tapping its centre taps the page behind it.
-    print(f"COULD-NOT-RUN: the node for '{a.text}' has zero area ({hit.get('bounds')}), so a tap there lands nowhere")
+    print(f"COULD-NOT-RUN: the node for '{a.text}' at {hit.get('bounds')} is not pressable "
+          f"(min-side {a.min_side}, max-bottom {a.max_bottom or 'none'}), so a tap there would land elsewhere")
     sys.exit(3)
 if a.tap:
     subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], check=False)
