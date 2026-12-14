@@ -424,7 +424,7 @@ jobs:
 
       - name: The update must not lose a permission the installed app has
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           APK="${APK:?the build step did not name the APK it wrote}"
@@ -537,7 +537,15 @@ jobs:
         # nobody downloads. A release is only ever made here, from an APK whose gates above passed.
         if: ${{ inputs.publish == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Added 2026-12-14: this step published with secrets.GITHUB_TOKEN and POST /releases answered
+          # 403 "Resource not accessible by integration" (run 49233183937), with this workflow's own
+          # `contents: write` declaration in place. So on this account the declaration is not the
+          # authority: the workflow-permissions policy caps the integration token. Every other release
+          # lane here publishes with RELEASE_TOKEN - the CORTEX desktop lane in cortex-desk-584.yml, and
+          # EON's Android lane, which hit this same 403 on 2026-12-12 and wrote the same reasoning. This
+          # names the token the fleet actually publishes with; GITHUB_TOKEN stays as a fallback that
+          # fails loudly (the same 403) rather than one that looks like a publish.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           APK="${APK:?the build step did not name the APK it wrote}"
@@ -613,7 +621,7 @@ jobs:
       - name: The tag names the commit the APK was built from
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         # Only a publish run creates a tag, so only a publish run can be asked whether the tag names what it
         # built. On publish=false this check compared a tag the run was never going to make against its own
         # commit and went red - 48946795799 ended that way after uploading a perfectly good proof APK, and a
@@ -641,7 +649,7 @@ jobs:
         if: success()
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
@@ -666,7 +674,7 @@ jobs:
       - name: Ask the download feed to rebuild
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}
           # What this release published, so its own route decides instead of a rebuild run any other lane
           # can cancel. Same shape as eon-android-build, lucid-build-mac and nur-android.
