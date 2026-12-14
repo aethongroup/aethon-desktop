@@ -2065,3 +2065,29 @@ the router.
 The filter now names the generator, the modules it imports and the table it derives from. When a pipeline's
 inputs move outside its filter, the pipeline believes it has rebuilt something it did not, and nothing in a
 green run says otherwise.
+
+## No agent cancels a run it did not create (measured 2026-12-14)
+
+Between 09:09:13 and 09:10:03Z four runs were cancelled: two "Download page and update feeds", two "Refresh the
+feeds when a release is published". Every one reported `jobs: 0` - nothing was ever scheduled - and the two
+workflows use different concurrency groups, so no group and no `cancel-in-progress` explains them. Nothing in
+this repository calls the cancel endpoints, and the YAML in both files explicitly queues instead of cancelling,
+with a measurement behind it.
+
+The canceller was us. Lanes had been clearing queued runs by hand all morning to save a runner, and one of them
+reported doing it in those words. The cost is not the runner it saved: the two refresh runs that survived are
+the only reason the download door was current at all, and while the queue was being cleared nobody could tell
+whether the door was stale because the feed was broken or because its run had been shot.
+
+Three rules, because this is a convention and not a tool:
+
+1. **No agent cancels a run it did not itself create.** A duplicate queued run is allowed to run. A wasted
+   runner is cheaper than a door that is stale for an hour while everyone believes it moved.
+2. **A run may be cancelled only by the agent that dispatched it, only before it has jobs, and only with the
+   run id and the reason stated in that agent's report.** A cancellation nobody wrote down reads as a
+   failure to everyone who finds it later.
+3. **A queue a lane thinks is redundant is reported, not cleared.** If the redundancy is real, the workflow's
+   own concurrency settings are where that is decided, with a measurement - not in one lane's shell.
+
+A run that is `cancelled` with zero jobs is a run somebody killed, not a run that failed. Before reading it as
+evidence about the code, find out who.
