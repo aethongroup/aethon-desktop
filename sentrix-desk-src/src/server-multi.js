@@ -510,6 +510,14 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     const url = new URL(req.url, 'http://localhost'); const seg = url.pathname.split('/').filter(Boolean);
+    if (req.method === 'GET' && url.pathname === '/i18n/index.json') {
+      /* The list of languages the console may offer, generated from the same file the packs come from, so
+         a language added to i18n-all.json appears in the picker with nobody editing a second list. An
+         index that disagreed with the packs would offer a language with no text behind it. */
+      let all = {}; try { all = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui', 'i18n-all.json'), 'utf8')); } catch (e) {}
+      const langs = Object.keys(all).sort();
+      return send(res, langs.length ? 200 : 500, langs.length ? { languages: langs } : { error: 'the language packs could not be read' }, 'application/json; charset=utf-8');
+    }
     if (req.method === 'GET' && /^\/i18n\/[A-Za-z-]+\.json$/.test(url.pathname)) { let all = {}; try { all = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui', 'i18n-all.json'), 'utf8')); } catch (e) {} const dict = all[url.pathname.slice(6, -5)]; return send(res, dict ? 200 : 404, dict || {}, 'application/json; charset=utf-8'); }
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const nonce = crypto.randomBytes(16).toString('base64');
