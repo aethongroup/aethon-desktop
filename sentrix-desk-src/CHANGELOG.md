@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.48 - 2026-12-14
+- The colour drift has a gunmetal moment: as the accent passes between blue and violet it lets go of its hue for about sixteen seconds and reads as cold metal instead of another colour, then picks its colour back up. The five colours are untouched. // الانجراف اللوني بقى فيه لحظة رصاصي: وهو بيعدّي بين الأزرق والبنفسجي، اللون بيسيب درجته حوالي ستاشر ثانية ويتقري معدن بارد مش لون تاني، وبعدين يرجع لونه. الخمس ألوان زي ما هي.
+- The template library reads in Arabic: all twenty-six built-in automations carry an Arabic description, shown when the interface is in Arabic. // مكتبة القوالب بقت بالعربي: الـ٢٦ أتمتة المدمجة كلها بقى ليها وصف بالعربي، وبيتعرض لما الواجهة تكون عربي.
+
 ## 2.2.47 - 2026-12-14
 - A confirmation now asks on the button itself: the first press changes the button's own words and the second press does the thing, because the system dialog those buttons used to call never appeared inside the app's own window. Seven of them - restore a version, delete a workflow, delete finished runs, cancel a run, delete a secret, delete a user, remove the company login. // التأكيد بقى على الزرار نفسه: أول ضغطة بتغيّر كلام الزرار والتانية بتنفّذ، لأن نافذة النظام اللي الأزرار دي كانت بتناديها ماكانتش بتظهر جوه نافذة التطبيق. سبعة أزرار - استرجاع نسخة، مسح شغل، مسح التشغيلات اللي خلصت، إلغاء تشغيل، مسح سر، مسح مستخدم، وفصل تسجيل الدخول الشركة.
 - The desktop now carries the phone's number: 2.2.47 in both places, so the version a person reads in the app is the version the store lists. // الديسكتوب بقى شايل رقم الموبايل: ٢.٢.٤٧ في الاتنين، فالإصدار اللي أي حد يقراه في التطبيق هو نفسه اللي المتجر بيقول عليه.
