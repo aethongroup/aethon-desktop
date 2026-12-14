@@ -704,6 +704,45 @@ nothing broke when it changed - but a log that treats 3 as "could not look" woul
 is wrong" as "the releases were unreachable", which is a silent misread of exactly the kind these
 lessons are made of.
 
+## An exit code is not a verdict: when a tool can refuse in its own words, read its words
+
+Two cases, five weeks apart, the same shape.
+
+2026-12-13, `guard-published.sh`: it unpacks a published artifact with 7z. On an NSIS installer under
+p7zip, `7z x` prints `Type = PE`, extracts no file, and exits 0. A guard that trusted that status would
+have passed an installer nobody had unpacked. That one was caught, because the guard looks for the
+directory it expects instead of for the status, and the reasoning was written into that script's header.
+It stayed in that script's header.
+
+2026-12-14, run 49238199138, CORTEX Full's first proving run. `adb shell am start -W -n
+com.aethon.omniverse.full/.MainActivity` answered
+
+    Error type 3
+    Error: Activity class {com.aethon.omniverse.full/com.aethon.omniverse.full.MainActivity} does not exist.
+
+and exited 0. The proof had been written to fail when that command returned non-zero, so it believed it had
+started the app and spent the next two minutes judging the launcher: no paint signal, the opening never
+removed, the launcher in focus, the notification listener not registered, the planted notification never
+received. Every one of those reds was the harness. The harness named the wrong component because it
+composed the activity name out of the package id instead of reading it out of the APK - the same error the
+package id itself had already been fixed for an hour earlier, in the same script.
+
+The rule, and it holds for any tool that can answer in words as well as in a status:
+
+    when a tool can refuse in its own words, read its words and fail on them. Its status says whether it
+    ran, not whether it worked.
+
+Both were latent for the same reason: the input happened to be right. The plain package's composed activity
+name resolved correctly, so the check could not fire until a flavour with a different applicationId was
+proved; the 7z case could not fire until an installer was unpacked on a runner whose extractor behaved
+differently from the one it was written on. Neither could have been found by asking the tool whether it had
+succeeded.
+
+The repair is the same in both places: grep the output for the refusal the tool actually prints
+(`Type = PE` / `no resources directory`; `Error type 3` / `does not exist`), and make that a named failure
+with the line quoted, beside the exit code rather than instead of it. The exit code still catches a tool
+that never ran; only the words catch one that ran and refused.
+
 ## "cancelled" is two states wearing one word
 
 11 December. Run 48667566933 (`lucid-build-win.yml`) ended as `cancelled` at 23:37:37Z after 40m13s. The
