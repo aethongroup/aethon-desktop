@@ -1479,7 +1479,8 @@ jobs:
           # ("$WORKER_HOST/version/cortex" above), so the comparison strips the scheme and the path to
           # get the host, and the workflow carries no second copy of the address the hygiene lint refuses.
           WH=${WORKER_HOST#*://}; WH=${WH%%/*}
-          case "$GH_LOC" in *"$WH"*) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC', which is not the Worker at $WH - the link in someone's hands would stop resolving"; exit 1;; esac
+          GH_HOST=${GH_LOC#*://}; GH_HOST=${GH_HOST%%/*}
+          case "$GH_HOST" in "$WH") ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC' (host '$GH_HOST'), which is not the Worker at $WH - the link in someone's hands would stop resolving"; exit 1;; esac
           echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC"
 
           if [ "$CORTEX_MEASURED" = "1" ]; then
