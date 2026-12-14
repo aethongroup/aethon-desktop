@@ -83,6 +83,18 @@
             android:name=".control.ControlNotify$StopReceiver"
             android:exported="false" />
 
+        <!-- Android kills the app when its package is replaced and nothing brought it back: run 49377566690
+             moved 1.10.41 to 1.10.44 and then read "reopen: no - 90s of reading, the app was never the resumed
+             activity". This is the one broadcast the system sends to the new package; it opens the app again.
+             Not exported: only the system may send it. -->
+        <receiver
+            android:name=".update.AfterUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
