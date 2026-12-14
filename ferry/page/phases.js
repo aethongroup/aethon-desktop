@@ -159,6 +159,15 @@
       radar.appendChild(need);
     }
 
+    // What the gate asserts: the state, and the exact words on screen.
+    var st = A().state;
+    if (st) {
+      st.addrState = main ? 'ok' : 'none';
+      st.addrWords = main
+        ? hostOf(main.url) + ' | ' + T('net_' + (main.kind || 'wifi'))
+        : T('needHotspot') + ' | ' + T('openHotspot') + ' | ' + T('devicesEmptyNoAddr');
+    }
+
     var devs = devices();
     for (var i = 0; i < devs.length && i < 6; i++) {
       var p = blipPos(i);
@@ -223,7 +232,10 @@
     lh.appendChild(el('em', null, String(devs.length)));
     list.appendChild(lh);
     if (!devs.length) {
-      list.appendChild(el('div', 'ph-empty', T('devicesEmpty')));
+      // The sentence has to follow the address above it. Telling him to open an address the screen
+      // is not showing is the same lie as a carrier address in the big slot: a screen that
+      // contradicts itself two lines apart is worse than either line being wrong on its own.
+      list.appendChild(el('div', 'ph-empty', T(main ? 'devicesEmpty' : 'devicesEmptyNoAddr')));
     } else {
       for (var j = 0; j < devs.length && j < 4; j++) {
         var r = el('div', 'ph-dev');

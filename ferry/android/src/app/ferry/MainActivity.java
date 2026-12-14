@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
                 final String params = intentParams();
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        String url = "http://127.0.0.1:" + p + "/";
+                        String url = "http://127.0.0.1:" + p + "/" + testAddrQuery();
                         if (style != null && style.length() > 0) {
                             url = url + "?style=" + android.net.Uri.encode(style);
                         }
@@ -674,6 +674,25 @@ public class MainActivity extends Activity {
      * because the window kept the dark default from styles.xml and never heard otherwise. So
      * the theme is read out of the page once it has finished loading as well - the same fact
      * from the other side, and it cannot miss. */
+    /* The gate has to see the state his phone was in - mobile data, no hotspot - on an emulator that
+     * always has a LAN address, and a state that can only be photographed once on one phone is a
+     * state nobody checks again. So the app takes exactly one extra and nothing else: a forced
+     * address state, which it appends to its OWN engine URL as the page's test parameters. It cannot
+     * be pointed at another address, the value is one of three words, and every use is logged with
+     * TEST in the line so a run that used it can never be mistaken for a normal one. Without the
+     * extra this returns an empty string and the app loads exactly what it always loaded. */
+    private String testAddrQuery() {
+        String v = null;
+        try { v = getIntent() == null ? null : getIntent().getStringExtra("ferry.addrstate"); } catch (Throwable t) { v = null; }
+        if (v == null) return "";
+        if (!v.equals("carrier") && !v.equals("wifi") && !v.equals("none")) {
+            android.util.Log.i("FERRY", "TEST: ferry.addrstate=" + v + " is not one of carrier, wifi, none - ignored");
+            return "";
+        }
+        android.util.Log.i("FERRY", "TEST: address state forced to " + v + " by intent extra");
+        return "?addrstate=" + v + "&testmode=addr";
+    }
+
     private void applyPageTheme(final WebView v) {
         if (Build.VERSION.SDK_INT < 19 || v == null) return;
         v.evaluateJavascript(

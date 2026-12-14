@@ -66,6 +66,7 @@
     startTransfer: 'Start transfer',
     accessTitle: 'Access',
     devicesEmpty: 'No device yet. Open this address on the other phone.',
+    devicesEmptyNoAddr: 'Turn the hotspot on first. There is no address for the other phone to open yet.',
     inFlight: 'In flight',
     doneTitle: 'Done',
     doneEmpty: 'Nothing has moved yet.',
@@ -678,6 +679,36 @@
    * Switching to Arabic mirrors the header and re-wraps every row, which is exactly what the gate
    * does before it presses them; on 2026-12-12 that made four different rows press the access icon
    * and photograph the same sheet four times, and the run reported four rows working. */
+  /* The gate's forced address state, and only the gate's. It needs BOTH parameters and it says so
+   * by name when one is missing, so a real run - which loads the bare URL the app builds - can never
+   * land in this state by accident, and a URL that asks for it alone is told why it was refused.
+   * The gate needs it because an emulator always has a LAN address, and a state that can only be
+   * photographed once on one phone is a state nobody checks again. */
+  function applyAddrOverride(data) {
+    try {
+      var m = /[?&]addrstate=([a-z]+)/.exec(location.search);
+      if (!m) return data;
+      if (!/[?&]testmode=addr/.test(location.search)) {
+        console.log('FERRY: addrstate ignored - testmode=addr is required and was not given');
+        return data;
+      }
+      var want = m[1];
+      if (want === 'carrier') {
+        data.addresses = [{ iface: 'rmnet_data0', address: '10.180.62.110', url: 'http://10.180.62.110:8080/', kind: 'carrier' }];
+        data.usable = []; data.main = null;
+      } else if (want === 'wifi') {
+        data.addresses = [{ iface: 'wlan0', address: '192.168.1.42', url: 'http://192.168.1.42:8080/', kind: 'wifi' }];
+        data.usable = data.addresses.slice(); data.main = data.addresses[0];
+      } else if (want === 'none') {
+        data.addresses = []; data.usable = []; data.main = null;
+      } else {
+        console.log('FERRY: addrstate=' + want + ' is not one of carrier, wifi, none - ignored');
+      }
+      console.log('FERRY: addrstate forced to ' + want + ' (test mode)');
+      return data;
+    } catch (e) { return data; }
+  }
+
   function reportRects() {
     try {
       if (!(window.FerryNative && window.FerryNative.mark)) return;
@@ -705,6 +736,11 @@
       // able to tell that Arabic is what happened. On 2026-12-12 it pressed a row it believed was
       // Arabic, the app came up in Spanish, and the step still read "pressing Arabic applied a language".
       out.langcode = String(state.lang || '');
+      // What the screen says about the address, so the gate can assert the words rather than that
+      // something rendered. A gate that can only see that a screen drew cannot tell whether the
+      // screen is telling the truth.
+      out.addrstate = String(state.addrState || '');
+      out.addrwords = String(state.addrWords || '');
       // which candidate look is on the page, if any - empty when the address asked for none, which
       // is the state a person's own build is always in
       out.style = String(document.documentElement.getAttribute('data-style') || '');
@@ -937,6 +973,7 @@
 
   function loadInfo(cb) {
     getJSON('/api/info', function (err, data) {
+      if (data) data = applyAddrOverride(data);
       if (!err && data) state.info = data;
       renderInfo();
       if (cb) cb();

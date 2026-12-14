@@ -1099,6 +1099,49 @@ if tap_named qr; then
   fi
 fi
 
+# ---------------------------------------------------------------- 8. the state his phone was in
+# His screenshot was a phone on mobile data with no hotspot: the screen offered 10.180.62.110, which
+# nothing on any other device can dial. An emulator always has a LAN address, so that state is
+# reachable only through the app's one test extra - and it is checked on every run, not once, because
+# a state that can only be photographed on one phone is a state nobody checks again.
+#
+# What is asserted is the words, not that a screen drew: the sentence has to be the one in the
+# Arabic pack, the control that opens the hotspot settings has to be there, and the device list has
+# to stop telling him to open an address the screen above it is not showing. A screen that renders
+# and says nothing useful passes "something rendered" and fails all three.
+say "no reachable address: mobile data, no hotspot"
+adb shell am force-stop app.ferry >/dev/null 2>&1 || true
+sleep 2
+allow_prompt
+adb shell am start -W -n app.ferry/.MainActivity --es ferry.addrstate carrier > "$EV/noaddr-start.txt" 2>&1 || true
+wait_page || true
+sleep 8
+shot his-size-no-hotspot
+if rows_now; then
+  got_state=$(jq -r '.addrstate // ""' "$EV/rows.json")
+  got_words=$(jq -r '.addrwords // ""' "$EV/rows.json")
+  want_need=$(jq -r '.needHotspot // ""' ferry/page/i18n/ar.json)
+  want_open=$(jq -r '.openHotspot // ""' ferry/page/i18n/ar.json)
+  want_empty=$(jq -r '.devicesEmptyNoAddr // ""' ferry/page/i18n/ar.json)
+  echo "the page reports address state '$got_state'"
+  echo "and says: $got_words"
+  [ "$got_state" = "none" ] || bad "with a carrier-only address the page still reports '$got_state', so it is offering an address that cannot work"
+  case "$got_words" in
+    *"$want_need"*) echo "it carries the sentence that says there is no hotspot yet" ;;
+    *) bad "the page does not carry the no-hotspot sentence from the Arabic pack, so it does not say why there is no address" ;;
+  esac
+  case "$got_words" in
+    *"$want_open"*) echo "it carries the control that opens the hotspot settings" ;;
+    *) bad "the page carries no control to open the hotspot settings" ;;
+  esac
+  case "$got_words" in
+    *"$want_empty"*) echo "the device list says to turn the hotspot on instead of opening an address that is not there" ;;
+    *) bad "the device list still tells him to open an address the screen is not showing" ;;
+  esac
+else
+  bad "the page reported nothing after the forced carrier state, so the no-hotspot screen was not measured"
+fi
+
 say "verdict"
 if [ "$FAIL" != "0" ]; then
   echo "FAIL one or more device checks"
