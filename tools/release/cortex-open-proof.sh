@@ -576,14 +576,17 @@ if [ -n "$EXPECT_SVC" ]; then
     fail "the listener's event never reached the page while the app was in front, so the panel cannot be showing it (the page logged: $(grep -m1 'notif event' ev/panel.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'nothing'))"
   fi
   # Open CORTEX's own panel and plant a second one: the page's own line then says shade=open, which is the
-  # state in which it redraws the list. The swipe starts at the top edge, measured from the emulator's size
-  # rather than assumed.
+  # state in which it redraws the list. The swipe starts below the system status bar on purpose. Started at the
+  # very top edge it is the SYSTEM's gesture, and the frame that produced on run 49244821463 was Android's own
+  # quick-settings shade with CORTEX behind it - a picture of the wrong panel. CORTEX has its own shade (the
+  # page's #shade), which the page opens for a swipe that begins inside the WebView.
   SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
   SW=${SIZE%% *}; SH=${SIZE##* }
+  SY=$(( ${SH:-0} / 24 )); [ "$SY" -lt 80 ] && SY=80
   if [ -n "${SW:-}" ] && [ -n "${SH:-}" ]; then
-    adb shell input swipe "$((SW/2))" 2 "$((SW/2))" "$((SH*2/3))" 300 >/dev/null 2>&1 || true
+    adb shell input swipe "$((SW/2))" "$SY" "$((SW/2))" "$((SH*2/3))" 300 >/dev/null 2>&1 || true
   else
-    adb shell input swipe 540 2 540 1200 300 >/dev/null 2>&1 || true
+    adb shell input swipe 540 80 540 1200 300 >/dev/null 2>&1 || true
   fi
   sleep 2
   post_notification cortexproof-shade 'shown with the panel open' > ev/panel-post-2.txt 2>&1 || true
@@ -610,6 +613,23 @@ if [ -n "$EXPECT_SVC" ]; then
     esac
   else
     fail "no frame of the open panel was captured"
+  fi
+  # A second frame with the system shade out of the way, because the first one may be Android's shade over the
+  # app rather than the app's own panel. BACK closes the system shade and the page keeps its own shade open, so
+  # this is the frame that shows CORTEX's list. Both are kept and both are printed: the pair is what says which
+  # panel a person would be looking at, and one frame alone was read as the app's panel when it was not.
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+  adb exec-out screencap -p > ev/cortex-shade-app.png 2>/dev/null || true
+  if [ -s ev/cortex-shade-app.png ]; then
+    frame_has_content ev/cortex-shade-app.png; src=$?
+    case $src in
+      0) echo "PASS: a second frame was captured with the system shade closed (ev/cortex-shade-app.png) - this is the one that should show the app's own panel holding the row" ;;
+      1) echo "NOTE: the frame after the system shade closed is one flat colour, so the app's own panel was not open behind it (ev/cortex-shade-app.png)" ;;
+      *) echo "NOTE: the frame after the system shade closed could not be measured (ev/cortex-shade-app.png)" ;;
+    esac
+  else
+    echo "NOTE: no frame was captured after the system shade closed"
   fi
   echo "    what this does not prove, said here rather than left implied: the row's text. The release WebView exposes no text to this gate, so the evidence for the row itself is the captured frame beside the page's own log line."
 fi
