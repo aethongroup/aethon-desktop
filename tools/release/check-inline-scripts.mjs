@@ -23,6 +23,7 @@ import { readFileSync, existsSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { whyFailed } from '../ci/child-failure.mjs';
 
 // Scripts that are not JavaScript. A page may carry JSON or a template inside a <script> tag and neither is
 // code: checking those as JavaScript would report a syntax error about data, which is a false red.
@@ -58,7 +59,12 @@ function nodeCheck(code, type, dir, n, startLine) {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
     return null;
   } catch (e) {
-    const err = (e.stderr || e.stdout || Buffer.from('')).toString();
+    /* A child that failed is reported through whyFailed, so the row names how it ended as well as what it
+       said. The catch rule (tools/ci/lint-child-failures.py) failed this line on run 49350872397 - the
+       sentence carried node's output but never its exit status, and a check killed by a signal prints
+       neither. Taken as a one-line mechanical fix, the way the same rule was taken in build-id-fleet.mjs,
+       so the wording lives in one place. */
+    const err = (e.stderr || e.stdout || Buffer.from('')).toString() || whyFailed(e);
     // The line node reports is a line of the temp file. Say the page's line instead: a number a person has to
     // translate is a number they will not use. The first line of node's message carries "<file>:<line>".
     const out = err.trim().split('\n').filter(Boolean).slice(0, 3).map((ln) => {
