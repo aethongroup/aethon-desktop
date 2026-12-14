@@ -58,9 +58,12 @@ check() { # name expected_exit expected_phrase control_exit build_exit mid_contr
   # The stub reads its own exit from the file named for the leg it is running.
   cat > "$TMP/leg.sh" <<'STUB'
 #!/usr/bin/env bash
+# The marker line is how a row knows the stub drove this leg at all. Without it a row that expects 3 is
+# satisfied by any collapse to could-not-run, and that is exactly what run 49279108053 did: the real gate
+# ran against an empty stub APK, said "could not be measured", and four rows that expect 3 called it a pass.
 case "$APK" in
-  *control.apk) exit "$(cat "$CONTROL_EXIT_FILE")" ;;
-  *)            exit "$(cat "$BUILD_EXIT_FILE")" ;;
+  *control.apk) echo "STUB-RAN: leg on control.apk exits $(cat "$CONTROL_EXIT_FILE")"; exit "$(cat "$CONTROL_EXIT_FILE")" ;;
+  *)            echo "STUB-RAN: leg on build.apk exits $(cat "$BUILD_EXIT_FILE")"; exit "$(cat "$BUILD_EXIT_FILE")" ;;
 esac
 STUB
   chmod +x "$TMP/leg.sh"
@@ -87,7 +90,15 @@ STUB
   fi
   case "$out" in
     *"$want_phrase"*) echo "PASS: $name (exit $rc, said \"$want_phrase\")" ;;
-    *) echo "FAIL: $name - exit $rc was right and the sentence was not: wanted \"$want_phrase\""; echo "$out" | sed 's/^/    /'; FAILS=$((FAILS+1)) ;;
+    *) echo "FAIL: $name - exit $rc was right and the sentence was not: wanted \"$want_phrase\""; echo "$out" | sed 's/^/    /'; FAILS=$((FAILS+1)); return ;;
+  esac
+  # Every row also has to show that the stub drove the control leg, at the exit this row planted. A row that
+  # expects 3 is the weakest row there is - 3 means "could not measure", so any collapse to could-not-run
+  # satisfies its code - and the only thing that tells a stub's 3 from the real gate's 3 is that the stub
+  # says it ran. This is the row-level version of the defect run 49279108053 found.
+  case "$out" in
+    *"STUB-RAN: leg on control.apk exits $c"*) : ;;
+    *) echo "FAIL: $name - exit $rc and the sentence were right, but the stub never drove the control leg at exit $c, so this row's answer came from something other than the stub"; echo "$out" | sed 's/^/    /'; FAILS=$((FAILS+1)) ;;
   esac
 }
 
