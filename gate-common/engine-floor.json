@@ -1,0 +1,35 @@
+{
+  "_what": "The oldest rendering engine a shipped surface must work on. Read by gates; see engine-floor.md for the why.",
+  "_updated": "2026-12-14",
+  "android_webview": {
+    "max_chrome": 86,
+    "confidence": "measured-upper-bound",
+    "evidence": "FERRY device gate 49342883644: the search ring measured 2x2 px on the device and 248x248 in desktop Chrome; the only difference was inset:0, which Chrome 87 introduced. The engine therefore predates 87.",
+    "exact_version_source": "ev/webview.txt in every gate artifact from 2026-12-14 onward (dumpsys webviewupdate)",
+    "open": "the exact version, until a run carrying ev/webview.txt is read"
+  },
+  "properties": {
+    "inset": 87,
+    "inset-inline": 87,
+    "margin-inline": 87,
+    "padding-inline": 87,
+    "border-inline": 87,
+    "aspect-ratio": 88,
+    ":is": 88,
+    ":where": 88,
+    "flex gap": 84,
+    "grid gap": 66,
+    "dvh": 108,
+    "svh": 108,
+    "lvh": 108,
+    "color-mix": 111,
+    ":has": 105,
+    "@container": 105,
+    "backdrop-filter": 76,
+    "min()": 79,
+    "max()": 79,
+    "clamp()": 79,
+    "position: sticky": 56
+  },
+  "_rule": "A surface that ships inside an APK may not use a property whose Chrome version is greater than android_webview.max_chrome. A website may; that floor is a product decision and is not recorded here."
+}
