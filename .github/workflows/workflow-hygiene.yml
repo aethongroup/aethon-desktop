@@ -444,6 +444,9 @@ jobs:
         run: node tools/release/web-tree-stamp.mjs --selftest
       - name: Every web tree that carries a stamp carries its own bytes
         run: node tools/release/web-tree-stamp.mjs --tree all
+      - name: The identity module still refuses a tree that disagrees with itself
+        if: always()
+        run: node tools/release/stamp-identity.mjs --self-test
 
   web-release-selftest:
     # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)

@@ -36,6 +36,8 @@
     ],
     "meta": "lucid-build",
     "id_def": 3,
+    "stamp_manifest": "tools/release/stamp-identity.mjs",
+    "stamped_in_tree": true,
     "owner": "aethon-desktop"
    },
    "min_files": 50,
@@ -548,6 +550,8 @@
     ],
     "meta": "build",
     "id_def": 3,
+    "stamp_manifest": "tools/release/stamp-identity.mjs",
+    "stamped_in_tree": true,
     "owner": "aethon-desktop"
    }
   },

@@ -64,7 +64,7 @@ for (const [name, spec] of Object.entries(products)) {
        * writeManifest module, and only CORTEX ships one. A product whose module is missing would be declared
        * managed and then refuse at every commit, so the message says which of the two gaps it has rather than
        * offering a declaration that cannot work. */
-      const mod = path.join(root, add, 'tools/stamp-manifest.mjs');
+      const mod = path.join(root, (web.build && web.build.stamp_manifest) || path.join(add, 'tools/stamp-manifest.mjs'));
       const why = fs.existsSync(mod)
         ? 'declare it true (this tool re-stamps) or false (something else does)'
         : `and even declared true this tool could not re-stamp it, because there is no ${path.join(add, 'tools/stamp-manifest.mjs')} - the product's own manifest writer, which is the module this tool calls. So the gap is a missing module, not only a missing declaration`;
@@ -105,9 +105,14 @@ for (const [name, spec] of Object.entries(products)) {
   if (r.ok && r.build === derived) { clean.push(name); continue; }
 
   const detail = r.ok ? `carriers say ${r.build}, the bytes derive ${derived}` : (r.fails || r.absent || []).join('; ');
-  const mod = path.join(root, treeKey, 'tools/stamp-manifest.mjs');
+  /* The module that writes this tree's identity. A product may declare where it lives (web.build.stamp_manifest)
+   * - ident and lucid share tools/release/stamp-identity.mjs rather than each carrying a copy - and a product
+   * that declares nothing keeps the older convention of one module beside its tree, which is where CORTEX's
+   * lives. Either way the module is the product's, not this tool's. */
+  const declared = web.build && web.build.stamp_manifest;
+  const mod = declared ? path.join(root, declared) : path.join(root, treeKey, 'tools/stamp-manifest.mjs');
   if (!fs.existsSync(mod)) {
-    const msg = `${name}: carriers disagree with the bytes (${detail}) and there is no ${path.join(treeKey, 'tools/stamp-manifest.mjs')} to restamp it with`;
+    const msg = `${name}: carriers disagree with the bytes (${detail}) and there is no module to restamp it with (looked for ${declared || path.join(treeKey, 'tools/stamp-manifest.mjs')})`;
     if (checkOnly) blocked.push(msg); else skipped.push(msg + ' - this tool will not guess which field holds the id');
     continue;
   }
