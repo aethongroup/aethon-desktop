@@ -143,7 +143,22 @@ if [ "$SHA" = yes ]; then
   case "$KIND" in
     deb)
       sudo apt-get update -qq || true
-      if sudo apt-get install -y -qq "$FILE"; then INSTALLED=yes; APP_CMD=(ferry); fi
+      # The command to run comes from the package that was just installed, not from a literal. It was
+      # APP_CMD=(ferry), so every product that is not FERRY installed correctly and then failed to launch
+      # with "dbus-run-session: failed to exec 'ferry': No such file or directory" - EON's 1.12.23 linux leg
+      # died exactly that way, and the sentence named a binary that product does not ship. The desktop entry
+      # the deb installs names the executable, which is the app a person clicks.
+      if sudo apt-get install -y -qq "$FILE"; then
+        INSTALLED=yes
+        DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
+        BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true )
+        if [ -z "$BIN" ] || ! command -v "$BIN" >/dev/null 2>&1; then
+          echo "FAIL: the installed package names no runnable command (desktop entry: ${DESK:-none}), so nothing could be launched"
+          exit 1
+        fi
+        echo "launching $BIN, from ${DESK}"
+        APP_CMD=("$BIN")
+      fi
       ;;
     appimage)
       if chmod +x "$FILE"; then INSTALLED=yes; APP_CMD=("$FILE" --appimage-extract-and-run); fi
