@@ -583,10 +583,13 @@ if [ -n "$EXPECT_SVC" ]; then
   post_notification cortexproof-shade 'shown with the panel open' > ev/panel-post-2.txt 2>&1 || true
   for i in $(seq 1 15); do
     adb logcat -d -s ${TAG}:I > ev/panel-open.logcat.txt 2>/dev/null || true
-    grep -q 'notif event action=posted key=.*cortexproof-shade shade=open' ev/panel-open.logcat.txt && break
+    grep -q 'notif event action=posted key=.*cortexproof-shade.*shade=open' ev/panel-open.logcat.txt && break
     sleep 1
   done
-  if grep -q 'notif event action=posted key=.*cortexproof-shade shade=open' ev/panel-open.logcat.txt; then
+  # The key is userid|pkg|id|tag|uid, so the uid sits between the tag and the state: "cortexproof-shade" and
+  # "shade=open" are never adjacent. Written adjacent, this row went red on run 49243549401 while printing
+  # the line that satisfied it - "key=0|com.android.shell|2020|cortexproof-shade|2000 shade=open".
+  if grep -q 'notif event action=posted key=.*cortexproof-shade.*shade=open' ev/panel-open.logcat.txt; then
     echo "PASS: with CORTEX's panel open, a notification from another app arrived and the page took it in the open state - the branch that redraws the list"
   else
     fail "with the panel opened by a swipe from the top edge, a planted notification did not arrive in the open state ($(grep -m1 'cortexproof-shade' ev/panel-open.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no event for it'))"
