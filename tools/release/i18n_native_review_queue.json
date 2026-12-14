@@ -20,6 +20,193 @@
    "observed": "2026-12-11",
    "source_shape": "literal count sentence; the 3 and 10 cells carry ملفات",
    "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "la",
+   "key": "Button",
+   "carries": "Button",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "ku",
+   "key": "Padding",
+   "carries": "Padding",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "haw",
+   "key": "Element ID",
+   "carries": "Element ID",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "haw",
+   "key": "Padding",
+   "carries": "Padding",
+   "reads_as": "English label",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "rw",
+   "key": "Applied to selected {t}. Save page to keep changes.",
+   "carries": "Applied to selected {t}. Save page to keep changes.",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "sentence",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "rw",
+   "key": "Button",
+   "carries": "Button",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "rw",
+   "key": "Padding",
+   "carries": "Padding",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "ny",
+   "key": "Padding",
+   "carries": "Padding",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Hero",
+   "carries": "Hero",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Card",
+   "carries": "Card",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Heading",
+   "carries": "Heading",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Link URL (anchor)",
+   "carries": "Link URL (anchor)",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Image alt text",
+   "carries": "Image alt text",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Element ID",
+   "carries": "Element ID",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Padding",
+   "carries": "Padding",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Corner radius",
+   "carries": "Corner radius",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "FORGE",
+   "locale": "sn",
+   "key": "Element text",
+   "carries": "Element text",
+   "reads_as": "English",
+   "observed": "2026-12-14",
+   "source_shape": "short interface label",
+   "why_here": "the translate route has no model for this language at all, so this is a gap in the tooling rather than a translation decision",
+   "status": "awaiting-native-check"
   }
  ]
 }
