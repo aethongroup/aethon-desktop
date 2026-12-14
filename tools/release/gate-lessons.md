@@ -2507,3 +2507,31 @@ the numbers that disagree, and decide only on what survived. A frame presented a
 has contradicted itself is worse than no frame, because the person deciding cannot see which of the two they
 are looking at.
 
+
+## A run that cancels itself: two causes, and only one of them is benign
+
+2026-12-14, three cancellations in one afternoon. The API says the same thing about all of them -
+`conclusion: cancelled`, `cancelled_at: null`, no actor, `run_attempt: 1` - so the conclusion alone cannot
+tell a supersede from a run somebody stopped. What tells them apart is a timestamp comparison nobody had made:
+
+  deploy 49319518413  created 15:16:35  cancelled 15:18:35   next push run created 15:18:34  -> superseded
+  deploy 49319942472  created 15:18:34  cancelled 15:24:51   next push run created 15:24:49  -> superseded
+  gate   49279108053  created 11:47:39  cancelled 13:37:24   next run in its group created 13:43:52  -> NOT superseded
+
+The two deploys are GitHub's own concurrency behaviour: with `cancel-in-progress: false` a group keeps one
+running run and one queued run, and a newer arrival cancels the older *queued* one. The deploy workflow's
+concurrency comment says "Never cancelled", which is true of a running deploy and false of a queued one. That
+is a comment to correct, not a behaviour to change - losing a queued deploy whose successor carries the same
+tree is what keeps the queue short.
+
+The third is not that. 49279108053 was a `workflow_dispatch` run that had been executing for 49 minutes when
+it stopped, six minutes before anything else entered its group, with no `cancelled_at` and no reason recorded.
+The only paths in this repository that can cancel a run with write access are `tools/ci/cancel-run.mjs` (which
+refuses the release-critical runs by its own rule) and the console's "Cancel this run" button, which POSTs
+`/api/runs/<id>/cancel`. So the provenance of that one is "a holder of write access, not the workflow, and the
+API keeps no record of which".
+
+The rule: compare the cancellation's `updated_at` with the `created_at` of the next run in the same group
+before calling anything a supersede, and write down which of the two it was. "Cancelled, cause unknown" is the
+state that later gets read as a flake when it was not - and for a run that can publish, an unexplained stop is
+a hole in the provenance of everything built after it.
