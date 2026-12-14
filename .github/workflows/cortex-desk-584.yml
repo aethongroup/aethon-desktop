@@ -46,6 +46,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Pillow, which the build's opening-screen mark check needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The build runs tools/make-open-mark.py --check, and without Pillow that tool reports COULD-NOT-RUN and
+          # stops the build ("this needs Pillow (PIL) and the environment has none. That is the environment, not
+          # drift in the marks"). build-id-invariant.yml installs it for the same reason. Measured 2026-12-14:
+          # run 49371250770's web job died there, on the environment, not on the tree.
+          python3 -m pip install --quiet pillow || { echo "FAIL: Pillow did not install, so the build's opening-screen mark check cannot run"; exit 1; }
       - name: Build the commit's site tree
         shell: bash
         run: |
