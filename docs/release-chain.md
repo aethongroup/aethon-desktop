@@ -1,0 +1,64 @@
+# The release chain: a release becomes a served download in four steps
+
+Written 2026-12-14, after a release published ninety seconds after a feed generation blocked a site
+deploy for an hour while looking like four unrelated gate failures.
+
+A release is not served when it is published. It is served when four things have happened, in this
+order, each in its own workflow, each reading what the one before it wrote. Doing any of them by hand
+breaks the receipt that makes the next one legitimate.
+
+## 1. The feed
+
+`downloads-page.yml` (dispatch or push to its paths) runs `tools/release/derive-downloads.mjs` and
+publishes the download page, `versions.json`, the per-product `/version` documents, and the router's
+static `/latest` table. It reads the GitHub releases, so a release published one minute after it runs
+is not in it.
+
+The feed carries the moment it was generated. Everything downstream compares against that moment, so
+the timestamp is the thing to read first when a row looks stale.
+
+## 2. The router
+
+`dl-worker-push-deploy.yml` deploys the Worker and its static table, then proves it: every `/latest`
+row must hand back the tag and file `/version` names for the same product and platform. Its own
+readback is what turns a deploy into evidence - and a failed readback rolls the Worker back to the
+version that was serving.
+
+The deploy builds a PINNED commit: it waits for main to go quiet and pins the newest commit, so the
+tree it builds carries the push that triggered it plus anything that landed while it waited. It
+refuses if the triggering commit is not in the pinned commit's history, which is the one case where
+that property breaks.
+
+## 3. The pins
+
+`pins-follow-releases.yml` compares the site's pin table against what the ROUTES answer and moves a
+pin only when they disagree. It commits as the CI identity and writes a receipt into the site's
+`tools/pins-at.json`: `{pins_at, run, source_sha}` - when it resolved, which run did it, and which
+site tree that run judged.
+
+That receipt is what lets a hand-written pin file through the site's author gate, and the gate proves
+it rather than believing it: the run is queried and must be completed and green, `source_sha` must be
+an ancestor of the tree being deployed, and `install/versions.json` must be byte-identical between
+them. A run that reports success with no job of its own is refused - a run that never started is not
+a run that passed.
+
+## 4. The site
+
+`tools/deploy.sh` in the site repository runs the gates and publishes. Two of them decide whether a
+release that exists can be served:
+
+- **built not served** compares the site's feed against the RELEASES. A row behind a build that exists
+  and that the baseline does not name is a stop, with the row named and the reason: usually "the next
+  generation carries it, and this is not a row the feed could have known".
+- **look digest** compares the built tree against the live site and refuses a look change. A change a
+  person has decided is right goes through a CLASS - `LOOK_ALLOW_CLASS=i18n` - which names what
+  changed and refuses everything outside it. It is never a path and never a free-text reason.
+
+## What this means when a deploy will not go
+
+Read the timestamps before the gates. If the newest release was published after the feed's
+`generated` moment, the answer is not a gate fix: it is step 1, then 2, then 3, then 4.
+
+Do not regenerate the feed by hand to skip the wait. A hand-moved pin has no receipt for the tree it
+creates, and the site's author gate will refuse it - correctly, because a pin decides what the store
+tells a person to install.
