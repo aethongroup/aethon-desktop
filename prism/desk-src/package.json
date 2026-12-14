@@ -59,7 +59,7 @@
     },
     "artifactName": "PRISM-${os}-${arch}-${version}.${ext}",
     "deb": {
-      "afterInstall": "after-install.sh"
+      "afterInstall": "build/after-install.sh"
     }
   },
   "devDependencies": {
