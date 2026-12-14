@@ -91,13 +91,27 @@ DEF
   cat "$ST/default-postinst" "$ST/ours" > "$ST/both" 2>/dev/null || true
   if [ -s "$ST/both" ] && check_one "$ST/both" >/dev/null; then ok "a postinst carrying the default plus our script is accepted"; else no "a postinst carrying both was refused"; fi
 
-  # And the artifact: the published package that shipped broken must be refused, and the same control script
-  # with ours appended must be accepted. This is the direction that matters - it is the real bytes.
+  # And the artifact: the gate must agree with what the package actually carries. The expectation is read
+  # from the artifact's own control script here, independently of check_one, rather than assumed.
+  #
+  # Until 14 Dec this case asserted that the artifact was the BROKEN one. That was true while every deb
+  # carried electron-builder's default postinst and false the moment a deb carried ours: run 49278398863
+  # built lucid-desktop_1.10.38_amd64.deb with our after-install inside it, the gate correctly accepted it,
+  # and the self-test called that a failure - "the published package was accepted, and it should not be" -
+  # and the leg then refused its own verdict. A self-test that assumes the artifact is broken turns a fixed
+  # product into a red gate.
   ART="$ARTIFACT"
   if [ -n "$ART" ] && [ -f "$ART" ]; then
     CTL=$(mktemp -d)
     if P=$(extract_control "$ART" "$CTL"); then
-      if check_one "$P" >/dev/null; then no "the published package $ART was accepted, and it should not be"; else ok "the published package $ART is refused, which is the bug it shipped with"; fi
+      WANT=refuse
+      grep -qF "$MARKER" "$P" && grep -qF "$UNCOND" "$P" && WANT=accept
+      if check_one "$P" >/dev/null; then GOT=accept; else GOT=refuse; fi
+      if [ "$GOT" = "$WANT" ]; then
+        ok "the package's own control script is $WANT-ed, which is what its bytes say ($ART)"
+      else
+        no "the gate said $GOT for $ART and the artifact's own bytes say $WANT"
+      fi
       cat "$ST/ours" >> "$P"
       if check_one "$P" >/dev/null; then ok "the same package's control script with ours appended is accepted"; else no "the repaired control script was still refused"; fi
     else
