@@ -103,10 +103,11 @@ proof() {
     # tell them apart: the app dying on launch, or the window never being brought forward. Both leave the
     # launcher focused and both read the same. So the failure carries what separates them - whether the
     # process is alive, what the activity manager says is resumed, and the app's own lines in logcat.
-    local pid alog
+    local pid alog resumed
     pid=$($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)
     echo "  process: ${pid:-<none - the app is not running>}"
-    echo "  resumed: $($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')"
+    resumed=$($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')
+    echo "  resumed: $resumed"
     alog=$($ADB logcat -d -v brief 2>/dev/null | grep -iE 'AndroidRuntime|FATAL EXCEPTION|$pkg|ActivityManager' | tail -40)
     echo "  logcat, the app and anything that crashed (last 40):"
     echo "$alog" | sed 's/^/    /'
@@ -224,6 +225,26 @@ proof() {
       fail "$pkg started and its window record says ${vis:-no isVisible field}${drawn:+, $drawn}: the window exists and was never made visible, so the app drew nothing a person could see"
     fi
     holder=$(printf '%s\n' "$focus" | grep -oE 'u0 [^ }]+' | head -1 | sed 's/^u0 //')
+    # A launcher holding the focus while the app is resumed, drawn, visible and NOT obscured is its own
+    # outcome, and it is not a verdict about the app. Measured 2026-12-14, run 49386505882, 40 of 40:
+    # topResumedActivity named app.sentrix/.MainActivity, and the window block carried ty=BASE_APPLICATION,
+    # mViewVisibility=0x0, mObscured=false, isVisible=true and mDrawState=HAS_DRAWN at the full 1080x2400,
+    # with no FLAG_NOT_FOCUSABLE - a normal focusable application window that drew - while mCurrentFocus
+    # still named com.google.android.apps.nexuslauncher. The same shape ran 39 of 40 on 2026-12-13 against
+    # com.android.launcher3. Forty identical lines carrying one sentence is a harness shape, and that
+    # sentence claimed a product defect the evidence does not support. So this case is named for what it
+    # is: the app is resumed and its window drew, a launcher holds the focus, and whether the app is what a
+    # person sees was not measured here. It stays a refusal, not a pass - a launcher on top is still not
+    # the app on screen, and nobody has looked at the screenshot to say otherwise.
+    case "$holder" in
+      *auncher*)
+        if printf '%s' "${resumed:-}" | grep -q "$pkg" \
+           && printf '%s\n' "$winrec" | grep -qE 'mObscured=false' \
+           && printf '%s\n' "$winrec" | grep -qE 'isVisible=true' \
+           && printf '%s\n' "$winrec" | grep -qE 'mDrawState=HAS_DRAWN'; then
+          cannot "$pkg is resumed ($(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^ ]*' | head -1)) and its window drew, is visible and is not obscured (${vis:-no isVisible field}${drawn:+, $drawn}), while the focus is held by ${holder}. A launcher keeping the focus off a normal application window is a window-manager condition on this device, not evidence about the app, so whether $pkg is what a person sees was not measured in this run. The screen at failure is the evidence${shot:+: $shot}"
+        fi ;;
+    esac
     fail "$pkg drew a window (${vis:-the record carries no isVisible field}${drawn:+, $drawn}) and it is not the window on screen: something sits over it, and the focus is held by ${holder:-an unnamed window}. That is a focus or window-order defect, not an app that failed to draw"
   fi
 
@@ -600,6 +621,54 @@ esac'
     ok=$((ok+1)); echo "PASS self-test: a drawn window under another one names the window that holds the focus"
   else
     echo "FAIL self-test: a drawn window under another one did not name what holds the focus"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the launcher holds the focus off a resumed, drawn window" 3 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-14 20:41:26.028 I SentrixLocal: Bundled local UI ready" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n    isVisible=true\n  Window #9 Window{df38af u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3cf034f u0 app.sentrix/.MainActivity t9}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'CANNOT MEASURE: app.sentrix is resumed' "$dir/out" && grep -q 'nexuslauncher' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a launcher holding the focus off a resumed, drawn window is named, not judged"
+  else
+    echo "FAIL self-test: the resumed-and-drawn case was not named for what it is"; sed -n '1,24p' "$dir/out"
+  fi
+  run "something that is not a launcher holds the focus off a resumed, drawn window" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-14 20:41:26.028 I SentrixLocal: Bundled local UI ready" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n  Window #9 Window{df38af u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    mViewVisibility=0x0 mHaveFrame=true mObscured=false\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) echo "  mCurrentFocus=Window{2 u0 com.android.systemui/.SystemUI}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3cf034f u0 app.sentrix/.MainActivity t9}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.android.systemui/.SystemUI}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'something sits over it' "$dir/out" && grep -q 'systemui' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: the launcher branch does not swallow a window that is not a launcher"
+  else
+    echo "FAIL self-test: a non-launcher window over a drawn app was not judged as one"; sed -n '1,24p' "$dir/out"
   fi
   run "the window record carries no visibility field on this image" 3 'case "$1" in
   install) echo "Success" ;;
