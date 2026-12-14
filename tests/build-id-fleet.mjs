@@ -22,6 +22,7 @@
  * - the check printed "not tested here" and the workflow stayed green, which is a product nobody watches.
  */
 import { execFileSync } from 'node:child_process';
+import { whyFailed } from '../tools/ci/child-failure.mjs';
 import { mkdtempSync, cpSync, rmSync, readFileSync, appendFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -60,7 +61,12 @@ function stamp(p, dir, id) {
   } catch (e) {
     const text = String((e && (e.stderr || e.stdout)) || '');
     const fail = text.split('\n').map((l) => l.trim()).filter((l) => /^FAIL/.test(l))[0];
-    throw new Error(fail ? `the stamp refused: ${fail}` : String((e && e.message) || e));
+    /* The row names how the stamp ended as well as what it said. Taken from tools/ci/child-failure.mjs
+       rather than re-worded here: the lint that keeps every catch in this tree from going silent
+       (tools/ci/lint-child-failures.py) failed this line on run 49328672703 - the sentence carried the
+       stamper's own FAIL line but never its exit status, and a stamp killed by a signal prints neither.
+       The fix is the shared helper, so the rule and its wording live in one place. */
+    throw new Error(fail ? `the stamp refused: ${fail} (${whyFailed(e)})` : `the stamp failed: ${whyFailed(e)}`);
   }
 }
 
