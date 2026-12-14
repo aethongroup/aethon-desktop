@@ -25,8 +25,10 @@ for sect in ('deb','nsis'):
     for k,v in s.items():
         if isinstance(v,str) and k in ('afterInstall','afterRemove','preInstall','preRemove','license','icon','include','script','installerIcon','uninstallerIcon'):
             keys.append(f"{sect}.{k}\t{v}")
-for e in (b.get('extraResources') or []):
-    if isinstance(e,dict) and isinstance(e.get('from'),str): keys.append("extraResources.from\t"+e['from'])
+# extraResources.from is deliberately NOT checked: its source is very often produced by the build
+# (lucid-desk-src names "agent", which assemble.mjs creates), so a committed-tree check on it is a permanent
+# false red - the class this repository keeps removing. The deb and nsis keys name static files that must be
+# in the tree before the packager runs, and those are what this gate is for.
 for k in ('icon','files'):
     pass
 for line in keys:
@@ -69,9 +71,22 @@ self_test() {
 [ "${1:-}" = "--self-test" ] && { self_test; exit $?; }
 files=("$@")
 if [ ${#files[@]} -eq 0 ]; then
-  mapfile -t files < <(ls -1 */desk-src/package.json */desk-src/*/package.json 2>/dev/null | sort -u)
+  # Every config that carries a packaging section, wherever it lives - not a hand-written list of two
+  # directory shapes, which is how the first version covered two products out of the fleet.
+  mapfile -t files < <(grep -rl --include=package.json -e '"deb"' -e '"nsis"' . 2>/dev/null | grep -v node_modules | sed 's|^\./||' | sort)
 fi
 [ ${#files[@]} -gt 0 ] || { say "COULD-NOT-RUN: no packaging config was found, so nothing was checked"; exit 3; }
+# UNDER-COVERAGE IS NOT A PASS. The first version globbed two paths and printed "every packaging path in
+# 2 config(s) resolves", which reads as a green fleet and is a green for two products. The tree is asked how
+# many configs carry a packaging section; a gate that read fewer than that says so and answers 3, exactly as
+# an unreadable config does. A new product, or a renamed directory, then makes this gate report its own
+# blindness instead of passing quietly.
+EXPECTED=$(grep -rl --include=package.json -e '"deb"' -e '"nsis"' . 2>/dev/null | grep -v node_modules | wc -l)
+if [ "${EXPECTED:-0}" -gt "${#files[@]}" ]; then
+  say "COULD-NOT-RUN: $EXPECTED config(s) in this tree carry a deb or nsis section and this gate read ${#files[@]} of them, so it is checking less than exists. Widen the glob rather than reading this as a pass."
+  exit 3
+fi
+say "coverage: ${#files[@]} config(s) read, $EXPECTED in the tree"
 bad=0
 for f in "${files[@]}"; do check_one "$f" || bad=$((bad+1)); done
 [ "$bad" = 0 ] && say "every packaging path in ${#files[@]} config(s) resolves" || say "FAIL: $bad config(s) name a file that does not exist"
