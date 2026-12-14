@@ -1913,3 +1913,17 @@ Retries and redirect-following are what give the pin a fair chance to be checked
 
 This generalises past one workflow: every product fetches its kit through that host and every one of those
 steps has the same guard written the same way. When an artifact is pinned by content, the pin decides.
+
+## A single read after the write is the instrument's timing, not the system's state
+
+2026-12-14, the first deploy of the readable datum-tr source: `POST /spend` answered `{"ok": true}`, the
+row was written, and the deploy's own readback called it a no-op because the first read of the Analytics
+Engine dataset came back empty. Analytics Engine is not instant - the row appeared on the third poll, about
+seventy seconds after the write. A check that reads once has measured how fast the dataset is today and
+reported it as whether the counter works.
+
+The fix is the one already written down twice in this file: poll a bounded number of times with a wait
+between, and make the last answer the verdict. This is the fourth variant of one family today - a 15-second
+read calling a healthy deploy unmeasurable, a probe asked for a field it does not carry, a status code
+standing in front of a sha256 pin, and now a dataset's write lag. In each, the instrument's timing or shape
+was mistaken for the state of the thing it was measuring, and in each the thing measured was fine.
