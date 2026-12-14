@@ -2152,3 +2152,15 @@ Two things to carry:
   * A queue with one pending slot is a mechanism for absorbing bursts, not for absorbing a steady stream.
     Three arrivals an hour is a burst; one every two minutes is a stream, and a stream needs the key to name
     the thing the runs are about.
+
+## Keeping both sides of a conflict is right for an addition and wrong for a revision (measured 2026-12-14)
+
+A shared file was edited by two lanes at once and the resolution kept both sides. That was correct the first time
+- the two sides were separate sections appended to the end of gate-lessons.md - and wrong the second: the
+upstream commit had replaced the rule "a zero-job cancellation is a run somebody killed, so find out who" with
+"find the arrival behind it", and keeping both left two rules that contradict each other in one file, where the
+next reader trusts whichever they read first. The superseded line came out in 42e466b33.
+
+The tell is whether the upstream side changed text that existed or appended to it: a hunk that deletes lines is
+a revision, and a revision wins. Two contradicting rules are worse than either rule alone, because a file that
+argues with itself teaches a reader to pick.
