@@ -70,4 +70,11 @@ jobs:
         # The android-emu composite used to substitute its caller's script into `else <script>; fi`, so any
         # block with a newline was refused before the gate ran. The fix is in the action; this is the proof
         # of the shapes, kept beside the verdict test because both are the harness measuring itself.
-        run: bash tools/ci/emu-script-shape-test.sh
+        # Through the adapter, like every other gate step: a self-test exits 0 or 1 today, so this changes
+        # nothing about what the step concludes - it is here because the rule is that a gate's exit code is
+        # translated in one place, and a rule with exceptions nobody can see is not a rule.
+        run: |
+          log=/tmp/emu-script-shape-test.log
+          bash tools/ci/emu-script-shape-test.sh > "$log" 2>&1; rc=$?
+          cat "$log"
+          bash tools/release/gate-exit.sh "emu-script-shape-test.sh (a gate script with a newline still runs)" "$rc" "$log"
