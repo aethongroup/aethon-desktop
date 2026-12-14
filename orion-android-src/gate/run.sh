@@ -20,6 +20,11 @@ mkdir -p ev
 # When this run began, so a death the phone remembers can be told from one during this run: an exit
 # record older than this line does not explain the process that is missing now.
 RUN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# A marker, so a reader can tell "this gate ran and measured nothing" from "this gate never ran". ev/ is not
+# empty in either case: other steps write into it - run 49285635990 left ev/install.txt reading "Success"
+# while the build had died on a Maven 429 - so the directory's contents cannot answer whether this script
+# started. Written before any measurement, so its absence is the absence of a run rather than a late failure.
+printf '%s pid=%s\n' "$RUN_START" "$$" > ev/gate-started.txt
 # Used by the planted controls below; with set -u an unset G is an unbound variable and
 # kills the run in the middle of the check it was meant to prove.
 G="$(dirname "$0")"
