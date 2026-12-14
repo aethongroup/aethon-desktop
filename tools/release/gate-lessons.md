@@ -2662,3 +2662,26 @@ setup failed did not measure and says something else. Both need the same treatme
 done stops the run with a sentence naming what was not measured, and nothing downstream judges the product on
 what was never read. A setup call that fails is not setup, and a harness that reports about the app after its
 own instrument failed is worse than one that reports nothing.
+
+## A page that cannot parse cannot work, so it must never be at a URL
+
+2026-12-14, ORION's shell. A CSS rule was inserted inside a JavaScript string in the page's inline script. The
+whole script stopped parsing, so the shell never built: the page served, and it drew a wallpaper and a clock
+and nothing else. It was live at a preview URL for over an hour. What found it was a video that came back black
+and a person looking at the frames.
+
+Nothing in the pipeline could have caught it. Every gate that read that page read it as text - the markup was
+well formed, the tags were balanced, the file was the file that was meant to ship. A page is not text: it is
+markup plus code, and the code has its own parse.
+
+The check is two seconds and needs no browser: extract every inline script from the page and ask node to parse
+it (node --check). It names the page line. tools/release/check-inline-scripts.mjs does that, refuses a page
+whose script does not parse, reports a page with no inline script as NOT-APPLICABLE rather than as a pass, and
+skips the <script> blocks that are data rather than code (JSON, importmap, templates).
+
+Where it belongs: at the deploy, for every web surface, next to the "API answers with the shell" check. Both
+are the deploy refusing to publish something that is structurally not what it claims to be - one is the wrong
+body, the other is a body that cannot run.
+
+The general rule this is the clearest case of: a deploy gate must parse what it publishes, in the language the
+browser will parse it in. Reading the artifact as text is not reading it.

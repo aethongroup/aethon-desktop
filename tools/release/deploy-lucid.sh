@@ -18,5 +18,11 @@ node tools/release/lucid-union-literal-gate.mjs
 # the packs. A new pack whose Work or Study word is missing from that set leaves its chips in the old
 # language forever, so the set is regenerated and compared here rather than trusted.
 node tools/i18n/gen-folder-seeds.mjs --check
+# THE PAGE'S OWN SCRIPTS HAVE TO PARSE BEFORE IT GOES TO A URL. On 2026-12-14 ORION's shell went live and drew
+# nothing - wallpaper and a clock - because a CSS rule had been inserted inside a JavaScript string and the
+# whole inline script stopped parsing. It sat at a preview URL for over an hour and was found by looking at a
+# video of a black page. Extracting the inline scripts and asking node to parse them costs two seconds and
+# names the line; nothing else here would have caught it, because every other gate reads the page as text.
+node tools/release/check-inline-scripts.mjs --allow-empty lucid-web/index.html lucid-web/404.html lucid-web/viewer.html
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN}"
 ./node_modules/.bin/wrangler pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true

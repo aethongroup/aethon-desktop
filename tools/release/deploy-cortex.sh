@@ -17,6 +17,10 @@ set -euo pipefail
 # tree, another host, or another deploy command. Defaults are what every real run uses.
 SITE=${CORTEX_SITE:-cortex/site-src}
 OUT="$SITE/public"
+# The page that ships has to have inline scripts that parse: a page that cannot parse cannot work, and this is
+# the last moment before it is at a URL. See tools/release/check-inline-scripts.mjs for the ORION case.
+node tools/release/check-inline-scripts.mjs --allow-empty "$OUT/index.html" "$OUT/auth.html" \
+  || { echo "FAIL: the page's own inline scripts do not parse, so the shell it carries cannot run; not deploying"; exit 1; }
 PROJECT=cortex-datum
 BASE=${CORTEX_BASE:-https://${PROJECT}.pages.dev}
 SELFTEST=${CORTEX_SELFTEST:-0}
