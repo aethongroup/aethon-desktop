@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolveRoute } from './i18n_route.mjs';
+import { spend, tokensFromText } from './ai-spend.mjs';
 import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
 
@@ -141,6 +142,16 @@ function parseJsonPack(file) {
   return { src, start: 0, end, map: new Map(Object.entries(obj)), file };
 }
 
+/* One row per model call, priced by the published rate. `product` names the caller so the ledger can say
+   which product spent the allowance, which is the one thing the account-wide dataset cannot. */
+const MODEL_FOR = { m2m: '@cf/meta/m2m100-1.2b', instruct: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' };
+let booked = 0, bookedNeurons = 0, bookedUnknown = 0;
+function bookOne(row) {
+  const out = spend({ product: DIR.includes('/') ? DIR.split('/')[0] : 'lucid-web', route: 'i18n-fill-' + row.route, model: row.model, inTokens: row.inTokens, outTokens: row.outTokens, refused: row.refused, ms: row.ms, note: row.code + ': ' + row.note });
+  booked++;
+  if (out && out.neurons != null) bookedNeurons += Number(out.neurons); else bookedUnknown++;
+}
+
 const files = fs.readdirSync(DIR).filter(f => f.endsWith('.' + EXT)).sort();
 let done = 0, calls = 0;
 for (const f of files) {
@@ -176,8 +187,14 @@ for (const f of files) {
     const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (ROUTE === 'm2m' ? 'translate' : 'translate-instruct'), {
       method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body)
     });
-    if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); continue; }
+    /* A route that can take a fifth of a shared daily allowance in one pass has to book at the call site.
+       What was asked, what came back, and what the published rate makes of it - never a silent spend. The
+       figure is the RATE, not the meter: reading the meter needs a Workers token this machine does not hold,
+       so the account-wide number and this ledger answer different questions and must not be confused. */
+    const t0 = Date.now();
+    if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); bookOne({ code, route: ROUTE, model: MODEL_FOR[ROUTE], refused: true, note: 'http ' + r.status, ms: Date.now() - t0 }); continue; }
     j = await r.json();
+    bookOne({ code, route: ROUTE, model: (j && j.model) || MODEL_FOR[ROUTE], inTokens: tokensFromText(missing.join('\n')), outTokens: tokensFromText(((j && j.results) || []).map((x) => x.out || '').join('\n')), note: 'asked ' + missing.length + ', got ' + ((j && j.translated) || 0), ms: Date.now() - t0 });
   } catch (e) { console.log('skip ' + code + ': ' + String(e.message).slice(0, 60)); continue; }
   const got = new Map();
   for (const res of (j.results || [])) {
@@ -269,6 +286,9 @@ if (HELD.length) {
    v27f2779, and the build-id invariant went red in the fleet. This is the early warning - the last word
    belongs to tools/ci/pre-push-consistency.sh, because an edit after the fill is a byte change this
    call never sees. */
+console.log('booked ' + booked + ' call(s), ' + bookedNeurons.toFixed(1) + ' neuron(s) by the published rate'
+  + (bookedUnknown ? ', ' + bookedUnknown + ' with no published rate' : '')
+  + ' - the rate, not the meter: the meter needs a Workers token this machine does not hold');
 const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', 'lucid-web'], { encoding: 'utf8' });
 process.stdout.write(guard.stdout || '');
 if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }
