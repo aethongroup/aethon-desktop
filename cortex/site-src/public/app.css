@@ -1918,3 +1918,15 @@ body[data-ui="phone"] .home.os.pg-mode,
 body[data-ui="phone"] .home.os:not(.pg-mode) {
   padding-bottom: calc(var(--dock-h, 96px) + 16px) !important;
 }
+
+/* THE DOCK FLOATS OVER A SHEET TOO, SO THE SHEET'S SCROLLER RESERVES THE SAME MEASURED HEIGHT.
+   Measured 2026-12-14 on the emulator (1080x1920 at 420dpi, a 411x731 viewport) from the app's own frames:
+   the dock is drawn from 87% to 96% of the height, and the last control of the Settings sheet - the erase
+   button - lands at 87% to 95%, so its middle sat behind the dock, the words behind the dock were cut
+   mid-line, and a press there goes to the dock. That is the same defect as the home screen's scroller, with
+   our own furniture instead of the system's bars: content drawing under something that is not part of it.
+   Same fix, same measured number, and the fallback is only what applies before index.html's measurement of
+   the dock runs. No look changes: this only lets the last control be scrolled clear of the bar. */
+body[data-ui="phone"] .window.sheet .w-body {
+  padding-bottom: calc(var(--dock-h, 96px) + 16px);
+}
