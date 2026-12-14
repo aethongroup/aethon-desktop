@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.46 - 2026-12-14
+- The first screen of the installed app is the template library: 26 built-in automations a person can read before signing in, instead of a login form and the words "Log in first". The catalogue now ships beside the page in the desktop app the same way it does on the phone. // أول شاشة في التطبيق المثبّت بقت مكتبة القوالب: ٢٦ أتمتة مدمجة تقدر تقراها قبل ما تسجّل الدخول، بدل شاشة تسجيل دخول وكلمة "سجّل الدخول الأول". الكتالوج بقى بيتبعت مع الصفحة في تطبيق الديسكتوب زي الموبايل.
+- Every generated copy in the tree is checked against the tool that produces it, and the release refuses to build when one is stale; the app also checks that the files its own page asks for are actually served, after 2.2.45 asked for the catalogue and answered 404 for it. // كل نسخة متولّدة في الشجرة بقت بتتقارن بالأداة اللي بتنتجها، والإصدار بيرفض يتبني لو واحدة قديمة؛ والتطبيق بقى بيتأكد إن الملفات اللي صفحته بتطلبها بتتخدم فعلاً، بعد ما ٢.٢.٤٥ طلب الكتالوج وردّ ٤٠٤.
+
 ## 2.2.45 - 2026-12-14
 - The first screen of the installed app is the template library: 26 built-in automations a person can read before signing in, instead of a login form and the words "Log in first". The catalogue now ships beside the page in the desktop app the same way it does on the phone. // أول شاشة في التطبيق المثبّت بقت مكتبة القوالب: ٢٦ أتمتة مدمجة تقدر تقراها قبل ما تسجّل الدخول، بدل شاشة تسجيل دخول وكلمة "سجّل الدخول الأول". الكتالوج بقى بيتبعت مع الصفحة في تطبيق الديسكتوب زي الموبايل.
 - Every generated copy in the tree is now checked against the tool that produces it, and the release refuses to build when one is stale - this build exists because the desk's copy of the console page was a version behind the console. // كل نسخة متولّدة في الشجرة بقت بتتقارن بالأداة اللي بتنتجها، والإصدار بيرفض يتبني لو واحدة قديمة - البناء ده موجود لأن نسخة صفحة الكونسول في الديسكتوب كانت ورا الكونسول بإصدار.
