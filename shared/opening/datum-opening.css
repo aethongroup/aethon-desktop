@@ -23,8 +23,8 @@
    lockup turns vertical - the mark above the name, the same idea read downward. */
 .datum-open[dir="rtl"] .datum-open__word{ flex-direction: column; gap: .12em; letter-spacing: 0; }
 .datum-open[dir="rtl"] .datum-open__mark{ width: .9em; height: .9em; margin: 0; }
-.datum-open__label{ font-size: .21em; letter-spacing: .3em; text-transform: uppercase; opacity: .66; }
-.datum-open[dir="rtl"] .datum-open__label{ letter-spacing: 0; text-transform: none; font-size: .24em; }
+.datum-open__label{ font-size: calc(var(--datum-open-size) * .24); line-height: 1.6; letter-spacing: .24em; text-transform: uppercase; opacity: .78; }
+.datum-open[dir="rtl"] .datum-open__label{ letter-spacing: 0; text-transform: none; font-size: calc(var(--datum-open-size) * .28); opacity: .82; }
 .datum-open__progress{ width: 3.2em; height: 2px; border-radius: 2px; overflow: hidden;
   background: currentColor; opacity: .18; }
 .datum-open__progress i{ display: block; width: 40%; height: 100%; background: currentColor;
