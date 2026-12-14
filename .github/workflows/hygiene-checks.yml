@@ -68,7 +68,7 @@ jobs:
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
-          HEAD_SHA=$(git rev-parse HEAD)
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
             echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
@@ -139,10 +139,21 @@ jobs:
             echo "COULD-NOT-RUN: the baseline is not a committed file at this sha, so this run would compare against something nobody reviewed" > "$OUT"
             rc=3
           else
-            recorded=$(python3 -c 'import json;print(len(json.load(open("tools/ci/child-failure-baseline.json"))["files"]))')
-            echo "baseline: $recorded file(s) recorded, sha256 $(sha256sum tools/ci/child-failure-baseline.json | cut -d" " -f1)" > "$OUT"
-            python3 tools/ci/lint-child-failures.py >> "$OUT" 2>&1
-            rc=$?
+            # THE READ IS INSIDE THE CASE AND SAYS WHAT IT COULD NOT READ. This line used to sit bare above
+            # the case statement, and the runner's `-e` then killed the step on a baseline without a "files"
+            # key: the step went red with nothing printed, which reads as a failure of the rule it checks. A
+            # baseline this cannot read is a could-not-measure, named with the file and the key.
+            why=$(mktemp)
+            recorded=$(python3 -c 'import json;print(len(json.load(open("tools/ci/child-failure-baseline.json"))["files"]))' 2>"$why") || rc=$?
+            if [ "$rc" != 0 ]; then
+              echo "COULD-NOT-RUN: tools/ci/child-failure-baseline.json could not be read as a baseline - it needs a \"files\" list and the read failed with: $(tr '\n' ' ' < "$why" | cut -c1-200)" > "$OUT"
+              rc=3
+            else
+              echo "baseline: $recorded file(s) recorded, sha256 $(sha256sum tools/ci/child-failure-baseline.json | cut -d" " -f1)" > "$OUT"
+              python3 tools/ci/lint-child-failures.py >> "$OUT" 2>&1
+              rc=$?
+            fi
+            rm -f "$why"
           fi
           cat "$OUT"
           case "$rc" in
@@ -474,7 +485,7 @@ jobs:
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
-          HEAD_SHA=$(git rev-parse HEAD)
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
             echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
