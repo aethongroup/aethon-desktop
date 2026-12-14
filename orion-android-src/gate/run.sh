@@ -368,6 +368,16 @@ evidence() {  # evidence <path> <captured output> <what was asked>
   printf '%s' "$json" > "$1"
 }
 
+settled_frames() {  # how many pairs of captures it took to get two identical ones, or 0
+  local i
+  for i in 1 2 3 4 5 6; do
+    python3 "$G/bridges.py" shot /tmp/settle-a.png >/dev/null 2>&1 || true
+    sleep 0.35
+    python3 "$G/bridges.py" shot /tmp/settle-b.png >/dev/null 2>&1 || true
+    if cmp -s /tmp/settle-a.png /tmp/settle-b.png; then printf '%s' "$i"; return 0; fi
+  done
+  printf '0'
+}
 check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme, labels readable
   G="$(dirname "$0")"
   if ! python3 "$G/bridges.py" "theme-$2" >/dev/null 2>&1; then
@@ -415,6 +425,21 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # the row called the difference a regression. Five frames, each judged on its own, worst kept: that
   # is the reading that matches what a person sees while the wall moves.
   LITS=(); BARES=(); FLATS=()
+  # THE DOCK HAS TO STOP MOVING BEFORE THE PAINTED FRAMES ARE TAKEN. Run 49321493423 recorded
+  # 844x364/light with a box of 4.15-4.61 and no glyph core in any of the five frames, while run
+  # 49312033233 at the same viewport and theme measured the same five labels at 4.87-5.33 with a core of
+  # 26-88 px. Nothing about the build or the guest changed between them: the second run's first painted
+  # frame was taken while the dock was still coming up, so the ink was at partial opacity, the extreme
+  # the core mask looks for was not there yet, and the box read low. The pair of frames below waits for
+  # two consecutive captures to be byte-identical before the five judged frames are taken. It is bounded
+  # and never fails the row: on a moving wallpaper it cannot settle, so it says so and the frames are
+  # taken anyway - the row's own spread is then the answer to what moved.
+  settle_pairs=$(settled_frames)
+  if [ "$settle_pairs" = 0 ]; then
+    echo "  dock: two frames 0.35s apart still differed after 6 pairs; the painted frames are taken anyway"
+  else
+    echo "  dock: settled after $settle_pairs pair(s) of frames 0.35s apart"
+  fi
   # The painted frames first, so the glyph core can be found: the row measures the core, not the blend of
   # glyph and wallpaper that a shadowed label's antialias ring produces (that ring is what reported 1.228
   # for Settings in the dark theme, a number about the fringe rather than about reading the label).
