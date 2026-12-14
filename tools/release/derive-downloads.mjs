@@ -3463,8 +3463,13 @@ export function redirectProblems(lines) {
     if (st === '404' && /\.json([?#].*)?$/i.test(target)) {
       problems.push(`${source} answers 404 with a JSON target (${target}): a 404 status wins over the body, so Pages serves 404.html and the document never arrives - redirect to the Worker, which answers the JSON itself`);
     }
+    /* /dl/versions is not a product: it is the feed under the /dl shape, and the SENTRIX site worker
+       fetches it as JSON (sentrix-engine/production-as-found, fetch('/dl/versions').then(r => r.json())),
+       so the rule below would refuse a line with a live consumer. Exempt the feed aliases by name rather
+       than by a pattern that could swallow a real product later. */
+    const FEED_ALIASES = new Set(['/dl/versions']);
     const bare = /^\/dl\/([a-z0-9-]+)$/.exec(source);
-    if (bare && (st === '200' || st === '302')) {
+    if (bare && !FEED_ALIASES.has(source) && (st === '200' || st === '302')) {
       if (/^\/latest\//.test(target)) {
         problems.push(`${source} lands on ${target}: a bare /latest/<product> answers 400 os_required and does not read the user agent, so it cannot tell a caller which platform it wants`);
       } else if (/\.json([?#].*)?$/i.test(target)) {
