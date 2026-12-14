@@ -6,6 +6,10 @@ nothing enforced it: the count of files with refusals and no self-test at all wa
 by hand, twice, with two different grep patterns and two different answers. A rule enforced by remembering is
 not enforced.
 
+One blind spot, said out loud: this file is not in the record it writes, so the counts of the measuring
+tool itself are the one number the record cannot audit. Every audit has one at its own centre; the honest
+version is to say where it is rather than leave it as a curiosity for whoever notices next.
+
 What it measures, and what it does not. For each gate file it counts two things: the refusals the file can raise
 (lines that print FAIL, COULD-NOT-RUN or CANNOT) and the assertions its own self-test makes (lines that record a
 case passing or failing). Neither count is the truth about coverage - a refusal in a shared helper is counted
