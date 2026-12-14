@@ -533,6 +533,16 @@ def main():
                     baseline[key('boxp05', r['label'])] = round(r['whole_p05'], 3)
                     keys.append('%s %.2f' % (key('box', r['label']), r['box_median']))
                 if r['median'] is None:
+                    # A CORE FIGURE THIS RUN DID NOT MEASURE MUST NOT SURVIVE IN THE FILE. On 2026-12-14 a
+                    # recording run found no glyph core on one viewport and left the previous run's core
+                    # values in place, so the committed baseline would have carried two instruments in one
+                    # file - new box figures beside core figures from the old mask, indistinguishable to a
+                    # reader. The entry is dropped, and the next judging run says the label has no baseline.
+                    for stale in (key('core', r['label']), key('corep90', r['label'])):
+                        if stale in baseline:
+                            del baseline[stale]
+                            print('  dropped %s: this run found no glyph core for that label, so the old '
+                                  'figure is not this instrument\'s' % stale)
                     continue
                 k = key('core', r['label'])
                 known = k in baseline
