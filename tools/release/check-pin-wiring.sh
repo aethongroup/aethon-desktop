@@ -64,7 +64,11 @@ for f in .github/workflows/*.yml; do
   # step is never a build: its name says "signed by ... recorded key", which would otherwise match.
   mine=$(printf '%s\n' "$steps" | awk -F'\t' -v L="$line" '$1 < L {m=$1} END {print m+0}')
   build_last=$(printf '%s\n' "$steps" | awk -F'\t' -v M="$mine" -v re="$BUILD_RE"       'tolower($2) ~ re && tolower($2) !~ /recorded key/ && $1 < M {b=$1} END {print b+0}')
-  pub_first=$(printf '%s\n' "$steps" | awk -F'\t' -v M="$mine" -v re="$PUB_RE" 'tolower($2) ~ re && $1 > M {print $1; exit}')
+  # The first publish step AFTER THE BUILD, not after the check: with `$1 > M` this value was always
+  # greater than the check's line, so the refusal below could never fire - a refusal nobody had ever seen
+  # fire, guarding the numbers on the site. Found while writing its case: the case could not fail the
+  # script, because the script could not fail.
+  pub_first=$(printf '%s\n' "$steps" | awk -F'\t' -v B="$build_last" -v re="$PUB_RE" 'tolower($2) ~ re && $1 > B {print $1; exit}')
   bname=$(printf '%s\n' "$steps" | awk -F'\t' -v B="$build_last" '$1==B {print $2}')
   pname=$(printf '%s\n' "$steps" | awk -F'\t' -v P="${pub_first:-0}" '$1==P {print $2}')
   [ "$build_last" -gt 0 ] || { bad "$base: the check has no build step above it, so there is nothing for it to read"; continue; }
