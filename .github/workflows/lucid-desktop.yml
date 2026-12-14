@@ -36,7 +36,13 @@ on:
         default: ''
         type: string
       platforms:
-        description: 'Build all legs, one leg, or only run the guard'
+        # Read this before dispatching a release. The input is a fixed choice, not a comma list: passing
+        # windows,linux,mac is rejected by the API with 422 "not in the list of allowed values" (hit on
+        # 2026-12-14 cutting 1.10.37). And the concurrency group below names the version, so three
+        # per-leg dispatches for one version cancel each other - two runs went cancelled before doing any
+        # work. One dispatch with `all` is how a release gets three legs; a single leg is a deliberate
+        # rebuild, and only after the run before it has finished.
+        description: 'Build all legs, one leg, or only run the guard. A fixed choice, not a comma list: pass all to cut every leg in one run. Per-leg dispatches for the same version cancel each other (concurrency is per version).'
         required: false
         default: 'all'
         type: choice
@@ -62,6 +68,9 @@ permissions:
 concurrency:
   # A release is not a queue: two dispatches for the same version would race on the same tag. The group
   # names the version so a second dispatch of the same release is visible as cancelled, not as a gap.
+  # The consequence for a person dispatching: a second dispatch for the same version CANCELS the first
+  # mid-flight, so three per-leg dispatches in a row leave one leg built and two cancelled (1.10.37,
+  # 2026-12-14: 49273656817 and 49273667102 cancelled before any work). Use one dispatch with all.
   group: lucid-desktop-${{ inputs.version }}
   cancel-in-progress: false
 
