@@ -743,6 +743,18 @@
       // there: a ring that renders at zero height is invisible on the screen and invisible in every
       // check that only looks for controls.
       add('ring', document.querySelector('.ph-ring'));
+      // The ring's size is reported whether or not it has one, so a ring that is not on screen says
+      // why instead of just being absent: "no ring" and "a ring with no height" are different faults
+      // and the gate cannot tell them apart from a missing key.
+      try {
+        var ringEl = document.querySelector('.ph-ring');
+        if (ringEl && ringEl.getBoundingClientRect) {
+          var rr = ringEl.getBoundingClientRect();
+          out.ringrect = [Math.round(rr.width), Math.round(rr.height)];
+        } else {
+          out.ringrect = 'no-element';
+        }
+      } catch (e) { out.ringrect = 'error'; }
       add('files', document.getElementById('btnFiles'));
       add('folder', document.getElementById('btnFolder'));
       add('settings', document.getElementById('btnSettings'));

@@ -1098,7 +1098,7 @@ if rows_now; then
   if jq -e 'has("ring")' "$EV/rows.json" >/dev/null 2>&1; then
     echo "the search ring is on screen at $(jq -c '.ring' "$EV/rows.json")"
   else
-    bad "the page reports no ring, so the dial area is a gap with an address floating in it"
+    bad "the page reports no ring (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json")), so the dial area is a gap with an address floating in it"
   fi
 fi
 # The theme row cycles system -> dark -> light, and the window strip outside the page has to follow
