@@ -85,7 +85,7 @@ PY
 
 failures() { # <wrangler-json>
   python3 - "$1" <<'PYEOF'
-import json, sys, datetime
+import json, sys, datetime, re
 try:
     doc = json.load(open(sys.argv[1], encoding='utf-8'))
 except Exception as e:
@@ -110,10 +110,17 @@ def clock(ms):
 
 print('')
 print('what the failures said - the model column carries the chain step and the provider answer:')
+# Control characters are stripped, and that is not cosmetic: the build path writes the last 40 characters of
+# a model's answer into this column, and a carriage return in that text moves the log cursor to the start of
+# the line - the first run of this section printed timestamps with no route and no message, which reads like
+# a bug in the query and was a \r in the data.
+def clean(v):
+    return ' '.join(re.sub(r'[\x00-\x1f\x7f]+', ' ', str(v if v is not None else '')).split())
+
 print('route'.ljust(10) + 'calls'.rjust(7) + '  ' + 'what the row says'.ljust(62) + 'first'.rjust(13) + 'last'.rjust(13))
 for r in rows:
-    print(str(r.get('route')).ljust(10) + str(r.get('calls')).rjust(7) + '  '
-          + str(r.get('model'))[:62].ljust(62) + clock(r.get('first_ts')).rjust(13) + clock(r.get('last_ts')).rjust(13))
+    print(clean(r.get('route')).ljust(10) + str(r.get('calls')).rjust(7) + '  '
+          + clean(r.get('model'))[:62].ljust(62) + clock(r.get('first_ts')).rjust(13) + clock(r.get('last_ts')).rjust(13))
 PYEOF
 }
 
