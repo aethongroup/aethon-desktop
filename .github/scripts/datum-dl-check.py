@@ -184,8 +184,19 @@ PERSON_FORBIDDEN_HOSTS = ("github.com", "www.github.com", "githubusercontent.com
 GITHUB_ASSET = re.compile(r"^https://(www\.)?github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$")
 
 
-def person_url_rule(location, label, base=None):
-    """Rule A: None when a person is being sent to our own host, a reason when they are not.
+def person_url_rule(location, label, base=None, expected_asset=None):
+    """Rule A: None when a person is being sent to a file we can vouch for, a reason when they are not.
+
+    CONTRACT DECIDED 2026-12-14 (main, 09:16): datum-dl is a router, not a file host. The route must
+    leave datum-dl, land on the release asset the feed names for that product and platform, and that
+    asset must exist. It must NOT be required to serve the bytes itself: proxying 100 MB installers
+    through the Worker is what produced the 429s, and moving the bytes back onto our host to satisfy a
+    check written before that decision would be the tail wagging the dog.
+
+    So a Location is allowed when it is either our own /gh door on the router (the shape the router
+    answers with) or exactly the asset URL the feed names for this pair (`expected_asset`). A raw
+    github.com URL that is NOT the feed's asset stays a failure: that is a person being handed a
+    different file than the one we publish.
 
     A Location may be relative - `/gh/...` - and a relative one is resolved against the request it
     answers, so it points at the host that was asked. Judging it without resolving it reads an empty
@@ -197,13 +208,21 @@ def person_url_rule(location, label, base=None):
         return "%s answered a redirect with no location, so there is nowhere for a person to go" % label
     if base:
         location = urllib.parse.urljoin(base, location)
+    if expected_asset and location.split("?")[0] == expected_asset.split("?")[0]:
+        return None
     parts = urllib.parse.urlsplit(location)
     netloc = (parts.netloc or "").lower()
     if netloc in PERSON_FORBIDDEN_HOSTS:
+        if expected_asset:
+            return ("%s hands a person %s, which is a github.com URL but not the asset the feed names "
+                    "for this row (%s)" % (label, location, expected_asset))
         return "%s hands a person a raw %s URL: %s" % (label, netloc, location)
     if netloc != EXPECTED_HOST:
         return "%s hands a person %s, which is not the download host %s" % (label, netloc, EXPECTED_HOST)
-    if not parts.path.startswith("/gh/"):
+    # /gh is the door and /dl is the route onto the release asset; both are file routes on our host.
+    # Since 2026-12-14 /latest answers /dl/<product>/<os>, which then answers the asset, so a rule that
+    # accepted only /gh would call every correct share link broken.
+    if not (parts.path.startswith("/gh/") or parts.path.startswith("/dl/")):
         return "%s hands a person %s, which is not a file route on %s" % (label, location, EXPECTED_HOST)
     return None
 
@@ -243,6 +262,32 @@ def served_hosts(info, product, platform, base=None):
         if why:
             out.append(why)
     return out
+
+
+def asset_size(u):
+    """The size the address actually serves, from a HEAD, following redirects.
+
+    Rule A now allows a person to be handed the release asset itself, and the property that matters
+    about that address is not its host: it is that it is the file the feed names. A HEAD gives the size
+    without pulling 100 MB through anyone's host - the full download this replaced proved the same
+    thing at the cost of a whole installer per run.
+    """
+    req = urllib.request.Request(u, headers={"user-agent": UA}, method="HEAD")
+    try:
+        r = urllib.request.urlopen(req, timeout=60)
+    except Exception as e:  # noqa: BLE001 - an address that will not answer is the finding
+        return None, "does not answer a HEAD: %s" % e
+    try:
+        length = r.headers.get("content-length")
+        final = r.geturl()
+    finally:
+        r.close()
+    if not length:
+        return None, "answered a HEAD with no content-length, so its size was not stated"
+    try:
+        return int(length), None
+    except ValueError:
+        return None, "answered a HEAD with content-length %r, which is not a number" % length
 
 
 def supports_ranges(u):
@@ -289,18 +334,41 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
 
 
-def latest(product, platform):
-    """The share-link route. It must hand a person a file, not a page of JSON."""
+def latest(product, platform, expected_asset=None):
+    """The share-link route. It must hand a person a file, not a page of JSON.
+
+    `expected_asset` is the address the feed names for this row; it is the one destination rule A
+    allows off our own host."""
     url = "%s/latest/%s/%s%s" % (BASE, product, platform, BUST)
     req = urllib.request.Request(url, headers={"user-agent": UA})
     try:
         r = _NO_REDIRECT.open(req, timeout=60)
     except urllib.error.HTTPError as e:
         if e.code in (301, 302, 303, 307, 308) and e.headers.get("location"):
-            return person_url_rule(e.headers.get("location"), "/latest/%s/%s" % (product, platform), url)
+            return person_url_rule(e.headers.get("location"), "/latest/%s/%s" % (product, platform), url, expected_asset)
         return "HTTP %s" % e.code
     except Exception as e:  # noqa: BLE001
         return "error %s" % e
+    return None
+
+
+def unavailable_reason(doc):
+    """The reason a /version document states for not offering this platform, or None if it offers one.
+
+    Since 2026-12-14 the mirror answers a withheld row with a document - state, available:false and an
+    unavailable object carrying a code and a message - rather than a 404. That is the same "explicit
+    answer with a reason" the Worker's not_available case is treated as: a correct answer about a
+    platform that does not exist, which a checker must not call a defect. Read as a build row it looks
+    like a row with no tag, no file and no checksum, and the alarm said exactly that about all six
+    almahdy platforms.
+    """
+    if not isinstance(doc, dict):
+        return None
+    if doc.get("available") is False:
+        un = doc.get("unavailable") or {}
+        said = str(un.get("message") or un.get("reason") or "").strip()
+        code = str(un.get("code") or un.get("status") or "").strip()
+        return "n/a: " + (said or code or "not offered for this platform")
     return None
 
 
@@ -309,7 +377,9 @@ def version(product, platform):
     url = "%s/version/%s/%s%s" % (BASE, product, platform, BUST)
     try:
         with fetch(url, "application/json") as r:
-            return json.load(r), None
+            doc = json.load(r)
+            why = unavailable_reason(doc)
+            return (None, why) if why else (doc, None)
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
         try:
@@ -450,7 +520,7 @@ def main():
                 failures.append("%s/%s: %s" % (product, platform, why))
                 continue
 
-            why = latest(product, platform)
+            why = latest(product, platform, info.get("url"))
             if why:
                 rows.append((product, platform, "FAIL", "share link: " + why))
                 failures.append("%s/%s: /latest/ did not hand back a file: %s" % (product, platform, why))
@@ -471,6 +541,19 @@ def main():
                 if why_range:
                     rows.append((product, platform, "FAIL", "the address a client is given " + why_range))
                     failures.append("%s/%s: the url /version names %s" % (product, platform, why_range))
+                    continue
+                # The size the address serves, against the size the feed states for this row: a HEAD is
+                # enough to prove it is the file the feed names, and it costs no bytes. A route that
+                # answers 302 to a page, or to a different build, passes a status check and fails this.
+                want_size = info.get("size")
+                got_size, why_size = asset_size(info["url"])
+                if why_size:
+                    rows.append((product, platform, "FAIL", "the address a client is given " + why_size))
+                    failures.append("%s/%s: the url /version names %s" % (product, platform, why_size))
+                    continue
+                if want_size and got_size != int(want_size):
+                    rows.append((product, platform, "FAIL", "serves %s bytes and the feed states %s" % (got_size, want_size)))
+                    failures.append("%s/%s: the address serves %s bytes and the feed states %s for %s - one of the two is not the file a person is promised" % (product, platform, got_size, want_size, info.get("file") or "this row"))
                     continue
 
             tag = info.get("tag") or "?"
@@ -566,7 +649,12 @@ def self_test():
     gh_asset = "https://github.com/aethongroup/aethon-desktop/releases/download/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe"
     cases = [
         # rule A: what a person taps
-        ("A1 a person is sent to github.com", person_url_rule(gh_asset, "/latest/lucid/windows"), False),
+        # Changed 2026-12-14: datum-dl is a router, not a file host, so the asset the feed names IS a
+        # correct destination. A github.com URL that is not that asset is still a failure - that is a
+        # person handed a different file than the one we publish.
+        ("A1 a person is sent to the asset the feed names", person_url_rule(gh_asset, "/latest/lucid/windows", None, gh_asset), True),
+        ("A1b a person is sent to a github asset that is NOT the feed's", person_url_rule(gh_asset.replace("lucid-desktop-v1.10.18", "lucid-desktop-v1.10.17"), "/latest/lucid/windows", None, gh_asset), False),
+        ("A1c a person is sent to github.com with no expected asset to judge it against", person_url_rule(gh_asset, "/latest/lucid/windows"), False),
         ("A2 a person is sent to our own /gh path", person_url_rule(ours, "/latest/lucid/windows"), True),
         ("A3 a person is sent to some other host", person_url_rule("https://example.com/x.exe", "/latest/lucid/windows"), False),
         ("A4 a redirect with no location", person_url_rule(None, "/latest/lucid/windows"), False),
@@ -575,12 +663,16 @@ def self_test():
         # asked. Judged without resolving it, it reads as an empty host and fails every route at once.
         ("A6 a person is sent to a relative /gh path", person_url_rule("/gh/aethongroup/aethon-desktop/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe", "/latest/lucid/windows", "https://%s/latest/lucid/windows" % expected), True),
         ("A7 a relative path that is not /gh", person_url_rule("/version/lucid", "/latest/lucid/windows", "https://%s/latest/lucid/windows" % expected), False),
+        ("A8 a relative /dl path, which is what /latest answers now", person_url_rule("/dl/lucid/windows", "/latest/lucid/windows", "https://%s/latest/lucid/windows" % expected), True),
         # rule B: what a client fetches
         ("B1 a client is given the GitHub release asset", client_url_rule(gh_asset, "lucid/windows", "url"), True),
         ("B2 a client is given a github page, not an asset", client_url_rule("https://github.com/aethongroup/aethon-desktop/blob/main/x.exe", "lucid/windows", "url"), False),
         ("B3 a client is given our own /gh path", client_url_rule(ours, "lucid/windows", "url"), True),
         ("B4 a client is given some other host", client_url_rule("https://example.com/x.exe", "lucid/windows", "url"), False),
         ("B5 a client is given a relative /sha256 path", client_url_rule("/sha256/lucid/windows", "lucid/windows", "sha256", "https://%s/version/lucid/windows" % expected), True),
+        # A withheld row is an answer with a reason, not a build with missing fields.
+        ("C1 a withheld document names its reason", unavailable_reason({"available": False, "unavailable": {"code": "android_only", "message": "almahdy ships Android only"}}), False),
+        ("C2 a build row is not withheld", unavailable_reason({"available": True, "version": "1.0.0"}), True),
     ]
     bad = 0
     for label, why, should_pass in cases:
