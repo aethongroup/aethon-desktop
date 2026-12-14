@@ -723,7 +723,11 @@ def main():
                          "the Arabic screens were not photographed. That is this harness, not the app.\n"
                          % why_ar)
         raise SystemExit(3)
-    lang_anchor = set_language("English", ["العربية", "Arabic"], at_rest_ar, "ar")
+    # The chooser's own label for Arabic, read out of chooser-first.xml on run 49325286658: the list it
+    # opens with reads English, عربي, Afrikaans, Azərbaycan ... - so the entry is "عربي" there, not the
+    # "العربية" the page's own option list carries. Four runs went looking for the page's spelling inside a
+    # list that never shows it; the dump settled it, and all three spellings are accepted now.
+    lang_anchor = set_language("English", ["عربي", "العربية", "Arabic"], at_rest_ar, "ar")
     for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
                  "Data", "Settings"]:
         nav(arabic.get(name, name), at_rest_ar)
