@@ -4,9 +4,19 @@
   "android_webview": {
     "max_chrome": 86,
     "confidence": "bounded-by-two-measurements",
-    "evidence": "FERRY gate 49352839710, 14 Dec 2026. Upper bound: `inset` (Chrome 87) was ignored - the search ring measured 2x2 until the shorthand became longhands, then 248x248. Lower bound: a flex `gap` (Chrome 84) renders - the frame from the same run shows the gap between the two ghost buttons. So the engine is 84 to 86. `dumpsys webviewupdate` on that emulator names (com.google.android.webview, 83.0.4103.106), which contradicts the gap, so the package is not proof of the engine in use.",
+    "evidence": "FERRY gate 49365203517, 14 Dec 2026, from the engine itself: the page reports CSS.supports for inset=false, gap=true, aspect-ratio=false, margin-inline-start=true, :has=false, color-mix=false, dvh=false. gap is Chrome 84 and inset is Chrome 87, so the engine is 84 to 86. The user agent on that device says 83 and `dumpsys webviewupdate` names the same 83, which the gap contradicts - so neither is evidence of the engine in use, and the capability probe is.",
     "exact_version_source": "the page's own report: out.engine is the Chrome major from navigator.userAgent, written into rows.json on every report from this commit on",
-    "min_chrome": 84
+    "min_chrome": 84,
+    "capability_probe": {
+      "inset": false,
+      "gap": true,
+      "aspect-ratio": false,
+      "margin-inline-start": true,
+      "has": false,
+      "color-mix": false,
+      "dvh": false
+    },
+    "capability_probe_source": "out.supports in rows.json, reported by the page on every run"
   },
   "properties": {
     "inset": 87,

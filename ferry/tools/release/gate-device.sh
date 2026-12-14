@@ -148,14 +148,20 @@ tap_named() {
 # gate called it the file picker. A picker identified by the words it happens to be showing at the
 # moment someone looks is an instrument that can be wrong while the product is right.
 picker_action() {
-  local out
-  out=$(adb shell dumpsys activity top 2>/dev/null | grep -a -o -m1 'act=android\.intent\.action\.[A-Z_]*' | head -1)
-  if [ -z "$out" ]; then
-    out=$(adb shell dumpsys activity activities 2>/dev/null \
-      | sed -n '/mResumedActivity/,+8p' \
-      | grep -a -o -m1 'act=android\.intent\.action\.[A-Z_]*' | head -1)
+  # The last activity the system started is the one in front, and logcat records the start as
+  # "START u0 {act=android.intent.action.X ... cmp=...}". That line is ordered by time, which a dump
+  # of the activity stack is not: on 2026-12-14 a dump read as the file picker while the folder
+  # picker was the thing that had just been started, and the gate called the product wrong.
+  local line
+  line=$(adb logcat -d 2>/dev/null | grep -a "START u0" | grep -a "intent.action" | tail -1)
+  [ -n "$line" ] && printf '%s\n' "$line" > "$EV/picker-start.txt" 2>/dev/null || true
+  if [ -z "$line" ]; then
+    # no logcat line to read: ask the window manager which component is in front, and take its
+    # intent from the activity dump. Slower and less ordered, so it is the fallback.
+    line=$(adb shell dumpsys activity activities 2>/dev/null | grep -a -o -m1 'act=android\.intent\.action\.[A-Z_]*' | head -1)
+    [ -n "$line" ] && printf '%s\n' "$line" > "$EV/picker-start.txt" 2>/dev/null || true
   fi
-  printf '%s' "${out#act=android.intent.action.}"
+  printf '%s' "$(printf '%s' "$line" | sed -n 's/.*action\.\([A-Z_]*\).*/\1/p')"
 }
 picker_kind() {
   local i act
@@ -234,16 +240,16 @@ STUB
   # wish, and this one was wrong on a device while the product was right.
   export STUBDUMPS="$st/dumpsys.txt" PICKER_WAIT=0
   st_pick() { # <name> <dumpsys text> <expected kind>
-    EV="$st/ev"; printf '%s\n' "$2" > "$STUBDUMPS"
+    EV="$st/ev"; printf '%s\n' "$2" > "$STUBLOGCAT"
     local got; got=$(picker_kind)
     if [ "$got" = "$3" ]; then echo "self-test $1: ok"; else echo "SELF-TEST $1: picker_kind said '$got', wanted '$3'"; st_fail=1; fi
   }
   st_pick "a file picker is files" \
-    '  Intent { act=android.intent.action.OPEN_DOCUMENT cat=[android.intent.category.OPENABLE] typ=*/* }' files
+    '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT cat=[android.intent.category.OPENABLE] typ=*/* cmp=com.google.android.documentsui/.picker.PickActivity} from uid 10123' files
   st_pick "a folder picker is tree" \
-    '  Intent { act=android.intent.action.OPEN_DOCUMENT_TREE }' tree
+    '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT_TREE cmp=com.google.android.documentsui/.picker.PickActivity} from uid 10123' tree
   st_pick "something else in front is unknown" \
-    '  Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] }' unknown
+    '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=app.ferry/.MainActivity} from uid 10123' unknown
   echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all eight cases behaved" || echo "FAILED")"
   exit $st_fail
 fi
