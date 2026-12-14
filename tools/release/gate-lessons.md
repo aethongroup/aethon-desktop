@@ -2791,3 +2791,30 @@ meantime it is a red on main for every lane. Two cautions when reading such a sw
 `shell: python` or `shell: pwsh` is not bash and a bash check on it is a false positive of the extractor,
 not a defect; and the hygiene gate already makes this distinction, so a sweep's job is to find what the
 gate would find, not to out-argue it.
+
+## `X=$(cmd); RC=$?` never runs the second half when `cmd` fails
+
+Under `set -e` a command substitution that fails ends the step at the assignment, so the line that reads
+its status never runs, the fallback below it never runs, and the message the command printed is thrown
+away with the shell. The step then dies carrying only the runner's generic `##[error]Process completed with
+exit code 1` - or, where a trap exists, the script's own source line, which reads like a verdict and is not
+one.
+
+Measured 2026-12-14, EON's 1.12.24 desktop cut, run 49344531531, job `release / finalize`:
+
+    tag: the ref read found no ref at 17:31:19Z (it answered: {"message":"Not Found"...})
+    FAIL: this step stopped at line 89 (exit 1): PUSH_OUT=$(git push ... "refs/tags/$TAG" 2>&1)
+    ##[error]Process completed with exit code 1.
+
+The tag push failed, the API fallback two lines below it - written for exactly this case, with its own
+comment explaining which path refused and why - never ran, and the push's own refusal message was never
+read by anyone. The guard that was supposed to report the two paths reported neither.
+
+The rule: consume the status on the same line.
+
+    RC=0
+    OUT=$(cmd 2>&1) || RC=$?
+
+`|| RC=$?` keeps `set -e` from firing and keeps `OUT` intact, so the fallback runs and the log carries the
+reason. This is the same family as `grep -c` exiting 1 on a zero count: a status that is thrown away is a
+sentence nobody will read, and the step that died without one costs the next person an hour.
