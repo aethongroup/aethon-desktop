@@ -148,6 +148,51 @@ PY
   fi
 }
 
+# A first launch stops at the app's own permission dialog, and a photograph of that dialog is not a
+# photograph of the product. The permissions are granted before the launch so the frame is the app's
+# screen; the dialog itself is recorded once, as a fact about the first run, and not measured as one.
+grant_permissions() {
+  local p
+  for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
+           android.permission.POST_NOTIFICATIONS android.permission.ACCESS_FINE_LOCATION \
+           android.permission.ACCESS_COARSE_LOCATION android.permission.READ_CONTACTS; do
+    adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 && echo "  granted $p" || true
+  done
+}
+
+# The permission dialog is not the product, but it is not nothing either: it is the first thing a
+# person sees. It is recorded, then answered, and the pass continues.
+permission_dialog() { # permission_dialog <tag>
+  local tag=$1 focus
+  focus=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus || true)
+  case "$focus" in
+    *permissioncontroller*|*GrantPermissions*)
+      echo "  a permission dialog held the focus at $tag: $focus"
+      adb shell uiautomator dump /sdcard/perm.xml >/dev/null 2>&1 || true
+      adb pull /sdcard/perm.xml "$OUT/$tag-permission-dialog.xml" >/dev/null 2>&1 || true
+      local xy
+      xy=$(adb shell cat /sdcard/perm.xml 2>/dev/null | tr -d '\r' | python3 -c '
+import sys,re,xml.etree.ElementTree as ET
+try: root=ET.fromstring(sys.stdin.read())
+except Exception: sys.exit(0)
+for n in root.iter("node"):
+    t=(n.get("text") or "").strip().lower()
+    if t.startswith(("while using","only this time","allow","السماح")):
+        m=re.findall(r"\d+", n.get("bounds") or "")
+        if len(m)==4:
+            x1,y1,x2,y2=map(int,m); print((x1+x2)//2,(y1+y2)//2); break
+')
+      if [ -n "${xy:-}" ]; then
+        adb shell input tap ${xy} >/dev/null 2>&1 || true
+        echo "  answered the dialog (tap at $xy)"
+        sleep 3
+      else
+        echo "  the dialog carries no allow-shaped button this harness recognises"
+      fi
+      ;;
+  esac
+}
+
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   sleep 2
@@ -183,10 +228,14 @@ sed 's/^/  install| /' "$OUT/install.txt"
 adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m2 -E 'versionName|versionCode' | sed 's/^/  pkg| /'
 
 # --- pass 1: online -------------------------------------------------------------------------------
+grant_permissions
+
 echo "=== pass 1: online, ${WAIT_ONLINE}s"
 adb logcat -c >/dev/null 2>&1 || true
 launch
-sleep "$WAIT_ONLINE"
+sleep 8
+permission_dialog 1-online
+sleep "$((WAIT_ONLINE - 8))"
 front 1-online || true
 shot 1-online
 windump 1-online
@@ -199,12 +248,17 @@ sleep 2
 echo "=== pass 2: radio off, ${WAIT_OFFLINE}s"
 radio_off
 net_state 2-offline-network
-if grep -q 'probe: reachable' "$OUT/2-offline-network.txt"; then
-  cannot "the device is still reachable with the radio supposedly off, so an offline frame taken now would be a second online frame with the wrong name on it"
+# The ping probe is not the discriminator: on this image ICMP fails with the radio on as well, so a
+# reachable probe would never fire and an unreachable one proves nothing. The default network is the
+# fact that changes, and it is the one the refusal keys on.
+if ! grep -q 'active default network: Active default network: none' "$OUT/2-offline-network.txt"; then
+  cannot "the device still has a default network with the radio supposedly off, so an offline frame taken now would be a second online frame with the wrong name on it"
 fi
 adb logcat -c >/dev/null 2>&1 || true
 launch
-sleep "$WAIT_OFFLINE"
+sleep 8
+permission_dialog 2-offline
+sleep "$((WAIT_OFFLINE - 8))"
 offline_front=0; front 2-offline && offline_front=1
 shot 2-offline
 windump 2-offline
