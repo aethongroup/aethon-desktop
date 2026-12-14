@@ -42,6 +42,13 @@ last mac cut ran at 06:45 that morning and no cut was dispatched for 2.2.44, 2.2
 So a desktop bump is not finished until mac is cut at the same number. That is the platform nobody in this
 house can test, which is exactly why it is the one that quietly falls behind.
 
+A mac cut waits on a macOS runner, and it is now the third product whose cut waits on one. So between the
+desktop cut and the mac cut, `/version/ident/mac` reports `document_behind: true` with `observed_tag` naming
+the desktop tag. Measured 2026-12-14 18:03 EET: mac served 2.2.46, behind, observed ident-v2.2.47, while
+windows and linux served 2.2.47 current. That is the feed reporting the truth about a cut that has not run
+yet, not a fault in the feed or in the release, and it belongs here as one line of the plan rather than being
+rediscovered at each gate.
+
 ## Why
 
 Two APKs of one product, one for the store and one that updates itself, cannot share a versionName.
