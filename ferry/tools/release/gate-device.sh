@@ -883,10 +883,51 @@ else
     echo "the focus never reached '$want' after $max key presses"
     return 1
   }
+  # touch_probe - is touch delivered to this picker at all?
+  #
+  # The question is not whether a click opens a tile. If synthetic touch is being delivered differently
+  # from a finger, the harness should say so; if the picker does not answer touch AT ALL, that is a
+  # finding about the product that a keyboard-driven green would hide. So this asks two things a click
+  # does not: an 800 ms long press on the tile, and a 400 ms drag up the list. A long press that selects
+  # and a drag that scrolls both change the tree; neither changes it if touch never arrives.
+  touch_probe() {
+    [ "${TOUCH_PROBED:-0}" = "1" ] && return 0
+    TOUCH_PROBED=1
+    local before after_lp after_drag
+    dump_tree || return 0
+    before=$(python3 "$HERE/tree-texts.py" "$EV/ui-picker.xml" 2>/dev/null)
+    cp "$EV/ui-picker.xml" "$EV/ui-probe-before.xml" 2>/dev/null || true
+    adb shell input swipe 524 914 524 914 800 >/dev/null 2>&1 || true
+    sleep 2
+    if dump_tree; then
+      after_lp=$(python3 "$HERE/tree-texts.py" "$EV/ui-picker.xml" 2>/dev/null)
+      cp "$EV/ui-picker.xml" "$EV/ui-probe-longpress.xml" 2>/dev/null || true
+    fi
+    adb shell input swipe 360 900 360 500 400 >/dev/null 2>&1 || true
+    sleep 2
+    if dump_tree; then
+      after_drag=$(python3 "$HERE/tree-texts.py" "$EV/ui-picker.xml" 2>/dev/null)
+      cp "$EV/ui-picker.xml" "$EV/ui-probe-drag.xml" 2>/dev/null || true
+    fi
+    {
+      echo "--- before any touch: ${before:-<no dump>}"
+      echo "--- after an 800 ms long press on the Download tile: ${after_lp:-<no dump>}"
+      echo "--- after a 400 ms drag up the list: ${after_drag:-<no dump>}"
+    } > "$EV/touch-probe.txt" 2>&1
+    sed 's/^/  /' "$EV/touch-probe.txt" | cut -c1-260
+    if [ -n "$before" ] && [ "$before" = "${after_lp:-x}" ] && [ "$before" = "${after_drag:-y}" ]; then
+      echo "touch never moved this picker: a long press and a drag both left the tree identical. That is a finding about the picker on this emulator, not about the harness."
+    elif [ -n "$before" ] && [ "$before" != "${after_drag:-}" ]; then
+      echo "touch is delivered - the drag moved the list - so what this picker does not answer is a click on a tile."
+    else
+      echo "the drag left the tree alone and the long press changed something."
+    fi
+  }
   # enter_row <want> <expect> - open a row, by press if the picker reads presses, by key if it does not.
   enter_row() {
     local want="$1" expect="$2"
     if tap_text_then "$want" 6 "$expect" 2; then return 0; fi
+    touch_probe
     echo "pressing '$want' did not change the screen; trying the key events this picker does read"
     keywalk_to "$want" 30 || return 1
     tap_text_seen "$expect" 6
