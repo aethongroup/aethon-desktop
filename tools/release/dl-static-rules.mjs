@@ -46,27 +46,37 @@ function lines(text) {
 /* The properties, in one list, so a caller cannot assert a shape this file does not know about. */
 export const PROPERTIES = {
   'latest-splat': {
-    stages: ['worker-assets', 'published'],
+    stages: ['published'],
     what: 'exactly one /latest/* splat rule, so /latest has an answer that costs no invocation',
     check: (m) => (m.splat === 1
       ? { ok: true, detail: 'one /latest splat rule' }
-      : { ok: false, detail: `the tree carries ${m.splat} /latest splat rule(s), and /latest needs exactly one` }),
+      : { ok: false, detail: `the tree carries ${m.splat} /latest splat rule(s), and the published tree needs exactly one` }),
   },
   'latest-no-per-product': {
-    stages: ['worker-assets', 'published'],
-    what: 'no per-product /latest line, which would beat the splat on the host that serves it',
+    stages: ['published'],
+    what: 'no per-product /latest line in the published tree, which would beat the splat on the host that serves it',
     check: (m) => (m.perProduct === 0
       ? { ok: true, detail: 'no per-product /latest line' }
-      : { ok: false, detail: `${m.perProduct} per-product /latest line(s) survived, and each one beats the splat` }),
+      : { ok: false, detail: `${m.perProduct} per-product /latest line(s) survived in the published tree, and each one beats the splat` }),
   },
-  'dl-covers-resolved': {
+  'latest-covers-resolved': {
     stages: ['worker-assets'],
-    what: 'a /dl rule naming a release asset for every platform the generation resolved',
+    what: 'a /latest rule for every platform the generation resolved, so the router answers it from its static layer',
     check: (m) => {
-      if (!(m.resolved >= 1)) return { ok: false, detail: 'the generation printed no "platform(s) resolved" line, so the /dl rule count cannot be compared to anything and a green here would mean nothing' };
-      return m.dl >= m.resolved
-        ? { ok: true, detail: `${m.dl} /dl rule(s) for ${m.resolved} resolved platform(s)` }
-        : { ok: false, detail: `${m.dl} /dl rule(s) for ${m.resolved} resolved platform(s), so ${m.resolved - m.dl} route(s) would fall through to the Worker and cost an invocation each` };
+      if (!(m.resolved >= 1)) return { ok: false, detail: 'the generation printed no "platform(s) resolved" line, so the rule count cannot be compared to anything and a green here would mean nothing' };
+      if (m.perProduct < m.resolved) return { ok: false, detail: `the router table carries ${m.perProduct} /latest rule(s) for ${m.resolved} resolved platform(s), so ${m.resolved - m.perProduct} route(s) would cost a Worker invocation each` };
+      return { ok: true, detail: `${m.perProduct} /latest rule(s) for ${m.resolved} resolved platform(s)` };
+    },
+  },
+  'latest-names-the-asset': {
+    stages: ['worker-assets'],
+    what: 'every /latest rule points at the address the feed publishes for that row, not at the door',
+    check: (m) => {
+      if (!m.latestTargets.length) return { ok: true, detail: 'no /latest rule to check' };
+      const viaDoor = m.latestTargets.filter((u) => /\/gh\//.test(u));
+      return viaDoor.length === 0
+        ? { ok: true, detail: `all ${m.latestTargets.length} /latest rule(s) name the release asset` }
+        : { ok: false, detail: `${viaDoor.length} /latest rule(s) still point at the /gh door, so the edge would answer a different address than the feed publishes: ${viaDoor[0]}` };
     },
   },
   'dl-held-floor': {
@@ -84,9 +94,11 @@ export const PROPERTIES = {
 
 export function measure(redirectsText, { resolved = 0, held = null } = {}) {
   const ls = lines(redirectsText);
+  const perProductLines = ls.filter((l) => LATEST_PER_PRODUCT.test(l));
   return {
     splat: ls.filter((l) => LATEST_SPLAT.test(l)).length,
-    perProduct: ls.filter((l) => LATEST_PER_PRODUCT.test(l)).length,
+    perProduct: perProductLines.length,
+    latestTargets: perProductLines.map((l) => (l.split(/\s+/)[1] || '')),
     dl: ls.filter((l) => DL_RULE.test(l)).length,
     dlPaths: new Set(ls.filter((l) => DL_ANY.test(l)).map((l) => l.split(' ')[0].replace(/^\/dl\//, ''))),
     resolved,
@@ -113,15 +125,18 @@ if (process.argv.includes('--self-test')) {
   // A fixture per way the shape can be wrong, plus the two accepts. The two that must never regress are
   // the pair that disagreed in the wild: forty per-product lines (the deploy's old floor, and a shape
   // the watch forbade) and a splat with the /dl family short of what was resolved.
-  const good = '/latest/* https://x/latest/:splat 302\n/latest/:product https://x/latest/:product 302\n/dl/lucid/windows https://github.com/o/r/releases/download/t/f.exe 302\n/dl/lucid/linux https://github.com/o/r/releases/download/t/f.AppImage 302\n';
+  const asset = 'https://github.com/o/r/releases/download/t/f';
+  const router = `/latest/lucid/windows ${asset}.exe 302\n/latest/lucid/linux ${asset}.AppImage 302\n`;
+  const site = `/latest/* https://x/latest/:splat 302\n/dl/lucid/windows ${asset}.exe 302\n/dl/lucid/linux ${asset}.AppImage 302\n`;
   const cases = [
-    ['the shape as generated, every platform resolved', 'worker-assets', good, { resolved: 2 }, true],
-    ['forty per-product /latest lines, which the deploy used to require and the watch forbids', 'worker-assets', good + Array.from({ length: 40 }, (_, i) => `/latest/p${i}/windows https://x 302`).join('\n'), { resolved: 2 }, false],
-    ['no splat at all', 'worker-assets', '/dl/lucid/windows https://g/x 302\n', { resolved: 1 }, false],
-    ['a /dl family short of what the generation resolved', 'worker-assets', good, { resolved: 5 }, false],
-    ['a generation that printed no resolved count', 'worker-assets', good, { resolved: 0 }, false],
-    ['the published tree with every held path present', 'published', good, { held: ['lucid/windows', 'lucid/linux'] }, true],
-    ['the published tree missing a held path', 'published', good, { held: ['lucid/windows', 'lucid/mac'] }, false],
+    ['the router table as generated: one rule per resolved platform, naming the asset', 'worker-assets', router, { resolved: 2 }, true],
+    ['an empty router table beside a feed that resolved rows - the hole that cost an invocation per /latest for a day', 'worker-assets', '/latest/* https://x/latest/:splat 302\n', { resolved: 60 }, false],
+    ['a router table short of what the generation resolved', 'worker-assets', router, { resolved: 5 }, false],
+    ['a /latest rule still pointing at the door instead of the asset', 'worker-assets', router + '/latest/lucid/mac https://datum-dl.pages.dev/gh/aethon-desktop/lucid-mac-v1/dmg 302\n', { resolved: 3 }, false],
+    ['a generation that printed no resolved count', 'worker-assets', router, { resolved: 0 }, false],
+    ['the published tree with the splat and every held path', 'published', site, { held: ['lucid/windows', 'lucid/linux'] }, true],
+    ['a published tree that kept the per-product /latest lines', 'published', '/latest/* https://x/latest/:splat 302\n/latest/lucid/windows https://g/x 302\n/dl/lucid/windows https://g/x 302\n', { held: ['lucid/windows'] }, false],
+    ['the published tree missing a held path', 'published', '/latest/* https://x/latest/:splat 302\n/dl/lucid/windows https://g/x 302\n', { held: ['lucid/windows', 'lucid/mac'] }, false],
   ];
   let bad = 0;
   for (const [name, stage, text, opts, want] of cases) {
