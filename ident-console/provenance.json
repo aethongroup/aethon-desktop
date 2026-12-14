@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
-  "bytes": 1406344,
-  "fetched_at": "2026-12-13T01:55:14Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49053568503; this is the script production serves",
+  "sha256": "0e09278e5d1b3af36141960bbcfb0466cb9913f1f3820ba32e5535357f0f161a",
+  "bytes": 1409443,
+  "fetched_at": "2026-12-14T08:28:24Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49244341588; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -178,6 +178,12 @@
    "bytes": 400267,
    "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
    "note": "the console states which directory its language list came from (window.__SX_I18N_FROM + one console line), so an unavailable asset host cannot wear the words of a language that is not offered. Corrected in the same commit as the page change."
+  },
+  {
+   "at": "2026-12-14T08:28:24Z",
+   "bytes": 1409443,
+   "sha256": "0e09278e5d1b3af36141960bbcfb0466cb9913f1f3820ba32e5535357f0f161a",
+   "note": "recorded at upload time by deploy run 49244341588"
   }
  ],
  "page": {
