@@ -78,9 +78,13 @@ function compare(listed, want) {
 }
 
 if (selftest) {
-  const script = readFileSync(fileURLToPath(new URL('./worker.js', import.meta.url)), 'utf8');
+  /* The source to doctor is a flag: the worker's source lives in aethongroup/prism from 2026-12-14, and
+     the deploy checks it out at a pin into pinned/. Defaulting to a copy beside this file would make the
+     self-test prove something about a tree that is not the one being deployed. */
+  const srcPath = arg('source', fileURLToPath(new URL('./worker.js', import.meta.url)));
+  const script = readFileSync(srcPath, 'utf8');
   const read = readNames(script);
-  if (!read) { console.error('COULD-NOT-RUN: the tree\'s own worker.js could not be read as a prompt, so the self-test proves nothing'); process.exit(3); }
+  if (!read) { console.error('COULD-NOT-RUN: ' + srcPath + ' could not be read as a prompt, so the self-test proves nothing'); process.exit(3); }
   const doctored = read.names.slice(0, -1);
   const dropped = read.names[read.names.length - 1];
   const { missing } = compare(doctored, expected);
