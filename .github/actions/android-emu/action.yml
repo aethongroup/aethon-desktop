@@ -322,6 +322,13 @@ runs:
           # runs (48323642724, 48323524520) and the script-lines lint on 301f2cbb and 8c9a1222.
           if [ "${{ inputs['api-level'] }}" = "34" ]; then echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)."; fi
           bash tools/release/gate/webview-renderer-flags.sh
+          # THE PROOF THAT THE FLAGS WERE READ, which was the missing half. webview-renderer-flags.sh writes
+          # the command-line file and prints ro.debuggable, but nothing ever confirmed that chromium read it:
+          # on 2026-12-14 ORION's gate logged 'tile memory limits exceeded' 59 times with the file in place
+          # and ro.debuggable=1, and no 'Command line:' line anywhere in the log to say whether the flags
+          # were honoured. The probe prints the screen, the density, the guest's memory and what the
+          # renderer reports, so the next run answers it instead of leaving it to be assumed.
+          bash tools/ci/webview-tile-probe.sh || echo "=== the tile probe did not complete (exit $?), so what this machine gives the renderer is not established"
           # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
           # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
           # did not get.
