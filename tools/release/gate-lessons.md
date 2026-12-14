@@ -1599,3 +1599,18 @@ would stop shrinking". That red is the whole point of checking the file in both 
 fails on new findings decays into a graveyard of entries nobody can tell are real; a list that also fails on a
 stale entry is a list whose every line is a fact about the tree today, and the fix is one deletion in the
 commit that did the work.
+
+## Valid YAML is not a valid workflow, and the difference is one operand (measured 2026-12-14)
+
+`.github/workflows/orion-android.yml` at e9c7fefe1 carried two conditions written as
+`if: steps.from.outputs.from != ` with nothing after the operator. GitHub refused the entire file -
+"Invalid workflow file: .github/workflows/orion-android.yml#L1" - and the two ORION Android runs that
+followed (49235992700, 49236064294) have 0 jobs and 0.0 seconds. PyYAML parsed the same file happily,
+which is why `python3 -c "import yaml; yaml.safe_load(...)"` called it clean and the push went out.
+
+A scalar that ends in an operator is valid YAML and invalid Actions, exactly as a duplicate `run:` key is
+valid YAML and a silently-overwritten step. The parser is not the gate; the thing that reads the file is.
+So a workflow edit is checked for the shapes the parser cannot catch: an `if:` whose value ends in an
+operator, and a mapping key that appears twice in one block. The fixture for this one is
+`orion-android.yml` at e9c7fefe1, and the proof that a fix worked is a run with a job count above zero -
+never the push, and never the YAML check.
