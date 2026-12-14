@@ -125,6 +125,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Install ImageMagick and an SVG rasteriser
         # librsvg is not optional here: the opening mark is the site's own SVG, and ImageMagick only
         # rasterises SVG through a delegate. Without one it produced a blank mark and the build

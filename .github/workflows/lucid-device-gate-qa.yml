@@ -46,6 +46,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: The Capacitor packages the gradle project resolves
         shell: bash

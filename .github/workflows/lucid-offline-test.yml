@@ -35,6 +35,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Get signed APK
         run: |
           curl -fL 'https://drive.usercontent.google.com/download?id=1xg46beKoi1_fzDyRog_Wy__PSjW-P1rY&export=download&confirm=t' -o LUCID-Android.apk

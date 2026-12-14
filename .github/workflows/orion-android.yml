@@ -138,6 +138,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Check the dispatch inputs before spending a build
         shell: bash

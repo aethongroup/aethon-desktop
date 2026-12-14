@@ -74,6 +74,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       # The suites that can be compiled without a phone or the Android SDK, run on every build. Neither
       # was run by any workflow before this step: ReleaseLookupTest proves the four facts the update

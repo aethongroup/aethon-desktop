@@ -153,6 +153,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: The payload must be the tree this APK is cut from
         shell: bash

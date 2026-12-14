@@ -128,6 +128,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Build-tools 34 and platform 34
         shell: bash

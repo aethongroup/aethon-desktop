@@ -90,6 +90,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: The app APK
         uses: actions/download-artifact@v4
         with:

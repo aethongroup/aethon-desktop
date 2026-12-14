@@ -123,6 +123,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Build the APK from the source in this repository
         shell: bash
