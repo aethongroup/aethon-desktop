@@ -1971,7 +1971,12 @@ jobs:
           fi
           echo "the site deploy failed; the last lines of $(basename "$log"):"
           tail -25 "$log" | sed 's/^/  /'
-          first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error)' "$log" || true)
+          # The verdict line, by every shape the deploy writes one in. This read `^(STOP|FAIL|ERROR|error)` and
+          # so missed "DEPLOY FAILED: the download feed names an older release than its family's newest" -
+          # a complete, correct verdict, reported to the run as "its log names no STOP or FAIL line". A
+          # reader of that annotation cannot tell whether the site is broken or the gate is, which is the
+          # one thing an annotation exists to prevent.
+          first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error|DEPLOY FAILED|BUILT NOT SERVED FAILED|COULD-NOT-RUN)' "$log" || true)
           if [ -n "${first:-}" ]; then
             echo "::error::site deploy: $first"
           else
