@@ -56,8 +56,12 @@ jobs:
         # shape, not that path: inside the site tree, an assets/index.html is an app bundle the site does not
         # serve. The check proves it can go red before it is trusted to pass.
         run: |
-          node cortex/site-src/tools/check-no-stale-app-tree.mjs --self-test
-          node cortex/site-src/tools/check-no-stale-app-tree.mjs
+          # Through gate-exit.sh, because this script can say could-not-measure (exit 3) when the site's
+          # manifest is unreadable, and a runner reads that as a red that blames the tree.
+          rc=0
+          { node cortex/site-src/tools/check-no-stale-app-tree.mjs --self-test && node cortex/site-src/tools/check-no-stale-app-tree.mjs; } > /tmp/stale-app.txt 2>&1 || rc=$?
+          cat /tmp/stale-app.txt
+          bash tools/release/gate-exit.sh "no stale app tree" "$rc" /tmp/stale-app.txt || exit $?
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
