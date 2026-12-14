@@ -31,7 +31,15 @@ public class AethonUpdate {
     // answer 429 the way the Worker host does once the account's daily allowance is spent. It is the
     // same JSON the Worker's /version/<product>/<os> returned, so nothing else in this class changes.
     private static final String BASE = "https://datum-dl.pages.dev";
-    private static final String PRODUCT = "sentrix";
+    // The product key the feed is asked under. It said "sentrix", the name IDENT shipped under before the
+    // rename, and the door stopped writing that name when the product was renamed: measured 2026-12-14,
+    // datum-dl.pages.dev/version/sentrix/android answered 404 while /version/ident/android answered 2.2.47,
+    // so every installed build was checking a route that did not exist and could not update itself. The door
+    // answers the old name again from the same day (one alias rule per renamed product), which is what lets
+    // the phones that already exist see this fix; the constant moves to the canonical name here so a build
+    // from now on asks the name the feed is written under, and the alias can be retired on purpose later
+    // rather than being load-bearing forever.
+    private static final String PRODUCT = "ident";
 
     private final Activity act;
     private volatile int pct = -1;
