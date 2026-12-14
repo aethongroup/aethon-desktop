@@ -9,4 +9,5 @@ export const LANGS = [
   'fa', 'pl', 'pt', 'pa', 'ro', 'ru', 'gd', 'sr', 'sn', 'sd', 'si', 'sk', 'sl',
   'so', 'es', 'su', 'sw', 'sv', 'tg', 'ta', 'te', 'th', 'tr', 'uk', 'ur', 'ug', 'uz',
   'vi', 'yi', 'or', 'co', 'haw',
+  'cy', 'eo', 'sm', 'xh', 'yo', 'zu',
 ];
