@@ -12,6 +12,9 @@
 #   AHEAD       the APK carries a build the site does not serve yet - printed, and not a failure
 #   BEHIND      the APK packages an older build than the site serves: a failure
 #   NOT MEASURED the family names no site, or a side could not be read - named, never silently skipped
+#   NOT APPLICABLE the family publishes an APK for a product with no web to be behind, and the row says why
+#                 in a fifth column. Not a gap and not a shrug: a fact about the product, printed every run so
+#                 nobody re-measures it and nobody reads it as a hole.
 #
 # usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]
 #                             [--sites FILE] [--apk-dir DIR] [--self-test]
@@ -86,6 +89,11 @@ if [ "$SELFTEST" = 1 ]; then
   printf 'fam-nosite\t-\tNOSITE\n' > "$ST/s3.tsv"
   case_run "a family with no site is NOT MEASURED, and nothing measurable is COULD-NOT-RUN" 3 "NOT MEASURED" "$ST/s3.tsv"
 
+  # A family whose row records WHY it has no site is NOT APPLICABLE: a fact about the product, not a gap in
+  # our attention. And a run made only of those still measured nothing, so it must not print PASS.
+  printf 'fam-napp\t-\tNAPPL\tLANE\tthe feed publishes no web for this product\n' > "$ST/s5.tsv"
+  case_run "a row with a recorded reason is NOT APPLICABLE, and a run of only those is COULD-NOT-RUN" 3 "NOT APPLICABLE" "$ST/s5.tsv"
+
   printf 'fam-missing\t%s\tMISSING\n' "$ST/site-instep.json" > "$ST/s4.tsv"
   case_run "a family whose artifact is not there is NOT MEASURED" 3 "no artifact was planted" "$ST/s4.tsv"
 
@@ -126,13 +134,13 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; NOTMEASURED=0; CHECKED=0; FORCED=0; MATCHED=0
+BEHIND=0; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
 [ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
 [ -n "$TAGS" ] || { echo "COULD-NOT-RUN: no tags could be read from $REPO, so no published APK could be found"; exit 3; }
 
-while IFS=$'\t' read -r family site label owner; do
+while IFS=$'\t' read -r family site label owner reason; do
   case "$family" in ''|'#'*) continue ;; esac
   family=$(printf '%s' "$family" | tr -d ' ')
   site=$(printf '%s' "$site" | tr -d ' ')
@@ -142,11 +150,20 @@ while IFS=$'\t' read -r family site label owner; do
   # without one says so in the verdict rather than leaving the reader to guess.
   owner=$(printf '%s' "${owner:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
   [ -n "$owner" ] || owner=unowned
+  # A fifth column, read only when the site column is a dash: WHY this family has nothing to compare. It is
+  # the difference between a gap and a fact. "Not measured" is a shrug that gets re-measured every run and
+  # mistaken for a hole; a family that publishes an APK for a product with no web has nothing to be behind,
+  # and saying so once, with the reason, is a statement about the product rather than about our attention.
+  reason=$(printf '%s' "${reason:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
   [ -n "$ONLY" ] && [ "$family" != "$ONLY" ] && continue
   # A row the filter kept. Counted so that a filter which keeps nothing can be told apart from a filter
   # that measured nothing: the first is a caller's mistake and the second is a product's gap, and before
   # this counter both printed the same PASS over zero rows.
   MATCHED=$((MATCHED+1))
+  if [ "$site" = "-" ] && [ -n "$reason" ]; then
+    echo "NOT APPLICABLE  $label ($family): $reason [owner: $owner]"
+    NOTAPPLICABLE=$((NOTAPPLICABLE+1)); continue
+  fi
   if [ "$site" = "-" ]; then
     echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything [owner: $owner]"
     NOTMEASURED=$((NOTMEASURED+1)); continue
@@ -205,7 +222,7 @@ SCOPE=""
 if [ -n "$ONLY" ]; then
   SCOPE=" (--only $ONLY: this run says nothing about the other $((FAMILIES-1)) families)"
 fi
-echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured - $MEASURED of $FAMILIES families compared$SCOPE"
+echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured, $NOTAPPLICABLE not applicable - $MEASURED of $FAMILIES families compared$SCOPE"
 # A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
 # measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
 # product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
@@ -219,8 +236,9 @@ if [ "$BEHIND" -gt 0 ]; then
   echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
   exit 1
 fi
-if [ "$NOTMEASURED" -gt 0 ] && [ "$CHECKED" -eq 0 ]; then
-  echo "COULD-NOT-RUN: nothing was measurable, so this run says nothing about any product"
+# Nothing measured is never a pass, whatever the mix of reasons: not-applicable rows are facts, not coverage.
+if [ "$MEASURED" -eq 0 ]; then
+  echo "COULD-NOT-RUN: no family was measurable, so this run says nothing about any product"
   exit 3
 fi
 echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"

@@ -26,8 +26,8 @@ forge-android		https://aethonforge.pages.dev			FORGE	FORGE lane
 almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lane
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
 ident-android		https://sentrix.aethongroup.workers.dev			IDENT	IDENT lane
-redline-android		-			REDLINE	NO-LANE-NAMED
-stash-android		-			STASH	NO-LANE-NAMED
+redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
+stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against
 # IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same host. SENTRIX is IDENT wearing its
 # old name: the router's table aliases sentrix to ident, so the two families below are one product's APKs
 # before and after the rename - ident-android-v* is the current family (newest v2.2.43) and
@@ -39,7 +39,7 @@ stash-android		-			STASH	NO-LANE-NAMED
 # not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance is spent; that reads
 # as NOT MEASURED here, never as a pass.
 sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	IDENT lane
-orion-android		-			ORION	ORION lane, with the APK itself built by the APK and wrapper lane
+orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
 # them is visible in the repo (no lane-signed commits in the product's tree, no owner field anywhere):
@@ -50,11 +50,11 @@ orion-android		-			ORION	ORION lane, with the APK itself built by the APK and wr
 #   ident-android / sentrix-android  the Sentrix lane                                  (guess)
 #   redline-android the APK lane, agent-01M984M71XBNC28GXVTSVEWPZS                    (guess)
 #   stash-android  no name at all, and that is a real gap rather than a missing lookup
-cortex-full-android	-	CORTEX (full)	NO-LANE-NAMED
+cortex-full-android	-	CORTEX (full)	NO-LANE-NAMED	the feed withholds every cortex-full web platform as not_built - its own words: the desktop legs have not been cut yet - so the APK packages no web this gate could compare
 # cortex-full-android publishes an APK (cortex-full-android-v5.16.16) and the feed withholds every cortex-full
 # web platform as not_built, so the APK packages no web this gate could compare. A dash and a reason, per the
 # rule at the top of this file, rather than a row that reads as measured.
-ferry-android	-	FERRY	NO-LANE-NAMED
+ferry-android	-	FERRY	NO-LANE-NAMED	the feed's own words: FERRY has no web build, the page it serves runs on the phone itself
 # ferry-android publishes an APK (ferry-v0.1.7) and FERRY has no web build at all - the feed says so in its own
 # words: "the page it serves runs on the phone itself". Nothing to compare; the row exists so the completeness
 # gate can see the family is accounted for rather than missing.
