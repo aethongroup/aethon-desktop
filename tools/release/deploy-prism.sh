@@ -31,6 +31,15 @@ deploy_step() {
   # upload (see the pre-flight below). A deploy whose address cannot be read is a deploy that cannot say
   # what it published, and finding that out after the upload is a report, not a gate.
   : "${SUBDOMAIN:?the Pages project's subdomain was not resolved, so a deployment's address cannot be read}"
+  # THE PAGE'S OWN INLINE SCRIPTS HAVE TO PARSE BEFORE THE UPLOAD. On 2026-12-14 a CSS rule was inserted inside
+  # a JavaScript string in a shell page's inline script; the script stopped parsing, the page served a wallpaper
+  # and a clock, and it sat at a preview URL for over an hour. Every other check here reads the page as text.
+  # A tree with no index.html is not this gate's business - the upload fails on its own - so it only speaks
+  # when there is a page to parse.
+  if [ -f "$OUT/index.html" ]; then
+    node tools/release/check-inline-scripts.mjs --allow-empty "$OUT/index.html" \
+      || { echo "FAIL: the page's own inline scripts do not parse, so the shell it carries cannot run; nothing was uploaded"; return 1; }
+  fi
   WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
   # Keep every line wrangler prints, not the last three. On 2026-12-12 a CORTEX deploy published a tree
   # with no Functions bundle and this shape of step reported success: its only evidence was wrangler's
