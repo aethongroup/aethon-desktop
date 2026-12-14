@@ -3,6 +3,21 @@
 
 The ORION shell agent's rule, 2026-12-08: no label's contrast against the pixels behind it
 may fall below 4.5:1 at 360 and 390. Then, when the faint plate landed behind each label,
+TWO ROWS, NAMED, AND NEITHER STANDS IN FOR THE OTHER (2026-12-14).
+
+  * "glyph core" answers "did the ink change". It reads the pixels that are the glyph itself, and it is the
+    row the committed baseline records. When the mask finds no glyph pixel it reports COULD-NOT-MEASURE and
+    exits 3; it never falls back to the box.
+  * "label box" answers "can a person read this". It reads the text together with its shadow against what is
+    behind it, under its own keys and its own baseline, and it is not comparable to the core figure.
+
+On this page the core row may legitimately be could-not-measure for good: a label's glyph is thin and its
+five-layer black text shadow covers the middle of the box, so the centre is dark while the text colour is
+near-white, and a 32-unit tolerance around the text colour finds nothing. The mask is not broken; it is asking
+a question this design does not answer. That is why the fallback was removed rather than tuned - until
+2026-12-14 a row called "core" silently judged the box, which is a measurement that changes what it measures
+while keeping its name.
+
 the rule became a baseline: record the ratios the plate produces and go red only on a
 regression. Both halves live here.
 
@@ -348,14 +363,23 @@ def main():
                 stat = {'median': percentile(vals, 0.5), 'p90': percentile(vals, 0.9),
                         'min': vals[0], 'core': len(interior), 'found': len(core)}
             else:
-                stat = {'median': percentile(whole, 0.5), 'p90': percentile(whole, 0.9),
-                        'min': whole[0], 'core': 0, 'found': 0}
+                # NO FALLBACK TO THE BOX. Until 2026-12-14 this branch quietly judged the whole box when the
+                # core mask found nothing, and the row kept the name "core". On this page that happened on
+                # every label: a label's glyph is thin and its five-layer black text shadow covers the middle
+                # of the box, so the centre is dark while the text colour is near-white and a 32-unit
+                # tolerance around the text colour finds nothing. The mask was not broken - it was asking a
+                # question this design does not answer - so the core row now says it could not measure, and
+                # the box row carries the readability number under its own name and its own baseline.
+                stat = {'median': None, 'p90': None, 'min': None, 'core': 0, 'found': len(core)}
+            stat['box_median'] = percentile(whole, 0.5)
             stat['whole_p05'] = percentile(whole, 0.05)
             stat['px'] = len(whole)
             per_frame.append(stat)
 
-        if lits:
-            worst = min(range(len(per_frame)), key=lambda i: per_frame[i]['median'])
+        if lits and any(f['median'] is not None for f in per_frame):
+            worst = min(range(len(per_frame)),
+                        key=lambda i: (per_frame[i]['median'] if per_frame[i]['median'] is not None
+                                       else float('inf')))
         else:
             worst = min(range(len(per_frame)), key=lambda i: per_frame[i]['whole_p05'])
         s = per_frame[worst]
@@ -366,14 +390,14 @@ def main():
         medians = [f['median'] for f in per_frame if f['median'] is not None]
         spread = round(max(medians) - min(medians), 3) if len(medians) > 1 else None
         rows.append({'label': L.get('t'), 'median': s['median'], 'p90': s['p90'], 'min': s['min'],
-                     'spread': spread,
+                     'spread': spread, 'box_median': s['box_median'],
                      'whole_p05': s['whole_p05'], 'core': s['core'], 'found': s['found'],
                      'px': s['px'], 'frame': worst + 1, 'frames': len(per_frame),
                      'color': L.get('c'), 'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
                      'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
                      'lit': bool(lits)})
 
-    rows.sort(key=lambda r: (r['median'] if r['median'] is not None else 0))
+    rows.sort(key=lambda r: (r['median'] if r['median'] is not None else r['box_median'] or 0))
     if len(frames) > 1:
         print('contrast at %s: %d frame(s) of the wall judged one at a time, the worst kept'
               % (where, len(frames)))
@@ -385,12 +409,20 @@ def main():
     if not lits:
         print('  NO PAINTED FRAME: the glyph core could not be found, so these are whole-box readings, '
               'fringe and all - the number this judge was changed to stop reporting')
+    # TWO ROWS, NAMED, AND NEITHER STANDS IN FOR THE OTHER. "glyph core" answers "did the ink change" and is
+    # the row the committed baseline recorded; "label box" answers "can a person read this" and carries the
+    # text plus its shadow against what is behind it. A row that silently changes which of those it reports
+    # while keeping its name is worse than no row, because the artifact is what a release reader trusts.
+    print('  %-22s %-46s | %s' % ('label', 'glyph core: did the ink change',
+                                   'label box: can a person read it'))
     for r in rows:
-        if r['median'] is None:
-            print('  %-22s NOT MEASURED' % r['label'])
-            continue
-        print('  %-22s core median %5.2f  p90 %5.2f  min %5.2f  (%d core px of %d)  whole box p05 %5.2f'
-              % (r['label'], r['median'], r['p90'], r['min'], r['core'], r['px'], r['whole_p05']))
+        core_txt = ('NOT MEASURED: no glyph core was found (%d px of %d, shadow covers the middle)'
+                    % (r['core'], r['px'])) if r['median'] is None else \
+                   ('median %5.2f  p90 %5.2f  min %5.2f  (%d core px of %d)'
+                    % (r['median'], r['p90'], r['min'], r['core'], r['px']))
+        print('  %-22s %-46s | %5.2f  p05 %5.2f'
+              % (r['label'], core_txt, r['box_median'] if r['box_median'] is not None else float('nan'),
+                 r['whole_p05'] if r['whole_p05'] is not None else float('nan')))
     with_shadow = [r for r in rows if (r.get('sh') or 'none') != 'none']
     print('  labels carrying a text shadow: %d of %d' % (len(with_shadow), len(rows)))
     with_bg = [r for r in rows
@@ -452,6 +484,10 @@ def main():
         if a.baseline:
             keys = []
             for r in rows:
+                if r['box_median'] is not None:
+                    baseline[key('box', r['label'])] = round(r['box_median'], 3)
+                    baseline[key('boxp05', r['label'])] = round(r['whole_p05'], 3)
+                    keys.append('%s %.2f' % (key('box', r['label']), r['box_median']))
                 if r['median'] is None:
                     continue
                 k = key('core', r['label'])
@@ -487,6 +523,16 @@ def main():
     regressions = []
     unbaselined = []
     moved = []
+    # The ink-change row could not be measured on a label this baseline has a core figure for. That is a
+    # could-not-run about the instrument, never a pass and never a fallback to the box.
+    nocore = [r for r in rows if r['median'] is None and key('core', r['label']) in baseline]
+    # The readability row is judged against its own baseline, and only when one exists.
+    box_regressions = []
+    for r in rows:
+        bk = key('box', r['label'])
+        if bk in baseline and r['box_median'] is not None and r['box_median'] < baseline[bk] - tol:
+            box_regressions.append((r, baseline[bk]))
+    box_unbaselined = [r for r in rows if key('box', r['label']) not in baseline]
     for r in rows:
         if r['median'] is None:
             continue
@@ -531,6 +577,25 @@ def main():
                                                   else ' (spread %.2f)' % r['spread'])
                            for r, was in regressions)))
         return 1
+    if box_regressions:
+        print('FAIL: at %s %d label(s) read worse on the label box row than its own baseline: %s'
+              % (where, len(box_regressions),
+                 '; '.join('%s %.2f was %.2f' % (r['label'], r['box_median'], was)
+                           for r, was in box_regressions)))
+        return 1
+    if box_unbaselined:
+        print('  label box: %d label(s) have no box baseline yet, so that row reports the number and no '
+              'verdict: %s' % (len(box_unbaselined), ', '.join(r['label'] for r in box_unbaselined)))
+        print('              It is recorded by the next --record run on a guest you trust; it has never had '
+              'a baseline of its own, and this run does not invent one.')
+    if nocore:
+        print('COULD-NOT-RUN: at %s the glyph core could not be found for %d label(s) this baseline has a '
+              'core figure for: %s'
+              % (where, len(nocore), ', '.join(r['label'] for r in nocore)))
+        print('              The ink-change row was not measured. The label box row above is the readability '
+              'number and it is not a substitute: it measures the text with its shadow, which on this page '
+              'covers the middle of the label.')
+        return 3
     if unbaselined:
         print('COULD-NOT-RUN: %d label(s) at %s have no committed baseline, so this row compared '
               'nothing: %s'
@@ -542,8 +607,17 @@ def main():
     spread_note = ''
     if rows and rows[0].get('spread') is not None:
         spread_note = ', spread across frames %.2f' % rows[0]['spread']
-    print('PASS: at %s no label regressed against the baseline (worst core median %.2f, %s%s)'
-          % (where, rows[0]['median'], rows[0]['label'], spread_note))
+    core_worst = min((r for r in rows if r['median'] is not None),
+                     key=lambda r: r['median'], default=None)
+    box_worst = min((r for r in rows if r['box_median'] is not None),
+                    key=lambda r: r['box_median'], default=None)
+    print('PASS: at %s no label regressed on either row - glyph core: %s%s; label box: %s'
+          % (where,
+             ('worst %.2f (%s)' % (core_worst['median'], core_worst['label'])) if core_worst
+             else 'not measured on any label',
+             spread_note,
+             ('worst %.2f (%s)' % (box_worst['box_median'], box_worst['label'])) if box_worst
+             else 'not measured'))
     return 0
 
 
