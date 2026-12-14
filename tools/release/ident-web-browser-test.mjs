@@ -129,14 +129,21 @@ async function cdp(wsUrl) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  if (!fs.existsSync(path.join(root, 'index.html'))) { measure('no tree at ' + root); return finish(); }
-  const server = await serve();
-  const url = 'http://127.0.0.1:' + port + '/';
+  /* --url tests a tree that is already served somewhere (the Pages deployment), which is the only way to
+   * prove the thing a person actually opens: the local harness proves the tree, the served URL proves the
+   * deployment, and they are not the same claim. */
+  const remote = opt('--url');
+  let server = null;
+  if (!remote) {
+    if (!fs.existsSync(path.join(root, 'index.html'))) { measure('no tree at ' + root); return finish(); }
+    server = await serve();
+  }
+  const url = remote || ('http://127.0.0.1:' + port + '/');
   fs.mkdirSync(shots, { recursive: true });
 
   let browser;
-  try { browser = await chrome(); } catch (e) { measure('no browser: ' + e.message); server.close(); return finish(); }
-  if (!browser) { measure('no chrome binary on this machine'); server.close(); return finish(); }
+  try { browser = await chrome(); } catch (e) { measure('no browser: ' + e.message); if (server) server.close(); return finish(); }
+  if (!browser) { measure('no chrome binary on this machine'); if (server) server.close(); return finish(); }
 
   const page = await cdp(browser.ws);
   const evaluate = async (expression) => {
@@ -314,7 +321,7 @@ async function main() {
   } finally {
     page.close();
     browser.child.kill('SIGKILL');
-    server.close();
+    if (server) server.close();
   }
   return finish();
 }
