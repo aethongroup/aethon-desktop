@@ -435,6 +435,19 @@ def main(argv):
             print('  %s %s - %s' % ('remove' if cur is None else ('add' if old is None else 'update'), rel, why))
         return 0
     if '--write-changed' in argv:
+        # The scope is an argument, not a default. Without one this refreshed every entry whose measurement
+        # had moved - 67 of 292 on 14 December - which turns a targeted refresh into a sweep and is how a
+        # reviewer stops reading the diff. A refresh names the entries it is for, or says --all out loud.
+        only = []
+        for i, a in enumerate(argv):
+            if a == '--only' and i + 1 < len(argv):
+                only.append(argv[i + 1].replace('\\', '/'))
+            elif a.startswith('--only='):
+                only.append(a.split('=', 1)[1].replace('\\', '/'))
+        if not only and '--all' not in argv:
+            print('COULD-NOT-RUN: --write-changed needs a scope. Name the entries it is for with '
+                  '--only <path> (repeatable), or pass --all to refresh every entry that moved.')
+            return 3
         try:
             prior = json.load(open(RECORD))
         except (OSError, ValueError):
@@ -443,6 +456,12 @@ def main(argv):
             return 3
         was = prior.get('files', {})
         changes = plan_changes(now, was)
+        if only:
+            named = set(only)
+            changes = [c for c in changes if c[0] in named]
+            missing = named - {c[0] for c in changes}
+            if missing:
+                print('nothing to refresh for %s: %s does not move' % (', '.join(sorted(missing)), 'it' if len(missing) == 1 else 'they'))
         if not changes:
             print('nothing to refresh: every recorded entry already matches the tree')
             return 0
@@ -479,6 +498,28 @@ def main(argv):
                    'recorded_commit': prior.get('recorded_commit') or head_commit(),
                    'files': fresh}, open(RECORD, 'w'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
+        # Read it back. The file is the only proof the write happened: on 14 December this path printed
+        # "update tools/release/build-lucid-desktop-linux.sh - cases 4 -> 3" and left the file byte-for-byte
+        # unchanged, which is a receipt for work nobody did. Every entry the plan named must now read as
+        # the plan said it would, or this fails loudly instead of reporting a change it did not apply.
+        try:
+            after = json.load(open(RECORD)).get('files', {})
+        except (OSError, ValueError) as e:
+            print('FAIL: the record could not be read back after the write (%s), so whether this refresh '
+                  'landed is unknown' % e)
+            return 1
+        unapplied = []
+        for rel, old, cur, _ in changes:
+            if cur is None:
+                if rel in after: unapplied.append(rel)
+            elif after.get(rel) != cur:
+                unapplied.append(rel)
+        if unapplied:
+            for rel in unapplied:
+                print('FAIL: the plan said %s would change and the record does not carry the change' % rel)
+            print('FAIL: %d entr%s reported as refreshed and not written - nothing here is a receipt for a '
+                  'write that happened' % (len(unapplied), 'y was' if len(unapplied) == 1 else 'ies were'))
+            return 1
         print('refreshed %d entr%s in %s; %d left alone because they did not move'
               % (len(changes), 'y' if len(changes) == 1 else 'ies',
                  os.path.relpath(RECORD, ROOT), len(was) - len([c for c in changes if c[1] is not None])))
@@ -840,6 +881,52 @@ def self_test():
             elif want == 1 and 'refusal' not in buf.getvalue():
                 # Both failure shapes must name the refusals they are about: the growth one and the new-file one.
                 problems.append('%s: failed but did not say why' % name)
+        # A refresh with no scope is refused, and it says what to do instead. On 14 December this mode
+        # refreshed every entry whose measurement had moved - 67 of 292 - so a targeted refresh was a
+        # sweep, and a diff that large is a diff nobody reads.
+        scope_tmp = RECORD + '.selftest-scope'
+        json.dump({'files': {'a.sh': {'refusals': 1, 'cases': 0, 'state': 'cases'}}}, open(scope_tmp, 'w'))
+        saved_scope = RECORD
+        globals()['RECORD'] = scope_tmp
+        import io as _io2
+        import contextlib as _ctx2
+        scope_buf = _io2.StringIO()
+        with _ctx2.redirect_stdout(scope_buf):
+            scope_rc = main(['--write-changed'])
+        globals()['RECORD'] = saved_scope
+        os.unlink(scope_tmp)
+        if scope_rc != 3:
+            problems.append('a refresh with no scope exited %d, wanted 3' % scope_rc)
+        if '--only' not in scope_buf.getvalue():
+            problems.append('a refused refresh did not say how to name its scope')
+
+        # And a refresh that reports a change it did not write fails. The writer is stubbed to leave the
+        # record as it was, which is the shape of the 14 December defect: "update X - cases 4 -> 3" and a
+        # file byte-for-byte unchanged.
+        unapplied_tmp = RECORD + '.selftest-unapplied'
+        json.dump({'files': {'a.sh': {'refusals': 1, 'cases': 0, 'state': 'cases'}}}, open(unapplied_tmp, 'w'))
+        saved_u = RECORD
+        globals()['RECORD'] = unapplied_tmp
+        real_dump = json.dump
+        def _stub_dump(obj, fp, *a, **k):
+            if getattr(fp, 'name', '') == unapplied_tmp:
+                # write the record as it was, not as the refresh planned it
+                return real_dump({'files': {'a.sh': {'refusals': 1, 'cases': 0, 'state': 'cases'}}}, fp, *a, **k)
+            return real_dump(obj, fp, *a, **k)
+        globals()['json'].dump = _stub_dump
+        u_buf = _io2.StringIO()
+        try:
+            with _ctx2.redirect_stdout(u_buf):
+                u_rc = main(['--write-changed', '--only', 'a.sh'])
+        finally:
+            globals()['json'].dump = real_dump
+            globals()['RECORD'] = saved_u
+            os.unlink(unapplied_tmp)
+        if u_rc != 1:
+            problems.append('a refresh that wrote nothing exited %d, wanted 1' % u_rc)
+        if 'not written' not in u_buf.getvalue():
+            problems.append('a refresh that wrote nothing did not say the change was not written')
+
         # The refresh mode: exactly the entries that moved, and nothing else. A mode that rewrote the
         # whole record would mix every lane's improvement into one unreviewable commit, which is why
         # --write is not used for a refresh any more.
@@ -864,7 +951,7 @@ def self_test():
         import io as _io
         buf = _io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = main(['--write-changed'])
+            rc = main(['--write-changed', '--only', 'b.sh'])
         after = json.load(open(tmp))['files']
         plan = plan_changes(now, was)
         globals()['RECORD'] = saved
