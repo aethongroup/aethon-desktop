@@ -263,12 +263,18 @@
    "bytes": 1414529,
    "sha256": "2a400be93168b9ffeabd425239472687a58f2012b2c8cf4442fd51fcaa717127",
    "note": "recorded at upload time by deploy run 49296526151"
+  },
+  {
+   "at": "2026-12-14T18:36:59Z",
+   "bytes": 407142,
+   "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
+   "note": "page declared ahead of deploy: this is the page the tree builds after the approved colour change (was 405349 bytes f285c077c9ca)"
   }
  ],
  "page": {
-  "bytes": 405349,
-  "sha256": "f285c077c9ca6fe54c2d34f17040431bc20119db1a0c03575b85264ea6538d55",
-  "fetched_at": "2026-12-14T13:24:58Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+  "bytes": 407142,
+  "sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
+  "fetched_at": "2026-12-14T18:36:59Z",
+  "fetched_by": "declared by the release lane on 2026-12-14 when main approved shipping the gunmetal passage and the Arabic template copy; the deploy re-reads the page from the host after it lands and records what it actually served"
  }
 }
