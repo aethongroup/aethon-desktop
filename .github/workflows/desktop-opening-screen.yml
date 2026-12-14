@@ -103,7 +103,7 @@ jobs:
         run: |
           set -uo pipefail
           sudo apt-get update -qq >/dev/null 2>&1 || true
-          sudo apt-get install -y -qq xvfb ffmpeg x11-utils >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq xvfb ffmpeg x11-utils xcompmgr >/dev/null 2>&1 || true
           command -v Xvfb >/dev/null || { echo "COULD-NOT-RUN: Xvfb is not on this image, so no display to record"; exit 3; }
           command -v ffmpeg >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is not on this image, so no frames were captured"; exit 3; }
           # Before anything is recorded, the reader has to prove it can tell the states apart: an empty
@@ -124,6 +124,18 @@ jobs:
           XPID=$!
           sleep 2
           export DISPLAY=:99
+          # A compositor, because a bare Xvfb has none: an Electron window with its own surface is not
+          # drawn into the root window, so a screenshot of the display is black while the window exists
+          # and paints (frame 00200 of run 49356086630: 1280x900, two colours, 60 white pixels). The
+          # window capture passed in the same run, which is how the difference was found. If xcompmgr
+          # cannot start, say so - an uncomposited display must not read as a splash failure.
+          if command -v xcompmgr >/dev/null; then
+            xcompmgr -a >/tmp/xcompmgr.log 2>&1 &
+            sleep 1
+            pgrep -x xcompmgr >/dev/null || echo "WARNING: xcompmgr did not stay up, the display capture is uncomposited"
+          else
+            echo "WARNING: xcompmgr is not on this image, the display capture is uncomposited"
+          fi
           # Record first, launch second: a capture that starts after the launch can miss the splash
           # entirely and then report "no splash", which is the instrument lying about the product.
           # What this sequence can and cannot prove: on Xvfb's software renderer a 400ms window is
