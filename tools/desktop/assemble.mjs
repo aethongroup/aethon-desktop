@@ -315,11 +315,6 @@ chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 for (const f of SHELL_FILES) {
   copyFileSync(join(template, f), join(out, f));
 }
-// The opening screen's lockup lives in shared/opening, not in the shell template: one source that
-// every package takes at build time. Copying it here rather than keeping a second copy in
-// tools/desktop/shell means a change to the label sizing reaches every product without a drift
-// between them, and splash.html links it as opening.css.
-copyFileSync(join(template, '..', '..', '..', 'shared', 'opening', 'datum-opening.css'), join(out, 'opening.css'));
 // Every value is set on the parsed object, never spliced into the template's text. The template is JSON
 // whose placeholders are string values, so it parses as it stands; filling the strings afterwards and letting
 // the serializer own the escaping means a path, a quote, a backslash or an Arabic product name is a value and
