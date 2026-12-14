@@ -25,15 +25,29 @@ const count = (re) => (app.match(re) || []).length;
 const prompts = count(/(?<![A-Za-z0-9_$.])prompt\s*\(/g);
 if (prompts) fail('public/app.js calls prompt() ' + prompts + ' time(s)');
 else console.log('ok   public/app.js: no prompt() call');
-if (!/function askText\(/.test(app)) fail('askText is not declared in public/app.js');
-const calls = count(/(?<![A-Za-z0-9_$.])askText\s*\(/g) - 1;
-if (calls !== 4) fail('askText has ' + calls + ' call site(s), expected 4 (playlist link, pasted playlist, publisher name, publisher email)');
-else console.log('ok   4 call sites: playlist link, pasted playlist, publisher name, publisher email');
-if (!/askText\(c\("Paste the playlist text"\),"",\{multiline:true\}\)/.test(app)) fail('the pasted playlist is not a multiline sheet');
-else console.log('ok   the pasted playlist gets a multiline sheet, not a one-line box');
-/* Every converted site keeps its old cancel semantics: null means the person said no. */
-for (const site of ['Playlist link (https://...)', 'Paste the playlist text', 'Publisher display name', 'Publisher email (optional)']) {
-  if (!new RegExp('await askText\\(c\\("' + site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(app)) fail('the ' + site + ' site does not await askText');
+
+// public/app.js is a bundle, so the function is minified to a short name. It is found by what it does, not
+// by what it is called: the scrim colour, the blur, the opaque card and the two buttons are the sheet.
+if (count(/rgba\(6,8,7,\.72\)/g) !== 1) fail('the sheet scrim is not in the bundle exactly once (' + count(/rgba\(6,8,7,\.72\)/g) + ')');
+else console.log('ok   the scrim is in the bundle');
+if (!/blur\(7px\)/.test(app)) fail('the sheet has no backdrop blur');
+if (!/#0e100f/.test(app)) fail('the sheet card has no opaque background');
+if (!/resize:none/.test(app)) fail('the textarea can still be resized');
+// Minified, so the variable name is not the one in src/asktext.js: what matters is a caret placed at the
+// field's own length rather than a select-all.
+if (!/setSelectionRange\(([A-Za-z0-9_$]+),\1\)/.test(app)) fail('the field still selects its value instead of putting the caret at the end');
+else console.log('ok   the field puts the caret at the end, not a select-all');
+
+// The four call sites, by the strings they pass. The pasted playlist must be the multiline variant.
+const sites = [
+  ['playlist link', /[A-Za-z0-9_$]+\(c\("Playlist link \(https:\/\/\.\.\.\)"\)/],
+  ['pasted playlist (multiline)', /[A-Za-z0-9_$]+\(c\("Paste the playlist text"\),"",\{multiline:!0\}\)/],
+  ['publisher display name', /[A-Za-z0-9_$]+\(c\("Publisher display name"\)/],
+  ['publisher email', /[A-Za-z0-9_$]+\(c\("Publisher email \(optional\)"\)/],
+];
+for (const [name, re] of sites) {
+  if (!re.test(app)) fail('no sheet call at the ' + name + ' site');
+  else console.log('ok   the ' + name + ' site asks through the sheet');
 }
 
 let puppeteer = null;
@@ -42,18 +56,33 @@ if (!PPT) console.log('NOT RUN: the press half needs PPT (path to puppeteer-core
 else { try { puppeteer = createRequire(import.meta.url)(PPT); } catch (e) { console.log('NOT RUN: cannot load puppeteer-core from PPT: ' + e.message); } }
 
 if (puppeteer) {
-  const i = app.indexOf('function askText(');
-  let d = 0, j = i;
+  // Find the sheet in the bundle by its scrim, then lift the function that contains it.
+  const marker = app.indexOf('rgba(6,8,7,.72)');
+  const fnStart = app.lastIndexOf('function ', marker);
+  const name = (app.slice(fnStart, marker).match(/function\s+([A-Za-z0-9_$]+)\s*\(/) || [])[1];
+  // The body starts after the parameter list, and a parameter can carry a default object (`n={}`), so the
+  // parens are matched first - counting braces from the first `{` lands inside the parameter and the lift
+  // comes back twenty characters long, which is what happened the first time.
+  const parenAt = app.indexOf('(', fnStart);
+  let pd = 0, pe = parenAt;
+  for (; pe < app.length; pe++) { if (app[pe] === '(') pd++; else if (app[pe] === ')') { pd--; if (!pd) { pe++; break; } } }
+  const braceAt = app.indexOf('{', pe);
+  let d = 0, j = braceAt;
   for (; j < app.length; j++) { if (app[j] === '{') d++; else if (app[j] === '}') { d--; if (!d) { j++; break; } } }
-  const helper = app.slice(i, j);
-  if (!helper.includes('multiline')) fail('could not lift askText out of app.js');
+  const helper = name ? app.slice(fnStart, j) : '';
+  if (!helper || !helper.includes('multiline')) fail('could not lift the sheet out of the bundle (marker at ' + marker + ', name ' + name + ')');
+  else console.log('ok   lifted the sheet from the bundle: ' + name + '(), ' + helper.length + ' chars');
   const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
     const p = await browser.newPage();
     await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await p.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#121413;color:#e8eae6;font:16px system-ui"></body>');
-    await p.evaluate('var c=k=>k;\n' + helper + '\nwindow.__ask=(t,v,o)=>{window.__p=askText(t,v,o);return window.__p};');
+    await p.evaluate((src, fnName) => {
+      // eslint-disable-next-line no-eval
+      (0, eval)('var c=k=>k;' + src);
+      window.__ask = (title, value, opts) => { window.__p = (0, eval)(fnName)(title, value, opts); return window.__p; };
+    }, helper, name);
     // 1. it opens with the current value and Save returns what was typed
     await p.evaluate(() => { window.__ask('Publisher display name', 'Old Name'); });
     await p.waitForSelector('[role="dialog"] input');
