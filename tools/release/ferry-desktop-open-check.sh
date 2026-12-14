@@ -35,6 +35,13 @@ set -uo pipefail
 
 verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
   local sha="$1" installed="$2" engine="$3" info="$4" window="$5" frame="$6" content="$7"
+  # A product that ships no engine cannot answer on a port, and requiring one of it is the `ferry` mistake in
+  # another place: the check assumed one product's shape and called every other product broken. EON's 1.12.23
+  # linux leg failed this way with a correct app - "it installed but never started its engine" about a package
+  # whose main.js has ENGINE = null because the caller named no engine. The rows are driven by the caller's own
+  # declaration (ENGINE_DECLARED, set from the same inputs.engine the assembler reads), never by this script
+  # deciding for itself that a product has no engine: a product that declares one can never skip them.
+  local declared="${ENGINE_DECLARED:-}"
   if [ "$sha" != "yes" ]; then
     echo "FAIL: the download is not the file the release names, so what would install is not what was published"
     return 1
@@ -43,13 +50,15 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     echo "FAIL: the published package did not install"
     return 1
   fi
-  if [ "$engine" != "yes" ]; then
-    echo "FAIL: it installed but never started its engine, so nothing of the app came up"
-    return 1
-  fi
-  if [ "$info" != "yes" ]; then
-    echo "FAIL: the engine started but did not answer /api/info, so the app that is running is not serving"
-    return 1
+  if [ "$declared" = "yes" ]; then
+    if [ "$engine" != "yes" ]; then
+      echo "FAIL: it installed but never started its engine, so nothing of the app came up"
+      return 1
+    fi
+    if [ "$info" != "yes" ]; then
+      echo "FAIL: the engine started but did not answer /api/info, so the app that is running is not serving"
+      return 1
+    fi
   fi
   if [ "$window" != "yes" ]; then
     echo "FAIL: the app is running but no window titled FERRY by DATUM exists"
@@ -63,7 +72,11 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     echo "FAIL: the window was captured but it does not carry the page's own content, so it is a surface and not the app"
     return 1
   fi
-  echo "PASS: the published package installed, ran, its engine answered, its window exists and the frame carries the page"
+  if [ "$declared" = "yes" ]; then
+    echo "PASS: the published package installed, ran, its engine answered, its window exists and the frame carries the page"
+  else
+    echo "PASS: the published package installed, ran, opened its window and the frame carries the page - and it ships no engine, so there is nothing to answer on a port (declared by the caller, not decided here)"
+  fi
   return 0
 }
 
@@ -85,6 +98,12 @@ self_test() {
   case_run "no window titled FERRY by DATUM"                      1 yes yes yes yes no  no  no
   case_run "no frame was captured"                                3 yes yes yes yes yes no  no
   case_run "the frame is a surface, not the page"                 1 yes yes yes yes yes yes no
+  # The three ways the engine rows have to behave. ENGINE_DECLARED is set around each case, because it is the
+  # caller's declaration and not a property of this script.
+  ENGINE_DECLARED=no case_run "no engine declared: the engine and api rows do not apply, and the window and frame still carry it" 0 yes yes no no yes yes yes
+  ENGINE_DECLARED=yes case_run "an engine IS declared and never started: still a red"                    1 yes yes no  no  yes yes yes
+  ENGINE_DECLARED=no case_run "no engine declared and the frame carries no content: still a red"         1 yes yes no  no  yes yes no
+  ENGINE_DECLARED=no case_run "no engine declared and no window: still a red"                            1 yes yes no  no  no  yes yes
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
