@@ -934,6 +934,10 @@ jobs:
           # a real page holds thousands of distinct colours, a flat or blank surface holds a handful.
           # --min-accent 0 is deliberate - ORION's accent is not declared in this file, so this row
           # decides on the colour count alone rather than asserting a colour it was never given.
+          # THE SCALE, so 200 is not a number someone later moves blind: real ORION frames measured
+          # 4892 and 4379 distinct colours at 1600x813 and 390x844, and a flat 400x400 surface
+          # measured 1. The floor sits two orders of magnitude below a real frame and one above a
+          # blank one, which is where a floor belongs.
           FLAT=0
           for f in ev/bare-*.png ev/fit-*.png; do
             [ -f "$f" ] || continue
