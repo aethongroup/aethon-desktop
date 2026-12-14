@@ -134,6 +134,14 @@ jobs:
             jq -cS 'walk(if type=="object" then del(.generated,.staleAfter,.checkedAt) else . end)' \
               | sha256sum | cut -d' ' -f1
           }
+          # How many rows of <product> in the feed document are on exactly <tag>. By TAG and not by version:
+          # on 2026-12-14 5.87.3 was published for Linux while the Windows row was already at 5.87.3 (its tag
+          # is ...-r45), the guard counted any platform at that version, found one, and printed "the feed
+          # already names the newest release" over a Linux row that was still 5.87.2. Runs 49347167814 and
+          # 49347411648 went green on that sentence and the Linux row moved about 40 minutes later.
+          rows_on_tag() { # rows_on_tag <product> <tag>  (feed document on stdin)
+            jq -r --arg s "$1" --arg t "$2" '(.products[$s].platforms // {}) | to_entries | map(select(.value.tag == $t)) | length'
+          }
           RULE
           . /tmp/feed-hash.sh
           base=$(jq -nc '{generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",generator:"abc",products:{x:{product:"x",generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",platforms:{windows:{version:"1.0.0",tag:"x-v1.0.0",checkedAt:"2026-12-12T08:00:01.000Z",checkedSha256:"aa"}}}}}')
@@ -145,6 +153,16 @@ jobs:
           [ "$a" = "$b" ] || { echo "FAIL: two bodies that differ only in their clock hashed differently ($a vs $b), so the guard would dispatch on every regeneration and never skip"; exit 1; }
           [ "$a" != "$c" ] || { echo "FAIL: a body with a new version hashed the same ($a), so the guard would skip a release"; exit 1; }
           echo "the hash rule answers both ways: clock-only $a, new version $c"
+          # The row rule, both ways, on the shape that was missed: Windows already at the new version under its
+          # own -r tag, Linux still on the old one. A rule that counts by version finds Windows and says
+          # current; the rule must say 0 for the Linux release tag, and 1 once the Linux row is on it.
+          stale=$(jq -nc '{products:{cortex:{platforms:{windows:{version:"5.87.3",tag:"cortex-desktop-v5.87.3-r45"},linux:{version:"5.87.2",tag:"cortex-desktop-v5.87.2"}}}}}')
+          fresh=$(printf '%s' "$stale" | jq -c '.products.cortex.platforms.linux={version:"5.87.3",tag:"cortex-desktop-v5.87.3"}')
+          n_stale=$(printf '%s' "$stale" | rows_on_tag cortex cortex-desktop-v5.87.3)
+          n_fresh=$(printf '%s' "$fresh" | rows_on_tag cortex cortex-desktop-v5.87.3)
+          [ "$n_stale" = 0 ] || { echo "FAIL: a feed whose only 5.87.3 row is Windows (-r45) counted $n_stale rows on the Linux release tag, so a stale Linux row would read as current"; exit 1; }
+          [ "$n_fresh" = 1 ] || { echo "FAIL: a feed whose Linux row is on the release tag counted $n_fresh rows on it, not 1, so a current row would read as stale"; exit 1; }
+          echo "the row rule answers both ways: Windows-only at the version counts $n_stale, Linux on the tag counts $n_fresh"
 
       - name: Read the feed before this run can move it
         id: before
@@ -286,16 +304,14 @@ jobs:
               slug=$(printf '%s' "${newest:-}" | sed 's/-v[0-9].*$//; s/-android$//; s/-desktop$//; s/-web$//; s/-mac$//; s/-linux$//')
               ver=$(printf '%s' "${newest:-}" | sed 's/.*-v//')
               if [ -n "$slug" ] && [ -n "$ver" ]; then
-                row=$(jq -r --arg s "$slug" --arg v "$ver" \
-                  '(.products[$s].platforms // {}) | to_entries | map(select(.value.version == $v)) | length' \
-                  /tmp/feed-after.json 2>/dev/null || echo unreadable)
+                row=$(rows_on_tag "$slug" "$newest" < /tmp/feed-after.json 2>/dev/null || echo unreadable)
               fi
             fi
             if [ "${row:-unreadable}" = "unreadable" ]; then
               # A comparison that cannot be made is not a pass: it dispatches, which is the rule above.
               echo "the feed did not move, and whether that is because it was already current could not be read (newest release ${newest:-unknown}, row unreadable): dispatching the router deploy" | tee -a "$GITHUB_STEP_SUMMARY"
             elif [ "${row:-0}" != "0" ]; then
-              echo "the feed already names the newest release, so there is nothing to rebuild: newest release ${newest}, and the feed's own row for it is at version ${ver}. The router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "the feed already names the newest release, so there is nothing to rebuild: newest release ${newest}, and ${row} row(s) of the feed are on that tag. The router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             else
               echo "::error::the feed did not move AND it does not name the newest published release ${newest} - a rebuild ran and the row it should have moved did not move, so the edge is stale while this run would go green. Dispatching the router deploy, and the feed rebuild needs looking at." | tee -a "$GITHUB_STEP_SUMMARY"
