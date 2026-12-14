@@ -1197,24 +1197,18 @@ jobs:
         # every build-time check passed, because the site moved after the cut and nothing read the pairing
         # again. The site's own watch catches it a day later; this catches it in the run that publishes, from
         # the bytes a person downloads rather than from the build log that made them.
+        #
+        # The comparison itself is not written here: publish-web-parity.sh takes the site from
+        # apk-behind-sites.tsv and the pairing from apk-vs-site.py, the same two sources apk-behind-fleet.sh
+        # reads, so this step and the fleet cannot disagree about what "in step" means.
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="nur-android-v$VERSION"
-          SITE="https://nur-bpc.pages.dev"
           rm -rf /tmp/readback && mkdir -p /tmp/readback
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern 'Nour.apk' --dir /tmp/readback --clobber
-          IN=$(unzip -p /tmp/readback/Nour.apk assets/www/build-stamp.json 2>/dev/null \
-               | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("stamp") or "")' 2>/dev/null || true)
-          test -n "$IN" || { echo "COULD-NOT-RUN: the published asset carries no stamp in assets/www/build-stamp.json, so the packaged page was not read and this run says nothing about the pairing"; exit 3; }
-          LIVE=$(curl -fsSL --max-time 30 "$SITE/version.json" 2>/dev/null \
-                 | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("stamp") or "")' 2>/dev/null || true)
-          test -n "$LIVE" || { echo "COULD-NOT-RUN: $SITE/version.json gave no stamp, so what the host serves was not read and this run says nothing about the pairing"; exit 3; }
-          echo "the published asset packages $IN; the host is serving $LIVE"
-          [ "$IN" = "$LIVE" ] || { echo "FAIL: the APK just published packages $IN and the host serves $LIVE, so the phone would install a page older than the site. Cut again from the served build."; exit 1; }
-          echo "packaged web equals the served web ($IN), read back from the release asset rather than from the build log"
+          gh release download "nur-android-v$VERSION" --repo "${{ github.repository }}" --pattern 'Nour.apk' --dir /tmp/readback --clobber
+          bash tools/release/publish-web-parity.sh nur-android --apk /tmp/readback/Nour.apk
 
       - name: Say in the release body what signed the bytes that are there now, what built them, and that they were installed
         # This step uploads with --clobber, so a release that already existed keeps the body an earlier run
