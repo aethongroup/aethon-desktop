@@ -50,3 +50,11 @@ orion-android		-			ORION	ORION lane, with the APK itself built by the APK and wr
 #   ident-android / sentrix-android  the Sentrix lane                                  (guess)
 #   redline-android the APK lane, agent-01M984M71XBNC28GXVTSVEWPZS                    (guess)
 #   stash-android  no name at all, and that is a real gap rather than a missing lookup
+cortex-full-android	-	CORTEX (full)	NO-LANE-NAMED
+# cortex-full-android publishes an APK (cortex-full-android-v5.16.16) and the feed withholds every cortex-full
+# web platform as not_built, so the APK packages no web this gate could compare. A dash and a reason, per the
+# rule at the top of this file, rather than a row that reads as measured.
+ferry-android	-	FERRY	NO-LANE-NAMED
+# ferry-android publishes an APK (ferry-v0.1.7) and FERRY has no web build at all - the feed says so in its own
+# words: "the page it serves runs on the phone itself". Nothing to compare; the row exists so the completeness
+# gate can see the family is accounted for rather than missing.

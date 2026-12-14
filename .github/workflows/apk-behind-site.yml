@@ -43,6 +43,19 @@ jobs:
       - name: The fleet can still say IN STEP, BEHIND, NOT MEASURED and COULD-NOT-RUN
         shell: bash
         run: bash tools/release/apk-behind-fleet.sh --self-test
+      - name: Every android family the feed publishes has a row in apk-behind-sites.tsv
+        # The fleet check can only see the families its file names, so a family that publishes an APK and has no
+        # row is not "fine" - it is not looked at, and nothing in the output says so. Measured 2026-12-14 before
+        # this step existed: the feed published android for 14 families and the file had 11 rows, so
+        # cortex-full/android, ferry/android and orion/android had never been compared at all. The TSV header
+        # already said a product not in the file is a product nobody is watching; this is that sentence,
+        # enforced, and it is the same rule as a debt list that fails on an entry whose finding is gone.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/release/apk-behind-coverage.py --self-test
+          python3 tools/release/apk-behind-coverage.py
+
       - name: Every published APK against the site it packages
         shell: bash
         run: |
