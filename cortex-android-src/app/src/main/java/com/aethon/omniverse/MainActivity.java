@@ -419,12 +419,21 @@ public class MainActivity extends Activity {
         public String permState(String id) {
             String p = permFor(id);
             if (p == null) {
+                /* Logged, because the page cannot tell a permission this app does not map from a bridge that never
+                   answered: both used to render as NOT SUPPORTED with no Allow button, and the CORTEX gate found a
+                   Camera row saying exactly that on a package whose manifest declares CAMERA (run 49388125291).
+                   One line naming the id and the answer settles which of the two it is on the next gate run. */
+                android.util.Log.i("CORTEX", "permState(" + id + ") -> na (no permission mapped for this id)");
                 return "na";
             }
+            String answer;
             if (MainActivity.this.checkSelfPermission(p) == 0) {
-                return "on";
+                answer = "on";
+            } else {
+                answer = MainActivity.this.shouldShowRequestPermissionRationale(p) ? "off" : "denied";
             }
-            return MainActivity.this.shouldShowRequestPermissionRationale(p) ? "off" : "denied";
+            android.util.Log.i("CORTEX", "permState(" + id + ") -> " + answer + " for " + p);
+            return answer;
         }
 
         @JavascriptInterface
