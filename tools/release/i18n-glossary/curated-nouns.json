@@ -1,0 +1,132 @@
+{
+ "source": "en.wikipedia interlanguage links, read 2026-12-14, one request per title.",
+ "caveat": "Only concepts that have an article in that language appear here, and a title is a curated noun rather than a machine guess. A UI noun like Padding, Card, Section or Heading has no article and is not in this file: those need a reader or the language's own interface vocabulary, not an engine.",
+ "why_this_and_not_the_engines": "The engines were tried first and produced nonsense at the one-word level: Luxembourgish Showers came back as Wëllkomm (welcome), Azerbaijani Fog as Qırmızı (red), lb Nebula as Gebuertsdag (birthday), az Snow as Səyahət (journey). Agreement between them was not evidence either - two of the three paths were machine values already in our own packs, so they agree with each other by lineage rather than by being right.",
+ "words": [
+  {
+   "english": "Rain",
+   "terms": {
+    "lb": "Reen",
+    "ku": "Baran",
+    "la": "Pluvia",
+    "az": "Yağış",
+    "de": "Regen",
+    "mg": "Orana",
+    "eo": "Pluvo",
+    "eu": "Euri"
+   },
+   "langlinks": 232
+  },
+  {
+   "english": "Snow",
+   "terms": {
+    "lb": "Schnéi",
+    "ku": "Berf",
+    "la": "Nix",
+    "az": "Qar",
+    "de": "Schnee",
+    "mg": "Oram-panala",
+    "eo": "Neĝo",
+    "eu": "Elur"
+   },
+   "langlinks": 200
+  },
+  {
+   "english": "Fog",
+   "terms": {
+    "la": "Nebula",
+    "az": "Duman",
+    "de": "Nebel",
+    "mg": "Zavona",
+    "eo": "Nebulo",
+    "eu": "Laino"
+   },
+   "langlinks": 127
+  },
+  {
+   "english": "Storm",
+   "terms": {
+    "ku": "Bager",
+    "la": "Procella",
+    "az": "Tufan",
+    "de": "Sturm",
+    "eo": "Ŝtormo",
+    "eu": "Ekaitz"
+   },
+   "langlinks": 106
+  },
+  {
+   "english": "Nebula",
+   "terms": {
+    "lb": "Niwwel",
+    "ku": "Nebuloz",
+    "la": "Nebula",
+    "az": "Dumanlıq",
+    "de": "Nebel",
+    "eo": "Nebulozo",
+    "eu": "Nebulosa"
+   },
+   "langlinks": 114
+  },
+  {
+   "english": "Internet",
+   "terms": {
+    "lb": "Internet",
+    "ku": "Înternet",
+    "la": "Interrete",
+    "az": "İnternet",
+    "de": "Internet",
+    "mg": "Aterineto",
+    "eo": "Interreto",
+    "eu": "Internet"
+   },
+   "langlinks": 230
+  },
+  {
+   "english": "Cloud",
+   "terms": {
+    "lb": "Wollek",
+    "ku": "Ewr",
+    "la": "Nubes",
+    "az": "Bulud",
+    "de": "Wolke",
+    "mg": "Rahona",
+    "eo": "Nubo",
+    "eu": "Hodei"
+   },
+   "langlinks": 203
+  },
+  {
+   "english": "Wind",
+   "terms": {
+    "ku": "Ba",
+    "la": "Ventus",
+    "az": "Külək",
+    "de": "Wind",
+    "mg": "Rivotra mitsoka",
+    "eo": "Vento",
+    "eu": "Haize"
+   },
+   "langlinks": 174
+  },
+  {
+   "english": "Moon",
+   "terms": {
+    "lb": "Äerdmound",
+    "ku": "Heyv",
+    "la": "Luna",
+    "az": "Ay",
+    "de": "Mond",
+    "mg": "Volana",
+    "eo": "Luno",
+    "eu": "Ilargia"
+   },
+   "langlinks": 295
+  },
+  {
+   "english": "Sun",
+   "terms": {},
+   "note": "fetch failed: Unexpected token 'Y', \"You are ma\"... is not valid JSON"
+  }
+ ]
+}

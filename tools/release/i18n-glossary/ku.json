@@ -1,0 +1,271 @@
+{
+ "locale": "ku",
+ "why": "One term per interface noun for this language, so a label is decided once instead of translated again on every pass. Decided by the language lane (Instinct) on 2026-12-14; the status on each entry says how many independent paths produced the term, because agreement is not correctness - two engines that both echo the English agree perfectly.",
+ "nouns": {
+  "Showers": {
+   "english": "Showers",
+   "term": "Duşlar",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Duşlar"
+    ],
+    "worker_m2m": "",
+    "google": "Showers"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Storm": {
+   "english": "Storm",
+   "term": "Bextê",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Bextê"
+    ],
+    "worker_m2m": "",
+    "google": "Bahoz"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Fog": {
+   "english": "Fog",
+   "term": "Mistirale",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Mistirale"
+    ],
+    "worker_m2m": "",
+    "google": "Mûj"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Rain": {
+   "english": "Rain",
+   "term": "Baran",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Baran"
+    ],
+    "worker_m2m": "",
+    "google": "Baran"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Snow": {
+   "english": "Snow",
+   "term": "Baran",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Baran"
+    ],
+    "worker_m2m": "",
+    "google": "Berf"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Admin": {
+   "english": "Admin",
+   "term": "Rêveber",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Rêveber"
+    ],
+    "worker_m2m": "",
+    "google": "Admin"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Internet": {
+   "english": "Internet",
+   "term": "Înternet",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Înternet"
+    ],
+    "worker_m2m": "",
+    "google": "Înternet"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "OFFLINE": {
+   "english": "OFFLINE",
+   "term": "BÊ ÇARXA",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "BÊ ÇARXA",
+     "Offline"
+    ],
+    "worker_m2m": "",
+    "google": "OFFLINE"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Pin": {
+   "english": "Pin",
+   "term": "Derzî",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Biqefilîne",
+     "Derzî"
+    ],
+    "worker_m2m": "",
+    "google": "Derzî"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App": {
+   "english": "App",
+   "term": "Apê",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Apê"
+    ],
+    "worker_m2m": "",
+    "google": "App"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Nebula": {
+   "english": "Nebula",
+   "term": "Nebûl",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nebûl"
+    ],
+    "worker_m2m": "",
+    "google": "Nebula"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Galaxy": {
+   "english": "Galaxy",
+   "term": "Galaksî",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Galaksî"
+    ],
+    "worker_m2m": "",
+    "google": "Galaxy"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Cloud Identity & Sync": {
+   "english": "Cloud Identity & Sync",
+   "term": "Nasnameya Ewr û Hevdengkirin",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nasnameya Ewr û Hevdengkirin"
+    ],
+    "worker_m2m": "",
+    "google": "Cloud Identity & Sync"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Kernel": {
+   "english": "Kernel",
+   "term": "Kernêl",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Kernêl"
+    ],
+    "worker_m2m": "",
+    "google": "Kernel"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Orbit": {
+   "english": "Orbit",
+   "term": "Xelek",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Xelek",
+     "Orbît"
+    ],
+    "worker_m2m": "",
+    "google": "Orbit"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Gradient": {
+   "english": "Gradient",
+   "term": "Gradîent",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Gradîent",
+     "Gradyent"
+    ],
+    "worker_m2m": "",
+    "google": "Gradient"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Dune": {
+   "english": "Dune",
+   "term": "Girik",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Girik"
+    ],
+    "worker_m2m": "",
+    "google": "Girik"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Zoom": {
+   "english": "Zoom",
+   "term": "Zoôm kirin",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Zoôm kirin"
+    ],
+    "worker_m2m": "",
+    "google": "Zoom"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Auto": {
+   "english": "Auto",
+   "term": "Xweber",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Xweber",
+     "Otomatîk"
+    ],
+    "worker_m2m": "",
+    "google": "Auto"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "App Runtime": {
+   "english": "App Runtime",
+   "term": "Demjimêra Apê",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Demjimêra Apê"
+    ],
+    "worker_m2m": "",
+    "google": "App Runtime"
+   },
+   "status": "proposed, one path only - needs a reader"
+  }
+ }
+}

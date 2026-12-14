@@ -1,0 +1,267 @@
+{
+ "locale": "eu",
+ "why": "One term per interface noun for this language, so a label is decided once instead of translated again on every pass. Decided by the language lane (Instinct) on 2026-12-14; the status on each entry says how many independent paths produced the term, because agreement is not correctness - two engines that both echo the English agree perfectly.",
+ "nouns": {
+  "Showers": {
+   "english": "Showers",
+   "term": "Ur-jauziak",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ur-jauziak"
+    ],
+    "worker_m2m": "",
+    "google": "Dutxak"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Storm": {
+   "english": "Storm",
+   "term": "Ekaitza",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Ekaitza"
+    ],
+    "worker_m2m": "",
+    "google": "Ekaitza"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Fog": {
+   "english": "Fog",
+   "term": "Lainoa",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Lainoa"
+    ],
+    "worker_m2m": "",
+    "google": "Lainoa"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Rain": {
+   "english": "Rain",
+   "term": "Euria",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Euria"
+    ],
+    "worker_m2m": "",
+    "google": "Euria"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Snow": {
+   "english": "Snow",
+   "term": "Elurra",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Elurra"
+    ],
+    "worker_m2m": "",
+    "google": ""
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Admin": {
+   "english": "Admin",
+   "term": "Administratzailea",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Administratzailea"
+    ],
+    "worker_m2m": "",
+    "google": "Admin"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Internet": {
+   "english": "Internet",
+   "term": "Internet",
+   "agreement": "1 of 2 paths",
+   "from": {
+    "fleet": [],
+    "worker_m2m": "",
+    "google": "Internet"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "OFFLINE": {
+   "english": "OFFLINE",
+   "term": "Linean ez",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Linean ez",
+     "LINEAZ KANPO"
+    ],
+    "worker_m2m": "",
+    "google": "OFFLINE"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Pin": {
+   "english": "Pin",
+   "term": "Finkatu",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Finkatu",
+     "Pina"
+    ],
+    "worker_m2m": "",
+    "google": "Pin"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "App": {
+   "english": "App",
+   "term": "Aplikazioa",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Aplikazioa"
+    ],
+    "worker_m2m": "",
+    "google": "Aplikazioa"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Nebula": {
+   "english": "Nebula",
+   "term": "Nebulosa",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nebulosa"
+    ],
+    "worker_m2m": "",
+    "google": "Nebulosa"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Galaxy": {
+   "english": "Galaxy",
+   "term": "Galaxia",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Galaxia"
+    ],
+    "worker_m2m": "",
+    "google": "Galaxia"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Cloud Identity & Sync": {
+   "english": "Cloud Identity & Sync",
+   "term": "Hodeiaren identitatea eta sinkronizazioa",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Hodeiaren identitatea eta sinkronizazioa"
+    ],
+    "worker_m2m": "",
+    "google": "Hodeiaren identitatea eta sinkronizazioa"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Kernel": {
+   "english": "Kernel",
+   "term": "Nukleoa",
+   "agreement": "1 of 3 paths",
+   "from": {
+    "fleet": [
+     "Nukleoa"
+    ],
+    "worker_m2m": "",
+    "google": "Kernel"
+   },
+   "status": "proposed, one path only - needs a reader"
+  },
+  "Orbit": {
+   "english": "Orbit",
+   "term": "Orbita",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Orbita"
+    ],
+    "worker_m2m": "",
+    "google": "Orbita"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Gradient": {
+   "english": "Gradient",
+   "term": "Gradientea",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Gradientea"
+    ],
+    "worker_m2m": "",
+    "google": "Gradientea"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Dune": {
+   "english": "Dune",
+   "term": "Duna",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Duna"
+    ],
+    "worker_m2m": "",
+    "google": "Duna"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Zoom": {
+   "english": "Zoom",
+   "term": "Zoomatu",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Zoomatu"
+    ],
+    "worker_m2m": "",
+    "google": "Zoomatu"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "Auto": {
+   "english": "Auto",
+   "term": "Autoa",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Automatikoa",
+     "Autoa"
+    ],
+    "worker_m2m": "",
+    "google": "Autoa"
+   },
+   "status": "proposed, two paths agree"
+  },
+  "App Runtime": {
+   "english": "App Runtime",
+   "term": "Aplikazioaren exekuzioa",
+   "agreement": "2 of 3 paths",
+   "from": {
+    "fleet": [
+     "Aplikazioaren exekuzioa"
+    ],
+    "worker_m2m": "",
+    "google": "Aplikazioaren exekuzioa"
+   },
+   "status": "proposed, two paths agree"
+  }
+ }
+}
