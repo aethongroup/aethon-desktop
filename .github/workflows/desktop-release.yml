@@ -1330,15 +1330,27 @@ jobs:
           # GitHub can answer a tag push with a transient rejection - "Unable to determine if workflow can be
           # created or updated due to timeout" - which is about its own bookkeeping, not about this tag. Retry
           # a few times before believing it; the verification below is what decides.
-          TAG_PUSH=""
-          for attempt in 1 2 3; do
-            TAG_PUSH=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
-            if git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then break; fi
-            echo "note: tag push attempt $attempt did not land, trying again"; sleep 5
-          done
-          if ! git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then
-            echo "FAIL: $TAG is not on the remote after the push, and the release below is created with --verify-tag, so it would fail there instead of here. The push said:"
-            printf '%s\n' "$TAG_PUSH"
+          # THE REF IS CREATED THROUGH THE API, NOT PUSHED WITH git. A tag pointing at a commit that
+          # introduces .github/workflows changes is refused by GitHub when the pushing token is an
+          # installation token, which github.token is: such a token has permissions, not scopes, and
+          # `workflows` is one it cannot hold. The refusal reads "Unable to determine if workflow can be
+          # created or updated due to timeout; `workflows` scope may be required", which names a scope that
+          # cannot be granted and a timeout that is not the cause - so three retries on 2026-12-14 bought
+          # nothing and the same words came back twice. The API creates the ref from the commit and says
+          # what it objected to when it objects. Same fix, same reason, as ferry-android-release.yml:281,
+          # where the android lane hit this on 0.1.2; the shared desktop path never got it.
+          TAG_SHA=$(git rev-parse HEAD)
+          TAG_CREATE=""
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "$TAG already exists as a ref; the release will use it"
+          else
+            TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
+            echo "creating $TAG on $TAG_SHA: ${TAG_CREATE:-no answer}"
+          fi
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "FAIL: $TAG is not on the remote after creating the ref, and the release below is created with --verify-tag, so it would fail there instead of here. The API said:"
+            printf '%s\n' "$TAG_CREATE"
             exit 1
           fi
           bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
