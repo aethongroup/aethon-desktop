@@ -6,6 +6,17 @@ may fall below 4.5:1 at 360 and 390. Then, when the faint plate landed behind ea
 the rule became a baseline: record the ratios the plate produces and go red only on a
 regression. Both halves live here.
 
+Moving this baseline is a deliberate act, not a repair. On 2026-12-14 the file gained the 844x364 and
+800x336 android rows it had never had (424 keys -> 484, 60 added, 0 removed, 0 changed), and that diff is
+how we decided the recorder was honest: a recorder reproducing a bug cannot leave every existing
+measurement byte-identical while adding the missing frames. Two rules follow, and --record enforces the
+first of them:
+  * a recording run must say why it is recording (--reason, or CONTRAST_RECORD_REASON), because the
+    easiest way to make a regression disappear is to regenerate the baseline on a day the row is red;
+  * the reason belongs in the commit that carries the new file, and a commit that moves this baseline
+    should not also change the labels it judges - if both moved, nobody can tell a re-record from a
+    regression being absorbed.
+
 What is measured, and why it changed on 12 December 2026: the glyph core, not the blend.
 A label drawn with a text shadow has a ring of antialiased pixels around every stroke, and
 those pixels are a blend of the glyph and the wallpaper behind it, so their ratio tends to
@@ -136,6 +147,14 @@ def erode(mask, px):
     return keep
 
 
+def record_reason(reason, env_reason):
+    """The reason a recording run must give. Pure, so the rule can be proved without a device.
+
+    Empty means the run did not say why it is moving the baseline, and the caller refuses. Both spellings
+    are accepted because the gate passes a flag and a person may export the variable by hand."""
+    return (reason or env_reason or '').strip()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', required=True)
@@ -150,6 +169,9 @@ def main():
                     help='pixels per CSS px; 0 reads it from the fit reading (dpr)')
     ap.add_argument('--baseline', default='')
     ap.add_argument('--record', action='store_true')
+    ap.add_argument('--reason', default='',
+                    help='why this run is recording the baseline. Required with --record: a baseline'
+                         ' that moves without a stated reason is how a regression gets absorbed.')
     ap.add_argument('--record-missing', action='store_true',
                     help='record labels this baseline has never seen, and judge the rest. Off by default: a '
                          'baseline written from the capture in front of it can never catch a regression')
@@ -353,6 +375,14 @@ def main():
             print('  recorded %d label(s) this baseline had never seen, under %s' % (added, key_prefix))
 
     if a.record:
+        reason = record_reason(a.reason, os.environ.get('CONTRAST_RECORD_REASON'))
+        if not reason:
+            print('FAIL: --record needs a reason (--reason, or CONTRAST_RECORD_REASON), because the easiest '
+                  'way to make a contrast regression disappear is to regenerate the baseline on a day the '
+                  'row is red. Say why this baseline is moving, and put the same sentence in the commit '
+                  'that carries the new file.')
+            return 1
+        print('  recording because: %s' % reason)
         if a.baseline:
             keys = []
             for r in rows:

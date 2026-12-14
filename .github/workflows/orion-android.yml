@@ -69,6 +69,10 @@ on:
         required: false
         default: false
         type: boolean
+      record_reason:
+        description: "Why this run is recording the baseline. Required when record_contrast is on: the gate refuses --record with no reason, because the easiest way to make a contrast regression disappear is to regenerate the baseline on a day the row is red. Put the same sentence in the commit that carries the new file."
+        required: false
+        default: ""
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
@@ -650,6 +654,7 @@ jobs:
           # A dispatch input, not an ambient variable: recording a baseline is a deliberate act, and
           # the gate reads "false" as off so a present-but-false env var cannot record anything.
           RECORD_CONTRAST: ${{ inputs.record_contrast }}
+          RECORD_REASON: ${{ inputs.record_reason }}
           # The update feed this gate reads, named here rather than defaulted inside the gate: a host that
           # stands in when nobody named one is a plausible answer to a question nobody asked.
           LIST_URL: https://${{ vars.DL_WORKER_HOST }}/version/orion/
