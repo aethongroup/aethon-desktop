@@ -19,10 +19,11 @@
 // second opinion for someone looking at releases.
 //
 // Usage: GH_TOKEN=... node tools/release/version-parity.mjs [--product ident] [--json] [--self-test]
-import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 
@@ -297,6 +298,28 @@ if (!isMain) {
   const current = renameFindings(macRels('ident-mac-v2.2.32', '2.2.32'));
   if (current.length) failures.push('a cut under the current prefix was reported as a failure: ' + JSON.stringify(current));
 
+  /* The two refusals the empty-read fix added, each planted and watched through the real command line. */
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'vp-fixture-'));
+    const run = (body) => {
+      const f = join(dir, 'releases.json');
+      writeFileSync(f, JSON.stringify(body));
+      return spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+        env: { ...process.env, GH_TOKEN: process.env.GH_TOKEN || 'fixture', VP_RELEASES_FIXTURE: f },
+        encoding: 'utf8',
+      });
+    };
+    const empty = run([]);
+    if (empty.status !== 3 || !/COULD-NOT-RUN/.test(empty.stderr + empty.stdout)) {
+      failures.push(`an empty release listing did not refuse as COULD-NOT-RUN (exit ${empty.status}): ${(empty.stdout || '').trim().split('\n').pop()}`);
+    }
+    const err = run({ message: 'API rate limit exceeded' });
+    if (err.status !== 3 || !/COULD-NOT-RUN: the release listing could not be read/.test(err.stderr + err.stdout)) {
+      failures.push(`an API error object was not reported as a failed read (exit ${err.status})`);
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -309,13 +332,28 @@ if (!isMain) {
   if (!TOKEN) { console.error('FAIL: no GH_TOKEN'); process.exit(1); }
 
   function releases() {
+    /* VP_RELEASES_FIXTURE reads the listing from a file instead of the API. It exists so the two refusals
+     * below can be planted and watched: an empty listing, and a listing that is an API error object. A
+     * refusal nobody has seen fire is trusted on faith, and these two are exactly the ones that used to
+     * pass in silence. */
+    const fix = process.env.VP_RELEASES_FIXTURE;
+    if (fix) {
+      const body = JSON.parse(readFileSync(fix, 'utf8'));
+      if (!Array.isArray(body)) throw new Error(`the release listing could not be read: ${(body && body.message) || JSON.stringify(body).slice(0, 120)}`);
+      return body;
+    }
     const out = [];
     const CAP = 50;
     for (let page = 1; page <= CAP; page++) {
       const body = execFileSync('curl', ['-s', '-H', `Authorization: Bearer ${TOKEN}`,
         `https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`], { maxBuffer: 64 << 20 }).toString();
       const batch = JSON.parse(body);
-      if (!Array.isArray(batch) || !batch.length) break;
+      // A page that is not an array is a FAILED READ, not an empty list: the API answers 403 with
+      // {"message":"API rate limit exceeded"} and that object used to break this loop and hand the caller
+      // [] - which then printed "every product carries one version across its platforms" over zero
+      // releases. An empty read is not a fleet in step.
+      if (!Array.isArray(batch)) throw new Error(`the release listing could not be read: ${(batch && batch.message) || JSON.stringify(batch).slice(0, 120)}`);
+      if (!batch.length) break;
       out.push(...batch);
       if (batch.length < 100) break;
       if (page === CAP) throw new Error(`the release listing hit the ${CAP}-page cap with a full page, so some releases were not read`);
@@ -323,7 +361,17 @@ if (!isMain) {
     return out;
   }
 
-  const report = parityReport(releases(), PRODUCTS, ONLY);
+  let REL;
+  try { REL = releases(); } catch (e) {
+    // A listing that could not be read is COULD-NOT-RUN, not a failure of the fleet and not a pass.
+    console.error(`COULD-NOT-RUN: ${e.message}`);
+    process.exit(3);
+  }
+  if (!REL.length) {
+    console.error('COULD-NOT-RUN: the release list came back empty, so nothing was compared. An empty read is not a fleet whose versions agree.');
+    process.exit(3);
+  }
+  const report = parityReport(REL, PRODUCTS, ONLY);
 
   // A versionName is only half of an Android release. A phone compares versionCodes, so the next cut
   // needs a versionName whose derived code clears the last one that actually went out - 1.12.8 is
@@ -338,7 +386,7 @@ if (!isMain) {
     process.exitCode = 1;
   }
 
-  const renameRows = renameFindings(releases());
+  const renameRows = renameFindings(REL);
   if (renameRows.length) process.exitCode = 1;
   if (process.argv.includes('--json')) {
     console.log(JSON.stringify({ rows: report.rows, problems: report.problems, renames: renameRows, android_versioncode_floor: floor }, null, 2));
@@ -350,7 +398,7 @@ if (!isMain) {
     if (floor) console.log(`android versionCode floor: ${floor} (tools/published-versioncode.txt) - the next Android cut needs a versionName whose derived code clears it; check-versioncode.py enforces both halves.`);
     const renames = renameRows;
     for (const f of renames) console.log('RENAME: ' + f);
-    if (!report.count && !renames.length) console.log('version-parity: every product carries one version across its platforms, and every renamed platform cuts under its current prefix');
+    if (!report.count && !renames.length) console.log(`version-parity: every product carries one version across its platforms, and every renamed platform cuts under its current prefix - read from ${REL.length} release(s), so a pass here is about ${REL.length} and not about nothing`);
     else {
       for (const p of report.problems) console.log(`version-parity: ${p.product} carries ${p.versions.length} versions: ${p.versions.join(', ')}`);
       process.exitCode = 1;
