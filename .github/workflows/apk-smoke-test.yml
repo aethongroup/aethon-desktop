@@ -112,7 +112,19 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  #
+  # THE GROUP IS KEYED ON WHAT THE RUN MEASURES, NOT ON THE BRANCH ALONE. Until 2026-12-14 it was
+  # workflow-ref with cancel-in-progress: true, so any lane's dispatch killed any other lane's in-flight run:
+  # 49333132072 (an EON APK) was cancelled 34 seconds in by 49333234904 (a PRISM APK) dispatched 29 seconds
+  # later on the same commit. A cancelled run is a run that did not measure, sitting in a list beside runs
+  # that did, and every lane would keep producing them. Now a re-dispatch of the same APK on the same commit
+  # still supersedes its own earlier attempt - which is what cancel-in-progress is for - and two runs of
+  # different APKs, or of different commits, never touch each other.
+  #
+  # WHAT A CANCELLED RUN MEANS: nothing was measured. It is not a pass and not a failure. Nothing in this
+  # repository waits on this workflow's verdict today; anything that starts to must read "cancelled" as
+  # not measured and re-dispatch, never as green.
+  group: ${{ github.workflow }}-${{ github.sha }}-${{ inputs.release_tag || inputs.candidate_run_id || inputs.candidate_asset_id || inputs.apk_url || 'none' }}
   cancel-in-progress: true
 jobs:
   smoke:
