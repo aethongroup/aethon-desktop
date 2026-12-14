@@ -76,10 +76,31 @@ function build() {
   scrim.onclick = () => close();
 }
 export function isOpen() { return shade && shade.classList.contains('open'); }
+/* What the panel actually drew, read back from the elements it filled. The `shade card` line says what the
+   page was given; this one says what went on the glass - group, key, the rendered title and text, and whether
+   the card is inside the viewport. Measured 2026-12-14: the proof's PASS grepped the data line and called it
+   "the card the panel drew" while the frame showed the empty card, because the cards carrying the text sat
+   below the fold. A proof that reads the data and calls it the drawing is a gate supplying what the product
+   lacks, one layer down. */
+function logDrawn() {
+  if (!shade) return;
+    [...shade.querySelectorAll('.nt-card')].forEach((c, i) => {
+      const r = c.getBoundingClientRect();
+      const b = c.querySelector('b'), p = c.querySelector('p');
+      const sec = c.closest('.nt-group');
+      console.log('shade drawn ' + i + ' group=' + JSON.stringify(sec && sec.dataset ? (sec.dataset.napp || sec.dataset.app || '') : '') + ' key=' + JSON.stringify(c.dataset.key || '') + ' title=' + JSON.stringify(b ? b.textContent : null) + ' text=' + JSON.stringify(p ? p.textContent : null) + ' onscreen=' + (r.top < window.innerHeight && r.bottom > 0) + ' top=' + Math.round(r.top));
+    });
+}
 export function open() {
   pressing = 0; refill = false;   // a fresh open can never have a finger inside it yet
   fill(); scrim.hidden = false;
-  requestAnimationFrame(() => { shade.classList.add('open'); scrim.classList.add('open'); shade.style.transform = ''; });
+  requestAnimationFrame(() => {
+    shade.classList.add('open'); scrim.classList.add('open'); shade.style.transform = '';
+    /* Measured with the panel where a person sees it. The fill-time line says what was built; this one is
+       taken once the panel is in place, so `onscreen` is about the glass and not about a curtain still
+       hanging above the viewport. */
+    logDrawn();
+  });
   shade.setAttribute('aria-hidden', 'false');
   markAllRead();
 }
@@ -235,12 +256,7 @@ function fill() {
      card in the group - the shell's ranker_group summary, which has no title and no text - because the cards that
      carry the text sat below the fold. A proof that reads the data and calls it the drawing is the same defect as
      a gate that supplies what the product lacks, one layer down. */
-  [...shade.querySelectorAll('.nt-card')].forEach((c, i) => {
-    const r = c.getBoundingClientRect();
-    const b = c.querySelector('b'), p = c.querySelector('p');
-    const sec = c.closest('.nt-group');
-    console.log('shade drawn ' + i + ' group=' + JSON.stringify(sec && sec.dataset ? (sec.dataset.napp || sec.dataset.app || '') : '') + ' key=' + JSON.stringify(c.dataset.key || '') + ' title=' + JSON.stringify(b ? b.textContent : null) + ' text=' + JSON.stringify(p ? p.textContent : null) + ' onscreen=' + (r.top < window.innerHeight && r.bottom > 0) + ' top=' + Math.round(r.top));
-  });
+  requestAnimationFrame(logDrawn);
   const clr = shade.querySelector('#nt-clear'); if (clr) clr.onclick = () => { setNotifs([]); call('dismissAllNotifications'); fill(); };
   shade.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { setNotifs(notifList().filter(x => (x.app || 'CORTEX') !== b.dataset.clear)); fill(); });
   shade.querySelectorAll('.qs-tile').forEach(b => b.onclick = () => {

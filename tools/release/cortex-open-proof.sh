@@ -633,10 +633,24 @@ if [ -n "$EXPECT_SVC" ]; then
   # text from the log instead of judging pixels.
   TP_TITLE='CORTEX proof'; TP_TEXT='shown with the panel open'
   adb logcat -d -s ${TAG}:I > ev/panel-cards.logcat.txt 2>/dev/null || true
-  if grep -q "shade card .*title=\"$TP_TITLE\".*text=\"$TP_TEXT\"" ev/panel-cards.logcat.txt; then
-    echo "PASS: the card the panel drew carries the notification's own title and text ($(grep -m1 "shade card .*title=\"$TP_TITLE\"" ev/panel-cards.logcat.txt | sed 's/^ *//'))"
+  # What the panel drew, read back from the elements it filled. This row used to grep the `shade card` line -
+  # the data the page was given - and call it the drawn card: on run 49302065444 the PASS printed a card with
+  # the title and text while the frame it captured showed the empty first card in the group, the shell's
+  # ranker_group summary. The page logs `shade drawn` from the DOM now, with the rendered title and text and
+  # whether the card is inside the viewport, and this row asserts on that line and on the frame's own subject.
+  DRAWN=$(grep "shade drawn .*title=\"$TP_TITLE\" text=\"$TP_TEXT\" onscreen=true" ev/panel-cards.logcat.txt 2>/dev/null | tail -1 | sed 's/^ *//')
+  if [ -n "$DRAWN" ]; then
+    echo "PASS: the card the panel drew carries the notification's own title and text, and that card is on the glass ($DRAWN)"
   else
-    fail "no card the panel drew carried the planted title and text, so the panel shows a card whose words were not measured: $(grep -m1 'shade card' ev/panel-cards.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no card at all')"
+    fail "no card drawn on the glass carried the planted title and text, so the panel shows a card whose words were not measured: $(grep -m1 'shade drawn' ev/panel-cards.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no drawn card at all')"
+  fi
+  # A card with nothing to say is not a card. This is the rule that stops the ranker_group summary - a grouping
+  # record with no title and no text - from being the first thing on the glass, and from being the card this
+  # proof could mistake for the one it planted.
+  if grep -q 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt 2>/dev/null; then
+    fail "a card was drawn with no title and no text, so the panel puts a row on the glass that has nothing to say ($(grep -m1 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt | sed 's/^ *//'))"
+  else
+    echo "PASS: no card was drawn with an empty title and text, so every row on the glass has something to say"
   fi
   adb exec-out screencap -p > ev/cortex-shade.png 2>/dev/null || true
   if [ -s ev/cortex-shade.png ]; then
