@@ -58,12 +58,22 @@ const DROPPED = /^\/dl\/\S+\s+https?:\/\/[^ ]*(?:workers\.dev|pages\.dev)\/gh\//
    /latest stays a splat on the account owner's decision of 2026-12-13: a request-time /latest would
    put the Worker back in the path of every download click, and a one-generation lag that a gate
    catches beats an outage a gate cannot see. */
+/* /latest is answered HERE, per product and platform, from the rule the generator already writes onto
+   the release asset. Until 2026-12-14 this file dropped those lines and put one splat in front of them,
+   which sent every /latest click to the Worker: measured on run 49190258130, /latest/eon/windows
+   answered 302 to https://aethon-dl.aethongroup.workers.dev/latest/eon/windows, so a download from a
+   datum link still died whenever the account's daily allowance was spent. The splat stays, last, as the
+   fallback for a path nobody holds - it is no longer the answer for a path the feed knows.
+   Order matters and the vendor says so: the first matching rule wins, so per-product lines come first. */
 const rules = () => [
   `/latest/* ${worker}/latest/:splat 302`,
 ];
-/* Only the per-product /latest lines are superseded by the splat. The generated /version and /sha256
-   rules are what this host is supposed to answer, so they are kept. */
-const COVERED = /^\/latest\//;
+/* Nothing the generator writes is superseded any more: /version, /sha256 and /latest are all facts the feed
+   knows at generation time, and each one is written onto the release asset or onto our own document. The
+   splat is a fallback, not a replacement, so it is appended after the kept rules instead of in front of
+   them - and the only line this pattern matches is that splat itself, so running twice replaces it rather
+   than stacking a second copy. */
+const COVERED = /^\/latest\/\*/;
 
 /* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
    rules go in front of everything else. /dl is left alone - the generator's lines there point straight
@@ -77,13 +87,21 @@ const COVERED = /^\/latest\//;
    /versions, /build and every legacy alias answered the HTML 404 while the deploy reported success. So
    the count is a gate here, in the one file that writes the table that actually ships: 96 leaves four
    entries of headroom under the last measurement. */
+/* What the boundary applies to, from the vendor's documentation read 2026-12-14: a _redirects file is
+   limited to 2,000 static redirects (301/302/303/307/308) and 100 dynamic ones (the 200 proxies), static
+   before dynamic. The 96 above was measured on tables carrying 200-rewrite proxies - that is the 100
+   dynamic budget, not a hundred static rules. A generation now carries no proxies at all (the
+   extensionless siblings are files), so static is checked against 2,000 and dynamic against 100. */
 export const MAX_RULES = 96;
+export const MAX_STATIC_RULES = 2000;
 
 export function applyRedirects(current) {
   const lines = current.split('\n');
-  const kept = lines.filter((l) => !COVERED.test(l) && !DROPPED.test(l) && l !== MARK);
+  /* Blank lines are dropped rather than carried: with the splat appended last, a carried empty line lands
+     between the generated rules and the splat, and the second run stops being the first run. */
+  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && l !== MARK);
   const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l));
-  const body = [MARK, ...rules(), ...kept].join('\n');
+  const body = [MARK, ...kept, ...rules()].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
 
@@ -106,8 +124,12 @@ function selfTest() {
   const { body, stale } = applyRedirects(fixture);
   const out = body.split('\n');
   ok(out[0] === MARK, 'the mark is the first line');
-  ok(out[1].startsWith('/latest/* ') && out[1].endsWith(' 302'), '/latest is a splat to the Worker, not a line per product');
-  ok(!out.some((l) => /^\/latest\/[a-z]/.test(l)), 'no per-product /latest line survives');
+  const lastIdx = out.findIndex((l) => l.startsWith('/latest/* '));
+  const perProduct = out.map((l, i) => [l, i]).filter(([l]) => /^\/latest\/[a-z]/.test(l));
+  ok(perProduct.length > 0, 'the generated per-product /latest lines survive: a download from our own name must not hop to the Worker');
+  ok(perProduct.every(([, i]) => i < lastIdx), 'every per-product /latest line sits before the splat, because the first matching rule wins');
+  ok(lastIdx > 0 && out[lastIdx].endsWith(' 302'), 'the splat to the Worker is kept, last, as the fallback for a path nobody holds');
+  ok(perProduct.some(([l]) => l.startsWith('/latest/lucid/mac-arm64 https://github.com/')), 'a per-product /latest line points at the release asset itself');
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
   ok(out.some((l) => l.startsWith('/sha256/lucid/windows /sha256/lucid/windows.txt 200')), 'the generated /sha256 rule survives');
   ok(!out.some((l) => /^\/version\/\* /.test(l)), 'no /version splat to the Worker is written');
@@ -116,18 +138,24 @@ function selfTest() {
   const doorOut = applyRedirects(doorFixture).body.split('\n');
   ok(!doorOut.some((l) => l.includes('/gh/')), 'a /dl rule naming our own door is dropped: it would send a person through the router');
   ok(out.some((l) => l.startsWith('/lucid/windows /latest/lucid/windows 301')), 'a legacy 301 shape is not mistaken for a /latest rule');
-  ok(stale.length === 2, 'every dropped or replaced line is counted (' + stale.length + ') - the two per-product /latest lines, and the /version, /sha256 and asset /dl rules are not among them');
+  ok(stale.length === 0, 'nothing the generator writes is replaced any more (' + stale.length + ' dropped): the per-product /latest lines, /version, /sha256 and the asset /dl rules all ship as written, and the only thing this file still removes is a /dl rule naming our own door');
+  const doorStale = applyRedirects(doorFixture).stale;
+  ok(doorStale.length === 1, 'the one line this file still removes is counted, so a drop can never be silent (' + doorStale.length + ')');
   const again = applyRedirects(body).body;
   ok(again === body, 'running twice changes nothing');
   ok((again.match(new RegExp(MARK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1, 'the mark appears once');
   /* The budget refusal, fired rather than described. The measured boundary is about a hundred entries
      (three measurements, in the comment on MAX_RULES), so a table at the limit passes and one over it is
      refused with the sentence that says what the boundary costs. */
-  ok(overBudget(MAX_RULES) === MAX_RULES, 'a table exactly at the budget passes the rule count');
-  let budgetRefusal = '';
-  try { overBudget(MAX_RULES + 1); } catch (e) { budgetRefusal = e.message; }
-  ok(budgetRefusal.includes('this table would carry'), 'a table over the budget is refused, and the refusal names the count it judged');
-  ok(budgetRefusal.includes('applies at most'), 'the refusal states the limit it compared against, so the reader knows which number moved');
+  ok(overBudget(MAX_STATIC_RULES, MAX_RULES).dynamicCount === MAX_RULES, 'a table exactly at both budgets passes');
+  let overDynamic = '';
+  try { overBudget(0, MAX_RULES + 1); } catch (e) { overDynamic = e.message; }
+  ok(overDynamic.includes('dynamic rule'), 'a table one dynamic rule over the budget is refused, and the refusal names the family it counted');
+  let overStatic = '';
+  try { overBudget(MAX_STATIC_RULES + 1, 0); } catch (e) { overStatic = e.message; }
+  ok(overStatic.includes('static redirect'), 'a table one static redirect over the budget is refused, and the refusal names the family it counted');
+  ok(overDynamic.includes('this table would carry'), 'a refusal names the count it judged');
+  ok(overStatic.includes('applies at most'), 'a refusal states the limit it compared against, so the reader knows which number moved');
   console.log(`\nself-test: ${n} checks passed`);
 }
 
@@ -139,20 +167,27 @@ if (!existsSync(file)) {
   process.exit(1);
 }
 
-/* The rule, in one place so the self-test can fire it: a table over the budget is refused, because
-   everything past the hundredth entry is dropped in silence rather than reported. Returns the count it
-   judged and throws on refusal, so a case can assert the refusal without exiting the process. */
-export function overBudget(ruleCount) {
-  if (ruleCount > MAX_RULES) {
-    throw new Error(`this table would carry ${ruleCount} rules and this host applies at most ${MAX_RULES}. Everything past the boundary is dropped in silence, which is how /versions, /build and every legacy alias answered the HTML 404 on 2026-12-13 while the deploy reported success. Cut a family - tools/release/legacy-aliases.txt holds the ones already cut - or move the route somewhere a rule is not needed.`);
+/* The two budgets, counted separately because the vendor counts them separately: 2,000 static redirects
+   and 100 dynamic (proxy) rules. The rule, in one place so the self-test can fire it: a table over either
+   budget is refused, because everything past the boundary is dropped in silence rather than reported.
+   Returns the counts it judged and throws on refusal, so a case can assert the refusal without exiting. */
+const STATIC_CODES = new Set(['301', '302', '303', '307', '308']);
+export function overBudget(staticCount, dynamicCount) {
+  if (dynamicCount > MAX_RULES) {
+    throw new Error(`this table would carry ${dynamicCount} dynamic rule(s) and this host applies at most ${MAX_RULES}. Everything past the boundary is dropped in silence, which is how /versions, /build and every legacy alias answered the HTML 404 on 2026-12-13 while the deploy reported success. Cut a family - tools/release/legacy-aliases.txt holds the ones already cut - or move the route somewhere a rule is not needed.`);
   }
-  return ruleCount;
+  if (staticCount > MAX_STATIC_RULES) {
+    throw new Error(`this table would carry ${staticCount} static redirect(s) and this host applies at most ${MAX_STATIC_RULES}, so the surplus would be dropped in silence. Cut a family before adding one.`);
+  }
+  return { staticCount, dynamicCount };
 }
 
 const { body, stale } = applyRedirects(readFileSync(file, 'utf8'));
-const ruleCount = body.split('\n').filter((l) => l.trim() && !l.startsWith('#')).length;
+const allRules = body.split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+const staticCount = allRules.filter((l) => STATIC_CODES.has((l.trim().split(/\s+/)[2] || '302'))).length;
+const ruleCount = allRules.length - staticCount;
 try {
-  overBudget(ruleCount);
+  overBudget(staticCount, ruleCount);
 } catch (e) {
   console.error('FAIL: ' + e.message);
   process.exit(1);
@@ -162,10 +197,12 @@ writeFileSync(file, body);
 
 /* Read back what was written. A rule that silently failed to land is the failure this whole file
    exists to prevent, so the check is on the bytes on disk, not on the array we just built. */
-const written = readFileSync(file, 'utf8').split('\n');
-const missing = rules().filter((r) => written[1 + rules().indexOf(r)] !== r);
-if (written[0] !== MARK || missing.length) {
-  console.error('FAIL: the mirror rules did not land at the top of ' + file + (missing.length ? ': missing ' + missing.join(', ') : ''));
+const written = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
+const splat = rules()[0];
+const lastRule = written[written.length - 1];
+const missing = rules().filter((r) => !written.includes(r));
+if (written[0] !== MARK || missing.length || lastRule !== splat) {
+  console.error('FAIL: the mirror rules did not land as written in ' + file + (missing.length ? ': missing ' + missing.join(', ') : '') + (lastRule !== splat ? ': the fallback splat is not the last rule, so a per-product line after it could never fire' : ''));
   process.exit(1);
 }
 
