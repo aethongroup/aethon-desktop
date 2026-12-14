@@ -67,6 +67,9 @@ STUB
   # above must still fail. Without both, the fix could be "always pass" and nothing would notice.
   run "a matching certificate with trailing whitespace on the tool's line" 0 clean "aaaa " aaaa
   run "a mismatched certificate with trailing whitespace on the tool's line" 1 clean "bbbb " aaaa
+  # The format is not the certificate: keytool prints colon-separated upper case, apksigner prints bare
+  # lower case, and on 2026-12-14 a caller passed the first form to a build signed by the right key.
+  run "the colon-separated form of the same certificate" 0 clean aaaa "aa:aa"
   # The shape that broke it: the newer apksigner prints "V3.0 Signer: certificate SHA-256 digest:", and
   # the reader matched only "Signer #1 ...". A matching certificate has to pass in that shape too.
   run "a matching certificate in the newer apksigner shape" 0 modern aaaa aaaa
@@ -144,7 +147,15 @@ if [ -n "$WANT_CERT" ]; then
     echo "COULD-NOT-RUN: the signer certificate could not be read, so whether it is the published one was not measured"
     exit 3
   fi
-  if [ "$CERT" = "$WANT_CERT" ]; then
+  # COMPARE THE DIGEST, NOT THE WAY IT WAS PRINTED. keytool prints the SHA-256 as colon-separated upper
+  # case, apksigner prints 64 bare hex characters, and on 2026-12-14 a caller passed keytool's form to a
+  # build signed by exactly the right key: the audit reported "this certificate is not the published one"
+  # about a correct package. A false red here is the most dangerous kind, because the cheapest way out is
+  # to re-sign or to widen the expectation, and both destroy the guarantee this check exists for. So both
+  # sides are reduced to the same thing - hex digits, lower case - and no caller has to know the format.
+  cert_norm=$(printf '%s' "$CERT" | tr -d ':[:space:]-' | tr 'A-F' 'a-f')
+  want_norm=$(printf '%s' "$WANT_CERT" | tr -d ':[:space:]-' | tr 'A-F' 'a-f')
+  if [ "$cert_norm" = "$want_norm" ]; then
     echo "PASS: the certificate is the one published builds carry, so this installs over them"
   else
     echo "FAIL: this certificate is not the published one, so an install over an existing build would be refused: the file carries [${CERT:-unreadable}] ($(printf '%s' "${CERT:-}" | wc -c) bytes), published builds carry [$WANT_CERT] ($(printf '%s' "$WANT_CERT" | wc -c) bytes)"
