@@ -1,6 +1,8 @@
 {
   "product": "lucid",
+  "build": "v17bc3bd",
   "version": "1.10.36",
-  "build": "va0c9f06",
-  "web": "v27f2779"
+  "source_commit": "a37953027098b989aa6bb92d318d95bafb81196d",
+  "server": "vec15c3f",
+  "id_def": 3
 }

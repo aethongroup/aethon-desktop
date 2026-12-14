@@ -112,6 +112,14 @@ jobs:
         # restored. FORGE's packs live in aethongroup/forge, so its gate runs there; a surface that is named and
         # not found exits 3 rather than passing, which is why this step names the seven and not "all".
         run: node tools/release/i18n-placeholders.mjs --surface lucid-web,cortex-site,cortex-desk,prism,eon-web,eon-android,sentrix-console
+
+      # A product name is not a translation decision. Nine values had translated one into a different
+      # meaning on 2026-12-14: PRISM's Arabic said "حساب التاريخ" (date/history) for "DATUM account", and a
+      # CORTEX Serbian value carried the name in Cyrillic. Mechanical check: the key names a product, so the
+      # value must contain the same Latin string. It names the product, the locale, the key and what the
+      # value says instead, and exits 3 when it read no pack rather than passing on an empty read.
+      - name: Every product name survives as written, in every pack
+        run: node tools/release/i18n-product-names.mjs
       - name: The placeholder rule still refuses what it exists for
         # Ten cases, three of them the shapes the rule must NOT refuse: a plural family in the value, a count
         # carried by a plural reference, and a translated double-brace token (SENTRIX's "{{шаблони}}"). A rule

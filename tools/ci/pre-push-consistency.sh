@@ -94,6 +94,11 @@ i18n-plural-card: the plural category card agrees with Intl.PluralRules|node too
 i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js|eon-android-src/
 i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n|eon-android-src/
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/
+# A product name is not a translation decision: it stays Latin in every pack of every product. Nine values
+# had translated one into a different meaning on 2026-12-14 - PRISM's Arabic said "حساب التاريخ" for "DATUM
+# account", and a CORTEX Serbian value carried the name in Cyrillic. This rule is mechanical: the key names a
+# product, so the value must contain the same Latin string.
+product-names: every product name survives as written in every pack|node tools/release/i18n-product-names.mjs|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/ sentrix-desk-src/
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|
 # The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
