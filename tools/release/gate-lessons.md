@@ -1499,3 +1499,31 @@ evidence that something ran. None of them is evidence that the thing worked. Ask
 change were real, and make the gate read that number. This is the same sentence as every defect in this file
 wearing a different coat - the deploy that graded the alias, the freshness check that read its own output, the
 lint that counted the wrong word for a case, the seventeen repositories carrying a check nothing calls.
+
+## A gate that cancels in progress cannot be proved on a tree that never goes quiet (measured 2026-12-14)
+
+Between 04:20Z and 06:20Z on 14 December main took 29 commits - one every four minutes on average, but ten of
+them inside a single ten-minute window - and those 29 commits created 134 workflow runs, 4.6 per commit.
+Hygiene checks alone was 19 of them. Its push job carries `cancel-in-progress: true`, and its run takes longer
+than four minutes, so every run it started was cancelled by the next push: eleven in a row, none completed. The
+same was true of every other gate that cancels on a hot tree, and the cost was paid by a lane that could not
+prove a one-line fix was green for over an hour.
+
+A gate that can never finish is indistinguishable from a gate that never ran, and it buries the next real
+defect under itself.
+
+Two rules, and the first is checked by tools/ci/lint-cancel-dispatch.py on every push:
+
+1. A workflow that cancels in progress must have `workflow_dispatch`. A dispatch run is not in the push run's
+   concurrency group where the group is keyed on the event name - Hygiene's is - so it cannot be cancelled by
+   the next push. One dispatch proved the green that an hour of pushing could not. Of 439 workflows, 133 cancel
+   in progress; all 133 already had `workflow_dispatch`, which is why the rule is enforced rather than repaired.
+2. A workflow whose run takes longer than the median push interval must not cancel in progress on push. It can
+   never finish while the tree is hot. Either drop `cancel-in-progress`, or accept that only a dispatch proves
+   it, and say which in the file.
+
+The second rule has a limit worth naming: 44 of the 133 can be dispatched only by supplying inputs, and a
+dispatch with invented values is not the proof rule 1 is asking for - it runs a different thing. The lint
+reports those by name on every run rather than passing them silently. Closing one means giving it a
+no-input path that means the same as the push run, which is a decision about that workflow rather than a
+mechanical sweep.

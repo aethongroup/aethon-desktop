@@ -98,6 +98,14 @@ jobs:
           bash tools/release/gate-exit.sh "every shell block a workflow runs" "$rc" /tmp/shell-lint.txt || exit $?
       - name: The shell lint itself has been seen to fail on a planted block
         run: python3 tools/ci/lint-workflow-shell.py --self-test
+      - name: A gate that cancels in progress can be dispatched on a ref
+        # Measured 2026-12-14: 29 commits in two hours became 134 runs, and Hygiene's own push job cancels in
+        # progress with a run longer than the four-minute average push interval, so every run it started was
+        # cancelled by the next push - eleven in a row, none completed. The escape is a dispatch run, which the
+        # group's event key keeps out of the push group's way. This fails any workflow that cancels without one.
+        run: python3 tools/ci/lint-cancel-dispatch.py
+      - name: The cancel/dispatch lint itself has been seen to fail on a planted workflow
+        run: python3 tools/ci/lint-cancel-dispatch.py --self-test
       - name: The adapter lint itself has been seen to fail on a planted offender
         # It is a gate too, and until 2026-12-13 it had four refusals and no case at all - the fixture
         # coverage lint said so. Five cases now: an undeclared offender fails, a declared one passes, a
