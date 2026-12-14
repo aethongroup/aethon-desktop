@@ -127,15 +127,19 @@ proof() {
     # same shape - process alive, activity resumed, launcher still focused - read as "unexplained" on
     # 2026-12-13 (run 49130515532, 39 of 40) and again as 40 of 40 today: the instrument could not see it.
     # A larger fixed count would break on the next image, so the block is read from its header to the next.
-    $ADB shell dumpsys window windows 2>/dev/null | tr -d '\r' \
-      | awk -v pkg="$pkg" '/^ *Window #/ { if (keep) exit; if (index($0, pkg) > 0) keep = 1 } keep { print }' \
-      | grep -E "Window #|isVisible|mHasSurface|mDrawState|mViewVisibility|mAttrs|ty=" \
+    local windump winrec shot
+    windump=$($ADB shell dumpsys window windows 2>/dev/null | tr -d '\r')
+    winrec=$(printf '%s\n' "$windump" \
+      | awk -v pkg="$pkg" '/^ *Window #/ { if (keep) exit; if (index($0, pkg) > 0) keep = 1 } keep { print }')
+    printf '%s\n' "$winrec" | grep -E "Window #|isVisible|mHasSurface|mDrawState|mViewVisibility|mAttrs|ty=" \
       | head -25 | sed 's/^/    win| /'
     # The picture at the moment of failure. A person reading this wants it anyway, and it answers "what
     # was on screen" without anyone having to interpret a dumpsys block.
+    shot=""
     if [ -n "${EVIDENCE_DIR:-}" ]; then
       if $ADB exec-out screencap -p > "$EVIDENCE_DIR/failure-screen.png" 2>/dev/null; then
-        echo "  screen at failure: $EVIDENCE_DIR/failure-screen.png"
+        shot="$EVIDENCE_DIR/failure-screen.png"
+        echo "  screen at failure: $shot"
       else
         echo "  COULD-NOT-RUN: the screen at failure could not be captured"
       fi
@@ -175,7 +179,31 @@ proof() {
         cannot "$pkg was killed from outside (reason=12 DEPENDENCY DIED after ${dead:-an unnamed system process} died). That is the device, not the app, so nothing was measured about $pkg"
       fi
     fi
-    fail "$pkg started but is not the window on screen - the app is not what the person sees"
+    # WHICH OF THREE FACTS IS THIS? The window record above separates them, and until now the verdict did not
+    # use it: every attempt ended in one sentence, so "the app is not what the person sees" covered a window
+    # that was never drawn, a window with something over it, and an image whose dump does not carry the field
+    # at all. Those are a product defect, a focus defect and a limit of the instrument, and only the first two
+    # are about the app. 40 of 40 attempts read the same on 2026-12-14 because the reader could not see them.
+    local visfields vis drawn holder
+    visfields=$(printf '%s\n' "$winrec" | grep -cE 'isVisible=|mHasSurface=|mDrawState=|mViewVisibility=' || true)
+    if [ -z "$windump" ]; then
+      cannot "the device returned no window dump at all, so whether $pkg drew a window was not measured. The screen at failure${shot:+ is $shot}"
+    fi
+    if [ -z "$winrec" ]; then
+      echo "  the window dump carries no block for $pkg"
+      fail "$pkg is running and is not the window on screen, and the device holds no window record for it at all: the app never drew a window. That is the app, not the device"
+    fi
+    if [ "${visfields:-0}" -eq 0 ]; then
+      echo "  the window record for $pkg was read to its end and carries none of isVisible, mHasSurface, mDrawState or mViewVisibility"
+      cannot "this image does not expose the window's visibility fields: the block for $pkg is present and none of isVisible, mHasSurface, mDrawState or mViewVisibility is in it, so whether the app drew a window cannot be answered here. The screen at failure${shot:+ is the evidence: $shot}${shot:+}${shot:+, and dumpsys will never answer it on this image}"
+    fi
+    vis=$(printf '%s\n' "$winrec" | grep -oE 'isVisible=[a-zA-Z]+' | head -1)
+    drawn=$(printf '%s\n' "$winrec" | grep -oE 'mDrawState=[A-Z_]+' | head -1)
+    if [ "$vis" = "isVisible=false" ] || printf '%s\n' "$winrec" | grep -qE 'mDrawState=(NO_SURFACE|HAS_NO_SURFACE)'; then
+      fail "$pkg started and its window record says ${vis:-no isVisible field}${drawn:+, $drawn}: the window exists and was never made visible, so the app drew nothing a person could see"
+    fi
+    holder=$(printf '%s\n' "$focus" | grep -oE 'u0 [^ }]+' | head -1 | sed 's/^u0 //')
+    fail "$pkg drew a window (${vis:-the record carries no isVisible field}${drawn:+, $drawn}) and it is not the window on screen: something sits over it, and the focus is held by ${holder:-an unnamed window}. That is a focus or window-order defect, not an app that failed to draw"
   fi
 
   # A pass carries what it measured. Six months from now the question will be which build was proven
@@ -471,6 +499,81 @@ esac'
     ok=$((ok+1)); echo "PASS self-test: the failure names the process, the resumed activity and the crash"
   else
     echo "FAIL self-test: the failure printed no diagnostics"; sed -n '1,12p' "$dir/out"
+  fi
+  # THE THREE FACTS THE WINDOW RECORD CAN CARRY, each with its own sentence. One verdict for all three read as
+  # a product defect on every attempt that hit the second or the third, which is what 40 of 40 did on
+  # 2026-12-14. The third is the instrument's limit and it must never read as a fact about the app.
+  run "the app is running and the device holds no window record for it" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #1 Window{2 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'never drew a window' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: no window record says the app never drew a window"
+  else
+    echo "FAIL self-test: no window record did not say the app never drew a window"; sed -n '1,20p' "$dir/out"
+  fi
+  run "the app drew a window and the launcher holds the focus" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n    mDrawState=HAS_DRAWN\n  Window #4 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    isVisible=true\n    mHasSurface=true\n    mDrawState=HAS_DRAWN\n  Window #5 Window{10 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'something sits over it' "$dir/out" && grep -q 'com.android.launcher3' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a drawn window under another one names the window that holds the focus"
+  else
+    echo "FAIL self-test: a drawn window under another one did not name what holds the focus"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the window record carries no visibility field on this image" 3 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n  Window #4 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mAttrs={1 1 1 1}\n    ty=APPLICATION\n  Window #5 Window{10 u0 com.android.systemui/.SystemUI}:\n    isVisible=true\n" ;;
+                                *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q "does not expose the window" "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: an image without the visibility field is a named limit, not a verdict on the app"
+  else
+    echo "FAIL self-test: an image without the visibility field did not name the limit"; sed -n '1,24p' "$dir/out"
   fi
   # A process that is gone with no Java crash in the main log is not the same finding as a crash, and the
   # difference is only visible in the crash buffer and the exit record. This case plants that silence and
