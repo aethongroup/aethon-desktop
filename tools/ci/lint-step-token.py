@@ -39,7 +39,11 @@ import os
 import re
 import sys
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the runner has pyyaml; say so if it does not
+    print("COULD-NOT-RUN: PyYAML is not installed, so no workflow file was read")
+    sys.exit(3)
 
 # A step that writes to the repository or to a release. Reading is not in here: a GET through gh with
 # the default token is fine in a read job, and flagging it would teach people to ignore the lint.

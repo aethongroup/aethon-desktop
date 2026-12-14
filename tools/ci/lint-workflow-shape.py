@@ -19,7 +19,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the runner has pyyaml; say so if it does not
+    print("COULD-NOT-RUN: PyYAML is not installed, so no workflow file was read")
+    sys.exit(3)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import findings  # noqa: E402

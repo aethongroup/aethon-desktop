@@ -47,7 +47,11 @@ Exit: 0 clean (baselined violations allowed, and counted), 1 a new violation or 
 import sys
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the runner has pyyaml; say so if it does not
+    print("COULD-NOT-RUN: PyYAML is not installed, so no workflow file was read")
+    sys.exit(3)
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
