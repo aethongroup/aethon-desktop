@@ -154,18 +154,6 @@ JS = {
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
                     "return 'shadows off '+a.length})()"),
-    # THE DOCK SHOWS ITS LABELS ONLY WHEN IT CARRIES data-labels="1" - site.html has `.tb-lab{display:none}` and
-    # `#mdock[data-labels="1"] .tb-lab{display:inline}`. A re-render of the dock drops that attribute, so the
-    # labels are on screen for the first capture of a block and gone for the rest: measured on runs 49338522097
-    # and 49349808110, where every block reported "painted frames carrying each label: 1 of 5" while labels-on
-    # (which only restores colours it recorded earlier) had nothing left to restore. This sets the attribute
-    # itself, so it is idempotent and survives a re-render up to the next one.
-    'labels-show': ("(function(){var d=document.getElementById('mdock');"
-                    "if(!d)return 'no #mdock';"
-                    "d.dataset.labels='1';"
-                    "var a=d.querySelectorAll('.tb-lab'),n=0;"
-                    "for(var i=0;i<a.length;i++){a[i].style.display='inline';n++;}"
-                    "return 'labels shown, '+n+' label(s)'})()"),
     'labels-on': ("(function(){var a=window.__gbLabels||[];"
                   "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];"
                   "a[i][0].style.textShadow=a[i][2];}"
