@@ -212,7 +212,10 @@ jobs:
             cd /tmp/dist
             for f in $(find . -type f | sed 's|^\./||' | sort); do
               case "$f" in _worker.js|_routes.json) continue ;; esac   # not public assets: one is the function, one is the router
-              S=$(curl -s -o /tmp/served -w '%{http_code}' "$BASE/$f?cb=$RANDOM" || true)
+              # Follow a redirect: Pages answers /index.html with a 308 to /, and reading that as "not
+              # served by the store" put a missing-file line in front of a file that is served. A check
+              # that cries missing about a redirect trains people to ignore the line.
+              S=$(curl -sL -o /tmp/served -w '%{http_code}' "$BASE/$f?cb=$RANDOM" || true)
               if [ "$S" != "200" ]; then
                 echo "  not served by the store: $f"
               elif [ "$(md5sum < /tmp/served | cut -d' ' -f1)" != "$(md5sum < "$f" | cut -d' ' -f1)" ]; then
