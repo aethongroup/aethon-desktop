@@ -36,7 +36,7 @@ const argOf = (name, fallback) => {
   return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
 
-const PORT = parseInt(argOf('port', process.env.FERRY_PORT || '8080'), 10);
+let PORT = parseInt(argOf('port', process.env.FERRY_PORT || '8080'), 10);
 const BIND = argOf('bind', process.env.FERRY_BIND || '0.0.0.0');
 const DATA = path.resolve(argOf('data', process.env.FERRY_DATA || path.join(os.homedir(), '.ferry')));
 const INBOX = path.join(DATA, 'inbox');
@@ -496,13 +496,43 @@ server.keepAliveTimeout = 120000;
 server.headersTimeout = 130000;
 server.requestTimeout = 0;
 
-server.listen(PORT, BIND, () => {
-  const i = info();
-  const urls = i.addresses.map((a) => a.url).join('\n              ');
-  process.stdout.write('FERRY ' + VERSION + ' on ' + BIND + ':' + PORT + '\n');
-  process.stdout.write('  open:       ' + urls + '\n');
-  process.stdout.write('  data:       ' + DATA + '\n');
-  if (process.send) process.send({ ferry: 'ready', port: PORT, version: VERSION });
-});
+/* THE PORT IS A PREFERENCE, NOT A CLAIM ON THE MACHINE. A desktop app shares its computer with everything
+   else a person runs, and this one used to take 0.0.0.0:8080 and nothing else: if anything already held
+   8080, the main process threw EADDRINUSE and the app died at start-up - a dead window on a healthy
+   computer. Measured 2026-12-14 on a machine whose own service holds 8080: "main process threw: listen
+   EADDRINUSE: address already in use 0.0.0.0:8080".
+
+   So 8080 is tried first, because when it is free the address stays the one a person can predict, and the
+   next twenty ports after it are tried when it is not. The port that was actually taken is what is printed
+   and what the ready message carries, and the shell reads it from this server object rather than assuming
+   the number - so the page learns where the engine landed without being told twice. */
+const PORT_TRIES = 20;
+function listen(port, attempt) {
+  const onError = (e) => {
+    if (e && e.code === 'EADDRINUSE' && attempt < PORT_TRIES) {
+      server.removeListener('error', onError);
+      const next = attempt === 0 ? port + 1 : port + 1;
+      if (attempt === 0) {
+        process.stdout.write('FERRY: port ' + port + ' is already taken on this machine, trying the next ' + PORT_TRIES + '\n');
+      }
+      listen(next, attempt + 1);
+      return;
+    }
+    process.stdout.write('FERRY could not listen on any port from ' + PORT + ' to ' + (PORT + PORT_TRIES) + ': ' + (e && e.message) + '\n');
+    process.exitCode = 1;
+  };
+  server.once('error', onError);
+  server.listen(port, BIND, () => {
+    server.removeListener('error', onError);
+    PORT = server.address().port;
+    const i = info();
+    const urls = i.addresses.map((a) => a.url).join('\n              ');
+    process.stdout.write('FERRY ' + VERSION + ' on ' + BIND + ':' + PORT + '\n');
+    process.stdout.write('  open:       ' + urls + '\n');
+    process.stdout.write('  data:       ' + DATA + '\n');
+    if (process.send) process.send({ ferry: 'ready', port: PORT, version: VERSION });
+  });
+}
+listen(PORT, 0);
 
 module.exports = { server };
