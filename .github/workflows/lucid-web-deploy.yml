@@ -48,7 +48,9 @@ on:
       - 'tools/release/deploy-version-has-release.sh'
       - 'tools/release/lucid-chat-chain.mjs'
       - 'tools/release/lucid-pack-align.mjs'
+      - 'tools/release/lucid-bytes-guard.sh'
       - 'tools/release/lucid-stamp.mjs'
+      - 'tests/lucid-bytes-guard.sh'
       - 'tools/release/lucid-union-keys-gate.mjs'
       - 'tools/release/lucid-union-literal-gate.mjs'
       - 'tools/release/pack-parse-gate.mjs'
@@ -288,6 +290,21 @@ jobs:
               sys.exit(1)
           print(f"this tree advertises {tree} and the site serves {served}; not behind it")
           PY
+
+      - name: The bytes do not move under a version that did not
+        # 14 Dec, the case this exists for: 409d3812d changed the web tree and the site served the new bytes
+        # while the label stayed 1.10.36. A payload re-cut at 1.10.36 was then refused by its own guard - an
+        # installed phone compares versions, so it would have reached nobody - and the release had to wait
+        # for a version bump nobody had made. The site is what a payload is packed against, so the rule is
+        # held at the site's edge: new bytes need a new version, and the commit that forgets is refused here
+        # rather than stranding a chain two steps later.
+        #
+        # The comparison is by build id, a hash of this tree's own bytes, so a commit anywhere else in the
+        # repo cannot trip it - the CORTEX and FORGE commits landing every few minutes are not this tree's
+        # content. A label-only move passes: that is a release being named, not content changing under a
+        # name. tests/lucid-bytes-guard.sh plants all five outcomes, this one included, and asserts both the
+        # exit code and the sentence printed.
+        run: bash tools/release/lucid-bytes-guard.sh
 
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and a version.json without it published a
