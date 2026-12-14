@@ -18,6 +18,11 @@ on:
         description: 'versionCode the APK states'
         required: true
         type: string
+      x86_64_run_id:
+        description: 'Optional run id of a stash-build.yml run dispatched with abis=x86_64. Published as stash-x86_64.apk beside the two ARM files, for emulators, Chromebooks and the Windows Android layer. No phone uses it, so it is never the pointer and never the download page link.'
+        required: false
+        default: ''
+        type: string
       universal_run_id:
         description: 'Optional run id of a stash-build.yml run that packed BOTH shipping ABIs. Published as stash-arm.apk in the same release, so a device the arm64 file cannot serve still has a named fallback. The name says which ABIs it carries: it was called universal until 2026-12-14, and it is not - it carries the two ARM ABIs, and an x86_64 device cannot install it. The update pointer always names the arm64 file.'
         required: false
@@ -86,6 +91,19 @@ jobs:
             sha256sum "$UAPK" | tee /tmp/apk-universal.sha256
             echo "UNIVERSAL_PATH=$UAPK" >> "$GITHUB_ENV"
           fi
+          XRUN='${{ inputs.x86_64_run_id }}'
+          if [ -n "$XRUN" ]; then
+            rm -rf /tmp/ci-x; mkdir -p /tmp/ci-x
+            gh run download "$XRUN" -R "${{ github.repository }}" -n stash-apk -D /tmp/ci-x
+            XAPK=$(find /tmp/ci-x -name '*.apk' | head -1 || true)
+            [ -n "$XAPK" ] || { echo "FAIL: run $XRUN carries no APK in artifact stash-apk, so there is no x86_64 file to publish"; exit 1; }
+            mkdir -p /tmp/ci-xfile
+            cp "$XAPK" /tmp/ci-xfile/stash-x86_64.apk
+            XAPK=/tmp/ci-xfile/stash-x86_64.apk
+            echo "x86_64 APK from run $XRUN: $XAPK ($(stat -c%s "$XAPK") bytes)"
+            sha256sum "$XAPK" | tee /tmp/apk-x86.sha256
+            echo "X86_PATH=$XAPK" >> "$GITHUB_ENV"
+          fi
       - name: Refuse to publish anything but the shipping artifact this release claims to be
         shell: bash
         run: |
@@ -129,7 +147,8 @@ jobs:
           # yesterday's decision: it refused an APK carrying a third ABI for being more capable than
           # expected, and it could not notice a build that packed fewer ABIs than it was asked for. The
           # dispatched set is the claim; the file has to carry it, and carrying more is not a failure.
-          WANT_ABIS=$(cat /tmp/ci/stash-abis.txt 2>/dev/null | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//' || true)
+          claim_of() { cat "$1/stash-abis.txt" 2>/dev/null | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//' || true; }
+          WANT_ABIS=$(claim_of /tmp/ci)
           [ -n "$WANT_ABIS" ] || { echo "COULD-NOT-RUN: the build's artifact carries no stash-abis.txt, so what that build was asked to pack cannot be compared with what it packed. Refusing to publish a file whose claim was never recorded - a build from before 2026-12-14 carries none, and it is re-built rather than assumed."; exit 1; }
           echo "the build was dispatched with: [$WANT_ABIS]"
           for want in $WANT_ABIS; do
@@ -139,8 +158,10 @@ jobs:
           if [ -n "${UNIVERSAL_PATH:-}" ]; then
             UBIS=$(abis_of "$UNIVERSAL_PATH")
             echo "the both-ABI file carries: [$UBIS]"
-            for want in $WANT_ABIS; do
-              case " $UBIS " in *" $want "*) ;; *) echo "FAIL: the build was dispatched with [$WANT_ABIS] and the both-ABI file carries [$UBIS], so $want is missing"; exit 1;; esac
+            UWANT=$(claim_of /tmp/ci-u)
+            [ -n "$UWANT" ] || { echo "COULD-NOT-RUN: run $URUN's artifact carries no stash-abis.txt, so what it was asked to pack cannot be compared with what it packed"; exit 1; }
+            for want in $UWANT; do
+              case " $UBIS " in *" $want "*) ;; *) echo "FAIL: that build was dispatched with [$UWANT] and the both-ABI file carries [$UBIS], so $want is missing"; exit 1;; esac
             done
             echo "UABIS=$UBIS" >> "$GITHUB_ENV"
             USIGNER=$("$AS" verify --print-certs "$UNIVERSAL_PATH" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
@@ -149,7 +170,24 @@ jobs:
             UGOTNAME=$(echo "$UBADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1 || true)
             UGOTCODE=$(echo "$UBADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)' versionName='[^']*'.*/\1/p" | head -1 || true)
             [ "$UGOTNAME" = "$VNAME" ] && [ "$UGOTCODE" = "$VCODE" ] || { echo "FAIL: the universal says versionName '$UGOTNAME' versionCode '$UGOTCODE', not '$VNAME' / '$VCODE'"; exit 1; }
-            echo "universal: same version, same shipping certificate, both ABIs"
+            echo "both-ABI file: same version, same shipping certificate, and every ABI its build was asked for"
+          fi
+          if [ -n "${X86_PATH:-}" ]; then
+            XBIS=$(abis_of "$X86_PATH")
+            echo "the x86_64 file carries: [$XBIS]"
+            XWANT=$(claim_of /tmp/ci-x)
+            [ -n "$XWANT" ] || { echo "COULD-NOT-RUN: run $XRUN's artifact carries no stash-abis.txt, so what it was asked to pack cannot be compared with what it packed"; exit 1; }
+            for want in $XWANT; do
+              case " $XBIS " in *" $want "*) ;; *) echo "FAIL: that build was dispatched with [$XWANT] and the x86_64 file carries [$XBIS], so $want is missing"; exit 1;; esac
+            done
+            case " $XBIS " in *" x86_64 "*) ;; *) echo "FAIL: the file published as stash-x86_64.apk carries [$XBIS], which does not include x86_64 - the name would be a claim the bytes do not support"; exit 1;; esac
+            XSIGNER=$("$AS" verify --print-certs "$X86_PATH" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
+            [ "$XSIGNER" = "$SHIPPING" ] || { echo "FAIL: the x86_64 file is signed with $XSIGNER, not the shipping certificate"; exit 1; }
+            XBADGE=$("$A2" dump badging "$X86_PATH")
+            XGOTNAME=$(echo "$XBADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1 || true)
+            XGOTCODE=$(echo "$XBADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)' versionName='[^']*'.*/\1/p" | head -1 || true)
+            [ "$XGOTNAME" = "$VNAME" ] && [ "$XGOTCODE" = "$VCODE" ] || { echo "FAIL: the x86_64 file says versionName '$XGOTNAME' versionCode '$XGOTCODE', not '$VNAME' / '$VCODE'"; exit 1; }
+            echo "XABIS=$XBIS" >> "$GITHUB_ENV"
           fi
       - name: The launcher in the APK is the artwork the tree carries
         # The published 1.0.2 carried the old green arrow while the tree had moved on, and the only place
@@ -203,6 +241,11 @@ jobs:
             echo "ABIs, read out of each file rather than typed here:"
             echo "  stash.apk      ${ABIS:-not recorded}"
             echo "  stash-arm.apk  ${UABIS:-not published in this release}"
+            if [ -n "${X86_PATH:-}" ]; then
+              echo "  stash-x86_64.apk ${XABIS:-not recorded}. For an emulator, a Chromebook or the Windows"
+              echo "                       Android layer, which no phone needs. Nothing points at it and the"
+              echo "                       update pointer never names it."
+            fi
             echo
             echo "minSdk 26, targetSdk 34, both signed with the shipping certificate."
             echo "Installs over the app already on the phone: signed with the shipping certificate."
@@ -226,6 +269,7 @@ jobs:
           cat "$NOTES"
           ASSETS=("$APK_PATH")
           if [ -n "${UNIVERSAL_PATH:-}" ]; then ASSETS+=("$UNIVERSAL_PATH"); fi
+          if [ -n "${X86_PATH:-}" ]; then ASSETS+=("$X86_PATH"); fi
           gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
           echo "created $TAG"
           # Read it back the way a person downloads it: the public asset, hashed again. A release that was
