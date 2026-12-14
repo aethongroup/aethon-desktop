@@ -37,6 +37,9 @@ has to be dark enough or light enough for the ink it declares.
 
 ## Sizes
 
-Checked at 16, 22, 32 and 48 px. At 16 px the word still reads as a word, because the
-mark keeps its gaps at that size; below 14 px it becomes a blob and the opening should
-use the mark alone with no wordmark.
+Measured at 14, 16, 18, 20, 22 and 24 px on the dark ground, one to one and then
+enlarged to inspect: at 14 and 16 px the mark's gaps close and the word reads as
+`D` + a smudge + `TUM`, at 18 px the gaps are back and the word reads, and it is clear
+from 20 px up. **The floor is 18 px.** Below it the component switches itself to
+`datum-open--mark-only`: the mark alone at 1.6em with the label, rather than a wordmark
+that has stopped being a word.

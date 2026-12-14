@@ -22,6 +22,8 @@
     this.el = el;
     el.setAttribute('dir', (el.getAttribute('lang')||'en').slice(0,2).toLowerCase()==='ar' ? 'rtl':'ltr');
     el.innerHTML = build(el.getAttribute('lang'), el.getAttribute('label'));
+    var px = parseFloat(getComputedStyle(el).getPropertyValue('--datum-open-size')) || 64;
+    if (px < 18) el.classList.add('datum-open--mark-only');
     el.setAttribute('role','status');
     el.setAttribute('aria-live','polite');
   }

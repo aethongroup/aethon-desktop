@@ -36,3 +36,9 @@
   .datum-open__lockup{ animation: none }
   .datum-open__progress i{ animation-duration: 3s }
 }
+
+/* Below 18px the mark stops keeping its gaps and the word stops reading as a word.
+   At that size the component shows the mark alone with the label, not a smeared
+   wordmark. The floor is measured, not guessed: see the ladder in the demo sheet. */
+.datum-open--mark-only .datum-open__word span:not(.datum-open__mark){ display: none; }
+.datum-open--mark-only .datum-open__mark{ width: 1.6em; height: 1.6em; margin: 0; }
