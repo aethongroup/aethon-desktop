@@ -11,6 +11,10 @@
 # The rule: if a file's bytes differ after the build, either the build is wrong or the file belongs in the
 # build. There is no third case, and no gate can see it from inside one of the two trees.
 #
+# One field is exempt, and by field rather than by file: version.json's source_commit names the commit the
+# build ran at, and a file cannot carry the sha of the commit that contains it. See the argument beside the
+# comparison below.
+#
 # This is the cheap test for it. Run the build twice from a clean copy of the tree and compare:
 #   1. output against output - a build that differs run to run is not reproducible, so neither copy can be
 #      the tree anyone else gets;
@@ -63,6 +67,23 @@ compare_trees() { # <a> <b> <what> [artifact]...
       [ -n "$d" ] || continue
       case "$rel" in "$d"*) continue 2;; esac
     done
+    # A FIELD THAT NAMES A COMMIT CANNOT BE IN THE COMMIT. version.json's source_commit is the sha of the
+    # commit the build ran at, and that commit does not exist while the file naming it is being written, so
+    # the repository can never hold that value truthfully. It is exempt BY FIELD, not by file: every other
+    # field of version.json is still compared, so a build that changed the id, the version or the id
+    # definition would still be a second tree. This is the first exemption in this script and it is written
+    # as an argument rather than as a list entry on purpose - a second field has to make its own case here,
+    # in these words, with what reads it and why the repository cannot hold it. A list that grows quietly is
+    # how a check stops checking.
+    case "$rel" in public/version.json|*/public/version.json) version_json=yes;; *) version_json=no;; esac
+    if [ "$version_json" = yes ] && command -v jq >/dev/null 2>&1; then
+      ja=$(jq -S 'del(.source_commit)' "$a/$rel" 2>/dev/null) || ja=""
+      jb=$(jq -S 'del(.source_commit)' "$b/$rel" 2>/dev/null) || jb=""
+      if [ -n "$ja" ] && [ "$ja" = "$jb" ]; then
+        say "  FIELD EXEMPTION: $rel differs only in .source_commit, the commit the build ran at, which cannot be in that commit - every other field matches"
+        continue
+      fi
+    fi
     if ! cmp -s "$a/$rel" "$b/$rel"; then
       bad=$((bad + 1))
       say "  SECOND TREE: $rel has different bytes between $what ($(wc -c <"$a/$rel") vs $(wc -c <"$b/$rel"))"
@@ -157,6 +178,31 @@ self_test() {
   if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not reproducible'; then
     say "self-test ok: a build that writes a different artifact on every run is refused"
   else bad=$((bad+1)); say "self-test FAIL: non-reproducible build not caught (exit $rc): $out"; fi
+
+  # 3b. the exemption is narrow. A build that moves only .source_commit is accepted and says so; a build
+  # that moves any other field of the same file is still a second tree. Without both halves the exemption
+  # could widen to the whole file and nothing would notice.
+  mkdir -p "$d/exempt/public"
+  printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"old","id_def":3}' >"$d/exempt/public/version.json"
+  cat >"$d/exempt/build.sh" <<'BS'
+#!/bin/sh
+printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"new","id_def":3}' > public/version.json
+BS
+  rc=0; out=$(run_case "$d/exempt" "$d/exempt" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'FIELD EXEMPTION'; then
+    say "self-test ok: a build that moves only .source_commit is accepted, and names the field it exempted"
+  else bad=$((bad+1)); say "self-test FAIL: the source_commit exemption did not apply (exit $rc): $out"; fi
+
+  mkdir -p "$d/exempt2/public"
+  printf '%s\n' '{"product":"x","build":"vAAAAAAA","version":"1.0.0","source_commit":"old","id_def":3}' >"$d/exempt2/public/version.json"
+  cat >"$d/exempt2/build.sh" <<'BS'
+#!/bin/sh
+printf '%s\n' '{"product":"x","build":"vBBBBBBB","version":"1.0.0","source_commit":"new","id_def":3}' > public/version.json
+BS
+  rc=0; out=$(run_case "$d/exempt2" "$d/exempt2" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'version.json'; then
+    say "self-test ok: the exemption is the field, not the file - a build that moves .build in the same file is refused"
+  else bad=$((bad+1)); say "self-test FAIL: the exemption covered the whole file (exit $rc): $out"; fi
 
   # 4. a build that cannot run answers 3, not a verdict
   mkdir -p "$d/fails"
