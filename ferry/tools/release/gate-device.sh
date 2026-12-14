@@ -60,6 +60,10 @@ shot() { # shot <name> -> $EV/<name>.png on the host
 # appearance, notifications, backup and update rows as working. A position read off a frame is
 # evidence about the frame it was read from, not about the screen in front of you.
 mark_count() { grep -c 'MARK {' "$EV/logcat-rows.txt" 2>/dev/null || echo 0; }
+# How many activities the system has started so far. A press is measured by the starts that come
+# after it, never by the last one in the buffer: on 2026-12-14 the folder step read a start line from
+# the file step four minutes earlier, called it the folder press's own, and reported the product wrong.
+start_count() { adb logcat -d 2>/dev/null | grep -ac "START u0" || echo 0; }
 rows_now() {
   adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
   # The closing brace is deliberately not required: a line cut by logcat has no closing brace, and a
@@ -152,7 +156,19 @@ picker_action() {
   # "START u0 {act=android.intent.action.X ... cmp=...}". That line is ordered by time, which a dump
   # of the activity stack is not: on 2026-12-14 a dump read as the file picker while the folder
   # picker was the thing that had just been started, and the gate called the product wrong.
-  local line
+  #
+  # Ordered is not the same as fresh. The same day, the folder step read the last start in the buffer
+  # and it belonged to the file step minutes earlier, because the folder press started nothing at all
+  # - the permission gate answered it by asking for a permission and returning. So a start counts
+  # only when it is one the press itself caused: the count taken immediately before the press is the
+  # baseline, and a buffer that has not grown means this press started nothing.
+  local line n
+  n=$(start_count)
+  if [ "${START_BASE:-0}" -ge "$n" ] 2>/dev/null; then
+    printf '%s\n' "no activity was started after the press (the system had started $n, the baseline was ${START_BASE:-0})" > "$EV/picker-start.txt" 2>/dev/null || true
+    printf 'none'
+    return 0
+  fi
   line=$(adb logcat -d 2>/dev/null | grep -a "START u0" | grep -a "intent.action" | tail -1)
   [ -n "$line" ] && printf '%s\n' "$line" > "$EV/picker-start.txt" 2>/dev/null || true
   if [ -z "$line" ]; then
@@ -170,6 +186,7 @@ picker_kind() {
     case "$act" in
       OPEN_DOCUMENT_TREE) echo "tree"; return 0 ;;
       OPEN_DOCUMENT|GET_CONTENT) echo "files"; return 0 ;;
+      none) echo "none"; return 0 ;;
     esac
     # the picker window takes a moment to become the resumed activity; ask again rather than
     # reading a screen that is still the app's
@@ -202,7 +219,8 @@ STUB
   export PATH="$st/bin:$PATH" STUBLOG="$st/adb.log" STUBLOGCAT="$st/logcat.txt"
   : > "$STUBLOG"
   st_fail=0
-  st_case() { # <name> <rows.json content or '-' for absent> <control> <expect-in-output> <expect-fail> <expect-unmeasured> <expect-adb>
+  st_n=0
+  st_case() { st_n=$((st_n+1)); # <name> <rows.json content or '-' for absent> <control> <expect-in-output> <expect-fail> <expect-unmeasured> <expect-adb>
     EV="$st/ev"; rm -f "$EV/rows.json" "$STUBLOGCAT"
     [ "$2" = "-" ] || printf 'I/FERRY  (1): MARK %s\n' "$2" > "$STUBLOGCAT"
     : > "$STUBLOG"
@@ -239,7 +257,7 @@ STUB
   # and one that opens the tree picker has to pass it - a check that has not been seen to fail is a
   # wish, and this one was wrong on a device while the product was right.
   export STUBDUMPS="$st/dumpsys.txt" PICKER_WAIT=0
-  st_pick() { # <name> <dumpsys text> <expected kind>
+  st_pick() { st_n=$((st_n+1)); # <name> <dumpsys text> <expected kind>
     EV="$st/ev"; printf '%s\n' "$2" > "$STUBLOGCAT"
     local got; got=$(picker_kind)
     if [ "$got" = "$3" ]; then echo "self-test $1: ok"; else echo "SELF-TEST $1: picker_kind said '$got', wanted '$3'"; st_fail=1; fi
@@ -248,9 +266,14 @@ STUB
     '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT cat=[android.intent.category.OPENABLE] typ=*/* cmp=com.google.android.documentsui/.picker.PickActivity} from uid 10123' files
   st_pick "a folder picker is tree" \
     '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT_TREE cmp=com.google.android.documentsui/.picker.PickActivity} from uid 10123' tree
+  # The staleness case, planted: a buffer with one start in it and a baseline that already covers it
+  # is a press that started nothing, and it must say so rather than name the start it found.
+  START_BASE=1 st_pick "nothing new after the press is none" \
+    '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT cat=[android.intent.category.OPENABLE] typ=*/* cmp=com.google.android.documentsui/.picker.PickActivity} from uid 10123' none
+  START_BASE=
   st_pick "something else in front is unknown" \
     '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=app.ferry/.MainActivity} from uid 10123' unknown
-  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all eight cases behaved" || echo "FAILED")"
+  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all $st_n cases behaved" || echo "FAILED")"
   exit $st_fail
 fi
 
@@ -737,6 +760,9 @@ if rows_now; then
     *)     echo "the page reported no rectangles for the two picker controls, so overlap was not measured" ;;
   esac
 fi
+# The baseline the picker reading is measured against: every activity the system had started before
+# this press. Taken here, immediately before it, so the press's own start is the only new line.
+START_BASE=$(start_count)
 if ! tap_named folder; then
   # tap_named has already said which of the two this is - the screen does not carry the control, or
   # nothing was seen. Repeating it as "the page did not report the folder control" is what made a
@@ -843,6 +869,27 @@ else
   # pressed, so a wrong control is a red about the wiring rather than a "stall" about the emulator.
   KIND=$(picker_kind)
   echo "the picker the folder control opened: $KIND"
+  # What the app itself says it was asked for and what it started. The system's start line says which
+  # picker is in front; this says which one the app chose, and the two disagreeing is a fact worth
+  # having rather than a puzzle. On 2026-12-14 the start line was the only evidence there was.
+  adb logcat -d -s FERRY:I 2>/dev/null | grep -aE "asked for the (folder|file) picker|starting the (folder|file) picker|folder picker could not be started" | tail -8 > "$EV/picker-app.txt" 2>/dev/null || true
+  if [ -s "$EV/picker-app.txt" ]; then
+    echo "the app's own account:"
+    sed 's/^/  /' "$EV/picker-app.txt"
+  else
+    echo "the app logged nothing about a picker, so either the press never reached the bridge or this build predates that line"
+  fi
+  if [ "$KIND" = "none" ]; then
+    # The control is on the screen and pressing it started nothing. That is not the file picker and it
+    # is not the folder picker: it is the press being swallowed, and saying "files" about it is the
+    # mistake this reading was added to stop.
+    printf '%s\n' "FAIL - the folder press started no activity at all: the control was on the screen and pressing it opened no picker" > "$EV/folder-verdict.txt"
+    bad "the folder press started no activity: nothing opened, so the permission gate or the control's wiring answered the press without opening a picker"
+    adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
+    KIND=abort
+  fi
   if [ "$KIND" = "files" ]; then
     shot folder-picker-wrong-kind
     bad "the folder control opened the file picker, not the folder picker: it has no folder rows, so nothing downstream was measured"

@@ -512,6 +512,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        android.util.Log.i("FERRY", "a picker returned: request " + requestCode + ", result " + resultCode
+                + (data == null ? ", nothing chosen" : ""));
         if (data == null) return;
         if (requestCode == PICK_SHARE) {
             // a multiple selection arrives as a clip, not as getData(): the first version offered
@@ -551,9 +553,13 @@ public class MainActivity extends Activity {
     private void openFolderPicker() {
         try {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            // The gate reads the system's start line to know which picker is in front, and on
+            // 2026-12-14 that line said the file picker while nothing in this app said why. The app
+            // says now: what it was asked for, what it is starting, and - below - when it falls back.
+            android.util.Log.i("FERRY", "starting the folder picker: " + i.getAction());
             startActivityForResult(i, PICK_TREE);
         } catch (Throwable t) {
-            android.util.Log.e("FERRY", "could not open the folder picker: " + t, t);
+            android.util.Log.e("FERRY", "the folder picker could not be started, so the file picker opens instead: " + t, t);
             openPicker();
         }
     }
@@ -565,6 +571,7 @@ public class MainActivity extends Activity {
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
             i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            android.util.Log.i("FERRY", "starting the file picker: " + i.getAction());
             startActivityForResult(i, PICK_SHARE);
         } catch (Throwable t) {
             android.util.Log.e("FERRY", "could not open the picker: " + t, t);
@@ -733,6 +740,7 @@ public class MainActivity extends Activity {
         public void pickFolder() {
             runOnUiThread(new Runnable() {
                 public void run() {
+                    android.util.Log.i("FERRY", "the page asked for the folder picker");
                     if (Build.VERSION.SDK_INT <= 32
                             && checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") != android.content.pm.PackageManager.PERMISSION_GRANTED
                             && !getPreferences(MODE_PRIVATE).getBoolean("filesAsked", false)) {
@@ -749,6 +757,7 @@ public class MainActivity extends Activity {
         public void pickShare() {
             runOnUiThread(new Runnable() {
                 public void run() {
+                    android.util.Log.i("FERRY", "the page asked for the file picker");
                     // The first time he picks a file is the moment to ask for the one permission
                     // that touches files, and the picker still opens on a no: the picker's own
                     // per-file grant is what the app reads with.

@@ -12,6 +12,9 @@ on:
       - 'ferry/android/**'
       - 'ferry/page/**'
       - 'ferry/VERSION'
+      # The harness is part of what is being measured: a gate whose own reading changed without the
+      # gate running is a check nobody ran, which is how a stale start line passed for four runs.
+      - 'ferry/tools/release/**'
       - '.github/workflows/ferry-android-gate.yml'
   pull_request:
     paths:
