@@ -4,6 +4,15 @@ name: STASH emulator gate - first launch, one real download, and what the engine
 # for any it could not: does it launch and stay up, does one download land somewhere findable, what do the
 # screens look like, and what does the engine's own STASH log say.
 #
+# STASH is the only product in the fleet whose APK carries native libraries, and its shipping build packs
+# arm64-v8a and armeabi-v7a only (stash-android-src/build.sh: ${ABIS:-arm64-v8a armeabi-v7a}). This gate runs
+# on an x86_64 emulator, so the SHIPPING APK can never be installed here: it fails with
+# INSTALL_FAILED_NO_MATCHING_ABIS (run 49254007982, 2026-12-14). published_asset_id therefore has to name an
+# x86_64 test release - the stash-test-x86_64-* tags - and never stash.apk from a stash-android-v* tag. That is
+# a property of STASH, not a workaround: the other seven products' published APKs carry no lib/ directory at
+# all (checked 2026-12-14 against the feed: ferry, lucid, prism, eon, sentrix, forge and cortex all have zero
+# lib/ entries), so they are ABI-neutral and this question does not arise for them.
+#
 # It installs one APK by asset id and holds it to a digest before installing, because a wrong build
 # photographed and read as compliance is worse than no photograph. The digest is a prefix argument on
 # purpose: the file name on the release carries it too.
