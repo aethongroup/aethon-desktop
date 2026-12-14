@@ -32,6 +32,20 @@ const PLACEHOLDER = '__BUILD__';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'build', 'dist', 'tests', '.gradle']);
 const SKIP_FILES = new Set(['VERSION', '.DS_Store', 'i18n-report.json', 'package-lock.json']);
 
+/* A build id is derived from the files git tracks, so a file that exists on disk but is not yet
+ * added is invisible to the hash: stamp, then add, and the id describes a tree that is not the one
+ * being committed. That happened on 2026-12-14 - v22fd09f was stamped before page-picker-check.mjs
+ * was added and the committed tree hashed to v5bb0842 - so the build says so instead of leaving the
+ * next person to discover it from a failed --verify. */
+function warnUntracked() {
+  const r = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' });
+  const out = String(r.stdout || '').split('\n').filter(x => x && x.indexOf('ferry/') === 0);
+  if (out.length) {
+    console.log('note: ' + out.length + ' file(s) under ferry/ are not tracked yet, so this id does not cover them: ' + out.slice(0, 5).join(', '));
+    console.log('note: add them and stamp again before committing, or the committed tree will not verify');
+  }
+}
+
 function walk(dir, acc) {
   for (const name of fs.readdirSync(dir).sort()) {
     if (name.startsWith('.') && name !== '.well-known') continue;
@@ -124,6 +138,7 @@ if (process.argv.includes('--print')) {
     overrides[rel] = fs.readFileSync(abs, 'utf8').replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="' + PLACEHOLDER + '">');
   }
   const want = computeId(overrides);
+  warnUntracked();
   if (cur !== want) { console.log('FAIL: VERSION says ' + (cur || 'nothing') + ' and the tree hashes to ' + want); process.exit(1); }
   const page = fs.readFileSync(path.join(ROOT, 'page/index.html'), 'utf8');
   const m = /<meta name="build" content="([^"]*)">/.exec(page);
