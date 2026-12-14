@@ -1163,5 +1163,6 @@
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Прескочете това и панелът остава празен: CORTEX показва само собствените си известия и нищо от телефона ви не достига до него.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Декларацията за поверителност и условията за ползване, на английски и арабски език.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Включете CORTEX в достъпа до уведомления. Ако е оцветен, отворете първо информацията за приложението: трите точки, след това разрешете ограничените настройки. Дотогава CORTEX показва само собствените си уведомления.",
- "Turn on phone notifications - two screens": "Включете телефонните известия - два екрана"
+ "Turn on phone notifications - two screens": "Включете телефонните известия - два екрана",
+ "Press again to delete": "Натисни отново, за да изтриеш"
 }

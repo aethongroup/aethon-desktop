@@ -1157,5 +1157,8 @@
  "More": "Dugang pa",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Ang Android 13 ug mas bag-ong gidaghanon sa susunod nga step nga gikuha hangtod karon, tungod kay ang CORTEX na-instalar gikan sa usa ka file ug sa Play.",
- "Turn on phone notifications - two screens": "Gikan sa mga notifications sa telepono - duha ka screen"
+ "Turn on phone notifications - two screens": "Gikan sa mga notifications sa telepono - duha ka screen",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. Mga Setting > Mga Abiso > Access sa Abiso > CORTEX > On, pagkatapos Allow",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Ang patakaran sa pagkapribado ug mga termino sa paggamit, sa Ininglis ug sa Arabiko. Sila nag-abli sa bag-ong tab.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Ipaabot ang CORTEX sa access sa abiso. Kon kulay abo kini, buksan ang impormasyon sa aplikasyon una: ang tulo ka mga bulos, pagkatapos tugoti ang mga limitadong setting. Hangtod adto ang CORTEX nagapakita lamang sa iyang kaugalingong mga abiso."
 }

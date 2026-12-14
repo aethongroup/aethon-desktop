@@ -1163,5 +1163,6 @@
  "Press again to erase everything on this device": "Stiskněte znovu pro vymazání všeho na tomto zařízení",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Přeskočte a panel zůstane prázdný: CORTEX zobrazuje pouze svá vlastní oznámení a nic z vašeho telefonu se k němu nedostane.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Zásady ochrany osobních údajů a podmínky použití, v angličtině a arabštině. Otevřou se v nové kartě.",
- "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Zapněte funkci CORTEX v přístupu k oznámením. Pokud je šedý, otevřete nejprve informace o aplikaci: tři body, poté Povolit omezená nastavení."
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Zapněte funkci CORTEX v přístupu k oznámením. Pokud je šedý, otevřete nejprve informace o aplikaci: tři body, poté Povolit omezená nastavení.",
+ "Turn on phone notifications - two screens": "Zapnout upozornění na telefonu - dva displeje"
 }
