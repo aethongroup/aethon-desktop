@@ -246,6 +246,41 @@ jobs:
           # (apk-behind-site) is where it belongs, and it can now read the artifact instead of guessing.
           python3 tools/release/apk-vs-site.py --apk "$APK_FULL" --site ident-web/version.json || true
 
+      - name: The version inside each APK is the version the tag and the versionName say
+        shell: bash
+        # 2.2.47 shipped with assets/version.json naming 2.2.46. The step above asked only that the document
+        # name *a* version, so the tag, the versionName and the packaged document could disagree and nothing
+        # noticed. This asks the three to be one string, and its first case plants a package whose document
+        # says a different version and requires that it be refused: a check nobody has watched fail is a
+        # claim, not a receipt.
+        run: |
+          set -euo pipefail
+          check_version() {
+            apk="$1"; want="$2"; tag="$3"
+            unzip -p "$apk" assets/version.json > /tmp/version-in-apk.json || { echo "FAIL: $apk carries no assets/version.json"; return 1; }
+            got=$(jq -r '.version // ""' /tmp/version-in-apk.json)
+            if [ "$got" != "$want" ]; then
+              echo "FAIL: $apk packages version '$got' but this run builds '$want' (tag $tag)"
+              return 1
+            fi
+            case "$tag" in
+              *"$want"*) ;;
+              *) echo "FAIL: tag '$tag' does not name '$want', so the tag describes a build it does not carry"; return 1 ;;
+            esac
+            echo "   ok  $apk packages '$got', and tag $tag names it"
+          }
+          python3 - <<'PLANT'
+          import zipfile
+          with zipfile.ZipFile('/tmp/planted.apk', 'w') as z:
+              z.writestr('assets/version.json', '{"product":"ident","build":"b","payload":"p","version":"0.0.0","source_commit":"c"}\n')
+          PLANT
+          if check_version /tmp/planted.apk "$CHANNEL_VN" "$TAG_FULL"; then
+            echo "FAIL: a package whose document says 0.0.0 was accepted as $CHANNEL_VN"; exit 1
+          fi
+          echo "ok   a package whose version is not this run's is refused"
+          check_version "$APK_STORE" "${{ inputs.vn_store }}" "$TAG_STORE"
+          check_version "$APK_FULL" "$CHANNEL_VN" "$TAG_FULL"
+
       - name: Verify the store APK
         shell: bash
         run: |
