@@ -105,6 +105,12 @@ fi
 
 ACT=$($ADB shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
 [ -n "$ACT" ] || cannot "the device resolves no launchable activity for $PKG"
+# Android's immersive-mode cling covers the app on the first launch that goes full screen: run 49349580768
+# opened 1.10.38 and the dump read "Viewing full screen / To exit, swipe down from the top. / GOT IT" - the
+# system's own dialog, with the app's page behind it. A tap aimed at the app then lands on the cling, and the
+# harness reports that the updater was never driven, which is true but is about the instrument. The device
+# setup the control gate already uses marks the confirmation as done, so the cling never appears here either.
+$ADB shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 $ADB shell am start -W -n "$ACT" >/dev/null 2>&1
 sleep "$SETTLE"
 
