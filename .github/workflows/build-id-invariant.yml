@@ -97,7 +97,10 @@ jobs:
         # sw.js at the previous build, so main carried a stamp that lied for hours. The first thing to ask
         # was deploy-prism.sh step 1, with a release waiting behind it. Now it is asked here, minutes after
         # the push, and the failure names both numbers and the command that fixes it.
-        run: node tools/release/tree-carries-its-id.mjs
+        # --tree takes the web tree itself, not the checkout: this script reads the carrier inside the tree
+        # (web/public/sw.js) rather than asking git for a file list. Without it EON is a skip that reads as
+        # a pass - the same defect the fleet check had one step above, fixed in c84c5d186 and left here.
+        run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
