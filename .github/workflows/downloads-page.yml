@@ -1475,7 +1475,11 @@ jobs:
           GH_CODE=$(printf '%s' "$GH_HDR" | head -1 | awk '{print $2}')
           GH_LOC=$(printf '%s' "$GH_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
           case "$GH_CODE" in 30[12378]) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE answered '$GH_CODE', not a 3xx - links already in someone's hands point at /gh on this host"; exit 1;; esac
-          case "$GH_LOC" in *aethon-dl.aethongroup.workers.dev*) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC', which is not the Worker - the link in someone's hands would stop resolving"; exit 1;; esac
+          # The host is derived from DL_WORKER_HOST rather than typed: that variable is a base URL
+          # ("$WORKER_HOST/version/cortex" above), so the comparison strips the scheme and the path to
+          # get the host, and the workflow carries no second copy of the address the hygiene lint refuses.
+          WH=${WORKER_HOST#*://}; WH=${WH%%/*}
+          case "$GH_LOC" in *"$WH"*) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC', which is not the Worker at $WH - the link in someone's hands would stop resolving"; exit 1;; esac
           echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC"
 
           if [ "$CORTEX_MEASURED" = "1" ]; then
