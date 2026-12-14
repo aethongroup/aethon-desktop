@@ -26,6 +26,15 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
+      - name: This run's own record of which kit ships
+        # The job never needed the tree before: it curled one asset URL and built it. It needs the record
+        # file now, and without a checkout it is not on the runner - measured 2026-12-14 on run 49227202440:
+        # "sed: can't read tools/release/setup-kit-shipped.json: No such file or directory", exit 2, before
+        # anything was fetched. Sparse, because this job reads one file and the tree is large.
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release/setup-kit-shipped.json
+          sparse-checkout-cone-mode: false
       - name: Fetch the shipped setup kit, by name
         shell: bash
         run: |
