@@ -1997,22 +1997,26 @@ for (const product of Object.keys(WEB_APPS)) {
       w.versionSource = app + 'version.json';
       if (assetV && assetV !== declared) {
         w.versionNote = `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the app's own version, because that is what a visitor runs.`;
-      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
-        w.versionNote = prevWeb.versionNote;
       } else {
+        /* A note explains a disagreement between two numbers read in the same generation. When the asset
+           and the live app now state the same version there is nothing left to explain, and carrying the
+           old sentence writes a document that argues with its own version field: on 2026-12-14 lucid/web
+           served "the zip carries 1.10.33; the live app reports 1.10.34" beside version 1.10.38 - three
+           numbers and no way for a reader to tell which one is current. A note about a value is generated
+           with the value or it is not there; its absence is the row saying the two agree, which is a
+           state, not a lost field (see the guard below). */
         delete w.versionNote;
       }
     } else if (assetV) {
       w.version = assetV;
       w.versionSource = `asset:${w.file}`;
       if (fromAsset.cached) {
-        w.versionNote = 'Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.';
-      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
-        // The note said how an older generation obtained this number, and a fresh read makes that sentence
-        // out of date - but dropping it makes the row carry less than the one it replaces and stops every
-        // release behind it at the door. A stale sentence costs nothing; a blocked door costs three
-        // releases. Carry it, and let a later --check-links run replace it with a current one.
-        w.versionNote = prevWeb.versionNote;
+        w.versionNote = `Read from the asset when its tag was published${w.published ? ` (${w.published})` : ''}; the tag has not moved since, so the asset was not downloaded again.`;
+      } else if (fromAsset.ok) {
+        /* A fresh read this generation, so the sentence describes this generation's read and carries the
+           date it happened. Carrying the previous generation's sentence instead put an old method beside
+           a current value, which is the same defect as the versionNote above. */
+        w.versionNote = `Read from the asset ${w.file || ''} on ${generated}${assetV ? `; it carries ${assetV}` : ''}.`;
       } else {
         delete w.versionNote;
       }
@@ -3019,7 +3023,9 @@ if (previousFeed && previousFeed.products) {
             carried_forward: true,
             carried_count: carriedCount,
             carried_at: generated,
-            carried_reason: `The edge did not answer for /latest/${product}/${os} this generation, so this note is the last measurement taken rather than a fresh one. Nothing here says the two layers agree now.`,
+            /* The age belongs in the sentence a reader sees, not only in a field beside it: "this
+               generation" was true on the first carry and a lie by the thirty-fifth. */
+            carried_reason: `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since, because the edge has not answered for /latest/${product}/${os}. Nothing here says the two layers agree now.`,
           };
           carriedNotes.push(`${product}/${os}`);
           /* Not a refusal and not a field change: a note carried a long time is a measurement problem
@@ -3057,6 +3063,13 @@ if (previousFeed && previousFeed.products) {
         // router asked now names the same tag the new row carries. A note that disappears while the
         // two layers still name different tags - or while the router cannot be read - is a field this
         // generation lost, and the run stops.
+        /* `versionNote` explains a disagreement between two numbers read in the same generation. When they
+           agree there is no sentence to write and the field is gone, and a row that carried a note and now
+           carries none is not poorer - it is a row whose two numbers match. Same shape as `compare`. */
+        if (field === 'versionNote') {
+          droppedResolved.push(`${product}/${os}.versionNote (the asset and the live app state the same version now, so there is no disagreement to explain)`);
+          continue;
+        }
         if (field === 'disagreement') {
           const route = `/version/${product}/${os}`;
           let routerTag = null;
