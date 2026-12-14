@@ -14,7 +14,11 @@ on:
     branches: [main]
     paths:
       - 'cortex/desk-src/updater.cjs'
+      - 'cortex/desk-src/main.js'
+      - 'prism/desk-src/main.js'
+      - 'tools/desktop/shell/main.js'
       - 'tools/release/check-update-card.mjs'
+      - 'tools/release/check-shell-modules-load.mjs'
       - '.github/workflows/cortex-update-card.yml'
   schedule:
     # 05:20 UTC, before the fleet's morning work, so a feed that has gone quiet is known early.
@@ -46,3 +50,8 @@ jobs:
           fi
       - name: The card reads the feed and answers correctly today
         run: node tools/release/check-update-card.mjs
+      - name: Every module a shell requires at startup loads without a global
+        # The class, not the one module: a require inside whenReady with no try/catch takes the rest of the
+        # callback with it, and the app still opens because the window is created first. Proved red by stashing
+        # the updater fix: it names cortex/desk-src/updater.cjs and the line.
+        run: node tools/release/check-shell-modules-load.mjs

@@ -47,15 +47,13 @@ try {
 } catch (e) {
   const where = (String(e && e.stack || '').split('\n')[1] || '').trim();
   bad('the updater module does not load the way the shell loads it (' + (e && e.message) + ' ' + where + '), so installUpdater never runs, the update:check handler is never registered, and the card Check button can only fail');
-  /* The load failure is the finding, but the answers are worth measuring anyway: they say whether the data
-     path behind the card is right, which is the difference between "one line is missing" and "the feature was
-     never finished". Supplying the global the shell does not supply is the only way to reach the rest. */
-  globalThis.app = stub.app;
-  try { updater = require_(UPDATER); } catch (e2) {
-    console.log('CANNOT MEASURE: even with a global app the module would not load (' + (e2 && e2.message) + ')');
-    process.exit(1);
-  }
-  console.log('  (measured the answers anyway, with the global app the shell does not provide)');
+  /* Nothing is supplied here on purpose. An earlier version of this gate set a global `app` so the five routes
+     could still be measured while the module did not load, which made the gate pass on a broken product and
+     would have kept passing through any regression: a proof that repairs what it measures proves nothing. The
+     load is the first assertion, and when it fails the answers are not measured at all - they are unknown, and
+     this says so. */
+  console.log('NOT MEASURED: the five routes were not checked, because the module that answers them does not load');
+  process.exit(1);
 }
 
 /* The base a shipped build asks. */

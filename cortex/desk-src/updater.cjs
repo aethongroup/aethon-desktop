@@ -140,14 +140,21 @@ function sha256File(file) {
    cannot be proved updated. Added 2026-12-12 after the self-update proof measured CORTEX to 5.87.1 and
    then found no log to read, so whether it updates could not be measured at all. */
 const { createUpdateLog } = require('./updatelog.cjs');
-const cortexLog = createUpdateLog({ app, product: 'CORTEX' });
-function cortexUpdateLog(app, m) { cortexLog.write(m); }
+/* The log needs an Electron app, and this module must load without one: main.js requires it inside whenReady,
+   where `app` is in scope for the caller and nowhere in this file. Reading a bare `app` here threw
+   "ReferenceError: app is not defined" at load (2026-12-14), which aborted the rest of that callback: the IPC
+   handlers below were never registered and the About card's Check button could only fail. So the log is built
+   from the app the caller passes, on first use, and this module reads no global it was not given. */
+let cortexLog = null;
+const logFor = (app) => (cortexLog ||= createUpdateLog({ app, product: 'CORTEX' }));
+function cortexUpdateLog(app, m) { logFor(app).write(m); }
 
 function logStartup(app, version, platform) {
   cortexUpdateLog(app, 'start CORTEX ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
 }
 
 function installUpdater({app, ipcMain, getWindow}) {
+  logFor(app);   // built here, from the app the shell has, so a later log call cannot be the first thing that needs one
   ipcMain.handle('update:check', () => updateCheck(app));
 
   ipcMain.handle('update:apply', async () => {
