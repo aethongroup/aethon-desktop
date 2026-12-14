@@ -362,9 +362,18 @@ jobs:
           APK_STORE: ${{ env.APK_STORE }}
           APK_FULL: ${{ env.APK_FULL }}
           ATTEMPTS: '20'
+          # Recorded into the artifact, because the whole question is which image refused: the fingerprint
+          # alone does not name the target, and a reader comparing two runs needs it named.
+          EMULATOR_TARGET: default
         with:
           api-level: 34
-          target: google_apis
+          # The image, changed on its own on 2026-12-14, at main's direction: same API level, AOSP instead of
+          # google_apis. Three nights on google_apis, two launcher packages (launcher3 on 2026-12-13,
+          # nexuslauncher on 2026-12-14), the app resumed with its window drawn, visible and unobscured, and
+          # the launcher holding the focus every time. Google's launcher is the one thing in that image that
+          # is not in a plain AOSP one, so it is the variable under test - and if the AOSP image answers, the
+          # cause is learned with the measurement.
+          target: default
           arch: x86_64
           profile: pixel_6
           cores: 4
