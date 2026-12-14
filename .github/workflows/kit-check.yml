@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/kit-check.yml'
+      # The record this check reads. Without this the file could name a different kit and nothing would run.
+      - 'tools/release/setup-kit-shipped.json'
 permissions:
   contents: read
 concurrency:
@@ -24,31 +26,48 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
-      - name: Fetch the current setup kit
+      - name: Fetch the shipped setup kit, by name
         shell: bash
         run: |
           set -euo pipefail
-          # The status code is kept and printed. `curl -f` turned every refusal into exit 22, so a 403,
-          # a 404 and a broken handshake read the same - which is how this job went red twice on
-          # 11 December with nothing in the log saying why. A transport failure is 000, distinct from
-          # any answer the server gave.
-          url="https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855070575"
-          # -L, because the release-asset API answers 302 with an empty body and the bytes live at the
-          # redirect target. Without it this step read the redirect as the answer and failed on "HTTP 302,
-          # not 200" every run - measured 2026-12-12 on run 48911078818: without -L, 302 and 0 bytes; with
-          # -L, 200 and 76509 bytes of gzip. A check that cannot pass is not a check.
-          code=$(curl -sSL -o kit.tgz -w '%{http_code}' \
-                   -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-                   -H "Accept: application/octet-stream" "$url") || code="000"
+          # The kit is named in tools/release/setup-kit-shipped.json, next to this workflow, and this step
+          # reads that name. It used to fetch asset id 855070575 - kit-v4 - which belonged to no release and
+          # was two days older than the kit IDENT is built from (setup-kit-v9), so this check was green on a
+          # kit nobody installs. An asset id is a fact nobody can read; a release and an asset name can be
+          # found on the releases page, and the sha256 in that file is what makes a replaced asset visible.
+          #
+          # The URL is the public release download, not api.github.com: no token, so no hourly API quota to
+          # run out of, and no 302 whose empty body used to be read as the answer (measured 2026-12-12 on run
+          # 48911078818: without -L, 302 and 0 bytes; with -L, 200 and the kit).
+          RECORD=tools/release/setup-kit-shipped.json
+          release=$(sed -n 's/.*"release": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          asset=$(sed -n 's/.*"asset": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          want=$(sed -n 's/.*"sha256": *"\([^"]*\)".*/\1/p' "$RECORD" | head -1)
+          if [ -z "$release" ] || [ -z "$asset" ] || [ -z "$want" ]; then
+            echo "FAIL: $RECORD does not name a release, an asset and a sha256, so this run does not know what to test"
+            exit 1
+          fi
+          url="https://github.com/${{ github.repository }}/releases/download/$release/$asset"
+          code=$(curl -sSL -o kit.tgz -w '%{http_code}' "$url") || code="000"
           echo "fetch: HTTP $code from $url, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
           if [ "$code" != "200" ]; then
-            echo "FAIL: the kit fetch answered HTTP $code, not 200, so there is no kit to check"
-            echo "--- the first 400 bytes of the answer, which is where the API says why:"
+            echo "FAIL: the kit named in $RECORD - $release/$asset - answered HTTP $code, not 200."
+            echo "      That release or that asset name is gone. Read $RECORD and the releases page."
+            echo "--- the first 400 bytes of the answer:"
             head -c 400 kit.tgz || true
             echo
             exit 1
           fi
-          sha256sum kit.tgz
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          echo "sha256: $got"
+          if [ "$got" != "$want" ]; then
+            echo "FAIL: the asset named $release/$asset is not the kit $RECORD records."
+            echo "      recorded $want"
+            echo "      fetched  $got"
+            echo "      The name is stable and the bytes moved: either the kit was re-cut under the same name,"
+            echo "      or the record is stale. Update $RECORD in the same commit that changes the kit."
+            exit 1
+          fi
           tar -xzf kit.tgz
           ls -l
           echo "--- silent mode present:"
