@@ -156,6 +156,19 @@ jobs:
           fi
           export SOURCE_SHA=$(git rev-parse HEAD)
           node tools/pins-from-feed.mjs
+      - name: Write the pins in the shape the build writes (site-datum)
+        working-directory: site-datum
+        run: |
+          set -euo pipefail
+          # build-stamp.mjs stops the deploy when install/versions.json differs from HEAD, and the file
+          # it compares against is the one tools/build-install-hub.mjs writes: products in the feed's
+          # order, pwa and downloads on every row, no checkedAt or resolvedAt. So the run that moves the
+          # rows also produces that file, or the commit carries a shape the next build will rewrite and
+          # the deploy stops with "install/versions.json differs from HEAD" - which is what happened on
+          # 2026-12-14 with a hand-shaped file. Only versions.json is committed here; the install pages
+          # the hub also writes are generated again at deploy time.
+          node tools/build-install-hub.mjs
+          git diff --stat -- install/versions.json || true
       - name: Commit what moved, and say what did not (site-datum)
         working-directory: site-datum
         run: |
