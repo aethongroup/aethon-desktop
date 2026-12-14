@@ -44,8 +44,9 @@ DESTINATIONS = {
     'ferry': dict(
         brand=dict(dir='brand/icons/ferry', fill=0.72, maskable_fill=0.60, colour='FFFFFF'),
         android=dict(dir='ferry/android/res', fill=0.80, round_fill=0.615, plated=False),
-        desktop=[('ferry/desktop/build/icon.png', 512, 0.80),
-                 ('ferry/desktop/build/icon-1024.png', 1024, 0.80)],
+        # Only what the package loads: ferry/desktop/package.json names build/icon.png and nothing else.
+        # A 1024 nothing references is a file, not an icon, so it is not a destination.
+        desktop=[('ferry/desktop/build/icon.png', 512, 0.80)],
         site='icons/pc/ferry.svg',
     ),
     'stash': dict(
