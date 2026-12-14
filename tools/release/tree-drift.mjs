@@ -199,4 +199,6 @@ if (unreadable) {
 /* Both unmeasured cases are the same verdict - COULD-NOT-RUN, exit 3 - and both say which product and
    why before the exit, so a reader never sees one of them and infers the other did not happen. */
 if (incomparable || unreadable) process.exit(3);
-console.log('\nok: every product with a web tree serves the build its own tree names');
+/* The count, because "every product" without one is a sentence a reader cannot check: a pass over two
+ * products and a pass over six read identically. counts is what this run actually recorded, per state. */
+console.log(`\nok: every product with a web tree serves the build its own tree names - counts ${JSON.stringify(counts)}`);

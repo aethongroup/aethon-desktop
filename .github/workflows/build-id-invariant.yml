@@ -123,10 +123,15 @@ jobs:
         # raw bytes of every served file and fails on any id-looking token that is not the current id.
         # Its own cases first, including the v7188a5f meta as the fixture and a run with the findings exit
         # removed that must pass - a check nobody has watched fail is a receipt.
+        # A product whose tree lives in another repository is covered only if something fetches it, so EON's
+        # tree - checked out above for the derivation check - is handed over here too. ALMAHDY is not handed
+        # over and cannot be: products.json declares it content-addressed with no web.build.served, so
+        # build-id.py refuses to derive an id for it at all. That refusal is the finding, and the audit names
+        # it and exits 3 rather than reporting four of six products as the fleet.
         run: |
           set -e
           node tools/release/carrier-audit.mjs --selftest
-          node tools/release/carrier-audit.mjs
+          node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns

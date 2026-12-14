@@ -27,7 +27,7 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join, dirname, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
@@ -162,6 +162,15 @@ if (argv.includes('--selftest')) selfTest();
 
 const spec = JSON.parse(readFileSync(join(ROOT, 'tools/release/products.json'), 'utf8'));
 const only = argv.includes('--product') ? argv[argv.indexOf('--product') + 1] : '';
+/* --tree product=dir hands this audit a tree the caller checked out, the same way tree-carries-its-id takes
+ * one: a product whose tree lives in another repository is only covered if something fetches it. */
+const treeArgs = {};
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === '--tree' && argv[i + 1] && argv[i + 1].includes('=')) {
+    const [prod, dir] = argv[i + 1].split('=');
+    treeArgs[prod] = dir;
+  }
+}
 const asJson = argv.includes('--json');
 
 const results = [];
@@ -171,7 +180,8 @@ for (const [product, entry] of Object.entries(spec)) {
   const web = entry.web || {};
   const build = web.build || {};
   if (!build.content_addressed) continue;
-  const dir = web.dir ? join(ROOT, web.dir) : '';
+  const given = treeArgs[product] ? (isAbsolute(treeArgs[product]) ? treeArgs[product] : join(ROOT, treeArgs[product])) : '';
+  const dir = given || (web.dir ? join(ROOT, web.dir) : '');
   if (!dir || !existsSync(dir)) {
     results.push({ product, state: 'not-measured', why: `its served tree is ${(entry.owner || 'another repo')}${web.dir ? ' (' + web.dir + ' is not in this checkout)' : ''}, so no file here can be audited` });
     continue;
@@ -195,11 +205,20 @@ else {
 }
 const stale = results.filter((r) => r.state === 'stale');
 const measured = results.filter((r) => r.state !== 'not-measured');
+const uncovered = results.filter((r) => r.state === 'not-measured').map((r) => r.product);
 console.log('');
-console.log(`carrier audit: ${results.length} product(s), ${measured.length} measured, ${stale.length} with a stale carrier`);
+console.log(`carrier audit: ${results.length} product(s), ${measured.length} measured, ${stale.length} with a stale carrier, ${uncovered.length} not covered by this run`);
 if (stale.length) {
   console.log('FAIL: a served file still names an id that is not the one its tree derives. Restamp the tree in the commit that moved it.');
   process.exit(CODE_FINDINGS);
+}
+/* A fleet-wide audit that silently covers four of six products is the disease it exists to cure, at a smaller
+ * scale. An uncovered product is named and this exits 3 - the caller either hands the tree over with --tree
+ * (the owning repository checked out, as build-id-invariant does for EON) or reads the red. */
+if (uncovered.length) {
+  console.log(`COULD-NOT-RUN: ${uncovered.length} content-addressed product(s) were not audited because their tree is not in this checkout: ${uncovered.join(', ')}.`);
+  console.log('      Pass --tree <product>=<dir> with the owning repository checked out, or this run says nothing about them.');
+  process.exit(3);
 }
 if (!measured.length) {
   console.log('COULD-NOT-RUN: no product tree in this checkout could be measured, so nothing was audited.');

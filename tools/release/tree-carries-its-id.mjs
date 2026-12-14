@@ -119,4 +119,7 @@ if (unmeasured) {
   console.log(`\nCOULD-NOT-RUN: ${unmeasured} content-addressed web tree(s) were not measured. Supply the tree with --tree <product>=<dir> (the workflow checks the owning repository out).`);
   process.exit(3);
 }
-console.log('\nPASS: every content-addressed web tree carries the id its own bytes derive.');
+/* The count, because "every tree carries its id" is a sentence a reader cannot check. A pass over two
+ * trees and a pass over six read the same, and the difference is the whole question. */
+console.log(`\nPASS: all ${rows.length} content-addressed web tree(s) this run was given carry the id their own bytes derive.`);
+console.log(`      measured: ${rows.length}, unmeasured: ${unmeasured}, failed: ${failed}. A tree this run was not given is named above as COULD-NOT-RUN, not counted here.`);
