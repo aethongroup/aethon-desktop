@@ -1,5 +1,6 @@
 'use strict';
 const http = require('http');
+const pageAssets = require('./page-assets');
 const crypto = require('crypto');
 const { render } = require('./template');
 const { handleApi } = require('./api');
@@ -30,12 +31,11 @@ function createServer(engine, { apiKey, log = () => {}, auth = new Auth(engine.s
       const url = new URL(req.url, 'http://x');
       const p = url.pathname.replace(/\/+$/, '') || '/';
       if (req.method === 'GET' && (p === '/' || p === '/console')) { const html = require('fs').readFileSync(require('path').join(__dirname, 'ui', 'console.html'), 'utf8');
-        /* The page asks for the built-in template library before it asks anyone to sign in. The web tree
-           ships it beside the page; this server is the desk's host, so it does the same - one script tag,
-           same file, so a signed-out console on the desk shows the product instead of "Log in first". */
-        const b = Buffer.from(html.replace('</head>', '<script src="/catalog.js"></script></head>'), 'utf8');
+        /* The page asks for the files in page-assets.js before it asks anyone to sign in, and both hosts
+           inject the same tags and serve the same table, so an asset cannot exist on one host only. */
+        const b = Buffer.from(pageAssets.page(html), 'utf8');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src data: 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'" }); return res.end(b); }
-      if (req.method === 'GET' && p === '/catalog.js') { let b; try { b = require('fs').readFileSync(require('path').join(__dirname, 'ui', 'catalog.js')); } catch (e) { return send(res, 404, { error: 'no catalogue beside the page' }); } res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'content-length': b.length, 'cache-control': 'public, max-age=300' }); return res.end(b); }
+      if (pageAssets.serve(req, res, p, send)) return;
       if (req.method === 'GET' && /^\/i18n\/[A-Za-z-]+\.json$/.test(p)) { let all; try { all = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'ui', 'i18n-all.json'), 'utf8')); } catch (e) { all = {}; } const dict = all[p.slice(6, -5)]; const b = Buffer.from(JSON.stringify(dict || {})); res.writeHead(dict ? 200 : 404, { 'content-type': 'application/json; charset=utf-8', 'content-length': b.length, 'cache-control': 'public, max-age=86400' }); return res.end(b); }
       if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, workflows: Object.keys(engine.store.data.workflows).length });
 
