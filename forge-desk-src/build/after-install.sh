@@ -1,4 +1,7 @@
 #!/bin/bash
+# AETHON-AFTER-INSTALL-V1 - this marker is what the build gate looks for. electron-builder's default
+# postinst also contains "chmod 4755", inside a branch that never runs on a modern Ubuntu, so the gate requires
+# this marker and the unconditional line below rather than a string that can appear by accident.
 # The SUID sandbox helper must be root-owned and 4755, whatever the install-time test thinks.
 #
 # Measured 2026-12-14 on clean Ubuntu runners: every one of our .debs ships chrome-sandbox as 0755, and the app

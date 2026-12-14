@@ -210,11 +210,14 @@ ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
 # test passes where it is made and the sandbox still cannot be used where it matters. The custom after-install
 # script sets it unconditionally; this reads the built package's own control script to prove it took, because
 # a config key that silently does nothing is exactly the shape of the bug it is fixing.
+# The gate reads the package, not the intention - and it is not a spelling check. The first version of this
+# check grepped for 'chmod 4755', which electron-builder's DEFAULT postinst contains inside the branch that
+# never runs on a modern Ubuntu; proved on the published Nur-0.1.7 deb, whose postinst hits that grep and whose
+# chrome-sandbox is 0755. deb-sandbox-gate.sh requires our own marker and the unconditional line, and proves
+# both directions against that real package in its self-test.
 DEB=$(ls work/dist/*.deb | head -1)
-CTL=$(mktemp -d); dpkg-deb -e "$DEB" "$CTL"
-grep -q 'chmod 4755' "$CTL/postinst" || { echo "FAIL: the deb's postinst does not set chrome-sandbox to 4755, so the app cannot start on a desktop where unprivileged user namespaces are restricted ($DEB)"; cat "$CTL/postinst" | head -20; exit 1; }
-echo "postinst sets the sandbox helper: $(grep -c 'chmod 4755' "$CTL/postinst") line(s)"
-rm -rf "$CTL"
+bash tools/release/deb-sandbox-gate.sh --self-test --artifact "$DEB" || { echo "FAIL: the sandbox-helper gate is not working on this machine, so its verdict cannot be trusted"; exit 1; }
+bash tools/release/deb-sandbox-gate.sh "$DEB" || { echo "FAIL: $DEB does not set the sandbox helper unconditionally, so the app cannot start on a desktop where unprivileged user namespaces are restricted"; exit 1; }
 # The packaged app, not the tree that fed it: agent-client.js spawns the desk agent from
 # resources/agent/src/index.js on Linux too, over a unix socket in the temp dir. Name the missing
 # directory here, where the packaging step is still the suspect, instead of leaving the drain row to
