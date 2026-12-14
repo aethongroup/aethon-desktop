@@ -69,6 +69,11 @@ on:
         required: false
         default: false
         type: boolean
+      scrim:
+        description: "Apply the proposed label scrim before the contrast captures. Off by default: this is a proposal for a look change, not a shipped one, and the frames it produces are the before/after pair. On a dark wallpaper the scrim is dark on dark and invisible by design, so a pair taken there proves nothing; take it on the light theme."
+        required: false
+        default: false
+        type: boolean
       record_reason:
         description: "Why this run is recording the baseline. Required when record_contrast is on: the gate refuses --record with no reason, because the easiest way to make a contrast regression disappear is to regenerate the baseline on a day the row is red. Put the same sentence in the commit that carries the new file."
         required: false
@@ -664,6 +669,10 @@ jobs:
           # the gate reads "false" as off so a present-but-false env var cannot record anything.
           RECORD_CONTRAST: ${{ inputs.record_contrast }}
           RECORD_REASON: ${{ inputs.record_reason }}
+          # The proposed label scrim, off unless a run asks for it: the frames that pair is made of are the
+          # only evidence a look change should be decided on, and a frame with it on a dark wallpaper would
+          # look identical to one without it.
+          SCRIM: ${{ inputs.scrim }}
           # The update feed this gate reads, named here rather than defaulted inside the gate: a host that
           # stands in when nobody named one is a plausible answer to a question nobody asked.
           LIST_URL: https://${{ vars.DL_WORKER_HOST }}/version/orion/

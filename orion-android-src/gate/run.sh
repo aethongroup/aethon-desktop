@@ -435,6 +435,10 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
     BARES+=("$f"); sleep 0.3
   done
+  # The scrim is a dispatch input and off by default; when it is on, it is on for every capture in this
+  # viewport and theme, so a frame either has it or does not. It is reported by name so the pair of frames
+  # cannot be told apart only by memory.
+  case "${SCRIM:-}" in ''|0|false|False|FALSE) echo "  scrim: off";; *) echo "  scrim: $(python3 "$G/bridges.py" scrim-on 2>&1 || echo 'the bridge did not answer, so the scrim was not applied')";; esac
   python3 "$G/bridges.py" labels-flat >/dev/null 2>&1 || true
   for i in 1 2 3 4 5; do
     f="ev/flat-$1-$2-$i.png"

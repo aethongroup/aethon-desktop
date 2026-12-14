@@ -131,6 +131,26 @@ JS = {
     # next frame. Without this the fill from one theme's capture would still be painted when the next theme's
     # wallpaper check reads the screen.
     'wall-live': ("(function(){window.__gbWallSnap=null;window.__gbWallSolid=false;return 'wall released'})()"),
+    # A PROPOSAL, NOT A LOOK CHANGE. The dock labels sit on translucent glass over the wallpaper, so their
+    # readability depends on what is behind it; a soft scrim confined to the label band makes the contrast
+    # independent of that while leaving the glass alone. It is injected here rather than in the page so the
+    # pair can be measured before anything ships, and it is a class on the html element so a run either has it
+    # or does not. Measured on a dark wallpaper it is invisible by design, which is why the pair is taken on
+    # the light theme: there it is the difference between legible and not, and a frame that looks the same
+    # with and without it there would mean the class did not apply.
+    'scrim-on': ("(function(){var id='gb-scrim';var st=document.getElementById(id);"
+                 "if(!st){st=document.createElement('style');st.id=id;"
+                 "st.textContent='html.gb-scrim .tb-pin{position:relative}"
+                 "html.gb-scrim .tb-pin>.tb-lab::after{content:\\'\\';position:absolute;left:50%;top:50%;"
+                 "transform:translate(-50%,-50%);width:calc(100% + 14px);height:calc(100% + 8px);"
+                 "border-radius:999px;background:radial-gradient(ellipse 60% 60% at 50% 50%,"
+                 "rgba(6,8,12,.62) 0%,rgba(6,8,12,.52) 45%,rgba(6,8,12,0) 100%);z-index:-1;pointer-events:none}';"
+                 "document.head.appendChild(st);}"
+                 "document.documentElement.classList.add('gb-scrim');"
+                 "var n=document.querySelectorAll('.tb-lab').length;"
+                 "return 'scrim on over '+n+' label(s) in the dock'})()"),
+    'scrim-off': ("(function(){document.documentElement.classList.remove('gb-scrim');"
+                  "return 'scrim off'})()"),
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
                     "return 'shadows off '+a.length})()"),
