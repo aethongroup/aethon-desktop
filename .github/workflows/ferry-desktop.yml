@@ -102,7 +102,7 @@ jobs:
           # passed no engine inputs, the assemble step printed "engine:" blank, and it built and
           # published anyway. So the engine is a fact this guard checks, not a default it hopes for.
           test -f ferry/engine/node/ferry-server.js || { echo "FAIL: FERRY ships no engine at ferry/engine/node/ferry-server.js, so the package would be a page with nothing serving it"; exit 1; }
-          grep -q '"name"' ferry/engine/package.json 2>/dev/null || { echo "FAIL: ferry/engine/package.json is missing, so the engine has no entry point to install"; exit 1; }
+          test -s ferry/engine/node/ferry-server.js || { echo "FAIL: ferry/engine/node/ferry-server.js is empty, so the package would ship an engine that starts nothing"; exit 1; }
           python3 ferry/tools/release/fetch-page.py "" "$RUNNER_TEMP/page-check"
           echo "OK: version $FILE_VERSION, and the committed page copies byte for byte"
 
