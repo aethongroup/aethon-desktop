@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import { writeManifest } from './tools/stamp-manifest.mjs';
+import { emitPacks } from '../../tools/i18n/pack_source.mjs';
 
 /* The routes file is derived from the files the site serves, so the build writes it. It used to be a
    separate command somebody had to remember, and on 10 Dec a tree with two new font files shipped a
@@ -214,7 +215,14 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
   stamped = true;
   console.log('build id: ' + stamp);
 
+/* The locale packs are generated from public/i18n/<code>.json, and until 2026-12-14 only the stamper
+ * generated them - not the build. So a tree stamped on a machine that had run the stamper carried 268 files
+ * in its manifest and the same tree built in a fresh clone carried 164, and every deploy refused with "the
+ * tree is not the build of its own source". The packs are part of what the site serves, so the build that
+ * writes the manifest has to be the thing that makes them, on every machine, or the manifest describes a
+ * machine instead of a commit. */
 {
+  emitPacks('public');
   const { count: fileCount, fingerprint } = writeManifest('public', stamp);
   console.log('content fingerprint: ' + fingerprint);
   console.log('manifest-files.json: ' + fileCount + ' files');

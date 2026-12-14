@@ -407,17 +407,15 @@ def _hash_files(files, spec):
             # every other byte of the tree is hashed on its own account, so nothing ships that this misses.
             data = b"vID"
         elif os.path.basename(rel) == "manifest-files.json":
-            # These are hashed now because they ship, and both carry the id, so the value is blanked exactly as
-            # the build file's is - an id that hashed itself would depend on itself, which is the circularity
-            # that kept version.json out of the walk for three definitions.
-            data = re.sub(rb'("build"\s*:\s*")[^"]*(")', rb"\1vID\2", data)
-        if os.path.basename(rel) == "manifest-files.json":
-            # Its file map is a sha256 of every file in the tree, so hashing it raw made the id depend on
-            # itself one level down: measured 2026-12-14, stamping the tree and re-deriving gave a different id
-            # every time (cortex vea4de2d then v35c7fb5), which is a derivation that cannot agree with itself.
-            # The hashes are blanked and the structure is kept: which files the build listed, and how many. Every
-            # byte behind those hashes is hashed on its own account, so nothing ships that this misses.
-            data = re.sub(rb'[0-9a-f]{64}', rb"vID", data)
+            # Out whole, like version.json, and for the same reason: the stamp generates the document end to end.
+            # Field-blanking it (its build value, then its 64-hex hashes) still left its STRUCTURE in the id - the
+            # list of files and how many - and that list is a walk of the disk, so it described the machine rather
+            # than the commit. Measured 2026-12-14: the committed CORTEX tree derived v1bf74d5 on the machine that
+            # stamped it (268 files, the 104 generated i18n packs included) and v8c7048a in a fresh clone (164,
+            # the tracked files only), and every deploy refused at guard-build-stamp. Nothing goes unchecked by
+            # this: the manifest is a claim about the tree, and tools/live-web/check-manifest-hashes.mjs is what
+            # checks that claim against the bytes, which a hash of the manifest could never do.
+            data = b"vID"
         if os.path.basename(rel) == "index.html":
             meta = (spec.get("meta") or "build").replace("-", r"\-")
             data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\1vID\2", data)

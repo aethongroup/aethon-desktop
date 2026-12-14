@@ -1,5 +1,5 @@
-/* The file list the site publishes about itself: every file it serves, with its sha256, written last so
- * it covers everything above. This is the only implementation of that list. build.mjs calls it, and so
+/* The file list the site publishes about itself: every file the COMMIT carries, with its sha256, written
+ * last so it covers everything above. This is the only implementation of that list. build.mjs calls it, and so
  * does tools/release/i18n_restamp.mjs, so a lane that writes a pack and a full build cannot disagree
  * about what the list says - which is what a second copy of this rule would have allowed.
  *
