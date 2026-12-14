@@ -748,6 +748,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setTheme(String t) { applyWindowTheme(!"light".equals(t)); }
 
+        /* The hotspot is the one thing on this phone that makes the address work, and the page says
+         * so when it has no reachable address. This opens the screen where it is switched on rather
+         * than telling him to go and find it. The literal string is the constant: it exists from
+         * API 26 and the app installs down to 23, where the constant is not in the SDK it compiles
+         * against. If the OEM moved it, the wireless settings screen is one level up from it. */
+        @JavascriptInterface
+        public void openHotspotSettings() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        startActivity(new android.content.Intent("android.settings.WIFI_TETHER_SETTINGS"));
+                    } catch (Throwable t) {
+                        try {
+                            startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));
+                        } catch (Throwable t2) {
+                            android.util.Log.i("FERRY", "no hotspot settings screen on this phone: " + t2);
+                        }
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public String platform() { return "android"; }
 

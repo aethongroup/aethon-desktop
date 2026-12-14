@@ -70,6 +70,14 @@
   function hostOf(url) {
     return String(url || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
   }
+  /* The addresses the other phone can actually dial. The engine classifies every interface and says
+   * which are reachable; this falls back to the old list for an engine that predates it, so an older
+   * server on the same phone still shows an address instead of an empty screen. */
+  function reachable() {
+    var i = info();
+    if (i.usable) return i.usable;
+    return (i.addresses || []).filter(function (a) { return a.kind !== 'carrier'; });
+  }
 
   /* Every device this phone has moved a file with, newest first. The log is the only source: a
    * device that has never connected is not on the ring, because this app has no way to see one. */
@@ -125,17 +133,31 @@
     // dial empty. A circle that has to be exactly as big as its box is one line of CSS, and it cannot
     // be sized wrong.
     radar.appendChild(el('div', 'ph-ring'));
-    var here = el('button', 'ph-here');
-    here.type = 'button';
-    here.appendChild(el('span', 'ph-here-t', T('thisDevice')));
-    here.appendChild(el('span', 'ph-here-a', hostOf(url) || '—'));
-    here.addEventListener('click', function () {
-      try {
-        if (navigator.clipboard && url) navigator.clipboard.writeText(url);
-        if (A().toast) A().toast(T('copy'));
-      } catch (e) {}
-    });
-    radar.appendChild(here);
+    // The address in the middle of the ring is the address a person types on the other phone, so it
+    // has to be one that works from the other phone. A carrier address never is - see the engine's
+    // kindOf - and on 2026-12-14 his screen offered 10.180.62.110, which nothing else can reach.
+    // When there is no reachable address the slot says so and offers the one control that fixes it,
+    // because an empty labelled slot is honest and a working-looking address that fails is not.
+    var main = reachable()[0] || null;
+    if (main) {
+      var here = el('button', 'ph-here');
+      here.type = 'button';
+      here.appendChild(el('span', 'ph-here-t', T('thisDevice')));
+      here.appendChild(el('span', 'ph-here-a', hostOf(main.url) || '\u2014'));
+      here.appendChild(el('span', 'ph-here-k', T('net_' + (main.kind || 'wifi'))));
+      here.addEventListener('click', function () {
+        try {
+          if (navigator.clipboard && main.url) navigator.clipboard.writeText(main.url);
+          if (A().toast) A().toast(T('copy'));
+        } catch (e) {}
+      });
+      radar.appendChild(here);
+    } else {
+      var need = el('div', 'ph-need');
+      need.appendChild(el('span', 'ph-here-t', T('thisDevice')));
+      need.appendChild(el('span', 'ph-need-t', T('needHotspot')));
+      radar.appendChild(need);
+    }
 
     var devs = devices();
     for (var i = 0; i < devs.length && i < 6; i++) {
@@ -157,6 +179,43 @@
     wrap.appendChild(radar);
 
     wrap.appendChild(el('div', 'ph-hint', T('addrHint')));
+
+    // More than one reachable address is a real thing (a hotspot and a Wi-Fi LAN at once), and two
+    // unlabelled addresses would leave him guessing. The best one is the one on the ring; the rest
+    // are one tap away and each says which network it is.
+    var rest = reachable().slice(1);
+    if (rest.length) {
+      var more = el('button', 'ph-more', T('otherAddresses', { n: rest.length }));
+      more.type = 'button';
+      more.setAttribute('data-row', 'moreaddr');
+      var box = el('div', 'ph-addrs');
+      box.hidden = true;
+      rest.forEach(function (a) {
+        var row = el('div', 'ph-addr-row');
+        var b = el('b', null, hostOf(a.url));
+        b.setAttribute('dir', 'ltr');
+        row.appendChild(b);
+        row.appendChild(el('em', null, T('net_' + (a.kind || 'wifi'))));
+        box.appendChild(row);
+      });
+      more.addEventListener('click', function () { box.hidden = !box.hidden; });
+      wrap.appendChild(more);
+      wrap.appendChild(box);
+    }
+    // No reachable address at all: the one thing that changes that is the hotspot, so the control
+    // that opens its settings sits where the address would have been.
+    if (!main) {
+      var open = el('button', 'ph-btn ph-btn-primary ph-open-hotspot', T('openHotspot'));
+      open.type = 'button';
+      open.setAttribute('data-row', 'hotspot');
+      open.addEventListener('click', function () {
+        try {
+          if (window.FerryNative && window.FerryNative.openHotspotSettings) window.FerryNative.openHotspotSettings();
+          else if (A().toast) A().toast(T('openHotspot'));
+        } catch (e) {}
+      });
+      wrap.appendChild(open);
+    }
 
     var list = el('div', 'ph-list');
     var lh = el('div', 'ph-lh');

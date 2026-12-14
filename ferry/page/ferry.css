@@ -1031,6 +1031,16 @@ html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
 .ph-blip-l em { font-size: 8px; color: var(--ink-dim); font-style: normal; }
 html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 
+.ph-here-k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--accent); }
+.ph-need { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; width: 76%; }
+.ph-need-t { font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
+.ph-more { align-self: center; margin: 0 auto; background: none; border: 0; font: inherit; font-size: 11.5px;
+  color: var(--ink-dim); text-decoration: underline; cursor: pointer; padding: 4px 8px; }
+.ph-addrs { display: flex; flex-direction: column; gap: 6px; padding: 0 18px; }
+.ph-addr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; }
+.ph-addr-row b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.ph-addr-row em { font-style: normal; color: var(--ink-dim); }
+.ph-open-hotspot { flex: 0 0 auto; width: 100%; }
 .ph-hint { text-align: center; font-size: 12px; line-height: 1.45; color: var(--ink-dim); padding: 0 18px; }
 
 .ph-list {
@@ -1050,12 +1060,14 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 .ph-dev-m em { font-size: 9.5px; color: var(--ink-dim); font-style: normal; }
 .ph-dev-t { font-size: 10px; color: var(--ink-dim); }
 
-.ph-acts { display: flex; gap: 9px; margin-top: auto; padding-bottom: 2px; }
+.ph-acts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: auto; padding-bottom: 2px; }
 .ph-search .ph-radar { margin-top: auto; }
 .icon-btn:focus { outline: none; }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ph-btn { flex: 1; height: 46px; border-radius: 14px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); }
-.ph-btn-primary { flex: 1.6; background: var(--accent); color: #04231f; border-color: transparent; }
+.ph-btn { flex: 1; min-width: 0; height: 46px; padding: 0 6px; border-radius: 14px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); }
+/* The primary action gets its own line and the two secondary ones share the next: at his phone's
+ * width three buttons side by side wrapped every label onto two lines, which reads as unfinished. */
+.ph-btn-primary { flex: 1 0 100%; background: var(--accent); color: #04231f; border-color: transparent; }
 
 .ph-mid { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
 .ph-stage { position: relative; display: grid; place-items: center; width: min(82vw, 320px); aspect-ratio: 1; }

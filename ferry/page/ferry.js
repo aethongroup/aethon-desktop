@@ -18,6 +18,12 @@
   var EN = {
     thisDevice: 'This device',
     addrHint: 'Open this address on the other device. Same network, no internet needed.',
+    net_hotspot: 'Hotspot',
+    net_wifi: 'Same Wi-Fi',
+    net_carrier: 'Mobile data',
+    needHotspot: 'No hotspot yet. Turn the hotspot on and the other phone can open this address.',
+    openHotspot: 'Open hotspot settings',
+    otherAddresses: 'Other addresses ({n})',
     copy: 'Copy address',
     showQr: 'QR code',
     send: 'Send',

@@ -257,11 +257,34 @@ function info() {
       addrs.push({ iface: name, address: a.address, url: 'http://' + a.address + ':' + PORT + '/' });
     }
   }
-  // The hotspot address is the one a phone hands out; it goes first so the page shows the
-  // address that works from the other machine rather than the one that does not.
-  const rank = (a) => (/^192\.168\.43\./.test(a.address) ? 0 : /^192\.168\./.test(a.address) ? 1 :
-    /^10\./.test(a.address) ? 2 : /^172\.(1[6-9]|2\d|3[01])\./.test(a.address) ? 3 : 4);
+  // What kind of network an address belongs to, and whether the other phone can reach it at all.
+  //
+  // The screen used to rank 192.168.43.x first and then take whatever was left, which meant a phone
+  // with no hotspot on showed its carrier address - 10.180.62.110 on his phone on 2026-12-14 - as
+  // the address to type on the other device. Nothing can reach that: it is the address the mobile
+  // network gave the phone, not one anything on the phone's own network can dial. An address that
+  // looks authoritative and cannot work is worse than an empty slot, because he hands the phone to
+  // someone and it fails with nothing to explain it.
+  //
+  // So an address is classified by the interface it is on (the names are Android's and Linux's) and
+  // by the block it is in, tethering comes first, and a carrier address is never offered as the
+  // address to type. 10.x is only treated as carrier when the interface says it is mobile data:
+  // plenty of home routers hand out 10.x, and calling those unreachable would be the same lie the
+  // other way round.
+  const TETHER_NAMES = /^(ap|swlan|softap|wlan1|wlan2|rndis)/i;
+  const TETHER_BLOCKS = [/^192\.168\.(42|43|44|49)\./, /^172\.20\.10\./];
+  const CARRIER_NAMES = /^(rmnet|ccmni|pdp|wwan|clat|v4-rmnet|dummy)/i;
+  const kindOf = (name, ip) => {
+    if (TETHER_NAMES.test(name) || TETHER_BLOCKS.some((re) => re.test(ip))) return 'hotspot';
+    if (CARRIER_NAMES.test(name)) return 'carrier';
+    if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) return 'carrier';
+    return 'wifi';
+  };
+  for (const a of addrs) a.kind = kindOf(a.iface, a.address);
+  const rank = (a) => ({ hotspot: 0, wifi: 1, carrier: 2 }[a.kind] ?? 3);
   addrs.sort((x, y) => rank(x) - rank(y));
+  // What the page may offer as an address to type. A carrier address is not one.
+  const usable = addrs.filter((a) => a.kind !== 'carrier');
   return {
     app: 'FERRY',
     by: 'DATUM',
@@ -270,6 +293,8 @@ function info() {
     platform: process.platform,
     port: PORT,
     addresses: addrs,
+    usable: usable,
+    main: usable.length ? usable[0] : null,
     inbox: listDir(INBOX),
     share: listDir(SHARE),
     limits: { chunk: 8 * 1024 * 1024 }
