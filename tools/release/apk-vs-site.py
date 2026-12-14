@@ -86,7 +86,16 @@ def fetch(url):
 
 
 def read_site(site):
+    """EVERY identity document the site serves, merged, not the first one that answers.
+
+    ORION is why: its build.json carries stamp orion-web-v562 and its version.json carries build
+    b9d5d3d88de4. Reading only the first document that answered compared the APK's stamp against the site's
+    build - two things of different kinds deciding a question, which is the rule this file exists to keep.
+    Merging lets the best pair win: a stamp against a stamp when both sides have one, exactly as the
+    docstring above promises. The documents that answered are printed either way, so a site whose two
+    documents disagree is visible rather than averaged away."""
     if site.startswith('http://') or site.startswith('https://'):
+        merged, docs = {}, []
         for doc in SITE_DOCS:
             url = site.rstrip('/') + '/' + doc
             raw = fetch(url)
@@ -96,14 +105,37 @@ def read_site(site):
                 ids = ids_from(json.loads(raw.decode('utf-8', 'replace')))
             except Exception:
                 continue
-            if ids:
-                return ids, url
-        return None, 'it served neither version.json nor build.json with a build id in it'
+            if not ids:
+                continue
+            docs.append(doc)
+            for k, v in ids.items():
+                merged.setdefault(k, v)
+        if not merged:
+            return None, 'it served neither version.json nor build.json with a build id in it'
+        return merged, '%s [%s]' % (site.rstrip('/'), ' + '.join(docs))
     try:
         with open(site, encoding='utf-8') as f:
             return ids_from(json.load(f)), site
     except Exception as e:
         return None, 'the file could not be read (%s)' % e
+
+
+def kind(v):
+    """What KIND of thing an id is, because two ids of different kinds must never decide a question.
+
+    This file already learned it once with an 8-hex id against a 16-hex fingerprint. ORION is the second
+    lesson: its APK carries "build": "orion-web-v280" - a stamp, whatever the key is called - while its site
+    answers "build": "b9d5d3d88de4" in version.json and "stamp": "orion-web-v562" in build.json. Comparing by
+    key name put a stamp against a fingerprint; comparing by shape pairs the two stamps, which is the only
+    pair that can be ordered."""
+    s = (v or '').strip()
+    if re.fullmatch(r'v?[0-9a-fA-F]{7,40}', s):
+        return 'fingerprint'
+    if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*-v[0-9A-Za-z.]+', s):
+        return 'stamp'
+    if re.fullmatch(r'\d+(\.\d+)*', s):
+        return 'version'
+    return 'other'
 
 
 def vparts(v):
@@ -140,6 +172,12 @@ CASES = [
      '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable'),
     ('a stamp against a stamp', {'assets/www/build-stamp.json': '{"stamp":"nur-web-v239","build":"null"}'},
      '{"stamp":"nur-web-v239","build":"82ba5229"}', 0, 'comparing stamp'),
+    # ORION's shape: the APK calls its stamp "build", the site answers a fingerprint under "build" and the
+    # stamp under "stamp". Comparing by key name put a stamp against a fingerprint; by shape it pairs the two
+    # stamps, which is the only pair that can be ordered.
+    ('a stamp named build against a site that splits its ids',
+     {'assets/www/version.json': '{"build":"orion-web-v280","version":"0.3.3"}'},
+     '{"stamp":"orion-web-v562","build":"b9d5d3d88de4","version":"0.3.16"}', 1, 'against the site\'s stamp'),
     ('a site that names no build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x"}', 3, 'COULD-NOT-RUN'),
     ('an artifact that names no build', {'assets/notes.txt': 'hello'},
@@ -235,31 +273,44 @@ def main():
         print('COULD-NOT-RUN %s: %s, so the build the site is serving was not read' % (label, ssrc))
         return 3
 
-    # Like with like, and the best pair available: a stamp against a stamp, then a build against a build,
-    # then whatever the two sides actually share. The document that answered is printed either way.
-    key = None
-    pids, psrc = None, None
-    for k in ['stamp', 'build', 'payload', 'commit', 'version', 'versionName']:
-        if k not in sids:
-            continue
+    # Like with like, chosen by SHAPE first and key name second. Every id either side offers is a candidate,
+    # and the pair that wins is the one whose two values are the same kind of thing - two stamps, or two
+    # fingerprints - preferring the same key name when there is a choice. A pair of different kinds is used
+    # only when nothing else exists, and then the line says so, because that comparison cannot be ordered.
+    ORDER = ['stamp', 'build', 'payload', 'commit', 'version', 'versionName']
+    best, best_score = None, None
+    for pk in ORDER:
         for src, ids in cands:
-            if k in ids:
-                key, pids, psrc = k, ids, src
-                break
-        if key:
+            if pk not in ids:
+                continue
+            for sk in ORDER:
+                if sk not in sids:
+                    continue
+                same_kind = kind(ids[pk]) == kind(sids[sk])
+                score = (0 if same_kind else 1,
+                         0 if kind(ids[pk]) in ('stamp', 'fingerprint') else 1,
+                         0 if pk == sk else 1,
+                         ORDER.index(pk), ORDER.index(sk))
+                if best is None or score < best_score:
+                    best, best_score = (pk, sk, ids[pk], sids[sk], src), score
             break
-    if key is None:
+    if best is None:
         named = '; '.join('%s names %s' % (src, sorted(ids)) for src, ids in cands)
         print('COULD-NOT-RUN %s: the artifact (%s) and the site (%s) share no build id, so nothing was '
               'compared' % (label, named, sorted(sids) or 'no id'))
         return 3
 
-    P, S = pids[key], sids[key]
+    pk, sk, P, S, psrc = best
+    pids = dict(next(ids for src, ids in cands if src == psrc))
     pver, sver = pids.get('version') or pids.get('versionName'), sids.get('version') or sids.get('versionName')
     print('packaged: %s%s%s  [%s]' % (P, ' (version %s)' % pver if pver else '',
                                       ' from commit %s' % pids['commit'] if pids.get('commit') else '', psrc))
     print('site:     %s%s  [%s]' % (S, ' (version %s)' % sver if sver else '', ssrc))
-    print('comparing %s' % key)
+    if pk == sk:
+        print('comparing %s (%s against %s)' % (pk, kind(P), kind(S)))
+    else:
+        print('comparing the artifact\'s %s against the site\'s %s - the only pair of the same kind (%s against %s)'
+              % (pk, sk, kind(P), kind(S)))
 
     if P == S:
         print('IN STEP: %s packages the build its site is serving (%s). What he installs is what the page shows.' % (label, P))

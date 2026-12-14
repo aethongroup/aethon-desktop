@@ -52,6 +52,10 @@ if [ "$SELFTEST" = 1 ]; then
   # the BEHIND refusal taken out, where the behind case must go red.
   ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
   mkdir -p "$ST/apks" "$ST/run"
+  plant_bare() { # <family> - an APK that carries no identity document at all
+    mkdir -p "$ST/x/assets"; printf 'nothing to read here\n' > "$ST/x/assets/readme.txt"
+    ( cd "$ST/x" && zip -q -r "$ST/apks/$1.apk" assets ); rm -rf "$ST/x"
+  }
   plant() { # <family> <json>
     mkdir -p "$ST/x/assets"; printf '%s' "$2" > "$ST/x/assets/version.json"
     ( cd "$ST/x" && zip -q -r "$ST/apks/$1.apk" assets ); rm -rf "$ST/x"
@@ -100,6 +104,19 @@ if [ "$SELFTEST" = 1 ]; then
   printf 'fam-napp\t-\tNAPPL\tLANE\tthe feed publishes no web for this product\n' > "$ST/s5.tsv"
   case_run "a row with a recorded reason is NOT APPLICABLE, and a run of only those is COULD-NOT-RUN" 3 "NOT APPLICABLE" "$ST/s5.tsv"
 
+  # A hold covers a decision, never a blind read: an artifact with no identity document stays NOT MEASURED even
+  # when its row carries a hold, and a run made only of that is COULD-NOT-RUN rather than a quiet hold. The
+  # hold is the one line in this file that can turn a red into a green, so it is the one that most needs a case
+  # proving what it cannot do.
+  plant_bare fam-heldbare
+  printf 'fam-heldbare\t%s\tHELD\tLANE\tthe site serves a shell he has not approved\n' "$ST/site-behind.json" > "$ST/s8.tsv"
+  out=$(bash "$0" --sites "$ST/s8.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "NOT MEASURED" && ! printf '%s' "$out" | grep -q "HELD (deliberate)"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a hold cannot cover an artifact that carries no identity document"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a hold covered a blind read (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+
   printf 'fam-missing\t%s\tMISSING\n' "$ST/site-instep.json" > "$ST/s4.tsv"
   case_run "a family whose artifact is not there is NOT MEASURED" 3 "no artifact was planted" "$ST/s4.tsv"
 
@@ -140,7 +157,7 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; HELD=0; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
+BEHIND=0; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
 [ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
@@ -226,12 +243,13 @@ while IFS=$'\t' read -r family site label owner reason; do
     0) CHECKED=$((CHECKED+1)) ;;
     1)
       if [ -n "$reason" ]; then
-        HELD=$((HELD+1)); echo "   VERDICT $label: HELD (deliberate) - behind, and that is the decision: $reason [owner: $owner]"
+        HELD=$((HELD+1)); HELD_NAMES="$HELD_NAMES${HELD_NAMES:+, }$label"
+        echo "   VERDICT $label: HELD (deliberate) - behind, and that is the decision: $reason [owner: $owner]"
       else
         BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]"
       fi
       ;;
-    *) NOTMEASURED=$((NOTMEASURED+1)) ;;
+    *) NOTMEASURED=$((NOTMEASURED+1)); echo "   VERDICT $label: NOT MEASURED - one side could not be read, and neither a hold nor a pass may cover that [owner: $owner]" ;;
   esac
   rm -f "$apk"
 done < "$SITES"
@@ -242,7 +260,9 @@ SCOPE=""
 if [ -n "$ONLY" ]; then
   SCOPE=" (--only $ONLY: this run says nothing about the other $((FAMILIES-1)) families)"
 fi
-echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $HELD held (deliberate), $NOTMEASURED not measured, $NOTAPPLICABLE not applicable - $MEASURED of $FAMILIES families compared$SCOPE"
+HELD_PART=""
+[ "$HELD" -gt 0 ] && HELD_PART=" held (deliberate: $HELD_NAMES), "
+echo "fleet: $CHECKED in step or ahead, $BEHIND behind,$HELD_PART$NOTMEASURED not measured, $NOTAPPLICABLE not applicable - $MEASURED of $FAMILIES families compared$SCOPE"
 # A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
 # measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
 # product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
@@ -261,8 +281,11 @@ if [ "$MEASURED" -eq 0 ]; then
   echo "COULD-NOT-RUN: no family was measurable, so this run says nothing about any product"
   exit 3
 fi
+# The held rows are NAMED in the pass line, not only counted: a green that quietly contains a thirteen-version
+# drift is the kind of green this file exists to stop, and a reader who sees only the count has to go looking
+# for which product it was.
 if [ "$HELD" -gt 0 ]; then
-  echo "PASS: every measured published APK packages the build its site serves, except $HELD held deliberately - $MEASURED of $FAMILIES families compared$SCOPE"
+  echo "PASS: every measured published APK packages the build its site serves, except the rows held deliberately - $HELD_NAMES. Each is measured and printed above with its reason and owner, and none of them is in step - $MEASURED of $FAMILIES families compared$SCOPE"
 else
   echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
 fi

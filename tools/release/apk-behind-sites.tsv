@@ -39,7 +39,7 @@ stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH
 # not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance is spent; that reads
 # as NOT MEASURED here, never as a pass.
 sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	IDENT lane
-orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane	the site serves a shell he has not approved - putting an unapproved shell on his phone is worse than a phone that is behind
+orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane	the site serves a shell he has not approved - putting an unapproved shell on his phone is worse than a phone that is behind. Measured 14 Dec: the APK packages orion-web-v280 (0.3.3) and the site serves orion-web-v562 (0.3.16), thirteen versions of drift that were invisible until this row had a site to compare with. The pairing is stamp against stamp - the APK calls its stamp "build", so a comparison by key name put it against the site's fingerprint instead.
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
 # them is visible in the repo (no lane-signed commits in the product's tree, no owner field anywhere):
