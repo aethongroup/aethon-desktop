@@ -1,0 +1,9 @@
+{
+  "_why": "A product named here is content-addressed and is deliberately NOT audited for stale carriers, because nothing in the repo can say what its id is. This is data, not a code path: an exclusion written down and printed is honest, and a check that exits 3 forever is furniture nobody reads. Each entry must say what is missing; an entry for a product that has since gained a derivable id is refused as stale, so the file cannot rot.",
+  "excluded": [
+    {
+      "product": "almahdy",
+      "why": "products.json declares almahdy content-addressed with no web.build.served and no web.dir, so build-id.py refuses to derive an id for it at all - 'almahdy declares no web.build.served in products.json, so there is no id to derive'. Nothing here can tell a carrier from a hash without that id. Decided by main on 2026-12-14: track the missing descriptor as its own item rather than holding this gate red. Remove this entry the moment a descriptor exists."
+    }
+  ]
+}

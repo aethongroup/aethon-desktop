@@ -204,6 +204,13 @@ if (argv[0] === '--audit-only') {
 if (argv.includes('--selftest')) selfTest();
 
 const spec = JSON.parse(readFileSync(join(ROOT, 'tools/release/products.json'), 'utf8'));
+/* Declared exclusions, in data beside products.json rather than as a branch in this file. A product named
+ * here is content-addressed and cannot be audited because nothing can say what its id is; it is printed as
+ * EXCLUDED with the reason, not counted as a pass and not held as a permanent COULD-NOT-RUN. An entry for a
+ * product that has since gained a derivable id is refused as stale, so the file cannot rot into a hiding
+ * place. */
+const EXCL_PATH = join(ROOT, 'tools/release/carrier-audit-exclusions.json');
+const EXCL = existsSync(EXCL_PATH) ? (JSON.parse(readFileSync(EXCL_PATH, 'utf8')).excluded || []) : [];
 const only = argv.includes('--product') ? argv[argv.indexOf('--product') + 1] : '';
 /* --tree product=dir hands this audit a tree the caller checked out, the same way tree-carries-its-id takes
  * one: a product whose tree lives in another repository is only covered if something fetches it. */
@@ -225,6 +232,20 @@ for (const [product, entry] of Object.entries(spec)) {
   if (!build.content_addressed) continue;
   const given = treeArgs[product] ? (isAbsolute(treeArgs[product]) ? treeArgs[product] : join(ROOT, treeArgs[product])) : '';
   const dir = given || (web.dir ? join(ROOT, web.dir) : '');
+  /* The exclusion is read BEFORE the tree is looked for: a product excluded for having no derivable id has no
+   * tree here either, and testing the tree first is how the first version of this branch reported almahdy as
+   * "not covered" and never reached its own declaration. */
+  const declared = EXCL.find((e) => e.product === product);
+  if (declared) {
+    // Refused as stale if the reason has gone away: a descriptor with a served tree means this product can be
+    // derived now, and an exclusion that outlives its reason is a green nobody can see through.
+    if (build.served && Array.isArray(build.served) && build.served.length) {
+      results.push({ product, state: 'stale-exclusion', why: `carrier-audit-exclusions.json excludes it, but products.json now declares web.build.served (${build.served.join(', ')}), so it can be audited - remove the exclusion` });
+      continue;
+    }
+    results.push({ product, state: 'excluded', why: declared.why });
+    continue;
+  }
   if (!dir || !existsSync(dir)) {
     results.push({ product, state: 'not-measured', why: `its served tree is ${(entry.owner || 'another repo')}${web.dir ? ' (' + web.dir + ' is not in this checkout)' : ''}, so no file here can be audited` });
     continue;
@@ -232,13 +253,15 @@ for (const [product, entry] of Object.entries(spec)) {
   const d = derive(product, dir);
   if (d.err) { results.push({ product, state: 'not-measured', why: d.err }); continue; }
   const r = audit(dir, d.id, build.excluded || []);
-  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: d.id, files: r.files, binary: r.binary, findings: r.findings });
+  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: d.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings });
 }
 
 if (asJson) { console.log(JSON.stringify({ results }, null, 2)); }
 else {
   for (const r of results) {
-    if (r.state === 'clean') console.log(`OK      ${r.product}: ${r.files} served file(s), every id is ${r.id}${r.binary ? ` (${r.binary} binary skipped)` : ''}`);
+    if (r.state === 'clean') console.log(`OK      ${r.product}: ${r.files} served file(s), every id is ${r.id}${r.binary ? ` (${r.binary} binary skipped)` : ''}${r.unclassified ? ` (${r.unclassified} bare-hex token(s) outside a carrier position, counted and not judged)` : ''}`);
+    else if (r.state === 'excluded') console.log(`EXCLUDED  ${r.product}: ${r.why}`);
+    else if (r.state === 'stale-exclusion') console.log(`STALE EXCLUSION  ${r.product}: ${r.why}`);
     else if (r.state === 'not-measured') console.log(`NOT MEASURED  ${r.product}: ${r.why}`);
     else {
       console.log(`STALE   ${r.product}: ${r.findings.length} carrier(s) name an id that is not ${r.id}`);
@@ -247,10 +270,17 @@ else {
   }
 }
 const stale = results.filter((r) => r.state === 'stale');
-const measured = results.filter((r) => r.state !== 'not-measured');
+const measured = results.filter((r) => r.state !== 'not-measured' && r.state !== 'excluded');
 const uncovered = results.filter((r) => r.state === 'not-measured').map((r) => r.product);
+const excluded = results.filter((r) => r.state === 'excluded').map((r) => r.product);
+const staleExcl = results.filter((r) => r.state === 'stale-exclusion');
 console.log('');
-console.log(`carrier audit: ${results.length} product(s), ${measured.length} measured, ${stale.length} with a stale carrier, ${uncovered.length} not covered by this run`);
+console.log(`carrier audit: ${results.length} product(s), ${measured.length} measured, ${stale.length} with a stale carrier, ${excluded.length} excluded by declaration, ${uncovered.length} not covered by this run`);
+if (excluded.length) console.log(`      excluded by declaration (${EXCL_PATH.replace(ROOT + '/', '')}): ${excluded.join(', ')}`);
+if (staleExcl.length) {
+  console.log('FAIL: an exclusion outlived its reason - the product can be audited now, so the entry hides a check that would run.');
+  process.exit(CODE_FINDINGS);
+}
 if (stale.length) {
   console.log('FAIL: a served file still names an id that is not the one its tree derives. Restamp the tree in the commit that moved it.');
   process.exit(CODE_FINDINGS);
