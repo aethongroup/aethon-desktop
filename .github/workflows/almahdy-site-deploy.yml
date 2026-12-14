@@ -163,6 +163,10 @@ jobs:
             || { echo "FAIL: the built page does not render a login, so it does not deploy"; exit 1; }
           node site/gate/bootguard.mjs --file "$D/index.html" \
             || { echo "FAIL: a throw while loading leaves a blank page, so it does not deploy"; exit 1; }
+          # The page's own inline scripts have to parse. On 2026-12-14 a CSS rule inside a JavaScript string
+          # took a shell page down to a wallpaper and a clock, and every other gate here read the page as text.
+          node tools/release/check-inline-scripts.mjs --allow-empty "$D/index.html" \
+            || { echo "FAIL: the built page's own inline scripts do not parse, so the page cannot run; it does not deploy"; exit 1; }
 
       - name: Derive the content id and name the payload
         shell: bash

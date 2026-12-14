@@ -114,6 +114,10 @@ jobs:
             grep -m4 -iE 'FAIL|Error:|refused|cannot|not in the baseline' /tmp/cortex-build.log | sed 's/^/  /' || true
             exit 1
           fi
+          # The page's own inline scripts have to parse: a page that cannot parse cannot work, and this is the
+          # last moment before it is published. See tools/release/check-inline-scripts.mjs for the 2026-12-14 case.
+          node ../../tools/release/check-inline-scripts.mjs --allow-empty public/index.html \
+            || { echo "FAIL: the built page's own inline scripts do not parse, so it does not deploy"; exit 1; }
           tail -3 /tmp/cortex-build.log
           cd "$GITHUB_WORKSPACE"
           # Everything the build owns must already be committed, byte for byte, except version.json's

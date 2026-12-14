@@ -287,6 +287,16 @@ jobs:
         # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
         run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links
 
+      # A page whose own inline scripts do not parse cannot work, so it must not be published. On 2026-12-14 a
+      # CSS rule inside a JavaScript string took a shell page down to a wallpaper and a clock and it served for
+      # over an hour. This runs on the generated tree, before the deploy job reads it.
+      - name: The generated page's own inline scripts parse
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/check-inline-scripts.mjs --allow-empty downloads/index.html \
+            || { echo "FAIL: the generated page's own inline scripts do not parse, so the page cannot run and must not be published"; exit 1; }
+
       - name: Is the live feed behind this one?
         id: cmp
         if: steps.sweep.outputs.behind != 'false'
