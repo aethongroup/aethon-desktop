@@ -239,6 +239,18 @@ public class MainActivity extends BridgeActivity {
     /* The extra has to be read on a re-launch too, not only on a cold start: this activity is
        singleTask, so asking for the panel while the app is already running lands in onNewIntent and
        onCreate never runs. Without this the panel simply did not open, which is what the gate caught. */
+    /**
+     * The update receiver posts a notification before it tries to bring the app back, because Android may
+     * abort a background activity start (measured 14 December: "Abort background activity starts"). This is
+     * the proof that the app really is in front: the notice goes away here and nowhere else, so if it is
+     * still in the shade the person was not brought back and the notice is their way in.
+     */
+    @Override
+    public void onResume() {
+        super.onResume();
+        com.aethon.lucid.update.AfterUpdateReceiver.clear(this);
+    }
+
     @Override
     public void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
