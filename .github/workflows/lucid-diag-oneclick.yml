@@ -56,13 +56,14 @@ jobs:
     timeout-minutes: 45
     steps:
       # The app source comes from the same branch the shipping Windows build uses, and the release
-      # tools come from main, exactly as lucid-build-win.yml does it. Checking out main for the app
-      # source failed the first diagnostic run on "visible uppercase AETHON in the packaged web":
-      # lucid-desk-src on main is ahead of the payload, so its checker is stricter than the tree the
-      # payload was cut from. That was the workflow's fault, not the payload's.
+      # tools come from main, exactly as lucid-build-win.yml does it. That branch was
+      # gate-lucid-v58-desktop until 14 Dec 2026; the shipping legs now build from main (that branch was
+      # last moved on 6 Dec and is not on main), so this follows them rather than staying on a tree no
+      # package is cut from. A diagnostic that builds a different tree from the release is measuring
+      # something nobody ships.
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v58-desktop
+          ref: main
       - name: Take the release tools from main
         shell: bash
         run: |

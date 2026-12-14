@@ -224,16 +224,24 @@ jobs:
           set -e
           # The legs build from a sha, not a branch: a branch is a place that moves, and a run that named
           # main's sha while its bytes came from another branch's tip at the moment the job started is how
-          # a tag came to name a moment instead of a tree. Each leg now requires source_sha and refuses one
-          # that is not on the app branch, so the caller resolves that branch's tip and names it here.
+          # a tag came to name a moment instead of a tree. Each leg requires source_sha and refuses one that
+          # is not on main, so the caller resolves main's tip and names it here.
           # 48777661824 failed with "Required input 'source_sha' not provided" for exactly this gap.
-          SHA=$(gh api "repos/${{ github.repository }}/git/ref/heads/gate-lucid-v58-desktop" -q .object.sha 2>/dev/null || true)
+          #
+          # IT IS MAIN NOW, AND IT WAS gate-lucid-v58-desktop UNTIL 14 Dec. That branch was last moved on
+          # 6 December, it is not on main, and it was still the tree every desktop package was built from:
+          # run 49274308013 died on work/build/after-install.sh because that week-old tree has no such file
+          # while the payload's package.json names it. The shell, the web tree and package.json all come
+          # from the payload and are hash-checked against its manifest, so what the checkout supplies is the
+          # icons and the QA scripts - and main has both, kept current by the same commits as everything
+          # else. A build input that is a week old and unmerged is a trap; this is that trap removed.
+          SHA=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" -q .object.sha 2>/dev/null || true)
           if [ -z "$SHA" ]; then
-            echo "COULD-NOT-RUN: could not resolve the tip of gate-lucid-v58-desktop, so no leg was dispatched."
+            echo "COULD-NOT-RUN: could not resolve the tip of main, so no leg was dispatched."
             echo "               A build from a sha nobody read is a build from a guess."
             exit 3
           fi
-          echo "dispatching $LEG for $VERSION from $PAYLOAD at source_sha=$SHA (tip of gate-lucid-v58-desktop)"
+          echo "dispatching $LEG for $VERSION from $PAYLOAD at source_sha=$SHA (tip of main)"
           gh workflow run "$LEG" --repo "${{ github.repository }}" --ref main \
             -f payload_tag="$PAYLOAD" -f tag="lucid-desktop-v$VERSION" -f version="$VERSION" -f source_sha="$SHA"
           # The dispatch is not the build: this job ends when the leg is queued. The release is public

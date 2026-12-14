@@ -28,7 +28,7 @@ on:
         required: true
         type: string
       source_sha:
-        description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
+        description: Commit on main to build (git rev-parse main). The run names it, prints it, and refuses a sha that is not on main.
         required: true
         type: string
 jobs:
@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BRANCH=gate-lucid-v58-desktop
+          BRANCH=main
           WANT="${{ inputs.source_sha }}"
           echo "source_sha=$WANT   branch=$BRANCH"
           if ! git cat-file -e "${WANT}^{commit}" 2>/dev/null; then

@@ -1,6 +1,6 @@
 name: LUCID desktop build and publish - windows
 # The shell ships inside the payload. This workflow checks out the app source at the sha the run names -
-# `source_sha`, which must be a commit on gate-lucid-v58-desktop - and takes the release tools from main, so
+# `source_sha`, which must be a commit on main - and takes the release tools from main, so
 # the gates run the same code main has. Every shell file it packages is then asserted against the payload
 # manifest, so a change to lucid-desk-src that is not in the payload is not in the app: cut a payload first,
 # then build from it.
@@ -37,7 +37,7 @@ on:
         required: true
         type: string
       source_sha:
-        description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
+        description: Commit on main to build (git rev-parse main). The run names it, prints it, and refuses a sha that is not on main.
         required: true
         type: string
 env:
@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BRANCH=gate-lucid-v58-desktop
+          BRANCH=main
           WANT="${{ inputs.source_sha }}"
           echo "source_sha=$WANT   branch=$BRANCH"
           if ! git cat-file -e "${WANT}^{commit}" 2>/dev/null; then
