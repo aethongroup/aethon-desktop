@@ -29,6 +29,8 @@ number decides.
   3 the frame could not be read, so nothing about it was measured
 """
 import argparse
+import contextlib
+import io
 import sys
 
 ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
@@ -83,20 +85,38 @@ def self_test():
     ok = total = 0
 
     def case(name, build, want, min_accent=100, min_colours=2000):
+        # A CASE MUST NOT SPEAK IN THE VERDICT'S VOICE. These cases exist to make the checker reject
+        # something, so judge() prints "FAIL: 0 sampled pixels carry the page's accent ..." as its expected
+        # behaviour - and on 2026-12-14 a lane grepped a job log for FAIL and reported those expected
+        # rejections as the finding. The case line now never begins with PASS or FAIL, and the checker's own
+        # words are captured and shown behind "the checker said:", so the two can be told apart by shape
+        # before anyone reads the meaning.
         nonlocal ok, total
         total += 1
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
+        said = io.StringIO()
         try:
             build(path)
-            got = judge(measure(path, ACCENTS), min_accent, min_colours)
+            with contextlib.redirect_stdout(said):
+                got = judge(measure(path, ACCENTS), min_accent, min_colours)
         finally:
             os.unlink(path)
         if got == want:
             ok += 1
-            print("PASS self-test: %s (exit %d)" % (name, got))
+            print("case ok      %-56s expected exit %d, got %d" % (name, want, got))
         else:
-            print("FAIL self-test: %s: exit %d, wanted %d" % (name, got, want))
+            print("case WRONG   %-56s expected exit %d, got %d" % (name, want, got))
+        for line in said.getvalue().strip().splitlines():
+            # The verdict's own leading word is stripped, so a reader grepping this output for FAIL or PASS
+            # cannot match a self-test case at all. What the checker would have said is still here, as a
+            # quotation under "the checker said (on the fixture):", and the case line above already carries
+            # the expected outcome and the actual one.
+            for lead in ("PASS: ", "FAIL: ", "COULD-NOT-RUN: "):
+                if line.startswith(lead):
+                    line = line[len(lead):]
+                    break
+            print("             the checker said (on the fixture): " + line)
 
     def splash(path):
         im = Image.new("RGB", (400, 700), (7, 16, 24))
@@ -122,7 +142,7 @@ def self_test():
     case("a page with its accent drawn on it", page, 0)
     case("a splash: a wordmark on a dark field", splash, 1)
     case("a flat accent rectangle: accent, no content", flat_teal, 1)
-    print("self-test: %d/%d" % (ok, total))
+    print("self-test: %d/%d cases behaved as they must (no line above is a verdict on any frame)" % (ok, total))
     return 0 if ok == total else 1
 
 
