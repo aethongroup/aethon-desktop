@@ -2,10 +2,11 @@
  *
  * Twenty numbered styles, each one a set of the same variables ferry.css already reads, so a look is
  * a palette rather than a second stylesheet: nothing here changes a layout rule, a string or a
- * behaviour. They are candidates for a person to choose from, not a product change - the app's own
- * look is unchanged unless a style is asked for.
+ * behaviour. They are candidates for a person to choose from, not a product change.
  *
- * A style is selected with ?style=NN on the page's own address. With no style, none of this applies.
+ * A style is selected with ?style=NN on the page's own address. With no style the page wears "mix",
+ * the look below the twenty: the one he chose, built out of 04, 19 and 20. The twenty stay exactly
+ * as they were - they are still the sheet those three came from.
  */
 
 /* 01 - the look FERRY has today: teal on deep glass */
@@ -548,3 +549,87 @@ html[data-style="20"] {
   --r-sm: 8px;
   --pad: 16px;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * The look he chose: a mix of 04, 19 and 20.
+ *
+ *   shape  - 04. Its corners are the only ones on the sheet that are not soft: 4/3/2 px and a tight
+ *            shadow. Taken as the geometry for every box on the page.
+ *   ground - 19. The violet dark, its ink ramp and its glass alphas: the whole field the page sits
+ *            on, and the one of the three that reads as night without going black.
+ *   accent - 20. Its amber, because on 19's ground the amber is the one colour that separates the
+ *            action from the field it sits on. 19's own purple accent is dropped as the primary: it
+ *            is the ground's own hue, so a purple button on a violet card has nothing to say.
+ *            20's green stays as the second accent, where 19 had cyan.
+ *
+ * Motion: none of the three carries any. They are palettes - variables over the same rules - so
+ * there is nothing in them to take a motion from, and none is invented here. The motion on this
+ * screen is the app's own: the serve pulse and the ring's spin.
+ * ------------------------------------------------------------------------------------------- */
+html[data-style="mix"] {
+  /* ground: 19 */
+  --bg-1: #0c0a1a;
+  --bg-2: #171233;
+  --bg-3: #070614;
+  --ink: #ecebff;
+  --ink-dim: #a49fd6;
+  --ink-faint: #736da6;
+  --glass: rgba(160,140,255,.08);
+  --glass-2: rgba(160,140,255,.14);
+  --glass-line: rgba(160,140,255,.20);
+  --glass-hi: rgba(200,190,255,.26);
+  --field: rgba(160,140,255,.09);
+  --track: rgba(160,140,255,.16);
+  /* accent: 20, on that ground */
+  --accent: #d9a75a;
+  --accent-2: #7fb069;
+  --accent-hi: #ecc182;
+  --accent-line: rgba(217,167,90,.42);
+  --accent-soft: rgba(217,167,90,.16);
+  --focus: rgba(217,167,90,.55);
+  /* the field's own light: 19's violet and cyan, with 20's amber kept faint at the bottom. The
+   * base sheet's teal and orange glows are not these looks' colours, so the mix replaces them -
+   * without this the violet ground still glowed teal in the corner. */
+  --glow-1: rgba(138,107,255,.20);
+  --glow-2: rgba(37,216,240,.08);
+  --glow-3: rgba(217,167,90,.07);
+  /* shape: 04 - sharp corners and the shadow that goes with them */
+  --shadow: 0 10px 26px rgba(4,2,16,.55);
+  --r-lg: 4px;
+  --r-md: 3px;
+  --r-sm: 2px;
+  --pad: 16px;
+}
+/* the filled button carries dark ink on amber in the dark, and white on the deeper amber below */
+html[data-style="mix"] .btn:not(.ghost) { color: #14100a; }
+
+/* The same look in daylight: 04's white field and ink, kept, because a violet ground is not a
+ * daylight look. The amber goes deeper so white type on it stays readable (#8f5c12 on white is
+ * 5.7:1). Shape and accent role are the same in both, so the look does not change character when
+ * the phone switches. */
+html[data-style="mix"].theme-light {
+  --bg-1: #ffffff;
+  --bg-2: #f7f7f7;
+  --bg-3: #efefef;
+  --ink: #101010;
+  --ink-dim: #4a4a4a;
+  --ink-faint: #8a8a8a;
+  --glass: rgba(255,255,255,.9);
+  --glass-2: #ffffff;
+  --glass-line: rgba(0,0,0,.16);
+  --glass-hi: #ffffff;
+  --field: #ffffff;
+  --track: rgba(0,0,0,.10);
+  --accent: #8f5c12;
+  --accent-2: #4f7d3c;
+  --accent-hi: #a9741f;
+  --accent-line: rgba(143,92,18,.42);
+  --accent-soft: rgba(143,92,18,.14);
+  --focus: rgba(143,92,18,.55);
+  --shadow: 0 10px 26px rgba(0,0,0,.10);
+  /* 04's field is flat print: one warm breath in the corner, not a teal wash */
+  --glow-1: rgba(143,92,18,.05);
+  --glow-2: rgba(143,92,18,.03);
+  --glow-3: rgba(0,0,0,.02);
+}
+html[data-style="mix"].theme-light .btn:not(.ghost) { color: #fff; }
