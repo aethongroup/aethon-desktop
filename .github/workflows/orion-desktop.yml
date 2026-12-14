@@ -21,12 +21,16 @@ permissions:
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
 
 concurrency:
-  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
-  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
-  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
-  # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A RELEASE CUT IS NEVER SUPERSEDED. This is ORION's publish caller for the shared desktop release, and the
+  # fleet sweep of 2026-12-12 ("builds cancel and publishes do not") gave it the build treatment by mistake: the
+  # comment left behind said a deploy never cancels, and then cancelled. Measured on 2026-12-14 - a queued
+  # release run was cancelled two seconds after the next dispatch arrived, and its mac leg never existed, so the
+  # release waited on an asset that was never built. A group keyed on the ref cannot say "wait, never cancel":
+  # with cancel-in-progress false the newest pending run still replaces the older pending one. A group unique to
+  # the run is the only way to say it, and this workflow has no push trigger, so no shared group is needed to
+  # hold off repeated pushes. The rule and its evidence are in tools/release/gate-lessons.md.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 jobs:
   release:
     uses: ./.github/workflows/desktop-release.yml
