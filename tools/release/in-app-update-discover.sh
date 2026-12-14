@@ -255,4 +255,17 @@ PY
 done
 
 echo "installed versionName at the end: $(ver)"
+# The page's own log, kept because the screen cannot say why it changed. On 14 December the update card was
+# on the tree with an Update button on it, and four seconds later the tap found nothing and the next dump was
+# the splash screen: something reloaded the page, and a screenshot cannot name it. The app writes every OTA
+# event through console.log (otaNote), which the WebView forwards to logcat under the chromium tag, so the
+# console lines are pulled out here and kept beside the frames.
+$ADB logcat -d -t 6000 > "$OUT/logcat.txt" 2>/dev/null || true
+if [ -s "$OUT/logcat.txt" ]; then
+  grep -iE 'chromium|console' "$OUT/logcat.txt" > "$OUT/console.txt" 2>/dev/null || true
+  echo "console: $(wc -l < "$OUT/console.txt" 2>/dev/null || echo 0) line(s) kept in console.txt"
+  grep -oiE 'ota[A-Za-z]*[^"]{0,120}' "$OUT/console.txt" 2>/dev/null | head -12 | sed 's/^/  /' || true
+else
+  echo "console: logcat could not be read, so nothing about what the page did is kept"
+fi
 echo "wrote $(ls -1 "$OUT" | wc -l) file(s) to $OUT"
