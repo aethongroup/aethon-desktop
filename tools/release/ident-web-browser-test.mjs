@@ -179,6 +179,19 @@ async function main() {
     /* What a person actually sees, as opposed to what is in the DOM. The console shows a splash while it
      * boots; a DOM that holds an auth box behind a splash is a page that loads, not a console someone can
      * use, and the difference is the whole point of this file. */
+    /* The splash is up while the app boots, so the visibility question is asked of the app, not of the
+     * instant: this waits for the cover to clear (or for the auth box to be visible through it) before it
+     * grades anything. Measured 2026-12-14: asked immediately, the served tree read "in the DOM but not on
+     * screen" and then signed in perfectly - a timing artefact dressed as a verdict. */
+    await waitFor(`(function(){
+      var box=document.getElementById('authbox');
+      if (box && box.offsetParent!==null && getComputedStyle(box).display!=='none') return true;
+      var cover=[...document.body.querySelectorAll('div,section')].filter(function(e){
+        var r=e.getBoundingClientRect(), s=getComputedStyle(e);
+        return r.width>=innerWidth*0.9 && r.height>=innerHeight*0.9 && s.position==='fixed' && s.display!=='none' && Number(s.opacity)!==0;
+      });
+      return cover.length===0;
+    })()`, 20000);
     const visible = await evaluate(`(function(){
       var box=document.getElementById('authbox');
       var shown=!!box && box.offsetParent!==null && getComputedStyle(box).display!=='none';
