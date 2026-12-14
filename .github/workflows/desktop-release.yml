@@ -1850,6 +1850,9 @@ jobs:
           echo "      A version is not released until every platform it claims has a build. Dispatch $ANDROID_WF for this version;"
           echo "      until then the note must not be read as 'this version is out'."
           exit 1
+      - name: Every path the packaging config names resolves
+        if: always() && !cancelled()
+        run: bash tools/release/packaging-paths.sh --self-test && bash tools/release/packaging-paths.sh
       - name: The release says which platforms are on it
         env:
           GH_TOKEN: ${{ github.token }}
