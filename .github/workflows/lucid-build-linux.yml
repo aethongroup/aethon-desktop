@@ -154,7 +154,17 @@ jobs:
           # build step, the publish gate and the feed passed. A missing file one level below main.js is
           # invisible to every check that reads names, so this reads the requires.
           node tools/release/check-packaged-requires.selftest.mjs
-          node tools/release/check-packaged-requires.mjs /tmp/squashfs-root/resources/app || exit 1
+          # LUCID's shell is packed into app.asar, unlike CORTEX's, so the unpacked resources/app has no
+          # main.js to walk: the first cut of this line said "no main.js in /tmp/squashfs-root/resources/app"
+          # and failed the leg (run 49373091522). The asar is extracted first, and the check reads the
+          # extraction - the same files the package loads.
+          APPDIR=/tmp/squashfs-root/resources/app
+          if [ ! -f "$APPDIR/main.js" ] && [ -f /tmp/squashfs-root/resources/app.asar ]; then
+            rm -rf /tmp/lucid-asar
+            npx --yes @electron/asar extract /tmp/squashfs-root/resources/app.asar /tmp/lucid-asar
+            APPDIR=/tmp/lucid-asar
+          fi
+          node tools/release/check-packaged-requires.mjs "$APPDIR" || exit 1
           (cd /tmp/squashfs-root && APPDIR=/tmp/squashfs-root ./AppRun --remote-debugging-port=9355 --no-sandbox > /tmp/lucid-dots.log 2>&1 &)
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:9355/json > /dev/null 2>&1 && { echo "devtools up after ${i}s"; break; }; sleep 1; done
           # A red from this step has to say why. Without the app's own output a "no page found" reads

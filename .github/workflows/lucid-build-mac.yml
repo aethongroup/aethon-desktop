@@ -271,7 +271,13 @@ jobs:
           node tools/release/check-packaged-requires.selftest.mjs
           for d in work/dist/mac*/*.app; do
             [ -d "$d" ] || continue
-            node tools/release/check-packaged-requires.mjs "$d/Contents/Resources/app" || exit 1
+            APPDIR="$d/Contents/Resources/app"
+            if [ ! -f "$APPDIR/main.js" ] && [ -f "$d/Contents/Resources/app.asar" ]; then
+              rm -rf /tmp/lucid-asar-mac
+              npx --yes @electron/asar extract "$d/Contents/Resources/app.asar" /tmp/lucid-asar-mac
+              APPDIR=/tmp/lucid-asar-mac
+            fi
+            node tools/release/check-packaged-requires.mjs "$APPDIR" || exit 1
           done
           for ASAR in $(find work/dist -name app.asar -path '*LUCID.app*'); do
             rm -rf rb
