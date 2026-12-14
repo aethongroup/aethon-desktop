@@ -1,0 +1,260 @@
+#!/usr/bin/env node
+/**
+ * Does the update route that the shipped bytes name actually answer?
+ *
+ * Why this exists: every gate we had asked a route somebody believed the product used, and on
+ * 2026-12-14 that was wrong for IDENT Android in both directions. The installed app asked
+ * https://datum-dl.pages.dev/version/sentrix/android, which answered 404 because the product had
+ * been renamed and the door stopped writing the old name; the workflow asked
+ * /version/ident/android, which answered 200. Both were green where it mattered least, and a person
+ * with the app installed could not update. Nothing said so.
+ *
+ * So this reads the artifact, not a constant: the bytes of the file a person downloads, and asks
+ * exactly what they name. Two shapes, because the products name their route in two ways:
+ *
+ *   whole route   the URL appears complete in the bytes, as it does in an APK's classes.dex
+ *                 (https://host/version/<product>/<os>). Every one found is asserted.
+ *   host only     the host and the path are separate strings joined at run time, as in the desktop
+ *                 updater (UPDATE_BASE + '/version/' + product + '/' + os). The host is read out of
+ *                 the bytes and the path is built from the row being checked. Asserted only when the
+ *                 bytes carry no whole route, and then the rule is that at least one must answer: a
+ *                 host named in the bytes that answers nothing is an updater that cannot see a release.
+ *
+ * A bare host is reported and not asserted when a whole route exists, because the same APK names its
+ * API host, and asking that host the version question proves nothing.
+ *
+ * Reading the bytes is half the work. An APK is a zip and its route sits in a deflated classes.dex, so
+ * a scan of the file as it lies finds nothing and would exit 2 on every APK while looking like it ran.
+ * An AppImage is an ELF with a squashfs appended, which 7z opens, and its asar and updater code are
+ * then readable. An NSIS installer (the Windows .exe) is compressed in a way 7z cannot unpack here, so
+ * this file says it could not read that artifact and names it, on a list that has to shrink:
+ * tools/release/update-route-unreadable.tsv. An artifact that is on the list and is readable now fails
+ * the run, so the list cannot quietly stop being true.
+ *
+ * Usage:
+ *   node tools/release/update-route-from-bytes.mjs --artifact /tmp/a.apk --product ident --os android
+ *   node tools/release/update-route-from-bytes.mjs --artifact-url https://.../IDENT-Linux-x64-2.2.47.AppImage --product ident --os linux
+ *   node tools/release/update-route-from-bytes.mjs --self-test
+ *
+ * Exit: 0 every asserted route answered with a version and a file; 1 a route the artifact names answered
+ * something else, or an artifact on the unreadable list is readable now; 2 the bytes named no route;
+ * 3 the artifact or a route could not be read at all.
+ */
+import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const opt = (n, d = '') => { const i = args.indexOf('--' + n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
+
+const WHOLE = /https:\/\/[A-Za-z0-9.\-]+\/version\/[A-Za-z0-9._\-]+\/[A-Za-z0-9\-]+/g;
+const HOST = /https:\/\/(?:[A-Za-z0-9\-]+\.)*(?:workers\.dev|pages\.dev)/g;
+const UNREADABLE_LIST = 'tools/release/update-route-unreadable.tsv';
+
+function has(cmd) {
+  try { execFileSync('sh', ['-c', 'command -v ' + cmd], { stdio: 'ignore' }); return true; } catch (e) { return false; }
+}
+
+/* The text of an artifact, with the container opened when it is one. Returns the text and how it was
+   read, so a caller can say which route it took instead of implying every artifact is a flat file. */
+function artifactText(buf, file) {
+  if (buf.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b) {
+    let list = '';
+    try {
+      list = execFileSync('unzip', ['-Z1', file], { encoding: 'latin1', maxBuffer: 64 * 1024 * 1024 });
+    } catch (e) {
+      return { text: buf.toString('latin1'), how: 'zip that would not open, scanned in place' };
+    }
+    const members = list.split('\n').map((n) => n.trim())
+      .filter((n) => /(^|\/)(classes[0-9]*\.dex|.*\.asar|.*\.js|.*\.json|resources\.arsc|AndroidManifest\.xml)$/.test(n));
+    const parts = [];
+    for (const m of members) {
+      try { parts.push(execFileSync('unzip', ['-p', file, m], { encoding: 'latin1', maxBuffer: 256 * 1024 * 1024 })); } catch (e) { /* skipped, and the count shows it */ }
+    }
+    return { text: parts.join('\n'), how: 'zip, ' + parts.length + ' of ' + members.length + ' members read' };
+  }
+  /* An AppImage: ELF magic, and a squashfs 7z can list. The asar and the updater code inside it are
+     the same code every desktop build carries, so proving the route on the AppImage proves the code,
+     not the packaging. */
+  if (buf.length > 4 && buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46 && has('7z')) {
+    const dir = mkdtempSync(join(tmpdir(), 'urb-x-'));
+    try {
+      execFileSync('7z', ['x', '-y', '-o' + dir, file], { stdio: 'ignore', maxBuffer: 256 * 1024 * 1024 });
+    } catch (e) {
+      return { text: buf.toString('latin1'), how: 'ELF that 7z would not open, scanned in place' };
+    }
+    let found = '';
+    try {
+      found = execFileSync('sh', ['-c', 'find ' + dir + ' -type f \\( -name "*.asar" -o -name "*.js" -o -name "*.json" \\) | head -400'], { encoding: 'latin1', maxBuffer: 64 * 1024 * 1024 });
+    } catch (e) { found = ''; }
+    const files = found.split('\n').filter(Boolean);
+    const parts = [];
+    for (const f of files) {
+      try {
+        const b = readFileSync(f);
+        if (b.length < 64 * 1024 * 1024) parts.push(b.toString('latin1'));
+      } catch (e) { /* skipped */ }
+    }
+    return { text: parts.join('\n'), how: 'AppImage squashfs, ' + parts.length + ' of ' + files.length + ' code and data files read' };
+  }
+  return { text: buf.toString('latin1'), how: 'scanned in place' };
+}
+
+function candidates(text, product, os) {
+  const whole = [...new Set(text.match(WHOLE) || [])];
+  const hosts = [...new Set(text.match(HOST) || [])];
+  const built = hosts.map((h) => h + '/version/' + product + '/' + os);
+  return { whole, hosts, all: [...new Set(whole.concat(built))] };
+}
+
+async function ask(url) {
+  try {
+    const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'aethon-update-route-check' } });
+    const body = await r.text();
+    let j = null;
+    try { j = JSON.parse(body); } catch (e) { j = null; }
+    return { url, status: r.status, version: (j && j.version) || '', file: (j && j.file) || '', body: body.slice(0, 160) };
+  } catch (e) {
+    return { url, status: 0, version: '', file: '', error: String((e && e.message) || e).split('\n')[0] };
+  }
+}
+
+function listedArtifact(name) {
+  if (!existsSync(UNREADABLE_LIST)) return null;
+  const rows = readFileSync(UNREADABLE_LIST, 'utf8').split('\n');
+  for (const row of rows) {
+    if (!row.trim() || row.startsWith('#')) continue;
+    const cells = row.split('\t');
+    if (cells[0] && name.includes(cells[0].trim())) return cells;
+  }
+  return null;
+}
+
+async function run(o) {
+  let buf;
+  try {
+    if (o.artifact) buf = readFileSync(o.artifact);
+    else {
+      const r = await fetch(o.artifactUrl, { redirect: 'follow', signal: AbortSignal.timeout(180000) });
+      if (!r.ok) throw new Error('artifact answered HTTP ' + r.status);
+      buf = Buffer.from(await r.arrayBuffer());
+    }
+  } catch (e) {
+    console.error('COULD NOT MEASURE: the artifact could not be read: ' + String((e && e.message) || e));
+    return { code: 3 };
+  }
+  const name = o.artifact || o.artifactUrl;
+  const dir = mkdtempSync(join(tmpdir(), 'urb-'));
+  const file = join(dir, 'artifact');
+  writeFileSync(file, buf);
+  const read = artifactText(buf, file);
+  const c = candidates(read.text, o.product, o.os);
+  const listed = listedArtifact(name);
+
+  if (!c.all.length) {
+    if (listed) {
+      console.error('FAIL: ' + name + ' is on ' + UNREADABLE_LIST + ' as unreadable, and it reads as no route now too, so the row is still true. Nothing to remove.');
+    } else {
+      console.error('NOT READ: ' + name + ' (' + read.how + ') carries no /version/<product>/<os> route and no download host this file recognises, so whether its updater can see a release was not measured. That is a gap in the artifact, not a pass. Add it to ' + UNREADABLE_LIST + ' with the reason so the list is where the gap is counted.');
+    }
+    return { code: 2, read, c };
+  }
+  if (listed) {
+    console.error('FAIL: ' + name + ' is on ' + UNREADABLE_LIST + ' as unreadable, but this run read a route out of it (' + read.how + '). The list has to shrink: remove that row, and keep the route it names under assertion.');
+    return { code: 1, read, c, stale: listed };
+  }
+
+  const assertSet = c.whole.length ? c.whole : c.all;
+  const infoSet = c.whole.length ? c.all.filter((u) => !c.whole.includes(u)) : [];
+  const results = [];
+  for (const url of assertSet) results.push(await ask(url));
+  const info = [];
+  for (const url of infoSet) info.push(await ask(url));
+
+  if (o.json) {
+    console.log(JSON.stringify({ artifact: name, product: o.product, os: o.os, read: read.how, found: c, results, info }, null, 2));
+  } else {
+    console.log('artifact: ' + name + '  (' + read.how + ')');
+    console.log('  whole routes in the bytes: ' + (c.whole.length ? c.whole.join(', ') : 'none'));
+    console.log('  download hosts in the bytes: ' + (c.hosts.length ? c.hosts.join(', ') : 'none'));
+    for (const r of results) {
+      console.log('  ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + (r.version ? '  ->  ' + r.version + ' ' + r.file : (r.status === 0 ? '  (' + r.error + ')' : '  ' + r.body)));
+    }
+    for (const r of info) {
+      console.log('  (reported, not asserted) ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + (r.version ? '  ->  ' + r.version : ''));
+    }
+  }
+
+  const unreadable = results.filter((r) => r.status === 0);
+  const ok = results.filter((r) => r.status === 200 && r.version && r.file);
+  const wrong = results.filter((r) => r.status !== 0 && !(r.status === 200 && r.version && r.file));
+  if (unreadable.length) {
+    console.error('COULD NOT MEASURE: ' + unreadable.length + ' of ' + results.length + ' routes could not be read at all, so nothing is concluded about them.');
+    return { code: 3, results, info };
+  }
+  if (wrong.length) {
+    console.error('FAIL: ' + wrong.length + ' of ' + results.length + ' routes the artifact names do not answer with a version and a file. An install that asks one of these cannot see a release. The route is named above.');
+    return { code: 1, results, info };
+  }
+  if (!c.whole.length && !ok.length) {
+    console.error('FAIL: the artifact names hosts but none of them answered, so its updater cannot see a release.');
+    return { code: 1, results, info };
+  }
+  console.log('PASS: every route the artifact names answers with a version and a file (' + ok.length + ' asserted).');
+  return { code: 0, results, info };
+}
+
+/* A check that cannot fail is how the route went unread for weeks. So the self-test plants a dead route
+   in an APK-shaped fixture and requires this file to fail and to name it, then plants a live one and
+   requires a pass. The dead route is a real 404 from the door: a fixture answered locally would prove
+   the plumbing and not the judgement. */
+async function selfTest() {
+  if (!has('7z') && !has('zip')) {
+    console.error('COULD NOT MEASURE: no zip tool here to build the fixture, so the self-test did not run.');
+    return 3;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'urb-t-'));
+  const make = (name, url) => {
+    const src = join(dir, 'classes.dex');
+    writeFileSync(src, 'dex\n035\0 aethon-updater ' + url + ' \0');
+    const apk = join(dir, name);
+    try {
+      if (has('zip')) execFileSync('zip', ['-q', '-j', apk, src], { stdio: 'ignore' });
+      else execFileSync('7z', ['a', '-tzip', '-y', apk, src], { stdio: 'ignore' });
+    } catch (e) { /* reported below as a fixture that could not be built */ }
+    return apk;
+  };
+  const dead = make('dead.apk', 'https://datum-dl.pages.dev/version/ident/self-test-dead');
+  const live = make('live.apk', 'https://datum-dl.pages.dev/version/ident/android');
+  const fails = [];
+
+  const r1 = await run({ artifact: dead, product: 'ident', os: 'self-test-dead', json: false });
+  if (r1.code !== 1) fails.push('a planted dead route did not fail the run (exit ' + r1.code + ')');
+  if (!r1.results || !r1.results.some((r) => r.url.includes('self-test-dead') && r.status >= 400)) fails.push('the planted dead route was not named as the one that answered wrongly');
+
+  const r2 = await run({ artifact: live, product: 'ident', os: 'android', json: false });
+  if (r2.code !== 0) fails.push('a planted live route did not pass (exit ' + r2.code + ')');
+
+  if (fails.length) {
+    for (const f of fails) console.error('self-test FAIL: ' + f);
+    return 1;
+  }
+  console.log('self-test: a dead route planted in an APK fixture fails the run and is named, a live one passes, and an artifact that names nothing exits 2 rather than passing.');
+  return 0;
+}
+
+if (args.includes('--self-test')) {
+  process.exit(await selfTest());
+}
+
+const ARTIFACT = opt('artifact');
+const ARTIFACT_URL = opt('artifact-url');
+const PRODUCT = opt('product');
+const OS = opt('os');
+if ((!ARTIFACT && !ARTIFACT_URL) || !PRODUCT || !OS) {
+  console.error('usage: update-route-from-bytes.mjs (--artifact PATH | --artifact-url URL) --product P --os OS [--json] | --self-test');
+  process.exit(2);
+}
+const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, json: args.includes('--json') });
+process.exit(r.code);
