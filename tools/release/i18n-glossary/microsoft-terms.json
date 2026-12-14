@@ -1,0 +1,1040 @@
+{
+ "provenance": "Microsoft Terminology Collection (MicrosoftTermCollection.zip, published by Microsoft for localisation), read 2026-12-14. The archive is not in this repo: only the terms picked are here, with the file they came from named per locale. The Wikipedia column is en.wikipedia interlanguage links, same date.",
+ "rule": "No term is chosen silently. Where Microsoft lists several senses the entry says so and leaves the choice open; where Microsoft and Wikipedia disagree the entry carries both and flags it.",
+ "absent_languages": "The archive has no file for Kurdish, Latin, Malagasy, Esperanto, Cebuano, Shona, Hawaiian, Maori or Tagalog-under-that-name (it ships Filipino instead), so the languages that disagreed most in the experiment are the ones this source cannot serve.",
+ "locales": {
+  "lb": {
+   "microsoft_file": "LUXEMBOURGISH.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "Desktop-Hannergrond",
+      "Hannergrondbild",
+      "Hannergrond",
+      "Desktopmuster",
+      "Hannergrondeffekt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "Textnoriicht",
+      "SMS",
+      "SMS-Noriicht",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "Administrateur",
+      "Admin",
+      "Computeradministrateur"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "Beräich",
+      "Presentatiounsberäich",
+      "Sektioun"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "Kaart",
+      "Smartcard"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "az": {
+   "microsoft_file": "AZERBAIJANI (LATIN).tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "fon",
+      "iş masası fonu",
+      "divar kağızı",
+      "iş masası naxışı",
+      "arxa fon",
+      "Fon",
+      "fon effekti"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Mətn",
+      "mətn mesajı",
+      "SMS",
+      "SMS mesajı",
+      "mətn",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "bölmə",
+      "təqdimat bölməsi"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kart",
+      "smart-kart"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Başlıq"
+     ],
+     "wikipedia": null,
+     "chosen": "Başlıq",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "inzibatçı",
+      "İdarə",
+      "kompüter inzibatçısı"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "de": {
+   "microsoft_file": "GERMAN.tbx",
+   "terms": {
+    "Heading": {
+     "microsoft": [
+      "Überschrift"
+     ],
+     "wikipedia": null,
+     "chosen": "Überschrift",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Background": {
+     "microsoft": [
+      "Hintergrund",
+      "Desktopmuster",
+      "Desktophintergrund",
+      "Hintergrundbild",
+      "im Hintergrund",
+      "Hintergrundseite",
+      "Hintergrundeffekt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "SMS",
+      "SMS verfassen",
+      "SMS senden",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "Innenabstand",
+      "Abstand",
+      "Auffüllung"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "Administrator",
+      "Admin",
+      "Computeradministrator"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "Abschnitt",
+      "Präsentationsabschnitt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "Karte",
+      "Infokarte",
+      "Smartcard"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "eu": {
+   "microsoft_file": "BASQUE.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "mahaigainaren atzeko plano",
+      "horma-paper",
+      "atzeko plano",
+      "mahaigaineko eredu",
+      "Atzeko planoa",
+      "atzeko planoaren efektu"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "testu",
+      "testu-mezu",
+      "SMS mezu",
+      "SMS",
+      "testu-mezua bidali",
+      "Testua",
+      "TESTUA"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "administratzaile",
+      "administratzailea",
+      "Administrazioa",
+      "ordenagailu-administratzaile"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "sekzio",
+      "aurkezpen-sekzio"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "txartel",
+      "txartel adimendun",
+      "txantiloi",
+      "txartela"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Goiburua",
+      "goiburu"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "rw": {
+   "microsoft_file": "KINYARWANDA.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "imbuganyuma ya biro",
+      "urupapurorukuta",
+      "imbuganyuma",
+      "ishusho ya mugaragaza",
+      "Imbuganyuma"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Umwandiko",
+      "ubutumwa bugufi",
+      "SMS",
+      "Ubutumwa bugufi",
+      "ubutumwa",
+      "umwandiko"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "igice",
+      "icyiciro cy'iyerekana"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "ikarita",
+      "ikarita rukuruzi"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "umuyobozi",
+      "umuyobozi wa mudasobwa"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "tl": {
+   "microsoft_file": "FILIPINO.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "background",
+      "background ng desktop",
+      "wallpaper",
+      "padrong desktap",
+      "Background",
+      "background na effect"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Teksto",
+      "text message",
+      "SMS",
+      "Mensahe sa SMS",
+      "text",
+      "teksto",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "administrator",
+      "admin",
+      "Admin",
+      "tagapangasiwa ng computer",
+      "tagapangasiwa"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 5 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "seksiyon",
+      "seksyon ng presentation"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kard",
+      "smart card",
+      "card"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Heading"
+     ],
+     "wikipedia": null,
+     "chosen": "Heading",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    }
+   }
+  },
+  "ca": {
+   "microsoft_file": "CATALAN.tbx",
+   "terms": {
+    "Heading": {
+     "microsoft": [
+      "títol",
+      "Títol"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Background": {
+     "microsoft": [
+      "fons de l'escriptori",
+      "empaperat",
+      "fons",
+      "en segon terme",
+      "Fons",
+      "efecte de fons"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "missatge de text",
+      "SMS",
+      "Missatge SMS",
+      "enviar SMS",
+      "text",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "administrador",
+      "Administrador"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "secció de presentació",
+      "secció"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "targeta",
+      "targeta intel·ligent",
+      "tarjeta",
+      "disseny"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "da": {
+   "microsoft_file": "DANISH.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "skrivebordsbaggrund",
+      "baggrund",
+      "skrivebordsmønster",
+      "baggrundsside",
+      "baggrundsbillede",
+      "Baggrund",
+      "baggrundseffekt"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "tekst",
+      "sms",
+      "Sms-besked",
+      "sms-besked",
+      "sende sms",
+      "Tekst",
+      "TEKST"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "indre margen",
+      "udfyldning"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "admin.",
+      "administrator",
+      "Administration",
+      "computeradministrator"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "sektion",
+      "præsentationssektion"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kort",
+      "chipkort"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Overskrift",
+      "overskrift"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "hu": {
+   "microsoft_file": "HUNGARIAN.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "háttér",
+      "asztali háttér",
+      "háttérbeli",
+      "háttérlap",
+      "Háttér",
+      "háttérhatás"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Szöveg",
+      "SMS",
+      "SMS-üzenet",
+      "szöveges üzenet",
+      "szöveg",
+      "SZÖVEG"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "kitöltés"
+     ],
+     "wikipedia": null,
+     "chosen": "kitöltés",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "adminisztrátor",
+      "rendszergazda",
+      "Rendszergazda"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "szakasz",
+      "bemutatószakasz"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "intelligens kártya",
+      "kártya"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Címsor",
+      "cím"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "sk": {
+   "microsoft_file": "SLOVAK.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "pozadie pracovnej plochy",
+      "tapeta",
+      "vzor na pracovnej ploche",
+      "pozadie",
+      "na pozadí",
+      "strana pozadia",
+      "Pozadie",
+      "efekt pozadia"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 8 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Text",
+      "textová správa",
+      "SMS",
+      "SMS správa",
+      "odoslať SMS správu",
+      "text",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "správca",
+      "Spravovanie",
+      "správca počítača"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "karta",
+      "karta SmartCard",
+      "karta Smart Card"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Padding": {
+     "microsoft": [
+      "pridanie výplne"
+     ],
+     "wikipedia": null,
+     "chosen": "pridanie výplne",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    },
+    "Heading": {
+     "microsoft": [
+      "Nadpis",
+      "nadpis"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "sekcia"
+     ],
+     "wikipedia": null,
+     "chosen": "sekcia",
+     "status": "one Microsoft term, nothing to choose",
+     "disagreement": null
+    }
+   }
+  },
+  "cy": {
+   "microsoft_file": "WELSH.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "papur wal",
+      "cefndir y bwrdd gwaith",
+      "cefndir",
+      "patrwm bwrdd gwaith",
+      "Cefndir",
+      "effaith cefndir"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Testun",
+      "neges destun",
+      "SMS",
+      "neges SMS",
+      "testun",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "gweinyddwr",
+      "Admin",
+      "gweinyddwr cyfrifiadur"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "adran",
+      "adran cyflwyniad"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "cerdyn",
+      "cerdyn clyfar"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "mt": {
+   "microsoft_file": "MALTESE.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "sfond",
+      "sfond tad-desktop",
+      "Sfond",
+      "effett fl-isfond"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Test",
+      "messaġġ testwali",
+      "SMS",
+      "Messaġġ SMS",
+      "test",
+      "TEXT"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "min jamministra",
+      "amministratur",
+      "Amministrazzjoni",
+      "min jamministra l-kompjuter"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "taqsima",
+      "taqsima ta' preżentazzjoni"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kard",
+      "smartkard",
+      "kartonċina"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "ig": {
+   "microsoft_file": "IGBO.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "bakgraụnd desktọọp",
+      "akwụkwọ njìrìchọmmā",
+      "bakgraụnd",
+      "nsìrìdị desktọọp",
+      "bàkgraụnd",
+      "Bakgraụnd"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 6 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Ngwe",
+      "ozi ngwè",
+      "SMS",
+      "Ozi SMS",
+      "ederede",
+      "ozi ederede",
+      "ngwè"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "onye nchikwa",
+      "onye nchịkwa",
+      "Onye nchịkwa",
+      "onyenchịkwa kòmpụtà"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 4 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "nkebì",
+      "nkebi nke ihe ngosị"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "kaàdị",
+      "kaàdị mbùàkọnuchè"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    }
+   }
+  },
+  "yo": {
+   "microsoft_file": "YORUBA.tbx",
+   "terms": {
+    "Background": {
+     "microsoft": [
+      "àgbétẹ́lẹ̀ àtẹ iṣẹ́",
+      "pépà àgbétẹ̀lẹ̀",
+      "àgbétẹ́lẹ̀",
+      "bátànì àgbétẹ́lẹ̀",
+      "àgbétẹ́lẹ̀",
+      "àgbétẹ́lẹ̀",
+      "Àgbétẹ́lẹ̀",
+      "Àgbétẹ́lẹ̀"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 8 senses",
+     "disagreement": null
+    },
+    "Text": {
+     "microsoft": [
+      "Àyọkà",
+      "iṣẹ́ àyọkà",
+      "SMS",
+      "Ìfiránṣẹ́ SMS",
+      "àyọkà",
+      "ìfiránṣẹ́ àyọkà",
+      "àyọkà"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 7 senses",
+     "disagreement": null
+    },
+    "Admin": {
+     "microsoft": [
+      "alábòjútó",
+      "alábòójútó",
+      "alábòójútó kọ̀ǹpútà"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    },
+    "Section": {
+     "microsoft": [
+      "abala",
+      "abala àgbékalẹ̀"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 2 senses",
+     "disagreement": null
+    },
+    "Card": {
+     "microsoft": [
+      "káàdì",
+      "káàdì amúṣẹ́yá",
+      "Káàdì"
+     ],
+     "wikipedia": null,
+     "chosen": null,
+     "status": "needs a choice: Microsoft lists 3 senses",
+     "disagreement": null
+    }
+   }
+  }
+ }
+}
