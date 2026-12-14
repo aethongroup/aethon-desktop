@@ -746,28 +746,26 @@ adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
 # logs nothing and is not evidence of anything, so the loop keeps going rather than reading a blank as a
 # pass; and after each miss it presses elsewhere, so nothing is left armed.
 #
-# The control's centre is at 33.8% of the width, but the phone's dock floats over the bottom of this sheet -
-# it is drawn from 18% to 82% of the width at 87% to 96% of the height - and the erase control is the last
-# element, so its centre is under the dock. Its left edge is not: the button starts at 4% of the width and
-# the dock at 18%, so the first point tried is 10%, then 15%, and only then the centre. The frame after each
-# attempt is kept, so a press that landed on the dock can be seen rather than argued about.
+# The control's centre is at 33.8% of the width and, now that the sheet's scroller reserves the dock's
+# measured height, at 82.5% of the height - above the dock, which starts at 87%. This presses the centre,
+# because the point of the fix is that the centre is reachable; a press that dodged the dock would leave the
+# bug in place. The small sweep is for the height, which moves with the safe-area inset, and every attempt
+# keeps its own frame.
 ELSEWHERE_X=$((DW*30/1000)); ELSEWHERE_Y=$((DH*313/1000))
-TP_ARMED=""; TP_POINT=""; TP_X=""; n=0
-for xpct in 100 150 338; do
-  for dy in 0 -40 40 -80 80 -140 140; do
-    n=$((n+1))
-    adb logcat -c >/dev/null 2>&1
-    adb shell input tap "$((DW*xpct/1000))" "$((DH*923/1000 + dy))" >/dev/null 2>&1 || true
-    sleep 1.6
-    adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
-    adb exec-out screencap -p > "ev/twopress-try-$n.png" 2>/dev/null || true
-    if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
-      TP_X="$((DW*xpct/1000))"; TP_POINT="$((DH*923/1000 + dy))"
-      TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
-      break 2
-    fi
-    adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
-  done
+TP_ARMED=""; TP_POINT=""; TP_X="$((DW*338/1000))"; n=0
+for dy in 0 -40 40 -80 80; do
+  n=$((n+1))
+  adb logcat -c >/dev/null 2>&1
+  adb shell input tap "$TP_X" "$((DH*825/1000 + dy))" >/dev/null 2>&1 || true
+  sleep 1.6
+  adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
+  adb exec-out screencap -p > "ev/twopress-try-$n.png" 2>/dev/null || true
+  if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
+    TP_POINT="$((DH*825/1000 + dy))"
+    TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
+    break
+  fi
+  adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
 done
 if [ -z "$TP_ARMED" ]; then
   fail "no destructive control armed on any pressed point, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png)"
