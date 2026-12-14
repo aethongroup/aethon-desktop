@@ -1972,7 +1972,7 @@ jobs:
 
   web-payload-is-a-zip:
     name: Every published web payload is a zip, read from the bytes
-    # On 2026-12-14 https://datum-dl.pages.dev/version/prism/web named prism-web-v329d65a, whose asset began
+    # On 2026-12-14 the /version/prism/web route named prism-web-v329d65a, whose asset began
     # 1f 8b 08 - a gzipped tar named .zip, which a phone's file manager refuses. Four products beside it were
     # real zips, and nothing was checking: the workflow that builds PRISM's payload proves it by unpacking, and
     # that release was created through the API with no run behind it. A release made by a token has no workflow
