@@ -135,6 +135,15 @@ jobs:
         run: node tools/release/i18n-two-sided-sweep.mjs --gate
       - name: The two-sided sweep still splits the two buckets
         run: node tools/release/i18n-two-sided-sweep.mjs --self-test
+      - name: CORTEX's untranslated scan, which asks a wider question than the build's guard (report only)
+        # The build's guard refuses a value identical to its English key, in non-Latin languages only. This asks
+        # three questions the guard does not: a key MISSING from a locale file (which falls back to English on
+        # screen), a value identical to the key in ANY script, and a value that is three or more English words in
+        # a row. Its baseline is pinned at what a person has accepted - 114 findings - and the rest is reported,
+        # not hidden: run with --update would pin them all, which is the one thing that would make it worthless.
+        continue-on-error: true
+        working-directory: cortex/site-src
+        run: python3 scripts/untranslated-scan.py
       - name: Which locales mention a product name least (report only, never fails)
         # The list above can only catch a spelling somebody wrote down, and the next language pack will bring
         # one nobody has listed. This ranks each locale against the median of its own product, so a language
