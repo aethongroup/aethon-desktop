@@ -837,6 +837,40 @@ else
   echo "the display is updating; driving the picker"
   adb shell dumpsys window | grep -a mCurrentFocus > "$EV/picker-focus.txt" 2>&1 || true
   cat "$EV/picker-focus.txt"
+  # tap_text_seen <text> [tries] - is it in the tree, without pressing anything
+  tap_text_seen() {
+    local want="$1" tries="${2:-5}" i line
+    for i in $(seq 1 "$tries"); do
+      adb shell rm -f /sdcard/ui2.xml >/dev/null 2>&1 || true
+      adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+      adb shell ls /sdcard/ui2.xml >/dev/null 2>&1 || { sleep 1; continue; }
+      rm -f "$EV/ui-picker.xml"
+      adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
+      [ -s "$EV/ui-picker.xml" ] || { sleep 1; continue; }
+      line=$(python3 "$HERE/find-node.py" "$EV/ui-picker.xml" "$want")
+      [ -n "$line" ] && return 0
+      sleep 1
+    done
+    return 1
+  }
+  # tap_text_then <want> <tries> <expect> [presses] - press, and count the press only when the screen
+  # shows what the press was for.
+  #
+  # A press is not evidence that it landed. Three runs in a row pressed "Download" in the system
+  # picker and stayed on the device root, and each time the gate called it a stalled emulator: the
+  # row is found and tapped while the picker's window is still animating in, and a tap during that
+  # animation is dropped. The screenshot taken afterwards shows the screen before the press, which
+  # looks exactly like a screen that ignored it. So the press is repeated until the thing it was for
+  # is on screen, and only then does it count.
+  tap_text_then() {
+    local want="$1" tries="${2:-6}" expect="$3" presses="${4:-3}" n
+    for n in $(seq 1 "$presses"); do
+      tap_text "$want" "$tries" || return 1
+      if tap_text_seen "$expect" 5; then return 0; fi
+      echo "'$want' was pressed and '$expect' is not on the screen yet (press $n of $presses)"
+    done
+    return 1
+  }
   # tap_text <text> [tries] - the picker is a normal app, so its buttons are in the tree
   tap_text() {
     local want="$1" tries="${2:-8}" i line
@@ -936,11 +970,11 @@ else
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     sleep 2
   fi
-  if [ "$KIND" = "tree" ] && tap_text "download" 6; then
+  if [ "$KIND" = "tree" ] && tap_text_then "download" 6 "ferry-gate" 3; then
     shot folder-picker-downloads
-    if tap_text "ferry-gate" 8; then
+    if tap_text_then "ferry-gate" 8 "use this folder" 2; then
       shot folder-picker-inside
-      tap_text "use this folder" 8 || true
+      tap_text_then "use this folder" 6 "allow" 2 || true
       shot folder-picker-confirm
       tap_text "allow" 8 || true
       sleep 8
