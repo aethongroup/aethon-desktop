@@ -352,17 +352,19 @@ jobs:
           # shipped silently changes what a person downloads; the sha below is what makes it visible.
           KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v9/kit-v9.tgz"
           KIT_SHA="6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be"
-          # Follow redirects. The download host answered 302 on 14 December (run 49240591370, 0 bytes) and
-          # the step failed closed on the code alone; the same URL answers 200 from elsewhere, so the host
-          # is inconsistent rather than the kit being gone. The sha pin below is what makes the bytes safe,
-          # and a redirect that ends at a login page or an HTML error fails it, so following is not a
-          # weakening: the final response code is still asserted, and the effective URL is printed.
-          read -r code url < <(curl -sSL --max-redirs 5 -o kit.tgz -w '%{http_code} %{url_effective}' "$KIT_URL") || code="000"
-          echo "kit: HTTP $code from $KIT_URL (final $url), $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
-          if [ "$code" != "200" ]; then echo "FAIL: the kit fetch answered HTTP $code, not 200"; head -c 400 kit.tgz || true; exit 1; fi
+          # The download host is flaky, measured twice on 14 December: run 49240591370 got a 302 with a
+          # 0-byte body, and run 49242035411 got 85141 bytes with curl reporting HTTP 000 (a transfer that
+          # died mid-body). Neither is a missing kit. The sha256 pin is what guarantees the bytes - it is
+          # the whole guarantee for an unauthenticated fetch - so the pin decides and the status code is
+          # reported alongside it rather than gating on its own. Retries and redirect-following only give
+          # the pin a fair chance to be checked.
+          curl -sSL --retry 5 --retry-all-errors --retry-delay 2 --max-redirs 5 \
+            -o kit.tgz -w '%{http_code} %{url_effective}' "$KIT_URL" > kit.code || true
+          code=""; url=""; read -r code url < kit.code || true
+          echo "kit: HTTP ${code:-000} from $KIT_URL (final ${url:-none}), $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
           got=$(sha256sum kit.tgz | cut -d' ' -f1)
-          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: the kit is $got, this workflow pins $KIT_SHA"; exit 1; fi
-          echo "kit sha256 $got matches the pin"
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: the kit is $got (HTTP ${code:-000}), this workflow pins $KIT_SHA"; exit 1; fi
+          echo "kit sha256 $got matches the pin (HTTP ${code:-000})"
           tar -xzf kit.tgz
           cd host
           # The four fields a right-click shows come from the kit's csproj, which ships
