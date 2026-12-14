@@ -2702,3 +2702,35 @@ This belongs with "a cancelled run did not measure": both are a green that does 
 One reports success from a run that did not happen; the other reports success from an action no person could
 take. Anything a harness does with the device's cooperation - tap, swipe, type, screenshot - has to be shown to
 be something the person in front of the screen could do, or it is a fact about the harness.
+
+## The first "FAIL:" in a job log is the script's own source, and a run's workflow name is not its product
+
+Two shortcuts in reading a run, both of which produced a confident wrong answer on 2026-12-14, both from
+reading a stream and believing what turned up in it.
+
+**The failure line.** GitHub prints a step's script before running it, so a log contains the source text of
+every check - `test -f tools/release/icon-png-check.py || { echo "FAIL: ..."; exit 1; }` is printed whether or
+not the file exists. Grepping for the first line that contains "FAIL:" finds the source, not the firing, and it
+reads exactly like evidence. It was reported to a product's lane as the cause of eleven failures; the lane read
+the runs and found the script present and executing on both branches. Re-measured properly, run 49257324762
+job `release / finalize` ends:
+
+    every platform's assets are on ferry-v0.1.9
+    FAIL: ferry-v0.1.9's body names no shell build, so it cannot be checked against its assets
+    ##[error]Process completed with exit code 1.
+
+The rule: a failure line is the last real output before the step's error line, not the first line that looks
+like a failure. The step's own `##[error]` usually carries only "Process completed with exit code 1" - the
+sentence that explains it is the last line the step printed before that.
+
+**The workflow name.** `desktop-release.yml` is a reusable workflow that five products call, and its runs land
+on main with no product identity in the run's name. A run list read by workflow name attributes one product's
+failure to another - in that same window, desktop-release.yml runs that were EON's were being counted as
+FERRY's.
+
+The rule: a run is identified by what it says about itself - the version string, the product name in the
+release note, the tag it created, the artifact names - and never by which workflow file it ran under. Where a
+workflow is shared, the name shortcut is not merely imprecise, it is wrong.
+
+Both rules are the same rule as the rest of this file: ask what kind of thing you are reading before you
+believe it. A line in a log is not a verdict, and a workflow name is not a product.
