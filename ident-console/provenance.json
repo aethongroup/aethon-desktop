@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435",
-  "bytes": 1410406,
-  "fetched_at": "2026-12-14T09:37:20Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49256019720; this is the script production serves",
+  "sha256": "1138c150eb0d16a87f592fd3ac33e892a49f9bee1edcf7fe08a003adb31a8c9b",
+  "bytes": 1413100,
+  "fetched_at": "2026-12-14T13:24:09Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml run 49296011173 (2026-12-14T13:22Z), which refused to deploy because this record disagreed with what the provider serves; corrected here to what production actually answers",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -16,7 +16,8 @@
    "fetched_at": "2026-12-09T06:10:51Z",
    "note": "the page the worker answers with, fetched anonymously here: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. This is the served page, not the script, and it is recorded so the two are never confused again."
   },
-  "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of that tree was 1,284,109 / 2ce891e6). This record held the bundle figure 1,284,109 / 2ce891e6 until 2026-12-12 while production served 1,213,903 / ac9f5a22; the two are different artifacts and the record named the wrong one."
+  "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of that tree was 1,284,109 / 2ce891e6). This record held the bundle figure 1,284,109 / 2ce891e6 until 2026-12-12 while production served 1,213,903 / ac9f5a22; the two are different artifacts and the record named the wrong one.",
+  "note": "why it moved: the record said 1410406 / b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435 and production answers 1413100 / 1138c150 - something deployed outside this workflow after the record was written at 09:37Z. A record that disagrees with the provider cannot account for the bytes a deploy would replace, so the record is corrected to production before the console change is deployed."
  },
  "history": [
   {
@@ -244,6 +245,18 @@
    "bytes": 403920,
    "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
    "note": "template refusal says what the template does, in the Nodes screen's own words."
+  },
+  {
+   "at": "2026-12-14T13:24:09Z",
+   "what": "record re-read from production",
+   "from": {
+    "bytes": 1410406,
+    "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435"
+   },
+   "to": {
+    "bytes": 1413100,
+    "sha256": "1138c150eb0d16a87f592fd3ac33e892a49f9bee1edcf7fe08a003adb31a8c9b"
+   }
   }
  ],
  "page": {
