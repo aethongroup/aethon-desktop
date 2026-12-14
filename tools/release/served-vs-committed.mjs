@@ -13,7 +13,7 @@
  * Exit 0 every measured product matches, 1 drift, 3 nothing could be measured.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,10 +21,22 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
 const products = JSON.parse(readFileSync(path.join(here, 'products.json'), 'utf8'));
 
+/* A product this check cannot measure is a fact to be recorded, not a third state that reads like a pass.
+   The gaps file names each one with where its tree actually lives; a product that is NOT MEASURED and is
+   not listed there fails, and a line that is no longer true is reported so it gets removed. */
+const gapsPath = path.join(here, 'served-vs-committed.gaps.txt');
+const gaps = new Map();
+if (existsSync(gapsPath)) {
+  for (const line of readFileSync(gapsPath, 'utf8').split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const [name, ...rest] = line.split('\t');
+    if (name && rest.length) gaps.set(name.trim(), rest.join('\t').trim());
+  }
+}
 const rows = [];
 const derive = (product, dir) => {
   try {
-    return { id: execFileSync('python3', [path.join(here, 'build-id.py'), product, '--from-tree', dir], { cwd: repo, encoding: 'utf8' }).trim(), why: '' };
+    return { id: execFileSync('python3', [path.join(here, 'build-id.py'), product, '--from-tree', dir], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(), why: '' };
   } catch (e) {
     return { id: '', why: String(e.stdout || '') + String(e.stderr || '') };
   }
@@ -55,14 +67,29 @@ for (const [name, p] of Object.entries(products)) {
   else rows.push({ name, verdict: d.id === s.id ? 'MATCH' : 'DRIFT', why: '', derived: d.id, served: s.id });
 }
 
+/* Fold the gaps file in: known gaps stay named, and anything else that cannot be measured is a failure. */
+for (const r of rows) {
+  if (r.verdict !== 'NOT MEASURED') continue;
+  if (gaps.has(r.name)) { r.verdict = 'KNOWN GAP'; r.why = gaps.get(r.name); }
+  else r.verdict = 'UNEXPECTED GAP';
+}
+const stale = [];
+for (const name of gaps.keys()) {
+  const row = rows.find((r) => r.name === name);
+  if (row && row.verdict !== 'KNOWN GAP') stale.push(name);
+}
 const w = Math.max(...rows.map((r) => r.name.length), 7);
 for (const r of rows) {
   console.log(`${r.name.padEnd(w)}  ${r.verdict.padEnd(12)}  committed ${(r.derived || '-').padEnd(9)}  served ${(r.served || '-').padEnd(16)}${r.why ? '  ' + r.why : ''}`);
 }
 const measured = rows.filter((r) => r.verdict === 'MATCH' || r.verdict === 'DRIFT');
 const drift = rows.filter((r) => r.verdict === 'DRIFT');
-const silent = rows.filter((r) => r.verdict === 'NOT MEASURED');
-console.log(`\n${measured.length} measured, ${drift.length} drifted, ${silent.length} not measured`);
+const known = rows.filter((r) => r.verdict === 'KNOWN GAP');
+const unexpected = rows.filter((r) => r.verdict === 'UNEXPECTED GAP');
+console.log(`\n${measured.length} measured, ${drift.length} drifted, ${known.length} known gap(s), ${unexpected.length} unexpected gap(s)`);
+if (stale.length) console.log('STALE GAP: ' + stale.join(', ') + ' is listed in served-vs-committed.gaps.txt but is measurable now - remove the line');
 if (!measured.length) { console.log('NOT RUN: no product could be measured, so this says nothing about any surface'); process.exit(3); }
+if (unexpected.length) { console.log('UNEXPECTED GAP: ' + unexpected.map((r) => r.name).join(', ') + ' cannot be measured and the gaps file does not say why - that is a blind spot, not a pass'); process.exit(1); }
 if (drift.length) { console.log('DRIFT: ' + drift.map((r) => r.name).join(', ') + ' serve bytes this repository does not commit'); process.exit(1); }
-console.log('every measured surface serves the tree this repository commits');
+if (stale.length) process.exit(1);
+console.log('every measured surface serves the tree this repository commits, and every gap is named with where its tree lives');
