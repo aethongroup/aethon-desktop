@@ -18,5 +18,13 @@
         <data android:scheme="https" android:host="sentrix.aethongroup.workers.dev"/>
       </intent-filter>
     </activity>
+    <!-- The app has to come back after it replaces itself: the replacement kills this process and the person is
+         left on the home screen. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so the launch from here is
+         a launch of the new build. Found in LUCID first (77f126311). -->
+    <receiver android:name=".AfterUpdateReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>
