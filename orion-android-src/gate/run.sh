@@ -1867,60 +1867,146 @@ fi
 # the chevron was still hidden - and this gate could not have found it, because it measured a launcher with
 # five apps on it. A check that cannot reach the screen it is about cannot go red.
 #
-# This row pins every app the registry offers, restarts the app so the grid is built from stored pins the way
-# a person's would be, and judges only the chevron. The grid has to scroll for that rule to mean anything, so
-# a size where a full launcher still fits says NOT MEASURED rather than passing on a premise it never planted.
+# --- do pinned tiles survive the app being killed? ------------------------------------------------------
+# The row below seeds pins and restarts the app, and on 2026-12-14 the restarted app came back with five tiles:
+# {"pinned":32,"tiles":31,"sh":684,"ch":380,"scrolls":true} before the kill, tiles 5 after it. That is either a
+# write that had not reached disk or a shell that does not persist pins at all, and those two have different
+# owners - a flush window versus a product defect a person would notice. One reading cannot tell them apart, so
+# it is measured twice with different waits: seed, wait, force-stop, restart, count.
+echo "--- do pinned tiles survive the app being killed"
+count_after_restart() {  # <seconds to wait before the kill> -> prints "<tiles> <pinned>" or nothing
+  local seed json pinned
+  seed=$(python3 "$G/bridges.py" pin-all 2>/dev/null || true)
+  json=$(printf '%s\n' "$seed" | grep -m1 '^{.*}$' || true)
+  pinned=$(printf '%s' "$json" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("pinned") or 0)
+except Exception: print(0)' 2>/dev/null || true)
+  sleep "$1"
+  adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+  wait_layout >/dev/null 2>&1 || true
+  local full tiles
+  full=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+  tiles=$(printf '%s\n' "$full" | grep -m1 '^{.*}$' | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("tiles") or 0)
+except Exception: print(0)' 2>/dev/null || true)
+  if [ "${tiles:-0}" -gt 0 ] && [ "${pinned:-0}" -gt 0 ]; then printf '%s of %s tiles' "$tiles" "$pinned"; fi
+}
+P_SOON=$(count_after_restart 3)
+echo "  after a 3s wait:  ${P_SOON:-the probe did not answer}"
+P_LATE=$(count_after_restart 10)
+echo "  after a 10s wait: ${P_LATE:-the probe did not answer}"
+if [ -z "$P_SOON$P_LATE" ]; then
+  echo "  NOT MEASURED: the probe answered neither restart, so whether pinned tiles survive a kill was not measured"
+  NM=1
+else
+  LATE_TILES=${P_LATE%% *}
+  SOON_TILES=${P_SOON%% *}
+  # Nine is the floor: a default launcher carries five tiles, so nine or more is a seeded launcher that came back.
+  if [ -n "$P_LATE" ] && [ "${LATE_TILES:-0}" -ge 9 ]; then
+    if [ -n "$P_SOON" ] && [ "${SOON_TILES:-0}" -lt 9 ]; then
+      echo "  PASS with a caveat: a pinned launcher survives a 10s wait and a kill ($P_LATE), and does not"
+      echo "                     survive a 3s one ($P_SOON) - the shell's own save window, named rather than"
+      echo "                     called a defect, because it comes back once the write has landed."
+    else
+      echo "  PASS: a pinned launcher survives the app being killed ($P_LATE after 10s)"
+    fi
+  elif [ -n "$P_LATE" ]; then
+    verdict_fail "a pinned launcher does not survive the app being killed: after a 10s wait and a force-stop the restarted app carries $P_LATE (a 3s wait gave ${P_SOON:-no answer}), so the pins a person set are lost when the app is killed"
+  fi
+fi
+echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')"
+
+# This row pins every app the registry offers and judges only the chevron on the launcher that results. The grid
+# has to scroll for that rule to mean anything, so it used to seed once and restart, and on 2026-12-14 that
+# restart came back with five tiles: {"pinned":32,"tiles":31,"sh":684,"ch":380,"scrolls":true} before the
+# restart, tiles 5 after it (ev/fit-full-1280x691.json). The row was measuring whether the WebView had flushed
+# its storage to disk a second earlier, not whether the chevron appears. So the seed happens inside the loop,
+# after each restart, and the row judges the chevron on a grid it has just built.
+#
+# Two different things now get two different verdicts, using the seed's own numbers rather than a guess:
+#   - the seed pinned the whole catalogue and the grid still does not scroll -> NOT APPLICABLE at that size. The
+#     probe declared it; a full launcher that fits has no chevron to show.
+#   - the seed reports far fewer tiles than it pinned -> the premise never landed, and that stays NOT MEASURED.
 # It is the newest row and it has never passed, so it sits at the very end, after the bars row.
 echo "--- a full launcher at 1280x691 and 844x390 still shows its chevron"
-PINNED=$(python3 "$G/bridges.py" pin-all 2>/dev/null || true)
-echo "  the launcher seeded: ${PINNED:-the bridge did not answer}"
-case "$PINNED" in
-  *'"err"'*|'')
-    echo "  NOT MEASURED: the pins could not be seeded (${PINNED:-no answer}), so no scrolling grid was on screen and the chevron rule was not judged"
-    NM=1 ;;
-  *)
-    for SIZE in 1280x691 844x390; do
-      adb shell wm size "$SIZE" >/dev/null 2>&1
-      adb shell wm density 160 >/dev/null 2>&1
-      adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
-      adb logcat -c >/dev/null 2>&1 || true
-      adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
-      L=$(wait_layout)
-      echo "  $SIZE: ${L:-no layout line}"
-      if [ -z "$L" ]; then verdict_fail "the app reported no layout at $SIZE with a full launcher"; fi
-      FULL=""
-      for i in $(seq 1 10); do
-        FULL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
-        case "$FULL" in *'"gridFound":true'*) break ;; esac
-        sleep 2
-      done
-      # bridges.py prints how long the app took to appear before its reading; the object is the last line. On
-      # run 48959443349 the chatter made the scroll check parse nothing and the row said "a full launcher still
-      # fits ()" at both sizes while its own seeding line had just reported scrolls:true.
-      FULL_JSON=$(printf '%s\n' "$FULL" | grep -m1 '^{.*}$' || true)
-      printf '%s' "$FULL_JSON" > "ev/fit-full-$SIZE.json"
-      if ! printf '%s' "$FULL_JSON" | grep -q '"gridFound":true'; then
-        echo "  NOT MEASURED: the probe never found the grid at $SIZE with a full launcher, so the chevron was not judged"
-        NM=1; continue
-      fi
-      SCROLLS=$(printf '%s' "$FULL_JSON" | python3 -c 'import json,sys
+SEEDED_ANYWHERE=0
+NAPPLIC=0
+NMROW=0
+for SIZE in 1280x691 844x390; do
+  adb shell wm size "$SIZE" >/dev/null 2>&1
+  adb shell wm density 160 >/dev/null 2>&1
+  adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+  L=$(wait_layout)
+  echo "  $SIZE: ${L:-no layout line}"
+  if [ -z "$L" ]; then verdict_fail "the app reported no layout at $SIZE with a full launcher"; fi
+  # Seed after the restart, so what is judged is a grid built in this session and not what survived a kill.
+  SEED=$(python3 "$G/bridges.py" pin-all 2>/dev/null || true)
+  SEED_JSON=$(printf '%s\n' "$SEED" | grep -m1 '^{.*}$' || true)
+  printf '%s' "$SEED_JSON" > "ev/fit-seed-$SIZE.json"
+  echo "    the launcher seeded: ${SEED_JSON:-the bridge did not answer}"
+  SEED_NUM=$(printf '%s' "$SEED_JSON" | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+print("%s %s %s" % (d.get("pinned") or 0, d.get("tiles") or 0, "true" if d.get("scrolls") else "false"))' 2>/dev/null || true)
+  case "$SEED_NUM" in
+    '') echo "  NOT MEASURED: the pins could not be seeded at $SIZE (${SEED_JSON:-no answer}), so the chevron was not judged"
+        NM=1; continue ;;
+  esac
+  set -- $SEED_NUM
+  SEED_PINNED=$1; SEED_TILES=$2; SEED_SCROLLS=$3
+  # Fewer than nine tiles out of a catalogue of 20-32 means the seed did not build the full launcher: the
+  # premise is missing and nothing about the chevron was measured.
+  if [ "$SEED_TILES" -lt 9 ]; then
+    echo "  NOT MEASURED: at $SIZE the seed pinned $SEED_PINNED app(s) but the grid holds $SEED_TILES, so the full launcher was never on screen"
+    NM=1; NMROW=$((NMROW+1)); continue
+  fi
+  if [ "$SEED_SCROLLS" != "true" ]; then
+    echo "  NOT APPLICABLE at $SIZE: the seeded launcher carries $SEED_TILES of $SEED_PINNED apps and still fits, so the chevron rule has nothing to assert here"
+    NAPPLIC=$((NAPPLIC+1)); continue
+  fi
+  SEEDED_ANYWHERE=1
+  FULL=""
+  for i in $(seq 1 10); do
+    FULL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+    case "$FULL" in *'"gridFound":true'*) break ;; esac
+    sleep 2
+  done
+  # bridges.py prints how long the app took to appear before its reading; the object is the last line. On
+  # run 48959443349 the chatter made the scroll check parse nothing and the row said "a full launcher still
+  # fits ()" at both sizes while its own seeding line had just reported scrolls:true.
+  FULL_JSON=$(printf '%s\n' "$FULL" | grep -m1 '^{.*}$' || true)
+  printf '%s' "$FULL_JSON" > "ev/fit-full-$SIZE.json"
+  if ! printf '%s' "$FULL_JSON" | grep -q '"gridFound":true'; then
+    echo "  NOT MEASURED: the probe never found the grid at $SIZE with a full launcher, so the chevron was not judged"
+    NM=1; continue
+  fi
+  SCROLLS=$(printf '%s' "$FULL_JSON" | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 print("%s %s of %s" % (d.get("scrollable"), d.get("gridScrollH"), d.get("gridClientH")))' 2>/dev/null || true)
-      case "$SCROLLS" in
-        True*) ;;
-        *) echo "  NOT MEASURED: at $SIZE a full launcher still fits ($SCROLLS), so no grid scrolled and the chevron rule had nothing to assert"
-           NM=1; continue ;;
-      esac
-      FULLVERDICT=$(printf '%s' "$FULL_JSON" | python3 "$G/fit.py" 2>&1 || true)
-      case "$FULLVERDICT" in
-        *"the chevron is hidden"*)
-          verdict_fail "at $SIZE the grid scrolls ($SCROLLS) and the chevron is hidden on a full launcher: $(printf '%s' "$FULLVERDICT" | grep -m1 'the chevron is hidden')" ;;
-        *) echo "  PASS: at $SIZE a full launcher scrolls ($SCROLLS) and the chevron is not hidden" ;;
-      esac
-      printf '%s' "$FULLVERDICT" | grep -v '^PASS' | sed 's/^/    /' || true
-    done
-    echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')" ;;
-esac
+  case "$SCROLLS" in
+    True*) ;;
+    *) # The seed's own reading said this grid scrolls and the probe now says it does not: the two are about
+       # different screens, so neither is evidence about the chevron.
+       echo "  NOT MEASURED: the seed reported scrolls:true at $SIZE and the probe reads $SCROLLS, so the grid was not the one that was seeded"
+       NM=1; continue ;;
+  esac
+  FULLVERDICT=$(printf '%s' "$FULL_JSON" | python3 "$G/fit.py" 2>&1 || true)
+  case "$FULLVERDICT" in
+    *"the chevron is hidden"*)
+      verdict_fail "at $SIZE the grid scrolls ($SCROLLS) and the chevron is hidden on a full launcher: $(printf '%s' "$FULLVERDICT" | grep -m1 'the chevron is hidden')" ;;
+    *) echo "  PASS: at $SIZE a full launcher scrolls ($SCROLLS) and the chevron is not hidden" ;;
+  esac
+  printf '%s' "$FULLVERDICT" | grep -v '^PASS' | sed 's/^/    /' || true
+done
+echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')"
+if [ "$SEEDED_ANYWHERE" = 0 ] && [ "$NAPPLIC" -gt 0 ] && [ "$NMROW" = 0 ]; then
+  echo "  NOT APPLICABLE: the full launcher fit at every size this row tests, so the chevron was not judged on a"
+  echo "                  scrolling grid. The planted control above is what proves the judge goes red; this row"
+  echo "                  adds the real page, and it has nothing to add where the launcher does not scroll."
+fi
 
 if [ "$PORTRAIT_BAD" = yes ]; then
   verdict_fail "the portrait rows at 360x800 and 390x844 are not clean${PORTRAIT_WHY}"
