@@ -252,7 +252,12 @@ var PRODUCTS = {
   // family was ever published, so without it the mac route answers "no build published" while a dmg sits
   // on the release.
   eon: { desk: ["eon-desktop-v"], mac: ["eon-mac-v", "eon-desktop-v"], android: ["eon-android-v"], web: ["eon-web-v"] },
-  lucid: { desk: ["lucid-desktop-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
+  // LUCID also publishes a desktop tag scoped to one platform: lucid-desktop-linux-v1.10.48 carries the
+  // AppImage and the .deb and no Windows or mac image. It is a third key rather than an entry in desk,
+  // because the standing goal is a Linux build for every product, so a linux-only family will exist per
+  // product rather than once here - and putting it in desk would teach the shared list a tag that answers
+  // nothing for windows or mac.
+  lucid: { desk: ["lucid-desktop-v"], linux: ["lucid-desktop-linux-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
   // Sentrix is IDENT now, and its Android tags are ident-android-v*. The sentrix-android-v* family
   // stays in the list so an install from before the rename is never orphaned; the newest of the two
   // families wins, so the route follows the rename without a second product.
@@ -433,6 +438,12 @@ function prefixesFor(p, os) {
     // to find an asset that fits it (scoreAsset keeps arm64 and x64 apart). A -mac- tag that
     // is the newer of the two still wins, because the list is date-ordered.
     return (p.mac || []).concat(p.desk || []);
+  }
+  if (os === "linux" || os === "linux-deb") {
+    // Same shape as mac above: the per-platform family is a candidate beside the shared desktop one, so
+    // a product that publishes a linux-only desktop tag routes from it while one that does not still
+    // resolves from -desktop-. Date order decides when both exist.
+    return (p.linux || []).concat(p.desk);
   }
   if (os === "web") return p.web;
   return p.desk;
