@@ -3,6 +3,34 @@
 One list, one place. Every rule below was paid for by a run that printed a verdict it had not earned,
 or by a ship that went out on a proof that was not there.
 
+## A read that follows a write may be reading a stale view
+
+Paid for on 2026-12-14. The desktop finalize step created a tag through the API (exit 0) and read it back
+once; the read found nothing, so the step reported "not on the remote after creating the ref by api" and
+died - for a tag that existed. Worse than a wrong line: the run left the tag behind, and the next run built
+a newer commit and then refused to move a tag that named another tree, so one stale read blocked three
+products' cuts.
+
+The rule: a verify that follows a write retries before it reports failure, and a failure report says how
+many attempts it made. This is the mirror image of a missing measurement reported as an answer - there the
+read produced nothing and we called it a fact, here the write happened and we called it a failure. Both are
+a verdict the run did not earn.
+
+And the corollary: when a step creates something and then fails, it removes what it created, and it names
+what it removed and why in the run's own output. A silent cleanup is a thing that vanishes with no
+explanation six weeks later.
+
+## A gate that has never been green is not evidence of a clean product
+
+Paid for on 2026-12-14. CORTEX's device gate failed on 2026-12-08 twice, both times before it measured
+anything: "the page never painted a stable, readable tree in 60 s" and "the lock screen was still up after
+five unlocks". Those runs were read as red gates rather than as gates that never ran, and nobody looked at
+the product for six days. When the gate was finally able to run, it produced the first true statements
+anyone had about that app - four real defects - on the first try.
+
+The rule: a gate whose history is all failures and no measurements is reported as NEVER MEASURED, not as a
+failing product and not as a passing one. The count of runs says nothing; the count of measured rows does.
+
 **Why this file exists.** Until 2026-12-10 each lane kept its own rules in its own README: Al-Mahdi's
 gate, LUCID's `tools/release/gate/README.md`, the ORION gate, the Nur gate and STASH each restated
 some of them and none restated all. Five copies meant a rule that fired in one lane did not fire in

@@ -1616,10 +1616,34 @@ jobs:
             fi
             echo "creating $TAG on $TAG_SHA by $TAG_PATH: $TAG_CREATE"
           fi
-          if ! TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
-            echo "tag: the verifying read found no ref at $(date -u +%H:%M:%SZ) (this is the assertion failing, not a silent death)"
-            echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref}, and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
+          # A read that follows a write may be reading a stale view. Measured 2026-12-14: the API created the ref
+          # (exit 0) and the very next read found nothing, so this step reported "not on the remote" for a tag that
+          # existed - and died, leaving the tag behind, which made the NEXT run refuse because the tag named the
+          # older commit. So the verify retries before it calls the write a failure, and it says how many attempts
+          # it made. A verify that reports failure after one read is the mirror image of a missing measurement
+          # reported as an answer: the write did happen and we called it a failure.
+          TAG_REF_SHA=""; READ_TRY=0
+          while [ "$READ_TRY" -lt 5 ]; do
+            READ_TRY=$((READ_TRY+1))
+            if TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then break; fi
+            TAG_REF_SHA=""
+            echo "tag: verifying read attempt $READ_TRY of 5 found no ref at $(date -u +%H:%M:%SZ); retrying in 2s"
+            sleep 2
+          done
+          if [ -z "$TAG_REF_SHA" ]; then
+            echo "tag: the verifying read found no ref after $READ_TRY attempts at $(date -u +%H:%M:%SZ) (this is the assertion failing, not a silent death)"
+            echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref} (read back $READ_TRY times), and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
             printf '%s\n' "$TAG_CREATE"
+            # A failed finalize must not leave the tag it created behind: the next run would build a newer commit
+            # and this step would then refuse to move a tag that names another tree. The removal is named in the
+            # output, never silent - a tag that vanishes with no line saying why is worse than the tag.
+            if [ "${TAG_PATH:-}" = "api" ] || [ "${TAG_PATH:-}" = "push" ]; then
+              if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" >/dev/null 2>&1; then
+                echo "cleanup: removed $TAG, which this run created at $TAG_SHA and could not verify, so no release was made from it"
+              else
+                echo "cleanup: could NOT remove $TAG, which this run created at $TAG_SHA; the next run will see it and must be told which commit it names"
+              fi
+            fi
             exit 1
           fi
           if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
