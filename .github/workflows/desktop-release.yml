@@ -1529,13 +1529,20 @@ jobs:
             # TAG_CREATE so the push's own sentence was gone. EON lost its 1.12.24 cut to that.
             # Both messages are kept now, labelled, so the next reader sees which of the two refused.
             TAG_PATH="push"
-            PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1); PUSH_RC=$?
+            PUSH_RC=0
+            # A FAILING COMMAND SUBSTITUTION ENDS THE STEP UNDER `set -e`, before the fallback below can
+            # run. Measured 2026-12-14 on run 49344531531: the tag push failed, the step's ERR trap printed
+            # only "this step stopped at line 89" plus the script's own source, and the API fallback never
+            # ran - so the one fact this step exists to record, which path refused and what it said, was the
+            # one fact the log did not carry. The status is consumed on the same line instead.
+            PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
             TAG_CREATE="push said: $(printf '%s' "${PUSH_OUT:-no answer}" | tr '\n' ' ')"
             echo "tag: the push exited $PUSH_RC at $(date -u +%H:%M:%SZ)"
             if [ "$PUSH_RC" != 0 ]; then
               TAG_PATH="api"
+              API_RC=0
               API_OUT=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1); API_RC=$?
+                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || API_RC=$?
               TAG_CREATE="$TAG_CREATE | api said: $(printf '%s' "${API_OUT:-no answer}" | tr '\n' ' ')"
               echo "the push was refused (exit $PUSH_RC), so the ref was created through the API instead (exit $API_RC)"
             fi
