@@ -243,7 +243,17 @@ jobs:
           # tooling lives under its own directory (ferry/tools/...), which this does not touch.
           rm -rf tools
           cp -a harness/tools tools
-          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
+          # gate-common too, and for the same reason. The note writer lives there, and every call below
+          # runs it out of the product's checkout - so a fix to release-notes.sh on main reached every
+          # product except the one being released. On 2026-12-14 that cost FERRY two runs: the first refused
+          # a committed: address for carrying the "; built by ..." sentence, the second refused a body that
+          # named its shell because the reader knew only one of the two sentences. Both were fixed on main
+          # and neither fix was in the tree the note was written from. gate-common is shared tooling with no
+          # product data in it - eight files, the same eight on every branch - so the harness copy is the
+          # right one for every product.
+          rm -rf gate-common
+          cp -a harness/gate-common gate-common
+          echo "tools/ and gate-common/ are the harness copies from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The commit this platform was built from
         shell: bash
         # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
