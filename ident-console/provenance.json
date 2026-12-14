@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "b8655e06f4d3783e728f50bf6047583a9e9edc784372d28f16f0eb44ee6bbd89",
-  "bytes": 1409567,
-  "fetched_at": "2026-12-14T08:49:37Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49247789880; this is the script production serves",
+  "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
+  "bytes": 1409619,
+  "fetched_at": "2026-12-14T08:56:32Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49248932378; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -214,6 +214,12 @@
    "bytes": 400443,
    "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
    "note": "the workspace select shows the account's workspace instead of an empty box (measured: value main, selectedIndex 0, options Main and + New workspace)."
+  },
+  {
+   "at": "2026-12-14T08:56:32Z",
+   "bytes": 1409619,
+   "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
+   "note": "recorded at upload time by deploy run 49248932378"
   }
  ],
  "page": {
