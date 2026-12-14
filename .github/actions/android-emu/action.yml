@@ -302,6 +302,13 @@ runs:
         EXPECT_CORES: '4'
         EXPECT_RAM: ${{ inputs.memory }}
         EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
+        # The gate's own commands, carried as an environment value and written to a file below. The
+        # previous form substituted the caller's script straight into `else <script>; fi`, so any script
+        # containing a newline ended with a `;` at the start of a line and the shell refused the whole
+        # line before the gate ran: run 49241527000, /usr/bin/sh: 1: Syntax error: end of file
+        # unexpected (expecting "fi"). The trap was in this action and it fired on a script that looked
+        # ordinary, so it is fixed here rather than in the ten call sites that happened to pass a block.
+        GATE_SCRIPT: ${{ inputs.script }}
       with:
         api-level: ${{ inputs['api-level'] }}
         target: ${{ inputs.target }}
@@ -370,7 +377,7 @@ runs:
           # capture started inline with the gate would stop when the gate did.
           ( adb logcat -v time > /tmp/gate-logcat.txt 2>&1 & ) ; echo "=== logcat capture started: the gate window is recorded in /tmp/gate-logcat.txt"
           if [ -n "${{ inputs.app-id }}" ]; then for p in $(adb shell dumpsys package "${{ inputs.app-id }}" 2>/dev/null | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do adb shell pm grant "${{ inputs.app-id }}" "$p" >/dev/null 2>&1 && echo "=== granted $p"; done; else echo "=== no app-id given, so no permissions were pre-granted and any dialog the gate meets is a wait"; fi
-          if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" ${{ inputs.script }}; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else ${{ inputs.script }}; fi
+          GATE_SH=$(mktemp); printf '%s' "$GATE_SCRIPT" > "$GATE_SH"; if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" sh "$GATE_SH"; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else sh "$GATE_SH"; fi
 
     - name: Whether this machine could measure anything at all
       # Two things a guest can do that make a gate's rows say nothing about the app, both the machine's
@@ -430,6 +437,13 @@ runs:
         EXPECT_CORES: '4'
         EXPECT_RAM: ${{ env.RETRY_MEMORY }}
         EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
+        # The gate's own commands, carried as an environment value and written to a file below. The
+        # previous form substituted the caller's script straight into `else <script>; fi`, so any script
+        # containing a newline ended with a `;` at the start of a line and the shell refused the whole
+        # line before the gate ran: run 49241527000, /usr/bin/sh: 1: Syntax error: end of file
+        # unexpected (expecting "fi"). The trap was in this action and it fired on a script that looked
+        # ordinary, so it is fixed here rather than in the ten call sites that happened to pass a block.
+        GATE_SCRIPT: ${{ inputs.script }}
       with:
         api-level: ${{ inputs['api-level'] }}
         target: ${{ inputs.target }}
@@ -445,4 +459,4 @@ runs:
           PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== retry panel asked for: $PANEL"; echo "=== retry panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== retry panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
           if [ -n "${{ inputs.app-id }}" ]; then for p in $(adb shell dumpsys package "${{ inputs.app-id }}" 2>/dev/null | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do adb shell pm grant "${{ inputs.app-id }}" "$p" >/dev/null 2>&1 && echo "=== granted $p"; done; else echo "=== no app-id given, so no permissions were pre-granted and any dialog the gate meets is a wait"; fi
-          if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" ${{ inputs.script }}; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else ${{ inputs.script }}; fi
+          GATE_SH=$(mktemp); printf '%s' "$GATE_SCRIPT" > "$GATE_SH"; if [ "${{ inputs.gate-timeout-minutes }}" != "0" ]; then timeout --signal=TERM --kill-after=90 "${{ inputs.gate-timeout-minutes }}m" sh "$GATE_SH"; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within ${{ inputs.gate-timeout-minutes }} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."; exit 3; fi; exit $rc; else sh "$GATE_SH"; fi

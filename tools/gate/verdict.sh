@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The gate exit codes, for shell gates. Source it, do not copy it.
 #
+#   bash tools/gate/verdict.sh --self-test          # the two refusals below, fired
 #   . "$(dirname "$0")/../../tools/gate/verdict.sh" || { echo "FAIL: ..."; exit 1; }
 #   gate_fail "the app left the screen"            # 1, a measured failure
 #   gate_could_not_run "no camera app answered"     # 3, nothing was measured
@@ -33,6 +34,67 @@
 #   2. One source of bytes. The numbers are read from codes.json, the same file tools/gate/verdict.py
 #      reads, so a change to one number moves both readers. tools/gate/verdict-test.sh proves it by
 #      planting a wrong number and watching both report it.
+
+# This file's own refusals get cases, and only when it is EXECUTED: sourced, $1 belongs to the gate that
+# sourced it, so an argument must never be able to select a mode here.
+#   bash tools/gate/verdict.sh --self-test
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so no case ran"; exit 3; }
+  trap 'rm -rf "$ST"' EXIT
+  CASES_DECLARED=2
+  cases=0; bad=0
+  # Copy THIS file, not the canonical one: a case that runs a different file than the one being changed cannot
+  # see the change, and a case that cannot fail is not a case. (Measured here: the first version copied
+  # tools/gate/verdict.sh, so removing the refusal it claims to prove left the case green.)
+  cp "${BASH_SOURCE[0]}" "$ST/verdict.sh"
+  # The reader is sed, one key per line, exactly as codes.json is written: a single-line fixture would test the
+  # fixture rather than the file.
+  cat > "$ST/codes.json" <<'CODES'
+{
+  "pass": 0,
+  "fail": 1,
+  "could_not_run": 3,
+  "not_applicable": 3,
+  "row_states": {
+    "pass": "pass",
+    "fail": "fail",
+    "could_not_run": "could_not_run",
+    "not_applicable": "not_applicable"
+  }
+}
+CODES
+  cases=$((cases + 1))
+  out=$(bash -c ". '$ST/verdict.sh'" 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "two verdicts the same code"; then
+    echo "PASS self-test: two verdicts given the same number are refused"
+  else
+    echo "SELF-TEST FAIL: two verdicts given the same number -> exit $rc: $out"; bad=$((bad + 1))
+  fi
+  cat > "$ST/codes.json" <<'CODES'
+{
+  "pass": 0,
+  "fail": 1,
+  "could_not_run": 3,
+  "row_states": {}
+}
+CODES
+  cases=$((cases + 1))
+  out=$(bash -c ". '$ST/verdict.sh'" 2>&1); rc=$?
+  # The sentence has to name the key that was missing: the row-vocabulary refusal says "could not be read from"
+  # too, so a looser match passed with the exit-code check removed - a case that cannot fail is not a case.
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "GATE_NOT_APPLICABLE could not be read from"; then
+    echo "PASS self-test: a number that is not there is refused, not defaulted"
+  else
+    echo "SELF-TEST FAIL: a missing number -> exit $rc: $out"; bad=$((bad + 1))
+  fi
+  echo "CASES RUN: $cases"
+  if [ "$cases" != "$CASES_DECLARED" ]; then
+    echo "SELF-TEST FAIL: the declaration says $CASES_DECLARED case(s) and the run executed $cases"; exit 1
+  fi
+  [ "$bad" = 0 ] || { echo "SELF-TEST FAIL: $bad case(s) wrong"; exit 1; }
+  echo "PASS self-test: $cases cases, both of this file's own refusals"
+  exit 0
+fi
 
 _gate_codes="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/codes.json"
 

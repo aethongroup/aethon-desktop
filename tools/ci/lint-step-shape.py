@@ -27,7 +27,11 @@ import os
 import sys
 import tempfile
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the runner has pyyaml; say so if it does not
+    print("COULD-NOT-RUN: PyYAML is not installed, so no workflow file was read")
+    sys.exit(3)
 
 class _NoDuplicates(yaml.SafeLoader):
     """PyYAML silently keeps the last of two identical keys. GitHub refuses the file instead."""

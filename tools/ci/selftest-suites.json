@@ -23,6 +23,7 @@
     "tools/ci/gate_verdict.py",
     "tools/ci/generated-files.py",
     "tools/ci/install-apk.sh",
+    "tools/ci/concurrency-fixture.mjs",
     "tools/ci/lint-absent-input.py",
     "tools/ci/lint-baseline-keys.py",
     "tools/ci/lint-build-checkout-pin.py",

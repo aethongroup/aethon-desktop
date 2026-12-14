@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["ku"]={"Language":"Ziman","Search lan
  "Calls left today: {n}": "Bîranînên roja îro: {n}",
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Sînora bangê nehatiye kontrol kirin, wiha tiştekî nehatiye şandin. Carek din pêşî vê yekê carek din biceribî.",
  "No iOS build yet - see all platforms": "Hîn jî iOS build tune ye - hemû platforman bibîne"
-};
+,"starter":"destpêkê","lifecycle":"jîyana çarçove"};

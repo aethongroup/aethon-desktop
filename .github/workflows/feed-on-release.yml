@@ -265,12 +265,41 @@ jobs:
           after=""
           if [ -f /tmp/feed-hash.sh ]; then
             . /tmp/feed-hash.sh
-            after=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" | content_hash 2>/dev/null || true)
+            # One fetch, kept: the hash and the row comparison below must read the same document, and a
+            # second request to a host we are told to spare is a cost for no extra truth.
+            curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" -o /tmp/feed-after.json 2>/dev/null || true
+            [ -s /tmp/feed-after.json ] && after=$(content_hash < /tmp/feed-after.json 2>/dev/null || true)
           fi
           echo "feed content before: ${BEFORE:-unreadable} / after: ${after:-unreadable} / refresh: ${FEED:-unknown} (the clock fields are removed before hashing)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "${FEED:-unknown}" = "done" ] && [ -n "${BEFORE:-}" ] && [ -n "${after:-}" ] && [ "$BEFORE" = "$after" ]; then
-            echo "the feed did not move: the router deploy is not asked" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
+            # AN UNCHANGED FEED IS TWO DIFFERENT FACTS, and until 2026-12-14 they printed the same sentence.
+            # Either the feed already names every newest release - nothing to rebuild, a pass - or a rebuild
+            # ran and the row it should have moved did not move, which is a feed that is stale at the edge
+            # while every run is green. "the feed did not move" reads as the first and can be the second, so
+            # the newest published release and the newest row are compared here and named in the line.
+            newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 60 \
+                       --json tagName,publishedAt,isDraft \
+                       --jq '[.[] | select(.isDraft == false)] | sort_by(.publishedAt) | last | .tagName // ""' 2>/dev/null || true)
+            row="unreadable"
+            if [ -s /tmp/feed-after.json ]; then
+              # The tag is <product>-<platform>-v<version>; the feed's row is keyed by product and platform.
+              slug=$(printf '%s' "${newest:-}" | sed 's/-v[0-9].*$//; s/-android$//; s/-desktop$//; s/-web$//; s/-mac$//; s/-linux$//')
+              ver=$(printf '%s' "${newest:-}" | sed 's/.*-v//')
+              if [ -n "$slug" ] && [ -n "$ver" ]; then
+                row=$(jq -r --arg s "$slug" --arg v "$ver" \
+                  '(.products[$s].platforms // {}) | to_entries | map(select(.value.version == $v)) | length' \
+                  /tmp/feed-after.json 2>/dev/null || echo unreadable)
+              fi
+            fi
+            if [ "${row:-unreadable}" = "unreadable" ]; then
+              # A comparison that cannot be made is not a pass: it dispatches, which is the rule above.
+              echo "the feed did not move, and whether that is because it was already current could not be read (newest release ${newest:-unknown}, row unreadable): dispatching the router deploy" | tee -a "$GITHUB_STEP_SUMMARY"
+            elif [ "${row:-0}" != "0" ]; then
+              echo "the feed already names the newest release, so there is nothing to rebuild: newest release ${newest}, and the feed's own row for it is at version ${ver}. The router deploy is not asked." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            else
+              echo "::error::the feed did not move AND it does not name the newest published release ${newest} - a rebuild ran and the row it should have moved did not move, so the edge is stale while this run would go green. Dispatching the router deploy, and the feed rebuild needs looking at." | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
           fi
           W=dl-worker-deploy.yml
           # gh needs to be told which repo when the job has no checkout: it resolves the repo from the

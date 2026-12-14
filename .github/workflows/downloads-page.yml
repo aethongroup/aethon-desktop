@@ -141,7 +141,18 @@ concurrency:
   # notice. A full read and an ordinary deploy are different jobs and must not eat each other. The deploy
   # jobs keep their own edge-deploy group, so two runs that do both deploy still serialise where it
   # matters; this only stops unrelated arrivals from cancelling one another.
-  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (inputs.restore_from_run != '' && 'restore' || 'deploy') }}
+  # The key names the release, not just the purpose. With one bucket called 'deploy', every arrival in a
+  # burst shared a group, and GitHub keeps a single pending run per group: the pending slot was always
+  # occupied by a run about to be cancelled, so the page stopped regenerating while generations were asked
+  # for and killed - measured 2026-12-14, arrivals at 09:00:36 (pending then cancelled), 09:09:13 (cancelled
+  # 42 seconds after creation, zero jobs), 09:09:54 and 09:12:30, all in that one bucket. A run is now
+  # superseded only by another run about the same release: two arrivals for the same tag mean the same page,
+  # two arrivals for different tags do not, and the second must not eat the first.
+  #
+  # Serialisation where it matters is unchanged and lives on the jobs: deploy, edge and site each keep their
+  # own group (edge-deploy, deploy-datumhq), so two runs that both deploy still queue behind each other.
+  # This key only decides which arrivals may supersede which.
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.candidate_run_id || inputs.restore_from_run || (inputs.full_release_list == 'true' && 'full-read' || '') || (github.event.schedule && 'sweep' || '') || 'manual' }}
   cancel-in-progress: false
 
 env:

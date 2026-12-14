@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["mt"]={"Language": "Lingwa", "Search 
  "Calls left today: {n}": "Ċajta li ħallewt illum: {n}",
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Il-limitu tal-ħarsa ma setax jiġi verifikat, għalhekk m'ġie senti xejn. Iġbed mill-ġdid fi ftit.",
  "No iOS build yet - see all platforms": "L-ebda build iOS għad m'hemmx - ara kollha l-pjattaformi"
-};
+,"starter":"Bidi tal-Bidu"};

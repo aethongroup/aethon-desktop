@@ -788,6 +788,23 @@ the checker's to define.
     assert on the fields, not on the adjacency. When a value comes back inside a record, parse the record or
     match across the fields that separate them; an adjacency is an assumption about a string you do not own.
 
+## When a spacing value looks wrong, count the rules that set it before changing one
+
+2026-12-14, CORTEX's home screen: the lowest link sat under the floating dock. The instinct is to find the
+rule and adjust its number. The rule was not the problem. Eight rules in app.css set a bottom padding for
+`.home.os`, and they disagreed:
+
+    160px   |   84px + var(--sab) where --sab was unset   |   56px   |   8px 0 0   |   104px
+
+which one won was an accident of the order they happened to sit in, and the one that won computed to 0. Adding
+a ninth rule with a better number would have joined the pile.
+
+    when a spacing value looks wrong, count how many rules set it before changing any of them. The fix is
+    usually to delete seven, not to adjust one - and the one you adjust is the one you will be wrong about.
+
+The same shape as a stylesheet that wins with `!important` and hides four looks: a property set in many places
+with nobody owning it. The count is the diagnosis; the number is the symptom.
+
 ## "cancelled" is two states wearing one word
 
 11 December. Run 48667566933 (`lucid-build-win.yml`) ended as `cancelled` at 23:37:37Z after 40m13s. The
@@ -2065,3 +2082,152 @@ the router.
 The filter now names the generator, the modules it imports and the table it derives from. When a pipeline's
 inputs move outside its filter, the pipeline believes it has rebuilt something it did not, and nothing in a
 green run says otherwise.
+
+## One pending slot per group, and a rule about cancelling runs (measured 2026-12-14)
+
+Between 09:09:13 and 09:10:03Z four runs were cancelled: two "Download page and update feeds", two "Refresh the
+feeds when a release is published". Every one reported `jobs: 0` - nothing was ever scheduled - and the two
+workflows use different concurrency groups.
+
+The first explanation was wrong, and it was wrong in the direction that flatters the code: lanes were assumed to
+be clearing the queue by hand. The wrapper lane's timeline says otherwise. GitHub keeps ONE pending run per
+concurrency group: it finishes the started run, keeps one arrival waiting, and a third arrival cancels that
+pending one. `downloads-page.yml` carries `cancel-in-progress: false` with a comment explaining exactly that
+trade, written for three arrivals an hour. At one arrival every couple of minutes the single pending slot is
+always occupied by a run about to be killed, so the page never regenerates. The timeline: 09:00:36 pending then
+cancelled, 09:09:13 cancelled 42 seconds after creation with zero jobs, 09:09:54 cancelled, 09:12:30 pending and
+cancelled by the next arrival. Nothing overrode the group and no hand touched it.
+
+The tell that separates the two: a deliberate cancellation comes from someone who names the run and says why; a
+superseded pending run always has an arrival right behind it, in the same group, seconds later. Look at the
+arrivals before concluding an actor exists.
+
+The lesson worth keeping is not "who cancelled it" - it is that the setting was doing exactly what its comment
+said, and the comment was written for a rate that no longer happens. A concurrency comment is a measurement
+with a date on it, and a busy day retires it.
+
+Three rules about cancelling, because the temptation is real on a saturated account:
+
+1. **No agent cancels a run it did not itself create.** A duplicate queued run is allowed to run. A wasted
+   runner is cheaper than a door that is stale for an hour while everyone believes it moved.
+2. **A run may be cancelled only by the agent that dispatched it, only before it has jobs, and only with the
+   run id and the reason stated in that agent's report.** A cancellation nobody wrote down reads as a failure
+   to everyone who finds it later.
+3. **A queue a lane thinks is redundant is reported, not cleared.** If the redundancy is real, the workflow's
+   own concurrency settings are where that is decided, with a measurement.
+A run that is `cancelled` with zero jobs is a run that never started. Before reading it as evidence about the
+code, find the arrival behind it.
+
+## A flag added to make a test pass can make the test blind (measured 2026-12-14)
+
+Every check that opened a Linux desktop package did it with `--no-sandbox`. It was there for a good reason -
+an Electron app under a bare Xvfb without a session bus is a source of unrelated reds - and it also disabled
+exactly the mechanism whose absence was killing the app for every real user. Four published products carried
+`chrome-sandbox` at 0755, would not start on a current Ubuntu with "The SUID sandbox helper binary was found,
+but is not configured correctly", and every gate in the lane was green because the flag removed the failure
+mode the gate existed to catch.
+
+The sentence to keep: the flag that makes a test run is a change to the subject of the test. If a check needs
+a flag to get as far as its assertion, the assertion is about the flagged program, not the shipped one. So the
+proof of this fix launches the command from the desktop entry with no flags at all, and plants the defect
+back (`chmod 0755` on the installed helper) to show the same launch failing - a check that only ever shows
+the fixed state working cannot say the fix was needed.
+
+## A header is a fixed width budget, and every element you free takes it from a neighbour (measured 2026-12-14)
+
+EON's header mark had no flex basis, so at 390px the wordmark and the buttons squeezed it to a speck beside
+the E - a fragment of a logo, read as a rendering bug. The obvious fix, give the mark its size back, moved
+the same squeeze one element to the right: the sign-in button lost its words and became a blue square. Both
+frames looked like "the layout is broken", and only the second one also looked like a deliberate change.
+
+What worked was deciding which element leaves: below 430px the mark leaves the header and the wordmark carries
+the brand alone. When a row of fixed content does not fit, the question is not "how do I make this fit" but
+"which element is redundant here", and the answer is different at different widths. Check the frame at the
+width where it broke and at the width where your fix stops applying; the second one is where the new bug is.
+
+## A concurrency key that names only the purpose starves the workflow (measured 2026-12-14)
+
+downloads-page.yml had `cancel-in-progress: false` for a measured reason (nine runs in seventeen minutes, zero
+deploys, under supersede) and still stopped regenerating, because the key was one bucket called `deploy` and
+GitHub keeps a single pending run per group: with arrivals every couple of minutes the pending slot was always
+occupied by a run about to be cancelled. The timeline is four arrivals in twelve minutes, 09:00:36 pending then
+cancelled, 09:09:13 cancelled 42 seconds after creation with zero jobs, 09:09:54 and 09:12:30, and the page
+named an older build until a run survived by luck.
+
+The key now names the release (`github.event.release.tag_name`, then the candidate run, the restore run, the
+full read, the sweep, or `manual`), so a run is superseded only by another run about the same release, and the
+deploy jobs keep their own constant groups (`edge-deploy`, `deploy-datumhq`) for the serialisation that
+actually matters. tools/ci/concurrency-fixture.mjs holds the properties: the same release shares a group,
+different releases do not, a burst of six cancels four arrivals under the old key and none under the new one,
+and two releases deploying start only after one another. It reads the key out of the workflow rather than
+copying it, so an edit to the key moves the fixture with it.
+
+Two things to carry:
+  * **The tell.** A superseded pending run always has an arrival right behind it in the same group. That is how
+    you tell it from a run a person cancelled by hand: look for the arrival at the same group key within
+    seconds after the cancellation, and read the cancellation as starvation rather than as intent.
+  * A queue with one pending slot is a mechanism for absorbing bursts, not for absorbing a steady stream.
+    Three arrivals an hour is a burst; one every two minutes is a stream, and a stream needs the key to name
+    the thing the runs are about.
+
+## Keeping both sides of a conflict is right for an addition and wrong for a revision (measured 2026-12-14)
+
+A shared file was edited by two lanes at once and the resolution kept both sides. That was correct the first time
+- the two sides were separate sections appended to the end of gate-lessons.md - and wrong the second: the
+upstream commit had replaced the rule "a zero-job cancellation is a run somebody killed, so find out who" with
+"find the arrival behind it", and keeping both left two rules that contradict each other in one file, where the
+next reader trusts whichever they read first. The superseded line came out in 42e466b33.
+
+The tell is whether the upstream side changed text that existed or appended to it: a hunk that deletes lines is
+a revision, and a revision wins. Two contradicting rules are worse than either rule alone, because a file that
+argues with itself teaches a reader to pick.
+
+## A discarded exit status is a gate that can only pass (measured 2026-12-14)
+
+A re-stamp step was run as `node tools/sync-builds.mjs >/dev/null 2>&1` and it failed: the tool refuses a
+VERSION.json whose build no longer matches the bytes, and it said so in a message that went to /dev/null. The
+next step read the tree as stamped, committed, and the deploy refused the tree for exactly the reason the
+discarded message had given. The check was right both times; the only thing that lied was the shell line that
+threw away the answer.
+
+This is the same shape as the ones above it, and it is worth writing three times because it is the cheapest
+failure in this file to make and the hardest to notice: a command whose output nobody reads is a gate that can
+only pass. If a later step depends on a command having worked, its exit status has to reach the shell - `set -e`
+or an explicit check - and its output has to be visible, because "it printed nothing" and "I hid what it
+printed" look identical afterwards.
+
+## A self-update proof can only start from a build that contains the updater (measured 2026-12-14)
+
+The Windows self-update proof installs a build, presses Update now, and checks the version moved. Run
+49251340138 installed EON 1.12.21 and timed out after 240 seconds with "neither the default button nor the
+app's own Update control reached the hash check and handoff", and the next step reported "version after:
+'1.12.21', expected '1.12.23'". Both read as the app failing to update. Neither is a measurement of the app:
+1.12.21 predates the updater, so there was nothing in it to press, and the harness's own log said so - "no
+update.log: the app did not reach the update code at all".
+
+The rule: a proof of the update path starts from a build that contains the update path, and the harness asserts
+that before it presses anything - the installed build's version against the first version that carries the
+updater, or simply the presence of the update log after launch. A timeout against an older build is a harness
+that measured nothing and reported a failure of the product, which is the same family as a check pointed at the
+wrong file and a run that never started being read as a pass.
+
+To prove an update, cut a build on each side: the version that ships the updater, then the next one, and prove
+the move between them.
+
+
+## The workflow at head is not the workflow a run used
+
+On 2026-12-14 a sweep asked which workflows had ever reached their first row. It compared today's files with
+logs from runs up to two weeks old, and the answers were wrong in both directions: two workflows whose files
+now pass a literal script block had recent runs that never started, because those runs used an older version of
+the file, and two others showed a clean emulator step because their literal block was newer than their last run.
+
+The rule: a verdict about a run is read against the tree at that run's own `head_sha`. `gh api
+repos/<owner>/<repo>/contents/<path>?ref=<sha>` is the file the run actually used; the working tree is what the
+next run will use. They are different objects and answering for one with the other is a guess wearing a
+measurement's clothes.
+
+The same sweep also produced a second lesson worth keeping beside it: the string "android-emu" matches
+`reactivecircus/android-emulator-runner@v2` as well as `./.github/actions/android-emu`, so a search for the
+composite action's call sites silently included 82 uses of the upstream runner, where a `script:` block is
+correct. A grep is an instrument and needs its own control - one call site opened by hand would have shown it.

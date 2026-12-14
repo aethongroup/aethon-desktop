@@ -14,6 +14,14 @@ name: Windows self-update - a person presses Update now and the app comes back n
 #
 # THE RULE FOR ANYONE ADDING A STEP: never predict where the install put something - ask the install.
 #
+# AND: THE STARTING BUILD HAS TO CONTAIN THE UPDATER. Measured 2026-12-14 on run 49251340138: the proof
+# installed EON 1.12.21 and asked it for 1.12.23, and 1.12.21 predates the updater entirely - the installed
+# archive mentions update.log zero times, nothing was fetched, nothing was offered, nothing was written, and
+# the run could only fail after waiting for a control that does not exist in that build. That is not a defect
+# in the app and no re-run changes it. The first build that carries the updater is named in the guard below
+# and anything older is a COULD-NOT-RUN that says so, because a proof that cannot start is not a failure of
+# the thing it was going to test.
+#
 # Written 2026-12-12 after a batch of eight products in which not one failed and every failure was this
 # file assuming a shape. IDENT, CORTEX, FORGE and REDLINE ship resources\app with no app.asar and the
 # proof demanded an archive; REDLINE installs per-machine and the proof searched only the per-user
@@ -38,6 +46,14 @@ on:
       to_version:
         description: 'The version the update should reach'
         required: true
+      expect:
+        description: 'update: the app must take the newer build. none: the feed lists nothing newer and the app must say so - the planted control, where a run that reports an update means the instrument cannot tell the difference'
+        required: false
+        default: 'update'
+        type: choice
+        options:
+          - update
+          - none
       label:
         description: 'Product label, for the artifact name'
         required: true
@@ -62,6 +78,24 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: The starting build has to contain the updater this proof tests
+        shell: bash
+        run: |
+          set -e
+          # The first desktop build whose shell carries the updater and writes update.log. Anything older has
+          # nothing to press and nothing to write, so the proof would wait out its timeout and report a
+          # failure of the app. Measured on 1.12.21, run 49251340138: zero mentions of update.log in the
+          # installed archive.
+          FIRST_WITH_UPDATER="1.12.23"
+          FROM="${{ inputs.from_version }}"
+          LOWEST=$(printf '%s\n%s\n' "$FIRST_WITH_UPDATER" "$FROM" | sort -V | head -1)
+          if [ "$LOWEST" != "$FIRST_WITH_UPDATER" ]; then
+            echo "COULD-NOT-RUN: the starting build $FROM predates the updater. The first build that carries it is $FIRST_WITH_UPDATER, and a build older than that has no update code to press and writes no update.log, so this proof would time out and blame the app for a build that cannot update at all."
+            echo "                Install $FIRST_WITH_UPDATER or newer and point to_version at a newer build still."
+            exit 3
+          fi
+          echo "starting build $FROM carries the updater (first such build: $FIRST_WITH_UPDATER)"
+
       - name: Install the older build
         shell: pwsh
         env:
@@ -363,9 +397,21 @@ jobs:
             Write-Host "(a package built before the updater kept a log writes no file here)"
           }
           $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
-          Write-Host ("version after: '{0}', expected '{1}'" -f $v, "${{ inputs.to_version }}")
+          # Both numbers, because one is ambiguous: "after 1.12.21, expected 1.12.23" reads the same whether
+          # the app never updated or never started. Before-and-after with the log's presence tells them apart.
+          Write-Host ("version before: '{0}', version after: '{1}', expected '{2}'" -f "${{ inputs.from_version }}", $v, "${{ inputs.to_version }}")
+          if ("${{ inputs.expect }}" -eq "none") {
+            # The planted control: the feed lists nothing newer, so the app must not move. A run that reports
+            # an update here has an instrument that cannot tell presence from absence.
+            if (Test-VersionSame $v "${{ inputs.from_version }}") {
+              Write-Host "CONTROL PASS: the feed offered nothing newer, the app stayed on ${{ inputs.from_version }}, and this instrument reported no update rather than a success"
+              exit 0
+            }
+            Write-Host ("CONTROL FAIL: the version moved to '{0}' while the feed listed nothing newer, so this instrument cannot tell an update from no update" -f $v)
+            exit 1
+          }
           if (-not $ok) {
-            Write-Host "FAIL: pressing Update now did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }}"
+            Write-Host ("FAIL: pressing Update now did not reach {0} from {1} (version before '{2}', after '{3}')" -f "${{ inputs.to_version }}", "${{ inputs.from_version }}", "${{ inputs.from_version }}", $v)
             exit 1
           }
           # The relaunch: the app must be running again, on the new package.

@@ -421,8 +421,12 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   case "${RECORD_CONTRAST:-}" in ''|0|false|False|FALSE) ;; *) RC="--record" ;; esac
   # A recording run has to say why: contrast.py refuses --record with no reason, so this passes the one the
   # dispatch supplied. Empty means the recorder refuses and the run says so, which is the intended outcome.
-  REASON_ARG=""
-  [ -n "${RECORD_REASON:-}" ] && REASON_ARG="--reason $RECORD_REASON"
+  # The reason travels in the environment, never on the command line. Run 49250271705 built it as
+  # "--reason $RECORD_REASON" and the shell split the sentence at every space, so contrast.py received
+  # --reason "the" and four stray words, died with "unrecognized arguments" on all eight rows, and every
+  # row reported NOT MEASURED: three recording runs that measured nothing, from a quoting mistake. An
+  # environment value cannot be word-split, and contrast.py already reads this variable.
+  export CONTRAST_RECORD_REASON="${RECORD_REASON:-}"
   RM=""
   case "${RECORD_MISSING:-}" in ''|0|false|False|FALSE) ;; *) RM="--record-missing" ;; esac
   # Captured, not piped bare. contrast.py exits 3 when a label has no committed baseline, and through
@@ -432,12 +436,22 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --lit "${LITS[@]}" --flat "${FLATS[@]}" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" $RM $RC $REASON_ARG 2>&1) || CRC=$?
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
   if [ -n "$RC$RM" ]; then
     cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
     echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
+  fi
+  # An invocation the probe does not accept is not "the contrast was not measured": nothing ran, and a
+  # row that says NOT MEASURED for it hides a harness defect behind a measurement that was never tried.
+  # This is the tell from 49250271705, and it says which word the probe refused.
+  if printf '%s' "$CONTRAST_OUT" | grep -qE 'unrecognized arguments|usage: contrast\.py'; then
+    echo "  COULD-NOT-RUN: contrast.py refused the arguments this gate passed it, so no label was read at"
+    echo "  $1 in the $2 theme. The probe never started; this is not a contrast result either way:"
+    printf '%s\n' "$CONTRAST_OUT" | grep -m1 -E 'unrecognized arguments|usage: contrast\.py' | sed 's/^/    /'
+    NM=1
+    return 0
   fi
   if [ "$CRC" -eq 3 ] || [ "$CRC" -eq 2 ]; then
     # Could not be measured is not a failure and it is not a pass: the repo spells it 3, and the row
@@ -656,6 +670,28 @@ fi
 echo "user agent: ${UA:-none}"
 echo "PASS: desktop layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
 fi
+fi
+
+# --- what guest these readings come from ----------------------------------------------------------
+# The sdk, the total RAM the guest reports, and its flavour. contrast.py records this beside the ratios and
+# refuses to judge a reading from a different guest: on 2026-12-14 the harness retried one gate on a 6144 MB
+# guest after a 4096 MB one and the same labels at the same viewport and theme moved by 2.04, which reads as
+# a regression and is not one. It is derived here, once, before the first contrast row - it used to be
+# derived in the landscape row, which meant every row above it recorded no guest at all and the baseline
+# said "unknown" for exactly the readings a person would compare first.
+if [ -z "${GUEST:-}" ]; then
+  g_sdk=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')
+  g_mem=$(adb shell cat /proc/meminfo 2>/dev/null | awk '/MemTotal/{printf "%d", $2/1024}')
+  g_flavor=$(adb shell getprop ro.build.flavor 2>/dev/null | tr -d '\r')
+  if [ -n "$g_sdk" ] && [ -n "$g_mem" ] && [ -n "$g_flavor" ]; then
+    GUEST="sdk$g_sdk mem${g_mem}MB $g_flavor"
+    echo "  guest: $GUEST"
+  else
+    # Not a made-up identity and not a partial one: a guest string that reads the same on two different
+    # machines is worse than none, because contrast.py would then judge across them without a word.
+    echo "  COULD-NOT-RUN: the guest identity was not readable (sdk='${g_sdk}' mem='${g_mem}' flavour='${g_flavor}'), so"
+    echo "  these readings record no guest and a later run cannot say whether it was measured on the same machine."
+  fi
 fi
 
 # --- portrait at the two phone sizes he named ----------------------------------------------------
@@ -1471,10 +1507,6 @@ for SIZE in 844x390 800x360; do
   # baseline records it and contrast.py refuses to judge a reading from a different guest - on 2026-12-14 the
   # harness retried one gate on a 6144 MB guest after a 4096 MB one and the same labels at the same viewport
   # and theme moved by 2.04, which reads as a regression and is not one.
-  if [ -z "${GUEST:-}" ]; then
-    GUEST="sdk$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') mem$(adb shell cat /proc/meminfo 2>/dev/null | awk '/MemTotal/{printf "%d", $2/1024}')MB $(adb shell getprop ro.build.flavor 2>/dev/null | tr -d '\r')"
-    echo "  guest: $GUEST"
-  fi
   check_fit "$SIZE" "ev/fit-$SIZE.json"
   for THEME in dark light; do
     check_theme "$SIZE" "$THEME"

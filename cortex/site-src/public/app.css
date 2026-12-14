@@ -1901,3 +1901,20 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
    sentence about an update that ends in "…" is a sentence that hides what it is telling him. There the Later
    control goes and the line itself dismisses - the same choice, made on the line rather than beside it. */
 @media (max-width:379px){.home-update .upd-actions .ghost{display:none}}
+
+
+/* THE DOCK FLOATS OVER THE HOME SCREEN, SO THE SCROLLER RESERVES ITS MEASURED HEIGHT.
+   Measured 2026-12-14 at 390x844 on the live site: the scroller (.home.os) computed padding-bottom 0, the
+   dock (.os-dock.sys-dock) was 76px tall with its top edge at 754, and the lowest content on the page - a
+   link reading "Privacy" - ended at 830. A hit test at that link's own bottom edge returned the dock, so the
+   dock was painting over a real, tappable link rather than merely sitting near it.
+   Eight rules in this file set a bottom padding for .home.os and they disagree (160px, 84px plus a var that
+   is unset, 56px, 8px 0 0, 104px); which one wins depends on the order they happen to sit in. So this one is
+   last and takes the number from the dock itself: index.html measures the dock and sets --dock-h, and the
+   fallback below is only what applies before that measurement runs. A hardcoded number here is how the bug
+   was born - it was true on someone else's screen. */
+body[data-ui="phone"] .home.os,
+body[data-ui="phone"] .home.os.pg-mode,
+body[data-ui="phone"] .home.os:not(.pg-mode) {
+  padding-bottom: calc(var(--dock-h, 96px) + 16px) !important;
+}

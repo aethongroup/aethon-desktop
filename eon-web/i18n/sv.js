@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["sv"]={"Language":"Språk","Search la
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Ringgränsen kunde inte kontrolleras, så inget skickades.",
  "No iOS build yet - see all platforms": "Ingen iOS build ännu - se alla plattformar",
  "Calls left today: {n}": "Samtal kvar idag: {n}"
-};
+,"starter":"Starta"};

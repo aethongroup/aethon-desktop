@@ -254,6 +254,15 @@ CASES = [
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 3, 'COULD-NOT-RUN'),
     ('a site that is not there', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      None, 3, 'COULD-NOT-RUN'),
+    # The three ways a published identity document can fail to name anything. Each is its own refusal and its
+    # own sentence, because "the document is broken" and "the document says there is nothing to compare" lead a
+    # reader to different next steps, and the second one is a pass-shaped fact that must not read as a failure.
+    ('a document that is not JSON at all', {'__doc__': 'this is not json'},
+     '{"build":"vAAAA"}', 3, 'could not be read'),
+    ('a document that is a JSON array, not an object', {'__doc__': '[1, 2, 3]'},
+     '{"build":"vAAAA"}', 3, 'not a JSON object'),
+    ('a document that names no build at all', {'__doc__': '{"product":"x","container":"mac"}'},
+     '{"build":"vAAAA"}', 3, 'names no build'),
 ]
 
 
@@ -274,15 +283,15 @@ def _fixtures(tmp):
                 f.write(site)
         else:
             site_path = os.path.join(tmp, 'no-such-site.json')
-        made.append((name, apk, site_path, want_rc, want_word))
+        made.append((name, apk, site_path, want_rc, want_word,
+                     '--doc' if '__doc__' in members else '--apk'))
     return made
 
 
 def suite(script, tmp):
     """Run every case against one script. Returns (passed, failed) lists of names."""
     passed, failed = [], []
-    for name, apk, site, want_rc, want_word in _fixtures(tmp):
-        flag = '--doc' if open(apk, 'rb').read(1) == b'{' else '--apk'
+    for name, apk, site, want_rc, want_word, flag in _fixtures(tmp):
         r = subprocess.run([sys.executable, script, flag, apk, '--site', site, '--product', 'x'],
                            capture_output=True, text=True, timeout=120)
         out = (r.stdout or '') + (r.stderr or '')
@@ -294,10 +303,22 @@ def suite(script, tmp):
     return passed, failed
 
 
+# The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
+# number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
+# claim and refuses a declaration that nothing backs.
+CASES_DECLARED = 18
+
+
 def self_test():
     tmp = tempfile.mkdtemp()
     try:
         passed, failed = suite(os.path.abspath(__file__), tmp)
+        ran = len(passed) + len(failed)
+        print('CASES RUN: %d' % ran)
+        if ran != CASES_DECLARED:
+            print('selftest FAIL: the declaration says %d case(s) and the run executed %d'
+                  % (CASES_DECLARED, ran))
+            return 1
         for n in passed:
             print('selftest ok: %s' % n)
         for n in failed:

@@ -11,6 +11,4 @@
 #
 # Measured on main at 2026-12-14T07:13Z.
 tools/release/asar-config.py 3
-tools/release/ferry-desktop-open-check.sh 13
 tools/release/pin-def-guard.mjs 3
-tools/release/publish-web-release.mjs 23

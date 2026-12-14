@@ -6,6 +6,10 @@ nothing enforced it: the count of files with refusals and no self-test at all wa
 by hand, twice, with two different grep patterns and two different answers. A rule enforced by remembering is
 not enforced.
 
+One blind spot, said out loud: this file is not in the record it writes, so the counts of the measuring
+tool itself are the one number the record cannot audit. Every audit has one at its own centre; the honest
+version is to say where it is rather than leave it as a curiosity for whoever notices next.
+
 What it measures, and what it does not. For each gate file it counts two things: the refusals the file can raise
 (lines that print FAIL, COULD-NOT-RUN or CANNOT) and the assertions its own self-test makes (lines that record a
 case passing or failing). Neither count is the truth about coverage - a refusal in a shared helper is counted
@@ -24,8 +28,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -33,6 +39,11 @@ RECORD = os.path.join(HERE, 'fixture-coverage.json')
 # The record this repository ships. The debt file excuses findings in that record only; the self-test
 # swaps RECORD for a temporary one, and a debt list applied to it would be all stale entries.
 REAL_RECORD = RECORD
+# Writing a case in Python: put the diagnostic behind a helper named st_ok/st_bad rather than printing
+# "FAIL ..." at the call site. This pattern counts a print carrying FAIL as a refusal site, so three inline
+# case diagnostics read as three more rules with no cases behind them - measured on
+# tools/ci/lint-defaulted-inputs.py on 2026-12-14, where the cases existed, ran, and were invisible to the
+# count until they went through helpers.
 REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,80}'
                      r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK)')
 # A self-test records its cases as they run. Anything that says a case passed or failed is an assertion, in any
@@ -59,6 +70,30 @@ ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SEL
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
 SUITE = re.compile(r'--self-?test\b', re.I)
+# A suite may declare its own case count, and then the declaration is the claim and the run is what checks it.
+# Why this exists: the counts above read the SPELLING of an assertion in the source, so a suite whose cases are
+# rows in a table never moved its number. Measured 2026-12-14: apk-vs-site.py had 18 cases in its table and was
+# counted as 8; build-lucid-desktop-linux.sh gained three real rows and stayed at 4; verdict-test.sh prints ten
+# "PASS:" lines and was counted as 0. The lint was inferring from text instead of reading what happened, which
+# is the defect it exists to catch, one layer down.
+#
+# So a file may say CASES_DECLARED=<n>, and then it must print CASES RUN: <n> from a counter that increments
+# where a case is executed - not a constant typed beside the declaration, because then we would have replaced an
+# unreliable inference with a reliable falsehood. The suite itself fails when the two disagree, and this lint
+# fails a declaration that nothing backs.
+# A wrapper does not refuse anything. build-lucid-desktop-linux.sh calls deb-sandbox-gate.sh and turns its verdict
+# into its own exit; the refusal is that gate's, and that gate's suite proves it in both directions. Counting the
+# wrapper's `|| { echo FAIL; exit 1; }` as a refusal of its own asks for a case that would have to rebuild the deb
+# to reach it, which is a case nobody can write and nobody should. So a line may say where the refusal really
+# lives: `# delegated: <file>` on the line or the one above it. It is subtracted from this file's count, but only
+# when that file exists and has cases of its own - a pointer at a file that proves nothing is not a delegation,
+# it is an excuse, and it is named as one.
+DELEGATED = re.compile(r'delegated:\s*([A-Za-z0-9_./-]+\.(?:sh|py|mjs|js))')
+DECLARED = re.compile(r'^\s*(?:export\s+)?CASES_DECLARED\s*=\s*(\d+)\s*$', re.M)
+CASES_RUN = re.compile(r'CASES RUN:')
+COUNTER = re.compile(r'cases\s*=\s*\$\(\(\s*cases\s*\+\s*1\s*\)\)|\$?\(\(\s*cases\s*\+\s*1\s*\)\)'
+                     r'|cases\s*\+=\s*1|cases\s*\+\+|len\(passed\)\s*\+\s*len\(failed\)'
+                     r'|len\(cases\)|len\(CASES\)')
 # Who owns which part, because two lanes edit this file. The record's write path - --write, --write-changed,
 # plan_changes and what a refresh prints - belongs to the Al-Hayat lane. The coverage rule - what counts as a
 # refusal and a case, the case-region credit, the fragments, and the fields this adds to each record entry -
@@ -152,6 +187,32 @@ def fragments_of(line):
     return out
 
 
+def count_refusals(text, rel=''):
+    """Refusal sites in a file, minus the ones it delegates to another gate. Returns (count, unbacked delegations)."""
+    n = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
+    unbacked = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = DELEGATED.search(line) or (DELEGATED.search(lines[i - 1]) if i else None)
+        if not m:
+            continue
+        here = len(REFUSAL.findall(line)) + len(VERDICT_LINE.findall(line))
+        if not here:
+            continue
+        owner = m.group(1)
+        path = os.path.join(ROOT, owner)
+        try:
+            owner_text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            unbacked.append('%s:%d delegates to %s, which does not exist' % (rel, i + 1, owner))
+            continue
+        if not (SUITE.search(owner_text) and ASSERT.search(owner_text)):
+            unbacked.append('%s:%d delegates to %s, which has no cases of its own to prove it' % (rel, i + 1, owner))
+            continue
+        n -= here
+    return n, unbacked
+
+
 def region_sha(text):
     """A hash of the part of the file that runs its cases, so a strengthened case shows up as a change."""
     region = case_region(text)
@@ -238,8 +299,18 @@ def measure(path, credit=None, one_hop=None):
     rel = os.path.relpath(path, ROOT)
     if rel.startswith('tools/ci/lint-fixture-coverage'):
         return None
-    refusals = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
-    cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
+    refusals = count_refusals(text, rel)[0]
+    decl = DECLARED.search(text)
+    declared = int(decl.group(1)) if decl else None
+    if declared is None:
+        cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
+        backed = None
+    else:
+        # The number comes from the file's own declaration, and the run is what checks it. Backed means the file
+        # prints CASES RUN and increments a counter where a case runs; a declaration with no print, or a print of
+        # a constant, is a claim nobody checks and this lint says so by name.
+        cases = declared
+        backed = bool(CASES_RUN.search(text)) and bool(COUNTER.search(text))
     covered, unreadable = refusal_coverage(text)
     if refusals < 3:
         return None
@@ -259,7 +330,9 @@ def measure(path, credit=None, one_hop=None):
     else:
         state, kind = 'none', 'nobody-runs-it'         # nothing runs it: this is the debt that matters
     return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind,
-                 'covered': sorted(set(covered)), 'unreadable': unreadable, 'region': region_sha(text)}
+                 'covered': sorted(set(covered)), 'unreadable': unreadable, 'region': region_sha(text),
+                 'declared': declared, 'backed': backed,
+                 'unbacked_delegations': count_refusals(text, rel)[1]}
 
 
 def workflow_texts():
@@ -371,6 +444,19 @@ def main(argv):
             print('  %s %s - %s' % ('remove' if cur is None else ('add' if old is None else 'update'), rel, why))
         return 0
     if '--write-changed' in argv:
+        # The scope is an argument, not a default. Without one this refreshed every entry whose measurement
+        # had moved - 67 of 292 on 14 December - which turns a targeted refresh into a sweep and is how a
+        # reviewer stops reading the diff. A refresh names the entries it is for, or says --all out loud.
+        only = []
+        for i, a in enumerate(argv):
+            if a == '--only' and i + 1 < len(argv):
+                only.append(argv[i + 1].replace('\\', '/'))
+            elif a.startswith('--only='):
+                only.append(a.split('=', 1)[1].replace('\\', '/'))
+        if not only and '--all' not in argv:
+            print('COULD-NOT-RUN: --write-changed needs a scope. Name the entries it is for with '
+                  '--only <path> (repeatable), or pass --all to refresh every entry that moved.')
+            return 3
         try:
             prior = json.load(open(RECORD))
         except (OSError, ValueError):
@@ -379,6 +465,12 @@ def main(argv):
             return 3
         was = prior.get('files', {})
         changes = plan_changes(now, was)
+        if only:
+            named = set(only)
+            changes = [c for c in changes if c[0] in named]
+            missing = named - {c[0] for c in changes}
+            if missing:
+                print('nothing to refresh for %s: %s does not move' % (', '.join(sorted(missing)), 'it' if len(missing) == 1 else 'they'))
         if not changes:
             print('nothing to refresh: every recorded entry already matches the tree')
             return 0
@@ -415,6 +507,28 @@ def main(argv):
                    'recorded_commit': prior.get('recorded_commit') or head_commit(),
                    'files': fresh}, open(RECORD, 'w'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
+        # Read it back. The file is the only proof the write happened: on 14 December this path printed
+        # "update tools/release/build-lucid-desktop-linux.sh - cases 4 -> 3" and left the file byte-for-byte
+        # unchanged, which is a receipt for work nobody did. Every entry the plan named must now read as
+        # the plan said it would, or this fails loudly instead of reporting a change it did not apply.
+        try:
+            after = json.load(open(RECORD)).get('files', {})
+        except (OSError, ValueError) as e:
+            print('FAIL: the record could not be read back after the write (%s), so whether this refresh '
+                  'landed is unknown' % e)
+            return 1
+        unapplied = []
+        for rel, old, cur, _ in changes:
+            if cur is None:
+                if rel in after: unapplied.append(rel)
+            elif after.get(rel) != cur:
+                unapplied.append(rel)
+        if unapplied:
+            for rel in unapplied:
+                print('FAIL: the plan said %s would change and the record does not carry the change' % rel)
+            print('FAIL: %d entr%s reported as refreshed and not written - nothing here is a receipt for a '
+                  'write that happened' % (len(unapplied), 'y was' if len(unapplied) == 1 else 'ies were'))
+            return 1
         print('refreshed %d entr%s in %s; %d left alone because they did not move'
               % (len(changes), 'y' if len(changes) == 1 else 'ies',
                  os.path.relpath(RECORD, ROOT), len(was) - len([c for c in changes if c[1] is not None])))
@@ -472,6 +586,15 @@ def main(argv):
                            'A new file must bring a case for its refusals; a file with no refusals has nothing '
                            'to prove and lands freely, so a lane that cannot write the case yet lands the file '
                            'without the refusals and adds both together later' % (rel, cur['refusals']))
+            continue
+        # A delegation to a file that does not exist, or that proves nothing, is an excuse, not a delegation.
+        for why in (cur.get('unbacked_delegations') or []):
+            bad.append(why)
+            continue
+        # A declaration that nothing backs is not a measurement, so it fails before any count is believed.
+        if cur.get('declared') is not None and not cur.get('backed'):
+            bad.append('%s declares %d case(s) but does not print CASES RUN from a counter that increments where a '
+                       'case runs, so its number is a claim nothing checks' % (rel, cur['declared']))
             continue
         # The rule: a new refusal needs a new case. One new case may cover one new rule, so the comparison is
         # against the growth, not against parity.
@@ -631,6 +754,53 @@ def self_test():
             problems.append('the assertion pattern does not count a case recorded with %r' % spelling.split()[0])
     if ASSERT.search('echo "this line records no case at all"'):
         problems.append('the assertion pattern counts a line that records no case')
+    # A delegation subtracts only when the file it names exists and has cases. Both directions, on real files.
+    del_dir = tempfile.mkdtemp()
+    try:
+        owner = os.path.join(ROOT, 'tools', 'release', 'deb-sandbox-gate.sh')
+        backed = os.path.join(del_dir, 'backed.sh')
+        # Four refusal sites, one of them delegated, so the probe clears the three-refusal floor that decides
+        # whether a file is measured at all - a probe under it measures nothing and would pass this case by
+        # never running it.
+        open(backed, 'w').write('#!/usr/bin/env bash\n# delegated: tools/release/deb-sandbox-gate.sh\n'
+                                'bash x || { echo "FAIL: it did not take"; exit 1; }\n'
+                                'echo "FAIL: a plain one"\necho "FAIL: another"\necho "FAIL: a third"\n')
+        got = measure(backed)
+        if got is None:
+            problems.append('a file with four refusal sites, one delegated, was not measured at all')
+        elif got[1]['refusals'] != 3:
+            problems.append('a delegation to a gate with its own cases was counted as this file\'s refusal '
+                            '(counted %d, wanted 2)' % got[1]['refusals'])
+        missing = os.path.join(del_dir, 'missing.sh')
+        open(missing, 'w').write('#!/usr/bin/env bash\n# delegated: tools/release/no-such-gate.sh\n'
+                                 'bash x || { echo "FAIL: it did not take"; exit 1; }\n'
+                                 'echo "FAIL: a plain one"\necho "FAIL: another"\necho "FAIL: a third"\n')
+        got = measure(missing)
+        if got is None:
+            problems.append('a file whose delegation names a missing gate was not measured at all')
+        elif got[1]['refusals'] != 4 or not got[1]['unbacked_delegations']:
+            problems.append('a delegation to a file that does not exist was accepted instead of named')
+    finally:
+        shutil.rmtree(del_dir, ignore_errors=True)
+    # The declaration, measured on real files rather than described: a counter that increments where a case runs
+    # is backed, and a constant printed beside the declaration is not. Without this second half, a suite could
+    # declare any number and print it, which is a reliable falsehood rather than an unreliable inference.
+    decl_dir = tempfile.mkdtemp()
+    try:
+        def _probe(body):
+            path = os.path.join(decl_dir, 'probe.sh')
+            open(path, 'w').write('#!/usr/bin/env bash\nCASES_DECLARED=2\n'
+                                  'echo "FAIL: one"\necho "FAIL: two"\necho "COULD-NOT-RUN: three"\n' + body)
+            m = measure(path)
+            return m[1].get('declared'), m[1].get('backed')
+        if _probe('cases=0\ncases=$((cases + 1))\necho "CASES RUN: $cases"\n') != (2, True):
+            problems.append('a declaration backed by a counter that increments is not read as backed')
+        if _probe('echo "CASES RUN: 2"\n') != (2, False):
+            problems.append('a declaration printed as a constant is read as backed')
+        if _probe('cases=0\necho "CASES RUN: $cases"\n') != (2, False):
+            problems.append('a declaration with no counter is read as backed')
+    finally:
+        shutil.rmtree(decl_dir, ignore_errors=True)
     # The attribution, both directions: a workflow that names the script and asserts something is a case for it,
     # and the same workflow with its assertion removed is not. The second half is the one that matters - a
     # measurement that only ever credits is a measurement that cannot be watched failing.
@@ -668,6 +838,15 @@ def self_test():
             ('a new refusal with an unchanged case region fails',
              {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r1', 'covered': ['x']}},
              {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
+            # A declaration is the file's own claim, and it is only worth reading when the run backs it. Both
+            # directions: a declared count that grew with the refusal passes, and a declared count whose print is
+            # a constant fails by name before any count is believed.
+            ('a declared count that grew with the refusal passes',
+             {'a.sh': {'refusals': 5, 'cases': 7, 'declared': 7, 'backed': True}},
+             {'a.sh': {'refusals': 4, 'cases': 4}}, 0),
+            ('a declaration nothing backs fails by name',
+             {'a.sh': {'refusals': 5, 'cases': 7, 'declared': 7, 'backed': False}},
+             {'a.sh': {'refusals': 4, 'cases': 4}}, 1),
             ('an unreadable refusal is not credited even when the cases moved',
              {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r2', 'unreadable': ['echo nope']}},
              {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
@@ -711,6 +890,52 @@ def self_test():
             elif want == 1 and 'refusal' not in buf.getvalue():
                 # Both failure shapes must name the refusals they are about: the growth one and the new-file one.
                 problems.append('%s: failed but did not say why' % name)
+        # A refresh with no scope is refused, and it says what to do instead. On 14 December this mode
+        # refreshed every entry whose measurement had moved - 67 of 292 - so a targeted refresh was a
+        # sweep, and a diff that large is a diff nobody reads.
+        scope_tmp = RECORD + '.selftest-scope'
+        json.dump({'files': {'a.sh': {'refusals': 1, 'cases': 0, 'state': 'cases'}}}, open(scope_tmp, 'w'))
+        saved_scope = RECORD
+        globals()['RECORD'] = scope_tmp
+        import io as _io2
+        import contextlib as _ctx2
+        scope_buf = _io2.StringIO()
+        with _ctx2.redirect_stdout(scope_buf):
+            scope_rc = main(['--write-changed'])
+        globals()['RECORD'] = saved_scope
+        os.unlink(scope_tmp)
+        if scope_rc != 3:
+            problems.append('a refresh with no scope exited %d, wanted 3' % scope_rc)
+        if '--only' not in scope_buf.getvalue():
+            problems.append('a refused refresh did not say how to name its scope')
+
+        # And a refresh that reports a change it did not write fails. The writer is stubbed to leave the
+        # record as it was, which is the shape of the 14 December defect: "update X - cases 4 -> 3" and a
+        # file byte-for-byte unchanged.
+        unapplied_tmp = RECORD + '.selftest-unapplied'
+        json.dump({'files': {'a.sh': {'refusals': 1, 'cases': 0, 'state': 'cases'}}}, open(unapplied_tmp, 'w'))
+        saved_u = RECORD
+        globals()['RECORD'] = unapplied_tmp
+        real_dump = json.dump
+        def _stub_dump(obj, fp, *a, **k):
+            if getattr(fp, 'name', '') == unapplied_tmp:
+                # write the record as it was, not as the refresh planned it
+                return real_dump({'files': {'a.sh': {'refusals': 1, 'cases': 0, 'state': 'cases'}}}, fp, *a, **k)
+            return real_dump(obj, fp, *a, **k)
+        globals()['json'].dump = _stub_dump
+        u_buf = _io2.StringIO()
+        try:
+            with _ctx2.redirect_stdout(u_buf):
+                u_rc = main(['--write-changed', '--only', 'a.sh'])
+        finally:
+            globals()['json'].dump = real_dump
+            globals()['RECORD'] = saved_u
+            os.unlink(unapplied_tmp)
+        if u_rc != 1:
+            problems.append('a refresh that wrote nothing exited %d, wanted 1' % u_rc)
+        if 'not written' not in u_buf.getvalue():
+            problems.append('a refresh that wrote nothing did not say the change was not written')
+
         # The refresh mode: exactly the entries that moved, and nothing else. A mode that rewrote the
         # whole record would mix every lane's improvement into one unreviewable commit, which is why
         # --write is not used for a refresh any more.
@@ -735,7 +960,7 @@ def self_test():
         import io as _io
         buf = _io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = main(['--write-changed'])
+            rc = main(['--write-changed', '--only', 'b.sh'])
         after = json.load(open(tmp))['files']
         plan = plan_changes(now, was)
         globals()['RECORD'] = saved

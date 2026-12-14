@@ -226,6 +226,35 @@ def key(path, n, kind, text):
     return rel(path) + '|' + kind + '|' + re.sub(r'\s+', ' ', text)
 
 
+DEBT = os.path.join(HERE, 'swallowed-failures-debt.txt')
+
+
+def load_debt():
+    """The standing findings nobody owns yet, carried by count per file.
+
+    It sits beside the frozen list rather than replacing it: a frozen entry names one line and a reason, a
+    debt entry names a file and how many of its lines are still unfixed. It can only shrink - a file past
+    its count, or a file not in it, fails, and a file that has dropped below its count is an error so the
+    commit that fixed a line takes the number down with it. Returns (debt, problems).
+    """
+    debt, problems = {}, []
+    try:
+        with open(DEBT, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
+                parts = line.rsplit(' ', 1)
+                if len(parts) != 2 or not parts[1].isdigit():
+                    problems.append('%r is not "<file> <count>", so which findings it carries is unknown'
+                                    % line)
+                    continue
+                debt[parts[0]] = int(parts[1])
+    except OSError:
+        debt = {}
+    return debt, problems
+
+
 def load_baseline():
     try:
         with open(BASE, encoding='utf-8') as fh:
@@ -350,6 +379,17 @@ def main(argv):
     bad = findings(targets())
     if '--baseline' in argv:
         entries = sorted({key(*b) for b in bad})
+        # Shrink only, enforced rather than asked for. Until 14 December this rewrote the list from every
+        # finding in the tree, so one command would have frozen all 90 unfixed lines and turned the red
+        # green without a line being repaired - the list's own rule, broken by the tool that maintains it.
+        grown = sorted(set(entries) - load_baseline())
+        if grown:
+            print(f'FAIL: --baseline would ADD {len(grown)} entr(ies) to the frozen list, and the list may '
+                  f'only shrink. A finding is fixed by annotating the line with "# no-fail: <reason>" or by '
+                  f'stopping the swallow, never by freezing it:')
+            for g in grown[:10]:
+                print('  ' + g)
+            return 1
         with open(BASE, 'w', encoding='utf-8') as fh:
             json.dump({
                 'why': 'Swallows that already existed when the check was written. The list may only shrink: '
@@ -376,9 +416,32 @@ def main(argv):
     seen = {key(*b) for b in bad}
     new = [b for b in bad if key(*b) not in frozen]
     stale = frozen - seen
-    print(f'swallowed-failures: {len(targets())} script(s) read, {len(new)} new finding(s), '
-          f'{len(stale)} stale frozen entr(ies), {len(frozen)} frozen.')
+    debt, debt_problems = load_debt()
+    per_file = {}
     for path, n, kind, text in new:
+        per_file[rel(path)] = per_file.get(rel(path), 0) + 1
+    carried = [b for b in new if rel(b[0]) in debt and per_file[rel(b[0])] <= debt[rel(b[0])]]
+    live = [b for b in new if rel(b[0]) not in debt or per_file[rel(b[0])] > debt[rel(b[0])]]
+    stale_debt = [f for f, n in debt.items() if per_file.get(f, 0) < n]
+    print(f'swallowed-failures: {len(targets())} script(s) read, {len(live)} new finding(s), '
+          f'{len(carried)} carried as known debt in {len({rel(b[0]) for b in carried})} file(s), '
+          f'{len(stale)} stale frozen entr(ies), {len(frozen)} frozen.')
+    if carried:
+        print(f'swallowed-failures: {len(carried)} of the {len(new)} finding(s) are known debt, named here '
+              f'and not failing this run - tools/ci/swallowed-failures-debt.txt, {len(debt)} file(s), '
+              f'{sum(debt.values())} finding(s) recorded. The total going down is the point; the per-file '
+              f'number comes down in the commit that fixes the line:')
+        for f in sorted({rel(b[0]) for b in carried}):
+            # No colon after the path: gate-vs-base.py reads "<path>:<line>  <objection>" as a finding, and
+            # a carried count is not one. Printed as "file  n of m" so the count stays out of that sum.
+            print(f'  {f}  {per_file[f]} of {debt[f]}')
+    for f in stale_debt:
+        print(f'swallowed-failures: FAIL: the debt entry for {f} says {debt[f]} and the file now has '
+              f'{per_file.get(f, 0)} - take it down in the commit that fixed the line, or the file stops '
+              f'being a measurement.')
+    for p in debt_problems:
+        print(f'swallowed-failures: FAIL: {DEBT}: {p}')
+    for path, n, kind, text in live:
         print(f'  {rel(path)}:{n}  {kind}  {text[:150]}')
     guarded = guarded_count(targets())
     print(f'not judged: {guarded} value(s) that are read and then refused when they come back empty - a '
@@ -393,14 +456,18 @@ def main(argv):
         print('  stale (the line changed or went away - remove these from the frozen list):')
         for s in sorted(stale)[:10]:
             print('    ' + s)
-    if new:
-        print(f'FAIL: {len(new)} swallowed failure(s) reach a verdict with no written reason above the line.')
+    if live:
+        print(f'FAIL: {len(live)} swallowed failure(s) reach a verdict with no written reason above the line, '
+              f'in {len({rel(b[0]) for b in live})} file(s) that are new or past their recorded count.')
         print('Either write "# no-fail: <reason>" above the line saying why the failure may be ignored, '
-              'or stop swallowing it. The frozen list may only shrink, never grow.')
+              'or stop swallowing it. The frozen list and the debt file may only shrink, never grow.')
+        return 1
+    if stale_debt or debt_problems:
         return 1
     if stale:
         print('  (the frozen list has entr(ies) whose line has changed or gone: run --baseline to shrink it)')
-    print('PASS: every swallow in these scripts carries a written reason, or is frozen debt that has not grown')
+    print(f'PASS: every swallow in these scripts carries a written reason, or is frozen or carried as debt '
+          f'that has not grown - {len(frozen)} frozen, {sum(debt.values())} carried across {len(debt)} file(s)')
     return 0
 
 

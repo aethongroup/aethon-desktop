@@ -4,6 +4,15 @@ name: STASH emulator gate - first launch, one real download, and what the engine
 # for any it could not: does it launch and stay up, does one download land somewhere findable, what do the
 # screens look like, and what does the engine's own STASH log say.
 #
+# STASH is the only product in the fleet whose APK carries native libraries, and its shipping build packs
+# arm64-v8a and armeabi-v7a only (stash-android-src/build.sh: ${ABIS:-arm64-v8a armeabi-v7a}). This gate runs
+# on an x86_64 emulator, so the SHIPPING APK can never be installed here: it fails with
+# INSTALL_FAILED_NO_MATCHING_ABIS (run 49254007982, 2026-12-14). published_asset_id therefore has to name an
+# x86_64 test release - the stash-test-x86_64-* tags - and never stash.apk from a stash-android-v* tag. That is
+# a property of STASH, not a workaround: the other seven products' published APKs carry no lib/ directory at
+# all (checked 2026-12-14 against the feed: ferry, lucid, prism, eon, sentrix, forge and cortex all have zero
+# lib/ entries), so they are ABI-neutral and this question does not arise for them.
+#
 # It installs one APK by asset id and holds it to a digest before installing, because a wrong build
 # photographed and read as compliance is worse than no photograph. The digest is a prefix argument on
 # purpose: the file name on the release carries it too.
@@ -219,7 +228,10 @@ jobs:
           # variable set on the line above is empty on the line below. The style shots run after the gate
           # whether or not the gate passed - the frames are evidence either way - and the gate's own exit
           # code is the one the run ends with.
-          script: |
+          # >- and not | : the action substitutes this value into its own one-line if/else, and a literal
+          # block carries a trailing newline that splits that line in two - the shell then gets an `if`
+          # with no `fi` and the gate dies before it runs a single row (run 49253121726, 2026-12-14).
+          script: >-
             bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
           api-level: '33'
           # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and

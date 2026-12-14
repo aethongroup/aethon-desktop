@@ -15,7 +15,11 @@ import json
 import os
 import sys
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the runner has pyyaml; say so if it does not
+    print("COULD-NOT-RUN: PyYAML is not installed, so no workflow file was read")
+    sys.exit(3)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))

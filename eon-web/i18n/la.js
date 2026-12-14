@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["la"]={"Language": "Lingua", "Search 
  "Calls left today: {n}": "Vocationes hodie residuae: {n}",
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Limite vocis non potuit explorari, itaque nihil missum est. Iterum tempta momento.",
  "No iOS build yet - see all platforms": "Nec adhuc constructio iOS - vide omnes plataeformas"
-};
+,"limit":"limitem"};

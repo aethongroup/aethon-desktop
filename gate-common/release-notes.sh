@@ -46,7 +46,13 @@ sevenzip() {
 # made every site-less product unable to finish a desktop release at all.
 recorded_address() { # <site as the fetcher reported it> -> the string the payload must carry
   case "${1:-}" in
-    committed:*) printf '%s' "$1" ;;
+    # The sentence this is handed is not only the address: desktop-release.yml appends "; built by linux
+    # <sha>; mac <sha>; windows <sha>" to it, and the payload records the address alone. Passing the whole
+    # sentence through asked every package to contain a list of three commits it has no reason to carry, so
+    # FERRY's 0.1.9 deb was refused with "does not record committed:ferry/page@adf2c10..." about a package
+    # that records exactly that string in app-config.json and package.json. Cut at the first ';' - the
+    # address is what precedes it, and it still has to be there in full.
+    committed:*) printf '%s' "$1" | sed 's/;.*$//' ;;
     *)
       # The value is not always a bare address. desktop-release.yml passes a provenance sentence -
       # "https://aethon-eon.pages.dev; built by windows <sha>" - and the payload records the HOST, not the
