@@ -101,14 +101,26 @@ judge_services() {
   return 0
 }
 
+# post_notification <tag> <text> - plant a notification from the shell, which is another app's from the
+# app's point of view. The remote command goes over as one quoted argument on purpose: handed over as
+# separate arguments, the device shell re-splits them, the title loses its space and the tag loses its
+# first five letters. Run 49240750459 asked for tag "cortexproof" and the device posted tag "proof", so the
+# proof went red saying the listener never received a notification it had in fact received.
+post_notification() {
+  adb shell "cmd notification post -S bigtext -t 'CORTEX proof' '$1' '$2'"
+}
+
 # judge_listener <logcat> <tag> - empty when the listener received the notification planted for it. The
 # wrapper logs "received <key>" the moment the listener is called, before it decides whether the page can
 # take it, so this reads the listener and not the bridge. A package whose whole purpose is the shade that
 # never logs a receive is a package that does not read the shade, whatever else is green.
 judge_listener() {
-  local log="$1" tag="$2"
+  local log="$1" tag="$2" got
   if printf '%s' "$log" | grep -q "received .*$tag"; then return 0; fi
-  echo "FAIL: the notification listener never received the notification planted for it ($tag), so the package that exists to read the shade does not read it"
+  # The keys the listener did receive, so a tag the device posted differently is visible as itself instead of
+  # as "never received": run 49240750459 reported exactly that, because the tag had been split in transit.
+  got=$(printf '%s' "$log" | sed -n 's/.*OMNINOTIF: received \([^ ]*\).*/\1/p' | head -3 | tr '\n' ' ')
+  echo "FAIL: the notification listener never received the notification planted for it (tag $tag), so the package that exists to read the shade does not read it${got:+ - what it did receive: $got}"
   return 0
 }
 
@@ -349,6 +361,28 @@ adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; fail "the A
 grep -q "Success" ev/install.txt || { cat ev/install.txt; fail "adb install did not report Success"; }
 [ "$FAILS" -eq 0 ] || { echo; echo "FAILED: $FAILS row(s) went red before the app was opened"; exit 1; }
 
+# A notification listener binds only once the user has allowed it, and no app can allow itself. So the grant
+# happens here, before anything judges the service list: run 49240750459 dumped the services first, went red
+# on "declares the listener and it is not registered", and then received a notification through that same
+# listener - the listener was working and the proof had asked before the permission existed.
+if [ -n "$EXPECT_SVC" ]; then
+  CMP="$PKG/com.aethon.omniverse.$EXPECT_SVC"
+  adb shell cmd notification allow_listener "$CMP" > ev/listener-grant.txt 2>&1 || true
+  adb shell settings put secure enabled_notification_listeners "$CMP" >> ev/listener-grant.txt 2>&1 || true
+  # `allow_listener` can exit 0 and change nothing, so the check is the setting the system will bind from.
+  GRANTED=$(adb shell settings get secure enabled_notification_listeners 2>/dev/null | tr -d '\r')
+  echo "    enabled_notification_listeners: ${GRANTED:-<empty>}"
+  case "$GRANTED" in
+    *"$CMP"*) : ;;
+    *) fail "the notification listener could not be allowed on this device: asked for $CMP and the setting reads '${GRANTED:-<empty>}' (see ev/listener-grant.txt)";;
+  esac
+  # Then wait for the system to bind it instead of assuming it is bound by the time the service list is read.
+  for i in $(seq 1 20); do
+    adb shell dumpsys activity services "$PKG" 2>/dev/null | grep -q "$EXPECT_SVC" && break
+    sleep 1
+  done
+fi
+
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1
 adb shell settings put system user_rotation 0 >/dev/null 2>&1
 adb shell wm size reset >/dev/null 2>&1
@@ -472,9 +506,7 @@ grep -m1 "notification suppressed" ev/launch.logcat.txt | sed 's/^/    /' || tru
 if [ -n "$EXPECT_SVC" ]; then
   echo "--- the listener reads the shade"
   CMP="$PKG/com.aethon.omniverse.$EXPECT_SVC"
-  adb shell cmd notification allow_listener "$CMP" >/dev/null 2>&1 || true
-  adb shell settings put secure enabled_notification_listeners "$CMP" >/dev/null 2>&1 || true
-  adb shell cmd notification post -S bigtext -t 'CORTEX proof' cortexproof 'planted so the listener has to read it' > ev/listener-post.txt 2>&1 || true
+  post_notification cortexproof 'planted so the listener has to read it' > ev/listener-post.txt 2>&1 || true
   for i in $(seq 1 15); do
     adb logcat -d -s OMNINOTIF:I > ev/listener.logcat.txt 2>/dev/null || true
     grep -q 'received .*cortexproof' ev/listener.logcat.txt && break
@@ -526,7 +558,7 @@ fi
 if [ -n "$EXPECT_SVC" ]; then
   echo "--- the panel takes a notification from another app"
   adb logcat -c >/dev/null 2>&1
-  adb shell cmd notification post -S bigtext -t 'CORTEX proof' cortexproof-fg 'shown while CORTEX is in front' > ev/panel-post-1.txt 2>&1 || true
+  post_notification cortexproof-fg 'shown while CORTEX is in front' > ev/panel-post-1.txt 2>&1 || true
   for i in $(seq 1 15); do
     adb logcat -d -s ${TAG}:I > ev/panel.logcat.txt 2>/dev/null || true
     grep -q 'notif event action=posted key=.*cortexproof-fg' ev/panel.logcat.txt && break
@@ -535,7 +567,7 @@ if [ -n "$EXPECT_SVC" ]; then
   if grep -q 'notif event action=posted key=.*cortexproof-fg' ev/panel.logcat.txt; then
     echo "PASS: the page took the notification planted for another app ($(grep -m1 'notif event action=posted key=.*cortexproof-fg' ev/panel.logcat.txt | sed 's/^ *//'))"
   else
-    fail "the listener's event never reached the page while the app was in front, so the panel cannot be showing it"
+    fail "the listener's event never reached the page while the app was in front, so the panel cannot be showing it (the page logged: $(grep -m1 'notif event' ev/panel.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'nothing'))"
   fi
   # Open CORTEX's own panel and plant a second one: the page's own line then says shade=open, which is the
   # state in which it redraws the list. The swipe starts at the top edge, measured from the emulator's size
@@ -548,7 +580,7 @@ if [ -n "$EXPECT_SVC" ]; then
     adb shell input swipe 540 2 540 1200 300 >/dev/null 2>&1 || true
   fi
   sleep 2
-  adb shell cmd notification post -S bigtext -t 'CORTEX proof' cortexproof-shade 'shown with the panel open' > ev/panel-post-2.txt 2>&1 || true
+  post_notification cortexproof-shade 'shown with the panel open' > ev/panel-post-2.txt 2>&1 || true
   for i in $(seq 1 15); do
     adb logcat -d -s ${TAG}:I > ev/panel-open.logcat.txt 2>/dev/null || true
     grep -q 'notif event action=posted key=.*cortexproof-shade shade=open' ev/panel-open.logcat.txt && break
