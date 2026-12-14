@@ -464,7 +464,8 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # first capture. Holding inkLabels is what makes the block's frames one measurement instead of a race.
   ink_held=""
   for i in 1 2 3 4 5; do
-    ink_held=$(python3 "$G/bridges.py" labels-hold 2>&1 || true)
+    # tail -1: bridges.py prints the app process line first, and the answer is the line after it
+    ink_held=$(python3 "$G/bridges.py" labels-hold 2>&1 | tail -1 || true)
     case "$ink_held" in
       *pending*) sleep 0.4 ;;
       *) break ;;
