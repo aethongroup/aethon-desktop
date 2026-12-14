@@ -942,12 +942,14 @@ jobs:
           # there is counting the absence of a run: on 48950821172 this step went red with "0 frames" one step
           # after the build step had already said COULD-NOT-RUN, so the run carried two reds for one cause and
           # the second one looked like a product fault.
-          # The question is whether the gate ran, not whether ev/ happens to be empty. Other steps write
-          # into ev/ too: run 49285635990 left ev/install.txt reading "Success" while the build had died on a
-          # Maven 429, the directory test above saw a non-empty ev/ and this step went red with "no fit
-          # frames" one step after the build had already said COULD-NOT-RUN - two reds for one cause, the
-          # second looking like a product fault. run.sh writes ev/gate-started.txt before it measures
-          # anything, so that file's absence is the absence of a run, whatever else is in ev/.
+          # The question is whether the gate ran, not whether ev/ happens to be empty. The tree tracked
+          # ev/install.txt, so every checkout began with ev/ holding a "Success" line from an install no run
+          # performed: on run 49285635990 the build died on a Maven 429, the directory test above saw that
+          # non-empty ev/ and this step went red with "no fit frames" one step after the build had already
+          # said COULD-NOT-RUN - two reds for one cause, the second looking like a product fault. That file
+          # is out of the tree and ignored now; the marker stays the instrument, because a directory that
+          # other things may write to cannot answer whether this script started. run.sh writes
+          # ev/gate-started.txt before it measures anything.
           if [ ! -s ev/gate-started.txt ]; then
             echo "NOT MEASURED: the gate never started (ev/gate-started.txt is absent or empty), so there are no rows and no frames to judge - the step above says why. A frame count here would be counting the absence of a run, not a layout nobody looked at."
             exit 0

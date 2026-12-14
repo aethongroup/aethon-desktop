@@ -20,10 +20,10 @@ mkdir -p ev
 # When this run began, so a death the phone remembers can be told from one during this run: an exit
 # record older than this line does not explain the process that is missing now.
 RUN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-# A marker, so a reader can tell "this gate ran and measured nothing" from "this gate never ran". ev/ is not
-# empty in either case: other steps write into it - run 49285635990 left ev/install.txt reading "Success"
-# while the build had died on a Maven 429 - so the directory's contents cannot answer whether this script
-# started. Written before any measurement, so its absence is the absence of a run rather than a late failure.
+# A marker, so a reader can tell "this gate ran and measured nothing" from "this gate never ran". ev/ cannot
+# answer that: this tree tracked ev/install.txt, so every checkout began with ev/ holding a "Success" line
+# from an install no run performed - which is how run 49285635990 went red for a cause the build step had
+# already reported. Written before any measurement, so its absence is the absence of a run.
 printf '%s pid=%s\n' "$RUN_START" "$$" > ev/gate-started.txt
 # Used by the planted controls below; with set -u an unset G is an unbound variable and
 # kills the run in the middle of the check it was meant to prove.

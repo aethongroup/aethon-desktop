@@ -28,3 +28,11 @@ nur-desktop/nur-files.json
 # cannot be deployed by accident; the workflow creates it and copies the mirror worker into it.
 downloads/
 /.trees/
+
+# Evidence is written by a run, not committed by one. ev/install.txt was deleted from the tree on
+# 2026-12-12 (541803e7d) with exactly that message, and swept back in hours later by a `git add -A`.
+# A checkout carrying "Success" from an install no run performed is worse than a wrong number, because
+# it does not look wrong - and it defeated the layout proof's own guard, which asked whether ev/ was
+# empty to decide whether the gate had run. run 49285635990: build died on a Maven 429, ev/ was not
+# empty, and the step went red for a cause that had already been reported one step above.
+ev/
