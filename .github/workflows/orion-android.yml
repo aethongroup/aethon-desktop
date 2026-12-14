@@ -1234,13 +1234,26 @@ jobs:
             done
           fi
           if [ -z "$FROM" ]; then
-            echo "::error::COULD-NOT-RUN - no published orion-android-v* release exists, so there is no older build to install and nothing to update from"
+            # A FIRST CUT IS A KNOWN FACT, NOT AN UNMEASURED ROW. FIRST_CUT lives in the build job's
+            # environment and does not cross jobs, so this asks the same question of the same source: how
+            # many published orion-android-v* releases exist. None means there is genuinely nothing to
+            # update from, and the run says so in its own words instead of exiting 3 about a proof that
+            # cannot exist yet. An unreadable list is still a refusal.
+            N=$(gh release list --repo ${{ github.repository }} --limit 40 --json tagName,isDraft \
+              --jq '[.[] | select(.isDraft == false) | .tagName | select(startswith("orion-android-v"))] | length' 2>/dev/null || echo unreadable)
+            if [ "$N" = "0" ]; then
+              echo "PASS: first ORION Android release - no published orion-android-v* release exists, so there is no older build to install and nothing to update from. The in-app update is proven by the next cut, from orion-android-v$VERSION."
+              echo "from=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::COULD-NOT-RUN - no published orion-android-v* release could be resolved, so there is no older build to install and nothing to update from ($N published release(s) reported)"
             exit 3
           fi
           echo "proving the updater from $FROM"
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
 
       - name: Take the older published build
+        if: steps.from.outputs.from != 
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1251,6 +1264,7 @@ jobs:
           ls -l /tmp/old
 
       - name: Install it and let the app update itself
+        if: steps.from.outputs.from != 
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
@@ -1351,6 +1365,17 @@ jobs:
             echo "      '$STATE', so orion-android-v$VERSION was never published and there is no shipped build"
             echo "      whose updater behaviour this gate could require. The reason is the red in the android"
             echo "      job, not the updater proof: nothing was published, so nothing shipped."
+            exit 0
+          fi
+          # What the updater job actually did, read from its own steps. On a first cut it states the fact
+          # and the two steps that need a published predecessor are skipped, so "the updater proof passed"
+          # would be a claim about a proof that never ran.
+          PROOF=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+            | jq -r '[.jobs[]? | select(.name=="updater") | .steps[]? | select(.name=="Take the older published build")][0] | (.conclusion // .status // "unknown")' 2>/dev/null || echo unknown)
+          echo "the updater job's proof step ended as: $PROOF"
+          if [ "$PROOF" = "skipped" ]; then
+            echo "PASS: first ORION Android release - the run published orion-android-v$VERSION and there was no published build to update from, so the in-app update is not proven by this run. The next cut proves it from this tag."
             exit 0
           fi
           if [ "$UPDATER" != "success" ]; then
