@@ -576,10 +576,12 @@ if [ -n "$EXPECT_SVC" ]; then
     fail "the listener's event never reached the page while the app was in front, so the panel cannot be showing it (the page logged: $(grep -m1 'notif event' ev/panel.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'nothing'))"
   fi
   # Open CORTEX's own panel and plant a second one: the page's own line then says shade=open, which is the
-  # state in which it redraws the list. The swipe starts below the system status bar on purpose. Started at the
-  # very top edge it is the SYSTEM's gesture, and the frame that produced on run 49244821463 was Android's own
-  # quick-settings shade with CORTEX behind it - a picture of the wrong panel. CORTEX has its own shade (the
-  # page's #shade), which the page opens for a swipe that begins inside the WebView.
+  # state in which it redraws the list. CORTEX has its own shade (the page's #shade) and it is what a top-edge
+  # swipe opens, because the app runs fullscreen and there is no system status bar there to take the gesture.
+  # Written down because it was misread once: the frame from run 49244821463 was called Android's quick-settings
+  # shade when it was CORTEX's own panel - every tile in it ("Style", "Language", "Fullscreen", "Phone
+  # settings", "Allow brightness control", "Clear all") is a string in app.js, and the X is the app's button.
+  # A picture is identified by what its own strings belong to, not by resembling the platform it imitates.
   SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
   SW=${SIZE%% *}; SH=${SIZE##* }
   SY=$(( ${SH:-0} / 24 )); [ "$SY" -lt 80 ] && SY=80
@@ -614,17 +616,17 @@ if [ -n "$EXPECT_SVC" ]; then
   else
     fail "no frame of the open panel was captured"
   fi
-  # A second frame with the system shade out of the way, because the first one may be Android's shade over the
-  # app rather than the app's own panel. BACK closes the system shade and the page keeps its own shade open, so
-  # this is the frame that shows CORTEX's list. Both are kept and both are printed: the pair is what says which
-  # panel a person would be looking at, and one frame alone was read as the app's panel when it was not.
+  # A second frame after BACK, kept because it answers a question the first one cannot: does the app's panel
+  # survive the system shade closing? Measured on run 49246358951, it does not close - the two frames were byte
+  # identical (md5 77ca0ec56221fa796bf0616103a1bee5) - so a duplicate here is the expected result and is printed
+  # as one rather than judged. A frame that differs is the interesting case.
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 1
   adb exec-out screencap -p > ev/cortex-shade-app.png 2>/dev/null || true
   if [ -s ev/cortex-shade-app.png ]; then
     frame_has_content ev/cortex-shade-app.png; src=$?
     case $src in
-      0) echo "PASS: a second frame was captured with the system shade closed (ev/cortex-shade-app.png) - this is the one that should show the app's own panel holding the row" ;;
+      0) if cmp -s ev/cortex-shade.png ev/cortex-shade-app.png; then echo "PASS: a second frame was captured after BACK and it is identical to the first (ev/cortex-shade-app.png) - the app's panel does not close with the system shade"; else echo "PASS: a second frame was captured after BACK and it differs from the first (ev/cortex-shade-app.png) - compare the two before concluding which panel holds the row"; fi ;;
       1) echo "NOTE: the frame after the system shade closed is one flat colour, so the app's own panel was not open behind it (ev/cortex-shade-app.png)" ;;
       *) echo "NOTE: the frame after the system shade closed could not be measured (ev/cortex-shade-app.png)" ;;
     esac
