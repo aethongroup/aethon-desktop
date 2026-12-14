@@ -19,7 +19,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const root = process.argv[2] || '.';
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const root = args[0] || '.';
 const WF = join(root, '.github', 'workflows', 'downloads-page.yml');
 
 function field(text, name) {
@@ -153,8 +154,17 @@ say(startB > finishA && startB !== -1, `two releases deploying do not race: the 
 // 4. and the setting that caused the starvation is still off
 say(/^false$/i.test(String(wfCancel)), `cancel-in-progress is still ${wfCancel}`);
 
+// The cases this file proves, declared so a reader and a lint can count them: the two groupings, the burst
+// under the old key and under the new one, the constant job groups, the two releases deploying, and the
+// setting that caused the starvation still being off.
+const CASES = 8;
+const passed = CASES - problems.length;
 if (problems.length) {
-  console.error(`FAIL: ${problems.length} of the concurrency properties do not hold - see above`);
+  console.error(`SELFTEST FAIL (${passed} of ${CASES} cases): ${problems.length} of the concurrency properties do not hold - see above`);
   process.exit(1);
+}
+if (process.argv.includes('--self-test')) {
+  console.log(`SELFTEST PASS (${CASES} cases): the key tells releases apart, a burst regenerates, deploys still serialise, and nothing cancels a running run`);
+  process.exit(0);
 }
 console.log('concurrency fixture: the key tells releases apart, a burst regenerates, deploys still serialise, and nothing cancels a running run');

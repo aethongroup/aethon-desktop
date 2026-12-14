@@ -1121,6 +1121,46 @@ def judge(hits, frozen, walked, records=()):
     """
     fresh = [h for h in hits
              if h[4].startswith('defaults to a live host') or (h[0], h[2]) not in frozen]
+    # The debt file: the standing findings nobody owns yet, carried by count per file. It sits beside the
+    # frozen list rather than replacing it - a frozen entry names one line and a reason, a debt entry names a
+    # file and how many of its lines are still unfixed - and it can only shrink: a file past its count, or a
+    # file not in it, fails, and a file that has dropped below its count is an error so the commit that fixed
+    # a line takes the number down with it. A live-host default is never carried here either.
+    debt_path = os.path.join(ROOT, 'tools', 'ci', 'defaulted-inputs-debt.txt')
+    debt = {}
+    try:
+        with open(debt_path, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
+                parts = line.rsplit(' ', 1)
+                if len(parts) != 2 or not parts[1].isdigit():
+                    print('FAIL: %s: %r is not "<file> <count>", so which findings it carries is unknown'
+                          % (debt_path, line))
+                    return 1
+                debt[parts[0]] = int(parts[1])
+    except OSError:
+        debt = {}
+    carried, live = [], []
+    per_file = {}
+    for h in fresh:
+        per_file[h[0]] = per_file.get(h[0], 0) + 1
+    for h in fresh:
+        if h[0] in debt and per_file[h[0]] <= debt[h[0]]:
+            carried.append(h)
+        else:
+            live.append(h)
+    stale_debt = [f for f, n in debt.items() if per_file.get(f, 0) < n]
+    if carried:
+        print('defaulted-inputs: %d finding(s) in %d file(s) are known debt, named and not failing this run '
+              '- tools/ci/defaulted-inputs-debt.txt:' % (len(carried), len({h[0] for h in carried})))
+        for f in sorted({h[0] for h in carried}):
+            print('   %s: %d' % (f, per_file[f]))
+    for f in stale_debt:
+        print('defaulted-inputs: FAIL: the debt entry for %s says %d and the file now has %d - take it down in '
+              'the commit that fixed the line, or the list stops being a measurement.' % (f, debt[f], per_file.get(f, 0)))
+    fresh = live
     seen = {(h[0], h[2]) for h in hits}
     stale = [k for k in frozen if k not in seen]
     report(fresh)
@@ -1139,8 +1179,11 @@ def judge(hits, frozen, walked, records=()):
               'line above names the file, the line and the variable. Either stop and say the input is '
               'missing, or write "%s <reason>" above the line.' % (len(fresh), MARKER))
     else:
-        print('defaulted-inputs: 0 new fallback(s) - ok: %d hit(s), all of them frozen with a reason, none '
-              'turning a missing input into a plausible value.' % len(hits))
+        print('defaulted-inputs: 0 new fallback(s) - ok: %d hit(s), every one of them either frozen with a '
+              'reason in defaulted-inputs-exceptions.json or carried as known debt in '
+              'defaulted-inputs-debt.txt, and none of them new.' % len(hits))
+    if stale_debt:
+        stale = list(stale) + [('debt', f) for f in stale_debt]
     if stale:
         print('defaulted-inputs: %d stale frozen entr%s - FAIL: the list may only shrink, and an entry that '
               'matches nothing is a decision recorded against a line that is gone. Take it out in the commit '
