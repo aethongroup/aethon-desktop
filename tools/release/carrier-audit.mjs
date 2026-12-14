@@ -43,6 +43,18 @@ const tokenRe = (currentId) => {
   return new RegExp('\\b' + (currentId.startsWith('v') ? 'v' : '') + '[0-9a-f]{' + hex.length + '}\\b', 'g');
 };
 
+/* A bare-hex id cannot be told apart from a per-asset hash by shape alone, and EON is the case: its id is
+ * e0c941ba and its tree carries twelve other 8-hex tokens - cache busters and precache hashes - that are not
+ * ids at all. Measured in CI on 2026-12-14 (run 49226752106): the raw scan called all twelve stale, which is
+ * a report nobody can act on. So for a product whose id has no distinguishing prefix, only a token in a
+ * carrier POSITION counts: after a build meta's content=, a version.json field, a `v=` query, or the
+ * service worker's own const. Those are the places a build id is written, and a hash in a precache list is
+ * not one of them. */
+const carrierTokenRe = (currentId) => {
+  const hex = currentId.replace(/^v/, '');
+  return new RegExp('(?:content=["\']|["\']build["\']\\s*:\\s*["\']|const\\s+C\\s*=\\s*["\'])(' + '[0-9a-f]{' + hex.length + '})', 'g');
+};
+
 /* The files a tree serves, by the exclusion products.json declares for its derivation. A pattern with a
  * slash (i18n/*.js) is matched against the path inside the tree; a bare name or _* against the basename. */
 function servedFiles(dir, excluded = []) {
@@ -72,21 +84,32 @@ function servedFiles(dir, excluded = []) {
 export function audit(dir, currentId, excluded = []) {
   const files = servedFiles(dir, excluded);
   const findings = [];
-  const ID_TOKEN = tokenRe(currentId);
+  const bare = !currentId.startsWith('v');
+  const ID_TOKEN = bare ? carrierTokenRe(currentId) : tokenRe(currentId);
   let binary = 0;
+  let unclassified = 0;
   for (const rel of files) {
     const buf = readFileSync(join(dir, rel));
     if (buf.includes(0)) { binary++; continue; }
     const text = buf.toString('utf8');
-    if (!text.includes('v')) continue;
+    /* An optimisation that only holds for a v-prefixed id: a bare-id tree's file need not contain the letter
+     * v at all, and skipping those files is how the first version of this line made EON's carriers invisible. */
+    if (!bare && !text.includes('v')) continue;
     const lines = text.split('\n');
     lines.forEach((line, i) => {
       for (const m of line.matchAll(ID_TOKEN)) {
-        if (m[0] !== currentId) findings.push({ file: rel, line: i + 1, token: m[0] });
+        const token = m[1] !== undefined ? m[1] : m[0];
+        if (token !== currentId) findings.push({ file: rel, line: i + 1, token });
+      }
+      if (bare) {
+        /* Counted, not judged: a bare 8-hex token outside a carrier position may be a hash or an id, and this
+         * reader cannot tell. Said out loud so a reader knows what was not looked at. */
+        const all = new RegExp('\\b[0-9a-f]{' + currentId.replace(/^v/, '').length + '}\\b', 'g');
+        unclassified += (line.match(all) || []).length;
       }
     });
   }
-  return { files: files.length, binary, findings };
+  return { files: files.length, binary, findings, unclassified };
 }
 
 function derive(product, dir) {
@@ -134,6 +157,18 @@ function selfTest() {
   const a = audit(clean, CUR, ex);
   ok(a.findings.length === 0, 'a tree whose carriers are current is clean', JSON.stringify(a.findings));
   ok(a.binary === 1, 'a binary file is skipped and counted, not read for ids', `binary=${a.binary}`);
+
+  /* EON's shape: a bare id in the carrier position, and per-asset hashes everywhere else that are not ids. */
+  const bareTree = tree('bare', {
+    'sw.js': 'const C = "e0c941ba";\nconst PRECACHE = ["index.html?83d49240","a.js?d1fe4772","b.js?3f1e247d"];\n',
+    'index.html': '<meta name="build" content="e0c941ba">\n<link href="x.css?v=5d49fc55">\n',
+  });
+  const eonLike = audit(bareTree, 'e0c941ba', ex);
+  ok(eonLike.findings.length === 0, 'a bare-hex id in its carrier position is clean while per-asset hashes are not ids', JSON.stringify(eonLike.findings));
+  ok(eonLike.unclassified > 0, 'the bare-hex tokens it cannot classify are counted and said out loud', String(eonLike.unclassified));
+  const bareStale = tree('bare-stale', { 'index.html': '<meta name="build" content="deadbeef">\n' });
+  const eonStale = audit(bareStale, 'e0c941ba', ex);
+  ok(eonStale.findings.length === 1 && eonStale.findings[0].token === 'deadbeef', 'a bare id in the carrier position that is not the current one is a finding', JSON.stringify(eonStale.findings));
 
   const b = audit(staleMeta, CUR, ex);
   ok(b.findings.length === 1 && b.findings[0].token === STALE && b.findings[0].file === 'index.html',
