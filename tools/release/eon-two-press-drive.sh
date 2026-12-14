@@ -15,7 +15,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 NODE="python3 $HERE/ui-node.py"
-WORK=${WORK:-/tmp/eon-drive}
+WORK=${WORK:-ev/drive}   # inside the evidence directory, so the dumps that decided the verdict travel with it
 mkdir -p "$WORK"
 PASS=0
 fail(){ echo "FAIL: $*"; exit 1; }
@@ -39,7 +39,12 @@ step "dismiss the notification prompt the first launch raises"
 # notifications?", Allow, Don't allow - and the page behind it was invisible to every query below, so the
 # drive waited forty seconds for a control that was behind a system dialog. Answer it, do not skip it.
 dump launch
-if has "Don't allow"; then
+# The prompt's own wording uses a curly apostrophe, so the straight one missed it on 2026-12-14 and the
+# drive answered "Allow" instead. Both spellings are tried.
+if has "Don’t allow"; then
+  tap "Don’t allow"
+  echo "answered the notification prompt with Don't allow (curly apostrophe, as the prompt writes it)"
+elif has "Don't allow"; then
   tap "Don't allow"
   echo "answered the notification prompt with Don't allow"
 elif has "Allow"; then
@@ -52,7 +57,11 @@ sleep 3
 
 step "the app is on its Home screen and offering a starter entity"
 for i in $(seq 1 20); do dump home; has "Create this EON" && break; sleep 2; done
-has "Create this EON" || fail "no 'Create this EON' control after 40s, so the app did not reach its first-run gallery"
+if ! has "Create this EON"; then
+  echo "the screen did not carry 'Create this EON' after 40s; what it did carry:"
+  python3 "$HERE/ui-texts.py" "$LAST" 40
+  fail "no 'Create this EON' control after 40s, so the app did not reach its first-run gallery"
+fi
 tap "Create this EON"
 sleep 6
 dump created
