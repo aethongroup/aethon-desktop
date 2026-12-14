@@ -164,6 +164,24 @@ jobs:
           test -f "$R/titlebar.html" && test -f "$R/preload.js" && test -f "$R/tb-preload.js" || { echo "FAIL: the window's own files are missing from the package"; exit 1; }
           node tools/release/requires-guard.mjs --main "$R/main.js" --root "$R" || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           node tools/release/check-inline-csp.mjs "$R/app/index.html" || { echo "FAIL: the packaged index.html inline scripts are not covered by CSP hashes"; exit 1; }
+      - name: Everything the packaged app loads is in the package, and its update self-test runs
+        shell: bash
+        run: |
+          set -uo pipefail
+          # 5.87.2 and 5.87.3 shipped without updatelog.cjs: updater.cjs loads it, build.files did not name it,
+          # and the app opened with a dead updater. requires-guard.mjs reads main.js one level deep and the miss
+          # was one level further. This walks every relative require from main.js inside the unpacked package,
+          # then runs the app's own update self-test in a real process and requires its verdict line.
+          node tools/release/check-packaged-requires.selftest.mjs
+          node tools/release/check-packaged-requires.mjs work/dist/linux-unpacked/resources/app || exit 1
+          APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
+          export DISPLAY=:99
+          AETHON_UPDATE_SELFTEST=1 timeout 90 "$APP" --appimage-extract-and-run --no-sandbox > /tmp/selftest.log 2>&1 || true
+          if grep -q 'Cannot find module' /tmp/selftest.log; then echo "FAIL: the packaged app cannot load a module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1; fi
+          LINE=$(grep -m1 '^update-selftest ' /tmp/selftest.log || true)
+          test -n "$LINE" || { echo "FAIL: the packaged app never printed an update-selftest line, so the updater was not reached"; grep -v dbus /tmp/selftest.log | head -15; exit 1; }
+          case "$LINE" in "update-selftest error"*) echo "FAIL: the update self-test reported an error: $LINE"; exit 1;; esac
+          echo "PASS: $LINE"
       - name: Checksums, the tag/version stamp, and the draft
         shell: bash
         env:

@@ -57,7 +57,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const r = walk(dir);
   if (r.error) { console.log(`COULD-NOT-RUN: ${r.error}`); process.exit(3); }
   for (const m of r.missing) console.log(`MISSING: ${m.by} requires ${m.asks}, and the package does not carry it`);
-  if (r.missing.length) { console.log(`FAIL: ${r.missing.length} file(s) the app loads are not in the package; it would start and die on "Cannot find module"`); process.exit(1); }
+  if (r.missing.length) { console.log(`FAIL: ${r.missing.length} file(s) the app loads are not in the package; the app would throw "Cannot find module" when it loads that file (at module load a crash on start, inside a start-up callback a feature that never starts)`); process.exit(1); }
   if (r.resolved === 0) { console.log('FAIL: no relative require was followed, so nothing was checked'); process.exit(1); }
   console.log(`PASS: walked ${r.files} file(s) from main.js, ${r.resolved} relative require(s) resolved inside the package`);
 }
