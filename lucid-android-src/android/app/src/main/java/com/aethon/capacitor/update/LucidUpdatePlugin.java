@@ -161,6 +161,12 @@ public class LucidUpdatePlugin extends Plugin {
                         return;
                     }
                     apk = SelfUpdater.download(getContext(), feed);
+                } catch (SelfUpdater.Missing r) {
+                    /* The feed advertised a version whose APK is not there. Its own kind, so the card can
+                       say something true instead of reporting a failed install for an update that was
+                       never available. */
+                    call.resolve(set(failure("error", "missing", r.getMessage(), own)));
+                    return;
                 } catch (SelfUpdater.Refused r) {
                     call.resolve(set(failure("error", "download", r.getMessage(), own)));
                     return;

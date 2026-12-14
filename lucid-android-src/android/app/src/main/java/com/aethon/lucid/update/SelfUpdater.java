@@ -65,8 +65,22 @@ public final class SelfUpdater {
     }
 
     /** A refusal with a sentence a person can read. Never a silent no-op. */
-    public static final class Refused extends Exception {
+    public static class Refused extends Exception {
         public Refused(String why) { super(why); }
+    }
+
+    /**
+     * The feed advertises a version whose APK is not there.
+     *
+     * Its own type because it is not the same thing as a failed install and must not be reported as one:
+     * the server told the person a newer version exists and then had nothing to give. A release publishes
+     * only after its assets are uploaded, so this should be unreachable - and on 14 December the site
+     * served a version for a few minutes with no payload, no APK and no feed behind it, which is the shape
+     * that makes it reachable. 404 and 410 are the two codes that mean "the row is wrong", not "the
+     * download broke".
+     */
+    public static final class Missing extends Refused {
+        public Missing(String why) { super(why); }
     }
 
     private SelfUpdater() {}
@@ -167,6 +181,11 @@ public final class SelfUpdater {
             c.setConnectTimeout(20000);
             c.setReadTimeout(60000);
             int code = c.getResponseCode();
+            if (code == 404 || code == 410) {
+                out.delete();
+                throw new Missing("the feed advertises " + f.version + " and its APK answered " + code
+                        + ", so there is nothing to install yet and what is installed is unchanged");
+            }
             if (code != 200) throw new Refused("the APK download answered " + code);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             long total = 0;

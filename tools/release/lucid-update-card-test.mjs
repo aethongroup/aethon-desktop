@@ -72,11 +72,18 @@ function stub(kind) {
       check:function(){ return Promise.resolve({state:AVAIL2}); },
       download:function(){
         if(KIND==='android-permission') return Promise.resolve({state:{status:'error',errorKind:'permission',error:'Android has not allowed this app to install packages yet, so the installer was not opened',current:'1.10.38'}});
+        /* The feed advertised a version whose APK is not there - the shape the site was in for a few
+           minutes on 14 December. The card must stop offering an install and say it could not install,
+           with Try again, rather than keep an offer up that cannot be pressed into anything. */
+        if(KIND==='android-missing') return Promise.resolve({state:{status:'error',errorKind:'missing',error:'the feed advertises 1.10.39 and its APK answered 404, so there is nothing to install yet and what is installed is unchanged',current:'1.10.38'}});
         return Promise.resolve({state:{status:'handed',version:'1.10.39',current:'1.10.38'}});
       },
       openInstallPermission:function(){ window.__permOpened=true; return Promise.resolve({opened:true}); },
       addListener:function(ev,cb){ listeners2.push(cb); return Promise.resolve({}); }
     }}};
+    if(KIND==='android-missing'){
+      setTimeout(function(){ var b=document.querySelector('#otacard .ota-go'); if(b) b.click(); }, 700);
+    }
     if(KIND==='android-permission'){
       /* The first press is the one that asks for a download and is refused for the permission; the
          second is the one that must go to the settings screen instead of asking again. */
@@ -107,6 +114,7 @@ const cases = [
   { kind: "card-removed", wantCard: true, wantVersion: "1.10.22", wantLog: ["reattached"], why: "a card taken out of the document by a rebuild is put back" },
   { kind: "android-offer", wantCard: true, wantVersion: "1.10.39", wantLog: ["bridge-present"], wantText: ["Update"], why: "the phone's LucidUpdate plugin is used as the update bridge, and the button offers to install rather than to refresh" },
   { kind: "android-permission", wantCard: true, wantText: ["Open settings"], wantPerm: true, why: "a phone that has not allowed installs gets the settings sentence, and the second press opens the settings screen instead of downloading again" },
+  { kind: "android-missing", wantCard: true, wantText: ["Could not install the update.", "Try again"], wantNoText: ["1.10.39"], why: "a version advertised with no artifact stops offering an install, says it could not install, and offers Try again" },
 ];
 
 function run(c) {
@@ -141,6 +149,7 @@ function run(c) {
   if (!c.wantCard && present && up) notes.push(`a card was shown when none was expected (card=${card})`);
   if (c.wantVersion && !text.includes(c.wantVersion)) notes.push(`card does not name ${c.wantVersion} (text=${JSON.stringify(text.slice(0, 80))})`);
   for (const w of (c.wantText || [])) if (!text.includes(w)) notes.push(`the card does not say "${w}" (text=${JSON.stringify(text.slice(0, 120))})`);
+  for (const w of (c.wantNoText || [])) if (text.includes(w)) notes.push(`the card still says "${w}" when it should have stopped offering it (text=${JSON.stringify(text.slice(0, 120))})`);
   if (c.wantPerm && attr("perm") !== "opened") notes.push(`the settings screen was not opened (perm=${attr("perm")})`);
   for (const w of (c.wantLog || [])) if (!whats.includes(w)) notes.push(`the page log has no "${w}" (log=${JSON.stringify(whats)})`);
   return { ok: notes.length === 0, why: notes.join("; "), log: whats };
