@@ -343,16 +343,29 @@ const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. R
 let usageReady = false;
 async function usageEnsure(env) {
   if (usageReady || !env || !env.LUCID_DB) return;
-  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS usage (ts INTEGER NOT NULL, route TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL)').run();
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS usage (ts INTEGER NOT NULL, route TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, neurons INTEGER)').run();
+  /* A table created before the neuron column existed gets it added rather than being left behind: the first
+     version of this table had five columns, and a database that predates this line would otherwise never
+     record a single neuron. On a table that already has it the ALTER fails with "duplicate column", which is
+     the normal case and not an error worth reporting. */
+  try { await env.LUCID_DB.prepare('ALTER TABLE usage ADD COLUMN neurons INTEGER').run(); } catch (e) {}
   usageReady = true;
 }
-function usage(env, ctx, route, model, ok, ms) {
+/* What the response says the call cost, when it says anything. Current Workers AI models return
+   usage.neurons; a streamed answer or a raw Response has no JSON body to read, and those rows record null.
+   The null is the point of this function: it says "this response did not carry a count", which a zero would
+   not, and it is why no comment here has to make a claim about what Workers AI returns. */
+const neuronsOf = (r) => {
+  const n = r && r.usage && r.usage.neurons;
+  return (typeof n === 'number' && isFinite(n)) ? n : null;
+};
+function usage(env, ctx, route, model, ok, ms, neurons) {
   if (!env || !env.LUCID_DB) return;
   const p = (async () => {
     try {
       await usageEnsure(env);
-      await env.LUCID_DB.prepare('INSERT INTO usage (ts, route, model, ok, ms) VALUES (?1,?2,?3,?4,?5)')
-        .bind(Date.now(), String(route).slice(0, 24), String(model).slice(0, 80), ok ? 1 : 0, Math.max(0, Math.round(ms))).run();
+      await env.LUCID_DB.prepare('INSERT INTO usage (ts, route, model, ok, ms, neurons) VALUES (?1,?2,?3,?4,?5,?6)')
+        .bind(Date.now(), String(route).slice(0, 24), String(model).slice(0, 80), ok ? 1 : 0, Math.max(0, Math.round(ms)), neuronsOf({ usage: { neurons } })).run();
     } catch (e) { /* accounting never breaks a reply */ }
   })();
   if (ctx && ctx.waitUntil) { try { ctx.waitUntil(p); } catch (e) {} }
@@ -382,10 +395,11 @@ const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { c
    shared with the other DATUM products, and the build path was spending refusals out of it. Workers
    AI stays as the fallback, not the road. */
 /* WHAT ONE BUILD COSTS IN WORKERS AI NEURONS
-   Workers AI does not return a neuron count, so this is computed from what it does return (tokens)
-   times Cloudflare's published per-model rate, and every Workers AI build row now records the token
-   counts it was computed from. Input is measured from BUILD_SYS (1,831 chars, ~490 tokens); output
-   is the 13,200-character document the build path actually returns (~3,300 tokens).
+   The neuron count is recorded from the response itself when the response carries one (usage.neurons on
+   current models), and the token counts are kept beside it. These per-model figures are the estimate for
+   reading a row that has no count - a streamed answer, or a model that returns only tokens - and they are
+   computed from Cloudflare's published rates, not measured: input from BUILD_SYS (1,831 chars, ~490 tokens),
+   output from the 13,200-character document the build path actually returns (~3,300 tokens).
      qwen2.5-coder-32b-instruct   60,000 in / 90,909 out per M  -> ~329 neurons  (30 builds a day)
      llama-3.3-70b-instruct-fp8   26,668 in / 204,805 out per M -> ~689 neurons  (14 builds a day)
      mistral-small-3.1-24b        31,876 in / 50,488 out per M  -> ~182 neurons  (54 builds a day)
@@ -456,11 +470,11 @@ async function buildAnswer(env, ctx, bm) {
         const r = await timeout(env.AI.run(m, { messages: bm, max_tokens: 4500 }), 45000);
         const text = textOf(r).trim();
         const ok = isHtmlDoc(text);
-        /* Workers AI does not return neurons, so the row carries the token counts the response does
-           carry when it carries any. Neurons are those tokens times Cloudflare's published rate for
-           the model - see the cost note above buildAnswer. */
+        /* The row carries the neuron count the response returned, and the token counts beside it, so a row
+           with a null neuron count is one whose response did not carry a count rather than one nobody looked
+           at. The per-model figures above buildAnswer are the estimate for exactly those rows. */
         const u = (r && r.usage) ? (' in=' + (r.usage.prompt_tokens == null ? '?' : r.usage.prompt_tokens) + ' out=' + (r.usage.completion_tokens == null ? '?' : r.usage.completion_tokens)) : '';
-        usage(env, ctx, 'build', (m + u + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0);
+        usage(env, ctx, 'build', (m + u + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0, neuronsOf(r));
         if (ok) return { text, model: m };
       } catch (e) { usage(env, ctx, 'build', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - t0); }
     }
@@ -537,13 +551,17 @@ async function imagePrompt(env, prompt) {
   const hasAr = /[\u0600-\u06FF]/.test(prompt);
   let subject = prompt;
   if (hasAr && env.AI) {
+    const tp0 = Date.now();
     try {
       const r = await timeout(env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [
         { role: 'system', content: 'You translate Egyptian Arabic image requests into English. The user wants a PICTURE of something. Output ONLY the English description of what the picture shows (the subject, its action and details), without words like "make", "draw", "image of". Translate literally and keep EVERY noun, animal, object, color and action exactly. Never add or invent anything. Examples: "اعمل صورة عن قطة بتشرب شاي" -> "a cat drinking tea"; "ارسم عربية حمرا" -> "a red car"; "صورة ولد بيلعب كورة" -> "a boy playing football".' },
         { role: 'user', content: prompt }], max_tokens: 80, temperature: 0 }), 15000);
       const t = textOf(r).trim().replace(/^"|"$/g, '').replace(/\n.*/s, '');
       if (t && !/[\u0600-\u06FF]/.test(t)) subject = t;
-    } catch (e) {}
+      /* This call cost neurons and was recorded nowhere: the Arabic image path translated the prompt
+         through the 70b and no row said so. It is recorded here now, with whatever the response returned. */
+      usage(env, ctx, 'image', '@cf/meta/llama-3.3-70b-instruct-fp8-fast translate', 1, Date.now() - tp0, neuronsOf(r));
+    } catch (e) { usage(env, ctx, 'image', '@cf/meta/llama-3.3-70b-instruct-fp8-fast translate failed', 0, Date.now() - tp0); }
   }
   return subject + ', highly detailed, sharp focus, beautiful natural lighting, high quality';
 }
@@ -593,14 +611,14 @@ async function handleImage(env, body, ctx) {
       const ti = Date.now();
       try {
         const r = await timeout(env.AI.run(m, args), 40000);
-        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti); return jsonImg(r.image, m); }
+        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti, neuronsOf(r)); return jsonImg(r.image, m); }
         if (r instanceof ReadableStream || (r && r.getReader)) {
           const buf = new Uint8Array(await new Response(r).arrayBuffer());
           let s2 = ''; for (let i = 0; i < buf.length; i += 8192) s2 += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
           usage(env, ctx, 'image', m, 1, Date.now() - ti);
           return jsonImg(btoa(s2), m);
         }
-        usage(env, ctx, 'image', m, 0, Date.now() - ti);
+        usage(env, ctx, 'image', m, 0, Date.now() - ti, neuronsOf(r));
       } catch (e) { usage(env, ctx, 'image', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - ti); }
     }
   }
@@ -645,8 +663,8 @@ async function handleVision(env, body, ctx) {
     try {
       const r = await timeout(env.AI.run(m, input), 40000);
       const t = textOf(r).trim() || (r && r.description) || '';
-      if (t) { usage(env, ctx, 'vision', m, 1, Date.now() - tv); return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } }); }
-      usage(env, ctx, 'vision', m, 0, Date.now() - tv);
+      if (t) { usage(env, ctx, 'vision', m, 1, Date.now() - tv, neuronsOf(r)); return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } }); }
+      usage(env, ctx, 'vision', m, 0, Date.now() - tv, neuronsOf(r));
       errs.push(m + ': empty');
     } catch (e) { usage(env, ctx, 'vision', m, 0, Date.now() - tv); errs.push(m + ': ' + String(e.message || e).slice(0, 140)); }
   }
@@ -695,14 +713,17 @@ async function handleStt(env, body, ctx, via) {
       const tw = Date.now();
       const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
       const t = (r.text || '').trim();
-      if (t) { usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 1, Date.now() - tw); return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } }); }
-      usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 0, Date.now() - tw);
+      if (t) { usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 1, Date.now() - tw, neuronsOf(r)); return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } }); }
+      usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 0, Date.now() - tw, neuronsOf(r));
       errs.push('whisper: empty');
     } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+    const tw1 = Date.now();
     try {
       const r = await timeout(env.AI.run('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
-      return new Response(JSON.stringify({ text: (r.text || '').trim(), via: 'whisper-1' }), { headers: { ...CORS, 'content-type': 'application/json' } });
-    } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+      const t1 = (r.text || '').trim();
+      usage(env, ctx, 'stt', '@cf/openai/whisper', t1 ? 1 : 0, Date.now() - tw1, neuronsOf(r));
+      return new Response(JSON.stringify({ text: t1, via: 'whisper-1' }), { headers: { ...CORS, 'content-type': 'application/json' } });
+    } catch (e) { usage(env, ctx, 'stt', '@cf/openai/whisper failed', 0, Date.now() - tw1); errs.push(String(e.message || e).slice(0, 140)); }
   }
   return new Response(JSON.stringify({ error: 'stt busy', detail: errs }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
 }

@@ -35,6 +35,7 @@ on:
       - 'lucid-web/**'
       - 'lucid-desk-src/package.json'
       - 'tests/build-id-invariant.mjs'
+      - 'tests/lucid-usage-neurons.mjs'
       - 'tests/lucid-tts-stream-gate.mjs'
       - 'tools/i18n/gen-folder-seeds.mjs'
       - 'tools/release/ask-router-deploy.sh'
@@ -221,6 +222,13 @@ jobs:
         # about makes the tree stop hashing to its own id, and this goes red here rather than in a
         # deploy that fails for a reason that looks like something else.
         run: node tests/build-id-invariant.mjs --dir lucid-web
+
+      - name: The usage row says what the response said, and says null when it said nothing
+        # The account shares one 10,000-neuron daily pool and nobody could say which route spent it. The
+        # usage table records a neuron count per call, taken from the response; this proves a row carries
+        # the number the response returned and a null - never a zero - when it returned none, and that a
+        # failing insert or a missing database cannot break a reply.
+        run: node tests/lucid-usage-neurons.mjs
 
       - name: The build id is a hash of the tree, and every stamp is written from it
         # One derivation, in build-id.py --from-tree. The tree's own `const C` is overwritten rather
