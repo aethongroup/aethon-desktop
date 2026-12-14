@@ -36,6 +36,10 @@ jobs:
   # resolves its own paths from URLs, and on the Windows runner it died on a doubled drive letter in gen-routes.mjs's path).
   # The Windows job takes the finished tree as an artifact and mirrors the package from it, so the package is
   # a function of the commit and not of whatever is live.
+  # WHAT THIS JOB NEEDS FROM ITS ENVIRONMENT, declared rather than remembered: node 22 and npm (setup-node),
+  # python3 with Pillow (the site build runs tools/make-open-mark.py --check, which reports COULD-NOT-RUN and stops
+  # the build without it - measured 2026-12-14, run 49371250770, three runs in), and nothing else. The site build is
+  # POSIX and spawns python3, which is why it runs here and not on windows-2022.
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20

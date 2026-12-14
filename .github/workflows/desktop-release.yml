@@ -483,6 +483,15 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
+          # The same question, asked of every script in the package and not only main.js. The check above follows
+          # main.js's requires, which is how updatelog.cjs was caught; it cannot see a file the shell names by path
+          # (splash.html, which main.js passes to loadFile through a variable) or one a module required by another
+          # module asks for. Measured 2026-12-14: EON 1.12.24/1.12.23, Nur 0.1.7, ORION 0.5.5/0.5.4 and Al-Hayat
+          # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
+          # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
+          # apology: the build should refuse the package, not the app apologise for it.
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-linux.log
+          grep -q '^PASS: walked' /tmp/packaged-requires-linux.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
       - name: The checkers still reject what they are meant to reject
@@ -895,6 +904,15 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
+          # The same question, asked of every script in the package and not only main.js. The check above follows
+          # main.js's requires, which is how updatelog.cjs was caught; it cannot see a file the shell names by path
+          # (splash.html, which main.js passes to loadFile through a variable) or one a module required by another
+          # module asks for. Measured 2026-12-14: EON 1.12.24/1.12.23, Nur 0.1.7, ORION 0.5.5/0.5.4 and Al-Hayat
+          # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
+          # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
+          # apology: the build should refuse the package, not the app apologise for it.
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-windows.log
+          grep -q '^PASS: walked' /tmp/packaged-requires-windows.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
       - name: The update file electron-updater reads, built from the installer itself
@@ -1258,6 +1276,15 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
+          # The same question, asked of every script in the package and not only main.js. The check above follows
+          # main.js's requires, which is how updatelog.cjs was caught; it cannot see a file the shell names by path
+          # (splash.html, which main.js passes to loadFile through a variable) or one a module required by another
+          # module asks for. Measured 2026-12-14: EON 1.12.24/1.12.23, Nur 0.1.7, ORION 0.5.5/0.5.4 and Al-Hayat
+          # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
+          # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
+          # apology: the build should refuse the package, not the app apologise for it.
+          node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-mac.log
+          grep -q '^PASS: walked' /tmp/packaged-requires-mac.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
       - name: Stage the macOS images for the release
