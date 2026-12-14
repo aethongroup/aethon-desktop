@@ -39,15 +39,30 @@ async function proxy(request, url, base) {
   const upstream = new URL(url.pathname + url.search, base);
   const headers = new Headers(request.headers);
   headers.delete('host');
+  /* The browser's accept-encoding is dropped, and this is not cosmetic: forwarded, the Worker answers a
+   * gzipped or brotli body, and the proxy then passes bytes through with content-encoding stripped - so the
+   * page receives compressed data labelled as plain JSON and every response it reads is garbage. Measured
+   * 2026-12-14 in the browser test: /api/auth-status answered 200 with binary where the JSON should be, and
+   * the console fell back to "Open mode: no login" because it could not parse what it got. curl never saw
+   * it, because curl sends no accept-encoding. Asking for identity bytes is the fix that works everywhere
+   * the tree runs; re-compressing on the way out would only move the problem. */
+  headers.delete('accept-encoding');
   headers.set('origin', base);
 
   const hasBody = !(request.method === 'GET' || request.method === 'HEAD');
+  /* The body is read into memory rather than streamed on, because a streamed body needs a `duplex` option
+   * that Cloudflare's runtime does not require and Node's does - and this file runs in both: on Pages, and
+   * under the local harness the browser test uses. Measured 2026-12-14: sign-up failed in the harness with
+   * "RequestInit: duplex option is required when sending a body", which is a runtime difference, not a
+   * fault in the tree. The console's request bodies are small JSON; buffering them costs nothing and makes
+   * the proxy behave the same wherever it runs. */
+  const body = hasBody ? await request.arrayBuffer() : undefined;
   let res;
   try {
     res = await fetch(upstream.toString(), {
       method: request.method,
       headers,
-      body: hasBody ? request.body : undefined,
+      body,
       redirect: 'manual',
     });
   } catch (e) {

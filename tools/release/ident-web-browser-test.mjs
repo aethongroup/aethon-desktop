@@ -212,11 +212,54 @@ async function main() {
 
     if (has('--sign-out-first')) {
       await evaluate("fetch('/logout',{method:'POST'}).catch(()=>{})");
+      await evaluate("try{sessionStorage.removeItem('sx-key')}catch(e){}");
       await page.send('Page.navigate', { url });
-      await waitFor("!!document.getElementById('authbox')");
+      /* Wait for the form itself, not for the box that holds it: the box exists before the app has drawn
+       * the inputs into it, and a test that types into a box with no inputs fails for a reason that is not
+       * the tree's. */
+      const formBack = await waitFor("!!document.querySelector('#authbox input[type=password]')", 25000);
+      if (!formBack) measure('after signing out the sign-in form did not come back within 25s');
     }
 
-    if (email && password) {
+    if (has('--signup')) {
+      /* A throwaway account, created through the console's own form, because a sign-in proven with a
+       * credential nobody can obtain proves nothing. The email and the password are the caller's, never
+       * printed: a password in a log is a password. */
+      const opened = await evaluate(`(function(){
+        var box=document.getElementById('authbox'); if(!box) return 'no auth box';
+        var b=[...box.querySelectorAll('button')].find(x=>/create account|sign up/i.test(x.textContent));
+        if(!b) return 'the sign-up button is not on screen: '+box.textContent.slice(0,90);
+        b.click(); return 'clicked '+b.textContent.trim();
+      })()`);
+      console.log('note: sign-up: ' + opened);
+      const filled = await waitFor("!!document.querySelector('#authbox input[type=password]')", 10000)
+        && await evaluate(`(function(){
+          var box=document.getElementById('authbox');
+          var inputs=[...box.querySelectorAll('input')];
+          var em=inputs.find(i=>i.autocomplete==='username'||/email/i.test(i.placeholder));
+          var pw=inputs.find(i=>i.type==='password');
+          var nm=inputs.find(i=>/name/i.test(i.placeholder||''));
+          if(!em||!pw||!nm) return 'the sign-up form is not on screen';
+          nm.value=${JSON.stringify(opt('--name', 'IDENT web QA'))}; nm.dispatchEvent(new Event('input',{bubbles:true}));
+          em.value=${JSON.stringify(email)}; em.dispatchEvent(new Event('input',{bubbles:true}));
+          pw.value=${JSON.stringify(password)}; pw.dispatchEvent(new Event('input',{bubbles:true}));
+          var go=[...box.querySelectorAll('button')].find(b=>/^sign up$/i.test(b.textContent.trim()));
+          if(!go) return 'no Sign up button';
+          go.click(); return 'submitted';
+        })()`);
+      if (filled !== 'submitted') fail('sign-up: ' + filled);
+      else {
+        const created = await waitFor("!!sessionStorage.getItem('sx-key')", 25000);
+        if (created) pass('created a throwaway account through the console form and it came back signed in');
+        else {
+          const body = await evaluate("(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,200)");
+          fail('sign-up did not complete; the page says ' + JSON.stringify(body));
+        }
+        await shot('0-signed-up');
+      }
+    }
+
+    if (email && password && !has('--signup-only')) {
       const typed = await evaluate(`(function(){
         var box=document.getElementById('authbox'); if(!box) return 'no auth box';
         var em=[...box.querySelectorAll('input')].find(i=>i.autocomplete==='username'||/email/i.test(i.placeholder));
@@ -234,6 +277,19 @@ async function main() {
         const who = await evaluate("(document.getElementById('authbox')||{}).textContent||''");
         if (signedIn) pass('signed in with email and password: a session token is held and the console rendered its tabs (' + who.trim().slice(0, 60) + ')');
         else fail('sign-in did not complete: auth box reads ' + JSON.stringify(who.trim().slice(0, 120)));
+        /* The app reloads after a sign-in and shows its splash while it boots, so a screenshot taken at the
+         * instant the token appears is a picture of the logo. Wait for the splash to clear before claiming
+         * what a person sees: a screenshot of a splash proves the page loads, which is the thing this test
+         * exists to distinguish from a console someone can use. */
+        const booted = await waitFor(`(function(){
+          var cover=[...document.body.querySelectorAll('div,section')].filter(function(e){
+            var r=e.getBoundingClientRect(), s=getComputedStyle(e);
+            return r.width>=innerWidth*0.9 && r.height>=innerHeight*0.9 && s.position==='fixed' && s.display!=='none' && Number(s.opacity)!==0;
+          });
+          return cover.length===0 && document.body.innerText.trim().length>0;
+        })()`, 25000);
+        if (booted) pass('the console came up after sign-in: the splash cleared and the app is on screen');
+        else measure('the splash did not clear within 25s of signing in, so what a person sees after signing in is the IDENT mark and nothing else');
         await shot('2-signed-in');
       }
     }
