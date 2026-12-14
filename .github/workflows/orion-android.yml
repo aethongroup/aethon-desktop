@@ -983,6 +983,12 @@ jobs:
             ev/lit-*.png
             ev/bare-*.png
             ev/flat-*.png
+            # The recorded baseline, when a run was asked to record one. The gate writes it and says so
+            # ("this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to
+            # commit"), and until now the artifact did not carry it: run 49237566184 recorded 5 labels at
+            # 844x390 dark and light and at 800x360, and all three artifacts held 60 PNGs and no JSON, so
+            # the file to commit was named by a step that could not deliver it.
+            ev/contrast-baseline.json
           if-no-files-found: warn
           retention-days: 7
 
