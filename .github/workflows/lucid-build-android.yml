@@ -279,7 +279,17 @@ jobs:
           # records both numbers; nothing here is loosened for a production pack, which records production.
           SITE_AT_PACK=$(jq -r '.site_url_at_pack // ""' /tmp/manifest.json)
           case "$SITE_AT_PACK" in null) SITE_AT_PACK="";; esac
-          LIVE_URL="${SITE_AT_PACK:-https://lucid-aethon.pages.dev}"
+          # The manifest records the site this payload was packed against, and the packer asserts it wrote
+          # one (release-payload.yml fails the pack when site_url_at_pack is not a non-empty string). A
+          # manifest without it is a payload whose site is unknown - and that site is the only one whose
+          # build this payload can be held to. Falling back to LUCID's production address held a preview
+          # payload to production (refusing every preview cut) and would hold a copy of this workflow in
+          # another product to LUCID's site, reporting either as a measurement of the pack. Refuse instead.
+          if [ -z "$SITE_AT_PACK" ]; then
+            echo "COULD-NOT-RUN: this manifest records no site_url_at_pack, so which site this payload was packed against is unknown and there is no site to read a build from. Re-pack it with the 'LUCID payload from the repo trees' workflow, which records the site it packs against." >&2
+            exit 3
+          fi
+          LIVE_URL="$SITE_AT_PACK"
           echo "reading the live build from $LIVE_URL, the site this payload was packed against"
           LIVE=$(curl -fsSL --retry 4 --retry-all-errors "$LIVE_URL/sw.js" | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
           test -n "$LIVE" || { echo "FAIL: $LIVE_URL served no build id after four retries, so whether this payload is still that site's build is unmeasured. A build that cannot show it carries the site's build does not ship."; exit 1; }

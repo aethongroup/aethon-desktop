@@ -1544,3 +1544,24 @@ than here - this file is for rules, and a snapshot of debt written into it would
 `gates-without-adapter.txt` went stale when a workflow was retired without its line. The rule is: a red that is
 someone else's is named to the lane that owns it with its count and the time it was measured, and if it is still
 there next week it is a finding about the lane rather than a known red.
+
+## A self-test runs before the requirement it proves (measured 2026-12-14)
+
+A required input declared at the top of a script refuses the script's own `--self-test` when the self-test
+names no subject, and then the run that proves the rule is the run the rule refuses. Two files shipped that
+way in one commit on 14 December: `console-record-drift.mjs` put its `PAGE_URL` requirement above the
+`--self-test` dispatch and its self-test step went red with exit 3 (run 49230283793); `gate-streak.mjs` did
+the same to `GATE_STREAK_API`, and its self-test refused to start when run by hand.
+
+The order is: the file's own constants, then `--self-test`, then the requirement. The self-test is about the
+comparison, and a comparison is provable on fixtures with no subject at all. Two details worth keeping:
+
+- Prove the new refusal from both sides. With the input unset the real path must exit 3 naming the variable;
+  with `--self-test` and the input unset the suite must still run. A case that only ever runs with the input
+  set cannot tell the requirement from a script that refuses everything.
+- The same defect hides in the lint that flags defaulted inputs: a rule about required values is only
+  worth its noise if the tree's own self-tests can still run under it.
+
+Where a caller genuinely has no independent subject, say so with an explicit flag (`--no-control`) rather
+than letting a default make that choice silently. An explicit opt-out is a sentence a reader can audit; a
+default is not.

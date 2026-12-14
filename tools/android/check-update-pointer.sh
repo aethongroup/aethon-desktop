@@ -18,11 +18,20 @@
 #   1  they disagree - the pointer is behind or ahead of the lane, or it names bytes it does not serve
 #   3  one side could not be read, so nothing was compared (printed as NOT MEASURED, never as a pass)
 #
-#   LANE_URL=... POINTER_URL=... bash tools/android/check-update-pointer.sh   # for the self-test
+#   LANE_URL=... POINTER_URL=... bash tools/android/check-update-pointer.sh   # both required
 set -uo pipefail
 
-LANE_URL=${LANE_URL:-https://datum-dl.pages.dev/version/alhayat/android}
-POINTER_URL=${POINTER_URL:-https://alhayat-789.pages.dev/version.json}
+# Both addresses are the subject of this watch: which release lane it reads and which update pointer it
+# holds it to. They used to default to ALHAYAT's live addresses, so a caller that named neither measured
+# ALHAYAT and reported the agreement as its own - the same fault as the account control route. A caller
+# that names neither now gets a refusal naming both, and the exit is 3 because nothing was compared.
+for _addr in LANE_URL POINTER_URL; do
+  if [ -z "${!_addr:-}" ]; then
+    echo "COULD-NOT-RUN: $_addr is not set, so which address this watch compares was not established. Pass LANE_URL (the release lane row) and POINTER_URL (the update pointer), as the header shows." >&2
+    exit 3
+  fi
+done
+LANE_URL=${LANE_URL:-}; POINTER_URL=${POINTER_URL:-}
 CURL=${CURL:-curl}
 
 unmeasured() {  # unmeasured <what> <why>
