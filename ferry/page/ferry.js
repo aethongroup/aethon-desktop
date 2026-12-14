@@ -715,10 +715,24 @@
     try {
       if (!(window.FerryNative && window.FerryNative.mark)) return;
       var dpr = window.devicePixelRatio || 1, out = {};
+      /* A control is reported when a thumb could land on it: laid out, and with its centre inside
+       * the window. Two reasons, and the second is the one that mattered.
+       *  - The report is one logcat line and Android cuts a line at about 4000 bytes. With the
+       *    language sheet open the report was 5017 bytes, so it arrived cut in half, the gate's jq
+       *    could not read it, and it kept the previous report - the settings screen. Eight presses
+       *    of "Arabic" were made against a screen that had already gone. A report of the ten rows a
+       *    thumb can actually reach is both smaller than the limit and true about the screen.
+       *  - A control scrolled out of view cannot be pressed by its centre, and a report that gives
+       *    a coordinate for it hands the gate the stale-coordinate bug it has already had twice. */
+      var reachable = function (r) {
+        if (!r.width || !r.height) return false;
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        return cx >= 0 && cy >= 0 && cx <= window.innerWidth && cy <= window.innerHeight;
+      };
       var add = function (name, node) {
         if (!node || !node.getBoundingClientRect) return;
         var r = node.getBoundingClientRect();
-        if (!r.width || !r.height) return;
+        if (!reachable(r)) return;
         out[name] = [Math.round((r.left + r.width / 2) * dpr), Math.round((r.top + r.height / 2) * dpr)];
       };
       var named = document.querySelectorAll('[data-row]');
@@ -731,7 +745,7 @@
       var rectOf = function (name, node) {
         if (!node || !node.getBoundingClientRect) return;
         var r = node.getBoundingClientRect();
-        if (!r.width || !r.height) return;
+        if (!reachable(r)) return;
         rects[name] = [Math.round(r.left * dpr), Math.round(r.top * dpr), Math.round(r.width * dpr), Math.round(r.height * dpr)];
       };
       for (var j = 0; j < named.length; j++) rectOf(named[j].getAttribute('data-row'), named[j]);
@@ -775,7 +789,15 @@
       // which candidate look is on the page, if any - empty when the address asked for none, which
       // is the state a person's own build is always in
       out.style = String(document.documentElement.getAttribute('data-style') || '');
-      window.FerryNative.mark(JSON.stringify(out));
+      // The line has to arrive whole or the gate reads a report from an older screen. If it is still
+      // too long with the rectangles in it, the centres are the half the presses need and the
+      // rectangles are the half that can go.
+      var body = JSON.stringify(out);
+      if (body.length > 3500 && out.rects) {
+        out.rects = null;
+        body = JSON.stringify(out);
+      }
+      window.FerryNative.mark(body);
     } catch (e) {}
   }
 

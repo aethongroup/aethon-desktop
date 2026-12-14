@@ -55,19 +55,32 @@ shot() { # shot <name> -> $EV/<name>.png on the host
 # evidence about the frame it was read from, not about the screen in front of you.
 rows_now() {
   adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
-  grep -o 'MARK {.*}' "$EV/logcat-rows.txt" 2>/dev/null | tail -1 | sed 's/^MARK //' > "$EV/rows.json" 2>/dev/null || true
+  # The closing brace is deliberately not required: a line cut by logcat has no closing brace, and a
+  # pattern that demanded one turned a cut report into "no report at all". Take what follows MARK and
+  # let the parse below decide whether it is a report.
+  grep -o 'MARK {.*' "$EV/logcat-rows.txt" 2>/dev/null | tail -1 | sed 's/^MARK //' > "$EV/rows.json" 2>/dev/null || true
   if [ ! -s "$EV/rows.json" ]; then
     # No report at all is the instrument, never the product: nothing was looked at, so nothing can
     # be said about what the screen carries.
     unmeasured "the page reported no control positions at all, so no control could be looked for - the instrument, not the app"
     return 1
   fi
+  # A report that cannot be read is not a report, and it is not the previous one either. Android
+  # cuts a log line at about 4000 bytes, and a cut line used to leave rows.json holding whatever was
+  # there before - which is how the gate spent an afternoon pressing the settings screen while its
+  # log said "Arabic is not on screen yet" eight times. The file is removed on the way out so a
+  # later step cannot read the older screen by accident.
+  if ! jq -e . "$EV/rows.json" >/dev/null 2>&1; then
+    unmeasured "the page's report arrived cut ($(wc -c < "$EV/rows.json") bytes, and a logcat line is cut at about 4000), so nothing could be read from it - the instrument, not the app"
+    rm -f "$EV/rows.json"
+    return 2
+  fi
   return 0
 }
 row_xy() {
   # rows_now's own verdicts belong in the log, not in the value this function returns: captured
   # inside $( ) they became the "coordinate" and the press went ahead with a sentence for an x.
-  rows_now >&2 || return 1
+  rows_now >&2 || return $?
   jq -r --arg n "$1" '.[$n] // empty | "\(.[0]) \(.[1])"' "$EV/rows.json" 2>/dev/null
 }
 # The two answers a missing control can have are not the same answer, and on 2026-12-13 this gate
@@ -80,7 +93,16 @@ rows_report() {
   jq -r 'keys_unsorted | map(select(. != "langcode" and . != "style" and . != "addrstate" and . != "addrwords" and . != "rects")) | join(", ")' "$EV/rows.json" 2>/dev/null
 }
 tap_named() {
-  xy=$(row_xy "$1")
+  xy=$(row_xy "$1"); st_row=$?
+  # rows_now has already given the verdict when it could not read the report at all; adding the
+  # "not on the screen" sentence on top of that is how an instrument fault got reported as an app
+  # fault for a whole afternoon.
+  if [ "$st_row" != 0 ]; then
+    # rows_now already printed why, in the instrument's own words; the verdict is set here because
+    # rows_now ran inside $( ) and a subshell cannot set a flag in this shell.
+    UNMEASURED=1; UNMEASURED_WHY="${UNMEASURED_WHY:-} the page's report could not be read"
+    return 1
+  fi
   if [ -z "$xy" ]; then
     seen=$(rows_report)
     lc=$(jq -r '.langcode // "unknown"' "$EV/rows.json" 2>/dev/null)
@@ -144,10 +166,14 @@ STUB
   # No report at all: also the instrument.
   st_case "no-report" '-' folder \
     'reported no control positions at all' 0 1 0
+  # A report cut short: the instrument could not read it, so nothing is claimed about the app and
+  # nothing is pressed. This is the case that cost an afternoon - the cut line used to leave the
+  # gate reading the screen from before the press and calling it the app.
+  st_case "cut-report" '{"files":[489,1030],"settings":[372,62' folder     'arrived cut' 0 1 0
   # Present: it presses the coordinate the page gave, and says so.
   st_case "present" '{"folder":[120,1030],"files":[489,1030],"langcode":"en","style":""}' folder \
     'pressing folder at 120 1030' 0 0 1
-  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo 'all four cases behaved' || echo 'FAILED')"
+  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all five cases behaved" || echo "FAILED")"
   exit $st_fail
 fi
 
