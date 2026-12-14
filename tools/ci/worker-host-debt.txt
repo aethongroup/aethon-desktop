@@ -1,0 +1,13 @@
+# Debt for .github/scripts/no-literal-worker-host.mjs, and it only shrinks.
+#
+# A finding listed here is named on every run and does not fail it; a finding that is NOT here fails
+# the run, by name. An entry whose finding is gone is an error, so the file cannot rot: the commit that
+# fixes a finding takes its line out. Same rule as tools/ci/gates-without-adapter.txt.
+#
+# One entry per line: the check letter, a space, and the identity that check prints.
+# Every line below was measured on main at 2026-12-14T07:12Z.
+A .github/workflows/eon-android-build.yml:819
+C .github/workflows/almahdy-android.yml
+C .github/workflows/cortex-android-build.yml
+C .github/workflows/forge-android.yml
+C .github/workflows/prism-build-mac.yml
