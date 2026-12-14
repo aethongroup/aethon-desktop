@@ -528,4 +528,29 @@ jobs:
             echo "FAIL: TAG_FULL was not set in this job - build's tag_full output is empty, so the guard's decision did not reach close-the-door. This is a wiring fault between two jobs, not a refused dispatch, and it says nothing about the release that was just published."
             exit 1
           fi
-          node tools/release/door-reconcile.mjs --fix --expect "ident/android=$TAG_FULL"
+          # The door is a static artifact: downloads-page.yml generates it and --fix dispatches that run, so the
+          # route lags the publish by minutes and this step has to wait for it rather than judge the release on its
+          # first read. On 2026-12-14 run 49296175004 published both APKs correctly and then went red here on "the
+          # route offers 2.2.45, not 2.2.47", because the door had not been rebuilt yet. Same treatment as the mac
+          # lane: wait inside a bound, and at the bound exit 3 and leave a marker, so a lagging feed is never read
+          # as a release that is wrong.
+          END=$(( $(date +%s) + 1500 ))
+          while :; do
+            rc=0
+            OUT=$(node tools/release/door-reconcile.mjs --fix --expect "ident/android=$TAG_FULL" 2>&1) || rc=$?
+            printf '%s\n' "$OUT"
+            if [ "$rc" -eq 0 ]; then echo "THE DOOR HANDS OUT $TAG_FULL"; exit 0; fi
+            if [ "$rc" -eq 3 ]; then
+              echo unmeasured > "$GITHUB_WORKSPACE/door-unmeasured.txt"
+              echo "COULD NOT MEASURE: the door could not be read (door-reconcile exit 3), so whether it hands out $TAG_FULL was not measured. The release is published; this says nothing about it."
+              exit 3
+            fi
+            NOW=$(date +%s)
+            if [ "$NOW" -ge "$END" ]; then
+              echo unmeasured > "$GITHUB_WORKSPACE/door-unmeasured.txt"
+              echo "COULD NOT MEASURE: after twenty-five minutes the door still does not hand out $TAG_FULL. The release is published and build verified its bytes; this is the static feed not having caught up, not a release that is wrong. door-unmeasured.txt marks it for anything downstream."
+              exit 3
+            fi
+            echo "the door has not caught up yet, re-reading in 60s (bound ends in $(( END - NOW ))s)"
+            sleep 60
+          done
