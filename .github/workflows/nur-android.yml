@@ -328,7 +328,7 @@ jobs:
             test "$MBUILD" = "$BUILD_ID" || { echo "FAIL: the pinned manifest names build $MBUILD and the deployment's build.json names $BUILD_ID"; exit 1; }
           fi
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$BUILD_ID","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M"),"deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE","bundled_reciter":"$BUNDLED_RECITER"}
+          {"stamp":"$STAMP","build":"$BUILD_ID","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE","bundled_reciter":"$BUNDLED_RECITER"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 
