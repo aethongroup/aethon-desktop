@@ -47,7 +47,7 @@
  "_*"
  ],
  "meta": "lucid-build",
- "id_def": 3,
+ "id_def": 4,
  "stamp_manifest": "tools/release/stamp-identity.mjs",
  "stamped_in_tree": true,
  "owner": "aethon-desktop"
@@ -208,7 +208,7 @@
  "i18n/*.js",
  "_*"
  ],
- "id_def": 3,
+ "id_def": 4,
  "owner": "aethon-desktop"
  },
  "published_pointer": {
@@ -585,7 +585,7 @@
  "_*"
  ],
  "meta": "build",
- "id_def": 3,
+ "id_def": 4,
  "stamp_manifest": "tools/release/stamp-identity.mjs",
  "stamped_in_tree": true,
  "owner": "aethon-desktop"
