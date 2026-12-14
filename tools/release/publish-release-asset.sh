@@ -347,6 +347,38 @@ shift
 [ "$#" -ge 1 ] || { echo "FAIL [publish-asset]: no files named"; exit 2; }
 repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 
+# --- two legs, two files, one name: refuse before the upload rather than after it --------------------
+# 2026-12-14, a hand publish: the linux and windows legs of one release each produced a SHA256SUMS.txt, both
+# were handed to this script in one invocation, gh answered "ReleaseAsset.name already exists" for the second
+# and the whole batch aborted. The three installers had already gone up so nothing was lost, but the release
+# ended up carrying the windows sums under SHA256SUMS.txt and a hand-named SHA256SUMS-linux.txt - a checksum
+# file that names half the release and looks complete, which is the one thing a checksum file must never do.
+#
+# Two refusals, both before a byte is uploaded and before anything is read from the API:
+#   1. two paths in one invocation with the same file name. An asset name is unique per release, so a batch
+#      carrying both cannot be honest about either. Name each leg's list for its leg.
+#   2. a SHA256SUMS.txt that does not name every other file in the same invocation. That is one leg's sums
+#      standing in for another's, and the fix is the same: one combined list, or one per leg.
+_dupe=$(for f in "$@"; do basename "$f"; done | sort | uniq -d | head -1)
+if [ -n "$_dupe" ]; then
+  echo "FAIL [publish-asset]: two files in this invocation are both named $_dupe, and an asset name is unique on a release, so uploading both would collide and abort the batch:"
+  for f in "$@"; do [ "$(basename "$f")" = "$_dupe" ] && echo "  $f"; done
+  echo "  Name each leg's list for its leg (SHA256SUMS-linux.txt, SHA256SUMS-windows.txt), or upload one combined list built from the release itself with tools/release/sums.sh. Nothing was uploaded."
+  exit 1
+fi
+for f in "$@"; do
+  [ "$(basename "$f")" = "SHA256SUMS.txt" ] || continue
+  _listed=$(awk 'NF>=2 && $1 !~ /^#/ {print $2}' "$f" | sort)
+  _others=$(for g in "$@"; do n=$(basename "$g"); case "$n" in SHA256SUMS.txt|*.sha256) continue ;; esac; echo "$n"; done | sort)
+  _missing=$(comm -13 <(printf '%s\n' "$_listed") <(printf '%s\n' "$_others") | grep . || true)
+  if [ -n "$_missing" ]; then
+    echo "FAIL [publish-asset]: $f does not name every file this invocation uploads, so it would stand in for the release's sums while covering part of it. Missing:"
+    printf '%s\n' "$_missing" | sed 's/^/  /'
+    echo "  Upload one combined SHA256SUMS.txt built from the release itself (tools/release/sums.sh), or name this leg's list for its leg. Nothing was uploaded."
+    exit 1
+  fi
+done
+
 # Resolve the release by id, not by the tag endpoint. GET /releases/tags/<tag> answers 404 for a DRAFT
 # release, and a draft is exactly what the desktop path publishes onto before it is public - so the tag
 # endpoint made every draft publish fail with "no release tagged X" while the release sat right there.
