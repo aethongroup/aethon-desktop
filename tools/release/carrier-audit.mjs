@@ -34,7 +34,14 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 const CODE_FINDINGS = 1;
-const ID_TOKEN = /\bv[0-9a-f]{7,8}\b/g;
+/* The token shape follows the product's own id. Every product this repo stamps in-tree uses v + 7 or 8 hex,
+ * except EON, whose id is a bare e0c941ba - so a pattern fixed on "v" would look at EON's files and find
+ * nothing, which is a silent pass dressed as a clean tree. The width is the current id's own width, so a
+ * different-length hash in the same file is not a candidate at all. */
+const tokenRe = (currentId) => {
+  const hex = currentId.replace(/^v/, '');
+  return new RegExp('\\b' + (currentId.startsWith('v') ? 'v' : '') + '[0-9a-f]{' + hex.length + '}\\b', 'g');
+};
 
 /* The files a tree serves, by the exclusion products.json declares for its derivation. A pattern with a
  * slash (i18n/*.js) is matched against the path inside the tree; a bare name or _* against the basename. */
@@ -65,6 +72,7 @@ function servedFiles(dir, excluded = []) {
 export function audit(dir, currentId, excluded = []) {
   const files = servedFiles(dir, excluded);
   const findings = [];
+  const ID_TOKEN = tokenRe(currentId);
   let binary = 0;
   for (const rel of files) {
     const buf = readFileSync(join(dir, rel));
@@ -84,7 +92,7 @@ export function audit(dir, currentId, excluded = []) {
 function derive(product, dir) {
   const r = spawnSync('python3', [join(ROOT, 'tools/release/build-id.py'), product, '--from-tree', dir], { encoding: 'utf8' });
   const out = (r.stdout || '').trim();
-  if (r.status !== 0 || !/^v[0-9a-z]+$/.test(out)) {
+  if (r.status !== 0 || !/^v?[0-9a-z]{6,}$/.test(out)) {
     return { err: `its id could not be derived (${String((r.stderr || r.stdout || r.error || '')).trim().split('\n')[0] || 'no output'})` };
   }
   return { id: out };
