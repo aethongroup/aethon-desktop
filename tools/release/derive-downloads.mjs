@@ -3690,7 +3690,19 @@ for (const [alias, target] of RENAMED) {
     }
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
-  }
+  }  /* An updater that shipped before a rename asks /version/<old name>/<os>, and this tree only ever wrote
+     the canonical documents. Measured 2026-12-14 15:46: datum-dl.pages.dev/version/sentrix/android answered
+     404 while /version/ident/android answered 2.2.47, and the bytes of the shipped 2.2.47 APK (classes.dex,
+     read out of the published file) ask the sentrix URL. So every installed IDENT Android build was checking
+     a route that does not exist, and an updater that follows a 404 does not fall back, it stops updating,
+     which looks like an app that quietly froze. One rule per alias and not one per platform: the tree
+     already holds every canonical document, so a splat onto it costs a single entry in a table measured
+     against a hundred, and it keeps the old name answering with no Worker invocation and no second copy
+     of the body. The ALIASES table of the router is the source of the old name, the same table the /dl and
+     /latest alias rules above are written from, so this cannot drift from them. */
+  lines.push(`/version/${alias}/* /version/${target}/:splat 302`);
+  lines.push(`/version/${alias} /version/${target} 302`);
+
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
     if (EMIT_ROLLUPS) {
