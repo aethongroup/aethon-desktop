@@ -341,9 +341,13 @@ def add_template(query, name, outdir):
              % (", ".join(repr(l) for l in CARD_ACTIONS), ", ".join(button_texts(xml_now)) or "none"),
              outdir)
 
-    def pressable():
-        """The target card's own button, from one reading, or nothing if it is not pressable yet."""
-        x = dump()
+    def pressable(reading=None):
+        """The target card's own button, from one reading, or nothing if it is not pressable yet.
+
+        The reading can be given: the dump that found the card is the one the button is computed from
+        first, because a fresh dump taken a moment later can land after the list has moved again.
+        """
+        x = reading if reading is not None else dump()
         here = hits(x, name)
         if not here:
             return x, None, None
@@ -360,13 +364,26 @@ def add_template(query, name, outdir):
         return x, ty, b
 
     xml, title_y, btn = None, None, None
+    first = xml_now
     for _ in range(6):
-        time.sleep(0.7)
-        xml, title_y, btn = pressable()
+        if first is None:
+            time.sleep(0.7)
+        xml, title_y, btn = pressable(first)
+        first = None
         if btn:
             break
         if title_y is None:
-            break
+            # The card was in a reading a moment ago and is not in this one. The list moves on its own
+            # after the search box closes, so the card is looked for again instead of being called gone:
+            # run 49333126694 found it and then reported it had "left the screen between finding it and
+            # pressing it" without pressing anything. A card that cannot be found twice is gone; one
+            # that moved is not.
+            _x, found = find_scroll(name)
+            if not found:
+                fail("the %r card could not be found again after it left the screen, so nothing was "
+                     "pressed" % name, outdir)
+            first = _x
+            continue
         # The card is on screen and its button is not: move the list by half a screen and look again.
         sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.66), W // 2, int(H * 0.46)))
         time.sleep(0.8)
