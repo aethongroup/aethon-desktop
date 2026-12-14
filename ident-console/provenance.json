@@ -268,8 +268,7 @@
  "page": {
   "bytes": 405349,
   "sha256": "f285c077c9ca6fe54c2d34f17040431bc20119db1a0c03575b85264ea6538d55",
-  "fetched_at": "2026-12-14T13:21:01Z",
-  "fetched_by": "the page this tree builds, from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs, corrected in the same commit as the change; the deploy lane replaces it with the served page after it deploys",
-  "note": "why it moved: the seven confirmations now arm on their own control (armPress) instead of calling confirm(), so the page the console builds carries the helper and the press-again wording. Previous digest b54a31d8 was the page before that change."
+  "fetched_at": "2026-12-14T13:24:58Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
