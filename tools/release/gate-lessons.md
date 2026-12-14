@@ -2098,6 +2098,59 @@ Three rules about cancelling, because the temptation is real on a saturated acco
    to everyone who finds it later.
 3. **A queue a lane thinks is redundant is reported, not cleared.** If the redundancy is real, the workflow's
    own concurrency settings are where that is decided, with a measurement.
-
 A run that is `cancelled` with zero jobs is a run that never started. Before reading it as evidence about the
 code, find the arrival behind it.
+A run that is `cancelled` with zero jobs is a run somebody killed, not a run that failed. Before reading it as
+evidence about the code, find out who.
+
+## A flag added to make a test pass can make the test blind (measured 2026-12-14)
+
+Every check that opened a Linux desktop package did it with `--no-sandbox`. It was there for a good reason -
+an Electron app under a bare Xvfb without a session bus is a source of unrelated reds - and it also disabled
+exactly the mechanism whose absence was killing the app for every real user. Four published products carried
+`chrome-sandbox` at 0755, would not start on a current Ubuntu with "The SUID sandbox helper binary was found,
+but is not configured correctly", and every gate in the lane was green because the flag removed the failure
+mode the gate existed to catch.
+
+The sentence to keep: the flag that makes a test run is a change to the subject of the test. If a check needs
+a flag to get as far as its assertion, the assertion is about the flagged program, not the shipped one. So the
+proof of this fix launches the command from the desktop entry with no flags at all, and plants the defect
+back (`chmod 0755` on the installed helper) to show the same launch failing - a check that only ever shows
+the fixed state working cannot say the fix was needed.
+
+## A header is a fixed width budget, and every element you free takes it from a neighbour (measured 2026-12-14)
+
+EON's header mark had no flex basis, so at 390px the wordmark and the buttons squeezed it to a speck beside
+the E - a fragment of a logo, read as a rendering bug. The obvious fix, give the mark its size back, moved
+the same squeeze one element to the right: the sign-in button lost its words and became a blue square. Both
+frames looked like "the layout is broken", and only the second one also looked like a deliberate change.
+
+What worked was deciding which element leaves: below 430px the mark leaves the header and the wordmark carries
+the brand alone. When a row of fixed content does not fit, the question is not "how do I make this fit" but
+"which element is redundant here", and the answer is different at different widths. Check the frame at the
+width where it broke and at the width where your fix stops applying; the second one is where the new bug is.
+
+## A concurrency key that names only the purpose starves the workflow (measured 2026-12-14)
+
+downloads-page.yml had `cancel-in-progress: false` for a measured reason (nine runs in seventeen minutes, zero
+deploys, under supersede) and still stopped regenerating, because the key was one bucket called `deploy` and
+GitHub keeps a single pending run per group: with arrivals every couple of minutes the pending slot was always
+occupied by a run about to be cancelled. The timeline is four arrivals in twelve minutes, 09:00:36 pending then
+cancelled, 09:09:13 cancelled 42 seconds after creation with zero jobs, 09:09:54 and 09:12:30, and the page
+named an older build until a run survived by luck.
+
+The key now names the release (`github.event.release.tag_name`, then the candidate run, the restore run, the
+full read, the sweep, or `manual`), so a run is superseded only by another run about the same release, and the
+deploy jobs keep their own constant groups (`edge-deploy`, `deploy-datumhq`) for the serialisation that
+actually matters. tools/ci/concurrency-fixture.mjs holds the properties: the same release shares a group,
+different releases do not, a burst of six cancels four arrivals under the old key and none under the new one,
+and two releases deploying start only after one another. It reads the key out of the workflow rather than
+copying it, so an edit to the key moves the fixture with it.
+
+Two things to carry:
+  * **The tell.** A superseded pending run always has an arrival right behind it in the same group. That is how
+    you tell it from a run a person cancelled by hand: look for the arrival at the same group key within
+    seconds after the cancellation, and read the cancellation as starvation rather than as intent.
+  * A queue with one pending slot is a mechanism for absorbing bursts, not for absorbing a steady stream.
+    Three arrivals an hour is a burst; one every two minutes is a stream, and a stream needs the key to name
+    the thing the runs are about.

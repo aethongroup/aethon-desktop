@@ -1,0 +1,160 @@
+/* The concurrency key of downloads-page.yml, as a fixture: a burst of arrivals, and two releases deploying.
+
+   Why a simulator and not a workflow run: GitHub's concurrency rules are the thing under test, and a real
+   burst is not reproducible on demand. The rules are small and documented, so they are written out here once
+   - one running run per group, one pending, a third arrival cancels the pending one, a finishing run starts
+   the pending one - and then the question is asked twice: with the key that stood on 2026-12-14 (one bucket
+   called "deploy") and with the key that replaced it (the release named in the group).
+
+   The two things this proves:
+     A. a burst of arrivals about different releases regenerates the page. With one bucket it does not: the
+        pending slot is always occupied by a run about to be cancelled, which is the measured shape - arrivals
+        at 09:00:36, 09:09:13 (cancelled 42 seconds in, zero jobs), 09:09:54, 09:12:30, nothing regenerated.
+     B. two runs that both deploy still serialise, because the job-level group (edge-deploy, deploy-datumhq)
+        is a constant and does not carry the release. Their workflow groups differ; their deploy bodies do not
+        overlap.
+
+   The expressions are read out of the workflow file, not copied, so a later edit to the key moves this
+   fixture with it. Usage: node tools/ci/concurrency-fixture.mjs [repo-root] */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = process.argv[2] || '.';
+const WF = join(root, '.github', 'workflows', 'downloads-page.yml');
+
+function field(text, name) {
+  const m = text.match(new RegExp(`^\\s*${name}:\\s*(.+)$`, 'm'));
+  return m ? m[1].trim() : null;
+}
+
+/* Enough of a GitHub expression evaluator for the keys this repository writes: dotted paths, string
+   literals, ==, &&, ||, and parentheses. Anything else throws rather than being guessed at. */
+/* A key is literal text with ${{ }} expressions in it, and GitHub concatenates the parts. So the outer level
+   is substitution, and only the inside of each ${{ }} is an expression this evaluates. */
+function keyExpr(expr, ctx) {
+  return expr.replace(/\$\{\{([^}]*)\}\}/g, (_, inner) => {
+    const v = evaluate(inner, ctx);
+    return v === undefined || v === null || v === false ? '' : String(v);
+  });
+}
+
+function evaluate(expr, ctx) {
+  const toks = expr.match(/'[^']*'|\|\||&&|==|!=|\(|\)|[A-Za-z_][\w.-]*/g) || [];
+  let i = 0;
+  const peek = () => toks[i];
+  const next = () => toks[i++];
+  const truthy = (v) => v !== '' && v !== null && v !== undefined && v !== false && v !== 'false';
+  const path = (name) => name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), ctx);
+  function atom() {
+    const t = next();
+    if (t === '(') { const v = or(); if (next() !== ')') throw new Error('unbalanced ('); return v; }
+    if (t && t.startsWith("'")) return t.slice(1, -1);
+    return path(t);
+  }
+  function eq() {
+    let v = atom();
+    while (peek() === '==' || peek() === '!=') {
+      const op = next(); const r = atom();
+      v = op === '==' ? String(v) === String(r) : String(v) !== String(r);
+    }
+    return v;
+  }
+  function and() { let v = eq(); while (peek() === '&&') { next(); const r = eq(); v = truthy(v) ? r : v; } return v; }
+  function or() { let v = and(); while (peek() === '||') { next(); const r = and(); v = truthy(v) ? v : r; } return v; }
+  const out = or();
+  if (i !== toks.length) throw new Error(`the expression uses something this fixture cannot read: ${toks.slice(i).join(' ')}`);
+  return out;
+}
+
+/* GitHub's rules, written once: at most one running and one pending run per group; a new arrival replaces a
+   pending one (cancelling it) and waits, or starts when nothing is running. */
+function simulate(arrivals, keyOf, { durationMs = 240000, pending = 1 } = {}) {
+  const groups = new Map(); // key -> { running: arrival|null, pending: [arrival], finished: [] }
+  const log = [];
+  const events = [];
+  for (const a of arrivals) events.push({ at: a.at, kind: 'arrive', a });
+  events.sort((x, y) => x.at - y.at);
+  for (const e of events) {
+    if (e.kind === 'arrive') {
+      const key = keyOf(e.a);
+      const g = groups.get(key) || { running: null, pending: [] };
+      groups.set(key, g);
+      if (!g.running) {
+        g.running = e.a; g.runningUntil = e.at + durationMs;
+        events.push({ at: g.runningUntil, kind: 'finish', a: e.a, key });
+        log.push(`${e.a.id}: started in ${key}`);
+      } else if (g.pending.length >= pending) {
+        const killed = g.pending.shift();
+        log.push(`${killed.id}: cancelled pending in ${key} (a third arrival took the slot)`);
+        g.pending.push(e.a);
+        log.push(`${e.a.id}: pending in ${key}`);
+      } else {
+        g.pending.push(e.a);
+        log.push(`${e.a.id}: pending in ${key}`);
+      }
+    } else {
+      const g = groups.get(e.key);
+      if (g.running === e.a) {
+        g.running = null;
+        log.push(`${e.a.id}: finished in ${e.key}`);
+        const nxt = g.pending.shift();
+        if (nxt) {
+          g.running = nxt; g.runningUntil = e.at + durationMs;
+          events.push({ at: g.runningUntil, kind: 'finish', a: nxt, key: e.key });
+          log.push(`${nxt.id}: started from pending in ${e.key}`);
+        }
+      }
+    }
+  }
+  const finished = log.filter((l) => l.includes(': finished'));
+  return { log, finished };
+}
+
+const text = readFileSync(WF, 'utf8');
+const wfGroup = field(text, 'group');
+const wfCancel = field(text, 'cancel-in-progress');
+if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow-level group, so there is no key to test'); process.exit(3); }
+
+const problems = [];
+const say = (ok, msg) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + msg); if (!ok) problems.push(msg); };
+
+// 1. the key, read from the file and evaluated for the event shapes it has to tell apart
+const keyFor = (ctx) => keyExpr(wfGroup, ctx);
+const base = { github: { workflow: 'Downloads page', event: {} }, inputs: {} };
+const sameReleaseA = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
+const sameReleaseB = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
+const otherRelease = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.45' } } } });
+say(sameReleaseA === sameReleaseB, `two arrivals for the same release share a group (${sameReleaseA})`);
+say(sameReleaseA !== otherRelease, `two arrivals for different releases do not (${sameReleaseA} vs ${otherRelease})`);
+
+// 2. the burst: six arrivals, one minute apart, each generation four minutes. One bucket first, the key above
+//    second. This is the 2026-12-14 timeline in miniature.
+const burst = ['2.2.44', '2.2.45', '2.2.46', '2.2.47', '2.2.48', '2.2.49'].map((tag, i) => ({ id: `run${i + 1}`, tag, at: i * 60000 }));
+const oneBucket = simulate(burst, () => 'Downloads page-deploy');
+const namedKey = simulate(burst, (a) => keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: `ident-android-v${a.tag}` } } } }));
+const cancelledIn = (r) => r.log.filter((l) => l.includes(': cancelled pending')).length;
+// The starvation signature is the cancellation, not the count of completions: the run that finishes before
+// the burst ends is the one that started first, and the last pending run still finishes afterwards. What
+// 2026-12-14 lost was every arrival after the first, cancelled in the pending slot.
+say(cancelledIn(oneBucket) > 0, `with one bucket called deploy, a burst of six cancels ${cancelledIn(oneBucket)} arrival(s) in the pending slot - the measured starvation`);
+say(cancelledIn(namedKey) === 0, `with the release in the key, nothing is cancelled (${cancelledIn(namedKey)})`);
+say(namedKey.finished.length === burst.length, `and every arrival regenerates (${namedKey.finished.length} of ${burst.length})`);
+
+// 3. the deploy jobs keep their own constant group, so two releases deploying still serialise
+const jobGroups = [...text.matchAll(/^\s+group:\s*(\S+)\s*$/gm)].map((m) => m[1]);
+const constantGroups = jobGroups.filter((g) => !g.includes('${{'));
+say(constantGroups.length > 0, `the deploy jobs keep a constant group of their own (${[...new Set(constantGroups)].join(', ')})`);
+const deploys = [{ id: 'deployA', tag: '2.2.44', at: 0 }, { id: 'deployB', tag: '2.2.45', at: 30000 }];
+const raced = simulate(deploys, () => 'edge-deploy');
+const startB = raced.log.findIndex((l) => l.startsWith('deployB: started'));
+const finishA = raced.log.findIndex((l) => l.startsWith('deployA: finished'));
+say(startB > finishA && startB !== -1, `two releases deploying do not race: the second starts only after the first finishes (${raced.log.join(' | ')})`);
+
+// 4. and the setting that caused the starvation is still off
+say(/^false$/i.test(String(wfCancel)), `cancel-in-progress is still ${wfCancel}`);
+
+if (problems.length) {
+  console.error(`FAIL: ${problems.length} of the concurrency properties do not hold - see above`);
+  process.exit(1);
+}
+console.log('concurrency fixture: the key tells releases apart, a burst regenerates, deploys still serialise, and nothing cancels a running run');
