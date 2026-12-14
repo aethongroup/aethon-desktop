@@ -2402,3 +2402,28 @@ have been able to tell apart: the app never drew a window; the app drew one and 
 image does not expose the field. If it is the third, the screenshot is the primary evidence rather than a
 supporting artifact, because dumpsys will never answer it on that image.
 
+
+## A grep counts strings; only a read counts defects
+
+2026-12-14, the confirm()/alert() sweep across every product. The first inventory was a grep for
+`confirm(`, `alert(` and `prompt(` over each product's tree, and it produced a clean, plausible table of
+counts. One row was wrong in the most expensive way: nur-web came back with one hit, and that hit was
+`bip.prompt()` - the BeforeInstallPrompt API, the call that shows the install prompt. A sweep driven by those
+counts would have replaced it and broken the install flow on the one product that had no defect at all, and
+the report afterwards would have said the sweep found and fixed something there.
+
+The same shape appeared three more times in the same sweep: `installEvent.prompt()`, `dp.prompt()` and
+`eonDP.prompt()` are all the install API; `window.confirm(` is a real dialog while `obj.confirm(` may be a
+method named after one; and a page that is deployed as-is (PRISM's app/, byte for byte, no build step) has no
+second copy to check while a product with three copies of one file (EON) has three places the fix must land
+and a product with a bundle built by a script (cortex, kelmo) has a source and an artifact that can drift.
+
+So a textual hit is a suspect, not a finding, and the inventory that matters sorts each product into one of
+three cases before any edit: copies byte-identical (one edit, every platform), copies that have drifted but
+both have a build path (edit the source, rebuild, prove the artifact), or an artifact with no build path at
+all (the phone cannot be verified today, and hand-patching it produces code nobody can rebuild - a worse state
+than the dead button, because at least a dead button is honest about being broken).
+
+The rule for the next sweep: count to find the candidates, then read every call site before changing it, and
+report the ones whose intent is not obvious instead of guessing. A number produced by a grep is a map of where
+to look, never a measurement of what is there.
