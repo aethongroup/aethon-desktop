@@ -1,4 +1,8 @@
-name: CORTEX desktop 5.84.0 DATUM release (Windows)
+name: CORTEX desktop (Windows)
+# No version in the name. It said 5.84.0 while the tree was at 5.87.3, and a name is the first thing a person
+# reads in Actions when they are looking for what shipped - a carrier of the version that no check can see and
+# nobody updates in the commit that moves the version. The version lives in the tree and on the tag; a display
+# name that repeats it is a third copy that only drifts. Renamed on 2026-12-14 with the desktop 5.87.3 cut.
 # The 5.82/5.83 release workflows are archived in .github/workflows-archive/: they were kept on
 # main with a `with:` block orphaned onto a `run:` step, which made them unparseable, and GitHub
 # created a failed run named after each of them on every push to main. History keeps them; the
