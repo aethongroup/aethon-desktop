@@ -235,10 +235,16 @@ jobs:
           # from the payload and are hash-checked against its manifest, so what the checkout supplies is the
           # icons and the QA scripts - and main has both, kept current by the same commits as everything
           # else. A build input that is a week old and unmerged is a trap; this is that trap removed.
-          SHA=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" -q .object.sha 2>/dev/null || true)
+          SHA_RAW=$(gh api "repos/${{ github.repository }}/git/ref/heads/main" -q .object.sha 2>/dev/null || true)
+          # A REF IS 40 HEX CHARACTERS, and an emptiness test is not a shape test: gh prints the error body
+          # on stdout, so a failed read would have passed `-z` and been dispatched as source_sha. This cannot
+          # fire while main's ref read succeeds - which is the phrase that precedes every incident.
+          SHA="$SHA_RAW"
+          case "$SHA" in *[!0-9a-f]*) SHA="";; esac
+          [ "${#SHA}" -eq 40 ] || SHA=""
           if [ -z "$SHA" ]; then
             echo "COULD-NOT-RUN: could not resolve the tip of main, so no leg was dispatched."
-            echo "               A build from a sha nobody read is a build from a guess."
+            echo "               A build from a sha nobody read is a build from a guess (the read answered: $(printf '%s' "${SHA_RAW:-nothing}" | tr '\n' ' ' | cut -c1-120))."
             exit 3
           fi
           echo "dispatching $LEG for $VERSION from $PAYLOAD at source_sha=$SHA (tip of main)"

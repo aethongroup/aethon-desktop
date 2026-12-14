@@ -141,3 +141,26 @@ Related, and it makes a stale answer last longer: the static `/latest` rules are
 before the Worker's code runs, so they carry no cache-control at all - "no cache-control on 5 of 5
 step(s)" in that same run. A stale `/latest` can therefore also be cached downstream for its own
 lifetime, and the 2026-12-11 defect was exactly that: a 300-second cached redirect.
+
+## A ref is 40 hex characters, and gh prints the error body on stdout
+
+Met four times now, in four files, each time as if it were new. `gh api .../git/ref/tags/<tag>` answers a
+missing tag with 404 and prints `{"message":"Not Found",...}` **on stdout**, so any code that captures
+that output and tests it for emptiness gets a value where there is no ref. Measured 2026-12-14 on EON's
+1.12.24 desktop cut: `desktop-release.yml` read the 404 body into `TAG_REF_SHA`, the guard below it
+concluded the tag already named another tree, and refused a tag that did not exist yet - windows and
+linux had built green in that run and nothing was published. The same shape had already cost LUCID
+1.10.20 a build (the body was "deleted", answered 422, and killed a good release), and `lucid-desktop.yml`
+tested the tip of main with `-z` alone, which accepts any non-empty body as a sha.
+
+The rule, and it belongs in every file that reads a ref:
+
+    RAW=$(gh api ".../git/ref/..." --jq '.object.sha' 2>/dev/null || true)
+    SHA="$RAW"; case "$SHA" in *[!0-9a-f]*) SHA="";; esac
+    [ "${#SHA}" -eq 40 ] || SHA=""
+    [ -n "$SHA" ] || { echo "FAIL: no ref ... (the read answered: $RAW)"; exit 1; }
+
+Two habits come with it. A failed read has to say so in a sentence the log carries, because `set -e` on
+a command substitution stops the step with no message and leaves the reader reverse-engineering a red
+step. And a check has to be the same kind of thing as what it measures: a body is not a sha, an emptiness
+test is not a shape test, and a static JSON route is not a Function.

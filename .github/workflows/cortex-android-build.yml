@@ -706,7 +706,15 @@ jobs:
         run: |
           set -e
           if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
-          GOT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          # A REF IS 40 HEX CHARACTERS. gh prints the 404 body on stdout, and this line ran under `set -e`,
+          # so an absent tag stopped the step with no sentence at all - a red step a reader has to open the
+          # log to understand. Measured shape, same rule as desktop-release.yml and lucid-build-android.yml:
+          # a value counts as a ref only when it is a sha, and an absent one is named as absent.
+          GOT_RAW=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha' 2>/dev/null || true)
+          GOT="$GOT_RAW"
+          case "$GOT" in *[!0-9a-f]*) GOT="";; esac
+          [ "${#GOT}" -eq 40 ] || GOT=""
+          [ -n "$GOT" ] || { echo "FAIL: no tag $TAG on the remote, so there is nothing to verify this build against (the ref read answered: $(printf '%s' "${GOT_RAW:-nothing}" | tr '\n' ' ' | cut -c1-120)). This run built from $GITHUB_SHA."; exit 1; }
           echo "tag $TAG names $GOT; this run built from $GITHUB_SHA"
           [ "$GOT" = "$GITHUB_SHA" ] || { echo "FAIL: $TAG names $GOT and the APK was built from $GITHUB_SHA, so the tag points at source nobody built"; exit 1; }
           N=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | tr '\n' ' ')
