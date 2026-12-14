@@ -60,7 +60,7 @@ on:
         default: ''
         type: string
       target:
-        description: Emulator system image. google_apis carries Google Play Services; default is AOSP with none, which is the image to use when the question is whether an app runs on a phone without Play Services.
+        description: Emulator system image. google_apis carries Google Play Services; default is AOSP with none, which is the image to use when the question is whether an app runs on a phone without Play Services. Known trap on google_apis, measured 2026-12-14 on run 49299992666 - if gms.persistent dies, the platform kills a WebView app that holds its downloadable-fonts provider, and the kill reads "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent". The app writes no FATAL and no ANR of its own, crash.txt is empty, and the next dump is the launcher - so a drive that then reports a control missing is reporting the platform's kill, not the app. Read ActivityManager for "Killing <pid>:<package>" and WIN DEATH before blaming the app, and use default when the question is about the app rather than about Play Services.
         required: false
         default: google_apis
         type: string
