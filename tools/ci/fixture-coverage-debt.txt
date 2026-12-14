@@ -1,0 +1,16 @@
+# Debt for tools/ci/lint-fixture-coverage.py, and it only shrinks.
+#
+# One entry per line: the file, a space, and the refusal count it is excused at. A finding for a file
+# listed here, at or below that count, is named on every run and does not fail it. A file that is not
+# listed, or that has grown past its count, fails the run by name. An entry whose finding is gone is an
+# error, so the list can only shrink - the commit that fixes a file takes its line out, and the commit
+# that adds a refusal to a listed file either brings a case or does not land.
+#
+# The count is part of the entry on purpose: without it the list would absorb a further increase in a
+# file that is already red, which is how a debt list stops being a record of anything.
+#
+# Measured on main at 2026-12-14T07:13Z.
+tools/release/asar-config.py 3
+tools/release/ferry-desktop-open-check.sh 13
+tools/release/pin-def-guard.mjs 3
+tools/release/publish-web-release.mjs 23

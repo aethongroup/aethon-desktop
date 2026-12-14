@@ -30,6 +30,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RECORD = os.path.join(HERE, 'fixture-coverage.json')
+# The record this repository ships. The debt file excuses findings in that record only; the self-test
+# swaps RECORD for a temporary one, and a debt list applied to it would be all stale entries.
+REAL_RECORD = RECORD
 REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,80}'
                      r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK)')
 # A self-test records its cases as they run. Anything that says a case passed or failed is an assertion, in any
@@ -513,11 +516,65 @@ def main(argv):
         print('note: %s was credited against the cases this record described. Re-record it once the case is proved '
               'to depend on the rule - remove the rule, watch the case go red, put it back - so the credit cannot '
               'be used twice.' % e.split(':')[0])
+    # The debt file: a finding for a listed file, at or below the count it is excused at, is named and
+    # does not fail the run; anything else fails it by name; an entry whose finding is gone is an error so
+    # the list can only shrink. Same rule as tools/ci/gates-without-adapter.txt.
+    debt_path = os.path.join(ROOT, 'tools', 'ci', 'fixture-coverage-debt.txt')
+    # The debt excuses findings in the repository's own record. A run against any other record - the
+    # self-test's temporary one - is judging a tree this file knows nothing about, so it gets no debt:
+    # the entries would all read as stale and the self-test would be failing on its own scaffolding.
+    if os.path.abspath(RECORD) != os.path.abspath(REAL_RECORD):
+        debt_path = ''
+    debt = None
+    try:
+        if not debt_path:
+            raise FileNotFoundError('not the repository record')
+        with open(debt_path) as fh:
+            debt = {}
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
+                parts = line.split()
+                if len(parts) != 2 or not parts[1].isdigit():
+                    print('FAIL: %s: %r is not "<file> <refusal count>", so which finding it excuses is unknown'
+                          % (debt_path, line))
+                    return 1
+                debt[parts[0]] = int(parts[1])
+    except OSError:
+        # No debt file is an empty debt, not a failure: a tree that has paid its debt has nothing to
+        # excuse, and the self-test's temporary trees have no file at all. A file that is there but says
+        # something this cannot read is a failure above, because that is a list nobody is maintaining.
+        debt = {}
+    carried, fresh, stale = [], [], []
     for b in bad:
+        rel = b.split(':', 1)[0]
+        cur = now.get(rel, {}).get('refusals', 0)
+        if rel in debt and cur <= debt[rel]:
+            carried.append('%s: %d refusal(s), excused at %d' % (rel, cur, debt[rel]))
+        else:
+            fresh.append(b)
+    bad_rels = {b.split(':', 1)[0] for b in bad}
+    for rel in sorted(debt):
+        if rel not in bad_rels:
+            stale.append(rel)
+    if carried:
+        print('known debt (%d), named and not failing this run - tools/ci/fixture-coverage-debt.txt:'
+              % len(carried))
+        for c in carried:
+            print('   ' + c)
+    if stale:
+        print('FAIL: %d debt entr%s name%s a file that no longer fails this check, so the list would stop '
+              'shrinking. Take %s out in the commit that fixed %s:'
+              % (len(stale), 'y' if len(stale) == 1 else 'ies', 's' if len(stale) == 1 else '',
+                 'it' if len(stale) == 1 else 'them', 'it' if len(stale) == 1 else 'them'))
+        for s in stale:
+            print('   ' + s)
+    for b in fresh:
         print('FAIL: ' + b)
-    if bad:
+    if fresh or stale:
         print('FAIL: %d file(s) gained a rule without a fixture. Add the case that fails on the new refusal - a '
-              'refusal nobody has seen fire is a refusal that may not work.' % len(bad))
+              'refusal nobody has seen fire is a refusal that may not work.' % len(fresh))
         print('  what this measured: the refusal count and the case count, and whether the part of the file that '
               'runs its cases changed since the record. A file that adds a refusal and strengthens an existing '
               'case is compliant and is credited above, as "credited:" - the case count does not move and the '
