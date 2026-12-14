@@ -85,6 +85,13 @@ jobs:
           # line still leaves the reason behind: on 14 December three runs failed on 1.10.48 with an empty
           # evidence artifact and no verdict in the job log, because the gate's output only went to a stdout
           # this action does not surface. tee cannot be skipped by anything inside the gate.
+          # The guest, not the gate: on 14 December four runs on google_apis never booted - the emulator
+          # logged "Emulator client has not yet been configured" after the boot snapshot, and the action's own
+          # retry ended without a guest. IDENT's lane booted three times in a row on the AOSP image the same
+          # evening, so this is one variable: the target. API level stays 33, because the action records why
+          # 34 is not LUCID's: on a 34 image a newly added window had no accessibility root at all and the
+          # control gate could not see a Wi-Fi switch that was on screen.
+          target: default
           script: "set +e; mkdir -p \"$GITHUB_WORKSPACE/signin-evidence\"; timeout 900 bash lucid-android-src/gate/signin-gate.sh 2>&1 | tee \"$GITHUB_WORKSPACE/signin-evidence/step.log\"; rc=${PIPESTATUS[0]}; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
       - name: What this run is evidence of, and nothing more. This gate does not publish.
