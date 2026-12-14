@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# What LUCID spent in Workers AI, per route - and which routes can never report a count.
+#
+# The account shares one 10,000-neuron daily pool. LUCID's usage table now records a neuron count per call,
+# taken from the response when the response carries one, and null when it does not. That null is the reason
+# this report exists: a route whose rows are all null is a route whose cost cannot be named, and it must be
+# visible as a list rather than hidden inside a total that looks complete.
+#
+#   route            calls  counted  no count  neurons  share
+#
+# "no count" is not an error and not a zero: it is the count of calls whose response did not carry a number.
+# A total that silently treats those as free is the lie this report refuses to tell, so they are a column.
+#
+#   COULD-NOT-RUN   the token is missing, the project has no D1 binding, the query failed, or the window has
+#                   no rows at all. An empty read says nothing about any route, so it is never a pass.
+#
+# usage: lucid-spend-report.sh [--days N] [--self-test]
+# needs: CLOUDFLARE_API_TOKEN, node/npx for wrangler, curl, python3
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ACCOUNT=${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}
+PROJECT=${PROJECT:-lucid-aethon}
+BINDING=${BINDING:-LUCID_DB}
+DAYS=1
+SELFTEST=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --days) DAYS=${2:-1}; shift 2 ;;
+    --self-test) SELFTEST=1; shift ;;
+    *) echo "usage: lucid-spend-report.sh [--days N] [--self-test]" >&2; exit 2 ;;
+  esac
+done
+
+SQL_TMPL="SELECT route, COUNT(*) AS calls, SUM(CASE WHEN neurons IS NULL THEN 1 ELSE 0 END) AS no_count, SUM(CASE WHEN neurons IS NULL THEN 0 ELSE 1 END) AS counted, SUM(COALESCE(neurons,0)) AS neurons FROM usage WHERE ts >= (strftime('%s','now') - %d*86400)*1000 GROUP BY route ORDER BY neurons DESC, calls DESC"
+
+report() { # <wrangler-json>
+  python3 - "$1" <<'PY'
+import json, sys
+raw = sys.argv[1]
+try:
+    doc = json.load(open(raw, encoding='utf-8'))
+except Exception as e:
+    print('COULD-NOT-RUN: the query output could not be read as JSON (%s)' % e); sys.exit(3)
+rows = None
+if isinstance(doc, list) and doc:
+    rows = doc[0].get('results') if isinstance(doc[0], dict) else None
+elif isinstance(doc, dict):
+    rows = (doc.get('result') or [{}])[0].get('results') if isinstance(doc.get('result'), list) else doc.get('results')
+if rows is None:
+    print('COULD-NOT-RUN: the query output carried no result rows: %s' % str(doc)[:300]); sys.exit(3)
+if not rows:
+    print('COULD-NOT-RUN: no usage rows in this window, so this says nothing about any route'); sys.exit(3)
+total = sum((r.get('neurons') or 0) for r in rows)
+print('route'.ljust(26) + 'calls'.rjust(7) + 'counted'.rjust(9) + 'no count'.rjust(10) + 'neurons'.rjust(10) + 'share'.rjust(8))
+blind = []
+for r in rows:
+    n = r.get('neurons') or 0
+    share = ('%d%%' % round(n * 100.0 / total)) if total else '-'
+    print(str(r.get('route')).ljust(26) + str(r.get('calls')).rjust(7) + str(r.get('counted')).rjust(9)
+          + str(r.get('no_count')).rjust(10) + ('%.0f' % n).rjust(10) + share.rjust(8))
+    if (r.get('calls') or 0) and not (r.get('counted') or 0):
+        blind.append(str(r.get('route')))
+print('')
+print('total recorded: %.0f neurons' % total)
+if blind:
+    print('routes that recorded no count at all (their cost cannot be named from this table): ' + ', '.join(blind))
+else:
+    print('every route in this window recorded at least one count')
+PY
+}
+
+if [ "$SELFTEST" = 1 ]; then
+  ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
+  mkdir -p "$ST/bin"
+  PASSED=0; FAILED=0
+  ok() { PASSED=$((PASSED+1)); echo "selftest ok: $1"; }
+  no() { FAILED=$((FAILED+1)); echo "selftest FAIL: $1"; printf '%s\n' "$2" | tail -5 | sed 's/^/    /'; }
+
+  # a fake curl: the Pages project document with a D1 binding
+  cat > "$ST/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${FAKE_CURL_FAIL:-}" ]; then echo '{"success":false,"errors":[{"message":"no access"}]}'; exit 0; fi
+echo '{"success":true,"result":{"deployment_configs":{"production":{"d1_databases":{"LUCID_DB":{"id":"db-lucid-test"}}}}}}'
+EOF
+  # a fake wrangler: three routes, one of which never reported a count
+  cat > "$ST/bin/wrangler" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${FAKE_WRANGLER_FAIL:-}" ]; then echo '{"success":false}' >&2; exit 1; fi
+if [ -n "${FAKE_WRANGLER_EMPTY:-}" ]; then echo '[{"results":[],"success":true}]'; exit 0; fi
+cat <<'JSON'
+[{"results":[{"route":"chat","calls":12,"no_count":2,"counted":10,"neurons":84},
+             {"route":"image","calls":3,"no_count":0,"counted":3,"neurons":204},
+             {"route":"tts","calls":4,"no_count":4,"counted":0,"neurons":0}],"success":true}]
+JSON
+EOF
+  chmod +x "$ST/bin/curl" "$ST/bin/wrangler"
+
+  out=$(env -u CLOUDFLARE_API_TOKEN PATH="$ST/bin:$PATH" bash "$0" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "COULD-NOT-RUN: no CLOUDFLARE_API_TOKEN"; then ok "no token is COULD-NOT-RUN, not an empty table"; else no "a missing token did not read as COULD-NOT-RUN" "$out"; fi
+
+  out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x bash "$0" 2>&1); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "tts" && printf '%s' "$out" | grep -q "routes that recorded no count at all.*tts"; then ok "a route with no counted calls is named rather than folded into the total"; else no "a blind route was not named" "$out"; fi
+
+  out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x FAKE_WRANGLER_EMPTY=1 bash "$0" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "no usage rows"; then ok "an empty window is COULD-NOT-RUN, never a pass over zero rows"; else no "an empty read passed" "$out"; fi
+
+  out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x FAKE_WRANGLER_FAIL=1 bash "$0" 2>&1); rc=$?
+  if [ "$rc" = 3 ]; then ok "a failed query is COULD-NOT-RUN"; else no "a failed query did not read as COULD-NOT-RUN (exit $rc)" "$out"; fi
+
+  out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x FAKE_CURL_FAIL=1 bash "$0" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -qi "binding"; then ok "a project with no readable D1 binding is COULD-NOT-RUN and names the binding"; else no "a missing binding was not reported" "$out"; fi
+
+  echo
+  if [ "$FAILED" = 0 ]; then echo "PASS self-test: $PASSED cases"; exit 0; fi
+  echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
+fi
+
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  echo "COULD-NOT-RUN: no CLOUDFLARE_API_TOKEN in the environment, so nothing could be read from the account"
+  exit 3
+fi
+
+DB=$(curl -sS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+      "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" \
+      | python3 -c '
+import json,sys
+try: d=json.load(sys.stdin)
+except Exception: print(""); raise SystemExit
+cfg=((d.get("result") or {}).get("deployment_configs") or {})
+for env in ("production","preview"):
+    b=((cfg.get(env) or {}).get("d1_databases") or {}).get("'"$BINDING"'")
+    if b and b.get("id"): print(b["id"]); break
+')
+if [ -z "$DB" ]; then
+  echo "COULD-NOT-RUN: the Pages project $PROJECT published no readable $BINDING D1 binding, so there is no table to read"
+  exit 3
+fi
+
+# WRANGLER lets the self-test plant a stand-in, and lets a machine with wrangler installed skip npx.
+run_wrangler() { # <db-id> <sql>
+  if [ -n "${WRANGLER:-}" ]; then
+    "$WRANGLER" d1 execute "$1" --remote --json --command "$2"
+  else
+    npx --yes wrangler@4 d1 execute "$1" --remote --json --command "$2"
+  fi
+}
+TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
+if ! run_wrangler "$DB" "$(printf "$SQL_TMPL" "$DAYS")" > "$TMP" 2>"$TMP.err"; then
+  echo "COULD-NOT-RUN: the query failed against $BINDING ($DB): $(tail -3 "$TMP.err" | tr '\n' ' ')"
+  exit 3
+fi
+report "$TMP"

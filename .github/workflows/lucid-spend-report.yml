@@ -1,0 +1,35 @@
+name: LUCID spend - what each route cost, and which routes cannot report
+# The account shares one 10,000-neuron daily pool across every DATUM product, and LUCID's chain has already
+# died once because it ran dry. LUCID's usage table records a neuron count per call, taken from the response
+# when the response carries one and null when it does not. This report reads that table per route and names
+# the routes whose rows never carried a count: a route that cannot report its cost is a fact to see, not a
+# gap to average away.
+#
+# It is dispatch-only on purpose. A schedule would email a red every morning while the window is empty, and
+# an empty window is COULD-NOT-RUN rather than a quiet zero - so a person asks when they want the answer.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Window, in days'
+        required: false
+        default: '1'
+        type: string
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The report can tell "nothing was spent" from "I could not look"
+        run: bash tools/release/lucid-spend-report.sh --self-test
+      - name: What each route spent, and which routes recorded no count at all
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: bash tools/release/lucid-spend-report.sh --days "${{ inputs.days }}"
