@@ -34,6 +34,22 @@ has_prefix(){ $NODE --dump "$LAST" --text "$1" --prefix >/dev/null 2>&1; }
 absent(){ $NODE --dump "$LAST" --text "$1" --absent >/dev/null 2>&1; }
 tap(){ $NODE --dump "$LAST" --text "$1" --tap || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
 
+step "dismiss the notification prompt the first launch raises"
+# Measured 2026-12-14 on run 49275509261: the whole hierarchy was three nodes - "Allow EON to send you
+# notifications?", Allow, Don't allow - and the page behind it was invisible to every query below, so the
+# drive waited forty seconds for a control that was behind a system dialog. Answer it, do not skip it.
+dump launch
+if has "Don't allow"; then
+  tap "Don't allow"
+  echo "answered the notification prompt with Don't allow"
+elif has "Allow"; then
+  tap "Allow"
+  echo "answered the notification prompt with Allow"
+else
+  echo "no notification prompt on this launch"
+fi
+sleep 3
+
 step "the app is on its Home screen and offering a starter entity"
 for i in $(seq 1 20); do dump home; has "Create this EON" && break; sleep 2; done
 has "Create this EON" || fail "no 'Create this EON' control after 40s, so the app did not reach its first-run gallery"
