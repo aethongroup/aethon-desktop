@@ -14,10 +14,14 @@ const armed = new WeakMap();
 export function twoPress(btn, label, run, ms = 6000) {
   if (!btn) return;
   const a = armed.get(btn);
-  if (a) { a.disarm(); run(); return; }
+  const who = btn.id || btn.dataset.del || btn.dataset.tp || 'control';
+  if (a) { a.disarm(); console.log('twopress ran ' + who); run(); return; }
   const was = btn.textContent;
   btn.textContent = label;
   btn.setAttribute('data-armed', '1');
+  // Logged as well as shown, so a device gate can assert the armed state from logcat instead of reading a
+  // screenshot: the label is what a person sees, this is what a check can read.
+  console.log('twopress armed ' + who + ' label=' + label);
   const disarm = () => {
     const b = armed.get(btn);
     if (!b) return;
@@ -25,6 +29,7 @@ export function twoPress(btn, label, run, ms = 6000) {
     armed.delete(btn);
     btn.textContent = b.was;
     btn.removeAttribute('data-armed');
+    console.log('twopress disarmed ' + who);
   };
   const timer = setTimeout(disarm, ms);
   armed.set(btn, { was, timer, disarm });
