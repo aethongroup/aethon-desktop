@@ -672,7 +672,16 @@ jobs:
             echo "PASS: the download route serves the APK this run published"
             exit 0
           fi
-          echo "FAIL: the download route does not serve the APK this run published (HTTP $CODE, $SIZE bytes). The release forge-android-v$VERSION is published and its bytes are correct - this is the route, not the product."
+          # A refusal may report what it read and what it could not read. It may not name a cause it did not
+          # establish: this line used to say "The release forge-android-v$VERSION is published and its bytes
+          # are correct - this is the route, not the product" on run 49270215051, which was dispatched with
+          # publish false and had published nothing at all - there was no such release. It sent the reader to
+          # the route with the product declared innocent, on two facts it had never looked at.
+          if ! gh release view "forge-android-v$VERSION" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "NOT MEASURED: the route answered HTTP $CODE with $SIZE bytes (sha256 ${GOT:-none}) and this run would have published ${WANT:-none}; no release named forge-android-v$VERSION exists in this repository, so there was nothing of this run's for the route to serve. The two numbers are not comparable and neither is called wrong here."
+            exit 3
+          fi
+          echo "FAIL: the route answered HTTP $CODE with $SIZE bytes (sha256 ${GOT:-none}) and this run published ${WANT:-none}; the release forge-android-v$VERSION exists, so the route is serving something other than the bytes this run published. Both readings are printed above."
           exit 1
 
       - name: Ask the download feed to rebuild
