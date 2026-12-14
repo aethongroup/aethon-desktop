@@ -1010,7 +1010,10 @@ html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
  * zero-height, so the ring inside it had nothing to be and the address simply overflowed a box that
  * did not exist - the screen looked like it had no dial at all. A width and a height cannot disagree
  * the way a width and an aspect-ratio can. */
-.ph-radar { position: relative; width: min(78vw, 300px); height: min(78vw, 300px); margin: 4px auto 0; display: grid; place-items: center; }
+/* The ring also yields to height: on the emulator's 728 CSS window an "other addresses" row pushed
+ * the button row below the fold, so the primary action needed a scroll to reach. 34vh at that size
+ * is 247px, which is still a circle the address fits in. */
+.ph-radar { position: relative; width: min(78vw, 300px, 34vh); height: min(78vw, 300px, 34vh); margin: 4px auto 0; display: grid; place-items: center; }
 .ph-dialsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The search ring: one circle, the size of the box it is in. Nothing turns and nothing measures. */
 .ph-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--ring-line);
@@ -1069,7 +1072,7 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 .ph-hint { text-align: center; font-size: 12px; line-height: 1.45; color: var(--ink-dim); padding: 0 18px; }
 
 .ph-list {
-  display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden;
   border-radius: var(--r-lg); border: 1px solid var(--glass-line);
   background: linear-gradient(160deg, var(--glass-2), var(--glass));
   box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi); padding: 10px 12px;

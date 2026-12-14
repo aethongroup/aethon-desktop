@@ -763,10 +763,28 @@
       // why instead of just being absent: "no ring" and "a ring with no height" are different faults
       // and the gate cannot tell them apart from a missing key.
       try {
-        var ringEl = document.querySelector('.ph-ring');
-        if (ringEl && ringEl.getBoundingClientRect) {
+        // The ring that is measured is the biggest one on the page, and the report names it. On the
+        // device the radar measured 281x281 while the ring measured 2x2, which can only be true if
+        // querySelector('.ph-ring') returned something other than the ring a person can see. The
+        // report now measures the largest ring, says how many there are, and gives the chain of
+        // parents it sits in, so the next run names the element instead of leaving it to inference.
+        var rings = document.querySelectorAll('.ph-ring');
+        var ringEl = null, bestArea = -1;
+        for (var ri = 0; ri < rings.length; ri++) {
+          var rb2 = rings[ri].getBoundingClientRect();
+          var area = rb2.width * rb2.height;
+          if (area > bestArea) { bestArea = area; ringEl = rings[ri]; }
+        }
+        out.ringcount = rings.length;
+        if (ringEl) {
           var rr = ringEl.getBoundingClientRect();
           out.ringrect = [Math.round(rr.width), Math.round(rr.height)];
+          var chain = [], n = ringEl;
+          while (n && n !== document.body && chain.length < 8) {
+            chain.unshift(String(n.className || n.tagName).slice(0, 40));
+            n = n.parentElement;
+          }
+          out.ringpath = chain.join(' > ');
         } else {
           out.ringrect = 'no-element';
         }
