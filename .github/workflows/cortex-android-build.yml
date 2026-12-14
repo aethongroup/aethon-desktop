@@ -725,9 +725,9 @@ jobs:
             echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the host that answers /version for this release was not named. Nothing was dispatched and nothing was measured."
             exit 3
           fi
-          # The row is the fact; the ask's exit code is not. On 2026-12-14 run 49234481262 died on a wait
-          # inside the ask before this readback ever ran, so its red named a timeout and not the row. The
-          # ask is allowed to fail here and say so; what decides this step is the row read below.
+          # The row is the fact; the ask's exit code is not: a dispatch that was refused and a feed that
+          # never catches up are different problems, and only the row tells them apart. The ask is allowed
+          # to fail here and say so; what decides this step is the row read below.
           set +e
           bash tools/release/ask-feed-rebuild.sh
           ask=$?
