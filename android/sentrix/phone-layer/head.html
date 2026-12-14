@@ -1,0 +1,56 @@
+<script>
+/* The local store, read the way the device already keeps it.
+   In the app the phone persists through its own bridge (bridge.load / bridge.save), and on the web
+   there is no bridge, so the same JSON goes to localStorage under one key. The backup shape is the
+   phone's own ({sentrixLocal:1, workflows, runs, approvals, outbox, remote, syncAt, audit}), so a
+   backup taken on a phone imports here and one taken here imports on a phone. */
+window.SX_LOCAL = (function () {
+  var KEY = 'sx-local-engine';
+  function raw() {
+    try { if (window.bridge && typeof window.bridge.load === 'function') return window.bridge.load(); } catch (e) {}
+    try { return localStorage.getItem(KEY); } catch (e) { return null; }
+  }
+  function put(text) {
+    try { if (window.bridge && typeof window.bridge.save === 'function') { window.bridge.save(text); return true; } } catch (e) {}
+    try { localStorage.setItem(KEY, text); return true; } catch (e) { return false; }
+  }
+  function load() { try { return JSON.parse(raw() || 'null'); } catch (e) { return null; } }
+  function save(d) { return put(JSON.stringify(d)); }
+  function summary() {
+    var d = load() || {};
+    function n(k) { return Array.isArray(d[k]) ? d[k].length : 0; }
+    return { workflows: n('workflows'), runs: n('runs'), approvals: n('approvals'),
+             lastSync: d.syncAt || null, where: (window.bridge && typeof window.bridge.load === 'function') ? 'this device' : 'this browser' };
+  }
+  function exportJson() {
+    var d = load();
+    if (!d) return JSON.stringify({ identLocal: 1, workflows: [], runs: [], approvals: [], outbox: [], remote: {}, syncAt: null, audit: [] }, null, 2);
+    // Both stamps while phones in people's hands still read the old one: the engine that ships today
+    // refuses a backup without sentrixLocal, and the name people see should be IDENT. Writing both is
+    // what makes a backup taken here restore on a phone and the other way round, with no window in
+    // which a file exists that one side cannot read.
+    return JSON.stringify(Object.assign({}, d, { identLocal: 1, sentrixLocal: 1 }), null, 2);
+  }
+  function importJson(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { throw new Error('That is not JSON, so nothing was imported.'); }
+    // sentrixLocal is the name this file carried before the product was called IDENT, and phones in
+    // people's hands still hold it. It is read forever and written never: a backup that arrives stamped
+    // either way restores, and a new one says identLocal.
+    if (!d || (d.identLocal !== 1 && d.sentrixLocal !== 1)) throw new Error('That is not an IDENT local backup (no identLocal or sentrixLocal stamp), so nothing was imported.');
+    var cur = load() || { workflows: [], runs: [], approvals: [], outbox: [], remote: {}, syncAt: null, audit: [] };
+    var have = {}; (cur.workflows || []).forEach(function (w) { have[w.id] = 1; });
+    var added = 0;
+    (d.workflows || []).forEach(function (w) {
+      if (!w || !w.id || have[w.id]) return;
+      if (!w.graph) return;
+      cur.workflows = cur.workflows || [];
+      cur.workflows.push({ id: w.id, name: w.name, graph: w.graph, version: w.version || 1 });
+      added++;
+    });
+    save(cur);
+    return added;
+  }
+  return { load: load, save: save, summary: summary, exportJson: exportJson, importJson: importJson };
+})();
+</script>
