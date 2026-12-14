@@ -1978,3 +1978,19 @@ condition as the thing it decides, or it must not be trusted to decide. Where th
 choice unconditionally and say so in the script - here, set the helper 4755 always, which is what Chrome's own
 .deb does. And verify the artifact rather than the intention: the Linux build now extracts the built package's
 own postinst and fails if the chmod is not in it.
+
+## The artifact is not the source file, so its size is not a verdict
+
+Measured 2026-12-14 while looking for shipped desktop apps that could not update. Comparing the packaged
+`/main.js` byte count against the tag's `tools/desktop/shell/main.js` showed a difference on every product -
+26,386 against 35,849, 32,875 against 35,118, 35,736 against 35,118, and so on. It read as a fleet-wide
+defect. It was the assembler doing its job: `tools/desktop/assemble.mjs` builds the shell with each product's
+facts injected, so the packaged file is never the source file byte for byte.
+
+The rule: a check that cannot tell "expected difference" from "wrong tree" will be read as a defect by
+whoever runs it next, and the cost of that is a lane chasing a product that is fine. Compare content that
+only the tree can explain - here, whether the package carries the strings its shell carries - and say in the
+check itself what the expected difference is, so the next reader does not have to know the assembler.
+
+The one release that did contradict its tag (EON 1.12.21: a 17,576-byte main.js with no update UI, against a
+31,467-byte shell that has one) was found by content, not by size.
