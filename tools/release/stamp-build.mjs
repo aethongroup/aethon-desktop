@@ -345,6 +345,36 @@ const version = { product, build, version: productVersion, source_commit: buildC
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
+
+/* Every carrier of the id this tool did not write, named before anything is called done. Measured 2026-12-14:
+ * CORTEX's manifest-files.json carries a "build" field, this stamper wrote sw.js, index.html and version.json,
+ * and left the manifest holding the previous id - so a tree left here had one carrier disagreeing, and the
+ * guard at the deploy refused a tree that the documented fix could not clear. A restamp that fixes the first
+ * thing it can see and leaves the rest is the same defect as a check that reports one red and hides three.
+ * So it names every carrier it could not re-derive and fails, rather than leaving them to be found later. */
+const owned = new Set([path.resolve(buildFilePath), path.resolve(page), path.resolve(versionPath)]);
+const strays = [];
+const scan = (dir) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== 'node_modules' && !e.name.startsWith('.')) scan(p); continue; }
+    if (owned.has(path.resolve(p))) continue;
+    if (!/\.(json|html|js|mjs)$/.test(e.name)) continue;
+    const txt = fs.readFileSync(p, 'utf8');
+    const mm = txt.match(/"build"\s*:\s*"([^"]+)"|<meta name="build" content="([^"]+)"/);
+    // A carrier already holding this id is not a stray: it agrees, and the stamper has nothing to re-derive.
+    const val = mm ? (mm[1] || mm[2]) : null;
+    if (val && val !== build) strays.push([path.relative(out, p), val]);
+  }
+};
+scan(out);
+if (strays.length) {
+  for (const [rel, val] of strays) {
+    console.error(`FAIL [stamp-build]: ${rel} carries build ${val} and this tool cannot re-derive it, so the tree would leave here with two carriers disagreeing`);
+  }
+  console.error(`FAIL [stamp-build]: ${strays.length} carrier(s) this stamper does not write carry a build id. Run the product's own build for them, or teach this tool to write them; nothing here is left to be discovered at a deploy.`);
+  process.exit(1);
+}
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
 if (reread.build !== build || reread.product !== product || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
