@@ -146,7 +146,12 @@ def get(url, cache=True):
 def releases():
     out = []
     for repo in REPOS:
-        for page in range(1, 11):
+        # Read until a short page, not until page ten. The cap was 10 pages = 1,000 releases per repo, and
+        # aethon-desktop passed 1,000 during 2026-12-13, so the check's own classification silently became a
+        # subset: on 2026-12-14 it counted 139 differing names where the generator, reading 1,080 releases,
+        # counted 163. Two instruments on different inputs is how one fact gets two values, so the read now
+        # covers the same list and the hard stop is only a runaway guard.
+        for page in range(1, 31):
             try:
                 batch = get(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")
             except QuotaExhausted:
