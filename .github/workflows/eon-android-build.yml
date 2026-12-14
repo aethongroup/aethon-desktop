@@ -812,6 +812,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          # What this release published, so the release's own route decides instead of the rebuild run's
+          # state: a rebuild can be cancelled by any other lane's dispatch, and its conclusion then says
+          # nothing about whether this APK reached the feed. Same shape as lucid-build-mac and nur-android.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: https://aethon-dl.aethongroup.workers.dev
+          FEED_PRODUCT: eon
+          FEED_OS: android
+          FEED_VERSION: ${{ inputs.version }}
         run: |
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that

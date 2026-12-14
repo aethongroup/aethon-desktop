@@ -192,6 +192,15 @@ else
     echo "      Newest rebuild on the workflow right now: ${newer:-could not be read}. A superseded rebuild is not this release's failure;"
     echo "      a feed that answers this release is the outcome, and a feed that never does still fails below."
   else
+    # Named, not silent. A caller that never told this step which product and version it published is
+    # judging a rebuild run it does not own: the run can be cancelled by any other lane's dispatch, and
+    # its state then says nothing about whether this release reached the feed. That is a gap in the
+    # caller, so the red says so where it is read - a named gap gets fixed, a silent one gets
+    # re-diagnosed every morning. tools/release/ask-feed-rebuild.sh documents the four inputs.
+    echo "      This workflow does not tell the feed which product and version it is waiting for, so it is judging"
+    echo "      a rebuild run it does not own: any other lane's dispatch can cancel that run, and its state says"
+    echo "      nothing about whether this release reached the feed. Pass FEED_PRODUCT/FEED_OS/FEED_VERSION (or"
+    echo "      FEED_TAG) so the release's own route decides instead."
     exit 1
   fi
 fi
