@@ -141,6 +141,37 @@ tap_named() {
   return 0
 }
 
+# The action the activity in front was started with. This is the picker's own identity, asked of the
+# system rather than read off its pixels: "use this folder" and "recent files" are strings in
+# DocumentsUI's layout, and on 2026-12-14 the folder picker was open - the app had started
+# ACTION_OPEN_DOCUMENT_TREE and logged no fallback - while the dump showed no folder rows yet and the
+# gate called it the file picker. A picker identified by the words it happens to be showing at the
+# moment someone looks is an instrument that can be wrong while the product is right.
+picker_action() {
+  local out
+  out=$(adb shell dumpsys activity top 2>/dev/null | grep -a -o -m1 'act=android\.intent\.action\.[A-Z_]*' | head -1)
+  if [ -z "$out" ]; then
+    out=$(adb shell dumpsys activity activities 2>/dev/null \
+      | sed -n '/mResumedActivity/,+8p' \
+      | grep -a -o -m1 'act=android\.intent\.action\.[A-Z_]*' | head -1)
+  fi
+  printf '%s' "${out#act=android.intent.action.}"
+}
+picker_kind() {
+  local i act
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    act=$(picker_action)
+    case "$act" in
+      OPEN_DOCUMENT_TREE) echo "tree"; return 0 ;;
+      OPEN_DOCUMENT|GET_CONTENT) echo "files"; return 0 ;;
+    esac
+    # the picker window takes a moment to become the resumed activity; ask again rather than
+    # reading a screen that is still the app's
+    sleep "${PICKER_WAIT:-1}"
+  done
+  echo "unknown"
+}
+
 # --self-test: the four answers this reporting can give, on purpose, with a stub adb and a written
 # rows.json. The fault it was changed for is one that only shows up when a control is missing: the
 # gate printed one sentence whether the screen did not carry it or the instrument saw nothing, and
@@ -155,7 +186,10 @@ if [ "${1:-}" = "--self-test" ]; then
 # A stub that answers logcat with whatever this test wrote, so rows_now reads the same input it reads
 # on the device instead of the test short-circuiting it.
 echo "adb $*" >> "$STUBLOG"
-case "$*" in *logcat*) cat "$STUBLOGCAT" 2>/dev/null || true ;; esac
+case "$*" in
+  *logcat*) cat "$STUBLOGCAT" 2>/dev/null || true ;;
+  *"dumpsys activity top"*) cat "$STUBDUMPS" 2>/dev/null || true ;;
+esac
 exit 0
 STUB
   chmod +x "$st/bin/adb"
@@ -195,7 +229,22 @@ STUB
   # Present: it presses the coordinate the page gave, and says so.
   st_case "present" '{"folder":[120,1030],"files":[489,1030],"langcode":"en","style":""}' folder \
     'pressing folder at 120 1030' 0 0 1
-  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all five cases behaved" || echo "FAILED")"
+  # The picker's identity, planted both ways. A control that opens the file picker has to fail this
+  # and one that opens the tree picker has to pass it - a check that has not been seen to fail is a
+  # wish, and this one was wrong on a device while the product was right.
+  export STUBDUMPS="$st/dumpsys.txt" PICKER_WAIT=0
+  st_pick() { # <name> <dumpsys text> <expected kind>
+    EV="$st/ev"; printf '%s\n' "$2" > "$STUBDUMPS"
+    local got; got=$(picker_kind)
+    if [ "$got" = "$3" ]; then echo "self-test $1: ok"; else echo "SELF-TEST $1: picker_kind said '$got', wanted '$3'"; st_fail=1; fi
+  }
+  st_pick "a file picker is files" \
+    '  Intent { act=android.intent.action.OPEN_DOCUMENT cat=[android.intent.category.OPENABLE] typ=*/* }' files
+  st_pick "a folder picker is tree" \
+    '  Intent { act=android.intent.action.OPEN_DOCUMENT_TREE }' tree
+  st_pick "something else in front is unknown" \
+    '  Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] }' unknown
+  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all eight cases behaved" || echo "FAILED")"
   exit $st_fail
 fi
 
@@ -786,20 +835,6 @@ else
   # Download; a file picker shows RECENT FILES and type chips and has no folder rows at all, so a
   # wait for one is a wait for something that cannot appear. Told apart here, before anything is
   # pressed, so a wrong control is a red about the wiring rather than a "stall" about the emulator.
-  picker_kind() {
-    local i
-    for i in 1 2 3 4 5 6; do
-      adb shell rm -f /sdcard/ui2.xml >/dev/null 2>&1 || true
-      adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
-      rm -f "$EV/ui-kind.xml"
-      adb pull /sdcard/ui2.xml "$EV/ui-kind.xml" >/dev/null 2>&1 || true
-      [ -s "$EV/ui-kind.xml" ] || { sleep 1; continue; }
-      if grep -qi "use this folder" "$EV/ui-kind.xml"; then echo "tree"; return 0; fi
-      if grep -qi "recent files" "$EV/ui-kind.xml"; then echo "files"; return 0; fi
-      sleep 1
-    done
-    echo "unknown"
-  }
   KIND=$(picker_kind)
   echo "the picker the folder control opened: $KIND"
   if [ "$KIND" = "files" ]; then
