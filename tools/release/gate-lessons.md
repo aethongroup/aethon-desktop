@@ -2100,8 +2100,6 @@ Three rules about cancelling, because the temptation is real on a saturated acco
    own concurrency settings are where that is decided, with a measurement.
 A run that is `cancelled` with zero jobs is a run that never started. Before reading it as evidence about the
 code, find the arrival behind it.
-A run that is `cancelled` with zero jobs is a run somebody killed, not a run that failed. Before reading it as
-evidence about the code, find out who.
 
 ## A flag added to make a test pass can make the test blind (measured 2026-12-14)
 
