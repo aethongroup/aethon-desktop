@@ -1815,6 +1815,41 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
+      - name: A version is not released until every platform it claims has an asset
+        # FERRY 0.1.9 published at 10:14Z on 2026-12-14 with a .deb, a .dmg, an .exe and an .AppImage and no
+        # .apk, and the note below said "Every platform this product builds for is on this release" - because
+        # the note can only describe the assets it finds, and nothing in this path knows an Android publisher
+        # exists. The phone is the only device he actually has. So the product's own platform list is read
+        # from its publisher workflows rather than from the assets: if <slug>-android-release.yml or
+        # <slug>-android-publish.yml exists, this release is not finished without an .apk on it.
+        if: always() && !cancelled()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SLUG: ${{ inputs.slug }}
+        run: |
+          set -uo pipefail
+          ANDROID_WF=""
+          for f in "${SLUG}-android-release.yml" "${SLUG}-android-publish.yml"; do
+            if [ -f ".github/workflows/$f" ]; then ANDROID_WF="$f"; break; fi
+          done
+          if [ -z "$ANDROID_WF" ]; then
+            echo "no android publisher for $SLUG; desktop platforms are all this product claims"
+            exit 0
+          fi
+          ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name]|join(" ")') || {
+            echo "COULD-NOT-RUN: the assets of $TAG could not be read, so whether Android is on it was not measured"; exit 3; }
+          case " $ASSETS " in
+            *".apk "*)
+              echo "android is on $TAG: $(printf '%s\n' "$ASSETS" | tr ' ' '\n' | grep '\.apk$' | head -3 | tr '\n' ' ')"
+              exit 0;;
+          esac
+          echo "FAIL: $TAG has no .apk, and this product publishes Android (.github/workflows/$ANDROID_WF)."
+          echo "      Assets on it: $ASSETS"
+          echo "      A version is not released until every platform it claims has a build. Dispatch $ANDROID_WF for this version;"
+          echo "      until then the note must not be read as 'this version is out'."
+          exit 1
       - name: The release says which platforms are on it
         env:
           GH_TOKEN: ${{ github.token }}
