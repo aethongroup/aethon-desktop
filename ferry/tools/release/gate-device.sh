@@ -889,7 +889,12 @@ else
       if [ -n "$line" ]; then
         set -- $line
         echo "pressing '$want' at $1,$2"
-        adb shell input tap "$1" "$2"
+        # A 120 ms press, not `input tap`. `input tap` sends down and up in the same millisecond, and
+        # a list that arms on pointerdown never sees a click - the same trap CORTEX's harness hit on
+        # its home tiles. Three runs pressed Download in this picker with `input tap` and stayed on
+        # the device root, with the coordinate checked against the tile it names, while a key event
+        # moved the same screen: the press was arriving and not being read as a click.
+        adb shell input swipe "$1" "$2" "$1" "$2" 120 >/dev/null 2>&1 || adb shell input tap "$1" "$2"
         sleep 3
         return 0
       fi
