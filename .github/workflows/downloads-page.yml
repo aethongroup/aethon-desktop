@@ -876,17 +876,23 @@ jobs:
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "the edge serves generation ${live:-unreadable}; this generation is ${GITHUB_SHA}"
           echo "live=${live:-unreadable}" >> "$GITHUB_OUTPUT"
+          # THE COMMIT IS NOT THE CONTENT, and treating it as one is how a published release went unserved.
+          # Measured 2026-12-14: run 1367 regenerated CORTEX Android 5.87.2 at 07:33Z on commit 369cb8b, the
+          # identity step above said "the feed this generation wrote differs from the one the site serves,
+          # so this is a real publish" - and this step then skipped the deploy because the edge already
+          # served that commit. The release published no commit, so the row it added could never ship:
+          # a phone asking for the newest CORTEX Android was offered 5.16.25 all afternoon.
+          # The content comparison above is the decision. A same-commit run whose feed differs is a publish
+          # and deploys; a same-commit run whose feed and page are identical never reaches this line,
+          # because the identity step already returned.
           if [ "$live" = "$GITHUB_SHA" ]; then
-            echo "deployed=no" >> "$GITHUB_OUTPUT"
-            echo "the edge already serves this generation: there is nothing to deploy"
-            echo "::notice::NOT DEPLOYED: the edge already serves ${GITHUB_SHA}; this run had nothing to add."
-          else
-            echo "deployed=yes" >> "$GITHUB_OUTPUT"
-            echo "this generation is handed to the deploy job, which the edge-deploy concurrency group serialises:"
-            echo "one deploy runs, one waits, and a newly queued deploy replaces the waiting one"
-            echo "if this run's deploy job ends cancelled, a newer run replaced it in that queue and nothing failed:"
-            echo "the generation that published is named in the deploy job summary of the run that deployed"
+            echo "the edge serves the same commit ($GITHUB_SHA) but a different feed or page, so this run still deploys: a release landed on top of a generation that had already shipped"
           fi
+          echo "deployed=yes" >> "$GITHUB_OUTPUT"
+          echo "this generation is handed to the deploy job, which the edge-deploy concurrency group serialises:"
+          echo "one deploy runs, one waits, and a newly queued deploy replaces the waiting one"
+          echo "if this run's deploy job ends cancelled, a newer run replaced it in that queue and nothing failed:"
+          echo "the generation that published is named in the deploy job summary of the run that deployed"
 
       - name: What the edge serves when this run did not deploy
         if: ${{ steps.newer.outputs.deployed == 'no' }}
@@ -1543,12 +1549,19 @@ jobs:
             got = json.load(open("/tmp/live-cortex.json"))
             print("cortex feed:", got.get("version"), "platforms:", ",".join(sorted(got.get("platforms") or {})))
             if want != got:
+                # A FINDING, not a refusal. One product's row disagreeing with the Worker used to stop
+                # every row in the document from deploying (run 1366), which turned one row's problem
+                # into a fleet outage - and on 2026-12-14 it was the Worker that was wrong: it answered
+                # eon/windows with the android build. The row is named here, loudly, and the rest of the
+                # document ships; main's decision of 09:31 removes the Worker's /version and /sha256
+                # entirely, so this comparison is on its way out rather than being the reference.
                 differs = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
-                print("FAIL: the mirror's /version/cortex is not the Worker's answer for the same path; it differs in", differs[:6])
+                print("FINDING: the mirror's /version/cortex differs from the Worker's answer for the same path in", differs[:6])
                 print("worker:", json.dumps(want)[:400])
                 print("mirror:", json.dumps(got)[:400])
-                sys.exit(1)
-            print("the mirror's /version/cortex body equals the Worker's answer")
+                print("::warning::/version/cortex: the Worker and the mirror disagree (%s). The mirror is what this site serves; the Worker is the fallback and is being removed." % ",".join(differs[:6]))
+            else:
+                print("the mirror's /version/cortex body equals the Worker's answer")
           PYVER
 
             # The cache lifetime is read back from the live response, not from the file we deployed: a
@@ -1587,9 +1600,17 @@ jobs:
           WORKER_SHA=$(curl -sS --max-time 20 "$WORKER_HOST/sha256/eon/windows" | tr -d '\r\n')
           LIVE_SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\r\n')
           echo "sha256/eon/windows: live '${LIVE_SHA:0:16}...' worker '${WORKER_SHA:0:16}...'"
-          test -n "$WORKER_SHA" || { echo "FAIL: the Worker answered nothing for /sha256/eon/windows, so there is no fact to compare the mirror against"; exit 1; }
-          [ "$LIVE_SHA" = "$WORKER_SHA" ] || { echo "FAIL: the mirror's /sha256/eon/windows is not the Worker's answer for the same path (live '$LIVE_SHA', worker '$WORKER_SHA')"; exit 1; }
-          echo "the mirror's /sha256/eon/windows body equals the Worker's answer"
+          test -n "$LIVE_SHA" || { echo "FAIL: the mirror answered nothing for /sha256/eon/windows, so the document a client reads at its own path is missing - that is this deployment's own defect and not a comparison"; exit 1; }
+          if [ -z "$WORKER_SHA" ]; then
+            echo "FINDING: the Worker answered nothing for /sha256/eon/windows, so there is no second opinion to record; the mirror answered '${LIVE_SHA:0:16}...'"
+          elif [ "$LIVE_SHA" != "$WORKER_SHA" ]; then
+            # Named, not fatal. This row is the one that refused the whole document on 2026-12-14 and
+            # left CORTEX Android 5.87.2 unserved: the Worker was the layer that was wrong.
+            echo "FINDING: /sha256/eon/windows disagrees - live '${LIVE_SHA:0:48}...' worker '${WORKER_SHA:0:48}...'. The mirror is what this site serves; the Worker is the fallback and is being removed."
+            echo "::warning::/sha256/eon/windows: the Worker and the mirror disagree. Reported as a finding, not a refusal, so one row cannot stop the document from deploying."
+          else
+            echo "the mirror's /sha256/eon/windows body equals the Worker's answer"
+          fi
 
           # /latest redirects to /dl on this same host, and /dl redirects to the release asset. Two hops,
           # neither of them a Function. The first hop must stay on datum-dl because /dl/<product>/<os> is
