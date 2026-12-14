@@ -2685,3 +2685,20 @@ body, the other is a body that cannot run.
 
 The general rule this is the clearest case of: a deploy gate must parse what it publishes, in the language the
 browser will parse it in. Reading the artifact as text is not reading it.
+
+## A tap at a coordinate is not evidence that a control is reachable
+
+2026-12-14, FERRY's lane. Their gate tapped a button at the coordinate the page handed it, and the button was
+below the fold - a person could not have pressed it without scrolling. The tap worked anyway, because adb taps
+where the page says rather than where a human could, so the row was green about a control nobody could reach.
+It would have stayed green forever; it surfaced only because the page was trimmed and the row moved further
+down.
+
+The rule: before pressing, prove the control is inside the viewport without scrolling, or scroll and prove it
+arrived there. If neither, fail naming the control and the fold. A coordinate that exists is not a control that
+can be touched, and a tap that lands is not a control that a person could have tapped.
+
+This belongs with "a cancelled run did not measure": both are a green that does not mean what it looks like.
+One reports success from a run that did not happen; the other reports success from an action no person could
+take. Anything a harness does with the device's cooperation - tap, swipe, type, screenshot - has to be shown to
+be something the person in front of the screen could do, or it is a fact about the harness.
