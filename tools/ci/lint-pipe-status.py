@@ -22,8 +22,26 @@ Two endings, from tools/gate/codes.json: 0 nothing new, 1 a finding that is not 
 could not be read. The baseline may only shrink: a frozen finding that has gone is reported, so the list cannot
 rot into a wall of things nobody is fixing.
 
-  python3 tools/ci/lint-pipe-status.py            # check against the baseline
-  python3 tools/ci/lint-pipe-status.py --write    # rewrite the baseline from what is there now
+  python3 tools/ci/lint-pipe-status.py            # the tree-wide COUNT, with the lanes it belongs to
+  python3 tools/ci/lint-pipe-status.py --only DIR [--only FILE ...]
+                                                  # a lane's own files; fails on that lane's findings
+  python3 tools/ci/lint-pipe-status.py --self-test
+  python3 tools/ci/lint-pipe-status.py --write    # rewrite the frozen list from what is there now
+
+A LANE RUNS THIS OVER ITS OWN FILES, and that is the wiring: the check fails a build in the workflow that owns
+the file, in front of the person who can fix it. One shared tree-wide job that failed on everything would turn
+every lane's debt into one lane's red, and the only way to a green would be a frozen list - which grows until
+nobody reads it. So the tree-wide run is a count that should reach zero, and the per-lane run is the gate:
+
+    - name: No check in this lane pipes its verdict into a filter
+      run: python3 tools/ci/lint-pipe-status.py --only <this lane's dirs and workflows>
+
+Two things this rule learned by being wrong first, kept here because they are the same defect it exists to
+catch. sed and awk were excluded as filters whose own status is the interesting one, which is backwards when
+the stage before them is the check - the status that is lost is the check's. And a line beginning
+`if ! adb ... | grep X | sed ...` put the shell keyword in front of the first stage, so the check looked like a
+command called "if" and the rule reported zero on its own shape. A rule that cannot see its own case is the
+loudest possible argument for the six cases in --self-test: three that must be found, three that must pass.
 """
 import json
 import os
@@ -258,6 +276,37 @@ def self_test():
 
 
 def main(argv):
+    # PER LANE, NOT ONE SHARED JOB. A single tree-wide check owned by one lane turns 51 other lanes' debt into
+    # that lane's red, which is what makes freezing look like the only way to a green - and a frozen list
+    # grows until nobody reads it. With --only a lane runs the rule over the files it owns and fails on its
+    # own findings, in the workflow that owns them, in front of the person who can fix them. The tree-wide
+    # run stays as a count with the per-lane breakdown, and a number is allowed to be above zero.
+    only = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == '--only']
+    if only:
+        files = []
+        for spec in only:
+            path = os.path.join(ROOT, spec)
+            if os.path.isdir(path):
+                for root, _dirs, names in os.walk(path):
+                    for name in sorted(names):
+                        if name.endswith(('.sh', '.bash', '.yml', '.yaml')):
+                            files.append(os.path.join(root, name))
+            elif os.path.isfile(path):
+                files.append(path)
+            else:
+                print('COULD-NOT-RUN: --only %s is not a file or a directory here, so nothing was read' % spec)
+                return COULD_NOT_RUN
+        found = []
+        for path in files:
+            found.extend(findings_in(path))
+        for f in found:
+            print('FAIL %s:%d  %s\n     %s' % (f['file'], f['line'], f['why'], f['text']))
+        if found:
+            print('RESULT: FAIL - %d pipeline(s) in this lane read a filter\'s status instead of the check\'s. '
+                  'Take the verdict into a variable first, then pipe the text.' % len(found))
+            return FAIL
+        print('RESULT: PASS - %d file(s) read, no pipeline in this lane loses the status it decides on' % len(files))
+        return PASS
     if '--self-test' in argv:
         rules = self_test_rules()
         compare_ok = self_test()
@@ -296,8 +345,17 @@ def main(argv):
         print('NEW   %s:%d  %s\n      %s' % (f['file'], f['line'], f['why'], f['text']))
     for f in gone:
         print('GONE  %s:%d  a frozen finding is no longer there - remove it from the baseline so the list keeps shrinking' % (f['file'], f['line']))
+    # A COUNT, NOT A GATE. The number is the thing that should reach zero, and it is printed per lane so the
+    # reader can see whose it is. Each lane's own workflow is where it fails.
+    by_lane = {}
+    for f in found:
+        lane = f['file'].split('/')[0] if f['file'].startswith('tools/') else 'workflows'
+        by_lane[lane] = by_lane.get(lane, 0) + 1
+    print('COUNT: %d pipeline(s) in this tree read a filter\'s status instead of the check\'s: %s'
+          % (len(found), ', '.join('%s %d' % (k, v) for k, v in sorted(by_lane.items(), key=lambda kv: -kv[1]))))
     if new or gone:
-        print('RESULT: FAIL - %d new, %d stale, %d frozen, %d moved' % (len(new), len(gone), len(frozen), len(moved)))
+        print('NOTE: %d new and %d stale against the frozen list - the frozen list is the old record and it may '
+              'only shrink; the per-lane runs are what fail a build.' % (len(new), len(gone)))
         return FAIL
     print('RESULT: PASS - %d frozen finding(s), none new, none stale, %d moved. A pipeline whose status is used as a verdict names the command it is reading, or the step sets pipefail.' % (len(frozen), len(moved)))
     return PASS

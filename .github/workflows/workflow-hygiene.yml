@@ -745,9 +745,12 @@ jobs:
     # only ever read workflow files. It now reads tools/**/*.sh too - the defect above lived in a script - and
     # treats sed and awk as a finding when the stage before them is the check.
     #
-    # THIS JOB RUNS THE RULE'S OWN CASES, NOT THE TREE. The tree check reports 52 findings that are not in
-    # its frozen list, 51 of them in other lanes' workflows; freezing those would be recording somebody
-    # else's debt to get a green, so the check is one step away and waiting on that decision.
+    # THE RULE FAILS A BUILD IN THE LANE THAT OWNS THE FILE, NOT HERE. Each product's workflow runs
+    # `lint-pipe-status.py --only <its files>` and fails on its own findings, in front of the person who can fix
+    # them; orion-android.yml is the first lane wired that way. This job runs the rule's own cases and prints
+    # the tree-wide COUNT with a per-lane breakdown - a number that should reach zero, not a gate. A shared
+    # job that failed on all 105 would turn every lane's debt into this lane's red, which is how a frozen list
+    # gets written and then stops being read.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -766,6 +769,8 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The rule still catches a lost status, and still passes the three shapes that are correct
         run: python3 tools/ci/lint-pipe-status.py --self-test
+      - name: The tree-wide count, with the lanes it belongs to
+        run: python3 tools/ci/lint-pipe-status.py
 
   committed-evidence:
     # 2026-12-14: the ORION layout proof went red for a cause the build step had already reported, because

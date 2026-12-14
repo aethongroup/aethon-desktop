@@ -225,7 +225,11 @@ jobs:
           LANGS=$(ls "$WWW"/lang/*.json 2>/dev/null | wc -l)
           test "$LANGS" -ge 90 || { echo "FAIL: the bundle carries $LANGS language tables, expected the site's set"; exit 1; }
           echo "language tables: $LANGS files, $(du -sb "$WWW/lang" | cut -f1) bytes, none inlined"
-          sha256sum "$WWW/index.html" | tee /tmp/web.sha256
+          # The verdict first, the text second: `sha256sum ... | tee` reads tee's status, so a hash that
+          # failed to compute would go by unremarked. Caught by the pipe-status lint on its first run over
+          # this lane (2026-12-14).
+          WEB_SUM=$(sha256sum "$WWW/index.html") || { echo "FAIL: the packaged page's hash could not be computed, so which page this APK carries is unknown"; exit 1; }
+          printf '%s\n' "$WEB_SUM" | tee /tmp/web.sha256
           du -sh "$WWW"
           # The APK carries a frozen copy of the site, so the only honest moment to check the two agree
           # is here. 0.5.1 shipped orion-web-v280 while the live site was on v308: the gap was measured
@@ -676,6 +680,15 @@ jobs:
           # The update feed this gate reads, named here rather than defaulted inside the gate: a host that
           # stands in when nobody named one is a plausible answer to a question nobody asked.
           LIST_URL: https://${{ vars.DL_WORKER_HOST }}/version/orion/
+
+      - name: No check in this lane pipes its verdict into a filter
+        # A pipeline's exit status is its last command's, so `check | sed` reads sed's zero and the refusal the
+        # check printed can never fire. This lane runs the rule over its own files only: a shared tree-wide job
+        # would turn other lanes' findings into this lane's red, and a frozen list would make the rule mean
+        # nothing. Its own findings, in front of the person who can fix them.
+        shell: bash
+        run: |
+          python3 tools/ci/lint-pipe-status.py --only orion-android-src --only .github/workflows/orion-android.yml --only tools/release/apk-install-proof.sh
 
       - name: If the app was not running, say so instead of leaving layout rows to be read as findings
         if: failure()
