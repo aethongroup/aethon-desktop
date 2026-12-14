@@ -1922,3 +1922,22 @@ Retries and redirect-following are what give the pin a fair chance to be checked
 
 This generalises past one workflow: every product fetches its kit through that host and every one of those
 steps has the same guard written the same way. When an artifact is pinned by content, the pin decides.
+
+## A run GitHub refused reads as a green run everywhere anyone looks (measured 2026-12-14)
+
+datumhq's two workflows, `deploy-on-push.yml` and `pull-the-pins.yml`, both carry `if: false` because the
+account refuses private-repo Actions minutes. Nine recent runs there - eight "Deploy datumhq", one "Pull the
+pins" - all read `skipped`, each with a single skipped job. In a run list that column looks like a pass, the
+notification email says only "some jobs were not successful" or nothing at all, and a lane reading it
+concludes the deploy path is healthy while it has done nothing for a day. The billing block did not only cost
+minutes; it made a deploy path report itself as fine.
+
+The tell is never the run's colour. It is the job count and the per-job conclusion: a run with no job of its
+own, or a job whose conclusion is `skipped`, never executed, whatever the run says. Valid YAML is not a
+workflow GitHub will start, and a run that never started is not a run that passed.
+
+The pins-author gate refuses both shapes now, and the two fixtures carry the names to search for:
+`a skipped run with no job - the shape every run in this repository reads today` and
+`a success with zero jobs - the same hole wearing the word success`. Look for the same disguise wherever a
+workflow can be disabled by something outside the file: a job-level `if: false`, a repository the account
+cannot run in, a spending limit, a fork with Actions off.
