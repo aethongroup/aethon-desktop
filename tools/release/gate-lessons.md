@@ -2478,3 +2478,19 @@ The corollary is the one that costs trust: "the instrument did not answer" is a 
 so it needs the same evidence as any other finding - the exact command, its match count, and what it
 printed - before it goes to anyone.
 
+
+## A self-test that returns before the code under test is not a test of that code
+
+2026-12-14: contrast.py's `main()` ended at its comment block. An edit had put the parser's tail and the whole
+measurement body after `return 0 if ok == total else 1` inside `self_test()`, so main built an ArgumentParser,
+added nine arguments, returned None, and `sys.exit(None)` is exit 0. The gate printed nothing, measured
+nothing, reported success, and the wrapper copied the committed baseline into the artifact and announced it as
+that run's recording. Two runs were read as fresh measurements and both were a file committed hours earlier.
+
+`--self-test` passed the whole time, because its cases run before the return. A green self-test next to a
+broken entry point is the most expensive kind of green, because it is the evidence someone points at.
+
+So a change to a tool is proved by invoking the tool the way its callers do, not by its self-test alone. The
+cheapest such proof is one line: `--help` must print usage. Here it printed nothing for an hour, and nobody
+looked, because the self-test was green.
+
