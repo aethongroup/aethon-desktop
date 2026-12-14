@@ -801,6 +801,21 @@
         var um = /Chrome\/(\d+)/.exec(navigator.userAgent || '');
         out.engine = um ? Number(um[1]) : 0;
       } catch (e) {}
+      // What the engine can actually do, asked of the engine. The user agent said 83 on the gate's
+      // device while a flex gap rendered, and `dumpsys webviewupdate` named the same 83 - so neither
+      // is evidence of what renders. CSS.supports is: it answers for the engine that is drawing the
+      // page, and it is what the floor in gate-common/engine-floor.json should be set from.
+      try {
+        out.supports = {
+          inset: CSS.supports('inset', '0'),
+          gap: CSS.supports('gap', '0'),
+          'aspect-ratio': CSS.supports('aspect-ratio', '1'),
+          'logical': CSS.supports('margin-inline-start', '0'),
+          'has': CSS.supports('selector(:has(*))'),
+          'color-mix': CSS.supports('color', 'color-mix(in srgb, red, blue)'),
+          'dvh': CSS.supports('height', '100dvh')
+        };
+      } catch (e) {}
       // The radar's own box and the width CSS gave it. On the device the ring measured 2x2 with the
       // window 360 wide, which is only possible if the ring's containing block has no width; this
       // says which box that is and what the stylesheet computed for it, instead of inferring it.
