@@ -1579,3 +1579,13 @@ Two rules follow. A check reads the field and compares the value it means (`tool
 counts pins; the version greps read `.version` and require a non-empty string). And each gets a planted case
 where the key is present with a wrong, empty or nested value, because a rule that only ever sees a good body
 is a rule nobody has watched fail.
+
+## A wait that never waits is worse than no wait, because its own name says it waited (measured 2026-12-14)
+
+`orion-android.yml` waits up to ten minutes for a pin to leave the downloads feed, and asked
+`grep -q '"advertised"'` of the feed body to decide whether the pin was still there. The live feed carries no
+`advertised` key at all while it is unpinned, so the grep failed on the first round and the step exited 0
+saying "the feed carries no pin any more" - every time, in seconds, including the times a pin was there.
+Nothing about the step was red, and its name is the reason nobody looked: a step called "wait for the pin to
+clear" reads as a step that waits. A wait must be able to see the state it waits for and the state it waits
+against, and both have to be values it reads, not a string it hopes for.
