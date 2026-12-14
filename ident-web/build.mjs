@@ -41,8 +41,11 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const here = dirname(new URL(import.meta.url).pathname);
+/* fileURLToPath, not URL.pathname: on Windows pathname is "/D:/a/..." and joining it produced
+ * "D:\D:\a\...", which is why --check could not run there at all (measured 2026-12-14, run 49264924499). */
+const here = dirname(fileURLToPath(new URL(import.meta.url)));
 const repo = dirname(here);
 const check = process.argv.includes('--check');
 

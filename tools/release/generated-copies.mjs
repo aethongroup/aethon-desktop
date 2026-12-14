@@ -52,6 +52,13 @@ const CHECKS = [
   },
 ];
 
+/* dist/ is not committed, so a fresh checkout has no bundle for the desk-page check to read. Run the
+   generator rather than reporting a missing file as "could not measure" on a clean machine. */
+if (!fs.existsSync('ident-console/dist/worker.mjs')) {
+  execFileSync('node', ['ident-console/build.mjs'], { stdio: 'pipe' });
+  console.log('built ident-console/dist/worker.mjs (it is not committed)');
+}
+
 let bad = 0, couldNotRun = 0;
 for (const c of CHECKS) {
   try {

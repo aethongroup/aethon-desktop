@@ -1,0 +1,8 @@
+# The generated trees are compared by their bytes, so they are checked out byte for byte on every
+# platform. Without this a Windows checkout converts them to CRLF and every digest in the tree disagrees
+# with the generator that produced it - measured 2026-12-14: the same catalogue was 33236 bytes in the
+# checkout and 33234 in the tree, differing only in line endings.
+ident-console/src/**          -text
+ident-web/**                  -text
+sentrix-desk-src/src/ui/**    -text
+android/sentrix/assets/**     -text
