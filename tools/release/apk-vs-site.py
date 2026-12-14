@@ -303,10 +303,22 @@ def suite(script, tmp):
     return passed, failed
 
 
+# The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
+# number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
+# claim and refuses a declaration that nothing backs.
+CASES_DECLARED = 18
+
+
 def self_test():
     tmp = tempfile.mkdtemp()
     try:
         passed, failed = suite(os.path.abspath(__file__), tmp)
+        ran = len(passed) + len(failed)
+        print('CASES RUN: %d' % ran)
+        if ran != CASES_DECLARED:
+            print('selftest FAIL: the declaration says %d case(s) and the run executed %d'
+                  % (CASES_DECLARED, ran))
+            return 1
         for n in passed:
             print('selftest ok: %s' % n)
         for n in failed:

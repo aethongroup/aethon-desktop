@@ -24,8 +24,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -59,6 +61,22 @@ ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SEL
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
 SUITE = re.compile(r'--self-?test\b', re.I)
+# A suite may declare its own case count, and then the declaration is the claim and the run is what checks it.
+# Why this exists: the counts above read the SPELLING of an assertion in the source, so a suite whose cases are
+# rows in a table never moved its number. Measured 2026-12-14: apk-vs-site.py had 18 cases in its table and was
+# counted as 8; build-lucid-desktop-linux.sh gained three real rows and stayed at 4; verdict-test.sh prints ten
+# "PASS:" lines and was counted as 0. The lint was inferring from text instead of reading what happened, which
+# is the defect it exists to catch, one layer down.
+#
+# So a file may say CASES_DECLARED=<n>, and then it must print CASES RUN: <n> from a counter that increments
+# where a case is executed - not a constant typed beside the declaration, because then we would have replaced an
+# unreliable inference with a reliable falsehood. The suite itself fails when the two disagree, and this lint
+# fails a declaration that nothing backs.
+DECLARED = re.compile(r'^\s*(?:export\s+)?CASES_DECLARED\s*=\s*(\d+)\s*$', re.M)
+CASES_RUN = re.compile(r'CASES RUN:')
+COUNTER = re.compile(r'cases\s*=\s*\$\(\(\s*cases\s*\+\s*1\s*\)\)|\$?\(\(\s*cases\s*\+\s*1\s*\)\)'
+                     r'|cases\s*\+=\s*1|cases\s*\+\+|len\(passed\)\s*\+\s*len\(failed\)'
+                     r'|len\(cases\)|len\(CASES\)')
 # Who owns which part, because two lanes edit this file. The record's write path - --write, --write-changed,
 # plan_changes and what a refresh prints - belongs to the Al-Hayat lane. The coverage rule - what counts as a
 # refusal and a case, the case-region credit, the fragments, and the fields this adds to each record entry -
@@ -239,7 +257,17 @@ def measure(path, credit=None, one_hop=None):
     if rel.startswith('tools/ci/lint-fixture-coverage'):
         return None
     refusals = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
-    cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
+    decl = DECLARED.search(text)
+    declared = int(decl.group(1)) if decl else None
+    if declared is None:
+        cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
+        backed = None
+    else:
+        # The number comes from the file's own declaration, and the run is what checks it. Backed means the file
+        # prints CASES RUN and increments a counter where a case runs; a declaration with no print, or a print of
+        # a constant, is a claim nobody checks and this lint says so by name.
+        cases = declared
+        backed = bool(CASES_RUN.search(text)) and bool(COUNTER.search(text))
     covered, unreadable = refusal_coverage(text)
     if refusals < 3:
         return None
@@ -259,7 +287,8 @@ def measure(path, credit=None, one_hop=None):
     else:
         state, kind = 'none', 'nobody-runs-it'         # nothing runs it: this is the debt that matters
     return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind,
-                 'covered': sorted(set(covered)), 'unreadable': unreadable, 'region': region_sha(text)}
+                 'covered': sorted(set(covered)), 'unreadable': unreadable, 'region': region_sha(text),
+                 'declared': declared, 'backed': backed}
 
 
 def workflow_texts():
@@ -473,6 +502,11 @@ def main(argv):
                            'to prove and lands freely, so a lane that cannot write the case yet lands the file '
                            'without the refusals and adds both together later' % (rel, cur['refusals']))
             continue
+        # A declaration that nothing backs is not a measurement, so it fails before any count is believed.
+        if cur.get('declared') is not None and not cur.get('backed'):
+            bad.append('%s declares %d case(s) but does not print CASES RUN from a counter that increments where a '
+                       'case runs, so its number is a claim nothing checks' % (rel, cur['declared']))
+            continue
         # The rule: a new refusal needs a new case. One new case may cover one new rule, so the comparison is
         # against the growth, not against parity.
         if cur['refusals'] > old['refusals'] and cur['cases'] <= old['cases']:
@@ -631,6 +665,25 @@ def self_test():
             problems.append('the assertion pattern does not count a case recorded with %r' % spelling.split()[0])
     if ASSERT.search('echo "this line records no case at all"'):
         problems.append('the assertion pattern counts a line that records no case')
+    # The declaration, measured on real files rather than described: a counter that increments where a case runs
+    # is backed, and a constant printed beside the declaration is not. Without this second half, a suite could
+    # declare any number and print it, which is a reliable falsehood rather than an unreliable inference.
+    decl_dir = tempfile.mkdtemp()
+    try:
+        def _probe(body):
+            path = os.path.join(decl_dir, 'probe.sh')
+            open(path, 'w').write('#!/usr/bin/env bash\nCASES_DECLARED=2\n'
+                                  'echo "FAIL: one"\necho "FAIL: two"\necho "COULD-NOT-RUN: three"\n' + body)
+            m = measure(path)
+            return m[1].get('declared'), m[1].get('backed')
+        if _probe('cases=0\ncases=$((cases + 1))\necho "CASES RUN: $cases"\n') != (2, True):
+            problems.append('a declaration backed by a counter that increments is not read as backed')
+        if _probe('echo "CASES RUN: 2"\n') != (2, False):
+            problems.append('a declaration printed as a constant is read as backed')
+        if _probe('cases=0\necho "CASES RUN: $cases"\n') != (2, False):
+            problems.append('a declaration with no counter is read as backed')
+    finally:
+        shutil.rmtree(decl_dir, ignore_errors=True)
     # The attribution, both directions: a workflow that names the script and asserts something is a case for it,
     # and the same workflow with its assertion removed is not. The second half is the one that matters - a
     # measurement that only ever credits is a measurement that cannot be watched failing.
@@ -668,6 +721,15 @@ def self_test():
             ('a new refusal with an unchanged case region fails',
              {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r1', 'covered': ['x']}},
              {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
+            # A declaration is the file's own claim, and it is only worth reading when the run backs it. Both
+            # directions: a declared count that grew with the refusal passes, and a declared count whose print is
+            # a constant fails by name before any count is believed.
+            ('a declared count that grew with the refusal passes',
+             {'a.sh': {'refusals': 5, 'cases': 7, 'declared': 7, 'backed': True}},
+             {'a.sh': {'refusals': 4, 'cases': 4}}, 0),
+            ('a declaration nothing backs fails by name',
+             {'a.sh': {'refusals': 5, 'cases': 7, 'declared': 7, 'backed': False}},
+             {'a.sh': {'refusals': 4, 'cases': 4}}, 1),
             ('an unreadable refusal is not credited even when the cases moved',
              {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r2', 'unreadable': ['echo nope']}},
              {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),

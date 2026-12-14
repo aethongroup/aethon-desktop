@@ -14,6 +14,7 @@ if [ "${1:-}" = "--self-test" ]; then
   SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
   ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
   trap 'rm -rf "$ST"' EXIT
+  CASES_DECLARED=3
   cases=0; bad=0
   badrow() { echo "SELF-TEST FAIL: $*"; }
   rundir() { local d="$1"; shift; ( cd "$d" && "$@" ); }
@@ -58,6 +59,11 @@ CURLSTUB
     rundir "$ST/r2" env PATH="$ST/bin:$PATH" PAYLOAD_TAG=v73 REPO=o/r CURL_FIXTURE="$ST/manifest-empty.json" bash "$SELF"
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
+  echo "CASES RUN: $cases"
+  if [ "$cases" != "$CASES_DECLARED" ]; then
+    echo "SELF-TEST FAIL: the declaration says $CASES_DECLARED case(s) and the run executed $cases"
+    bad=$((bad + 1))
+  fi
   echo "self-test: $cases/$cases - the entry refusals fire from a fixture; the payload and probe refusals need a build and are not claimed"
   exit 0
 fi

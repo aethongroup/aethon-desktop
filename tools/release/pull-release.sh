@@ -20,6 +20,10 @@
 # built", not "failed", and it is about the branch or the environment rather than the code.
 set -uo pipefail
 
+# The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this number
+# is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's claim.
+CASES_DECLARED=7
+
 # The cases below are the four refusals this script can raise, each fired against a fake gh, plus the two
 # paths that must pass. A refusal nobody has watched fire is a refusal that may not work: the frame check
 # that this script exists to undo was itself once a check with no case.
@@ -65,8 +69,10 @@ exit 0
 FAKE
   chmod +x "$T/bin/gh"
   fails=0
+  cases=0
   run() { # <label> <state> <wanted exit> <text that must appear>
     label=$1; state=$2; want=$3; text=$4
+    cases=$((cases + 1))
     printf '0' > "$T/count"
     out=$(FAKE_STATE="$state" FAKE_COUNT="$T/count" PATH="$T/bin:$PATH" GH_TOKEN=test-token \
           bash "$0" v9 2>&1); rc=$?
@@ -82,14 +88,20 @@ FAKE
   run "the release could not be deleted"            release-delete-fails 1 "the release v9 could not be deleted"
   run "the tag exists and its delete failed"        tag-delete-fails 1 "tag v9 exists and could not be deleted"
   run "the tag still resolves after the delete"     tag-survives     1 "still resolves after the delete"
+  cases=$((cases + 1))
   out=$(GH_TOKEN=test-token bash "$0" 2>&1); rc=$?
   if [ "$rc" = 2 ] && printf '%s' "$out" | grep -qF "usage:"; then
     echo "PASS self-test: no tag is a usage refusal (exit 2)"
   else
     echo "SELF-TEST FAIL: no tag -> exit $rc: $out"; fails=$((fails + 1))
   fi
+  echo "CASES RUN: $cases"
+  if [ "$cases" != "$CASES_DECLARED" ]; then
+    echo "SELF-TEST FAIL: the declaration says $CASES_DECLARED case(s) and the run executed $cases"
+    return 1
+  fi
   if [ "$fails" -ne 0 ]; then echo "SELF-TEST FAIL: $fails case(s) wrong"; return 1; fi
-  echo "PASS self-test: 7 cases, the four refusals and the two passes among them"
+  echo "PASS self-test: $cases cases, the four refusals and the two passes among them"
   return 0
 }
 if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
