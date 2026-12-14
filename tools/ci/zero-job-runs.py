@@ -13,12 +13,22 @@ Exit:  0 nothing found, 1 zero-job run(s) found, 2 could not read the API.
 """
 import datetime, json, os, re, sys, urllib.error, urllib.request
 
-# THE LIST IS THE COVERAGE. A repository that is not here is not scanned, and its refused workflow files are
-# invisible: a refused file produces no job, so no job can report that it did not run, and nothing else in the
-# fleet notices. These four are the repositories whose gates this watch is responsible for. Adding a fifth is
-# one line; leaving one out is a blind spot nobody can see from the output, so the count printed below is the
-# count of repositories actually scanned and never a claim about the org.
-REPOS = ['aethon-desktop', 'eon', 'orion-web', 'site-datum']
+# THE LIST IS THE COVERAGE, and it is enumerated, not remembered. On 2026-12-14 the org had 33 repositories
+# visible to the CI token; 18 of them carry a .github/workflows directory and the other 15 cannot hold a refused
+# workflow file at all. All 18 are listed here, because a repository that is not listed is not scanned and its
+# refused workflow files are invisible - a refused file produces no job, so no job can report that it did not
+# run. If a repository is added to the org, it has to be added here in the same breath; the count printed by
+# this script is the number of repositories actually scanned and never a claim about the org.
+REPOS = [
+    # the four the watch was written for
+    'aethon-desktop', 'eon', 'orion-web', 'site-datum',
+    # the rest of the org that has a .github/workflows directory (enumerated 2026-12-14)
+    '.github', 'almahdy', 'bench-alhayat', 'datum-legal', 'datumhq', 'forge', 'forge-web-artifact',
+    'lucid-desktop-agent', 'lucid-island', 'majlis-desktop', 'orion-os', 'overdrive', 'prism', 'sentrix',
+]
+# Without a .github/workflows directory, and therefore not scanned: aethon-android-keys, ai-spend, astra,
+# bench, cortex, datum-design-directions, invalid-name-, kelmo, lucid, lucid-release-key, mahdy-server,
+# majlis, nur-builders, nur-web, redline-downloads.
 
 
 def token():
