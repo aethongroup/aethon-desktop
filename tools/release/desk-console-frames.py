@@ -29,7 +29,9 @@ def slug(s):
 
 class CDP:
     def __init__(self, ws_url):
-        self.ws = websocket.create_connection(ws_url, timeout=40)
+        # Electron refuses the handshake when a browser-style Origin header is present, which is what
+        # the library sends by default: 403 from /json/... and a traceback that looks like a dead app.
+        self.ws = websocket.create_connection(ws_url, timeout=40, suppress_origin=True)
         self.n = 0
 
     def call(self, method, **params):
@@ -88,7 +90,11 @@ def main():
         print("CANNOT MEASURE: no page target on the debugging port; the window may not have opened")
         return 3
 
-    c = CDP(target["webSocketDebuggerUrl"])
+    try:
+        c = CDP(target["webSocketDebuggerUrl"])
+    except Exception as e:
+        print(f"CANNOT MEASURE: the debugging socket refused the connection ({e}); nothing was photographed")
+        return 3
     c.call("Page.enable")
     c.call("Runtime.enable")
 
