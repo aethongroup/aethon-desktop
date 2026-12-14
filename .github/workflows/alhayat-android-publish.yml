@@ -550,13 +550,30 @@ jobs:
           print('pointer: ' + json.dumps(feed))
           PY
           cd site-src
-          npx --yes wrangler@3 pages deploy site --project-name alhayat --branch main --commit-dirty=true 2>&1 | tail -6
+          npx --yes wrangler@3 pages deploy site --project-name alhayat --branch main --commit-dirty=true 2>&1 | tee /tmp/wr.log | tail -6
           cd ..
-          # The deployment is not believed: it is read back from the host a person uses.
-          P=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json)
-          echo "$P"
-          echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE and d.get('pageId')=='$PAGE_ID'; sys.exit(0 if ok else 1)" \
-            || { echo "FAIL: the live pointer does not name $VERSION / $SHA after this deploy. The release stays a draft."; exit 1; }
+          DEP=$(grep -oE 'https://[a-z0-9]+\.alhayat-789\.pages\.dev' /tmp/wr.log | head -1)
+          [ -n "$DEP" ] && echo "this run's deployment: $DEP"
+          # The deployment is not believed: it is read back from the host a person uses. It is read until the
+          # alias moves, because a read that is early is not a finding about the site. On 2026-12-14 the
+          # pointer was deployed and read back once, immediately, and that read returned the previous
+          # pointer - wrangler had printed its deployment URL and the production alias simply had not
+          # caught up. The step failed, the release stayed a draft, and the host was correct a minute later.
+          deadline=$(( $(date +%s) + 120 ))
+          while :; do
+            P=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json || true)
+            if echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE and d.get('pageId')=='$PAGE_ID'; sys.exit(0 if ok else 1)" 2>/dev/null; then
+              echo "the live pointer names $VERSION / $SHA: $P"
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "live pointer after two minutes: $P"
+              if [ -n "$DEP" ]; then echo "this run's own deployment serves:"; curl -sSL --max-time 30 "$DEP/version.json" || true; fi
+              echo "FAIL: the live pointer still does not name $VERSION / $SHA two minutes after the deploy. The release stays a draft."
+              exit 1
+            fi
+            sleep 5
+          done
           D=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/AlHayat.apk | sha256sum | cut -d' ' -f1)
           [ "$D" = "$SHA" ] || { echo "FAIL: the site serves an APK hashing to $D and the pointer promises $SHA. The release stays a draft."; exit 1; }
           echo "the live site carries this run's pointer and this run's bytes: $SHA"
