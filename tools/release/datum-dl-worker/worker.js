@@ -602,6 +602,16 @@ function ownRepo(repo) {
 // the byte it stopped at instead of starting again. No Authorization header goes to GitHub: the asset
 // path ends at a signed S3 URL, and an Authorization header on that hop is an error. The repos this
 // route carries are public, which is what makes that safe.
+//
+// IF ONE OF THESE REPOS EVER GOES PRIVATE, the fix is not an Authorization header on the hop above.
+// The asset path ends at a signed S3 URL and an Authorization header on that hop is an error, which is
+// exactly why there is none - adding one turns a working download into a broken one. The route that
+// works is the API's own asset endpoint: /repos/<owner>/<repo>/releases/assets/<id> with
+// Accept: application/octet-stream and the token, which answers bytes to a caller the token vouches
+// for. Until that exists, a private repo takes every link behind this door with it - the proxy fetch
+// fails, and the fallback 302 names the same URL, which fails the same way. Masking a URL we cannot
+// serve is a promise we do not keep; the honest state is that this door survives GitHub being slow,
+// not GitHub being private.
 async function streamAsset(request, repo, tag, asset) {
   var headers = { "user-agent": "datum-dl-stream" };
   var range = request.headers.get("range");
