@@ -515,7 +515,11 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
 .qr-big { display: grid; place-items: center; gap: 12px; padding: 8px 0 16px; }
 .qr-big .frame { background: #fff; padding: 14px; border-radius: 18px; }
 .qr-big .frame svg { width: min(66vw, 300px); height: auto; display: block; }
-.qr-url { font-family: var(--mono); font-size: 13px; color: var(--ink-dim); text-align: center; word-break: break-all; }
+.qr-url { font-family: var(--mono); font-size: 13px; color: var(--ink-dim); text-align: center; word-break: break-all;
+  /* A URL is not a sentence: in the Arabic layout the trailing slash of "http://10.0.2.15:8080/"
+   * was reordered to the front of the line, so the code sheet read "/http://10.0.2.15:8080" and
+   * looked like a broken address. The string was right; where its last character was drawn was not. */
+  direction: ltr; unicode-bidi: isolate; }
 
 /* ---------------------------------------------------------------- toast */
 
