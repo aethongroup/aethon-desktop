@@ -1103,3 +1103,6 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
   box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 35%,transparent)}
 .confirm-row button:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 @media (max-width:480px){.confirm-row button{flex:1 1 auto;min-width:0}}
+.confirm-field{width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--txt);font:inherit;font-size:15px;margin:0 0 14px}
+.confirm-field:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
