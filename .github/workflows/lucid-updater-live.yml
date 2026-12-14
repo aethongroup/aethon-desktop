@@ -93,7 +93,7 @@ jobs:
             exit 1
           fi
           echo "== case 1: the published build must be offered nothing"
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
+          LUCID_UPDATE_BASE="https://${{ vars.DL_WORKER_HOST }}" LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
           grep -E "app version under test|live route offers" /tmp/case1.log | head -3 || echo "no version or route lines in case1.log"
           # The harness is written for the older-build case, so it exits non-zero here by design.
           # The launch-check line is what this case reads, and it must say exactly "current":
@@ -109,7 +109,7 @@ jobs:
           fi
           echo "== case 2: the older build must be offered ${{ inputs.current }}"
           set +e
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case2.log 2>&1
+          LUCID_UPDATE_BASE="https://${{ vars.DL_WORKER_HOST }}" LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case2.log 2>&1
           C2=$?
           set -e
           echo "case2 harness exit: $C2"

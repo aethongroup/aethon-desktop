@@ -161,7 +161,12 @@ APP_CMD=()
 if [ "$SHA" = yes ]; then
   case "$KIND" in
     deb)
-      sudo apt-get update -qq || true
+      # A failure here used to be discarded, and the step then installed dependencies it may not have had.
+      # An apt that cannot update is a reason to say the dependency install was not measured.
+      if ! sudo apt-get update -qq; then
+        echo "COULD-NOT-RUN: apt-get update failed, so whether the packages this check needs are installed was not measured"
+        exit 3
+      fi
       # The command to run comes from the package that was just installed, not from a literal. It was
       # APP_CMD=(ferry), so every product that is not FERRY installed correctly and then failed to launch
       # with "dbus-run-session: failed to exec 'ferry': No such file or directory" - EON's 1.12.23 linux leg

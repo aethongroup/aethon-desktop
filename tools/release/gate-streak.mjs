@@ -31,7 +31,13 @@ const arg = (name, dflt) => {
 };
 
 /* Test-only: point the API at a local fixture server. Nothing in a workflow sets this. */
-const API = process.env.GATE_STREAK_API || 'https://api.github.com';
+/* defaulted-input-ok: the subject is the GitHub API itself and there is no other one; the override exists
+ * so a self-test can point at a local fixture server, which is what the comment above it says. */
+if (!process.env.GATE_STREAK_API) {
+  console.error('COULD-NOT-RUN: GATE_STREAK_API names no API, so which repository the streak was read from was not established');
+  process.exit(3);
+}
+const API = process.env.GATE_STREAK_API;
 const LOOK_BACK = Number(arg('look-back', '5'));
 
 async function api(path) {

@@ -319,8 +319,12 @@ STUB
   PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 \
     case_run perm-403 "$st/rel-draft-sidecar.json" 1 "A permission 403 is permanent" \
       "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256"
+  # The status is kept and asserted: this case exists to prove a permanent 403 is not retried, and a run
+  # that threw the exit away would pass on a script that retried and then failed for another reason.
+  PERM_RC=0
   PERM_OUT=$(PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 RELJSON="$st/rel-draft-sidecar.json" \
-    UPLOADS="$st/perm-403/uploads2" bash "$0" v9 "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256" 2>&1 || true)
+    UPLOADS="$st/perm-403/uploads2" bash "$0" v9 "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256" 2>&1) || PERM_RC=$?
+  if [ "$PERM_RC" = 0 ]; then echo "SELF-TEST FAIL perm-403: the run exited 0 on a permanent permission error"; exit 1; fi
   case "$PERM_OUT" in
     *retrying*) bad=$((bad+1)); echo "SELF-TEST FAIL perm-403: it retried a permanent permission error" ;;
     *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;

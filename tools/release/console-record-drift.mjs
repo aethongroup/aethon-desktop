@@ -19,7 +19,14 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
-const PAGE_URL = process.env.PAGE_URL || 'https://sentrix.aethongroup.workers.dev/';
+/* defaulted-input-ok: this tool records one specific console - IDENT's - and compares it against
+ * IDENT's provenance file below. The URL is not a caller's choice of subject, it IS the subject,
+ * and the pair has to name the same product or the comparison means nothing. */
+if (!process.env.PAGE_URL) {
+  console.error('COULD-NOT-RUN: PAGE_URL names no console, so which console this record describes was not established');
+  process.exit(3);
+}
+const PAGE_URL = process.env.PAGE_URL;
 const PROV_FILE = process.env.PROVENANCE_FILE || 'ident-console/provenance.json';
 
 export function digest(buf) {

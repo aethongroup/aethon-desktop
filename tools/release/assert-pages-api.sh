@@ -102,6 +102,9 @@ EXPECT_JSON=""
 # An independent route on the same account: if this one cannot answer as data, no Function on the
 # account can, and the target's HTML says nothing about the deployment. Overridable per call and by
 # environment, so a lane whose account control lives elsewhere can point it at its own.
+# defaulted-input-ok: the control is an independent route on the SAME account, not a product's
+# address - any route that answers as data proves the account can answer. A caller whose account
+# control lives elsewhere overrides it; there is no other subject this default could be mistaken for.
 CONTROL="${ASSERT_PAGES_API_CONTROL:-https://cortex-datum.pages.dev/api/health}"
 while [ $# -gt 0 ]; do
   case "$1" in

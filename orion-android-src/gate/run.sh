@@ -1214,7 +1214,10 @@ echo "PASS: a version line is on screen: $LINE"
 HOSTCHECK=0
 case "$LINE" in
   *"update check failed"*)
-    FEED="${LIST_URL:-https://aethon-dl.aethongroup.workers.dev/version/orion/}"
+    # The feed the update check reads is named by the workflow that runs this gate: a host that stands in when
+    # nobody named one is a plausible answer to a question nobody asked.
+    [ -n "${LIST_URL:-}" ] || verdict_could_not_run "LIST_URL names no update feed, so the update check was not measured against anything"
+    FEED="$LIST_URL"
     HOST=$(printf '%s' "$FEED" | sed -E 's#^(https?://[^/]+).*#\1#')
     FCODE=$(curl -s -o /tmp/feed-probe.txt -w '%{http_code}' --max-time 20 "$FEED" 2>/dev/null || true)
     echo "  the app reports its update check failed; $HOST answered ${FCODE:-nothing}"

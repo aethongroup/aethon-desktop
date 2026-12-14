@@ -551,7 +551,16 @@ async function verifyRoutes({ product, tag, worker, wantSize, wantSha }) {
   let documentTag = null;
   let documentGenerated = null;
   try {
-    const docRes = await fetch(`${process.env.DL_DOC_ORIGIN || 'https://datum-dl.pages.dev'}/versions.json?cb=${cb}`, { headers: { 'cache-control': 'no-cache' } });
+    /* The document this grades against is the one the CALLER names. It used to default to the production
+     * downloads host, which meant a run that forgot to say which document it meant graded itself against
+     * production and reported the answer as its own - the plausible-host fault this file's lint was written
+     * for. A caller that means production says production (lucid-web-deploy.yml passes vars.DL_WORKER_HOST),
+     * and a caller that says nothing gets COULD-NOT-RUN rather than a document nobody chose. */
+    if (!process.env.DL_DOC_ORIGIN) {
+      console.error('COULD-NOT-RUN: DL_DOC_ORIGIN names no downloads document, so whether this release agrees with it was not measured');
+      process.exit(3);
+    }
+    const docRes = await fetch(`${process.env.DL_DOC_ORIGIN}/versions.json?cb=${cb}`, { headers: { 'cache-control': 'no-cache' } });
     if (docRes.ok) {
       const doc = await docRes.json();
       documentGenerated = doc.generated || null;

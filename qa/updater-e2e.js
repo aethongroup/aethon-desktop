@@ -26,7 +26,13 @@ if (!UNDER_TEST) {
    package.json carries whatever version it was packed at; the version under test is declared by the
    caller and applied here, before the app's own main is loaded. */
 app.getVersion = () => UNDER_TEST;
-process.env.LUCID_UPDATE_BASE = process.env.LUCID_UPDATE_BASE || 'https://datum-dl.pages.dev';
+/* The host the app under test updates from is named by whoever runs the harness. It used to default to the
+ * production downloads host, so a run that forgot to name one tested production and reported the result as
+ * this harness's - a plausible host standing in for an answer nobody gave. */
+if (!process.env.LUCID_UPDATE_BASE) {
+  console.error('COULD-NOT-RUN: LUCID_UPDATE_BASE names no update host, so what this harness measured was not the thing it was asked about');
+  process.exit(3);
+}
 
 const verParts = (v) => String(v || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
 const verNewer = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q; } return false; };

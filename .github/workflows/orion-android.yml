@@ -642,6 +642,9 @@ jobs:
           # A dispatch input, not an ambient variable: recording a baseline is a deliberate act, and
           # the gate reads "false" as off so a present-but-false env var cannot record anything.
           RECORD_CONTRAST: ${{ inputs.record_contrast }}
+          # The update feed this gate reads, named here rather than defaulted inside the gate: a host that
+          # stands in when nobody named one is a plausible answer to a question nobody asked.
+          LIST_URL: https://${{ vars.DL_WORKER_HOST }}/version/orion/
 
       - name: If the app was not running, say so instead of leaving layout rows to be read as findings
         if: failure()
