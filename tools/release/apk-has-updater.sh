@@ -31,7 +31,12 @@ for name in z.namelist():
         blob = z.read(name)
     except Exception as e:
         print("unreadable %s in %s" % (e.__class__.__name__, name)); raise SystemExit
-    for cls in (b"LucidUpdatePlugin", b"SelfUpdater"):
+    # The class names are a LIST of the products' own updater classes, not one product's: LUCID's plugin,
+    # the SelfUpdater some builds carry, and Al-Hayat's own com.datum.alhayat.Updater. Measured 2026-12-14:
+    # every Al-Hayat APK, including the 2.5.0 fixture this file used as its "no updater" case, carries
+    # Lcom/datum/alhayat/Updater; with checkUpdate, so the list without it answered "carries no updater code"
+    # for a build that can update itself - and that refusal, not a tap, is what stopped the in-app proof.
+    for cls in (b"LucidUpdatePlugin", b"SelfUpdater", b"Lcom/datum/alhayat/Updater;"):
         if cls in blob:
             print("present %s" % cls.decode()); raise SystemExit
 print("absent")
@@ -46,22 +51,49 @@ selftest() {
     echo "COULD-NOT-RUN: the fixture APK is not at $FIX, so neither answer can be made to fire"
     rm -rf "$T"; return 3
   fi
-  # planted fault 1: a real APK whose dex carries no updater (the AlHayat 2.5.0 fixture) must be refused
+  # The AlHayat 2.5.0 fixture was this file's case for "an APK with no updater code", and that was wrong:
+  # its dex carries Lcom/datum/alhayat/Updater; with checkUpdate (measured 2026-12-14). It is now the case
+  # for the bug that stopped the in-app proof - a product's own updater class must be recognised, not only
+  # LUCID's plugin name.
   CASES=$((CASES+1))
   out=$(bash "${BASH_SOURCE[0]}" "$FIX" 2>&1); rc=$?
-  if [ "$rc" -eq 3 ] && printf '%s' "$out" | grep -q 'carries no updater'; then
-    echo "PASS: an APK with no updater code is refused (exit 3, said \"carries no updater\")"
+  if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'datum/alhayat/Updater'; then
+    echo "PASS: a build whose own updater class is com.datum.alhayat.Updater is accepted (exit 0, named it)"
   else
-    echo "FAIL: an APK with no updater code - exit $rc, said: $(printf '%s' "$out" | tail -1)"; FAILS=$((FAILS+1))
+    echo "FAIL: the AlHayat fixture carries its own updater and was not recognised - exit $rc, said: $(printf '%s' "$out" | tail -1)"; FAILS=$((FAILS+1))
+  fi
+  # planted fault 1, rebuilt: an APK whose dex carries none of the classes must still be refused, and this
+  # one is synthetic so the case can never drift into asserting something untrue about a real build.
+  CASES=$((CASES+1))
+  python3 - "$FIX" "$T/none.apk" <<'PY'
+import sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w") as b:
+    for it in a.infolist():
+        if it.filename.endswith(".dex"):
+            continue
+        b.writestr(it, a.read(it.filename))
+    b.writestr("classes.dex", b"\x00dex\n035\x00com/example/NothingToSeeHere\x00")
+PY
+  out=$(bash "${BASH_SOURCE[0]}" "$T/none.apk" 2>&1); rc=$?
+  if [ "$rc" -eq 3 ] && printf '%s' "$out" | grep -q 'carries no updater'; then
+    echo "PASS: an APK whose dex carries none of the updater classes is refused (exit 3)"
+  else
+    echo "FAIL: an APK with no updater class - exit $rc, said: $(printf '%s' "$out" | tail -1)"; FAILS=$((FAILS+1))
   fi
   # planted fault 2: the same APK with a dex that does carry the class must pass, so the check is not a
   # constant "no". Built by copying the fixture and adding one dex member holding the class name.
   CASES=$((CASES+1))
+  # The real dexes are dropped, so the only updater class in this fixture is the one planted: the base APK
+  # carries Al-Hayat's own Updater too, and a case that planted LUCID's name into it would be asserting which
+  # of two classes the reader happens to reach first rather than that the planted one is recognised.
   python3 - "$FIX" "$T/has.apk" <<'PY'
 import sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w") as b:
     for it in a.infolist():
+        if it.filename.endswith(".dex"):
+            continue
         b.writestr(it, a.read(it.filename))
     b.writestr("classes99.dex", b"\x00dex\n035\x00com/aethon/capacitor/update/LucidUpdatePlugin\x00")
 PY
