@@ -1,0 +1,26 @@
+name: mac runner label probe
+# TEMPORARY, and it says so: on 2026-12-14 four products' desktop legs sat queued on `macos-15-intel` with no
+# runner assigned since 13:20Z, and the question was whether that label is served at all tonight or whether its
+# pool is empty for these repos. This asks five labels the same trivial question at the same moment, so the
+# answer is a comparison rather than one queue's silence. It is deleted once the reading is taken.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-15-intel, macos-15, macos-14, macos-13, macos-latest]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 5
+    steps:
+      - name: what this label gives
+        continue-on-error: true
+        run: |
+          echo "label=${{ matrix.label }}"
+          echo "arch=$(uname -m)"
+          sw_vers || true
+          sysctl -n machdep.cpu.brand_string || true
+          echo "runner_name=$RUNNER_NAME"
