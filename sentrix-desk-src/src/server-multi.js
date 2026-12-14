@@ -538,6 +538,14 @@ const server = http.createServer(async (req, res) => {
          policy requires, because this host is the one that has the file. */
       return send(res, 200, page.replace('</head>', `<script nonce="${nonce}" src="/catalog.js"></script></head>`).replace(/<script>/g, `<script nonce="${nonce}">`), 'text/html; charset=utf-8', { 'content-security-policy': `default-src 'self'; script-src 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline' https://www.gstatic.com https://translate.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://translate.googleapis.com; frame-src https://translate.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` });
     }
+    if (req.method === 'GET' && url.pathname === '/catalog.js') {
+      /* The file the page's injected tag asks for. Without this route the tag is a 404 and the gallery never
+         draws - which is what the packaged 2.2.45 build did: the tag was in the served page and this server
+         had no route for it (measured 2026-12-14, running the released AppImage). */
+      let b; try { b = fs.readFileSync(path.join(__dirname, 'ui', 'catalog.js')); } catch (e) { return send(res, 404, { error: 'no catalogue beside the page' }); }
+      res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'content-length': b.length, 'cache-control': 'public, max-age=300' });
+      return res.end(b);
+    }
     if (url.pathname === '/health') return send(res, 200, { ok: true, product: 'ident', pid: process.pid });
     if (url.pathname === '/status') return send(res, 200, { ok: true, announcement: announcement() }); // public: the console shows the banner even before login
     if (url.pathname === '/metrics') { // Prometheus; off unless SENTRIX_METRICS_TOKEN is set
