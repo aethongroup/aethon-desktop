@@ -16,6 +16,71 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+if "--self-test" in sys.argv[1:]:
+    """One case per refusal this file can raise, each run through the real entry point.
+
+    The refusals are the interesting part: a dump that cannot be read is not an absence, several nodes carrying
+    the same words is not a measurement, a node with no bounds cannot be tapped, and a node with no area is a
+    duplicate the page keeps off-screen. Each case builds the smallest dump that provokes one of them and runs
+    this file as a child process, so what is proved is the verdict and the exit code, not a copy of the logic.
+    """
+    import os
+    import tempfile
+
+    tally = {"cases": 0, "problems": 0}
+
+    def st_ok(name, passed, detail=""):
+        tally["cases"] += 1
+        if not passed:
+            tally["problems"] += 1
+        print(("ok   " if passed else "not ok ") + name + ((" - " + detail) if detail else ""))
+
+    def run(*argv):
+        proc = subprocess.run([sys.executable, os.path.abspath(__file__), *argv],
+                              capture_output=True, text=True)
+        return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+
+    DUMP = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="Delete entity and its keys" bounds="[10,20][110,120]"/>
+  <node index="1" text="Twice" bounds="[0,0][50,50]"/>
+  <node index="2" text="Twice" bounds="[60,0][110,50]"/>
+  <node index="3" content-desc="Scout" bounds="[0,0][0,0]"/>
+  <node index="4" text="Boundsless" bounds=""/>
+</hierarchy>
+"""
+
+    with tempfile.TemporaryDirectory() as d:
+        good = os.path.join(d, "good.xml")
+        with open(good, "w", encoding="utf-8") as fh:
+            fh.write(DUMP)
+        bad = os.path.join(d, "bad.xml")
+        with open(bad, "w", encoding="utf-8") as fh:
+            fh.write("this is not xml\n")
+
+        rc, out = run("--dump", bad, "--text", "anything")
+        st_ok("a dump that cannot be parsed is refused, not read as an absence",
+              rc == 3 and "could not be parsed" in out, "exit %d" % rc)
+
+        rc, out = run("--dump", good, "--text", "Twice", "--area-index", "5")
+        st_ok("an --area-index past the pressable nodes is refused",
+              rc == 3 and "pressable node(s) carry" in out, "exit %d" % rc)
+
+        rc, out = run("--dump", good, "--text", "Boundsless")
+        st_ok("a node with no usable bounds cannot be measured",
+              rc == 3 and "has no usable bounds" in out, "exit %d" % rc)
+
+        rc, out = run("--dump", good, "--text", "Scout", "--tap")
+        st_ok("a node with no area is not tapped, because a tap there lands elsewhere",
+              rc == 3 and "is not pressable" in out, "exit %d" % rc)
+
+        rc, out = run("--dump", good, "--text", "Delete entity and its keys")
+        st_ok("a node that is there and has area is found and its centre printed",
+              rc == 0 and "found 'Delete entity and its keys' at 60,70" in out, "exit %d, %s" % (rc, out.strip()[:80]))
+
+    print("self-test: %d of %d case(s) passed" % (tally["cases"] - tally["problems"], tally["cases"]))
+    sys.exit(1 if tally["problems"] else 0)
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--dump", required=True)
 ap.add_argument("--text", required=True)

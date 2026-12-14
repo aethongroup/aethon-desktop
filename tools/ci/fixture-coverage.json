@@ -43,10 +43,16 @@
    "unreadable": []
   },
   "tools/android/eon-shade-proof.sh": {
+   "backed": null,
    "cases": 5,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
+   "refusals": 8,
+   "region": "a06ed940c13540d4",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/android/fixture-provenance.py": {
    "cases": 4,
@@ -55,10 +61,16 @@
    "state": "cases"
   },
   "tools/android/self-update-proof.sh": {
+   "backed": null,
    "cases": 3,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
+   "refusals": 20,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/brand/make-desktop-ico.py": {
    "cases": 7,
@@ -175,10 +187,16 @@
    "unreadable": []
   },
   "tools/ci/install-apk.sh": {
+   "backed": null,
    "cases": 5,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/ci/install-pre-push-hook.sh": {
    "cases": 9,
@@ -519,10 +537,16 @@
    "state": "cases"
   },
   "tools/ci/web-deploy-order-test.sh": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
+   "refusals": 17,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/ci/wrapper-compile.sh": {
    "cases": 8,
@@ -774,10 +798,16 @@
    "unreadable": []
   },
   "tools/release/alhayat-open-proof.sh": {
+   "backed": null,
    "cases": 12,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 17,
-   "state": "cases"
+   "refusals": 37,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/android-dispatch-guard.sh": {
    "cases": 12,
@@ -908,10 +938,16 @@
    "unreadable": []
   },
   "tools/release/assert-stamp.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "nobody-runs-it",
-   "refusals": 4,
-   "state": "none"
+   "refusals": 5,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/asset-baseline.mjs": {
    "cases": 5,
@@ -1068,10 +1104,16 @@
    "state": "cases"
   },
   "tools/release/cleanup-created-release.sh": {
+   "backed": null,
    "cases": 6,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
+   "refusals": 8,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/console-clean.mjs": {
    "cases": 9,
@@ -1130,16 +1172,17 @@
    "state": "cases"
   },
   "tools/release/deploy-cortex.sh": {
+   "backed": null,
    "cases": 21,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 8,
-   "region": "3dad897a6a684e36",
+   "refusals": 20,
+   "region": "aeeba10f15a3faf9",
    "state": "cases",
+   "unbacked_delegations": [],
    "unreadable": [
-    "echo \"FAIL: $*\" ; exit 1; }",
-    "echo \"SELF-TEST FAIL: $name exited $rc, expected $want\"; printf '%s\\n' \"$out\" | tail -4; fails=$((fails + 1)); return",
-    "echo \"SELF-TEST FAIL: $fails of $cases case(s)\"; return 1; fi"
+    "echo \"FAIL: $*\" ; exit 1; }"
    ]
   },
   "tools/release/deploy-prism.sh": {
@@ -1218,10 +1261,16 @@
    "state": "cases"
   },
   "tools/release/emulator-provenance-gate.sh": {
+   "backed": null,
    "cases": 13,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 15,
-   "state": "cases"
+   "refusals": 19,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/ensure-release.sh": {
    "cases": 13,
@@ -1299,12 +1348,15 @@
    "unreadable": []
   },
   "tools/release/first-install-twenty.sh": {
+   "backed": null,
    "cases": 6,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 8,
+   "refusals": 12,
    "region": null,
    "state": "cases",
+   "unbacked_delegations": [],
    "unreadable": []
   },
   "tools/release/fleet-sweep.mjs": {
@@ -1400,10 +1452,16 @@
    "state": "none"
   },
   "tools/release/gate/launch-ratio.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 15,
-   "state": "none"
+   "refusals": 22,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/gate/logcat-attribution.sh": {
    "cases": 1,
@@ -1412,34 +1470,64 @@
    "state": "cases"
   },
   "tools/release/gate/migration.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 6,
-   "state": "none"
+   "refusals": 16,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/gate/opening-ms.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 9,
-   "state": "none"
+   "refusals": 10,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/gate/opening.sh": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
+   "refusals": 14,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/gate/prism-device.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 3,
-   "state": "none"
+   "refusals": 9,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/gate/prism-parity.sh": {
+   "backed": null,
    "cases": 0,
+   "covered": [],
+   "declared": null,
    "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
+   "refusals": 19,
+   "region": null,
+   "state": "none",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/gate/web-parity-device.sh": {
    "cases": 0,
@@ -1771,10 +1859,16 @@
    ]
   },
   "tools/release/nur-manifest-from-deploy.sh": {
+   "backed": null,
    "cases": 1,
+   "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
+   "refusals": 8,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/nur-publish-install.sh": {
    "cases": 5,
@@ -2064,6 +2158,18 @@
    "refusals": 3,
    "state": "none"
   },
+  "tools/release/ui-node.py": {
+   "backed": null,
+   "cases": 7,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 4,
+   "region": "259ea306bc13e004",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
+  },
   "tools/release/updater-host-check.mjs": {
    "cases": 2,
    "covered": [],
@@ -2088,10 +2194,21 @@
    "state": "cases"
   },
   "tools/release/verify-release-exact.sh": {
+   "backed": null,
    "cases": 8,
+   "covered": [
+    "and the APK inside it says",
+    "and the APK inside it says it was built from"
+   ],
+   "declared": null,
    "kind": "suite",
-   "refusals": 19,
-   "state": "cases"
+   "refusals": 20,
+   "region": "ee6dfa7258a8e75c",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": [
+    "echo \"FAIL: $*\"; FAILED=1; }"
+   ]
   },
   "tools/release/verify-site.mjs": {
    "cases": 9,

@@ -167,6 +167,27 @@ REGION_START = [re.compile(r'^\s*if\s+.*SELFTEST.*=\s*yes', re.M),
 REFUSAL_SITE = re.compile(r'(?:echo|print|printf|console\.log|console\.error)\b[^\n]*?'
                           r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK|COULD-NOT-MEASURE)')
 
+# A refusal is not always an echo. deploy-cortex.sh routes every one of its refusals through a one-line helper -
+#   fail() { echo "FAIL: $*" ; exit 1; }
+#   [ -s "$OUT/wall-blur.png" ] || fail "the tree carries no wall-blur.png, so the wallpaper fix is not in it"
+# - and the record read the helper's own `echo "FAIL: $*"` as one refusal whose message no case can name, while
+# missing the twelve calls that carry the sentences. Measured 2026-12-14: that file had a case for every refusal
+# and this lint still called three of them unreadable, so the debt it reported was its own blindness. The
+# mechanism is not a rule; the calls are. And a line that says SELF-TEST FAIL is the harness telling a person
+# which case went red - an assertion, not a refusal.
+HELPER_DEF = re.compile(r'^[ \t]*([A-Za-z_][\w-]*)[ \t]*\(\)[ \t]*\{[^\n]*'
+                        r'(?:FAIL|COULD-NOT-RUN|CANNOT MEASURE)[^\n]*$', re.M)
+CASE_DIAG = re.compile(r'(?:SELF-TEST FAIL|SELFTEST FAIL)')
+
+
+def helper_calls(text):
+    """The messages of the calls to the file's own refusal helper, which are the refusals themselves."""
+    names = sorted(set(HELPER_DEF.findall(text)))
+    if not names:
+        return []
+    rx = re.compile(r'(?:^|[\s;|&(])(?:' + '|'.join(map(re.escape, names)) + r")[ \t]+([\"'])([^\"']{8,})\1", re.M)
+    return [m.group(2) for m in rx.finditer(text)]
+
 
 def case_region(text):
     """The part of a file that runs its cases, or None. A refusal inside it is case machinery, not a rule."""
@@ -190,6 +211,12 @@ def fragments_of(line):
 def count_refusals(text, rel=''):
     """Refusal sites in a file, minus the ones it delegates to another gate. Returns (count, unbacked delegations)."""
     n = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
+    for line in text.splitlines():
+        if HELPER_DEF.match(line):
+            n -= len(REFUSAL.findall(line)) + len(VERDICT_LINE.findall(line))
+        elif CASE_DIAG.search(line):
+            n -= len(REFUSAL.findall(line)) + len(VERDICT_LINE.findall(line))
+    n += len(helper_calls(text))
     unbacked = []
     lines = text.splitlines()
     for i, line in enumerate(lines):
@@ -232,12 +259,24 @@ def refusal_coverage(text):
     covered, unreadable = [], []
     for m in REFUSAL_SITE.finditer(body):
         line = body[m.start():body.find('\n', m.start())]
+        # The whole line, from its start: a helper definition is `fail() { echo "FAIL: $*" ; exit 1; }`, and the
+        # site this loops over begins at the echo inside it. Tested against the fragment alone, the definition
+        # looked like a rule with a message nobody could read.
+        whole = body[body.rfind('\n', 0, m.start()) + 1:body.find('\n', m.start())]
+        if HELPER_DEF.match(whole) or CASE_DIAG.search(line):
+            continue
         frags = fragments_of(line)
         hit = next((f for f in frags if f in assertable), None)
         if hit:
             covered.append(hit)
         elif not frags:
             unreadable.append(line.strip()[:120])
+    for msg in helper_calls(body):
+        hit = next((f for f in fragments_of('"' + msg + '"') if f in assertable), None)
+        if hit:
+            covered.append(hit)
+        else:
+            unreadable.append(msg[:120])
     return covered, unreadable
 
 
