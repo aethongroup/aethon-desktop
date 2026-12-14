@@ -409,7 +409,6 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # on 2026-12-14: no user sees it, the shipped shell is untouched, and the live wall is still what the
   # visual frames show.
   echo "  wall: $(python3 "$G/bridges.py" wall-solid 2>&1 || echo 'the bridge did not answer, so whether the backdrop is deterministic was not established')"
-  python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
   # The wall behind these labels is a canvas that animates (since orion-web-v363), so one capture is
   # one frame of a moving backdrop. On run 48950563762 two captures of the same build, four minutes
   # apart, differed by up to 3 points on the same labels with the same text colour and shadows, and
@@ -424,6 +423,13 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
     LITS+=("$f"); sleep 0.3
   done
+  # THE LABELS COME OFF HERE, AFTER THE PAINTED FRAMES AND BEFORE THE WALLPAPER ONES. Until 2026-12-14 this
+  # call sat before both loops, so ev/lit-*.png was captured with the labels already hidden: the reader was
+  # handed a label-free frame as "the labels painted" and a painted frame as "the wallpaper behind them", and
+  # the glyph-core mask could never find a glyph. Measured on run 49296987896's own frames: the lit frame's
+  # brightest pixel in the Notes box is luminance 0.171 and the bare frame's is 0.790 - the glyph is in the
+  # frame named bare. The names were right; the order was not.
+  python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
   for i in 1 2 3 4 5; do
     f="ev/bare-$1-$2-$i.png"
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true

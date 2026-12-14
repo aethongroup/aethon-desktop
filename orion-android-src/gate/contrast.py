@@ -78,6 +78,10 @@ except Exception:
 CORE_DISTANCE = 32.0
 # Pixels within this many pixels of the box edge, or of a non-core pixel, are the fringe.
 FRINGE_PX = 2
+# A glyph core smaller than this is not a glyph. Measured 2026-12-14 on the frames of run 49296987896 at
+# 844x390: the five dock labels carry between 264 and 888 px of box, and their extreme decile is 26 to 89 px.
+# Twelve sits well below that and well above the handful of stray pixels a flat box produces.
+MIN_CORE_PX = 12
 
 
 def parse_color(s):
@@ -125,22 +129,57 @@ def percentile(sorted_vals, p):
 
 
 def core_mask(lit_px, bare_px, x0, y0, x1, y1, fg):
-    """Which pixels in the box are glyph core: close to the composited text colour."""
+    """Which pixels in the box are the glyph, found by contrast with the box's own range.
+
+    THE GLYPH IS THE EXTREME IN ITS OWN BOX, NOT A COLOUR YOU WERE TOLD. Until 2026-12-14 this kept a pixel
+    only if it was within CORE_DISTANCE of the declared text colour, an absolute test that found nothing on
+    this page: a label's glyph is thin and its five-layer black text shadow covers the middle of the box, so
+    the centre is dark while the declared colour is near-white, and every row read "0 core px" and fell back
+    to judging the box under the name of the core.
+
+    So the test is relative: whichever end of the box the ink is at - brighter than the wallpaper for a light
+    label, darker for a dark one - the extreme decile of luminance in that box is the candidate core, and a
+    pixel has to have been drawn by the label (it differs from the bare frame) to count. The declared colour
+    is used only to say which end the ink is at, so a colour that is slightly wrong no longer decides whether
+    anything is measured at all.
+    """
+    px = [(x, y) for y in range(y0, y1) for x in range(x0, x1)]
+    if not px:
+        return set()
+    bg_lum = sum(lum(*bare_px[x, y]) for (x, y) in px) / float(len(px))
+    ink_brighter = lum(*fg) >= bg_lum
+    ranked = sorted((lum(*lit_px[x, y]), x, y) for (x, y) in px)
+    k = max(1, len(ranked) // 10)
+    tail = ranked[-k:] if ink_brighter else ranked[:k]
     mask = set()
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            pr, pg, pb = lit_px[x, y]
-            dr, dg, db = pr - fg[0], pg - fg[1], pb - fg[2]
-            to_text = (dr * dr + dg * dg + db * db) ** 0.5
-            br, bg_, bb = bare_px[x, y]
-            dr, dg, db = pr - br, pg - bg_, pb - bb
-            to_wall = (dr * dr + dg * dg + db * db) ** 0.5
-            # Nearer the composited text colour than the wallpaper behind it, and near the text colour:
-            # without the second half, a wallpaper close to the label's own colour would classify the
-            # whole box as glyph and the reading would describe the box rather than the strokes.
-            if to_text <= CORE_DISTANCE and to_text < to_wall:
-                mask.add((x, y))
+    for _, x, y in tail:
+        pr, pg, pb = lit_px[x, y]
+        br, bg_, bb = bare_px[x, y]
+        if ((pr - br) ** 2 + (pg - bg_) ** 2 + (pb - bb) ** 2) ** 0.5 > 8:
+            mask.add((x, y))
     return mask
+
+
+def plausible_core(mask, x0, y0, x1, y1):
+    """Whether a mask is a glyph at all. Returns (ok, why) - the guards that stop the relative mask from
+    becoming the next thing that measures something else and keeps its name.
+
+    A mask that selects everything is as bad as one that selects nothing: the ratio would describe the box,
+    which is the row next door, under the name of the core. And a handful of stray pixels is not a glyph.
+    """
+    if not mask:
+        return False, 'no pixel in the box was at its extreme and drawn by the label'
+    xs = [p[0] for p in mask]
+    ys = [p[1] for p in mask]
+    bw, bh = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+    box = float((x1 - x0) * (y1 - y0))
+    if len(mask) < MIN_CORE_PX:
+        return False, ('the extreme held only %d px, fewer than the %d a glyph core needs'
+                       % (len(mask), MIN_CORE_PX))
+    if (bw * bh) >= 0.9 * box:
+        return False, ('the extreme covered %d of %d px of the box, which is the whole box and not a glyph'
+                       % (bw * bh, int(box)))
+    return True, ''
 
 
 def erode(mask, px):
@@ -351,6 +390,10 @@ def main():
                 core = core_mask(lpx, bpx, x0, y0, x1, y1,
                                  fg_at((x0 + x1) // 2, (y0 + y1) // 2)[0])
                 interior = erode(core, FRINGE_PX) or core
+                good, why = plausible_core(interior, x0, y0, x1, y1)
+                if not good:
+                    stat_why = why
+                    interior = set()
             else:
                 interior = set()
 
@@ -370,7 +413,8 @@ def main():
                 # tolerance around the text colour finds nothing. The mask was not broken - it was asking a
                 # question this design does not answer - so the core row now says it could not measure, and
                 # the box row carries the readability number under its own name and its own baseline.
-                stat = {'median': None, 'p90': None, 'min': None, 'core': 0, 'found': len(core)}
+                stat = {'median': None, 'p90': None, 'min': None, 'core': 0, 'found': len(core),
+                        'why': locals().get('stat_why') or 'no painted frame was given'}
             stat['box_median'] = percentile(whole, 0.5)
             stat['whole_p05'] = percentile(whole, 0.05)
             stat['px'] = len(whole)
@@ -390,7 +434,7 @@ def main():
         medians = [f['median'] for f in per_frame if f['median'] is not None]
         spread = round(max(medians) - min(medians), 3) if len(medians) > 1 else None
         rows.append({'label': L.get('t'), 'median': s['median'], 'p90': s['p90'], 'min': s['min'],
-                     'spread': spread, 'box_median': s['box_median'],
+                     'spread': spread, 'box_median': s['box_median'], 'why': s.get('why', ''),
                      'whole_p05': s['whole_p05'], 'core': s['core'], 'found': s['found'],
                      'px': s['px'], 'frame': worst + 1, 'frames': len(per_frame),
                      'color': L.get('c'), 'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
@@ -416,8 +460,8 @@ def main():
     print('  %-22s %-46s | %s' % ('label', 'glyph core: did the ink change',
                                    'label box: can a person read it'))
     for r in rows:
-        core_txt = ('NOT MEASURED: no glyph core was found (%d px of %d, shadow covers the middle)'
-                    % (r['core'], r['px'])) if r['median'] is None else \
+        core_txt = ('NOT MEASURED: %s' % (r.get('why') or 'no glyph core was found')) \
+                   if r['median'] is None else \
                    ('median %5.2f  p90 %5.2f  min %5.2f  (%d core px of %d)'
                     % (r['median'], r['p90'], r['min'], r['core'], r['px']))
         print('  %-22s %-46s | %5.2f  p05 %5.2f'
@@ -533,6 +577,18 @@ def main():
         if bk in baseline and r['box_median'] is not None and r['box_median'] < baseline[bk] - tol:
             box_regressions.append((r, baseline[bk]))
     box_unbaselined = [r for r in rows if key('box', r['label']) not in baseline]
+    # A READING THAT JUMPED UP IS A CHANGE OF INSTRUMENT, NOT AN IMPROVEMENT. The mask became relative and the
+    # frame roles were corrected on 2026-12-14, so a core figure can legitimately differ from the baseline by
+    # more than the tolerance without anything about the app changing. That is a re-record, said out loud,
+    # never a quiet change of scale: a rise is reported exactly like a drop, and neither is a verdict.
+    mask_moved = []
+    for r in rows:
+        k = key('core', r['label'])
+        if r['median'] is None or k not in baseline:
+            continue
+        was = baseline[k]
+        if abs(r['median'] - was) > tol:
+            mask_moved.append((r, was))
     for r in rows:
         if r['median'] is None:
             continue
@@ -588,6 +644,16 @@ def main():
               'verdict: %s' % (len(box_unbaselined), ', '.join(r['label'] for r in box_unbaselined)))
         print('              It is recorded by the next --record run on a guest you trust; it has never had '
               'a baseline of its own, and this run does not invent one.')
+    if mask_moved:
+        print('COULD-NOT-RUN: at %s the glyph-core reading differs from the committed baseline by more than '
+              'the tolerance on %d label(s), which is a change of instrument rather than a change in the app: '
+              '%s' % (where, len(mask_moved),
+                      '; '.join('%s %.2f was %.2f (%+.2f)' % (r['label'], r['median'], was, r['median'] - was)
+                                for r, was in mask_moved)))
+        print('              The mask is relative now and the painted frame is the painted one (2026-12-14). '
+              'Re-record the core baseline with --record and a stated reason, and do not read this row as a '
+              'verdict until that baseline exists.')
+        return 3
     if nocore:
         print('COULD-NOT-RUN: at %s the glyph core could not be found for %d label(s) this baseline has a '
               'core figure for: %s'
