@@ -403,6 +403,9 @@ jobs:
           [ -n "$BUILT_VNAME" ] || { echo "FAIL: the built APK carries no versionName, so there is nothing to name it after"; exit 1; }
           echo "the built APK names itself $BUILT_VNAME; this run was told $VERSION"
           cp "$APK" "$GITHUB_WORKSPACE/EON-Android-$BUILT_VNAME-release.apk"
+          # Handed to the upload step, so the artifact is labelled with the version inside it too. The
+          # artifact label is a claim as well, and it is the one the smoke lane selects by.
+          echo "vname=$BUILT_VNAME" >> "$GITHUB_OUTPUT"
           ls -l "$GITHUB_WORKSPACE"/EON-Android-*.apk
 
       - name: Prove the splash gate itself before it judges a build
@@ -654,7 +657,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eon-android-${{ env.VERSION }}-release
+          # The label is derived too, and a run that died before the build could name itself uploads as
+          # "unverified-<input>" - so a failed build cannot leave an artifact that the smoke lane picks up
+          # believing it is a good build of the version in the label.
+          name: eon-android-${{ steps.build.outputs.vname || format('unverified-{0}', env.VERSION) }}-release
           path: |
             EON-Android-*.apk
             ev/
