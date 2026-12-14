@@ -84,3 +84,10 @@ deploy was waiting on by run id, so EON's own release went red with a correct `C
 cancel it had nothing to do with. Before cancelling anything shared, list what waits on it. A run other
 runs wait on - the feed rebuild, the pins - is infrastructure and is refused by
 `tools/ci/cancel-run.mjs`, which cancels nothing without `--yes` and never cancels those two at all.
+
+**Wait for the feed, not for the run that writes it.** A lane that cuts a release needs one fact: the
+feed names that release for that platform. Watching the run id it was handed borrows another
+workflow's identity, and that run can be replaced in a serialised queue - on 2026-12-14 the EON deploy
+watched a run that had been evicted while queued and reported a could-not-run about work that was
+never going to happen. `tools/release/wait-for-feed.mjs --product <p> --os <o> --expect-tag <tag>`
+waits on the served bytes with a ceiling, and when it gives up it says what the feed still names.
