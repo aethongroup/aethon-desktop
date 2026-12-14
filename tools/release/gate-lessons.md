@@ -2375,3 +2375,30 @@ the tool it called was passing, and the failure printed nothing about the scope.
 The rule: scope a pre-push rule to the directories its inputs live in. A file path belongs inside the command,
 not in the scope field. If a rule fails while its tool passes, read the runner's parsing before believing
 either result.
+
+
+## Changing what the page looks like without asking what else reads the page
+
+Twice on 2026-12-14, both found by running rather than by reading, both the same mistake in different clothes.
+
+The first replaced `requestAnimationFrame` to stop an animated wall, which took the page target away from the
+fit probe that ran next: the gate stopped before its first contrast row. The second filled the wall canvas
+with a neutral colour at the top of the theme block, and the theme check - which reads the wall's own mean
+luma - correctly refused: a dark page over #808080 is not a dark wallpaper.
+
+The rule: before changing what the page shows, list what reads the page. A capture, a probe, a theme check
+and the next theme's check are four readers, and the fill is only for one of them. Put the change where its
+reader is, and undo it before the next reader looks.
+
+The corollary is worth keeping too: an instrument that fails loudly on a change it should not have seen is an
+instrument working. The theme check was right both times; the fault was the order.
+
+## Three outcomes, three sentences
+
+When a row can only say "unexplained", the reader learns nothing and the next person re-diagnoses it. On
+2026-12-14 the APK install proof reported an unexplainable window shape 40 times out of 40 because the fields
+it looked for sat further down the dumpsys record than the eight lines it read. The three facts it should
+have been able to tell apart: the app never drew a window; the app drew one and something sits over it; this
+image does not expose the field. If it is the third, the screenshot is the primary evidence rather than a
+supporting artifact, because dumpsys will never answer it on that image.
+
