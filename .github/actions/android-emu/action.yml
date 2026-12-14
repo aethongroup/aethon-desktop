@@ -99,6 +99,19 @@ inputs:
       caller moves without saying so.
     required: false
     default: 'google_apis'
+  expected-launcher:
+    description: >
+      The launcher package this gate expects the image to resolve home to, e.g. com.android.launcher3.
+      The image's launcher decides who holds the focus, and it changes under an unchanged target: IDENT's
+      gate saw launcher3 on 2026-12-13 and com.google.android.apps.nexuslauncher on 2026-12-14 with the
+      workflow untouched, and on the google_apis image that launcher kept the focus off a resumed, drawn,
+      unobscured application window on every attempt - a device condition that reads as a flaky product.
+      Every run records the launcher, the image and the target whether or not this is set. When it is set,
+      a mismatch fails by name, the way emulator-version fails by name on an emulator-binary mismatch.
+      Empty records and does not fail, deliberately: turning a hundred gates red the night the drift was
+      found would bury the one lane that does declare.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -328,6 +341,28 @@ runs:
         # system window that holds focus over the top of the screen, and a tap aimed at the page lands
         # on it instead (PRISM lost a file picker, a menu and a new-window link to it in one run).
         script: |
+          # WHICH MACHINE THIS GATE GOT, RECORDED BEFORE IT MEASURES ANYTHING. Written to
+          # $RUNNER_TEMP/emulator-identity.txt so a caller that uploads that directory has it in the
+          # artifact, and to the step summary so it is readable without downloading anything. A launcher
+          # drift then shows as a diff between two artifacts instead of an investigation.
+          EMU_ID="$RUNNER_TEMP/emulator-identity.txt"
+          EMU_LAUNCHER=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1)
+          EMU_IMAGE=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/system-images/*/*/* 2>/dev/null | head -1)
+          EMU_AVD=$(grep -h -E '^(AvdId|image\.sysdir|tag\.id|abi\.type|image\.android\.api-level)=' "${ANDROID_AVD_HOME:-$HOME/.android/avd}"/*.avd/config.ini 2>/dev/null | tr '\n' ' ')
+          {
+            echo "target=${{ inputs.target }}"
+            echo "image=${EMU_IMAGE:-<none>}"
+            echo "launcher=${EMU_LAUNCHER:-<none>}"
+            echo "avd=${EMU_AVD:-<none>}"
+            echo "fingerprint=$(adb shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r')"
+          } | tee "$EMU_ID"
+          echo "- emulator: target=${{ inputs.target }} launcher=${EMU_LAUNCHER:-<none>} image=${EMU_IMAGE:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${{ inputs.expected-launcher }}" ]; then
+            case "$EMU_LAUNCHER" in
+              *"${{ inputs.expected-launcher }}"*) echo "PASS: the launcher is the one this gate declared (${{ inputs.expected-launcher }})" ;;
+              *) echo "FAIL: this gate declares launcher '${{ inputs.expected-launcher }}' and the image it got resolves home to '${EMU_LAUNCHER:-<none>}'. A different launcher decides who holds the focus, so a gate that reads focus here is measuring a different machine than the one it named."; exit 1 ;;
+            esac
+          fi
           # Say which renderer the guest actually got, not which one was asked for. The emulator
           # replaces a -gpu value it does not accept without failing, so the input is a claim and this
           # is the reading. Every gate that prints its numbers prints them next to this line.
