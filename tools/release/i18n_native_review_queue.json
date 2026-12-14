@@ -2909,6 +2909,466 @@
       "observed": "2026-12-14",
       "source_shape": "Not installed here",
       "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "am",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cy",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "eo",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "eu",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fy",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ga",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - identical",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "gu",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ha",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "haw",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hy",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ig",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "is",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ja",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ka",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "kk",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "km",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "kn",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ko",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ku",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ky",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "la",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lo",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mg",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - connector_left_english",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ml",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "my",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ny",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pa",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - prover:repeated_token",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ps",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ru",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "rw",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "si",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sm",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sn",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "so",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ta",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - identical",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "te",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tg",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - unsupported_language",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "th",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tr",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - connector_left_english",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "uz",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - prover:repeated_token",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "vi",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - connector_left_english",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "xh",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "yi",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-CN",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-TW",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zu",
+      "key": "ab_sub",
+      "carries": "the translation of the PREVIOUS English line, still in the pack",
+      "reads_as": "stale: the English it was written for is gone, and the new line would not prove - untranslated_fragment",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
     }
   ]
 }
