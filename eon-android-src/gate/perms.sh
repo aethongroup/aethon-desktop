@@ -85,7 +85,16 @@ fi
 # walking to it and tapping it is what makes this a measurement of the app rather than of its source.
 nav_xy=$(python3 "$HERE/perms-find.py" "$EV/eon-first-screen.xml" 'about' 2>/dev/null || true)
 if [ -z "$nav_xy" ]; then
-  gate_could_not_run "no About tab could be found on the first screen, so the moment-of-use ask could not be walked to and nothing was compared"
+  # A WebView does not always expose its DOM to uiautomator: the label can be plainly on screen and
+  # absent from the dump. Measured 2026-12-14 on run 49382365559 - the launch half passed and this walk
+  # stopped here with "no About tab could be found". So the position is computed from the device's own
+  # reported size, and the About screen still has to prove itself below by carrying the notification
+  # row: a coordinate that exists is not a screen that arrived.
+  nav_xy=$(python3 "$HERE/perms-tab.py" "$EV/eon-first-screen.xml" 5 5 2>/dev/null || true)
+  if [ -n "$nav_xy" ]; then echo "no About label in the dump; tapping the last of five tabs at $nav_xy and requiring the About screen to answer for itself"; fi
+fi
+if [ -z "$nav_xy" ]; then
+  gate_could_not_run "no About tab could be found on the first screen and the screen's own size could not be read, so the moment-of-use ask could not be walked to and nothing was compared"
 fi
 # shellcheck disable=SC2086
 $ADB shell input tap $nav_xy >/dev/null 2>&1 || true
@@ -95,7 +104,7 @@ if ! dump "$EV/eon-about.xml"; then
 fi
 row_xy=$(python3 "$HERE/perms-find.py" "$EV/eon-about.xml" 'notification' 2>/dev/null || true)
 if [ -z "$row_xy" ]; then
-  gate_could_not_run "no notification row was found on the About screen, so the moment-of-use ask was not exercised"
+  gate_could_not_run "the About screen was opened but carries no notification row in its dump, so the moment-of-use ask was not exercised and nothing was compared"
 fi
 # shellcheck disable=SC2086
 $ADB shell input tap $row_xy >/dev/null 2>&1 || true

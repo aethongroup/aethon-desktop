@@ -56,7 +56,11 @@ case "${1:-}" in
     esac ;;
   pull)
     # pull /sdcard/eon-perms.xml <local>
+    # FAKE_DUMP_FIRST lets one case hand back a screen with no labels on the first read only, which is
+    # what a WebView looks like to uiautomator before its DOM is exposed.
+    n=$(cat "$state/p" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "$state/p"
     if dialog_up_now; then cp "$FAKE_DIALOG_DUMP" "$3" 2>/dev/null || :
+    elif [ "$n" = 1 ] && [ -n "${FAKE_DUMP_FIRST:-}" ]; then cp "$FAKE_DUMP_FIRST" "$3" 2>/dev/null || :
     else cp "$FAKE_DUMP" "$3" 2>/dev/null || :; fi ;;
   *) : ;;
 esac
@@ -76,6 +80,9 @@ XML
 xml screen.xml '  <node text="Starter EONs" bounds="[40,300][1040,400]" />
   <node text="About" bounds="[700,1290][804,1400]" clickable="true" />
   <node text="Notifications" bounds="[40,900][1040,1000]" clickable="true" />'
+# A WebView that exposes no labels at all, only its size: the walk falls back to the computed tab
+# position and the About screen still has to carry the notification row.
+xml screenless.xml '  <node bounds="[0,0][1080,2220]" />'
 xml dlg-notif.xml '  <node text="Allow EON to send you notifications?" bounds="[40,900][1040,1000]" />
   <node text="Allow" bounds="[600,1400][900,1500]" />
   <node text="Don&#39;t allow" bounds="[100,1400][500,1500]" />'
@@ -121,6 +128,7 @@ t() { # name expected-rc dialog-dump package "ENV=.. .."
 t "nothing at launch, the dialog when asked" "$GATE_PASS" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=4
 t "a dialog at launch fails" "$GATE_FAIL" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=1
 t "nothing at the moment of use fails" "$GATE_FAIL" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=
+t "a dump with no labels still walks" "$GATE_PASS" dlg-notif.xml ok.pkg         FAKE_DUMP_FIRST="$WORK/screenless.xml" FAKE_DIALOG_AT=4
 t "a camera dialog fails" "$GATE_FAIL" dlg-camera.xml ok.pkg         FAKE_DIALOG_AT=4
 t "a photos dialog fails" "$GATE_FAIL" dlg-photos.xml ok.pkg         FAKE_DIALOG_AT=4
 # 3, not 2: an unreadable screen is could-not-run, which is what tools/gate/codes.json calls it, and
@@ -129,5 +137,5 @@ t "an unreadable dialog is not a pass" "$GATE_COULD_NOT_RUN" empty.xml     ok.pk
 t "an answer that did not take fails" "$GATE_FAIL" dlg-notif.xml notgranted.pkg FAKE_DIALOG_AT=4
 t "a dialog that comes back fails" "$GATE_FAIL" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=4,5
 t "six permissions in the app fail" "$GATE_FAIL" dlg-notif.xml six.pkg        FAKE_DIALOG_AT=4
-[ "$fail" = 0 ] && echo "perms: all nine cases behave - a first run asks nothing, the ask at the About row passes, and a launch dialog, a camera or photos dialog, a missing ask, an unreadable screen and a repeat all fail"
+[ "$fail" = 0 ] && echo "perms: all ten cases behave - a first run asks nothing, the ask at the About row passes, and a launch dialog, a camera or photos dialog, a missing ask, an unreadable screen and a repeat all fail"
 exit "$fail"
