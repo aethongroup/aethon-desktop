@@ -390,6 +390,18 @@ if [ -n "$APK_PAGE" ] && [ "$APK_PAGE" = "$TREE_PAGE" ]; then
 else
   fail "the page in the APK is not the page this tree holds (apk ${APK_PAGE:-none}, tree $TREE_PAGE), so every row below describes a page that is not this commit's"
 fi
+
+# The page a browser gets, against the page this tree holds. The APK row above keeps packaging honest; this one
+# keeps the deploy honest, so a deploy that lags shows up as its own red instead of as packaging being blamed for
+# it. Measured 2026-12-14: run 49307382275's APK carried the page the site was serving at packaging time, one
+# commit behind the run's tree, because the deploy had lagged - and nothing in the run said which of the two it
+# was looking at.
+DEPLOYED_PAGE=$(curl -fsS --max-time 30 https://cortex-datum.pages.dev/app.js 2>/dev/null | sha256sum | cut -d' ' -f1)
+if [ -n "$DEPLOYED_PAGE" ] && [ "$DEPLOYED_PAGE" = "$TREE_PAGE" ]; then
+  echo "PASS: the page the site serves is the page this tree holds ($DEPLOYED_PAGE)"
+else
+  fail "the page the site serves is not the page this tree holds (deployed ${DEPLOYED_PAGE:-none}, tree $TREE_PAGE), so what a browser gets is not what this commit describes"
+fi
 [ "$FAILS" -eq 0 ] || { echo; echo "FAILED: $FAILS row(s) went red before the app was opened"; exit 1; }
 
 # A notification listener binds only once the user has allowed it, and no app can allow itself. So the grant
