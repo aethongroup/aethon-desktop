@@ -33,6 +33,7 @@ html.theme-dark {
   --ink: #eaf6f7;
   --ink-dim: #9fb6bd;
   --ink-faint: #6d848c;
+  --ring-line: rgba(255,255,255,.16);
   --glass: rgba(255,255,255,.055);
   --glass-2: rgba(255,255,255,.09);
   --glass-line: rgba(255,255,255,.10);
@@ -49,6 +50,7 @@ html.theme-light {
   --ink: #08222b;
   --ink-dim: #3f5a64;
   --ink-faint: #7b939b;
+  --ring-line: rgba(10,60,70,.22);
   --glass: rgba(255,255,255,.62);
   --glass-2: rgba(255,255,255,.80);
   --glass-line: rgba(10,60,70,.12);
@@ -1002,8 +1004,8 @@ html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
 .ph-radar { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 4px auto 0; display: grid; place-items: center; }
 .ph-dialsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The search ring: one circle, the size of the box it is in. Nothing turns and nothing measures. */
-.ph-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--glass-line);
-  box-shadow: inset 0 0 0 1px var(--glass-hi); }
+.ph-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--ring-line);
+  box-shadow: inset 0 0 0 6px var(--glass), inset 0 0 40px var(--glass); }
 /* Nothing on this screen turns, sweeps or spins. The search dial used to carry a radar sweep - a
  * wedge rotating every 7 seconds - and it measured nothing, so it is gone rather than slowed down.
  * What moves on this screen means something: the serve dot pulses while the phone is serving, and
