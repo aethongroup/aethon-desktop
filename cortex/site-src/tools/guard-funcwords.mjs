@@ -62,8 +62,16 @@ if (grew) {
   console.log('function words: accepting new baseline entries\n' + diff);
 }
 if (grew || shrank) {
-  if (WRITE) { writeFileSync(baselineUrl, JSON.stringify(report, null, 1)); } else { console.log('baseline would change: baselineUrl is not written by a build - run this guard with --write and commit it'); }
-  console.log('baseline written: tools/funcword-baseline.json' + (grew ? ' (grown, accepted)' : ' (shrunk)'));
+  /* Say what happened, not what was asked for. Until 2026-12-14 this printed "baseline written" whether or
+     not WRITE was set, so a run with --accept-new alone printed "baseline would change ... run this guard
+     with --write" and then "baseline written" - and the file was untouched. The build stayed red, the
+     operator believed the baseline had moved, and the only thing that caught it was reading the diff. */
+  if (WRITE) {
+    writeFileSync(baselineUrl, JSON.stringify(report, null, 1));
+    console.log('baseline written: tools/funcword-baseline.json' + (grew ? ' (grown, accepted)' : ' (shrunk)'));
+  } else {
+    console.log('baseline NOT written: this run had no --write, so tools/funcword-baseline.json is unchanged. A build never writes it; run this guard with --write and commit the result.');
+  }
 } else {
   console.log('baseline unchanged: tools/funcword-baseline.json');
 }
