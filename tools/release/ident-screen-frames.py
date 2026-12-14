@@ -89,6 +89,31 @@ def hits(xml, want):
     return out
 
 
+def norm(s):
+    """A label as a person reads it: what a dump may carry that nobody sees taken out.
+
+    A dump of a native list can carry bidi marks and other format characters inside an Arabic label, and
+    an exact string compare then says the entry is not there while it sits in front of the camera. The
+    Arabic pass failed on every run today for want of this, and it was reported as a red about the app.
+    """
+    import unicodedata
+    s = unicodedata.normalize("NFKC", s or "")
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Cf")
+    return " ".join(s.split()).strip().casefold()
+
+
+def hits_norm(xml, want):
+    """Centres of every node whose text or accessibility label reads as `want`, ignoring what nobody sees."""
+    w = norm(want)
+    out = []
+    for d in nodes(xml):
+        for key in ("text", "content-desc"):
+            if norm(d.get(key)) == w:
+                out.append((d["cx"], d["cy"]))
+                break
+    return out
+
+
 def by_role(xml, role_words):
     """Every node whose class names a role, with its own text, in screen order.
 
@@ -508,9 +533,27 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
         print("language control: found by role, label reads %r (wanted one of %r)" % (seen_label, [current_label] + list(wanted_labels)))
     tap(*target, settle=1.5)
     xml = dump()
+    # Did a chooser open at all? "No list appeared" and "the list is open without العربية in it" are two
+    # different findings, and this harness reported the second for screens where the first was true. The
+    # rows are counted by what they are - a list of language rows is a CheckedTextView per language - not
+    # by any word on them, so the count reads the same in every language. FERRY met the same shape today:
+    # a language list that never opened because the control's target had moved.
+    rows = len(by_role(xml, ("checkedtextview", "radiobutton")))
+    if rows < 3:
+        try:
+            sh("adb exec-out screencap -p > %s/chooser-did-not-open.png" % outdir, check=False)
+            with open(os.path.join(outdir, "chooser-did-not-open.xml"), "w") as f:
+                f.write(xml)
+        except Exception:
+            pass
+        sys.stderr.write("COULD NOT MEASURE: the language control was tapped and no chooser opened - %d row(s) "
+                         "of a list on the screen. What was there: %s. Kept as chooser-did-not-open.png and "
+                         ".xml. That is this harness, not the app.\n"
+                         % (rows, ", ".join(sorted(set(labels(xml)))[:20])))
+        raise SystemExit(3)
     found = None
     for label in wanted_labels:
-        h = hits(xml, label)
+        h = hits_norm(xml, label)
         if h:
             found = h[0]
             break
@@ -519,28 +562,37 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
         time.sleep(2.0)
         xml = dump()
         for label in wanted_labels:
-            h = hits(xml, label)
+            h = hits_norm(xml, label)
             if h:
                 found = h[0]
                 break
     if not found:
-        # The list opens scrolled to the language the app is in, and it is ordered by language name, so an
-        # entry that sorts above the current one starts off the top of it - العربية sits above English.
-        # Measured on run 49142805972: the popup carried English, eesti, eo, espanol ... gujarati and no
-        # Arabic at all, which is the list scrolled to its selected entry, not a list without Arabic.
-        # So the list itself is scrolled, down first and then up, before the entry is called absent.
-        for direction in (0.40, 0.62), (0.62, 0.40):
-            for _ in range(10):
-                sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * direction[0]),
-                                                              W // 2, int(H * direction[1])))
-                time.sleep(0.7)
-                xml = dump()
-                for label in wanted_labels:
-                    h = hits(xml, label)
-                    if h:
-                        found = h[0]
-                        break
-                if found:
+        # The list opens scrolled to the language the app is in, and this page's own list starts
+        # [['en','English'],['ar','العربية'], ...] - so العربية is the row above the top of a list opened on
+        # English. Go to the top first, with the finger moving down (which reveals what is above) until the
+        # screen stops changing: a loop that only alternated directions walked past the top on every run.
+        for _ in range(12):
+            before = labels(xml)
+            sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.35), W // 2, int(H * 0.75)))
+            time.sleep(0.6)
+            xml = dump()
+            for label in wanted_labels:
+                h = hits_norm(xml, label)
+                if h:
+                    found = h[0]
+                    break
+            if found or labels(xml) == before:
+                break
+    if not found:
+        # Then down through the list, once, in case the entry sorts below the one the app is in.
+        for _ in range(14):
+            sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.70), W // 2, int(H * 0.30)))
+            time.sleep(0.6)
+            xml = dump()
+            for label in wanted_labels:
+                h = hits_norm(xml, label)
+                if h:
+                    found = h[0]
                     break
             if found:
                 break
