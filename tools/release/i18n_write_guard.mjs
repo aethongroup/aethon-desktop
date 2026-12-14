@@ -52,7 +52,11 @@ if (check) {
 }
 // A stale tree is named by the invariant itself; restamp each one it reports and check again.
 const stale = [...before.out.matchAll(/^(\w+): FAIL - .*derive (\w+)\.$/gm)].map((m) => m[1]);
-const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/desk-src/app' };
+// cortex's content-addressed web tree is the site, not the desk: the invariant names it as
+// "cortex: <id>, carried by cortex/site-src/public/sw.js", and pointing this at the desk tree left the
+// site stale with nothing able to restamp it (found 2026-12-14, when a CORTEX pack fill could not be
+// committed because the guard tried the wrong directory).
+const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/site-src/public' };
 // The number has an authority or it does not: prism and lucid read theirs from the desk source, and
 // cortex has no desk package.json, so its web tree is the only place the number lives. The stamper now
 // refuses to guess, so each restamp here says which it is.
@@ -73,8 +77,15 @@ for (const name of stale) {
 }
 const after = run(['tools/release/tree-carries-its-id.mjs']);
 console.log(after.out.trim().split('\n').slice(-1)[0]);
-if (!after.ok) {
+/* An unmeasured tree is not a stale tree. In a checkout that does not hold every product - the sparse
+   checkout a lane works in, for instance - the invariant exits 3 because it could not measure eon or
+   ident, and treating that as a failure made this guard unable to succeed at all. A tree that is still
+   stale is the only thing that blocks a commit. */
+const stillStale = [...after.out.matchAll(/^\w+: FAIL - .*derive (\w+)\.$/gm)].map((m) => m[0]);
+if (stillStale.length) {
+  for (const l of stillStale) console.log(l);
   console.log('FAIL: a product tree still does not carry the id its own bytes derive. Do not commit.');
   process.exit(1);
 }
+if (!after.ok) console.log('the trees in this checkout are restamped; the ones it does not hold are the CI job\'s to prove');
 console.log('the trees are restamped; commit the stamp with the write.');
