@@ -34,6 +34,13 @@ mkdir -p "$DIR"
   echo "home_resolver=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1)"
   echo "launchers=$(adb shell pm list packages 2>/dev/null | grep -icE 'launcher' | tr -d '\r')"
   echo "emulator_target=${EMULATOR_TARGET:-unknown}"
+  # WHICH IMAGE, NOT JUST WHICH TARGET. The target pins a family - default, google_apis - and the revision
+  # behind it is whatever the runner's sdkmanager serves that day. Between 2026-12-13 and 2026-12-14 the
+  # launcher the gate sees changed from launcher3 to nexuslauncher with the workflow untouched, which is that
+  # drift arriving. Recording the image directory and the AVD's own config turns the next drift into a diff
+  # between two artifacts instead of a surprise in a focus line.
+  echo "system_image=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/system-images/*/*/* 2>/dev/null | head -1)"
+  echo "avd_config=$(grep -h -E '^(AvdId|image\.sysdir|tag\.id|abi\.type|image\.android\.api-level)=' "${ANDROID_AVD_HOME:-$HOME/.android/avd}"/*.avd/config.ini 2>/dev/null | tr '\n' ' ')"
   echo "runner=${RUNNER_NAME:-unknown} os=${RUNNER_OS:-unknown} image=${ImageOS:-unknown} image_version=${ImageVersion:-unknown}"
 } > "$DIR/emulator.txt" 2>&1 || true
 echo "== the device this verdict is measured on:"
