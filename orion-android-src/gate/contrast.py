@@ -239,6 +239,21 @@ def self_test():
     ap.add_argument('--tolerance', type=float, default=None,
                     help='how far a label may drop before it is a regression. Default: the theme\'s measured '
                          'repeat spread, dark 2.9 / light 1.3, from the runs named beside TOLERANCE.')
+    # WHAT BACKDROP THIS READING WAS TAKEN ON, and therefore what the number means. Two different questions
+    # share this judge and they must not be read as one:
+    #   fill  - the canvas was filled with one colour before the capture. Stable, so it is the REGRESSION
+    #           number: it answers "did the ink change" and nothing else. Neutral grey is close to the best
+    #           case for both the dark and the light ink, so a label that fails over a bright wallpaper
+    #           passes here every time, and this number must never be quoted as "the labels are readable".
+    #   wall  - the real wallpaper, which is the PRODUCT number. It is what a person sees, and it is not
+    #           stable enough to gate on: two runs on the same guest and build disagreed by 2.85.
+    # A row in wall mode still prints every ratio and still refuses a structural defect (a moved label, an
+    # unbaselined one), but a drop is reported as a measurement with no verdict, because calling it a
+    # regression would be calling the wallpaper a defect and calling it a pass would be worse.
+    ap.add_argument('--backdrop', choices=['fill', 'wall'], default='fill',
+                    help='what was behind the labels: "fill" for the deterministic backdrop (the regression '
+                         'number, gates on its tolerance) or "wall" for the real wallpaper (the product '
+                         'number, printed with no verdict).')
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
 
@@ -404,7 +419,10 @@ def self_test():
         print('contrast at %s: %d frame(s) of the wall judged one at a time, the worst kept'
               % (where, len(frames)))
     else:
-        print('contrast at %s (the label against the pixels behind it)' % where)
+        print('contrast at %s (the label against the pixels behind it)%s'
+              % (where, ' - REGRESSION number on a deterministic %s fill, NOT the product number'
+                 % 'canvas' if a.backdrop == 'fill' else
+                 ' - PRODUCT number on the real wallpaper, printed with no verdict: it is not stable enough to gate on'))
     if not lits:
         print('  NO PAINTED FRAME: the glyph core could not be found, so these are whole-box readings, '
               'fringe and all - the number this judge was changed to stop reporting')
@@ -536,6 +554,16 @@ def self_test():
         print('FAIL: at %s %d label(s) moved, which a text shadow must not do: %s'
               % (where, len(moved), '; '.join('%s %s was %s' % (t, n, w) for t, w, n in moved)))
         return 1
+    if regressions and a.backdrop == 'wall':
+        print('NOT A GATE: at %s %d label(s) are below the baseline on the real wallpaper: %s'
+              % (where, len(regressions),
+                 '; '.join('%s %.2f was %.2f%s' % (r['label'], r['median'], was,
+                                                  '' if r.get('spread') is None
+                                                  else ' (spread %.2f)' % r['spread'])
+                           for r, was in regressions)))
+        print('      Printed as a measurement, not a verdict: the real wall is what a person sees and it is not'
+              ' stable enough to call a drop a regression. The gating number is the fill row.')
+        regressions = []
     if regressions:
         print('FAIL: at %s %d label(s) regressed against the baseline: %s'
               % (where, len(regressions),
