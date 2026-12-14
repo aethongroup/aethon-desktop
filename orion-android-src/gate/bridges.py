@@ -106,6 +106,27 @@ JS = {
                    "for(var i=0;i<as.length;i++){try{as[i].pause();n++;}catch(e){}}}"
                    "out.push('paused '+n+' animation(s)');"
                    "return out.join(', ')})()"),
+    # A DETERMINISTIC backdrop for the contrast capture. Pinning the live canvas pins whatever frame it
+    # happened to be showing, so each run is internally still and externally random: G and H on the same
+    # guest and the same build disagreed by 2.85 on Notes while two labels over the static part of the wall
+    # agreed to 0.01. This fills the canvas with one colour and keeps filling it, so the pixels behind each
+    # label are the same in every run. Approved by main on 2026-12-14 as an instrument change: no user sees
+    # it, the shipped shell is untouched, and the live wall is still what the visual frames show.
+    'wall-solid': ("(function(){var out=[];"
+                   "var c=document.querySelector('canvas');"
+                   "if(!c){out.push('no canvas on the page, so there is no wall to make deterministic');}"
+                   "else{var ctx=null;try{ctx=c.getContext('2d');}catch(e){}"
+                   "if(!ctx){out.push('the canvas is not a 2d context, so it cannot be filled');}"
+                   "else{var col='#808080';window.__gbWallCtx=ctx;"
+                   "var fill=function(){try{ctx.save();ctx.setTransform(1,0,0,1,0,0);"
+                   "ctx.fillStyle=col;ctx.fillRect(0,0,c.width,c.height);ctx.restore();}catch(e){}"
+                   "requestAnimationFrame(fill);};"
+                   "requestAnimationFrame(fill);"
+                   "out.push('canvas filled with '+col+' every frame ('+c.width+'x'+c.height+')');}}"
+                   "var n=0;if(document.getAnimations){var as=document.getAnimations();"
+                   "for(var i=0;i<as.length;i++){try{as[i].pause();n++;}catch(e){}}}"
+                   "out.push('paused '+n+' animation(s)');"
+                   "return out.join(', ')})()"),
     'wall-live': ("(function(){window.__gbWallSnap=null;return 'wall released'})()"),
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"

@@ -611,6 +611,15 @@ jobs:
             echo "PRE_PUBLISH_UPDATE_TO=$TO" >> "$GITHUB_ENV"
           fi
 
+      - name: The contrast judge proves itself, and says which tolerance it will use
+        shell: bash
+        run: |
+          set -e
+          # No device needed: the tolerance selection and the theme rule are pure. This is the cheapest place
+          # to catch a tolerance that silently became a default, and it runs before the emulator so a broken
+          # judge costs seconds rather than a guest.
+          python3 orion-android-src/gate/contrast.py --self-test
+
       - name: Install, open and prove the landscape desktop layout on an emulator
         timeout-minutes: 45
         uses: ./.github/actions/android-emu

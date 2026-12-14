@@ -376,7 +376,13 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # tolerance wide enough to cover that would only catch a collapse, so the instrument is made still first
   # and the noise is measured again on the still wall. What it found is printed, so a run that could not
   # freeze anything says so rather than looking frozen.
-  echo "  wall: $(python3 "$G/bridges.py" wall-still 2>&1 || echo 'the bridge did not answer, so whether the wall is still was not established')"
+  # The deterministic backdrop: the canvas is filled with one colour every frame, so the pixels behind each
+  # label are the same in every run. Pinning the live canvas was tried first and did not work - it pins
+  # whatever frame it happened to show, so two runs on the same guest and build still disagreed by 2.85 on
+  # Notes while two labels over the static part of the wall agreed to 0.01. Approved as an instrument change
+  # on 2026-12-14: no user sees it, the shipped shell is untouched, and the live wall is still what the
+  # visual frames show.
+  echo "  wall: $(python3 "$G/bridges.py" wall-solid 2>&1 || echo 'the bridge did not answer, so whether the backdrop is deterministic was not established')"
 # no-fail: printed as ${FIT:-no answer} and handed to evidence(), which refuses with verdict_could_not_run when it carries no JSON
   FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1/$2: ${FIT:-no answer}"

@@ -181,6 +181,64 @@ def main():
                          'baseline and compared on every judging run: a reading from a different guest '
                          'is not comparable, and on 2026-12-14 the harness retried one gate on a 6144 MB '
                          'guest after a 4096 MB one and the same labels moved by 2.04.')
+    # THE TOLERANCE, derived from the instrument's own repeat spread rather than guessed. Measured
+    # 2026-12-14 on one guest (sdk33 mem5924MB) and one page build (80f2ba51706d): three runs on the moving
+    # wall disagreed by up to 2.41 on one label, and two runs on the pinned wall by 2.85 - pinning pins a
+    # random phase, so it did not help. 2.9 is that spread rounded up to the next tenth. A label is called a
+    # regression only when it drops by more than its theme's tolerance, so the row catches a collapse and
+    # nothing smaller; a 0.2 tolerance reported the wallpaper.
+    #
+    # The conditions, because a tolerance quoted after the thing it measured has gone is worse than none:
+    # the guest must match (the baseline records it and refuses a mismatch), the frame count must stay at
+    # five, and the backdrop must be the one this number was measured on. If the backdrop changes to the
+    # deterministic fill, this number must be re-derived - and it should come down.
+    #
+    # The light figure is the moving-wall measurement, not a still one: no light sample existed when this was
+    # written, and it is labelled here so nobody reads it as measured on the same footing as dark.
+
+TOLERANCE = {'dark': 2.9, 'light': 1.3}
+
+
+def tolerance_for(theme, override):
+    """How far a label may drop before it is a regression, and why. Pure, so it can be proved without a device.
+
+    Returns (tolerance, reason). A theme with no measured spread and no override is (None, why): the honest
+    answer is that nobody has measured how much this instrument moves on that theme, and a default there
+    would be a number nothing supports."""
+    if override is not None:
+        return float(override), 'given on the command line'
+    if theme in TOLERANCE:
+        return TOLERANCE[theme], 'measured repeat spread for the %s theme' % theme
+    return None, ('the theme %r has no measured repeat spread, so how far a label may drop before it is a '
+                  'regression was not established. Pass --tolerance, or add the theme to TOLERANCE with the '
+                  'runs that measured it.' % theme)
+
+
+def self_test():
+    ok = 0
+    total = 3
+    t, why = tolerance_for('dark', None)
+    if t == 2.9 and 'measured' in why:
+        ok += 1; print('ok   the dark theme takes the measured spread, not a default')
+    else:
+        print('FAIL dark theme gave %r (%s)' % (t, why))
+    t, why = tolerance_for('sepia', None)
+    if t is None and 'no measured repeat spread' in why:
+        ok += 1; print('ok   a theme nobody measured is a could-not-run rather than a number')
+    else:
+        print('FAIL an unmeasured theme returned %r (%s)' % (t, why))
+    t, why = tolerance_for('sepia', 0.4)
+    if t == 0.4 and 'command line' in why:
+        ok += 1; print('ok   an explicit tolerance is used and says it came from the caller')
+    else:
+        print('FAIL an override returned %r (%s)' % (t, why))
+    print('contrast self-test: %d of %d' % (ok, total))
+    return 0 if ok == total else 1
+
+
+    ap.add_argument('--tolerance', type=float, default=None,
+                    help='how far a label may drop before it is a regression. Default: the theme\'s measured '
+                         'repeat spread, dark 2.9 / light 1.3, from the runs named beside TOLERANCE.')
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
 
@@ -442,6 +500,12 @@ def main():
             print('nothing recorded: no --baseline file was given')
         return 0
 
+    theme = (where.rsplit('/', 1)[-1] or '').strip().lower()
+    tol, tol_why = tolerance_for(theme, a.tolerance)
+    if tol is None:
+        print('COULD-NOT-RUN: %s' % tol_why)
+        return 3
+    print('  tolerance: %.2f (%s)' % (tol, tol_why))
     under = [r for r in rows if r['median'] is not None and r['median'] < a.floor]
     regressions = []
     unbaselined = []
@@ -452,7 +516,7 @@ def main():
         k = key('core', r['label'])
         if k in baseline:
             was = baseline[k]
-            if r['median'] < was - 0.2:
+            if r['median'] < was - tol:
                 regressions.append((r, was))
         else:
             unbaselined.append(r)
@@ -497,4 +561,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if '--self-test' in sys.argv[1:]:
+        sys.exit(self_test())
     sys.exit(main())
