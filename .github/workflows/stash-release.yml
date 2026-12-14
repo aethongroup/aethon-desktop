@@ -326,10 +326,16 @@ jobs:
       - name: The door does not serve the fallback for this build
         if: success()
         shell: bash
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail
+          # The host is one fact in one place. Typed here as a literal it was a second copy that drifts,
+          # and an unset variable would build "https:///latest/..." and read like a network fault, so an
+          # empty host is refused by name rather than measured as a door that did not answer.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the address of the door is unknown and what it serves was not measured}"
           TAG="stash-android-v${{ inputs.version_name }}"
-          LOC=$(curl -sSI --max-time 20 "https://aethon-dl.aethongroup.workers.dev/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
+          LOC=$(curl -sSI --max-time 20 "https://$DL_WORKER_HOST/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
           echo "/latest/stash/android -> ${LOC:-<no location>}"
           case "$LOC" in
             *"/$TAG/stash-universal.apk")
