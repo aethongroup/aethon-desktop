@@ -133,6 +133,25 @@ there is no guard. So the payload records `site_build_at_pack` in its manifest, 
 - Build time, live site newer than the payload: expected, so it warns and the APK ships the shell it
   carries. The next payload picks up the newer site.
 
+### A payload carries every file its package names
+
+`products.json`'s `desktop.files` is the whole list of what a desktop payload carries, and the
+payload's `package.json` is the file the build actually reads its builder config from. On 14 December
+those two disagreed: the package names `deb.afterInstall` as `build/after-install.sh`, the list named
+five flat files, and `make-payload.mjs` copied them with `copyFileSync`, which cannot create a
+directory - so a nested entry could not have been added even if someone had written it down. The Linux
+leg then died on `work/build/after-install.sh` (run 49274308013) and no desktop package could be cut
+from that payload. Fixed in 59ad741e9: the list names `build/after-install.sh` and the two installer
+icons, and the copy creates parent directories. Before adding a file to a package, add it here too.
+
+**Correction to 59ad741e9's own message.** That commit says electron-builder skipped a missing
+`afterInstall` silently and that "every .deb cut so far carried electron-builder's own postinst". The
+second half is wrong, and the packaging lane disproved it by unpacking the published debs rather than
+reading the config: FERRY 0.1.9 line 37 is `chmod 4755 "$f" || true`, LUCID 1.10.35 line 16 is
+`chmod 4755 '/opt/LUCID/chrome-sandbox' || true`, FORGE 1.0.41 carries the same rule in words. The
+shipped debs do set the helper. What failed was a build against a payload that did not carry a file,
+and that is all this fix is about.
+
 ### The payload workflow owns the desktop package version
 
 `lucid-desk-src/package.json` must equal the version being released or `make-payload` refuses. That
