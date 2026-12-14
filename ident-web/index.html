@@ -1166,14 +1166,49 @@ async function show(){drawTabs();const v=$('#view');$('main').style.display=tab=
      library ships beside the page, and it is what the product actually does. Anything that needs an
      account still says so. */
   if(tab==='Templates'&&window.SXCATALOG){renderLockedTemplates(v);return}
+  /* The runs and the approvals a workflow made here belong to the phone, not to an account, so the
+     screen that shows them cannot be behind a login. */
+  if(tab==='Data'&&onDevice()){v.replaceChildren();deviceRecord(v);return}
   v.replaceChildren(el('div',{class:'mut'},'Log in first.'));return
-}v.replaceChildren(el('div',{class:'mut'},'Loading...'));try{await VIEWS[tab](v)}catch(e){console.warn(e);v.replaceChildren(el('div',{class:'mut'},errText(e)),el('button',{class:'g',onclick:()=>show()},'Retry'))}}
+}v.replaceChildren(el('div',{class:'mut'},'Loading...'));try{await VIEWS[tab](v);if(tab==='Data'&&onDevice())deviceRecord(v)}catch(e){console.warn(e);
+  /* A server that cannot answer is not a reason to hide what the phone itself did. */
+  if(tab==='Data'&&onDevice()){v.replaceChildren(el('div',{class:'mut'},errText(e)));deviceRecord(v);return}
+  /* No server is not an empty screen: the library that ships inside the app is what the phone has
+     when it is offline, and it is the screen a person opens first. */
+  if(tab==='Templates'&&window.SXCATALOG){renderLockedTemplates(v,'The server could not answer, so this is the library that ships inside the app. Every one of these works with no connection.');return}
+  v.replaceChildren(el('div',{class:'mut'},errText(e)),el('button',{class:'g',onclick:()=>show()},'Retry'))}}
 const when=t=>t?new Date(t).toLocaleString():'';const dur=ms=>ms==null?'':ms<1000?ms+' ms':(ms/1000).toFixed(1)+' s';
-function renderLockedTemplates(v){
+/* The device's own half of the app, in the app's own words. Whether a template runs here is asked of
+   the engine (sxDeviceLabel reads its supported set), never typed beside the template: a card is
+   labelled "Runs on this device" only when every step of it has a branch in the engine, and the rest
+   say what they need instead of carrying a button that would fail when pressed. */
+function onDevice(){return typeof window.sxDeviceLabel==='function'}
+function deviceCard(t){
+  const d=window.sxDeviceLabel(t)||{text:'',ok:false};
+  const card=el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},t.description||''),el('div',{class:'mut',translate:'no'},t.category||''));
+  card.append(el('div',{class:'mut',style:'font-size:12px;margin-top:6px'},d.text));
+  if(d.ok){
+    const out=el('div',{class:'mut',style:'font-size:12px'});
+    card.append(el('div',{style:'margin-top:6px'},el('button',{onclick:()=>window.sxRunHere(t,out)},'Run here')),out);
+  }
+  return card;
+}
+function deviceRuns(v){
+  const e=window.SX_ENGINE,runs=(e&&e.data&&e.data.runs)||[];
+  const h=el('h3',{style:'margin-top:14px'},'Runs on this device');
+  const p=el('div',{class:'mut'},runs.length?'Every one of these ran here, with no network. They are kept on the phone, not on a server.':'No run has been made on this device yet. A template that says "Runs on this device" runs here.');
+  const rows=runs.slice().reverse().slice(0,20).map(r=>el('div',{class:'card'},el('b',{},r.workflowName||r.name||'Run'),el('div',{class:'mut',style:'font-size:12px'},(r.status||'')+' · '+(r.steps?r.steps.length:0)+' step(s)'+(r.at?' · '+new Date(r.at).toLocaleString():''))));
+  v.append(h,p,...rows);
+}
+function deviceRecord(v){
+  const wrap=el('div',{});
+  window.sxLocalApprovals(wrap);deviceRuns(wrap);v.append(wrap);
+}
+function renderLockedTemplates(v,say){
   const cat=window.SXCATALOG||{},ts=cat.templates||[];
-  const line=el('div',{class:'mut'},'Sign in to save and run your own. These are built in, and they work offline.');
+  const line=el('div',{class:'mut'},say||'Sign in to save and run your own. These are built in, and they work offline.');
   const grid=el('div',{class:'cards'});
-  for(const t of ts)grid.append(el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},t.description||''),el('div',{class:'mut',translate:'no'},t.category||'')));
+  for(const t of ts)grid.append(onDevice()?deviceCard(t):el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},t.description||''),el('div',{class:'mut',translate:'no'},t.category||'')));
   v.replaceChildren(line,grid);
 }
 const VIEWS={

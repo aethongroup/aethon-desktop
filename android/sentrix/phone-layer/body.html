@@ -34,13 +34,25 @@ window.sxCatalogSection=function(v){
     var m=document.createElement('div'); m.className='mut'; m.style.fontSize='12px';
     var nn=(t.graph&&t.graph.nodes)?t.graph.nodes.length:0;
     m.textContent=nn+' nodes'+((t.needs&&t.needs.length)?(' \u00b7 needs: '+t.needs.join(', ')):' \u00b7 no keys needed');
+    /* Whether it runs here is asked of the engine, not typed beside the template, and the answer is
+       printed on the card before anything is pressed: a card that would fail gets a sentence, not a
+       button. */
+    var lab=document.createElement('div'); lab.className='mut'; lab.style.fontSize='12px';
+    var dvc=window.sxDeviceLabel?window.sxDeviceLabel(t):null;
+    lab.textContent=dvc?dvc.text:'';
+    var runOut=document.createElement('div'); runOut.className='mut'; runOut.style.fontSize='12px';
+    var runBtn=null;
+    if(dvc&&dvc.ok){
+      runBtn=document.createElement('button'); runBtn.className='g'; runBtn.textContent='Run here';
+      runBtn.onclick=function(){ window.sxRunHere(t,runOut); };
+    }
     var btn=document.createElement('button'); btn.className='g'; btn.textContent='Use on this device';
     btn.onclick=function(){
       var w={id:'local-'+Math.random().toString(36).slice(2,10),name:t.name,version:1,graph:t.graph};
       if(window.sxLocalPut)window.sxLocalPut(w);
       btn.textContent='Added to this device'; btn.disabled=true;
     };
-    c.appendChild(b); c.appendChild(d); c.appendChild(m);
+    c.appendChild(b); c.appendChild(d); c.appendChild(m); c.appendChild(lab); if(runBtn)c.appendChild(runBtn); c.appendChild(runOut);
     var row=document.createElement('div'); row.style.marginTop='8px'; row.appendChild(btn); c.appendChild(row);
     wrap.appendChild(c);
   });
@@ -252,7 +264,11 @@ window.sxLocalApprovals=function(v){
     var out=document.createElement('div'); out.className='mut'; out.style.fontSize='12px';
     function act(allow){
       return function(){
-        try{ e.decide(a.id,allow); out.textContent=(allow?'Approved':'Rejected')+' on this device.'; }
+        try{ e.decide(a.id,allow); out.textContent=(allow?'Approved':'Rejected')+' on this device.';
+          /* The run row above still reads waiting_approval until the screen is drawn again, and a record
+             that keeps saying "waiting" after the decision is taken is the kind of stale text that makes
+             a person think their press did nothing. */
+          setTimeout(function(){ if(window.show)window.show(); },1200); }
         catch(err){ out.textContent='Not decided: '+((err&&err.message)||err); }
       };
     }

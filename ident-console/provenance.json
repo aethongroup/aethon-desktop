@@ -232,12 +232,19 @@
    "bytes": 1410406,
    "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435",
    "note": "recorded at upload time by deploy run 49256019720"
+  },
+  {
+   "at": "2026-12-14T09:42:25Z",
+   "bytes": 403920,
+   "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
+   "note": "run-here wired on the device: template cards carry the engine's own verdict, Data shows the local record and takes approvals there."
   }
  ],
  "page": {
-  "bytes": 401230,
-  "sha256": "2b04a924f3274a12832a637595c8c37eea2ab32157d1c733d0bf93a0be195aa1",
-  "fetched_at": "2026-12-14T09:37:38Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+  "bytes": 403920,
+  "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
+  "fetched_at": "2026-12-14T09:42:25Z",
+  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
+  "note": "why it moved: the device's own half of the app is reachable. A template card asks the engine whether it runs here and prints the answer before anything is pressed; the two that do carry a Run here button, the rest say what they need. The Data screen shows the runs and the approvals made on the phone, signed in or not, and a server that does not answer no longer leaves Templates empty - it shows the library that ships in the app."
  }
 }
