@@ -489,6 +489,17 @@ jobs:
           print('PASS: an existing install is offered %s from %s' % (want, d.get('file')))
           PY
 
+      - name: The route the shipped APK asks answers
+        # The check that did not exist until 2026-12-14. Every gate asked a route somebody believed the app
+        # used, and the app itself asked /version/sentrix/android, which answered 404 for weeks after the
+        # rename, so an installed phone could not see an update and nothing said so. This reads the URL out of
+        # the APK's own bytes and asks exactly that, which is the only version of this check that would have
+        # caught it. tools/release/update-route-from-bytes.mjs carries its own self-test.
+        shell: bash
+        run: |
+          set -euo pipefail
+          F="apk/IDENT-Android-$CHANNEL_VN.apk"
+          node tools/release/update-route-from-bytes.mjs --artifact "$F" --product sentrix --os android
       - name: Keep both files for the store agent
         uses: actions/upload-artifact@v4
         with:
