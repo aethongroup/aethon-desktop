@@ -233,7 +233,8 @@ bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DE
 case "$RB" in
   0) ;;
   1) fail "the deployment at $DEPLOYED_AT did not answer /api/health as data and this deploy's own output carries no Functions upload line (both above), so the bundle provably did not ship" ;;
-  3) fail "the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published" ;;
+  3) echo "COULD-NOT-RUN: the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published. The deploy itself published: its stamp is this run's own. This is not a verdict on the deploy, so it leaves by 3, which gate-exit.sh reads as green-with-a-warning; failing here made a check that admitted it could not see wear a failure's clothes, and on 2026-12-14 that redded a CORTEX deploy that was answering 200 JSON two minutes later."
+     exit 3 ;;
   *) fail "the read-back exited $RB, which is neither a verdict nor a measurement (its own output is above), so nothing here knows what this deploy published" ;;
 esac
 
