@@ -1186,7 +1186,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lucid-android-${APK_VERSION}-${{ steps.build.outputs.signed }}
+          # GitHub expression, not shell: as written this uploaded an artifact literally named
+          # "lucid-android-${APK_VERSION}-release" (run 49332239226), a name nothing can match on.
+          name: lucid-android-${{ env.APK_VERSION }}-${{ steps.build.outputs.signed }}
           path: |
             *.apk
             *.apk.sha256
