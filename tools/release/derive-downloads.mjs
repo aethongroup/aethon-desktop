@@ -4100,9 +4100,16 @@ console.log(`extensionless documents: ${siblings} written beside their .json and
    that must never be the ones dropped go first, and the per-product download rules follow. */
 const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions',
   '/dl/versions.json', '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product'];
+/* The eight paths a person was actually given a link to come next, ahead of every other download rule.
+   A cut takes the tail, and on 2026-12-14 a 193-rule table lost 26 of its 74 /dl pairs that way -
+   four of them held paths, so a saved link answered 404 while the deploy reported the rows it kept.
+   The held list is a promise about specific links; it cannot sit anywhere the budget can reach. */
+const sourceOf = (l) => String(l).trim().split(' ')[0];
+const isHeldDl = (l) => HELD_DL_PATHS.has(sourceOf(l).replace(/^\/dl\//, ''));
 const ordered = [
-  ...lines.filter((l) => CRITICAL_FIRST.includes(String(l).trim().split(' ')[0])),
-  ...lines.filter((l) => !CRITICAL_FIRST.includes(String(l).trim().split(' ')[0])),
+  ...lines.filter((l) => CRITICAL_FIRST.includes(sourceOf(l))),
+  ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && isHeldDl(l)),
+  ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && !isHeldDl(l)),
 ];
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
