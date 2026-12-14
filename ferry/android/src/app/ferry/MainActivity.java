@@ -159,6 +159,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 android.util.Log.i("FERRY", "page finished: " + url);
                 hideSplash();
+                applyPageTheme(v);
             }
 
             @Override
@@ -667,6 +668,47 @@ public class MainActivity extends Activity {
         });
     }
 
+    /* The strip above and below the page belongs to the window, not the page. The page tells us
+     * its theme when it applies one, but that only lands if the page applies a theme after the
+     * bridge exists: on 2026-12-14 his home screen was a light page sitting under a black bar,
+     * because the window kept the dark default from styles.xml and never heard otherwise. So
+     * the theme is read out of the page once it has finished loading as well - the same fact
+     * from the other side, and it cannot miss. */
+    private void applyPageTheme(final WebView v) {
+        if (Build.VERSION.SDK_INT < 19 || v == null) return;
+        v.evaluateJavascript(
+            "(function(){try{var d=document.documentElement;var t=d.getAttribute('data-theme');" +
+            "if(!t){var m=String(d.className||'').match(/theme-(dark|light)/);t=m?m[1]:'';}" +
+            "return t||'';}catch(e){return '';}})()",
+            new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String value) {
+                    String t = value == null ? "" : value.replace("\"", "").trim();
+                    if (t.length() == 0) return;
+                    android.util.Log.i("FERRY", "window theme from the page: " + t);
+                    applyWindowTheme(!"light".equals(t));
+                }
+            });
+    }
+
+    private void applyWindowTheme(final boolean dark) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                int bg = dark ? 0xFF071018 : 0xFFE9F2F4;
+                root.setBackgroundColor(bg);
+                web.setBackgroundColor(bg);
+                getWindow().setStatusBarColor(bg);
+                getWindow().setNavigationBarColor(bg);
+                android.view.View d = getWindow().getDecorView();
+                int f = d.getSystemUiVisibility();
+                if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+                d.setSystemUiVisibility(f);
+            }
+        });
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void pickFolder() {
@@ -704,27 +746,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setTheme(String t) {
-            // The strip outside the page belongs to the window, so it has to follow the page's
-            // theme or the app is a dark band around a light page.
-            final boolean dark = !"light".equals(t);
-            runOnUiThread(new Runnable() {
-                public void run() {
-                    int bg = dark ? 0xFF071018 : 0xFFE9F2F4;
-                    root.setBackgroundColor(bg);
-                    web.setBackgroundColor(bg);
-                    getWindow().setStatusBarColor(bg);
-                    getWindow().setNavigationBarColor(bg);
-                    android.view.View d = getWindow().getDecorView();
-                    int f = d.getSystemUiVisibility();
-                    if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                    }
-                    d.setSystemUiVisibility(f);
-                }
-            });
-        }
+        public void setTheme(String t) { applyWindowTheme(!"light".equals(t)); }
 
         @JavascriptInterface
         public String platform() { return "android"; }

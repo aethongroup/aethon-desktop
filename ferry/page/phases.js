@@ -114,7 +114,14 @@
     wrap.appendChild(top);
 
     var radar = el('div', 'ph-radar');
-    var dial = (root.FerryDial && root.FerryDial.radar) ? root.FerryDial.radar({ size: 300 }) : null;
+    // A dial that points at an angle has to point at something. The radar's sweep turned forever
+    // and measured nothing - no scale, no value, no label - and on his phone on 2026-12-14 he said
+    // so: a wedge at an arbitrary angle is decoration pretending to be information. So the ring is
+    // a ring. The address sits in the middle of it and the devices that have moved something sit on
+    // it; on a phone no other device has opened it is an empty circle, which is the truth.
+    var dial = (root.FerryDial && root.FerryDial.ring)
+      ? root.FerryDial.ring({ size: 300, stroke: 1.5, pct: 100, arc: 'var(--glass-line)', cap: false })
+      : null;
     if (dial) { dial.setAttribute('class', 'ph-dialsvg'); radar.appendChild(dial); }
     var here = el('button', 'ph-here');
     here.type = 'button';
@@ -219,6 +226,10 @@
     acts.appendChild(folder);
     var qr = el('button', 'ph-btn ph-btn-ghost', T('showMine'));
     qr.type = 'button';
+    // Named in the page's control report like its neighbours, so the gate can press the control a
+    // person sees and check that it does what its label says. A button the report cannot name is a
+    // button nothing checks.
+    qr.setAttribute('data-row', 'qr');
     qr.addEventListener('click', function () { press('btnQr'); });
     acts.appendChild(qr);
     wrap.appendChild(acts);

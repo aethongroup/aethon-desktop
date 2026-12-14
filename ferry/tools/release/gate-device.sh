@@ -1061,6 +1061,44 @@ adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResume
 [ -s "$EV/logcat-fatal.txt" ] && bad "FERRY threw: see logcat-fatal.txt"
 shot final
 
+# ---------------------------------------------------------------- 7. his phone, at its own size
+# Everything above runs at 720x1280, which is an emulator default, not his phone. He sent a
+# screenshot from a 720x1600 screen on 2026-12-14 and it is that screen the product is judged on, so
+# the last thing this gate does is put the device at his size and photograph the home screen in each
+# theme. 720x1600 at density 320 is a 360x800 CSS viewport, which is what his phone is.
+say "his phone, at its own size, in both themes"
+adb shell wm size 720x1600 >/dev/null 2>&1 || true
+adb shell wm density 320 >/dev/null 2>&1 || true
+adb shell am force-stop app.ferry >/dev/null 2>&1 || true
+sleep 2
+allow_prompt
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/his-start.txt" 2>&1 || true
+wait_page || true
+sleep 8
+adb shell wm size >> "$EV/his-size.txt" 2>&1 || true
+adb shell wm density >> "$EV/his-size.txt" 2>&1 || true
+cat "$EV/his-size.txt"
+shot his-size-home
+# The theme row cycles system -> dark -> light, and the window strip outside the page has to follow
+# it. One frame per press, so the strip can be compared against the page in each of the three.
+for i in 1 2 3; do
+  tap_named theme || break
+  sleep 3
+  shot "his-size-theme-$i"
+done
+# The code button is on the screen a person lands on and its label says it shows the code, so it has
+# to show something. This is the last check because it opens a sheet and closing it may take the app
+# with it, and nothing after this needs the app alive.
+if tap_named qr; then
+  sleep 3
+  shot his-size-code
+  if cmp -s "$EV/his-size-home.png" "$EV/his-size-code.png"; then
+    bad "the code button changed nothing on screen, so it does not do what its label says"
+  else
+    echo "the code button opened something; what it is, is in his-size-code.png"
+  fi
+fi
+
 say "verdict"
 if [ "$FAIL" != "0" ]; then
   echo "FAIL one or more device checks"
