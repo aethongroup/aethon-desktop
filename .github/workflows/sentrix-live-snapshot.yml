@@ -57,7 +57,11 @@ jobs:
       - name: Read the live script and write it to the record
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          # The account is not a secret: ident-console-deploy.yml names the same id inline, and console-drift.mjs
+          # carries it as its default. Reading it from a repository secret that does not exist turned this step
+          # into "NOT MEASURED: no CF_ACCOUNT_ID secret" on 2026-12-14, so the record could not be refreshed after
+          # a deploy that had already landed. A missing secret is a worse dependency than a known constant here.
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || '958e5017e0e74e6858938ea978382ae9' }}
         run: |
           set -euo pipefail
           # A guard that tests one variable and not the other turns a missing secret into a request with no
