@@ -1579,6 +1579,2236 @@
       "observed": "2026-12-14",
       "source_shape": "two short sentences about an update that is not available yet",
       "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "af",
+      "key": "not_installed",
+      "carries": "Nie hier geïnstalleer nie",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "af",
+      "key": "pdf_textmode",
+      "carries": "Tekstweergave: hierdie leser het nie 'n inline PDF-weergave nie, dus word die bladsy uit die dokument se eie teks getrek.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "af",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · 'n Produk van DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "am",
+      "key": "not_installed",
+      "carries": "እዚህ የተመሠረተ አይደለም",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "am",
+      "key": "ab_sub",
+      "carries": "ቪዲዮ እና ዲዛይን ስቱዲዮ · የ DATUM Technology Group ምርት",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "az",
+      "key": "not_installed",
+      "carries": "Buraya daxil olmayıb",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "az",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · DATUM Technology Group-un Məhsulu",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "be",
+      "key": "not_installed",
+      "carries": "Не ўстаноўлены тут",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "be",
+      "key": "pdf_textmode",
+      "carries": "Тэкст: у гэтым браўзэры няма ўліковага PDF-праглядальніка, так што страница выцягнута з самога тэксту дакумента.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "be",
+      "key": "ab_sub",
+      "carries": "Студыя відэа і дызайну · Прадукт DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bg",
+      "key": "not_installed",
+      "carries": "Не е инсталиран тук",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bg",
+      "key": "pdf_textmode",
+      "carries": "Изглед на текст: този браузър няма вграден PDF преглеждач, така че страницата се извлича от собствения текст на документа.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bg",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Продукт на DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bn",
+      "key": "not_installed",
+      "carries": "এখানে ইনস্টল করা হয়নি",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bn",
+      "key": "pdf_textmode",
+      "carries": "টেক্সট প্রদর্শন: এই ব্রাউজারে কোন ইনলাইন পিডিএফ প্রদর্শনকারী নেই, তাই পৃষ্ঠাটি ডকুমেন্টের নিজস্ব টেক্সট থেকে নির্মিত হয়।",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bn",
+      "key": "ab_sub",
+      "carries": "ভিডিও এবং ডিজাইন স্টুডিও · DATUM Technology Groupের একটি পণ্য",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bs",
+      "key": "not_installed",
+      "carries": "Nije instaliran ovde",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bs",
+      "key": "pdf_textmode",
+      "carries": "Prikaz teksta: Ovaj pretraživač nema preglednik PDF-a na liniji, pa se stranica izvodi iz teksta dokumenta.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "bs",
+      "key": "ab_sub",
+      "carries": "Video & Dizajn Studio · Proizvod DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ca",
+      "key": "not_installed",
+      "carries": "No instal·lat aquí",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ca",
+      "key": "pdf_textmode",
+      "carries": "Vista de text: aquest navegador no té un visualitzador de PDF en línia, de manera que la pàgina es traça del text propi del document.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ca",
+      "key": "ab_sub",
+      "carries": "Estudi de Vídeo i Disseny · Un producte del DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ceb",
+      "key": "not_installed",
+      "carries": "Maayo nga instalar",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ceb",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Usa ka Produkto sa DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cs",
+      "key": "not_installed",
+      "carries": "Není zde instalován",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cs",
+      "key": "pdf_textmode",
+      "carries": "Zobrazení textu: Tento prohlížeč nemá inline prohlížeč PDF, takže stránka je čerpána z vlastního textu dokumentu.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cs",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Produkt společnosti DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cy",
+      "key": "not_installed",
+      "carries": "Nid yw'n cael ei gosod yma",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cy",
+      "key": "pdf_textmode",
+      "carries": "Tystysgrif: Mae'r browseri hwn yn haen peirianwr PDF yn y llinell, felly mae'r dudalen yn cael ei drosi o'r ddiddordeb yn ei hun.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "cy",
+      "key": "ab_sub",
+      "carries": "Stiwdio Fideo a Dylunio · Cynnyrch DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "da",
+      "key": "not_installed",
+      "carries": "Ikke installeret her",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "da",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Et produkt fra DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "de",
+      "key": "not_installed",
+      "carries": "Nicht installiert hier",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "de",
+      "key": "ab_sub",
+      "carries": "Video- und Designstudio · Ein Produkt der DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "el",
+      "key": "not_installed",
+      "carries": "Δεν εγκαθίσταται εδώ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "el",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Ένα προϊόν της DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "eo",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Produkto de DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "es",
+      "key": "not_installed",
+      "carries": "No instalado aquí",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "es",
+      "key": "pdf_textmode",
+      "carries": "Vista de texto: este navegador no tiene un visualizador de PDF en línea, por lo que la página se dibuja a partir del propio texto del documento.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "es",
+      "key": "ab_sub",
+      "carries": "Estudio de vídeo y diseño · Un producto de DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "et",
+      "key": "not_installed",
+      "carries": "Ei paigaldatud siia",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "et",
+      "key": "pdf_textmode",
+      "carries": "Teksti vaade: sellel brauseril ei ole sisseehitatud PDF-vaatajat, nii et leht on joonistatud dokumendi enda tekstist.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "et",
+      "key": "ab_sub",
+      "carries": "Video- ja disainistuudio · DATUM Technology Groupi toode",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "eu",
+      "key": "ab_sub",
+      "carries": "Bideo eta Diseinu Estudioa · DATUM Technology Group-en produktua",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fa",
+      "key": "not_installed",
+      "carries": "نصب نشده در اینجا",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fa",
+      "key": "pdf_textmode",
+      "carries": "مشاهده متن: این مرورگر هیچ مرورگر PDF در خط وجود ندارد، بنابراین صفحه از متن خود دکترا گرفته می شود.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fa",
+      "key": "ab_sub",
+      "carries": "استودیو طراحی و ویدئو · محصولی از DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fi",
+      "key": "not_installed",
+      "carries": "Ei asennettu täällä",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fi",
+      "key": "pdf_textmode",
+      "carries": "Tekstinäkymä: Tässä selaimessa ei ole sisäänrakennettua PDF-katselua, joten sivu on vedetty asiakirjan omasta tekstistä.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fi",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · DATUM Technology Groupin tuote",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fr",
+      "key": "not_installed",
+      "carries": "Pas installé ici",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fr",
+      "key": "pdf_textmode",
+      "carries": "Vue de texte : ce navigateur n'a pas de lecteur PDF en ligne, de sorte que la page est tirée du texte du document lui-même.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fr",
+      "key": "ab_sub",
+      "carries": "Studio de vidéo et de conception · Un produit du DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fy",
+      "key": "not_installed",
+      "carries": "No ynstallearre",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "fy",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · In produkt fan DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ga",
+      "key": "not_installed",
+      "carries": "Tá sé installa",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "gl",
+      "key": "not_installed",
+      "carries": "Non instalado aquí",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "gl",
+      "key": "pdf_textmode",
+      "carries": "Vista de texto: este navegador non ten un visor de PDF en liña, polo que a páxina está deseñada a partir do propio texto do documento.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "gl",
+      "key": "ab_sub",
+      "carries": "Estudio de Vídeo e Deseño · Un produto do DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "gu",
+      "key": "not_installed",
+      "carries": "અહીં સ્થાપિત થયેલ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "gu",
+      "key": "ab_sub",
+      "carries": "વિડિયો અને ડિઝાઇન સ્ટુડિયો · DATUM Technology Groupનું ઉત્પાદન",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ha",
+      "key": "not_installed",
+      "carries": "Ko installed a nan",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ha",
+      "key": "ab_sub",
+      "carries": "Bidiyo & Zane Studio · Samfur na DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "haw",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · He Huahana o DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "he",
+      "key": "not_installed",
+      "carries": "לא מותקן כאן",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "he",
+      "key": "pdf_textmode",
+      "carries": "תצוגת טקסט: בדפדפן זה אין תצוגת PDF מקוונת, ולכן הדף נלקח מהטקסט של המסמך עצמו.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "he",
+      "key": "ab_sub",
+      "carries": "סטודיו וידאו ועיצוב · מוצר של DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hi",
+      "key": "not_installed",
+      "carries": "यहां स्थापित नहीं",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hi",
+      "key": "pdf_textmode",
+      "carries": "पाठ दृश्य: इस ब्राउज़र में कोई इनलाइन पीडीएफ विज़र नहीं है, इसलिए पृष्ठ दस्तावेज़ के स्वयं के पाठ से खींचा जाता है।",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hi",
+      "key": "ab_sub",
+      "carries": "वीडियो एवं डिज़ाइन स्टूडियो · DATUM Technology Group का एक उत्पाद",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hr",
+      "key": "not_installed",
+      "carries": "Nije instaliran ovdje",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hr",
+      "key": "pdf_textmode",
+      "carries": "Prikaz teksta: Ovaj preglednik nema preglednik PDF-a u liniji, pa se stranica izvodi iz vlastitog teksta dokumenta.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hr",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Proizvod DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ht",
+      "key": "not_installed",
+      "carries": "Pa enstale isit la",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ht",
+      "key": "pdf_textmode",
+      "carries": "Tèks View: navigatè sa a pa gen yon vye granmoun vye granmoun PDF, se konsa paj la se desen soti nan tèks pwòp nan dokiman an.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hu",
+      "key": "not_installed",
+      "carries": "Nem telepítve itt",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hu",
+      "key": "pdf_textmode",
+      "carries": "Szövegnézet: Ez a böngésző nem rendelkezik inline PDF nézővel, így az oldal a dokumentum saját szövegéből készült.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hu",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · A DATUM Technology Group terméke",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hy",
+      "key": "not_installed",
+      "carries": "Չեն տեղադրվել այստեղ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "hy",
+      "key": "ab_sub",
+      "carries": "Վիդեո և դիզայն ստուդիա · DATUM Technology Group-ի արտադրանք",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "id",
+      "key": "not_installed",
+      "carries": "Tidak diinstal di sini",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "id",
+      "key": "pdf_textmode",
+      "carries": "Tampilan teks: browser ini tidak memiliki pemutar PDF inline, sehingga halaman diambil dari teks dokumen sendiri.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "id",
+      "key": "ab_sub",
+      "carries": "Studio Video & Desain · Produk dari DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ig",
+      "key": "not_installed",
+      "carries": "Ọ dịghị installed ebe a",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ig",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Ngwaahịa nke DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "is",
+      "key": "not_installed",
+      "carries": "Ekki sett upp hér",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "is",
+      "key": "pdf_textmode",
+      "carries": "Text sýning: Þessi vafra hefur ekki inline PDF sýnari, þannig að síða er tekin úr eigin texti skjalans.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "is",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Vara frá DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "it",
+      "key": "not_installed",
+      "carries": "Non installato qui",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "it",
+      "key": "pdf_textmode",
+      "carries": "Visualizzazione di testo: questo browser non dispone di un visualizzatore PDF in linea, quindi la pagina viene tracciata dal testo stesso del documento.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "it",
+      "key": "ab_sub",
+      "carries": "Studio video e di progettazione · Un prodotto di DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ja",
+      "key": "not_installed",
+      "carries": "ここに設置されていない",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ja",
+      "key": "pdf_textmode",
+      "carries": "テキスト ビュー: このブラウザにはインライン PDF ビューアはありませんので、ページはドキュメント自体のテキストから抽出されます。",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ja",
+      "key": "ab_sub",
+      "carries": "ビデオ & デザイン スタジオ · DATUM Technology Group の製品",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ka",
+      "key": "not_installed",
+      "carries": "არ დააყენა აქ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ka",
+      "key": "ab_sub",
+      "carries": "ვიდეო და დიზაინის სტუდია · DATUM Technology Group-ის პროდუქტი",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "kk",
+      "key": "not_installed",
+      "carries": "Ешкім төңкере алмайтын",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "kk",
+      "key": "pdf_textmode",
+      "carries": "Текстерді көру: Бұл браузерді не үшін PDF көруге болады, соның ішінде бетте тек текстерден жасалған.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "km",
+      "key": "not_installed",
+      "carries": "មិនត្រូវបានដំឡើងនៅទីនេះ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "km",
+      "key": "ab_sub",
+      "carries": "ស្ទូឌីយោវីដេអូ និងរចនា · ផលិតផលនៃ DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "kn",
+      "key": "not_installed",
+      "carries": "ಈ ಕೆಳಗೆ ಅನ್ ಲಿಮಿಟೆಡ್",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "kn",
+      "key": "ab_sub",
+      "carries": "ವೀಡಿಯೊ ಮತ್ತು ವಿನ್ಯಾಸ ಸ್ಟುಡಿಯೋ · DATUM Technology Group‌ನ ಉತ್ಪನ್ನ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ko",
+      "key": "not_installed",
+      "carries": "여기에 설치되지 않음",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ko",
+      "key": "pdf_textmode",
+      "carries": "텍스트 보기: 이 브라우저에는 인라인 PDF 뷰어가 없으므로 페이지는 문서 자체의 텍스트에서 추출됩니다.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ko",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · DATUM Technology Group 제품",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ku",
+      "key": "ab_sub",
+      "carries": "Vîdeo & Sêwiran Studio · Berhemek DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ky",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · DATUM Technology Group компаниясынын продуктусу",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "la",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Productum DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lb",
+      "key": "not_installed",
+      "carries": "Et ass net installéiert",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lb",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · E Produit vun DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lo",
+      "key": "not_installed",
+      "carries": "ດາວນ໌ໂຫລດ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lo",
+      "key": "ab_sub",
+      "carries": "ສະຕູດິໂອວິດີໂອ ແລະການອອກແບບ · ຜະລິດຕະພັນຂອງບໍລິສັດ DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lt",
+      "key": "not_installed",
+      "carries": "Čia neįdiegta",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lt",
+      "key": "pdf_textmode",
+      "carries": "Teksto peržiūra: ši naršyklė neturi inline PDF peržiūros, todėl puslapis yra ištraukiamas iš paties dokumento teksto.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lt",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · DATUM Technology Group produktas",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lv",
+      "key": "not_installed",
+      "carries": "Nav uzstādīts šeit",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lv",
+      "key": "pdf_textmode",
+      "carries": "Teksta skatījums: šajā pārlūkprogrammā nav iekšējā PDF skatītāja, tāpēc lapa tiek izvilkta no dokumenta paša teksta.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "lv",
+      "key": "ab_sub",
+      "carries": "Video un dizaina studija · DATUM Technology Group produkts",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mg",
+      "key": "not_installed",
+      "carries": "Tsy voasoratra eto",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mg",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Vokatra avy amin'ny DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mk",
+      "key": "not_installed",
+      "carries": "Не е инсталиран тука",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mk",
+      "key": "pdf_textmode",
+      "carries": "Преглед на текст: Овој прелистувач нема PDF прегледувач во линија, така што страницата е извлечена од самиот текст на документот.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mk",
+      "key": "ab_sub",
+      "carries": "Видео и дизајн студио · Производ на DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ml",
+      "key": "not_installed",
+      "carries": "ഇവിടുത്തെ ഇൻസ്റ്റാൾ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ml",
+      "key": "ab_sub",
+      "carries": "വീഡിയോ & ഡിസൈൻ സ്റ്റുഡിയോ · DATUM Technology Group-ൻ്റെ ഒരു ഉൽപ്പന്നം",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mn",
+      "key": "not_installed",
+      "carries": "Энд суулгасангүй",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mr",
+      "key": "not_installed",
+      "carries": "येथे स्थापित केलेले नाही",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mr",
+      "key": "pdf_textmode",
+      "carries": "टेक्स्ट व्हिडिओ: या ब्राउझरमध्ये इनलाइन पीडीएफ व्हिडिओ नाही, म्हणून पृष्ठ दस्तावेजच्या स्वतःच्या टेक्स्टमधून काढला जातो.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mr",
+      "key": "ab_sub",
+      "carries": "व्हिडिओ आणि डिझाइन स्टुडिओ · DATUM Technology Groupाचे उत्पादन",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ms",
+      "key": "not_installed",
+      "carries": "Tidak dipasang di sini",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ms",
+      "key": "pdf_textmode",
+      "carries": "Pandangan Teks: pelayar ini tidak mempunyai penonton PDF dalam talian, jadi halaman diambil daripada teks dokumen itu sendiri.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ms",
+      "key": "ab_sub",
+      "carries": "Studio Video & Reka Bentuk · Produk DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "mt",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Prodott ta 'DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "my",
+      "key": "ab_sub",
+      "carries": "ဗီဒီယိုနှင့် ဒီဇိုင်းစတူဒီယို · DATUM Technology Group၏ ထုတ်ကုန်တစ်ခု",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ne",
+      "key": "not_installed",
+      "carries": "यहाँ नै स्थापित",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ne",
+      "key": "pdf_textmode",
+      "carries": "त्यसैले ‘डेटा डिटेक्टिभ’ का लागि छनोट भएका व्यक्तिले ‘जहाँ डेटा छ, त्यही पुग्ने’ हैसियत राख्नेछन् ।",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "nl",
+      "key": "not_installed",
+      "carries": "Niet geïnstalleerd hier",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "nl",
+      "key": "pdf_textmode",
+      "carries": "Tekstweergave: deze browser heeft geen inline PDF-weergave, dus de pagina wordt getrokken uit de eigen tekst van het document.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "nl",
+      "key": "ab_sub",
+      "carries": "Video- en ontwerpstudio · Een product van DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "no",
+      "key": "not_installed",
+      "carries": "Ikke installert her",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "no",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Et produkt fra DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ny",
+      "key": "ab_sub",
+      "carries": "Kanema & Situdiyo Yopanga · Chogulitsa cha DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pa",
+      "key": "not_installed",
+      "carries": "ਇੱਥੇ ਇੰਸਟਾਲ ਨਹੀਂ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pa",
+      "key": "pdf_textmode",
+      "carries": "ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018 ਕਾਪੀਰਾਈਟ © 2018",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pa",
+      "key": "ab_sub",
+      "carries": "ਵੀਡੀਓ ਅਤੇ ਡਿਜ਼ਾਈਨ ਸਟੂਡੀਓ · DATUM Technology Group ਦਾ ਇੱਕ ਉਤਪਾਦ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pl",
+      "key": "not_installed",
+      "carries": "Nie zainstalowany tutaj",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pl",
+      "key": "pdf_textmode",
+      "carries": "Widok tekstu: ta przeglądarka nie ma wbudowanego przeglądarki PDF, więc strona jest wycinana z własnego tekstu dokumentu.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pl",
+      "key": "ab_sub",
+      "carries": "Studio wideo i projektowania · Produkt grupy DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ps",
+      "key": "not_installed",
+      "carries": "دلته نه نصب شوی",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ps",
+      "key": "pdf_textmode",
+      "carries": "د متن وګورئ: دا براؤزر د انالین PDF وګورئ نه لري، نو د مخ د سند د خپل متن څخه ډک شوی.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ps",
+      "key": "ab_sub",
+      "carries": "د ویډیو او ډیزاین سټوډیو · د DATUM Technology Group محصول",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pt",
+      "key": "not_installed",
+      "carries": "Não instalado aqui",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pt",
+      "key": "pdf_textmode",
+      "carries": "Visualização de texto: este navegador não tem um visualizador de PDF em linha, por isso a página é desenhada a partir do próprio texto do documento.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "pt",
+      "key": "ab_sub",
+      "carries": "Estúdio de Vídeo e Design · Um produto do DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ro",
+      "key": "not_installed",
+      "carries": "Nu este instalat aici",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ro",
+      "key": "pdf_textmode",
+      "carries": "Vizualizare text: acest browser nu are vizualizator PDF în linie, astfel încât pagina este trasată din textul propriu al documentului.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ro",
+      "key": "ab_sub",
+      "carries": "Studio video și design · Un produs al DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ru",
+      "key": "not_installed",
+      "carries": "Не установлена здесь",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ru",
+      "key": "pdf_textmode",
+      "carries": "Просмотр текста: этот браузер не имеет встроенного просмотра PDF, поэтому страница извлечена из собственного текста документа.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ru",
+      "key": "ab_sub",
+      "carries": "Студия видео и дизайна · Продукт DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "rw",
+      "key": "ab_sub",
+      "carries": "Video & Igishushanyo cya Studio · Igicuruzwa cya DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sd",
+      "key": "not_installed",
+      "carries": "هُن کي هُن نه هُئي.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sd",
+      "key": "ab_sub",
+      "carries": "وڊيو ۽ ڊيزائن اسٽوڊيو · DATUM Technology Group جو هڪ پراڊڪٽ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "si",
+      "key": "not_installed",
+      "carries": "මෙහි ස්ථාපනය නොකරයි",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "si",
+      "key": "ab_sub",
+      "carries": "වීඩියෝ සහ නිර්මාණ චිත්‍රාගාරය · DATUM Technology Groupේ නිෂ්පාදනයක්",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sk",
+      "key": "not_installed",
+      "carries": "Nie je tu inštalovaný",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sk",
+      "key": "pdf_textmode",
+      "carries": "Zobrazenie textu: Tento prehliadač nemá inline prehliadač PDF, takže stránka je čerpaná z textu samotného dokumentu.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sk",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Produkt spoločnosti DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sl",
+      "key": "not_installed",
+      "carries": "Ni nameščen tukaj",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sl",
+      "key": "pdf_textmode",
+      "carries": "Pogled besedila: ta brskalnik nima vmesnega gledalca PDF, zato je stran narejena iz besedila dokumenta.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sl",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Izdelek skupine DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sm",
+      "key": "ab_sub",
+      "carries": "Vitio & Design Studio · O se oloa a le DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sn",
+      "key": "ab_sub",
+      "carries": "Vhidhiyo & Dhizaini Studio · Chigadzirwa cheDATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "so",
+      "key": "not_installed",
+      "carries": "Waxaa laga yaabaa in",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "so",
+      "key": "ab_sub",
+      "carries": "Fiidiyowga & Naqshadeynta Istuudiya · Wax soo saarka DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sq",
+      "key": "not_installed",
+      "carries": "Nuk është instaluar këtu",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sq",
+      "key": "pdf_textmode",
+      "carries": "Shikimi i tekstit: ky shfletues nuk ka shikues PDF në linjë, kështu që faqja është nxjerrë nga teksti i vetë dokumentit.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sq",
+      "key": "ab_sub",
+      "carries": "Studio Video & Dizajn · Një produkt i DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sr",
+      "key": "pdf_textmode",
+      "carries": "Поглед текста: овај претраживач нема инлине ПДФ прегледач, тако да је страница извучена из сопственог текста документа.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sr",
+      "key": "ab_sub",
+      "carries": "Видео & Дизајн Студио · Производ DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sv",
+      "key": "not_installed",
+      "carries": "Inte installerat här",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sv",
+      "key": "pdf_textmode",
+      "carries": "Textvisning: Den här webbläsaren har ingen inline PDF-visare, så sidan dras från dokumentets egen text.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sv",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · En produkt från DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sw",
+      "key": "not_installed",
+      "carries": "Hakuna kuingizwa hapa",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sw",
+      "key": "pdf_textmode",
+      "carries": "Mtazamo wa maandishi: kivinjari hiki hakuna mtazamo wa PDF inline, hivyo ukurasa unachukuliwa kutoka kwa maandishi ya hati.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "sw",
+      "key": "ab_sub",
+      "carries": "Video na Studio ya Usanifu · Bidhaa ya DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ta",
+      "key": "not_installed",
+      "carries": "இங்கு நிறுவப்படவில்லை",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ta",
+      "key": "ab_sub",
+      "carries": "வீடியோ & வடிவமைப்பு ஸ்டுடியோ · DATUM Technology Group-இன் தயாரிப்பு",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "te",
+      "key": "ab_sub",
+      "carries": "వీడియో & డిజైన్ స్టూడియో · DATUM Technology Group యొక్క ఉత్పత్తి",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tg",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Маҳсулоти DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "th",
+      "key": "not_installed",
+      "carries": "ไม่ติดตั้งที่นี่",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "th",
+      "key": "pdf_textmode",
+      "carries": "ครั้งที่เข้าดูข้อความ: เบราว์เซอร์นี้ไม่มีโปรแกรมดู PDF ในบรรทัดดังนั้นหน้าจะถูกวาดจากข้อความของเอกสารเอง",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "th",
+      "key": "ab_sub",
+      "carries": "สตูดิโอวิดีโอและการออกแบบ · ผลิตภัณฑ์ของDATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tl",
+      "key": "not_installed",
+      "carries": "Huwag mag-install dito",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tl",
+      "key": "ab_sub",
+      "carries": "Video at Design Studio · Isang Produkto ng DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tr",
+      "key": "not_installed",
+      "carries": "buraya yerleştirilmemiş",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tr",
+      "key": "pdf_textmode",
+      "carries": "Metin Görünümü: Bu tarayıcı bir PDF görüntüleyiciye sahip değildir, bu nedenle sayfa belgenin kendi metinden çekilir.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "tr",
+      "key": "ab_sub",
+      "carries": "Video ve Tasarım Stüdyosu · DATUM Technology Group'un Bir Ürünüdür",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "uk",
+      "key": "not_installed",
+      "carries": "Тут не встановлено",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "uk",
+      "key": "pdf_textmode",
+      "carries": "Перегляд тексту: цей браузер не має вбудованого переглядача PDF, тому сторінка витягується з власного тексту документа.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "uk",
+      "key": "ab_sub",
+      "carries": "Video & Design Studio · Продукт DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ur",
+      "key": "not_installed",
+      "carries": "یہاں نصب نہیں کیا گیا",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ur",
+      "key": "pdf_textmode",
+      "carries": "متن کی دیکھ بھال: اس براؤزر میں کوئی ان لائن PDF ویئر نہیں ہے، لہذا صفحہ دستاویز کے اپنے متن سے نکالا جاتا ہے.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "ur",
+      "key": "ab_sub",
+      "carries": "ویڈیو اور ڈیزائن اسٹوڈیو · DATUM Technology Group کا ایک پروڈکٹ",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "uz",
+      "key": "not_installed",
+      "carries": "O‘z burda qo‘yadi",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "vi",
+      "key": "not_installed",
+      "carries": "Không cài đặt tại đây",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "vi",
+      "key": "pdf_textmode",
+      "carries": "Xem văn bản: trình duyệt này không có trình xem PDF trong dòng, vì vậy trang được rút ra từ văn bản của tài liệu.",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "vi",
+      "key": "ab_sub",
+      "carries": "Studio Thiết kế & Video · Một sản phẩm của DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "xh",
+      "key": "not_installed",
+      "carries": "Akukho installed apha",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "xh",
+      "key": "ab_sub",
+      "carries": "Ividiyo kunye nesitudiyo soYilo · Imveliso yeDATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "yi",
+      "key": "not_installed",
+      "carries": "אין אַוועקלייגן כאן",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "yi",
+      "key": "ab_sub",
+      "carries": "ווידעא & דיזיין סטודיאָ · א פּראָדוקט פון DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "yo",
+      "key": "not_installed",
+      "carries": "Ko si fi sori ẹrọ nibi",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "yo",
+      "key": "pdf_textmode",
+      "carries": "Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye Ọrọìwòye",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "yo",
+      "key": "ab_sub",
+      "carries": "Fidio & Oniru Studio · Ọja ti DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-CN",
+      "key": "not_installed",
+      "carries": "未在此安装",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-CN",
+      "key": "pdf_textmode",
+      "carries": "文本视图:本浏览器没有内线PDF视图,因此页面是从文档本身的文本中绘制的。",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-CN",
+      "key": "ab_sub",
+      "carries": "视频与设计工作室·DATUM Technology Group产品",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-TW",
+      "key": "not_installed",
+      "carries": "未在此安装",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-TW",
+      "key": "pdf_textmode",
+      "carries": "文本视图:本浏览器没有内线PDF视图,因此页面是从文档本身的文本中绘制的。",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Text view: this browser has no inline PDF viewer, so the page is drawn from the ",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zh-TW",
+      "key": "ab_sub",
+      "carries": "視訊與設計工作室·DATUM Technology Group產品",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zu",
+      "key": "not_installed",
+      "carries": "Ngaphandle kokufaka lapha",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "Not installed here",
+      "status": "awaiting-native-check"
+    },
+    {
+      "product": "ORION",
+      "locale": "zu",
+      "key": "ab_sub",
+      "carries": "Isitudiyo Sevidiyo Nedizayini · Umkhiqizo we-DATUM Technology Group",
+      "reads_as": "written by the translation route, origin=machine, reviewed=none - nobody has read it",
+      "observed": "2026-12-14",
+      "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
+      "status": "awaiting-native-check"
     }
   ]
 }
