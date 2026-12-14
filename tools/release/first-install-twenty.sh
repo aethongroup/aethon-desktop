@@ -17,6 +17,10 @@ ATTEMPTS=${ATTEMPTS:-20}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PROOF=${PROOF:-"$HERE/apk-install-proof.sh"}
 MANIFEST=${MANIFEST:-python3 "$HERE/apk-manifest.py"}
+# The launcher this device is expected to resolve HOME to once setup is done. Empty records and does
+# not fail; set, a different launcher is a refusal that names it, because a different launcher decides
+# who holds the focus and nothing measured under it is a measurement of the app.
+EXPECTED_LAUNCHER=${EXPECTED_LAUNCHER:-}
 
 cannot(){ echo "CANNOT MEASURE: $*"; exit 3; }
 
@@ -119,6 +123,17 @@ STUB
   env PATH="$dir/bin:$PATH" ATTEMPT_TIMEOUT=1 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/hang" bash "$0" >"$dir/out" 2>&1 || rc=$?
   if [ "$rc" = 1 ] && grep -q 'DID NOT FINISH' "$dir/out"; then echo "PASS self-test: an attempt that hangs is a counted, named failure"
   else echo "SELF-TEST FAIL: a hung attempt exited $rc, wanted 1; said: $(head -1 "$dir/out")"; bad=1; fi
+  # The declared launcher. Matching proceeds; a different one is refused by name rather than measured.
+  mkdir -p "$dir/bin3"
+  printf '#!/bin/bash\ncase "$*" in *getprop*) echo 1;; *resolve-activity*) echo com.android.launcher3/.uioverrides.QuickstepLauncher;; esac\nexit 0\n' > "$dir/bin3/adb"; chmod +x "$dir/bin3/adb"
+  rc=0
+  env PATH="$dir/bin3:$PATH" EXPECTED_LAUNCHER=com.android.launcher3 STUB_KILLS=0 STUB_COUNT="$dir/count-pin1" APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" bash "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 0 ] && grep -q 'the launcher is the one this gate declared' "$dir/out"; then echo "PASS self-test: the declared launcher matches and the run proceeds"
+  else echo "SELF-TEST FAIL: a matching declared launcher exited $rc, wanted 0; said: $(head -1 "$dir/out")"; bad=1; fi
+  rc=0
+  env PATH="$dir/bin3:$PATH" EXPECTED_LAUNCHER=com.google.android.apps.nexuslauncher STUB_KILLS=0 STUB_COUNT="$dir/count-pin2" APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" bash "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 3 ] && grep -q "declares launcher 'com.google.android.apps.nexuslauncher'" "$dir/out"; then echo "PASS self-test: a launcher that is not the declared one is refused by name"
+  else echo "SELF-TEST FAIL: a mismatched launcher exited $rc, wanted 3; said: $(head -1 "$dir/out")"; bad=1; fi
   rm -rf "$dir"
   return "$bad"
 }
@@ -148,7 +163,7 @@ setup_wait() {
     home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1)
     case "$home" in
       *sdksetup*) ;;
-      *) echo "the device finished setting up: HOME resolves to ${home:-<nothing>}"; return 0 ;;
+      *) SETUP_HOME="$home"; echo "the device finished setting up: HOME resolves to ${home:-<nothing>}"; return 0 ;;
     esac
     if [ "$waited" -ge "$ceiling" ]; then
       cannot "HOME still resolves to the setup activity '${home}' after ${ceiling}s, so this device never finished setting up. Nothing measured on it would be a measurement of the app, and no attempt was run."
@@ -157,6 +172,18 @@ setup_wait() {
   done
 }
 setup_wait
+
+# WHAT THE DEVICE RESOLVES, RECORDED ON EVERY RUN AND PINNED WHEN A CALLER DECLARES IT. On the AOSP image on
+# 2026-12-15 this read com.android.launcher3/.uioverrides.QuickstepLauncher once setup had finished. A
+# launcher that is not the declared one is not a failure of the build and not a device fault to be counted:
+# it is a different machine, so the gate says which launcher it got and refuses by name.
+echo "launcher=${SETUP_HOME:-<none>}"
+if [ -n "$EXPECTED_LAUNCHER" ]; then
+  case "$SETUP_HOME" in
+    *"$EXPECTED_LAUNCHER"*) echo "PASS: the launcher is the one this gate declared ($EXPECTED_LAUNCHER)" ;;
+    *) cannot "this gate declares launcher '$EXPECTED_LAUNCHER' and the image it got resolves home to '${SETUP_HOME:-<none>}'. A different launcher decides who holds the focus, so nothing measured here would be a measurement of the app, and no attempt was run." ;;
+  esac
+fi
 
 failed=0
 passed=0
