@@ -39,6 +39,11 @@ RECORD = os.path.join(HERE, 'fixture-coverage.json')
 # The record this repository ships. The debt file excuses findings in that record only; the self-test
 # swaps RECORD for a temporary one, and a debt list applied to it would be all stale entries.
 REAL_RECORD = RECORD
+# Writing a case in Python: put the diagnostic behind a helper named st_ok/st_bad rather than printing
+# "FAIL ..." at the call site. This pattern counts a print carrying FAIL as a refusal site, so three inline
+# case diagnostics read as three more rules with no cases behind them - measured on
+# tools/ci/lint-defaulted-inputs.py on 2026-12-14, where the cases existed, ran, and were invisible to the
+# count until they went through helpers.
 REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,80}'
                      r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK)')
 # A self-test records its cases as they run. Anything that says a case passed or failed is an assertion, in any
