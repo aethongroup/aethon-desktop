@@ -2,6 +2,11 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.43 - 2026-12-14
+- The Templates screen now offers only the templates that run on this device, and names the node type that is missing when one needs the server; the data steps - filter, sort, aggregate - run here instead of only on the server. // شاشة القوالب بقت بتعرض القوالب اللي بتشتغل على الجهاز ده بس، وبتقول أي نوع خطوة ناقص لما القالب محتاج السيرفر؛ وخطوات البيانات (الفلترة والترتيب والتجميع) بقت بتشتغل هنا مش على السيرفر بس.
+- The opening screen hides when the app has actually painted rather than on a timer, and the window keeps the product's name afterwards instead of the opening screen's internal marker. // شاشة البداية بقت تختفي لما التطبيق يرسم فعلاً مش بمؤقت، والنافذة بتحتفظ باسم المنتج بعدها بدل العلامة الداخلية لشاشة البداية.
+- 70 interface strings in 48 languages carried a translated placeholder, so a variable name reached the screen as a translated word; they now carry the English placeholder. // ٧٠ نص في الواجهة في ٤٨ لغة كانوا شايلين اسم متغير مترجم، فاسم المتغير كان بيظهر على الشاشة ككلمة مترجمة؛ دلوقتي بقوا شايلين الاسم الإنجليزي.
+
 ## 2.2.33 - 2026-12-12
 - The app now keeps a short record of its own launches and updates, carrying its version, the build it was made from and the platform it runs on; the record is rotated so it cannot grow. // التطبيق الآن يحتفظ بسجل قصير لمرات تشغيله وتحديثاته، يحمل رقم إصداره والبِلد الذي بُني منه والمنصة التي يعمل عليها، ويُستبدل دورياً فلا يكبر حجمه.
 
