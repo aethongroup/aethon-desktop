@@ -20,8 +20,19 @@ on:
     # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
     # to every branch.
     branches: [main]
+    # What the deploy READS, not only what it writes. Until 2026-12-14 this list was the worker's own
+    # directory, so a change to the generator that decides the router's table landed on main and
+    # deployed nothing - the pipeline believed it had rebuilt something it had not. A build whose own
+    # inputs are not in its filter is the same defect as a check pointed at the wrong file, one level
+    # up. The generator, the modules it imports, and the table it derives from are all inputs here.
     paths:
       - 'tools/release/datum-dl-worker/**'
+      - 'tools/release/derive-downloads.mjs'
+      - 'tools/release/dl-static-rules.mjs'
+      - 'tools/release/duplicate-names.mjs'
+      - 'tools/release/held-dl-paths.mjs'
+      - 'tools/release/iso-parts.mjs'
+      - 'tools/release/tag-families.mjs'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'

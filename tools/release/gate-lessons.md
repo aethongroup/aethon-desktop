@@ -2053,3 +2053,15 @@ a splat and no per-product lines - and each was correct about the artifact its a
 not a better guess: `tools/release/dl-static-rules.mjs` names the stage, holds one property list per stage, and
 every caller says which artifact it is checking. Before pointing a check at a file, say which of the files
 that look like it you mean.
+
+## A build whose inputs are not in its trigger has not rebuilt anything (measured 2026-12-14)
+
+The router deploy's path filter was the worker's own directory. The generator that decides what the router's
+static table contains lives one level up, so a fix to it landed on main, was green, and deployed nothing -
+and the next person to look would have found the same empty table and concluded the fix had failed. The
+sentence to keep: the thing that decides what the router serves was not in the list of paths that redeploy
+the router.
+
+The filter now names the generator, the modules it imports and the table it derives from. When a pipeline's
+inputs move outside its filter, the pipeline believes it has rebuilt something it did not, and nothing in a
+green run says otherwise.
