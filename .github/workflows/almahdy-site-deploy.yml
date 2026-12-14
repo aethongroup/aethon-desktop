@@ -307,7 +307,7 @@ jobs:
           node site/gate/smoke.mjs --url "$PREVIEW_URL" \
             || { echo "FAIL: the preview does not render a login, so it is not promoted. Nothing in production changed."; exit 1; }
           GOT_ID=$(curl -s "$PREVIEW_URL/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
-          test "$GOT_ID" = "$BUILT_ID" || { echo "FAIL: the preview serves id ${GOT_ID:-none}, the build is $BUILT_ID"; exit 1; }
+          test "$GOT_ID" = "$BUILT_ID" || { echo "FAIL[Prove the preview before production sees it]: the preview host $PREVIEW_URL serves id ${GOT_ID:-none}, the build is $BUILT_ID. Nothing was promoted."; exit 1; }
           # What a preview can prove about the API, and what it cannot. A preview deployment has no
           # production bindings: on 11 Dec this preview answered /api/health with 500 and the body
           # {"error":"no-db"} while production answered 401 - the function was in the upload and
@@ -332,7 +332,7 @@ jobs:
           done
           case "$CT" in
             application/json*) ;;
-            *) echo "FAIL: the preview answers an API path with '$CT' after 60s, not data - that is the shell page, so the worker is not in the upload"; exit 1 ;;
+            *) echo "FAIL[Prove the preview before production sees it]: the preview host $PREVIEW_URL answers /api/health with '$CT' after 60s, not data - that is the shell page, so the worker is not in the upload. Nothing was promoted."; exit 1 ;;
           esac
           if [ "$S" = "401" ]; then
             echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API (401)"
@@ -470,9 +470,9 @@ jobs:
             200:application/json*)
               case "$BODY" in
                 *'"ok":1'*|*'"ok": 1'*) echo "PROMOTE OK: production answers /api/health with the product's shape (HTTP 200, $BODY)" ;;
-                *) echo "FAIL: production answers /api/health with HTTP 200 but not the product's health shape (body: $BODY) - an auth error is not a health answer, and this tree is missing the public route"; exit 1 ;;
+                *) echo "FAIL[Promote to production]: the production alias $BASE answers /api/health with HTTP 200 but not the product's health shape (body: $BODY) - an auth error is not a health answer, and this tree is missing the public route. Deployment $ADDR answered $DADDR_S."; exit 1 ;;
               esac ;;
-            *) echo "FAIL: production answers /api/health $S '$CT' after 60s, not the product's health shape - the Functions are not in this upload"; exit 1 ;;
+            *) echo "FAIL[Promote to production]: the production alias $BASE answers /api/health $S '$CT' after 60s, not the product's health shape - the Functions are not in this upload. The deployment this run made is $ADDR, whose /api/health answered $DADDR_S (Functions attach to the alias, so that is propagation, not the finding)."; exit 1 ;;
           esac
 
       - name: The edge serves this build, not a mix
@@ -494,7 +494,7 @@ jobs:
             sleep 5
           done
           echo "version built=$TAG live=$GOT"
-          test "$GOT" = "$TAG" || { echo "FAIL: live still serves $GOT after 50s"; exit 3; }
+          test "$GOT" = "$TAG" || { echo "FAIL[The edge serves this build, not a mix]: the production alias $BASE still serves $GOT after 50s, and this build is $TAG"; exit 3; }
           test "$OK" = "1" || { echo "FAIL: served html never matched the build within 50s (served=$A built=$B)"; exit 5; }
           echo "content guard ok after $(( $(date +%s) - T0 ))s: served html md5 $A carries $TAG"
 
