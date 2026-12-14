@@ -96,6 +96,13 @@ jobs:
             exit 1
           fi
           test -f ferry/page/index.html || { echo "FAIL: ferry/page/index.html is missing, so the package would carry no page"; exit 1; }
+          # FERRY's whole job is the server it runs on the phone. A package built without the engine
+          # is a page with nothing serving it: it installs, opens, shows an address, and nothing on
+          # any other device can reach it. 0.1.9 went out exactly like that on 2026-12-14 - the caller
+          # passed no engine inputs, the assemble step printed "engine:" blank, and it built and
+          # published anyway. So the engine is a fact this guard checks, not a default it hopes for.
+          test -f ferry/engine/node/ferry-server.js || { echo "FAIL: FERRY ships no engine at ferry/engine/node/ferry-server.js, so the package would be a page with nothing serving it"; exit 1; }
+          grep -q '"name"' ferry/engine/package.json 2>/dev/null || { echo "FAIL: ferry/engine/package.json is missing, so the engine has no entry point to install"; exit 1; }
           python3 ferry/tools/release/fetch-page.py "" "$RUNNER_TEMP/page-check"
           echo "OK: version $FILE_VERSION, and the committed page copies byte for byte"
 
@@ -123,6 +130,11 @@ jobs:
       icon: ferry/desktop/build/icon.png
       fetcher: ferry/tools/release/fetch-page.py
       background: '#071018'
+      # The engine, named here and nowhere else. Empty engine inputs build a package that installs,
+      # opens and cannot serve anything - which is what shipped as 0.1.9.
+      engine: ferry/engine
+      engine_entry: node/ferry-server.js
+      engine_data_env: FERRY_DATA=ferry
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}
