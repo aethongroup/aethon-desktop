@@ -83,6 +83,33 @@ jobs:
           NOTE: ${{ inputs.note }}
         run: echo "${NOTE:-no note given}"
 
+      - name: The page's asset pins come from the bytes, not from a person
+        # Measured 2026-12-14: a CSS change was restamped but index.html still pinned app.css at the previous
+        # bytes, so a returning visitor kept the old stylesheet - the deploy's own check caught it, and the
+        # fix is this build, run where it belongs. A pin a person types is a pin that stops being true.
+        #
+        # It runs from cortex/site-src: build.mjs resolves its own tools and tests relative to the working
+        # directory, and from the repo root it looks for tests/open-mark-embedded.mjs, which is under
+        # cortex/site-src/tests - a MODULE_NOT_FOUND that reads like a broken build rather than a wrong cwd.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd cortex/site-src
+          node build.mjs 2>&1 | tail -20
+          cd ../..
+          # The build may move the tree's bytes, so the stamp it wrote is the one to deploy: print the four
+          # carriers so the log says whether they agree before anything leaves the runner.
+          python3 - <<'PY'
+          import json, re
+          page = open('cortex/site-src/public/index.html', encoding='utf-8').read()
+          meta = re.search(r'<meta name="build" content="([^"]*)"', page).group(1)
+          v = json.load(open('cortex/site-src/public/version.json'))['build']
+          m = json.load(open('cortex/site-src/public/manifest-files.json'))['build']
+          sw = re.search(r'cortex-([0-9a-z]+)', open('cortex/site-src/public/sw.js', encoding='utf-8').read()).group(1)
+          print('built carriers: page %s | cache %s | version.json %s | manifest %s' % (meta, sw, v, m))
+          assert len({meta, 'v'+sw if not sw.startswith('v') else sw, v, m}) == 1, 'the build left the carriers disagreeing'
+          PY
+
       - name: Deploy, and read the host back
         id: deploy
         shell: bash
