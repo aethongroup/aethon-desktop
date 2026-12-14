@@ -269,6 +269,22 @@ jobs:
           echo "ACT=$ACT" >> "$GITHUB_ENV"
           grep -E "^package:|^sdkVersion:|^targetSdkVersion:|^uses-permission:" ev/badging.txt | head -20 || true
 
+      # A drive that has never been watched refusing is a drive whose refusals may not work - and this one
+      # reported the app at fault five times on 2026-12-14 while the app was fine. Its own cases run before
+      # it measures anything, on a planted hierarchy and a stand-in adb, so no emulator is needed for this
+      # step and it cannot be skipped for lack of one.
+      - name: Prove the drive's refusals before the drive judges the app
+        shell: bash
+        run: |
+          set -eo pipefail
+          test -f tools/release/eon-two-press-drive.sh || { echo "FAIL: the drive is not in the tree, so nothing was proved"; exit 1; }
+          # The summary line is the reading; a run that printed cases but no summary has not finished.
+          bash tools/release/eon-two-press-drive.sh --self-test | tee /tmp/selftest.txt
+          grep -q "SELFTEST FAIL" /tmp/selftest.txt && { echo "FAIL: a case did not behave, see the lines above"; exit 1; }
+          # The count is read, not typed: a case that stopped running would otherwise leave a hardcoded
+          # expectation in this file going quietly stale.
+          awk '/selftest: [0-9]+\/[0-9]+ case\(s\) behaved/ { split($2, a, "/"); found = 1; if (a[1] != a[2] || a[1] == 0) { print "FAIL: " $2 " cases behaved"; bad = 1 } } END { if (!found) { print "FAIL: the self-test printed no summary line"; exit 1 } if (bad) exit 1 }' /tmp/selftest.txt
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

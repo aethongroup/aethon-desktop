@@ -12,6 +12,7 @@ the hierarchy, is a measurement of what the screen actually contains.
 """
 import argparse
 import re
+import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -196,6 +197,6 @@ if a.tap and not usable(hit):
           f"(min-side {a.min_side}, max-bottom {a.max_bottom or 'none'}), so a tap there would land elsewhere")
     sys.exit(3)
 if a.tap:
-    subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], check=False)
+    subprocess.run([os.environ.get("ADB", "adb"), "shell", "input", "tap", str(x), str(y)], check=False)
     print(f"tapped {x},{y}")
 sys.exit(0)
