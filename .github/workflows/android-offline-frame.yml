@@ -85,8 +85,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Per run, and nothing cancels anything: two frames of two products are two independent measurements,
+  # and a shared group with cancel-in-progress killed the IDENT run when the next dispatch landed
+  # (49299263913, cancelled 13:42 by run 49299999766). A cancelled measurement is a gap that reads like
+  # a failure.
+  group: frame-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   frame:
