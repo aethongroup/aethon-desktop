@@ -1496,14 +1496,24 @@ jobs:
             # commit changes a workflow file, where a push is refused because an installation token cannot
             # hold the `workflows` scope. Whichever path lands it, the assertion below still has to prove
             # the tag names the commit this job built, and the log says which path did it.
+            # The fallback is decided by the PUSH's exit status, not by an API read. Until 2026-12-14 the
+            # read was the oracle: it asked GET /git/ref/tags/<tag> and treated a non-zero answer as "the
+            # push failed". A read can fail for its own reasons - run 49271388756's read was refused 403
+            # while the job held contents: write - and then the step took the API path for a push that may
+            # well have landed, POST /git/refs was refused 403 as well, and the fallback overwrote
+            # TAG_CREATE so the push's own sentence was gone. EON lost its 1.12.24 cut to that.
+            # Both messages are kept now, labelled, so the next reader sees which of the two refused.
             TAG_PATH="push"
-            TAG_CREATE=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
-            if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1); PUSH_RC=$?
+            TAG_CREATE="push said: $(printf '%s' "${PUSH_OUT:-no answer}" | tr '\n' ' ')"
+            if [ "$PUSH_RC" != 0 ]; then
               TAG_PATH="api"
-              TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
+              API_OUT=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1); API_RC=$?
+              TAG_CREATE="$TAG_CREATE | api said: $(printf '%s' "${API_OUT:-no answer}" | tr '\n' ' ')"
+              echo "the push was refused (exit $PUSH_RC), so the ref was created through the API instead (exit $API_RC)"
             fi
-            echo "creating $TAG on $TAG_SHA by $TAG_PATH: ${TAG_CREATE:-no answer}"
+            echo "creating $TAG on $TAG_SHA by $TAG_PATH: $TAG_CREATE"
           fi
           if ! TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
             echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref}, and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
