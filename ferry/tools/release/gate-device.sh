@@ -356,6 +356,16 @@ sleep 1
 say "the permissions the app holds, as the phone sees them"
 adb shell dumpsys package app.ferry | grep -aA3 -E "runtime permissions|install permissions" > "$EV/package-perms.txt" 2>&1 || true
 adb shell cmd appops get app.ferry > "$EV/appops.txt" 2>&1 || true
+# The engine the page is rendered by, recorded on every run. On 2026-12-14 the search ring measured
+# 2x2 on this device and 248x248 on a laptop, and the whole difference was a CSS shorthand the
+# device's WebView does not have: `inset: 0` was ignored, so an absolutely positioned empty box sized
+# itself to nothing. A gate that does not record the engine it ran on cannot explain a rendering
+# difference, and a page that lays out on a new engine and collapses on an old one is broken for the
+# people who would install it. One line, and it is the first thing to read when a frame disagrees
+# with a render.
+adb shell dumpsys webviewupdate 2>/dev/null | grep -a "Current WebView package" > "$EV/webview.txt" 2>&1 || true
+[ -s "$EV/webview.txt" ] || echo "webview: the device did not report its WebView package" > "$EV/webview.txt"
+cat "$EV/webview.txt"
 cat "$EV/package-perms.txt"
 
 say "opening the picker the way a person opens it: the real prompt"
