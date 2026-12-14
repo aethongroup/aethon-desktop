@@ -56,6 +56,18 @@ the one in the repository. The test is in `tools/release/second-tree.sh`: build 
 compare the two builds with each other, then compare the build with the committed tree, and let only
 declared artifact paths differ. Full rule in `BUILD-IDENTITY.md`.
 
+## A check must be triggered by a change to anything it reads
+
+`build-id-invariant.yml` listed `lucid-web/**`, `prism/desk-src/app/**` and `cortex/site-src/public/**` as
+its paths - three narrow slices of the five web trees it actually derives ids from. On 2026-12-14 the IDENT
+lane pushed a stale id to `ident-web` twice and the check never ran on either push; it ran later, when
+something unrelated moved, and by then it was red for a reason that had nothing to do with the push that
+caused it. The red sat there for twenty-five minutes because nobody was told to look.
+
+The rule: a check's triggers are the set of files it reads. A path list narrower than the trees under test
+turns a check into a report on the last thing that happened to run, which is worse than no check - it reads
+as coverage.
+
 ## A refusal is not a measurement
 
 The rule this file keeps arriving at, so it goes first. `gh` declining to print a log, a tool exiting 3,

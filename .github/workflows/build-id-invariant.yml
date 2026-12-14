@@ -27,9 +27,17 @@ on:
       - 'tools/release/stamp-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
+      # EVERY WEB TREE THE INVARIANT READS. These were three narrow paths - lucid-web, prism/desk-src/app,
+      # cortex/site-src/public - and none of them is the whole of the tree each product's id is derived
+      # from. On 2026-12-14 the IDENT lane pushed a stale id to ident-web twice and this workflow never ran
+      # on either push, because ident-web was not in the list at all; it only ran when something else moved,
+      # and by then it was red for a different reason than the push that caused it. A check must be
+      # triggered by a change to anything it reads, or it reports on the last thing that happened to run.
+      - 'ident-web/**'
       - 'lucid-web/**'
-      - 'prism/desk-src/app/**'
-      - 'cortex/site-src/public/**'
+      - 'prism/desk-src/**'
+      - 'cortex/site-src/**'
+      - 'web/public/**'
   pull_request:
     # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
     # on the pull request rather than on every push to every branch. Read-only: nothing here
@@ -47,9 +55,17 @@ on:
       - 'tools/release/stamp-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
+      # EVERY WEB TREE THE INVARIANT READS. These were three narrow paths - lucid-web, prism/desk-src/app,
+      # cortex/site-src/public - and none of them is the whole of the tree each product's id is derived
+      # from. On 2026-12-14 the IDENT lane pushed a stale id to ident-web twice and this workflow never ran
+      # on either push, because ident-web was not in the list at all; it only ran when something else moved,
+      # and by then it was red for a different reason than the push that caused it. A check must be
+      # triggered by a change to anything it reads, or it reports on the last thing that happened to run.
+      - 'ident-web/**'
       - 'lucid-web/**'
-      - 'prism/desk-src/app/**'
-      - 'cortex/site-src/public/**'
+      - 'prism/desk-src/**'
+      - 'cortex/site-src/**'
+      - 'web/public/**'
   workflow_dispatch:
 
 permissions:
