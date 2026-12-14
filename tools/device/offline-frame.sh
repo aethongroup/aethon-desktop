@@ -17,6 +17,9 @@
 #   WAIT_ONLINE    seconds to let the app run online before the capture (default 40)
 #   WAIT_OFFLINE   seconds to let the app run offline before the capture (default 40)
 #   EVIDENCE_DIR   where the pictures and dumps are written (default: ev)
+#   TAP_LOGIN      1 to press the page's own button with the radio still off (default 0)
+#   TAP_NAME       the name typed into the first field (default: test)
+#   TAP_PASS       the passcode typed into the second field (default: 0000)
 #
 # Exit: 0 both frames taken, 3 the frame could not be taken (no adb, no APK, app never came to the
 # front, radio would not go off) - a refusal is never a verdict about the app.
@@ -28,6 +31,8 @@ APK=${APK:-}
 PKG=${PKG:-}
 ACT=${ACT:-}
 LABEL=${LABEL:-app}
+TAP_NAME=${TAP_NAME:-test}
+TAP_PASS=${TAP_PASS:-0000}
 WAIT_ONLINE=${WAIT_ONLINE:-40}
 WAIT_OFFLINE=${WAIT_OFFLINE:-40}
 
@@ -111,7 +116,18 @@ front() { # front <tag>
       if [ -n "$ACT" ]; then adb shell am start -n "$ACT" >/dev/null 2>&1 || true; fi
     fi
   done
-  adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m3 -E "mCurrentFocus|mFocusedApp" | tee "$OUT/$tag-not-front.txt"
+  # The polls and the dump at capture can disagree - run 49296903608 flagged "not in front" while the
+  # dump in the same step named the app as mCurrentFocus. A check that cries wolf teaches everyone to
+  # ignore it on the day it is right, so the last word is the dump kept as evidence, and when the two
+  # disagree the pass says so instead of asserting the wrong one.
+  local final
+  final=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m3 -E "mCurrentFocus|mFocusedApp")
+  printf '%s\n' "$final" > "$OUT/$tag-focus-at-capture.txt"
+  if printf '%s\n' "$final" | grep -q "$PKG"; then
+    echo "  front at $tag: the dump at capture names $PKG (the polls did not, and the dump wins)"
+    return 0
+  fi
+  printf '%s\n' "$final" | tee "$OUT/$tag-not-front.txt"
   adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m2 -E 'topResumedActivity|mResumedActivity' | tee -a "$OUT/$tag-not-front.txt"
   echo "  NOT IN FRONT at $tag: the capture below is not a picture of $PKG"
   return 1
@@ -280,6 +296,69 @@ shot 2-offline
 windump 2-offline
 uitext 2-offline
 applog 2-offline
+
+# --- the tap -------------------------------------------------------------------------------------
+# A screen that paints offline and a product that works offline are different claims, and only a press
+# tells them apart. With the radio still off, a name and a passcode are typed and the button is pressed;
+# what comes back is recorded in the page's own words and classified by whoever reads it.
+login_probe() { # login_probe <tag>
+  local tag=$1 name=$2 pass=$3 coords
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "$OUT/$tag-before-tap.xml" >/dev/null 2>&1 || true
+  coords=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r' | python3 -c '
+import sys,re,xml.etree.ElementTree as ET
+try: root=ET.fromstring(sys.stdin.read())
+except Exception: sys.exit(0)
+def centre(n):
+    m=re.findall(r"\d+", n.get("bounds") or "")
+    if len(m)!=4: return None
+    x1,y1,x2,y2=map(int,m); return ((x1+x2)//2,(y1+y2)//2,(x2-x1)*(y2-y1),y1)
+fields=[]; button=None; best=0
+for n in root.iter("node"):
+    if "EditText" in (n.get("class") or ""):
+        q=centre(n)
+        if q: fields.append(q)
+    t=(n.get("text") or "").strip()
+    if t in ("دخول","Login","Sign in"):
+        q=centre(n)
+        if q and q[2] > best: best=q[2]; button=q
+fields.sort(key=lambda q: q[3])
+out=[]
+if len(fields)>=1: out.append("field1 %d %d" % fields[0][:2])
+if len(fields)>=2: out.append("field2 %d %d" % fields[1][:2])
+if button: out.append("button %d %d" % button[:2])
+print("\n".join(out))
+')
+  echo "  tap plan: $(printf '%s' "$coords" | tr '\n' ' ')"
+  local f1 f2 bt
+  f1=$(printf '%s\n' "$coords" | awk '/^field1/{print $2" "$3}')
+  f2=$(printf '%s\n' "$coords" | awk '/^field2/{print $2" "$3}')
+  bt=$(printf '%s\n' "$coords" | awk '/^button/{print $2" "$3}')
+  if [ -z "$bt" ]; then
+    echo "  the page offers no button this harness can find, so no press was made"
+    return 1
+  fi
+  if [ -n "$f1" ]; then adb shell input tap $f1 >/dev/null 2>&1; sleep 1; adb shell input text "$name" >/dev/null 2>&1; fi
+  if [ -n "$f2" ]; then adb shell input tap $f2 >/dev/null 2>&1; sleep 1; adb shell input text "$pass" >/dev/null 2>&1; fi
+  sleep 1
+  adb logcat -c >/dev/null 2>&1 || true
+  echo "  pressing the button at $bt with the radio off"
+  adb shell input tap $bt >/dev/null 2>&1
+  local t
+  for t in 3 10 25; do
+    sleep 7
+    shot "3-after-tap-${t}s"
+    uitext "3-after-tap-${t}s"
+  done
+  adb logcat -d -v brief 2>/dev/null | grep -iE 'ALMAHDY|chromium|net::ERR|fetch|login|auth|UnknownHost|timeout' | tail -40 > "$OUT/$tag-after-tap-logcat.txt"
+  echo "  what the app said while the press was in flight:"
+  sed 's/^/    tap| /' "$OUT/$tag-after-tap-logcat.txt"
+}
+
+if [ "${TAP_LOGIN:-0}" = "1" ]; then
+  echo "=== the tap: name '${TAP_NAME:-test}', passcode of ${#TAP_PASS} characters, radio still off"
+  login_probe 3-tap
+fi
 
 echo
 echo "=== what this recorded"

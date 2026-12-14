@@ -54,6 +54,22 @@ on:
         required: false
         default: '40'
         type: string
+      tap_login:
+        description: 'Press the page''s own button with the radio still off, and record what comes back'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+      tap_name:
+        description: Name typed into the first field before the press (ASCII - adb input cannot type Arabic)
+        required: false
+        default: 'test'
+        type: string
+      tap_pass:
+        description: Passcode typed into the second field before the press
+        required: false
+        default: '0000'
+        type: string
       device_profile:
         description: AVD device profile
         required: false
@@ -173,6 +189,9 @@ jobs:
           WAIT_ONLINE: ${{ inputs.wait_online }}
           WAIT_OFFLINE: ${{ inputs.wait_offline }}
           EVIDENCE_DIR: ev
+          TAP_LOGIN: ${{ inputs.tap_login == 'true' && '1' || '0' }}
+          TAP_NAME: ${{ inputs.tap_name }}
+          TAP_PASS: ${{ inputs.tap_pass }}
         with:
           api-level: 34
           target: ${{ inputs.target }}
