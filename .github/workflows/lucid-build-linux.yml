@@ -216,6 +216,24 @@ jobs:
 
           retention-days: 3
 
+      - name: The release says which build it packages, beside its artifacts
+        # A desktop release is a .dmg, an .exe, an AppImage and a .deb, and none of them can be opened without a
+        # reader per format - which is why /dl/lucid/mac could hand out a release four versions behind the site
+        # and nothing said so. The leg that built the container writes down the one fact a comparison needs,
+        # from the sw.js it packaged rather than from a number typed into a workflow, and uploads it while the
+        # release is still a draft.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${{ inputs.tag }}"
+          WEBV=$(grep -oE 'const C = "v[0-9a-z]+"' /tmp/p/www/sw.js | grep -oE 'v[0-9a-z]+' | head -1)
+          test -n "$WEBV" || { echo 'FAIL: the packaged web has no build id in its sw.js, so the release cannot say which build it carries'; exit 1; }
+          node tools/release/desk-identity.mjs --container linux --build "$WEBV" --version "${{ inputs.version }}" --commit "$GITHUB_SHA" --payload "${{ inputs.payload_tag }}" --out build-identity-linux.json
+          gh release upload "$TAG" build-identity-linux.json --repo aethongroup/aethon-desktop --clobber
+          gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' | grep -qx 'build-identity-linux.json' || { echo 'FAIL: the identity document is not on the release after the upload'; exit 1; }
+
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:

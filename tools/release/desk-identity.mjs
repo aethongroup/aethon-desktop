@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+/* Write the small document a desktop release publishes beside its artifacts, so the release can be compared
+ * with the site it was cut for long after the run that built it is gone.
+ *
+ * Why a document and not a reader: the alternative is a container reader per format - deb, exe, dmg, AppImage -
+ * each of which has to unpack a different packaging to find the same one-line fact. Four readers is four things
+ * to be wrong, and the release already knows what it built. So the leg that built it writes it down, in the
+ * same JSON shape the Android APK carries inside assets/, and desk-behind-fleet.sh reads it with the same
+ * comparison and the same verdicts as apk-behind-fleet.sh.
+ *
+ * The build id is not taken from an argument the caller could get wrong: it is passed in from the sw.js the leg
+ * packaged, which is the file that ships. This script refuses an empty or malformed id rather than writing a
+ * document that says nothing - a release with an identity document that names no build is worse than one with
+ * no document, because it looks measured.
+ *
+ * usage:
+ *   desk-identity.mjs --container mac --build vf27fe9f --version 1.10.35 \
+ *                     --commit "$GITHUB_SHA" --payload lucide-payload-v909 --out build-identity-mac.json
+ */
+import fs from 'node:fs';
+
+const args = process.argv.slice(2);
+const arg = (name, dflt = '') => {
+  const i = args.indexOf('--' + name);
+  return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : dflt;
+};
+
+const container = arg('container');
+const build = arg('build').trim();
+const version = arg('version').trim();
+const commit = arg('commit').trim();
+const payload = arg('payload').trim();
+const product = arg('product', 'lucid');
+const out = arg('out');
+
+const die = (why) => { console.log('COULD-NOT-RUN: ' + why); process.exit(3); };
+
+if (!container) die('no --container was given, so the document would not say which format it describes');
+if (!out) die('no --out was given, so there is nowhere to write the document');
+if (!build) die('no --build was given, and a document that names no build looks measured without being it');
+// A build id is a v followed by hex or a stamp ending in a number; anything else is a version, a path or a
+// sentence, and writing it down as the build would make every later comparison meaningless.
+if (!/^v?[0-9a-zA-Z][0-9a-zA-Z._-]*$/.test(build) || /^[0-9]+\.[0-9]+/.test(build)) {
+  die('"' + build + '" is not a build id - it looks like a version or a path, and a document naming a version as '
+      + 'its build would compare a version against a build forever');
+}
+if (!version) die('no --version was given, so the document could not say which version it is');
+
+const doc = {
+  product,
+  container,
+  build,
+  version,
+  source_commit: commit || null,
+  payload: payload || null,
+  cut_at: new Date().toISOString(),
+  note: 'Written by the leg that built this container, from the sw.js it packaged. Read by '
+      + 'tools/release/desk-behind-fleet.sh, which compares build with the build its site serves.'
+};
+fs.writeFileSync(out, JSON.stringify(doc, null, 1) + '\n');
+console.log('identity: ' + out + ' -> ' + JSON.stringify({ container, build, version }));

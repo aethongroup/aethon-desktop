@@ -1,0 +1,17 @@
+# Which published desktop releases package a web build, and the site whose build they must match.
+# family		site						label	owner	fifth column: a reason (NOT APPLICABLE) or HOLD: <why>
+#
+# Same rules as apk-behind-sites.tsv: every family that publishes a desktop release has a row, a family whose
+# site serves no build is listed with a dash and the reason, an owner is a LANE NAME and never an agent id, and
+# NO ROW MAY SAY "unowned".
+#
+# A release that publishes no build-identity document is NOT a gap in this file - it is the finding, and the
+# run names it with its tag. Releases cut before 2026-12-14 predate the document; from that date each leg
+# publishes build-identity-<container>.json beside its artifacts, and this file measures what it says.
+lucid-desktop		https://lucid-aethon.pages.dev		LUCID desktop	LUCID build lane
+eon-desktop		https://aethon-eon.pages.dev		EON desktop	EON lane
+prism-desktop		https://prism-axd.pages.dev		PRISM desktop	PRISM lane
+nur-desktop		https://nur-bpc.pages.dev		NUR desktop	Prophets/NUR lane
+forge-desktop		https://aethonforge.pages.dev		FORGE desktop	FORGE lane
+forge-mac		https://aethonforge.pages.dev		FORGE mac	FORGE lane
+ident-mac		https://sentrix.aethongroup.workers.dev	IDENT mac	IDENT lane

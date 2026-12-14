@@ -21,6 +21,12 @@ have one, otherwise builds, otherwise whatever key they share. A key that says "
                 than a reader that could not find an id - the two must never print the same thing.
 
 usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
+       apk-vs-site.py --doc FILE --site URL|FILE [--product NAME]
+         --doc reads the identity from a published document instead of from inside an artifact. A desktop
+         release cannot be opened without a container reader per format, and it should not need one: it
+         publishes a small build-identity asset beside its artifacts, and that document is read here with the
+         same pairing and the same verdicts as an APK. Two readers with two sets of words would drift apart
+         exactly where they must agree.
        apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
@@ -239,6 +245,9 @@ CASES = [
     ('a document that declares no web build and also names one',
      {'assets/version.json': '{"web_build":"none","build":"vAAAA","version":"1.0.0"}'},
      '{"build":"vAAAA"}', 3, 'contradicts itself'),
+    # A published identity document instead of an artifact: the same pairing, the same verdicts.
+    ('a document that names an older build', {'__doc__': '{"product":"x","build":"vAAAA","version":"1.0.0","container":"mac"}'},
+     '{"build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('a site that names no build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x"}', 3, 'COULD-NOT-RUN'),
     ('an artifact that names no build', {'assets/notes.txt': 'hello'},
@@ -252,9 +261,13 @@ def _fixtures(tmp):
     made = []
     for i, (name, members, site, want_rc, want_word) in enumerate(CASES):
         apk = os.path.join(tmp, 'apk-%d.apk' % i)
-        with zipfile.ZipFile(apk, 'w') as zf:
-            for member, body in members.items():
-                zf.writestr(member, body)
+        if '__doc__' in members:
+            with open(apk, 'w', encoding='utf-8') as f:
+                f.write(members['__doc__'])
+        else:
+            with zipfile.ZipFile(apk, 'w') as zf:
+                for member, body in members.items():
+                    zf.writestr(member, body)
         site_path = os.path.join(tmp, 'site-%d.json' % i)
         if site is not None:
             with open(site_path, 'w', encoding='utf-8') as f:
@@ -269,7 +282,8 @@ def suite(script, tmp):
     """Run every case against one script. Returns (passed, failed) lists of names."""
     passed, failed = [], []
     for name, apk, site, want_rc, want_word in _fixtures(tmp):
-        r = subprocess.run([sys.executable, script, '--apk', apk, '--site', site, '--product', 'x'],
+        flag = '--doc' if open(apk, 'rb').read(1) == b'{' else '--apk'
+        r = subprocess.run([sys.executable, script, flag, apk, '--site', site, '--product', 'x'],
                            capture_output=True, text=True, timeout=120)
         out = (r.stdout or '') + (r.stderr or '')
         if r.returncode == want_rc and want_word in out:
@@ -319,26 +333,59 @@ def main():
     if '--self-test' in sys.argv[1:]:
         return self_test()
     ap = argparse.ArgumentParser()
-    ap.add_argument('--apk', required=True)
+    ap.add_argument('--apk')
+    ap.add_argument('--doc')
     ap.add_argument('--site', required=True)
     ap.add_argument('--product', default='')
     a = ap.parse_args()
+    if not a.apk and not a.doc:
+        print('usage: apk-vs-site.py (--apk FILE | --doc FILE) --site URL|FILE')
+        return 2
     label = a.product or 'this product'
 
-    decl, note, contradiction = read_declaration(a.apk)
-    if contradiction:
-        print('COULD-NOT-RUN %s: %s' % (label, contradiction))
-        return 3
-    if decl:
-        print('NO WEB BUILD: %s declares web_build "none" in %s - there is nothing for this APK to be '
-              'behind, and that is the artifact saying so rather than a reader failing to find an id.%s'
-              % (label, decl, ' ' + note if note else ''))
-        return 4
+    if a.doc:
+        # The published document is the artifact's own statement about itself, so it is read exactly as a
+        # document inside an APK is read - including the no-web-build declaration, which a desktop release can
+        # make for the same reason a phone package can.
+        try:
+            with open(a.doc, encoding='utf-8') as f:
+                doc = json.load(f)
+        except Exception as e:
+            print('COULD-NOT-RUN %s: the identity document could not be read (%s)' % (label, e))
+            return 3
+        if not isinstance(doc, dict):
+            print('COULD-NOT-RUN %s: the identity document is not a JSON object, so it names no build' % label)
+            return 3
+        wb = doc.get('web_build')
+        if isinstance(wb, str) and wb.strip().lower() == 'none':
+            if usable(doc.get('build')) or usable(doc.get('stamp')):
+                print('COULD-NOT-RUN %s: it declares web_build "none" and also names a web build (%s), so the '
+                      'document contradicts itself' % (label, doc.get('build') or doc.get('stamp')))
+                return 3
+            print('NO WEB BUILD: %s declares web_build "none" in %s - there is nothing for it to be behind'
+                  % (label, a.doc))
+            return 4
+        ids = ids_from(doc)
+        if not ids:
+            print('COULD-NOT-RUN %s: the identity document names no build, stamp, payload or version, so there '
+                  'is nothing to compare' % label)
+            return 3
+        cands, why = [(a.doc, ids)], None
+    else:
+        decl, note, contradiction = read_declaration(a.apk)
+        if contradiction:
+            print('COULD-NOT-RUN %s: %s' % (label, contradiction))
+            return 3
+        if decl:
+            print('NO WEB BUILD: %s declares web_build "none" in %s - there is nothing for this APK to be '
+                  'behind, and that is the artifact saying so rather than a reader failing to find an id.%s'
+                  % (label, decl, ' ' + note if note else ''))
+            return 4
 
-    cands, why = read_packaged(a.apk)
-    if cands is None:
-        print('COULD-NOT-RUN %s: %s' % (label, why))
-        return 3
+        cands, why = read_packaged(a.apk)
+        if cands is None:
+            print('COULD-NOT-RUN %s: %s' % (label, why))
+            return 3
     sids, ssrc = read_site(a.site)
     if sids is None:
         print('COULD-NOT-RUN %s: %s, so the build the site is serving was not read' % (label, ssrc))

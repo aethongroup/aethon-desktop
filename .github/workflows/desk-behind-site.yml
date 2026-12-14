@@ -1,0 +1,41 @@
+name: Desktop releases against the sites they package
+# The gap this exists for: /dl/lucid/mac handed a Mac user lucid-desktop-v1.10.30 while the site advertised
+# 1.10.34, and nothing reported it. apk-behind-site.yml compares Android only, and a .dmg cannot be opened
+# without a container reader per format - so every desktop release was outside every check.
+#
+# Each desktop leg now publishes build-identity-<container>.json beside its artifacts, and this compares that
+# document with the build the site serves, using the same reader and the same verdicts as the APK sweep.
+#
+# Dispatch-only for now, and the reason is honest: every release cut before 2026-12-14 publishes no identity
+# document, so the first scheduled run would be red on seven families that are not red - they are unmeasurable
+# until they are next cut. A check that is red for a reason nobody can act on is furniture. It gets a schedule
+# once the fleet has been cut once with the document.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One family (e.g. lucid-desktop). Empty runs every family in tools/release/desk-behind-sites.tsv'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  desktop-behind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The suite proves it can still go red
+        run: |
+          python3 tools/release/apk-vs-site.py --self-test
+          bash tools/release/desk-behind-fleet.sh --self-test
+      - name: Which desktop releases package a web build older than their site's
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "${{ inputs.only }}" ]; then
+            bash tools/release/desk-behind-fleet.sh --only "${{ inputs.only }}"
+          else
+            bash tools/release/desk-behind-fleet.sh
+          fi
