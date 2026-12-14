@@ -279,6 +279,27 @@ apk_package() { # <apk> -> the package id, or nothing
 apk_declares_listener() {
   unzip -p "$1" AndroidManifest.xml 2>/dev/null | strings -el 2>/dev/null | grep -q 'OmniNotifications'
 }
+# The activity to start, also read out of the APK. Composing it as "$PKG/.MainActivity" is what run
+# 49238199138 died on: the Full flavour changes the applicationId, not the Java package, so
+# com.aethon.omniverse.full/.MainActivity resolved to com.aethon.omniverse.full.MainActivity, which does
+# not exist. `am start` answered "Error type 3 ... does not exist" and exited 0, so the proof went on to
+# judge a launcher screen. The APK knows its own launchable activity; ask it.
+apk_launchable() { # <apk> -> the launchable activity's class, or nothing
+  local a out
+  for a in aapt2 aapt; do
+    command -v "$a" >/dev/null 2>&1 || continue
+    out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -1)
+    [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+  done
+  if [ -n "${ANDROID_HOME:-}" ]; then
+    a=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+    if [ -n "$a" ]; then
+      out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -1)
+      [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+    fi
+  fi
+  return 0
+}
 
 DERIVED=$(apk_package "$APK")
 if [ -z "$DERIVED" ]; then
@@ -286,10 +307,15 @@ if [ -z "$DERIVED" ]; then
   exit 3
 fi
 PKG="$DERIVED"
-ACT="$PKG/.MainActivity"
+CLASS=$(apk_launchable "$APK")
+if [ -z "$CLASS" ]; then
+  echo "COULD-NOT-RUN: the APK's launchable activity could not be read out of $(basename "$APK"). Composing one from the package id is how the Full proof started the wrong component and judged the launcher. Nothing was installed and nothing was measured."
+  exit 3
+fi
+ACT="$PKG/$CLASS"
 EXPECT_SVC=""
 if apk_declares_listener "$APK"; then EXPECT_SVC="OmniNotifications"; fi
-echo "the APK's own identity: package $PKG, notification listener ${EXPECT_SVC:-none declared}"
+echo "the APK's own identity: package $PKG, activity $ACT, notification listener ${EXPECT_SVC:-none declared}"
 echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
 
 # A frame with no content in it is a blank app: measure it rather than eyeball it. ffmpeg's signalstats
@@ -328,6 +354,11 @@ adb shell settings put system user_rotation 0 >/dev/null 2>&1
 adb shell wm size reset >/dev/null 2>&1
 adb logcat -c >/dev/null 2>&1
 adb shell am start -W -n "$ACT" > ev/start.txt 2>&1 || fail "the launcher could not start $ACT"
+# `am start` exits 0 while answering "Error type 3 ... does not exist" - run 49238199138 proved it, and the
+# proof then spent two minutes judging a launcher screen. The start's own words are the check.
+if grep -qE '^Error|does not exist|Error type' ev/start.txt; then
+  fail "the launcher refused to start $ACT: $(grep -m1 -E '^Error|does not exist' ev/start.txt | sed 's/^ *//')"
+fi
 # The page's own signal, waited for rather than slept through.
 for i in $(seq 1 30); do
   adb logcat -d -s ${TAG}:I > ev/launch.logcat.txt 2>/dev/null || true
