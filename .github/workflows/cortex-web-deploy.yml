@@ -102,7 +102,19 @@ jobs:
           # and a deploy that never actually compared the marks is not a deploy that proved them.
           python3 -m pip install --quiet --disable-pip-version-check pillow
           npm ci --no-audit --no-fund 2>&1 | tail -2
-          node build.mjs 2>&1 | tail -20
+          # A failed build must say why. This used to be "node build.mjs 2>&1 | tail -20", and a Node failure
+          # ends in a stack dump whose last twenty lines are "stdout: null, stderr: null / Node.js v22" - so
+          # the step refused with the command and not one word of the cause. Measured 2026-12-14: the deploy
+          # for v5b6236a failed here and named nothing, and the same gap was fixed in second-tree.sh an hour
+          # earlier. Capture the log, then print the head (where a Node error states its cause) and the lines
+          # that state a verdict (where a guard states it).
+          if ! node build.mjs > /tmp/cortex-build.log 2>&1; then
+            echo "FAIL: node build.mjs failed in cortex/site-src. Its output, first lines and the lines that state a verdict:"
+            head -6 /tmp/cortex-build.log | sed 's/^/  /'
+            grep -m4 -iE 'FAIL|Error:|refused|cannot|not in the baseline' /tmp/cortex-build.log | sed 's/^/  /' || true
+            exit 1
+          fi
+          tail -3 /tmp/cortex-build.log
           cd "$GITHUB_WORKSPACE"
           # Everything the build owns must already be committed, byte for byte, except version.json's
           # source_commit - the one field a tree cannot hold, because a commit cannot name itself.
