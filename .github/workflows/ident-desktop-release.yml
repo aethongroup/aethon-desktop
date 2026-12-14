@@ -1617,6 +1617,31 @@ jobs:
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
           if ($code -ne 0) { throw "online app test failed" }
+      - name: Every file the page asks for is served by the app
+        # 2.2.45 shipped the catalogue tag and answered 404 for the file it named, so the first screen stayed
+        # blank in the installer. Nothing compared the page's own references with the routes the app serves.
+        # This starts the installed app, asks every same-origin file its page references, and fails naming the
+        # route and the status. A page route that 404s is a blank screen for the person, not an error they see.
+        if: always() && steps.hostcheck.outcome == 'success'
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\proof\IDENT.exe"
+          $env:AETHON_NOGPU = "1"
+          $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9337' -PassThru
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) {
+            Start-Sleep -Seconds 2
+            try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3737/' -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -eq 200) { $up = $true } } catch {}
+          }
+          if (-not $up) {
+            Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
+            Write-Host "COULD-NOT-MEASURE: the installed app did not answer on 127.0.0.1:3737, so its page routes were not asked"
+            exit 3
+          }
+          node tools/release/page-routes.mjs --base http://127.0.0.1:3737
+          $code = $LASTEXITCODE
+          Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
+          if ($code -ne 0) { throw "the app does not serve every file its own page asks for" }
       - name: In-app updater test
         if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
