@@ -219,7 +219,10 @@ jobs:
           # variable set on the line above is empty on the line below. The style shots run after the gate
           # whether or not the gate passed - the frames are evidence either way - and the gate's own exit
           # code is the one the run ends with.
-          script: |
+          # >- and not | : the action substitutes this value into its own one-line if/else, and a literal
+          # block carries a trailing newline that splits that line in two - the shell then gets an `if`
+          # with no `fi` and the gate dies before it runs a single row (run 49253121726, 2026-12-14).
+          script: >-
             bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
           api-level: '33'
           # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and
