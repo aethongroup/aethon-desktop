@@ -13,7 +13,7 @@
 # usage: bash tools/ci/emu-script-shape-test.sh
 set -uo pipefail
 rc=0
-CASES_DECLARED=7
+CASES_DECLARED=9
 cases=0
 st_case() { cases=$((cases + 1)); echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; rc=1; }
@@ -25,11 +25,13 @@ old_form() {  # <script> <timeout-minutes>
   return $?
 }
 
-# The new form: the same command line the action now runs, with the script arriving in the environment.
+# The new form: the same command line the action now runs, with the script arriving in the environment under
+# a namespaced name, and the exit 3/4 summary line the action writes so a could-not-measure is visible at the
+# run level instead of only inside the step.
 new_form() {  # <script> <timeout-minutes>
   # GATE_TM is passed whole, unit included, so a case can shorten the ceiling to a few seconds: the
   # branch is the same code either way and the test does not have to spend a minute proving it.
-  GATE_SCRIPT="$1" GATE_TM="$2" sh -c 'GATE_SH=$(mktemp); printf "%s" "$GATE_SCRIPT" > "$GATE_SH"; if [ "$GATE_TM" != "0" ]; then timeout --signal=TERM --kill-after=90 "$GATE_TM" sh "$GATE_SH"; rc=$?; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within $GATE_TM minutes and was stopped."; exit 3; fi; exit $rc; else sh "$GATE_SH"; fi' 2>&1
+  AETHON_EMU_GATE_SCRIPT="$1" GATE_TM="$2" sh -c 'GATE_SH=$(mktemp); printf "%s" "$AETHON_EMU_GATE_SCRIPT" > "$GATE_SH"; if [ "$GATE_TM" != "0" ]; then timeout --signal=TERM --kill-after=90 "$GATE_TM" sh "$GATE_SH"; rc=$?; else sh "$GATE_SH"; rc=$?; fi; if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then echo "COULD-NOT-RUN: the gate did not finish within $GATE_TM and was stopped."; rc=3; fi; if [ "$rc" = "3" ] || [ "$rc" = "4" ]; then if [ "$rc" = "3" ]; then WHAT="COULD NOT MEASURE"; else WHAT="NOT APPLICABLE"; fi; echo "- **$WHAT** (gate exit $rc)" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; echo "::warning title=gate exit $rc - $WHAT::green is not a pass"; fi; exit $rc' 2>&1
   return $?
 }
 
@@ -89,6 +91,27 @@ if [ "$src" = 4 ]; then
   st_case "with a ceiling set, a short script's own exit status still comes through"
 else
   fail "with a ceiling set, a short script's status came back as $src ('$out')"
+fi
+
+# 7. a caller that already has a GATE_SCRIPT of its own does not break the gate: the action's variable is
+# namespaced, which is the defect of 10d50fff1 - control-gate-pair.sh read GATE_SCRIPT as a path, received the
+# whole command line as a filename, said "is not there", and exited 3 twice.
+decoy=$(mktemp)
+printf '#!/bin/sh\necho DECOY RAN\n' > "$decoy"; chmod +x "$decoy"
+out=$(GATE_SCRIPT="$decoy" AETHON_EMU_GATE_SCRIPT="echo real" GATE_TM=0 sh -c 'GATE_SH=$(mktemp); printf "%s" "$AETHON_EMU_GATE_SCRIPT" > "$GATE_SH"; sh "$GATE_SH"' 2>&1)
+if [ "$(printf '%s' "$out" | tr -d '\r')" = "real" ] && ! printf '%s' "$out" | grep -q 'DECOY RAN'; then
+  st_case "a caller's own GATE_SCRIPT is not read by the action, so one name no longer means two things"
+else
+  fail "the action read the caller's GATE_SCRIPT: '$out'"
+fi
+
+# 8. and a gate that could not measure leaves a line in the job summary, so the run list shows it
+SUM=$(mktemp)
+out=$(GITHUB_STEP_SUMMARY="$SUM" new_form $'echo row\nexit 3\n' 0); src=$?
+if [ "$src" = 3 ] && grep -q 'COULD NOT MEASURE' "$SUM" && printf '%s' "$out" | grep -q '::warning'; then
+  st_case "a gate that exits 3 leaves COULD NOT MEASURE in the job summary and a warning, and still exits 3"
+else
+  fail "an exit 3 left nothing in the summary (exit $src, summary '$(cat "$SUM")')"
 fi
 
 echo "CASES RUN: $cases"
