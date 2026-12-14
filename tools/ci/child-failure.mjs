@@ -25,6 +25,15 @@ import { execFileSync } from 'node:child_process';
 
 const first = (s, n = 3) => String(s || '').trim().split('\n').filter(Boolean).slice(0, n).join(' | ');
 
+// A traceback puts its reason on the LAST line, so keeping only the first three loses the exception and keeps
+// the frame headers. Measured 2026-12-14: a python child died in the deploy and the log said
+// "Traceback (most recent call last): | File ... line 77 | raise SystemExit(main())" and nothing else.
+const keep = (s, n = 3) => {
+  const all = String(s || '').trim().split('\n').filter(Boolean);
+  if (all.length <= n) return all.join(' | ');
+  return all.slice(0, n - 1).join(' | ') + ' | ... last: ' + all[all.length - 1];
+};
+
 /**
  * whyFailed(error) -> a single line naming what the child said and how it ended.
  * @param {any} e the error a child-process call threw
@@ -32,8 +41,8 @@ const first = (s, n = 3) => String(s || '').trim().split('\n').filter(Boolean).s
  */
 export function whyFailed(e, lines = 3) {
   if (e == null) return 'it failed with no error object at all, so nothing here can say why';
-  const out = first(e.stdout, lines);
-  const err = first(e.stderr, lines);
+  const out = keep(e.stdout, lines);
+  const err = keep(e.stderr, lines);
   const ended = e.status != null ? 'exit ' + e.status : (e.signal ? 'killed by ' + e.signal : 'exit unknown');
   const parts = [];
   if (err) parts.push('stderr: ' + err);
@@ -54,6 +63,8 @@ const selfTest = () => {
     ['neither', { status: 127, stdout: '', stderr: '' }, ['exit 127', 'printed nothing on stdout or stderr']],
     ['no error object', null, ['no error object']],
     ['signalled', { signal: 'SIGKILL', stdout: '', stderr: '' }, ['killed by SIGKILL']],
+    ['a traceback', { status: 1, stdout: '', stderr: 'Traceback (most recent call last):\n  File "a.py", line 77\n    raise SystemExit(main())\nModuleNotFoundError: No module named \'PIL\'\n' },
+      ['ModuleNotFoundError', 'line 77']],
   ];
   let fails = 0;
   for (const [name, err, wants] of cases) {

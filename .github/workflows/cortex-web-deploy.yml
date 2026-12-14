@@ -96,6 +96,9 @@ jobs:
         run: |
           set -euo pipefail
           cd cortex/site-src
+          # The opening screen mark check needs Pillow; without it the check can only report COULD-NOT-RUN,
+          # and a deploy that never actually compared the marks is not a deploy that proved them.
+          python3 -m pip install --quiet --disable-pip-version-check pillow
           npm ci --no-audit --no-fund 2>&1 | tail -2
           node build.mjs 2>&1 | tail -20
 
