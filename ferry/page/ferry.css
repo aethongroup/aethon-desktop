@@ -1001,7 +1001,11 @@ html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
 .ph-serve.is-moving .ph-dot { animation: phPulse 1.6s ease-in-out infinite; }
 @keyframes phPulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
-.ph-radar { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 4px auto 0; display: grid; place-items: center; }
+/* The height is written out rather than taken from aspect-ratio: on his phone the box came back
+ * zero-height, so the ring inside it had nothing to be and the address simply overflowed a box that
+ * did not exist - the screen looked like it had no dial at all. A width and a height cannot disagree
+ * the way a width and an aspect-ratio can. */
+.ph-radar { position: relative; width: min(78vw, 300px); height: min(78vw, 300px); margin: 4px auto 0; display: grid; place-items: center; }
 .ph-dialsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The search ring: one circle, the size of the box it is in. Nothing turns and nothing measures. */
 .ph-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--ring-line);

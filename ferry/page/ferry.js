@@ -726,6 +726,10 @@
       // was "Choose files": the run drove the file picker, waited for a Download row the file picker
       // never has, and called a live screen a stall for three runs. A control the page can name is a
       // control the gate can press.
+      // The ring is a shape, not a control, and it is reported so the gate can say whether it is
+      // there: a ring that renders at zero height is invisible on the screen and invisible in every
+      // check that only looks for controls.
+      add('ring', document.querySelector('.ph-ring'));
       add('files', document.getElementById('btnFiles'));
       add('folder', document.getElementById('btnFolder'));
       add('settings', document.getElementById('btnSettings'));

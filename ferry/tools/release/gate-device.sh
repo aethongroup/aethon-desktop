@@ -1079,6 +1079,15 @@ adb shell wm size >> "$EV/his-size.txt" 2>&1 || true
 adb shell wm density >> "$EV/his-size.txt" 2>&1 || true
 cat "$EV/his-size.txt"
 shot his-size-home
+# The ring has to exist as a shape on the screen, not just in the markup: it is reported only when it
+# has a width and a height, so its absence here is the difference between a dial and a gap.
+if rows_now; then
+  if jq -e 'has("ring")' "$EV/rows.json" >/dev/null 2>&1; then
+    echo "the search ring is on screen at $(jq -c '.ring' "$EV/rows.json")"
+  else
+    bad "the page reports no ring, so the dial area is a gap with an address floating in it"
+  fi
+fi
 # The theme row cycles system -> dark -> light, and the window strip outside the page has to follow
 # it. One frame per press, so the strip can be compared against the page in each of the three.
 for i in 1 2 3; do
