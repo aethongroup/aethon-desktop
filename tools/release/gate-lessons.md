@@ -2231,3 +2231,14 @@ The same sweep also produced a second lesson worth keeping beside it: the string
 `reactivecircus/android-emulator-runner@v2` as well as `./.github/actions/android-emu`, so a search for the
 composite action's call sites silently included 82 uses of the upstream runner, where a `script:` block is
 correct. A grep is an instrument and needs its own control - one call site opened by hand would have shown it.
+
+## Agreement between products is evidence only where both were read
+
+On 2026-12-14 a harvest was meant to fill FORGE's echoed labels from the rest of the fleet: same English key,
+another product's pack, take its value. It returned 9 candidates for 68 pairs, and 3 of the 9 were wrong -
+Cebuano `Background` read "Ang bag-ong" ("the new") in PRISM, Swedish `Text` was "Texten", the definite form,
+and Tagalog `Background` was "ang background", an article plus the English word.
+
+Two machine-written packs agreeing is not two opinions. It is one model's habits reproduced in two places, and
+a second product's pack is only a second opinion where somebody read it. So a cross-product value is a lead
+until it is read, exactly like a route's answer: the fleet is a corpus, not a reviewer.
