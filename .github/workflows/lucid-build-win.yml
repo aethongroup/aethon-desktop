@@ -97,6 +97,15 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin "$BRANCH"
+          # A checkout by a raw sha is SHALLOW even with fetch-depth: 0 - actions/checkout fetches that one
+          # commit - and merge-base cannot see an ancestor it does not have. On 14 Dec that refused a correct
+          # sha: "FAIL: 4434023ae... is not on main" while main's own history contained it (run 49277906017).
+          # Deepen before asking, and say which shape this repo is in, so the next refusal can be told apart
+          # from this one.
+          if [ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" = "true" ]; then
+            echo "this checkout is shallow, so the ancestry test is taken against a deepened history"
+            git fetch --no-tags --unshallow origin "$BRANCH"
+          fi
           TIP=$(git rev-parse FETCH_HEAD)
           if ! git merge-base --is-ancestor "$WANT" "$TIP"; then
             echo "FAIL: $WANT is not on $BRANCH, so it is not the app tree this workflow builds."
