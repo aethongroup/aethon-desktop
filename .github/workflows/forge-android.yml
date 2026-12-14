@@ -659,6 +659,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # A run dispatched with publish false publishes nothing, so there is no release for the route to
+          # serve and the two numbers this step compares are not comparable. It used to exit 3 and turn the
+          # whole run red on a gate that had passed - a verdict about something that was never in front of
+          # it. Now it says so and stays green, because "this run publishes nothing" is not a finding.
+          if [ "${{ inputs.publish }}" != "true" ]; then
+            echo "NOT MEASURED: this run was dispatched with publish false, so it published no APK and there is nothing for the route to serve. The route is not graded here."
+            exit 0
+          fi
           APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
           WANT=$(sha256sum "$APK" | cut -d' ' -f1)
           GOT_FILE="$RUNNER_TEMP/route.apk"
