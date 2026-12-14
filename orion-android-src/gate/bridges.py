@@ -85,24 +85,28 @@ JS = {
                    "return 'glyphs hidden, shadows kept '+n})()"),
     # The wall behind the labels animates, so five captures of it are five different backdrops and the row
     # keeps the worst of them: on 2026-12-14 three recording runs on the same guest, same build and same
-    # viewport disagreed by up to 2.41 on one label in the dark theme and 1.21 in the light, with every dark
-    # delta negative. That is the backdrop moving, not the app. This stops it before the captures: CSS
-    # animations and transitions are paused, and requestAnimationFrame is replaced with a no-op after the
-    # current frame so a canvas wall stops redrawing too. The report says what it found, so a run that could
-    # not freeze anything says so instead of looking frozen.
-    'wall-still': ("(function(){"
-                   "var out=[];var n=0;"
-                   "if(document.getAnimations){var as=document.getAnimations();"
+    # viewport disagreed by up to 2.41 on one label in the dark theme and 1.21 in the light. The wall is a
+    # canvas - run 49266711424 measured 0 CSS animations and 1 canvas - so this pins the canvas to the frame
+    # it is showing: the pixels are read once and put back on every frame, which keeps the page's own
+    # animation loop running instead of replacing it. The first attempt replaced requestAnimationFrame
+    # outright, and the fit probe that ran next could not reach the page target at all, so the run measured
+    # nothing after it. A freeze that breaks the instrument is worse than the noise it removes.
+    'wall-still': ("(function(){var out=[];"
+                   "var c=document.querySelector('canvas');"
+                   "if(!c){out.push('no canvas on the page, so there is no canvas wall to pin');}"
+                   "else{var ctx=null;try{ctx=c.getContext('2d');}catch(e){}"
+                   "if(!ctx){out.push('the canvas is not a 2d context, so its pixels cannot be read back');}"
+                   "else{var snap=null;"
+                   "try{snap=ctx.getImageData(0,0,c.width,c.height);}catch(e){out.push('the canvas pixels could not be read: '+e.name);}"
+                   "if(snap){window.__gbWallSnap=snap;window.__gbWallCtx=ctx;"
+                   "var pin=function(){try{ctx.putImageData(snap,0,0);}catch(e){}requestAnimationFrame(pin);};"
+                   "requestAnimationFrame(pin);"
+                   "out.push('canvas pinned to one frame ('+c.width+'x'+c.height+')');}}}"
+                   "var n=0;if(document.getAnimations){var as=document.getAnimations();"
                    "for(var i=0;i<as.length;i++){try{as[i].pause();n++;}catch(e){}}}"
                    "out.push('paused '+n+' animation(s)');"
-                   "var cv=document.querySelectorAll('canvas').length;out.push(cv+' canvas(es)');"
-                   "var raf=window.requestAnimationFrame;"
-                   "window.__gbRaf=raf;"
-                   "window.requestAnimationFrame=function(){return 0;};"
-                   "out.push('requestAnimationFrame frozen');"
                    "return out.join(', ')})()"),
-    'wall-live': ("(function(){if(window.__gbRaf){window.requestAnimationFrame=window.__gbRaf;}"
-                  "return 'requestAnimationFrame restored'})()"),
+    'wall-live': ("(function(){window.__gbWallSnap=null;return 'wall released'})()"),
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
                     "return 'shadows off '+a.length})()"),
