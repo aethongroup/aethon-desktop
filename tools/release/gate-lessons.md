@@ -16,6 +16,26 @@ failed one. A job that runs with a status function owes a read of the state it a
 release exists at all and whether it is a draft - before it says anything about the world. Publishing is
 now refused by `finalize` itself when any platform leg ended anything but green.
 
+## When two runs disagree, diff what the job ran - not what it concluded
+
+On 2026-12-14 a finalize job was refused 403 by `POST /git/refs` at 09:41Z, and a green run at 07:19Z
+looked like the same call working two hours earlier - which reads as a repository or organisation setting
+that flipped, and sends everyone to the settings page. It was not: the 07:19 run created its tag with
+`git push`, and the API call had been introduced at 08:42Z. The call did not exist at 07:19. Two run
+results are not a timeline; the code each run executed is.
+
+The rule: before you believe a regression in a setting, diff the two commits' versions of the step. If the
+mechanism changed, there is nothing to find in the settings.
+
+## A 403 that arrives with the permission already granted
+
+The same run printed `GITHUB_TOKEN Permissions: Contents: write` in its own log at 09:41:44Z and then had
+`POST /git/refs` refused "Resource not accessible by integration" three lines later. That sentence -
+granted, and still refused - is the whole finding, and it is worth reading twice before anyone goes looking
+at workflow permissions that are already right. It points at the call, not at the grant: an installation
+token's permission set is not the same thing as every endpoint accepting it, and a mechanism that has
+never run in this repository is not proved by a neighbouring mechanism that has.
+
 ## A refusal is not a measurement
 
 The rule this file keeps arriving at, so it goes first. `gh` declining to print a log, a tool exiting 3,
