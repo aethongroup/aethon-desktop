@@ -359,7 +359,11 @@ while :; do
   tries=$((tries + 1))
   if [ "$tries" -ge 12 ]; then
     printf '%s\n' "$OUT"
-    fail "after $((tries * 5))s a deployed build still cannot be named from outside"
+    # This step asserts two things - that /api/health, /version.json and the page meta agree on one id, and
+    # that the page's asset pins name the bytes the host serves - and it used to report only the first one's
+    # name when either failed. Measured 2026-12-14: the id half was true throughout while a stale pin made
+    # the step red, and the log said "cannot be named from outside", which sent the search the wrong way.
+    fail "after $((tries * 5))s the deployment could not be named from outside, or its page pins do not name the served bytes - the line above says which"
   fi
   echo "   edge has not switched its Functions yet (attempt $tries of 12)"
   sleep 5

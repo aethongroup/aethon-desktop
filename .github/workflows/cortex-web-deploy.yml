@@ -83,6 +83,22 @@ jobs:
           NOTE: ${{ inputs.note }}
         run: echo "${NOTE:-no note given}"
 
+      - name: The page's asset pins come from the bytes, not from a person
+        # A CSS change without this build ships a page that pins the previous stylesheet, and a returning
+        # visitor keeps the old one: measured 2026-12-14, caught by the deploy's own guard after a token
+        # change. So the build runs here, where the pins come from the bytes being served.
+        #
+        # It runs from cortex/site-src because build.mjs resolves its tools and tests relative to the
+        # working directory; from the repo root it looks for tests/open-mark-embedded.mjs and stops with
+        # MODULE_NOT_FOUND, which reads like a broken tree rather than a wrong cwd. It needs the tree's own
+        # devDependencies, which a bare runner does not have.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd cortex/site-src
+          npm ci --no-audit --no-fund 2>&1 | tail -2
+          node build.mjs 2>&1 | tail -20
+
       - name: Deploy, and read the host back
         # The page's asset pins (app.css?v=<counter>-<hash>) are written by cortex/site-src/build.mjs, and a
         # CSS change without that build ships a page that pins the previous bytes - a returning visitor then

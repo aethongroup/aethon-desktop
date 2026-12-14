@@ -124,7 +124,13 @@ if (existsSync(htmlPath)) {
 try {
   execFileSync('python3', [path.join(ROOT, 'tools/make-open-mark.py'), '--check'], { stdio: 'pipe' });
 } catch (e) {
-  fails.push('tools/make-open-mark.py --check failed: ' + String(e.stdout || e.message).trim().split('\n').slice(0, 3).join(' | '));
+  /* A failure here said nothing for a whole run: the message was read from stdout only, so an interpreter
+     that could not be started, or one that wrote its reason to stderr, produced "failed: " and an empty
+     tail. Both streams and the exit status are reported now, because a check that fails silently is
+     indistinguishable from a check that is broken. */
+  const why = [String(e.stdout || ''), String(e.stderr || '')].join(' ').trim();
+  fails.push('tools/make-open-mark.py --check failed (exit ' + (e.status == null ? 'unknown' : e.status) + '): '
+    + (why ? why.split('\n').slice(0, 3).join(' | ') : 'it printed nothing at all, so the reason is not in this log'));
 }
 
 // The opening screen's motions move the mark's own blades, so the blade geometry is a copy of
