@@ -120,6 +120,13 @@ jobs:
       # value says instead, and exits 3 when it read no pack rather than passing on an empty read.
       - name: Every product name survives as written, in every pack
         run: node tools/release/i18n-product-names.mjs
+
+      # A product name that appears only inside a translated value is invisible to the gate above, which
+      # only examines a cell when the English key names the product. This scans every value for the
+      # spellings we know, listed in tools/release/i18n-product-transliterations.json so adding one is a
+      # one-line diff rather than a change to a matcher.
+      - name: No value carries a known spelling of a product name in another script
+        run: node tools/release/i18n-name-transliterations.mjs
       - name: The placeholder rule still refuses what it exists for
         # Ten cases, three of them the shapes the rule must NOT refuse: a plural family in the value, a count
         # carried by a plural reference, and a translated double-brace token (SENTRIX's "{{шаблони}}"). A rule

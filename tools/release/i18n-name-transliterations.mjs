@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/* A product name that appears only inside a translated value is invisible to i18n-product-names.mjs: that
+ * gate looks at a cell when the ENGLISH KEY names a product, so a name transliterated into Arabic or Cyrillic
+ * while the English text never mentions it is never examined. This file scans every value for the spellings we
+ * know, which is a bounded claim: a green here means none of the listed spellings appear, not that no
+ * transliteration exists anywhere.
+ *
+ * The list is data (tools/release/i18n-product-transliterations.json), one line per spelling, so adding one is
+ * a readable diff rather than a change to a matcher.
+ *
+ * Endings: 0 no listed spelling found, 1 one was found, 3 nothing was read.
+ */
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+const argv = process.argv.slice(2);
+const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const LIST = opt('list', 'tools/release/i18n-product-transliterations.json');
+const ROOT = opt('root', '.');
+const at = (rel) => (ROOT === '.' ? rel : `${ROOT}/${rel}`);
+const DIRS = [
+  ['LUCID', 'lucid-web/i18n', 'js'],
+  ['CORTEX site', 'cortex/site-src/public/i18n', 'json'],
+  ['CORTEX desk', 'cortex/desk-src/app/i18n', 'json'],
+  ['PRISM', 'prism/desk-src/app/i18n', 'json'],
+  ['EON web', 'eon-web/i18n', 'js'],
+  ['EON android', 'eon-android-src/www/i18n', 'js'],
+  ['SENTRIX', 'sentrix-desk-src/public/i18n', 'json'],
+];
+const readJson = (f) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); const o = {}; for (const [k, v] of Object.entries(d)) if (typeof v === 'string') o[k] = v; return o; };
+const readJs = (f) => {
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(f, 'utf8'), ctx);
+  const o = {};
+  const walk = (v, d) => { if (!v || typeof v !== 'object' || d > 3) return; for (const [k, s] of Object.entries(v)) { if (typeof s === 'string') o[k] = s; else if (s && typeof s === 'object') walk(s, d + 1); } };
+  for (const v of Object.values(ctx.window)) walk(v, 0);
+  return o;
+};
+
+function selfTest() {
+  const base = `/tmp/translit-selftest-${process.pid}`;
+  fs.mkdirSync(base, { recursive: true });
+  const mk = (root, locale, body) => {
+    const dir = `${base}/${root}/prism/desk-src/app/i18n`;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(`${dir}/${locale}.json`, JSON.stringify(body));
+  };
+  fs.writeFileSync(`${base}/list.json`, JSON.stringify({ entries: [{ product: 'PRISM', spelling: 'بريزم', script: 'Arabic', seen: 'fixture' }] }));
+  const run = (args) => require('node:child_process').spawnSync(process.execPath, [process.argv[1], ...args], { encoding: 'utf8' });
+  let bad = 0;
+  const st_case = (name, ok, why) => { if (ok) console.log(`PASS self-test case: ${name}`); else { bad++; console.log(`SELF-TEST FAIL ${name}: ${why}`); } };
+  try {
+    mk('clean', 'ar', { 'Welcome to PRISM': 'مرحبا بكم في PRISM' });
+    const clean = run(['--root', `${base}/clean`, '--list', `${base}/list.json`]);
+    st_case('a value that keeps the Latin name passes', clean.status === 0 && /no listed spelling/.test(clean.stdout), `exit ${clean.status}`);
+    mk('bad', 'ar', { 'مرحبا': 'مرحبا بكم في بريزم' });
+    const badRun = run(['--root', `${base}/bad`, '--list', `${base}/list.json`]);
+    st_case('a planted transliteration is refused, and names product, locale and key', badRun.status === 1 && /PRISM ar/.test(badRun.stdout) && /بريزم/.test(badRun.stdout), `exit ${badRun.status}: ${badRun.stdout.slice(0, 120)}`);
+    fs.mkdirSync(`${base}/empty`, { recursive: true });
+    const empty = run(['--root', `${base}/empty`, '--list', `${base}/list.json`]);
+    st_case('no pack read exits 3 rather than passing', empty.status === 3 && /COULD-NOT-RUN/.test(empty.stdout), `exit ${empty.status}`);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+  if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
+  console.log('self-test passed: 3 cases - a kept Latin name passes, a planted transliteration is refused with product, locale and key, and an empty read exits 3');
+  return 0;
+}
+if (argv.includes('--self-test')) process.exit(selfTest());
+
+/* An absolute path is already absolute: prefixing it with --root produced a path that could not exist, and the
+   self-test caught that as a run with no list rather than as a pass. */
+const listPath = LIST.startsWith('/') ? LIST : at(LIST);
+if (!fs.existsSync(listPath)) { console.log(`COULD-NOT-RUN: no transliteration list at ${LIST}`); process.exit(3); }
+const list = JSON.parse(fs.readFileSync(listPath, 'utf8')).entries || [];
+if (!list.length) { console.log(`COULD-NOT-RUN: ${LIST} has no entries, so nothing could be looked for`); process.exit(3); }
+let packsFound = 0, packsRead = 0, cellsRead = 0;
+const hits = [];
+for (const [product, dir, kind] of DIRS) {
+  if (!fs.existsSync(at(dir))) continue;
+  const files = fs.readdirSync(at(dir)).filter((f) => f.endsWith(kind === 'json' ? '.json' : '.js') && !/^en\./.test(f));
+  packsFound += files.length;
+  for (const f of files) {
+    const locale = f.replace(/\.(json|js)$/, '');
+    let d; try { d = kind === 'json' ? readJson(at(dir) + '/' + f) : readJs(at(dir) + '/' + f); packsRead++; } catch { continue; }
+    for (const [k, v] of Object.entries(d)) {
+      cellsRead++;
+      for (const e of list) {
+        if (!v.includes(e.spelling)) continue;
+        hits.push({ product: e.product, pack: product, locale, key: k, value: v, spelling: e.spelling, script: e.script });
+      }
+    }
+  }
+}
+console.log(`transliterations: ${packsRead} of ${packsFound} pack(s) read, ${cellsRead} value(s), ${list.length} listed spelling(s) across ${new Set(list.map((e) => e.product)).size} product(s)`);
+if (!packsRead) { console.log('COULD-NOT-RUN: no pack was read, so nothing was checked. A skip is not a pass.'); process.exit(3); }
+if (hits.length) {
+  console.log(`FAIL: ${hits.length} value(s) carry a listed spelling of a product name:`);
+  for (const h of hits.slice(0, 40)) console.log(`  ${h.pack} ${h.locale} ${JSON.stringify(h.key).slice(0, 50)} -> ${JSON.stringify(h.value.slice(0, 50))} (carries ${h.product}'s ${h.script} spelling ${h.spelling})`);
+  console.log('  A product name stays Latin. Fix the value, or remove the spelling from the list if it is a word in that language.');
+  process.exit(1);
+}
+console.log('ok: no listed spelling of a product name appears in any value. That is a claim about the list, not about every transliteration that could exist.');
+process.exit(0);

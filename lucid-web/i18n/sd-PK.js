@@ -77,7 +77,7 @@ window.LUCIDTR['sd-PK'] = {
   "Export": "برآمد",
   "Theme": "موضوع",
   "Attach": "ڳنڍڻ",
-  "Message Lucid…": "پيغام لوسيد...",
+  "Message Lucid…": "پيغام Lucid...",
   "Voice call": "وائس ڪال",
   "Send": "موڪليو",
   "Your name (optional)": "توهان جو نالو (اختياري)",
