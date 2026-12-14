@@ -29,7 +29,7 @@
    "reads_as": "English label",
    "observed": "2026-12-14",
    "source_shape": "short interface label",
-   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (Instinct, main agent, 2026-12-14, on the owner's behalf).",
    "status": "awaiting-native-check"
   },
   {
@@ -40,7 +40,7 @@
    "reads_as": "English label",
    "observed": "2026-12-14",
    "source_shape": "short interface label",
-   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (Instinct, main agent, 2026-12-14, on the owner's behalf).",
    "status": "awaiting-native-check"
   },
   {
@@ -51,7 +51,7 @@
    "reads_as": "English label",
    "observed": "2026-12-14",
    "source_shape": "short interface label",
-   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (Instinct, main agent, 2026-12-14, on the owner's behalf).",
    "status": "awaiting-native-check"
   },
   {
@@ -62,7 +62,7 @@
    "reads_as": "English label",
    "observed": "2026-12-14",
    "source_shape": "short interface label",
-   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (ruled by the user via main, 2026-12-14).",
+   "why_here": "the translate route returns the English string and no candidate exists that either lane can stand behind; The translate route returns the English string for this cell and no candidate exists that either lane can stand behind. It is a named refusal, not a translation decision: the person sees English, and it is queued for a native reader (Instinct, main agent, 2026-12-14, on the owner's behalf).",
    "status": "awaiting-native-check"
   },
   {
