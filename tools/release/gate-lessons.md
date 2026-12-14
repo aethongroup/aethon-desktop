@@ -1828,3 +1828,17 @@ one of `uses` or `run`, `with` only appears with `uses`, and no key is written t
 properties of the text that was just added. `tools/ci/lint-step-shape.py` now asserts all three, and runs on
 every push rather than in the hourly sweep, because a broken file's zero-job run happens on the push that
 causes it and the sweep reads the tree an hour too late.
+
+## A step that names a file it produces is only telling the truth if the artifact glob carries it (measured 2026-12-14)
+
+ORION's gate recorded a contrast baseline, printed "this run recorded baselines: ev/contrast-baseline.json
+in the artifact is the file to commit", and uploaded an artifact whose glob listed only ev/fit-*.png,
+ev/lit-*.png, ev/bare-*.png and ev/flat-*.png. The file existed, the log said where it was, and the artifact
+held 60 PNGs and no JSON - so two emulator runs were spent diagnosing a product that had recorded correctly
+both times (runs 49233843248 and 49237566184).
+
+The rule: the log is a claim about the artifact, and the artifact is the delivery. A sentence naming a file
+belongs in the same step as the glob that carries it, and the two are read together - a producer that names a
+path the uploader does not list is the same family as a probe nobody invokes and a checker reading the wrong
+tree: a thing that exists, is referenced, and is not actually in play. When a recorded file cannot be found,
+read the artifact's file list before the run's log; the log will insist it is there.
