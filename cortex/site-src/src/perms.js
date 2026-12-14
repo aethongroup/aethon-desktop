@@ -43,11 +43,18 @@ export function permList() {
   // OmniNative.permState(id) -> "on"|"off"|"denied", OmniNative.requestPerm(id), OmniNative.openPermSettings(id).
   const wp = {};
   const q = (name) => { try { if (navigator.permissions && !wp[name]) { wp[name] = 'off'; navigator.permissions.query({ name }).then(r => { const f = () => { wp[name] = r.state === 'granted' ? 'on' : r.state === 'denied' ? 'denied' : 'off'; }; f(); r.onchange = f; }).catch(() => { wp[name] = 'unk'; }); } } catch {} return wp[name] || 'off'; };
-  const nat = (id) => { const v = call('permState', id); return v === 'on' || v === 'denied' || v === 'off' ? v : 'na'; };
+  /* A bridge that answers nothing usable is not a permission that does not exist. Until 2026-12-14 this returned
+     'na' for any answer it did not recognise, and 'na' renders NOT SUPPORTED with no Allow button at all - so the
+     CORTEX gate found a Camera row saying NOT SUPPORTED on a package whose manifest declares
+     android.permission.CAMERA and whose MainActivity.permState('camera') can only answer on, off or denied
+     (run 49388125291, ev-perms/ui-before-CAMERA.xml). A row that claims a permission does not exist cannot be
+     tapped into asking for it, which is the one thing the screen is for. 'unknown' is a state the screen can be
+     wrong about and admit: it says it cannot tell, and it offers the action that resolves it. */
+  const nat = (id) => { const v = call('permState', id); return v === 'on' || v === 'denied' || v === 'off' ? v : 'unknown'; };
   const mk = (id, label, why, web, nativeId, webAsk) => {
     const ns = hasNative();
     L.push({ id, label, why,
-      state: () => ns ? (has('permState') ? nat(nativeId) : 'na') : (web ? (q(web) === 'unk' ? 'off' : q(web)) : 'na'),
+      state: () => ns ? (has('permState') ? nat(nativeId) : 'unknown') : (web ? (q(web) === 'unk' ? 'off' : q(web)) : 'na'),
       /* Ask through the shell when it actually has the method, otherwise ask the browser directly.
          The old line asked the shell whenever hasNative() was true, so on a shell without
          requestPerm the Allow button did nothing at all: no dialog, no error, no change of state. */
@@ -71,7 +78,7 @@ export function permList() {
   return L;
 }
 
-const BADGE = () => ({ on: [t('ON'), 'ok'], off: [t('OFF'), 'off'], denied: [t('BLOCKED'), 'off'], na: [t('NOT SUPPORTED'), 'na'], always: [t('NO PERMISSION NEEDED'), 'ok'] });
+const BADGE = () => ({ on: [t('ON'), 'ok'], off: [t('OFF'), 'off'], denied: [t('BLOCKED'), 'off'], na: [t('NOT SUPPORTED'), 'na'], unknown: [t('CANNOT TELL'), 'off'], always: [t('NO PERMISSION NEEDED'), 'ok'] });
 export function renderPerms(host) {
   // v4.9: a tap must never land on rows that are being rebuilt under it. Focus and
   // visibility re-renders wait until no finger is down, and an unchanged state skips the redraw.
