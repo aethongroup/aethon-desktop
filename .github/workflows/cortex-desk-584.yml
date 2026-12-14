@@ -71,7 +71,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Take the live CORTEX web at build time and record what was taken
+      - name: Take the commit's CORTEX web (built from the committed tree) and record what was taken
         id: mirror
         shell: bash
         env:
@@ -88,8 +88,21 @@ jobs:
           # path (tools/release/i18n_coverage.mjs, i18n_product_gate.mjs, i18n_split_report.mjs), so it
           # ships in the package while the site does not serve it. Measured 2026-12-10: the mirror failed
           # on it as "a file the site does not serve", which was true and was not a defect in the site.
-          node tools/release/mirror-live.mjs --base https://cortex-datum.pages.dev --into cortex/desk-src/app \
+          # THE WEB IS THE COMMIT'S, NOT WHATEVER IS LIVE. This step used to mirror the live site. On 2026-12-14
+          # another lane's deploy put a different tree live (build 20261214185241, a 154-file manifest, no id) while
+          # main held vb078b4e with 268 files, and this leg went red on "files in the package that the site does not
+          # serve" for a deploy it had nothing to do with. A package that mirrors the live site is not a function of
+          # the commit being built. So the site tree is built from the commit (the build is deterministic: the
+          # second-tree gate proves it) and the package is mirrored from that directory. Whether the live site
+          # agrees is reported below as a finding and gates nothing.
+          (cd cortex/site-src && PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund && node build.mjs)
+          node tools/release/mirror-live.mjs --from-dir cortex/site-src/public --into cortex/desk-src/app \
             --allow-extra aethon-auth.js,i18n-origin.json 2>&1 | tee mirror.log
+          COMMITTED_BUILD=$(node -p "require('./cortex/site-src/public/version.json').build")
+          LIVE_BUILD=$(curl -sS --max-time 20 https://cortex-datum.pages.dev/version.json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).build||'')}catch(e){console.log('')}})" || true)
+          if [ -z "$LIVE_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site's build could not be read, so live-versus-committed was not compared"
+          elif [ "$LIVE_BUILD" != "$COMMITTED_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site serves $LIVE_BUILD and this commit builds $COMMITTED_BUILD, so the app packages a web that is not what the site serves right now"
+          else echo "live-versus-committed: the live site serves $LIVE_BUILD, the same build as this commit"; fi
           cat web-taken.txt
           # The stamp the package actually took. Published with the release so the packaged build and
           # the live build can be compared by anyone, without reading a log that expires.
