@@ -1909,6 +1909,12 @@ jobs:
       # publish and the updater feed can keep serving the previous build for hours.
       actions: write
     steps:
+      # This job runs repository scripts after the release is published - the checks that ask whether the
+      # files this release published answer, and whether the route the shipped AppImage asks answers. It
+      # never checked the repository out, so on 2026-12-14 the AppImage check died with MODULE_NOT_FOUND
+      # for tools/release/update-route-from-bytes.mjs: the release was published and the gate that says it
+      # is reachable could not run at all.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
