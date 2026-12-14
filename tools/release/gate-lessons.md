@@ -2734,3 +2734,23 @@ workflow is shared, the name shortcut is not merely imprecise, it is wrong.
 
 Both rules are the same rule as the rest of this file: ask what kind of thing you are reading before you
 believe it. A line in a log is not a verdict, and a workflow name is not a product.
+
+## An apostrophe inside `${VAR:?word}` is a quote, and it breaks the step it explains
+
+A refusal message is written to be read by a person, so it reads like a sentence: "DL_WORKER_HOST is not
+set on this repository, so the release lane's address is unknown". Inside `${VAR:?word}` that apostrophe
+is not protected the way it is inside plain double quotes - bash reads it as opening a quote - so the
+step stops parsing and the run fails with "unexpected EOF while looking for matching quote" before the
+message is ever printed. Measured both ways on 2026-12-14: the same line with "lane's" fails `bash -n`
+at that line, and with "the address of the release lane" it parses.
+
+The rule: a refusal message inside a parameter expansion carries no apostrophes. Write "the address of
+the release lane", not "the release lane's address". If the apostrophe is the point, keep the word out of
+the expansion and echo it instead.
+
+And the check that catches it before a push: every `run:` block in every workflow, extracted and put
+through `bash -n`. A step whose shell does not parse is invisible until something executes it, and in the
+meantime it is a red on main for every lane. Two cautions when reading such a sweep - a step that declares
+`shell: python` or `shell: pwsh` is not bash and a bash check on it is a false positive of the extractor,
+not a defect; and the hygiene gate already makes this distinction, so a sweep's job is to find what the
+gate would find, not to out-argue it.
