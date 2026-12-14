@@ -419,6 +419,10 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # Off unless a person asks for it, and "false" from a dispatch input is off, not on: an env var that
   # is merely present is not an instruction, which is how this row recorded its own baseline before.
   case "${RECORD_CONTRAST:-}" in ''|0|false|False|FALSE) ;; *) RC="--record" ;; esac
+  # A recording run has to say why: contrast.py refuses --record with no reason, so this passes the one the
+  # dispatch supplied. Empty means the recorder refuses and the run says so, which is the intended outcome.
+  REASON_ARG=""
+  [ -n "${RECORD_REASON:-}" ] && REASON_ARG="--reason $RECORD_REASON"
   RM=""
   case "${RECORD_MISSING:-}" in ''|0|false|False|FALSE) ;; *) RM="--record-missing" ;; esac
   # Captured, not piped bare. contrast.py exits 3 when a label has no committed baseline, and through
@@ -428,7 +432,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --lit "${LITS[@]}" --flat "${FLATS[@]}" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM $RC 2>&1) || CRC=$?
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" $RM $RC $REASON_ARG 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
   if [ -n "$RC$RM" ]; then
@@ -1463,6 +1467,14 @@ for SIZE in 844x390 800x360; do
   # its own ids, and the visual viewport. Printed, not judged here; the fit check is the
   # judge and it runs next.
   echo "  heights at $SIZE: $(python3 "$(dirname "$0")/bridges.py" heights 2>&1)"
+  # What guest these readings come from: the sdk, the total RAM the guest reports, and its flavour. The
+  # baseline records it and contrast.py refuses to judge a reading from a different guest - on 2026-12-14 the
+  # harness retried one gate on a 6144 MB guest after a 4096 MB one and the same labels at the same viewport
+  # and theme moved by 2.04, which reads as a regression and is not one.
+  if [ -z "${GUEST:-}" ]; then
+    GUEST="sdk$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') mem$(adb shell cat /proc/meminfo 2>/dev/null | awk '/MemTotal/{printf "%d", $2/1024}')MB $(adb shell getprop ro.build.flavor 2>/dev/null | tr -d '\r')"
+    echo "  guest: $GUEST"
+  fi
   check_fit "$SIZE" "ev/fit-$SIZE.json"
   for THEME in dark light; do
     check_theme "$SIZE" "$THEME"

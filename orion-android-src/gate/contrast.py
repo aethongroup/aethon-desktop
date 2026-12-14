@@ -176,6 +176,11 @@ def main():
                     help='record labels this baseline has never seen, and judge the rest. Off by default: a '
                          'baseline written from the capture in front of it can never catch a regression')
     ap.add_argument('--where', default='')
+    ap.add_argument('--guest', default='',
+                    help='what guest this reading came from (sdk, memory, image). Recorded with the '
+                         'baseline and compared on every judging run: a reading from a different guest '
+                         'is not comparable, and on 2026-12-14 the harness retried one gate on a 6144 MB '
+                         'guest after a 4096 MB one and the same labels moved by 2.04.')
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
 
@@ -322,7 +327,14 @@ def main():
         else:
             worst = min(range(len(per_frame)), key=lambda i: per_frame[i]['whole_p05'])
         s = per_frame[worst]
+        # The instrument's own noise on this label, from the frames this run actually judged: the gap
+        # between the best and the worst frame. A regression smaller than this is not a finding about the
+        # label - on 2026-12-14 a 0.25 drop was reported while two attempts of the same gate disagreed by
+        # 2.04 on the same label at the same viewport and theme, which is why every row now carries it.
+        medians = [f['median'] for f in per_frame if f['median'] is not None]
+        spread = round(max(medians) - min(medians), 3) if len(medians) > 1 else None
         rows.append({'label': L.get('t'), 'median': s['median'], 'p90': s['p90'], 'min': s['min'],
+                     'spread': spread,
                      'whole_p05': s['whole_p05'], 'core': s['core'], 'found': s['found'],
                      'px': s['px'], 'frame': worst + 1, 'frames': len(per_frame),
                      'color': L.get('c'), 'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
@@ -361,6 +373,19 @@ def main():
             baseline = json.load(open(a.baseline))
         except Exception:
             baseline = {}
+
+    guest = (a.guest or '').strip()
+    recorded_guest = baseline.get('_guest') if isinstance(baseline, dict) else None
+    if not (a.record or a.record_missing):
+        if recorded_guest and guest and guest != recorded_guest:
+            print('COULD-NOT-RUN: this baseline was recorded on %r and this run is on %r, so the two readings '
+                  'are from different guests and a difference between them is not a finding about the label. '
+                  'Judge on the guest the baseline names, or record a new baseline on this one and say why in '
+                  'the commit.' % (recorded_guest, guest))
+            return 3
+        if not recorded_guest:
+            print('  NOTE: this baseline records no guest, so whether it was read on this one is unknown. A '
+                  'recording run from now on writes the guest beside the ratios.')
 
     def key(name, label):
         return '%s|%s|%s' % (key_prefix, name, label)
@@ -407,6 +432,8 @@ def main():
                           'geometry may be a pre-layout read. It is recorded on the next run.'
                           % r['label'])
                 keys.append('%s %.2f' % (k, r['median']))
+            if guest:
+                baseline['_guest'] = guest
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
             print('recorded %d label(s) into %s, under %s:' % (len(keys), a.baseline, key_prefix))
             for k in keys:
@@ -448,7 +475,9 @@ def main():
     if regressions:
         print('FAIL: at %s %d label(s) regressed against the baseline: %s'
               % (where, len(regressions),
-                 '; '.join('%s %.2f was %.2f' % (r['label'], r['median'], was)
+                 '; '.join('%s %.2f was %.2f%s' % (r['label'], r['median'], was,
+                                                  '' if r.get('spread') is None
+                                                  else ' (spread %.2f)' % r['spread'])
                            for r, was in regressions)))
         return 1
     if unbaselined:
@@ -459,8 +488,11 @@ def main():
         print('              To create one on purpose, run with --record-missing (or --record) and '
               'commit %s.' % (a.baseline or 'the baseline file'))
         return 3
-    print('PASS: at %s no label regressed against the baseline (worst core median %.2f, %s)'
-          % (where, rows[0]['median'], rows[0]['label']))
+    spread_note = ''
+    if rows and rows[0].get('spread') is not None:
+        spread_note = ', spread across frames %.2f' % rows[0]['spread']
+    print('PASS: at %s no label regressed against the baseline (worst core median %.2f, %s%s)'
+          % (where, rows[0]['median'], rows[0]['label'], spread_note))
     return 0
 
 
