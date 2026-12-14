@@ -15,6 +15,15 @@ on:
         description: 'Write the live script to sentrix-engine/deployed/worker.mjs and push it'
         required: true
         default: 'no'
+  # The record is owed whenever production moved, and a deploy that fails AFTER its upload has moved
+  # production: measured 2026-12-14, ident-console-deploy run 49257045830 uploaded 1,413,100 bytes, failed
+  # at "The record names the page this run serves", and left the record describing the previous script. The
+  # run list then reads as "nothing happened" and the only trace is at the provider. So this lane runs on
+  # the deploy's completion whatever its conclusion - the run's verdict and whether a record is owed are
+  # two different questions - and the comparison itself decides whether the record needs to move.
+  workflow_run:
+    workflows: ["IDENT console - build from source and deploy"]
+    types: [completed]
 permissions:
   contents: write
 concurrency:
@@ -34,13 +43,15 @@ concurrency:
 jobs:
   # `snapshot` said what it produces and not that it commits and pushes to main, which is a write.
   publish-snapshot:
-    if: inputs.commit == 'yes'
+    if: inputs.commit == 'yes' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # On a workflow_run the deploy's own commit is the tree this record belongs to; github.sha is the
+          # default branch's head, which may have moved on.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           token: ${{ secrets.RELEASE_TOKEN }}
       - uses: actions/setup-node@v4
         with:
@@ -48,12 +59,13 @@ jobs:
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
+          WANT="${{ github.event.workflow_run.head_sha || github.sha }}"
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          if [ "$HEAD_SHA" != "$WANT" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $WANT"
             exit 1
           fi
-          echo "recording the live script as of $GITHUB_SHA"
+          echo "recording the live script as of $WANT"
       - name: Read the live script and write it to the record
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
