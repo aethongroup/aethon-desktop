@@ -25,6 +25,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -42,10 +43,32 @@ final class Updater {
             "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
     private static final String PREFIX = "almahdy-android-v";
     private static final int PER_PAGE = 100;
-    private static final int PAGES = 8;
+    // The repository held 1,157 releases on 2026-12-14 and this product's newest tag sat on page 6, so
+    // a walk bounded at 8 pages was two pages - about 200 releases - from never finding itself again.
+    // The bound is raised, and running past it is now its own outcome rather than a silent null: an
+    // updater that stops seeing its own releases is an expiry date nobody can read.
+    private static final int PAGES = 20;
+    // A check that could not measure is retried on a later resume, this many times per run at most:
+    // a phone that opens with no signal still gets its prompt when the network comes back, and a phone
+    // in a shop is not a request generator.
+    private static final int MAX_TRIES = 3;
+    private static int triesThisRun = 0;
+    private static final String PREFS = "almahdy_updater";
+    private static final String PREF_PAGE = "last_page";
 
     private static boolean askedThisRun = false;
     private static boolean checking = false;
+
+    /** The list refused the request: a rate limit or a block, which is not "there is no update". */
+    private static final class RateLimited extends Exception {
+        RateLimited(int code) { super("the release list refused the request: HTTP " + code); }
+    }
+
+    /** The walk ran to its bound without seeing this product, which is also not "there is no update". */
+    private static final class NotSeen extends Exception {
+        NotSeen(int pages) { super("walked " + pages + " page(s) of the release list and saw no "
+                + PREFIX + " entry, so whether a newer build exists was not measured"); }
+    }
 
     private Updater() {
     }
@@ -57,6 +80,11 @@ final class Updater {
 
     static void checkQuietly(final Activity act) {
         if (askedThisRun || checking || act == null || act.isFinishing()) return;
+        // ONE CHECK PER RUN, AND THE FLAG GOES UP BEFORE THE REQUEST. It used to be set inside prompt(),
+        // which only runs when an update was found - so an app with nothing to install set nothing and
+        // every resume checked again, six unauthenticated requests each, and ten resumes in an hour was
+        // the whole 60-an-hour budget.
+        askedThisRun = true;
         checking = true;
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
@@ -65,7 +93,7 @@ final class Updater {
                 Release rel = null;
                 Throwable failure = null;
                 try {
-                    rel = newestRelease();
+                    rel = newestRelease(act);
                 } catch (Throwable t) {
                     failure = t;
                 }
@@ -75,9 +103,33 @@ final class Updater {
                     // read and carries no release of ours, or the list could not be reached at all. The
                     // second one is not "there is no update", it is "whether there is one was not
                     // measured", and a log that says neither leaves the next person guessing which.
-                    if (failure != null) {
+                    if (failure instanceof NotSeen) {
+                        // Not a refusal and not a failure: the walk ran to its bound and this product was
+                        // not in it. The person cannot act on that, and saying nothing on screen is right;
+                        // saying nothing in the log is how an updater expires without anyone noticing.
+                        Log.i(TAG, "the updater could not see itself: " + failure);
+                    } else if (failure != null) {
                         Log.i(TAG, "could not reach the release list, so whether there is an update was"
                                 + " not measured: " + failure);
+                        if (triesThisRun < MAX_TRIES) {
+                            triesThisRun++;
+                            askedThisRun = false;
+                        }
+                        // A refusal is a fact about the app's own reach, and the person is the only one
+                        // who can do anything about it - so it is said, in the app's own voice, instead
+                        // of leaving a screen that looks exactly like "you are up to date".
+                        if (failure instanceof RateLimited) {
+                            ui.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    try {
+                                        Toast.makeText(act, R.string.update_refused,
+                                                Toast.LENGTH_LONG).show();
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                            });
+                        }
                     } else {
                         Log.i(TAG, "the release list answered and carries no " + PREFIX
                                 + " entry, so there is no published build to update to");
@@ -98,8 +150,15 @@ final class Updater {
         }).start();
     }
 
-    private static Release newestRelease() throws Exception {
-        for (int page = 1; page <= PAGES; page++) {
+    private static Release newestRelease(final Activity act) throws Exception {
+        int start = 1;
+        try {
+            // Start where this product was last seen, minus one page, so the common case is one or two
+            // requests instead of a walk from the top of a repository that holds over a thousand releases.
+            start = Math.max(1, act.getSharedPreferences(PREFS, 0).getInt(PREF_PAGE, 1) - 1);
+        } catch (Throwable ignored) {
+        }
+        for (int page = start; page <= PAGES; page++) {
             JSONArray arr = releasesPage(page);
             if (arr == null || arr.length() == 0) return null;
             for (int i = 0; i < arr.length(); i++) {
@@ -114,6 +173,10 @@ final class Updater {
                     String name = a.optString("name", "");
                     if (!name.toLowerCase().endsWith(".apk")) continue;
                     Release rel = new Release();
+                    try {
+                        act.getSharedPreferences(PREFS, 0).edit().putInt(PREF_PAGE, page).apply();
+                    } catch (Throwable ignored) {
+                    }
                     rel.version = tag.substring(PREFIX.length());
                     rel.apkUrl = a.optString("browser_download_url", "");
                     if (rel.apkUrl.isEmpty()) continue;
@@ -122,7 +185,9 @@ final class Updater {
             }
             if (arr.length() < PER_PAGE) return null;
         }
-        return null;
+        // The list ran out of pages before this product appeared. That is not "there is no update", it is
+        // "the walk could not see far enough", and the two must never arrive as the same null.
+        throw new NotSeen(PAGES - start + 1);
     }
 
     /**
@@ -138,6 +203,18 @@ final class Updater {
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
         StringBuilder sb = new StringBuilder();
+        // THE STATUS IS READ BEFORE THE BODY. getInputStream() throws on a 403, and that throw used to be
+        // caught as an anonymous failure: the app could not tell "no update" from "I was not allowed to
+        // ask", and neither could the person holding the phone.
+        final int code = c.getResponseCode();
+        if (code == 403 || code == 429) {
+            c.disconnect();
+            throw new RateLimited(code);
+        }
+        if (code < 200 || code >= 300) {
+            c.disconnect();
+            throw new IOException("the release list answered HTTP " + code);
+        }
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(c.getInputStream(), "UTF-8"))) {
             String line;
