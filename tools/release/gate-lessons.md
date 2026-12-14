@@ -3000,3 +3000,29 @@ line of the block and syntax-check it on its own, the way the runner will.
 Before the fix that printed 8 lines, the first being the brace opener with the message above; after,
 it printed none of 84. A block that records what a machine is must never be able to fail the run it is
 recording, and a line that cannot parse is the cheapest possible form of that failure to catch.
+
+## A row's height belongs to the renderer that laid it out
+
+The 12 px that separated two honest measurements of the same launcher, settled on 2026-12-15: the
+Android gate read 352 px of grid content and the Chrome harness read 364, both on page v564
+(`ef13c88fdd91`, the 1,523,141-byte index.html prod serves), both with 32 tiles. The difference is
+one label: "System Monitor" lays out 64 px tall in the Android WebView, one line, and 76 px in
+Chrome, two. The WebView's 352 is exactly 5 rows x 64 + 4 gaps x 8; Chrome's 364 is that same 352
+plus the 12 the extra line costs.
+
+Neither harness was wrong, and neither was measuring a different page. What made the disagreement
+expensive was that neither reading said which renderer laid the row out, so the two numbers read as
+a contradiction about the app.
+
+What this asks of a gate:
+
+- A rule that asserts a row height, a fold count, a column count or a reachability boundary is
+  asserting something the renderer decides. Name the renderer it measured on, in the reading itself,
+  or the next harness that measures the same page somewhere else will disagree and neither number
+  will be checkable.
+- The fit reading already carries the user agent; since this it also carries the rects on both sides
+  of the scroll and how far the content moved, so a boundary verdict can be recomputed by a reader
+  instead of trusted.
+- When two harnesses disagree by an amount about the size of a text line, look at text metrics before
+  looking for a code difference. The reflex to find a defect in one of them costs a night, and the
+  night ends with both being right.
