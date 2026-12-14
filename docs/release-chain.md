@@ -119,3 +119,25 @@ somewhere else, later, in a lane that has to work out why.
 stands down because the artifact says there is nothing left to do - a tag already published, a baseline
 already carrying this build - has not passed and has not been skipped. It exits 4, `gate-exit.sh` turns
 that into a notice, and the word stops the next reader treating it as a pass or a silent skip.
+
+**The router and the document are two answers to the same question.** `/latest/<product>/<os>` is a
+static rule regenerated when the rules deploy; `/version/<product>/<os>` is a document the Worker serves
+from its own store. On 2026-12-14 they separated for ident/windows and the window check caught it:
+
+    0s, 60s, 120s   version=ident-v2.2.45  latest=ident-v2.2.45  agree
+    300s, 360s      version=ident-v2.2.45  latest=ident-v2.2.46  DISAGREE
+      tag: /version names ident-v2.2.45, /latest names ident-v2.2.46
+      bytes: the first 4 MB hashes 0b66117fe6d5131a from /version and 90a6cbb3704e2321 from /latest
+
+An updater following `/version` fetched the older installer while the download page's button gave the
+newer one, and nothing said so. The other seven products agreed at every step, which is what made it a
+finding rather than noise.
+
+The fix is not a second mechanism that refreshes the second copy - that is how two answers came to exist.
+`/version` should read the same source the rules are cut from, so there is one source and two
+presentations of it.
+
+Related, and it makes a stale answer last longer: the static `/latest` rules are answered by the edge
+before the Worker's code runs, so they carry no cache-control at all - "no cache-control on 5 of 5
+step(s)" in that same run. A stale `/latest` can therefore also be cached downstream for its own
+lifetime, and the 2026-12-11 defect was exactly that: a 300-second cached redirect.
