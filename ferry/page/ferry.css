@@ -969,7 +969,7 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .tr-drop { border: 1px dashed var(--glass-line); border-radius: var(--r-md); padding: 14px; text-align: center; font-size: 12.5px; color: var(--ink-faint); }
 
 /* the dial keeps its structure when nothing is moving: an empty track, tick marks, the labels */
-.rd-ring > .dial { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rd-ring > .dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
 .rd-ring .dial-ticks line { stroke: var(--glass-line); }
 html.theme-light .rd-ring .dial-ticks line { stroke: var(--ink-faint); }
 .rd-dial { padding-right: 6px; }
@@ -979,7 +979,7 @@ html.theme-light .rd-ring .dial-ticks line { stroke: var(--ink-faint); }
 .dr-station .dr-acts { margin-top: auto; }
 
 /* the scanner: a full-screen sheet with the camera in it, closed by the button or the backdrop */
-.scan-ov { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 20px; }
+.scan-ov { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 120; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 20px; }
 .scan-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
 .scan-box video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-lg); background: #000; }
 .scan-note { color: #eaf6f7; font-size: 13px; text-align: center; }
@@ -1014,9 +1014,9 @@ html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
  * the button row below the fold, so the primary action needed a scroll to reach. 34vh at that size
  * is 247px, which is still a circle the address fits in. */
 .ph-radar { position: relative; width: min(78vw, 300px, 34vh); height: min(78vw, 300px, 34vh); margin: 4px auto 0; display: grid; place-items: center; }
-.ph-dialsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-dialsvg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
 /* The search ring: one circle, the size of the box it is in. Nothing turns and nothing measures. */
-.ph-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--ring-line);
+.ph-ring { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; border: 1px solid var(--ring-line);
   box-shadow: inset 0 0 0 6px var(--glass), inset 0 0 40px var(--glass); }
 /* Nothing on this screen turns, sweeps or spins. The search dial used to carry a radar sweep - a
  * wedge rotating every 7 seconds - and it measured nothing, so it is gone rather than slowed down.
@@ -1126,7 +1126,7 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 
 .ph-mid { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
 .ph-stage { position: relative; display: grid; place-items: center; width: min(82vw, 320px); aspect-ratio: 1; }
-.ph-stage .dial { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-stage .dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
 .ph-core { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 0 26px; }
 .ph-pct { font-size: 34px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ph-file { font-size: 12.5px; font-weight: 600; }
@@ -1143,3 +1143,9 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 @media (max-height: 979px) {
   .ph-pair, .ph-drop { display: none; }
 }
+
+/* `inset` is a shorthand from 2020 and the engine this page is aimed at does not have it: on the
+ * gate's device `inset: 0` was ignored, so an absolutely positioned empty box sized itself to
+ * nothing and the search ring rendered as a 2x2 dot in the middle of the radar - for every run
+ * since the ring was written. The longhands above do the same job in every engine, and the page's
+ * own rule is that it works on the worst browser in the room. */
