@@ -37,6 +37,7 @@
   "/robots.txt",
   "/sw.js",
   "/theme/*",
+  "/vendor/*",
   "/version.json",
   "/wall-blur.png"
  ]
