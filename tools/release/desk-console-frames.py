@@ -98,6 +98,23 @@ def main():
     c.call("Page.enable")
     c.call("Runtime.enable")
 
+    # What the instrument can actually see, printed before any conclusion: every page target the app
+    # exposes, and what the page we attached to holds. Three runs reported "no tabs" about a console that
+    # was on screen, and this list would have said which page that was in one line instead of three runs.
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=20) as r:
+            all_targets = json.load(r)
+        print("targets the app exposes:")
+        for t in all_targets:
+            print("  %s\t%r\t%r" % (t.get("type"), t.get("url"), t.get("title")))
+    except Exception as e:
+        print(f"could not list targets: {e}")
+    try:
+        print("page state:", c.js("[document.readyState, document.title, (document.body&&document.body.innerText||'').length, document.querySelectorAll('*').length]"))
+        print("body sample:", ((c.js("((document.body&&document.body.innerText)||'').slice(0,200)") or "")).replace("\n", " | "))
+    except Exception as e:
+        print(f"could not read the page: {e}")
+
     report = {"label": label, "url": target.get("url"), "title": target.get("title"),
               "viewport": c.js("[innerWidth, innerHeight]"), "tabs": [], "templates": None}
     print(f"connected: {target.get('url')} at {report['viewport']}")
