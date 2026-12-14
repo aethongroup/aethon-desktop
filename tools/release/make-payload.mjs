@@ -198,7 +198,16 @@ if (CFG.android.layout === 'tree') {
 // so they get their own staging trees so one cannot overwrite the other.
 const stageDesk = path.join(OUT, '.desk');
 copyTree(WEB, path.join(stageDesk, CFG.desktop.web_dir));
-for (const must of CFG.desktop.files) fs.copyFileSync(path.join(DESK, must), path.join(stageDesk, must));
+for (const must of CFG.desktop.files) {
+  /* A file the package names can live in a subdirectory - build/after-install.sh is what electron-builder
+     resolves deb.afterInstall against, and build/icon.ico is what the NSIS installer draws. copyFileSync
+     does not create directories, so a nested entry would have thrown ENOENT here or, worse, been left out
+     of a payload that then could not build a deb: on 14 Dec the Linux leg died on
+     work/build/after-install.sh and no desktop package could be cut from that payload. */
+  const dst = path.join(stageDesk, must);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(path.join(DESK, must), dst);
+}
 
 if (CFG.android.layout === 'tree') {
   stageAnd = path.join(OUT, '.and');
