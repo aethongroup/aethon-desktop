@@ -3452,11 +3452,19 @@ async function verifiedParts() {
 }
 const parts = await verifiedParts();
 const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
-const pair = writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
+// A windowed generation cannot write the served report, but the tree it deploys must still carry one:
+// the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
+// 2026-12-14 11:00, after the first version of this fix shipped the windowed-only tree).
+const servedDupBody = (previousDup && previousDup.full_read !== false)
+  ? JSON.stringify(previousDup, null, 2) + '\n'
+  : null;
+const pair = writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n', servedDupBody);
 console.log(summaryLine(dupes, carried.carried));
 if (!pair.fullRead) {
   console.log('duplicate report: this generation is WINDOWED, so its report is written to ' + pair.duplicateFile +
-    ' and the served duplicate-names.json is left as the last full read. A windowed report cannot answer the duplicate question in either direction, and writing it over the served file made route-freshness exit 3 every hour (2026-12-14).');
+    (pair.carriedForward
+      ? ', and the served duplicate-names.json is the last full read carried into this tree (generated ' + (previousDup && previousDup.generated) + ').'
+      : ', and there was NO previous full read to carry, so the site has no duplicate-names.json this generation - the next full read restores it.'));
 }
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should

@@ -176,7 +176,7 @@ export function carryForwardDuplicates(current, previous, readTags) {
 
 // Both files carry the same `generated` and are written together through temp names, so a reader
 // never sees one without the other and never sees two stamps that disagree.
-export function writeFeedPair(outDir, versionsBody, duplicateBody) {
+export function writeFeedPair(outDir, versionsBody, duplicateBody, servedBody) {
   const vStamp = JSON.parse(versionsBody).generated;
   const dStamp = JSON.parse(duplicateBody).generated;
   if (!vStamp || vStamp !== dStamp) {
@@ -200,7 +200,17 @@ export function writeFeedPair(outDir, versionsBody, duplicateBody) {
   const dTmp = join(outDir, '.duplicate-names.json.tmp');
   writeFileSync(dTmp, duplicateBody);
   renameSync(dTmp, join(outDir, name));
-  return { stamp: vStamp, duplicateFile: name, fullRead };
+  /* The tree that deploys is built fresh every run, so "leave the served file alone" is not enough on its
+     own: a windowed generation's tree carried no duplicate-names.json at all and the site answered 404 for
+     it (measured 2026-12-14, 11:00). The last full read has to be carried INTO the tree. */
+  let carriedForward = false;
+  if (!fullRead && servedBody) {
+    const sTmp = join(outDir, '.duplicate-names.served.tmp');
+    writeFileSync(sTmp, servedBody);
+    renameSync(sTmp, join(outDir, 'duplicate-names.json'));
+    carriedForward = true;
+  }
+  return { stamp: vStamp, duplicateFile: name, fullRead, carriedForward };
 }
 
 export function summaryLine(dup, carried) {
