@@ -45,6 +45,13 @@ on:
     # minutes on the download project between 11:40Z and 11:50Z), so every clock-driven check and deploy
     # was off until the 00:00Z reset. Restored at the reset - it is the sweep that keeps the page honest
     # between releases, and a paused check misses nothing a running one would catch inside one day.
+    #
+    # THIS CRON DOES NOT FIRE EVERY THIRTY MINUTES. Measured 2026-12-14 06:08Z over every schedule run from
+    # 2026-12-11T05:10Z to 2026-12-14T02:23Z: 32 fires where */30 asks for 138, 23%, median gap 91 minutes,
+    # longest 14.6 hours. The cron is registered and does fire - the delivery rate is what is wrong, and it
+    # has always been wrong. So do not write "the sweep will pick it up" as if that were half an hour:
+    # tools/release/SCHEDULE-DELIVERY.md carries the numbers, the run ids and the query to re-measure them.
+    # Anything that needs to be fresher than ~2 hours needs a trigger of its own, not this clock.
     - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
