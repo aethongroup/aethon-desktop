@@ -1806,3 +1806,25 @@ APPLICABLE for 4 - so a log reader can tell which one happened without reading t
 
 The fourth code is not a softer third: a not-applicable verdict with no artifact behind it is the checker's
 guess wearing a verdict's clothes, which is the fault this whole contract exists to make impossible.
+
+## A duplicated key is valid YAML and invalid Actions - the same morning's lesson, twice
+
+Two fixtures from 2026-12-14, side by side, because they are one lesson.
+
+Morning: a script inserted a step into thirteen workflow files, and in seven of them it landed between a
+step's `uses:` and that step's `with:`. The step that broke was the one beside the inserted step, so a check
+about the inserted step passed while the file was unloadable. Six zero-job runs on each of the next three
+pushes.
+
+Afternoon: the same insertion mistake, by the person who had just written that rule, in two files -
+`redline-android-lang.yml` and `alhayat-android-publish.yml`. This time the damage was a step carrying two
+`with:` keys. PyYAML reads a duplicate key as the last one and reports nothing; GitHub refuses the file; both
+runs came back with zero jobs (49241524924, 49241523414). Every parse-level check passed them, including the
+lint written that morning.
+
+The rule, in the form that would have caught both: a parse answers a question about the parser, not about the
+format that consumes the file. So a workflow check asserts properties of the whole file - each step is exactly
+one of `uses` or `run`, `with` only appears with `uses`, and no key is written twice anywhere - and never
+properties of the text that was just added. `tools/ci/lint-step-shape.py` now asserts all three, and runs on
+every push rather than in the hourly sweep, because a broken file's zero-job run happens on the push that
+causes it and the sweep reads the tree an hour too late.

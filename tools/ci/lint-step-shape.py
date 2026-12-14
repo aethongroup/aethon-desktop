@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every step in every workflow is a step GitHub can run.
+"""Every step in every workflow is a step GitHub can run, and no key is written twice.
 
 Why this exists. On 2026-12-14 a script inserted a step into thirteen workflows and, in seven of them, put
 it between a step's `uses:` and that step's `with:` - so the original step ended up with `run` and `with`
@@ -13,8 +13,14 @@ So the assertion is about the shape of every step, not about the one that was ju
   - `with` appears only on a step that has `uses`;
   - `name`, `env`, `if`, `id` and friends may appear on either.
 
-Exit 0 when every step is well-formed, 1 with each offending file/job/step named, 3 when a file cannot be
-read as YAML at all (that is a different fault and is said as such).
+A second shape, found the same day from the other side: a duplicated key. An insertion that landed between
+a checkout step's `uses:` and its `with:` left that step with two `with:` keys, and PyYAML reads a duplicate
+as the last one and says nothing - so the file was valid YAML, invalid Actions, and GitHub refused it with a
+zero-job run. Two files went out that way (redline-android-lang.yml, alhayat-android-publish.yml) after every
+parsing check had passed them. So duplicates are a failure here too, at every level of every file.
+
+Exit 0 when every step is well-formed and no key is duplicated, 1 with each offending file/job/step named, 3
+when a file cannot be read as YAML at all (that is a different fault and is said as such).
 """
 import glob
 import os
@@ -22,6 +28,19 @@ import sys
 import tempfile
 
 import yaml
+
+class _NoDuplicates(yaml.SafeLoader):
+    """PyYAML silently keeps the last of two identical keys. GitHub refuses the file instead."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = {}
+        for key_node, _ in node.value:
+            key = key_node.value if hasattr(key_node, "value") else None
+            if key in seen:
+                self.duplicate_keys.append((key, key_node.start_mark.line + 1))
+            seen[key] = True
+        return super().construct_mapping(node, deep=deep)
+
 
 STEP_ONLY_USES = {"uses"}
 STEP_ONLY_RUN = {"run"}
@@ -61,6 +80,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Nothing
+"""),
+    ("a key written twice in one step - valid YAML, invalid workflow", 1, """
+name: planted
+on: [push]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: abc
+        with:
+          path: harness
 """),
     ("a uses step with with, and a run step beside it", 0, """
 name: planted
@@ -106,12 +140,20 @@ def main(argv):
     bad = 0
     unreadable = 0
     for p in paths:
+        loader = _NoDuplicates(open(p).read())
+        loader.duplicate_keys = []
         try:
-            doc = yaml.safe_load(open(p))
+            doc = loader.get_single_data()
         except Exception as e:  # noqa: BLE001
             print("COULD-NOT-RUN: %s is not readable YAML: %s" % (p, e))
             unreadable += 1
             continue
+        finally:
+            loader.dispose()
+        for key, line in loader.duplicate_keys:
+            print("FAIL %s line %d: %r is written twice in the same mapping - GitHub refuses the file, "
+                  "and YAML keeps only the last one, so every parse-level check passes it" % (p, line, key))
+            bad += 1
         if not isinstance(doc, dict):
             continue
         jobs = doc.get("jobs") or {}
@@ -155,7 +197,7 @@ def main(argv):
         print("\n%d malformed step(s) across %d file(s). A step is exactly one of uses or run, and with only with uses."
               % (bad, len(set(paths))))
         return 1
-    print("every step in %d file(s) is exactly one of uses or run, and with only appears with uses" % len(paths))
+    print("every step in %d file(s) is exactly one of uses or run, with only appears with uses, and no key is written twice" % len(paths))
     return 0
 
 

@@ -1947,7 +1947,7 @@ jobs:
         run: python3 tools/ci/zero-job-runs.py 24
 
   step-shape:
-    name: Every step is exactly one of uses or run, and with only appears with uses
+    name: Every step is exactly one of uses or run, with only with uses, and no key written twice
     # On 2026-12-14 a script inserted a step into thirteen workflow files and, in seven of them, put it
     # between a step's `uses:` and that step's `with:` - so the original step had run and with and no uses
     # and GitHub refused the whole file. Six zero-job runs on each of three pushes, and PyYAML loaded every
@@ -1957,6 +1957,12 @@ jobs:
     # So this asserts the shape of every step in every file, not the shape of the last edit. Both ways
     # proved before it landed: against the thirteen files as that commit left them it names 9 malformed
     # steps and exits 1, and over the repaired tree it exits 0 at 442 files.
+    #
+    # The same day, the same lesson from the other side: an insertion that landed between a step's uses: and
+    # its with: left two files with two with: keys, which is valid YAML and invalid Actions - GitHub refused
+    # them and both runs came back with zero jobs (49241524924, 49241523414), while every check that parsed
+    # them passed. A duplicated key is a failure here too, at every level. Proved on those two files as the
+    # commit left them: it names both and exits 1.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -1969,7 +1975,7 @@ jobs:
         # red hides the others behind it.
         if: always()
         run: python3 tools/ci/lint-step-shape.py --self-test
-      - name: Every workflow and composite action step is well-formed
+      - name: Every workflow and composite action step is well-formed, and no key is written twice
         run: python3 tools/ci/lint-step-shape.py
 
   jq-program-is-not-shell-source:
