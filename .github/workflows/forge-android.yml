@@ -660,12 +660,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # The route host is the repository variable, not a fallback written here: if DL_WORKER_HOST is
+          # unset the script refuses with COULD-NOT-RUN naming it, rather than quietly asking a plausible
+          # host and reporting that answer as this release's.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
         run: |
           # VERSION arrives through GITHUB_ENV from the build step, so it is a shell variable here rather
           # than an expression: exporting it is what lets the script ask about the version this run
           # published instead of waiting on a rebuild run another lane can cancel.
           export FEED_PRODUCT=forge FEED_OS=android FEED_VERSION="$VERSION"
-          export FEED_BASE=https://datum-dl.pages.dev FEED_ROUTE_BASE="${DL_WORKER_HOST:-https://aethon-dl.aethongroup.workers.dev}"
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that
           # dispatches and reports success while the document still names the previous version is the
