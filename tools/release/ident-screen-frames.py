@@ -444,17 +444,29 @@ def catalog_templates(apk):
 
 
 def read_i18n(apk, code):
-    """The words this package uses in one language, read out of its own assets/i18n.js.
+    """The words this package uses in one language, read out of its own assets.
 
     The Arabic pass navigated by English names and photographed whatever was left on the screen: nine
     frames of one screen, because a tab called "Workflows" does not exist in an Arabic page. The
     translations ship inside the APK, so the package is asked what it calls its own tabs.
+
+    It has to be asked in the right place. This package keeps two tables and the page wins where it has
+    a line: assets/i18n.js says "Workflows" is سير العمل, while the page's own table in assets/index.html
+    says الأتمتة, and the tab row renders الأتمتة. Run 49328292096 asked i18n.js, tapped for a tab called
+    سير العمل on a screen that reads الأتمتة, and reported "there is no 'سير العمل' tab on this screen...
+    the tabs that are here: none" - with all eight tabs in front of the camera. So both tables are read
+    out of the same APK and the page's lines are laid over the dictionary.
     """
     import json as _json
+    import re as _re
     import zipfile
     try:
         with zipfile.ZipFile(apk) as z:
             src = z.read("assets/i18n.js").decode("utf-8", "replace")
+            try:
+                page = z.read("assets/index.html").decode("utf-8", "replace")
+            except Exception:
+                page = ""
     except Exception as e:
         return None, "assets/i18n.js could not be read out of the APK: %s" % e
     i = src.find("DICT")
@@ -467,7 +479,17 @@ def read_i18n(apk, code):
         return None, "the DICT in assets/i18n.js could not be parsed: %s" % e
     if code not in d:
         return None, "the DICT carries no %r (it carries %d languages)" % (code, len(d))
-    return d[code], ""
+    words = dict(d[code])
+    if page:
+        # The page's own phrase table, as it writes it: 'English phrase':'translation'. Only lines whose
+        # value is in this language's own script are taken, so a run in Arabic picks up the Arabic table
+        # and a run in any other language is left with the dictionary it already had.
+        def _script(ch):
+            return "\u0600" <= ch <= "\u06ff" if code == "ar" else False
+        for k, v in _re.findall(r"'([A-Za-z][A-Za-z0-9 ,.()/&+:-]{0,60})':\s*'([^']{1,200})'", page):
+            if any(_script(c) for c in v):
+                words[k] = v
+    return words, ""
 
 
 def pick_template(names, needle, outdir):
@@ -728,9 +750,24 @@ def main():
     # "العربية" the page's own option list carries. Four runs went looking for the page's spelling inside a
     # list that never shows it; the dump settled it, and all three spellings are accepted now.
     lang_anchor = set_language("English", ["عربي", "العربية", "Arabic"], at_rest_ar, "ar")
+    print("the package's own Arabic words for the tabs: %s"
+          % ", ".join("%s=%s" % (n, arabic.get(n, n)) for n in
+                      ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
+                       "Data", "Settings"]))
+    # A screen this build does not render signed out is named and skipped, exactly as in English: the
+    # Arabic loop used to tap every name it had and would have failed on Settings, which a signed-out
+    # console page does not carry in either language.
     for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
                  "Data", "Settings"]:
-        nav(arabic.get(name, name), at_rest_ar)
+        want = arabic.get(name, name)
+        xml = dump()
+        if not hits(xml, want):
+            time.sleep(2.0)
+            xml = dump()
+        if not hits(xml, want):
+            print("not in this build signed out, in Arabic: %s (%r is not on the screen)" % (name, want))
+            continue
+        nav(want, at_rest_ar)
         capture(at_rest_ar, name)
     # The return trip finds the control by what it is: the language selector, which in an Arabic page
     # reads العربية - the language's own name for itself. The remembered point cannot be used here,
