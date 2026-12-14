@@ -31,9 +31,41 @@ const ico = {
   full: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   gear: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.1 13.4a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3.2a1.9 1.9 0 1 1 0-3.8h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3.2a1.9 1.9 0 1 1 3.8 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
   phone: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+  /* The six panel tiles drew the Settings gear until 2026-12-14: the template named ico.gear for all of
+     them, so Style, Language, Fullscreen, Home screen and Flashlight were the only tiles with a picture of
+     their own and seven tiles out of thirteen were one cog. These are the glyphs those tiles name now. */
+  wifi: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.6a14.5 14.5 0 0 1 18 0"/><path d="M6.3 12.3a9.8 9.8 0 0 1 11.4 0"/><path d="M9.5 15.9a5 5 0 0 1 5 0"/><circle cx="12" cy="19.3" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  bt: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7.2l8 9.6-4 3.2V4l4 3.2-8 9.6"/></svg>',
+  air: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4c.7 0 1.2.5 1.2 1.2v5.1l6.6 3.9v1.9l-6.6-2v4.1l2.2 1.7v1.4L12 20.1l-3.4.6v-1.4l2.2-1.7v-4.1l-6.6 2v-1.9l6.6-3.9V4.6c0-.7.5-1.2 1.2-1.2z"/></svg>',
+  hotspot: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="18.4" r="1.9" fill="currentColor" stroke="none"/><path d="M8.4 14.6a5.2 5.2 0 0 1 7.2 0"/><path d="M5.4 11.5a9.6 9.6 0 0 1 13.2 0"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z"/></svg>',
+  display: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4.4" width="18.4" height="12.4" rx="2.2"/><path d="M9 20.4h6"/><path d="M12 16.8v3.6"/><path d="M8.4 10.6h7.2"/></svg>',
   home: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
   x: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
+/* Every quick tile names its glyph, and a name with no glyph in `ico` is said out loud rather than drawn as
+   something plausible. Measured 2026-12-14: six panel tiles and Settings drew the same cog, because the tile
+   template typed ico.gear for each of them, and nothing anywhere would have told you a tile had no picture of
+   its own. In development the missing name throws where it is made; a packaged build draws nothing for that
+   tile and logs why, instead of substituting the gear. */
+const TILE_GLYPHS = ['palette', 'lang', 'full', 'home', 'gear', 'phone', 'sun', 'wifi', 'bt', 'air', 'hotspot', 'moon', 'display'];
+function missingGlyphs() { return TILE_GLYPHS.filter((n) => !ico[n]); }
+function qsIcon(name) {
+  const svg = ico[name];
+  if (svg) return svg;
+  const msg = 'shade.js: quick tile glyph "' + name + '" is not drawn in ico';
+  if (!window.OmniNative) throw new Error(msg);
+  console.error(msg);
+  return '';
+}
+if (typeof window !== 'undefined') {
+  const missing = missingGlyphs();
+  if (missing.length) {
+    const msg = 'shade.js: quick tile glyph(s) not drawn in ico: ' + missing.join(', ');
+    if (!window.OmniNative) throw new Error(msg);
+    console.error(msg);
+  }
+}
 const THEME_IDS = ['emerald', 'glass', 'neon', 'frost', 'sunset', 'forest', 'ocean', 'amoled', 'sakura'];
 
 let shade, scrim;
@@ -121,14 +153,14 @@ function fill() {
     <div class="shade-head"><div><div class="sh-time">${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</div><div class="sh-date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })}</div>${bat ? `<div class="sh-bat">${bat.percent}%${bat.charging ? ' ⚡' : ''}${wifi === true ? ' · Wi-Fi' : ''}</div>` : ''}</div>
       <button class="sh-x" id="sh-close" aria-label="${t('Close')}">${ico.x}</button></div>
     <div class="qs-tiles">
-      <button class="qs-tile" data-q="theme">${ico.palette}<span>${t('Style')}</span></button>
-      <button class="qs-tile" data-q="lang">${ico.lang}<span>${t('Language')}</span></button>
-      <button class="qs-tile" data-q="full">${ico.full}<span>${t('Fullscreen')}</span></button>
-      <button class="qs-tile" data-q="home">${ico.home}<span>${t('Home screen')}</span></button>
-      <button class="qs-tile" data-q="settings">${ico.gear}<span>${t('Settings')}</span></button>
-      ${native ? `<button class="qs-tile" data-q="android">${ico.phone}<span>${t('Phone settings')}</span></button>` : ''}
-      ${has('setFlashlight') ? `<button class="qs-tile ${call('isFlashlightOn') ? 'on' : ''}" data-q="flash">${ico.sun}<span>${t('Flashlight')}</span></button>` : ''}
-      ${has('openPanel') ? [['internet', 'Internet'], ['bluetooth', 'Bluetooth'], ['airplane', 'Airplane'], ['hotspot', 'Hotspot'], ['dnd', 'Do not disturb'], ['display', 'Display']].map(([k, n]) => `<button class="qs-tile" data-q="panel:${k}">${ico.gear}<span>${t(n)}</span></button>`).join('') : ''}
+      <button class="qs-tile" data-q="theme">${qsIcon('palette')}<span>${t('Style')}</span></button>
+      <button class="qs-tile" data-q="lang">${qsIcon('lang')}<span>${t('Language')}</span></button>
+      <button class="qs-tile" data-q="full">${qsIcon('full')}<span>${t('Fullscreen')}</span></button>
+      <button class="qs-tile" data-q="home">${qsIcon('home')}<span>${t('Home screen')}</span></button>
+      <button class="qs-tile" data-q="settings">${qsIcon('gear')}<span>${t('Settings')}</span></button>
+      ${native ? `<button class="qs-tile" data-q="android">${qsIcon('phone')}<span>${t('Phone settings')}</span></button>` : ''}
+      ${has('setFlashlight') ? `<button class="qs-tile ${call('isFlashlightOn') ? 'on' : ''}" data-q="flash">${qsIcon('sun')}<span>${t('Flashlight')}</span></button>` : ''}
+      ${has('openPanel') ? [['internet', 'Internet', 'wifi'], ['bluetooth', 'Bluetooth', 'bt'], ['airplane', 'Airplane', 'air'], ['hotspot', 'Hotspot', 'hotspot'], ['dnd', 'Do not disturb', 'moon'], ['display', 'Display', 'display']].map(([k, n, g]) => `<button class="qs-tile" data-q="panel:${k}">${qsIcon(g)}<span>${t(n)}</span></button>`).join('') : ''}
     </div>
     <div class="qs-sliders">
       ${slider('vol', ico.vol, t('Volume'), v, dev.hasVolume())}
