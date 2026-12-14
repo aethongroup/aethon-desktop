@@ -29,7 +29,7 @@ usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
          exactly where they must agree.
        apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 # Every product names its build in its own place: Nur under assets/www/build-stamp.json as a stamp, the
 # payload products under assets/version.json as a build, LUCID under assets/public/version.json, the
@@ -37,6 +37,23 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 # identity document the package carries and uses the one the site can answer.
 PACKAGED_PATTERN = re.compile(r'(^|/)(version|build-stamp|build-identity)\.json$')
 SITE_DOCS = ['version.json', 'build.json']
+# A page digest is the strongest pair this reader has: it says the APK packages the very bytes the site
+# serves, not a build id that both sides agree to spell the same way. ALMAHDY is why it exists (14 Dec):
+# its identity document carries pageStamp and pageMd5 beside the app's own commit, and the site's build.json
+# carries the SITE tree's commit. Pairing commit against commit compared two different repositories and
+# called a package that matched the served page byte for byte "behind". A page digest cannot be read by
+# key name into that mistake, because a document only has one when it is talking about the page.
+PAGE_MD5_KEYS = ['pageMd5', 'page_md5', 'pageMD5', 'pagemd5']
+
+
+def page_md5_of_doc(doc):
+    if not isinstance(doc, dict):
+        return None
+    for k in PAGE_MD5_KEYS:
+        v = doc.get(k)
+        if usable(v):
+            return v.strip().lower()
+    return None
 ID_KEYS = ['stamp', 'build', 'payload', 'id']
 
 
@@ -62,6 +79,9 @@ def ids_from(doc):
         out['versionName'] = doc['versionName'].strip()
     if usable(doc.get('commit')):
         out['commit'] = doc['commit'].strip()
+    pm = page_md5_of_doc(doc)
+    if pm:
+        out['pageMd5'] = pm
     return out
 
 
@@ -132,7 +152,7 @@ def fetch(url):
         return None
 
 
-def read_site(site):
+def read_site(site, want_page=False):
     """EVERY identity document the site serves, merged, not the first one that answers.
 
     ORION is why: its build.json carries stamp orion-web-v562 and its version.json carries build
@@ -140,31 +160,46 @@ def read_site(site):
     build - two things of different kinds deciding a question, which is the rule this file exists to keep.
     Merging lets the best pair win: a stamp against a stamp when both sides have one, exactly as the
     docstring above promises. The documents that answered are printed either way, so a site whose two
-    documents disagree is visible rather than averaged away."""
+    documents disagree is visible rather than averaged away.
+
+    Returns (ids, where, page_digest). The page digest comes from a document that carries one, or - only when
+    the caller says the artifact has one to compare against (want_page) - from the bytes of the page the site
+    serves at its root. That fetch is not made otherwise: a digest nothing can be paired with is a request
+    that only makes the run slower and the site's logs longer."""
     if site.startswith('http://') or site.startswith('https://'):
         merged, docs = {}, []
+        page = None
         for doc in SITE_DOCS:
             url = site.rstrip('/') + '/' + doc
             raw = fetch(url)
             if not raw:
                 continue
             try:
-                ids = ids_from(json.loads(raw.decode('utf-8', 'replace')))
+                parsed = json.loads(raw.decode('utf-8', 'replace'))
             except Exception:
                 continue
+            if page is None:
+                page = page_md5_of_doc(parsed)
+            ids = ids_from(parsed)
             if not ids:
                 continue
             docs.append(doc)
             for k, v in ids.items():
                 merged.setdefault(k, v)
-        if not merged:
-            return None, 'it served neither version.json nor build.json with a build id in it'
-        return merged, '%s [%s]' % (site.rstrip('/'), ' + '.join(docs))
+        if want_page and page is None:
+            raw = fetch(site.rstrip('/') + '/')
+            if raw:
+                page = hashlib.md5(raw).hexdigest()
+                docs.append('the served page')
+        if not merged and page is None:
+            return None, 'it served neither version.json nor build.json with a build id in it', None
+        return merged, '%s [%s]' % (site.rstrip('/'), ' + '.join(docs) or 'the served page'), page
     try:
         with open(site, encoding='utf-8') as f:
-            return ids_from(json.load(f)), site
+            parsed = json.load(f)
+        return ids_from(parsed), site, page_md5_of_doc(parsed)
     except Exception as e:
-        return None, 'the file could not be read (%s)' % e
+        return None, 'the file could not be read (%s)' % e, None
 
 
 def kind(v):
@@ -263,6 +298,15 @@ CASES = [
      '{"build":"vAAAA"}', 3, 'not a JSON object'),
     ('a document that names no build at all', {'__doc__': '{"product":"x","container":"mac"}'},
      '{"build":"vAAAA"}', 3, 'names no build'),
+    # ALMAHDY's shape (14 Dec): the artifact names the page it packaged, the site's document names its own
+    # tree's commit, and pairing those two commits called a matching package behind. The page digest decides
+    # it, and the same package against a different served page must still go red.
+    ('the APK packages the page the site is serving',
+     {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
+     '{"commit":"8ba9824b957fa087d76dda8661e130666f61d345","pageMd5":"1720b29aed179caf250138888677e0f8"}', 0, 'byte for byte'),
+    ('the APK packages a page the site is not serving',
+     {'assets/build-identity.json': '{"product":"almahdy","commit":"94e655c54faa393dd32583daa6cf90388a344f2f","version":"1.0.24","pageStamp":"t270-shell-list","pageMd5":"1720b29aed179caf250138888677e0f8"}'},
+     '{"commit":"94e655c54faa393dd32583daa6cf90388a344f2f","pageMd5":"0badc0ffee0ddf00d0badc0ffee0ddf"}', 1, 'page bytes differ'),
 ]
 
 
@@ -306,7 +350,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 18
+CASES_DECLARED = 20
 
 
 def self_test():
@@ -407,10 +451,28 @@ def main():
         if cands is None:
             print('COULD-NOT-RUN %s: %s' % (label, why))
             return 3
-    sids, ssrc = read_site(a.site)
+    sids, ssrc, s_page = read_site(a.site, want_page=any(ids.get('pageMd5') for _s, ids in cands))
     if sids is None:
         print('COULD-NOT-RUN %s: %s, so the build the site is serving was not read' % (label, ssrc))
         return 3
+
+    # The page digest, when both sides have one, decides the question on its own and before anything else.
+    # It is the only pair here that compares bytes rather than ids: ALMAHDY's identity document names the
+    # page it packaged (pageStamp + pageMd5) while its site's build.json names the SITE tree's commit, so a
+    # commit against commit paired two different repositories and reported a package that matched the served
+    # page byte for byte as behind (measured 2026-12-14). A digest cannot be paired into that mistake.
+    p_page = next((ids['pageMd5'] for _s, ids in cands if ids.get('pageMd5')), None)
+    if p_page and s_page:
+        if p_page == s_page:
+            print('packaged page: %s  [byte for byte the page the site serves]' % p_page)
+            print('IN STEP: %s packages the page its site is serving (%s), and the bytes agree, so what he '
+                  'installs is what the page shows.' % (label, p_page))
+            return 0
+        print('BEHIND (page bytes differ): %s packages a page whose md5 is %s, and the site is serving a page '
+              'whose md5 is %s. A digest cannot say which side is newer and it does not have to: an APK that '
+              'packages different bytes from the page the site serves is the CORTEX 5.16.24 shape whatever '
+              'the order.' % (label, p_page, s_page))
+        return 1
 
     # Like with like, chosen by SHAPE first and key name second. Every id either side offers is a candidate,
     # and the pair that wins is the one whose two values are the same kind of thing - two stamps, or two

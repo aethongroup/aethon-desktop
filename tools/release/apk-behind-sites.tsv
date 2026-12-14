@@ -24,6 +24,11 @@ lucid-android		https://lucid-aethon.pages.dev			LUCID	LUCID lane
 eon-android		https://aethon-eon.pages.dev			EON	EON lane
 forge-android		https://aethonforge.pages.dev			FORGE	FORGE lane
 almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lane
+# ALMAHDY pairs on the page, not on a commit (measured 2026-12-14). Its identity document carries pageStamp
+# and pageMd5 beside the app tree's own commit, while the site's build.json carries the SITE tree's commit,
+# so pairing commit against commit compared two different repositories and reported a package that matched
+# the served page byte for byte as BEHIND. apk-vs-site.py now decides on the page digest when both sides have
+# one, and prints the digest it compared, so the next reader sees which question was answered.
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
 ident-android		https://sentrix.aethongroup.workers.dev			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
