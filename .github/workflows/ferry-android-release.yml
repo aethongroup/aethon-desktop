@@ -40,8 +40,14 @@ on:
         default: 'FORGE_ORG_READ_TOKEN'
         type: string
       expected_cert:
-        description: 'The signing certificate SHA-256 that published REDLINE builds carry; the audit refuses any other'
-        required: true
+        # This said REDLINE until 2026-12-14 - a copy of the neighbouring workflow's input, in the workflow
+        # that builds FERRY. The description is the only place a dispatcher reads what to paste, so it named
+        # another product's certificate.
+        description: 'The signing certificate SHA-256 that published FERRY builds carry; the audit refuses any other'
+        required: false
+        # Recorded rather than typed: a required input with no default is a pin that lives in the person's
+        # clipboard. FERRY's value is in tools/release/signing-identity.md, measured 2026-12-11.
+        default: '62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045'
         type: string
       publish:
         description: 'Publish the audited APK to its release'
@@ -212,7 +218,7 @@ jobs:
           # the source this build came from.
           grep -q 'openSession' ferry-src/ferry/android/src/app/ferry/Update.java \
             || { echo "FAIL: no PackageInstaller session write in Update.java and no provider either, so the downloaded APK could never be installed"; exit 1; }
-          INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert || '62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045' }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
 
       - name: The install check's own cases, before it is trusted to judge a package

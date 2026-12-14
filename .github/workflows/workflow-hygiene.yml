@@ -84,6 +84,37 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
 jobs:
+  pin-wiring:
+    # Every workflow that restores a signing keystore must compare what it signed to the certificate the
+    # product ships under, after the build and before the publish. The script existed and nothing ran it:
+    # on 2026-12-14 it had been holding four findings unseen, and one of its five refusals could never fire.
+    # Both are fixed in the same change; this job is what makes the other four matter.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Every refusal in the pin wiring fires when it should
+        # The cases come first: a guard whose refusals have never been seen to fire is a guard nobody knows.
+        if: always()
+        run: node tests/check-pin-wiring-cases.mjs
+      - name: Every keystore-restoring workflow pins its certificate after its build
+        run: bash tools/release/check-pin-wiring.sh
+
   no-version-writes:
     runs-on: ubuntu-latest
     timeout-minutes: 5

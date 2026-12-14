@@ -46,7 +46,11 @@ on:
         type: string
       expected_cert:
         description: 'The signing certificate SHA-256 that published REDLINE builds carry; the audit refuses any other'
-        required: true
+        required: false
+        # Recorded rather than typed by whoever dispatches: a required input with no default is a pin that
+        # lives in the person's clipboard, and on 2026-12-14 nothing in the tree held REDLINE's value at all.
+        # Measured from the shipped APK at /dl/redline/android and recorded in tools/release/signing-identity.md.
+        default: '59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8'
         type: string
       publish:
         description: 'Publish the audited APK to its release'
@@ -206,7 +210,7 @@ jobs:
           # The four facts and the certificate, read out of the file rather than the tree, and held to the key
           # published builds carry, which the dispatch names. An APK signed with anything else cannot install
           # over what people already have, so it is not published at all.
-          bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert || '59c08e3b0037f07812338db05a598895c3ec58f991ccc1d95bee1ae8c61c87f8' }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 

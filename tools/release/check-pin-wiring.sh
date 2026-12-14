@@ -33,19 +33,44 @@ pin_for() {
 }
 
 BUILD_RE='build|package|assemble|sign'
-PUB_RE='publish|upload|hand back|keep both|release'
+# A publish step is one that puts the bytes in front of people. The bare word "upload" is not enough:
+# nur-android has a step called "The emulator row's last line, written before the big upload" which
+# copies logcat lines to a small file and publishes nothing, and matching it made this guard report the
+# check as sitting after a publish when it sits before the only publish in the job. Measured 2026-12-14.
+PUB_RE='publish|release|hand back|keep both|upload the apk|upload the assets|upload the bytes|action-gh-release'
 
 for f in .github/workflows/*.yml; do
   base=$(basename "$f" .yml)
   grep -qE 'KEYSTORE_BASE64|KEYSTORE_B64|KEYSTORE_PASSWORD' "$f" || continue
   case " $ALLOW " in *" $base "*) say "skip: $base (allowed: it answers a different question)"; continue;; esac
 
-  n_script=$(grep -c 'check-signer.sh' "$f")
+  # Two scripts do this job: check-signer.sh for the APKs built here, and apk-release-audit.sh for REDLINE,
+  # which reads the manifest and the certificate out of the file. A guard that only knew the first called
+  # REDLINE unpinned while it was auditing every build.
+  # Comments do not count: redline names the audit script in a comment three lines above the call, and
+  # counting that made the file look like it had two checks.
+  n_script=$(grep -vE '^[[:space:]]*#' "$f" | grep -cE 'check-signer\.sh|apk-release-audit\.sh')
   [ "$n_script" -le 1 ] || { bad "$base has $n_script check-signer blocks, expected at most 1"; continue; }
   if [ "$n_script" -eq 1 ]; then
-    line=$(grep -n 'check-signer.sh' "$f" | head -1 | cut -d: -f1)
-    pin=$(grep -oE "inputs\.expect_sha \|\| '[0-9a-f]{64}'" "$f" | head -1 | grep -oE '[0-9a-f]{64}')
+    line=$(grep -nE 'check-signer\.sh|apk-release-audit\.sh' "$f" | grep -vE ':[[:space:]]*#' | head -1 | cut -d: -f1)
+    # Any input name, not just expect_sha: a product may call its pin expected_cert, and the recorded
+    # value after the `||` is what makes a dispatch unable to run without one.
+    pin=$(grep -oE "inputs\.[A-Za-z0-9_]+ \|\| '[0-9a-f]{64}'" "$f" | head -1 | grep -oE '[0-9a-f]{64}')
     how="check-signer.sh"
+    # A product may keep its accepted certificate in a file beside its source instead of in the
+    # workflow - alhayat does, and alhayat-android-src/publish/accepted-signer.txt is the only place
+    # that value lives. Reading the file is not a weaker check: it is the same 64-hex, and this guard
+    # proves the file exists and carries one, so a missing or emptied file fails here rather than
+    # passing as "a check with no pin". Measured 2026-12-14, when the guard called alhayat unpinned.
+    if [ -z "$pin" ]; then
+      signer_file=$(grep -oE '[A-Za-z0-9_./-]*accepted-signer\.txt' "$f" | head -1)
+      if [ -n "$signer_file" ] && [ -f "$signer_file" ]; then
+        # The file writes it the way apksigner prints it - uppercase, colon separated - so it is
+        # normalised to the lowercase 64-hex every other pin in this guard is compared as.
+        pin=$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}|[0-9a-fA-F]{64}' "$signer_file" | tail -1 | tr 'A-F' 'a-f' | tr -d ':')
+        how="check-signer.sh against $signer_file"
+      fi
+    fi
   else
     line=$(grep -nE "^[^#]*[0-9a-f]{64}" "$f" | grep -viE "sha256sum|Get-FileHash" | head -1 | cut -d: -f1)
     pin=$(sed -n "${line}p" "$f" | grep -oE "[0-9a-f]{64}" | head -1)
