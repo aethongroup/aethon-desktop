@@ -15,7 +15,14 @@ const INTO = arg('into', 'cortex/desk-src/app');
 /* Files the package carries that the site does not serve. A decision, written down, so an extra file
    is never an accident and never a silent deletion. */
 const ALLOW_EXTRA = new Set((arg('allow-extra', 'aethon-auth.js') || '').split(',').map((s) => s.trim()).filter(Boolean));
-const KEEP = new Set(['web-taken.txt', 'manifest-files.json', '_headers']);
+/* Files that are in the package and legitimately absent from the manifest. manifest-files.json cannot
+   describe itself, and it cannot describe version.json either: version.json carries source_commit, the sha of
+   the commit the build ran at, so its bytes differ on every build and a manifest that hashed it could never
+   converge - the reasoning is written out in cortex/site-src/tools/stamp-manifest.mjs, and the second-tree
+   check compares version.json byte for byte with source_commit exempted. So the allowance is the manifest's
+   own declared scope, not a hole: measured 2026-12-14, CORTEX's Windows leg failed here with
+   "files in the package that the site does not serve (1): version.json" on a site that served it with 200. */
+const KEEP = new Set(['web-taken.txt', 'manifest-files.json', 'version.json', '_headers']);
 /* Served by the site, deliberately not shipped inside the app. Each entry carries its reason so the
    next person reads a decision rather than a gap. auditor-portal.html is the auditor sign-in screen:
    internal tooling, inert without credentials, and not a screen a consumer build should offer. */
@@ -120,6 +127,17 @@ const walk = (dir, base = '') => readdirSync(dir).flatMap((n) => {
 });
 const inPackage = walk(INTO).map((p) => p.split('\\').join('/'));
 const extra = inPackage.filter((p) => !(p in manifest.files) && !ALLOW_EXTRA.has(p) && !KEEP.has(p) && !EXCLUDE.has(p));
+
+/* An allowance for a file the manifest does not describe is only honest if the site actually serves it.
+   version.json is the one that matters: it is kept out of the manifest on purpose, so the package may carry
+   it, and this asks the host whether it is there rather than assuming the allowance is deserved. */
+if (inPackage.includes('version.json')) {
+  const vres = await fetch(BASE + '/version.json', { cache: 'no-store' });
+  if (!vres.ok) {
+    console.log('FAIL the package carries version.json and the site does not serve it (HTTP ' + vres.status + '), so the allowance it is kept under is not deserved');
+    process.exit(1);
+  }
+}
 
 console.log('packaged ' + wrote.length + ' of ' + paths.length + ' files, ' + inPackage.length + ' in the folder');
 if (ALLOW_EXTRA.size) console.log('allowed extras: ' + [...ALLOW_EXTRA].join(', '));
