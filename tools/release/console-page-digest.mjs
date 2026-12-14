@@ -67,7 +67,13 @@ function selfTest() {
   return bad === 0 ? 0 : 1;
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+/* Only run the command line when this file is the one being run. console-page-sync.mjs imports the
+ * literal reader and the resolver from here on purpose - one implementation of what the page is - and
+ * without this guard the import executed this tool's own argv handling and exited 3 on the importer's
+ * flags. */
+const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+if (isMain && process.argv.includes('--self-test')) process.exit(selfTest());
+if (!isMain) { /* imported: nothing to do */ } else {
 
 const file = process.argv[2];
 const wantIdx = process.argv.indexOf('--expect');
@@ -83,3 +89,4 @@ if (!want) process.exit(0);
 if (page.sha256 === want) { console.log(`PASS: this tree builds the page the record names (${want})`); process.exit(0); }
 console.log(`FAIL: this tree builds a different page from the one the record names. tree ${page.sha256}; record ${want}. Deploying would replace a page nobody chose with a page nobody asked for; port the look into the source, or correct the record deliberately, but do not deploy this tree.`);
 process.exit(1);
+}
