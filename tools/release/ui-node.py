@@ -22,6 +22,11 @@ ap.add_argument("--text", required=True)
 ap.add_argument("--prefix", action="store_true")
 ap.add_argument("--absent", action="store_true")
 ap.add_argument("--tap", action="store_true")
+ap.add_argument("--index", type=int, default=None,
+                help="which match to use when several carry the text; without it, several is a refusal")
+ap.add_argument("--case", action="store_true",
+                help="match case exactly; the default folds case, because the page renders these labels in "
+                     "uppercase and the accessibility text follows what is rendered")
 a = ap.parse_args()
 
 try:
@@ -30,29 +35,41 @@ except Exception as err:  # a dump that cannot be read is not an absence
     print(f"COULD-NOT-RUN: {a.dump} could not be parsed: {err}")
     sys.exit(3)
 
-hit = None
+def fold(v):
+    return v if a.case else v.casefold()
+
+want = fold(a.text)
+hits = []
 for node in root.iter("node"):
     text = (node.get("text") or "").strip()
     label = (node.get("content-desc") or "").strip()
     for value in (text, label):
         if not value:
             continue
-        if (a.prefix and value.startswith(a.text)) or (not a.prefix and value == a.text):
-            hit = node
+        if (a.prefix and fold(value).startswith(want)) or (not a.prefix and fold(value) == want):
+            hits.append(node)
             break
-    if hit is not None:
-        break
 
 if a.absent:
-    if hit is None:
+    if not hits:
         print(f"absent: no node carries '{a.text}'")
         sys.exit(0)
-    print(f"present: a node carries '{(hit.get('text') or hit.get('content-desc') or '').strip()}'")
+    print(f"present: {len(hits)} node(s) carry '{(hits[0].get('text') or hits[0].get('content-desc') or '').strip()}'")
     sys.exit(1)
 
-if hit is None:
+if not hits:
     print(f"not found: no node carries '{a.text}'")
     sys.exit(1)
+
+if len(hits) > 1 and a.index is None:
+    # Several nodes carry these words. Picking one would be a guess dressed as a measurement, so say how
+    # many and let the caller choose with --index.
+    print(f"ambiguous: {len(hits)} nodes carry '{a.text}' and no --index was given")
+    for i, node in enumerate(hits[:8]):
+        print(f"  #{i} {node.get('bounds')} '{(node.get('text') or node.get('content-desc') or '').strip()[:60]}'")
+    sys.exit(3)
+
+hit = hits[a.index] if a.index is not None else hits[0]
 
 nums = [int(n) for n in re.findall(r"-?\d+", hit.get("bounds") or "")]
 if len(nums) != 4:
@@ -61,7 +78,8 @@ if len(nums) != 4:
 x = (nums[0] + nums[2]) // 2
 y = (nums[1] + nums[3]) // 2
 label = (hit.get("text") or hit.get("content-desc") or "").strip()
-print(f"found '{label}' at {x},{y}")
+extra = f" (1 of {len(hits)} carrying these words)" if len(hits) > 1 else ""
+print(f"found '{label}' at {x},{y}{extra}")
 if a.tap:
     subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], check=False)
     print(f"tapped {x},{y}")

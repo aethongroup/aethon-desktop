@@ -33,6 +33,9 @@ has(){ $NODE --dump "$LAST" --text "$1" >/dev/null 2>&1; }
 has_prefix(){ $NODE --dump "$LAST" --text "$1" --prefix >/dev/null 2>&1; }
 absent(){ $NODE --dump "$LAST" --text "$1" --absent >/dev/null 2>&1; }
 tap(){ $NODE --dump "$LAST" --text "$1" --tap || fail "the control '$1' was not on the screen, so nothing was pressed"; sleep 2; }
+# For a label several controls carry - every starter card has its own CREATE THIS EON - the first one is
+# chosen deliberately and said out loud, rather than the matcher quietly picking one.
+tap_first(){ $NODE --dump "$LAST" --text "$1" --index 0 --tap || fail "no control carrying '$1' was on the screen"; sleep 2; }
 
 step "dismiss the notification prompt the first launch raises"
 # Measured 2026-12-14 on run 49275509261: the whole hierarchy was three nodes - "Allow EON to send you
@@ -62,7 +65,7 @@ if ! has "Create this EON"; then
   python3 "$HERE/ui-texts.py" "$LAST" 40
   fail "no 'Create this EON' control after 40s, so the app did not reach its first-run gallery"
 fi
-tap "Create this EON"
+tap_first "Create this EON"
 sleep 6
 dump created
 has "Delete entity and its keys" || fail "the entity page did not open: no 'Delete entity and its keys' control"
@@ -88,7 +91,7 @@ step "the memory control asks in its own words"
 # A second entity, so there is memory to delete and a page to stand on.
 has "Create this EON" || adb shell input keyevent KEYCODE_BACK
 sleep 2; dump back
-if has "Create this EON"; then tap "Create this EON"; sleep 6; dump second; fi
+if has "Create this EON"; then tap_first "Create this EON"; sleep 6; dump second; fi
 if has "Delete all memory"; then
   tap "Delete all memory"
   dump memarmed
