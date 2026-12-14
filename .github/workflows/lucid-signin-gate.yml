@@ -92,7 +92,12 @@ jobs:
           # 34 is not LUCID's: on a 34 image a newly added window had no accessibility root at all and the
           # control gate could not see a Wi-Fi switch that was on screen.
           target: default
-          script: "set +e; mkdir -p \"$GITHUB_WORKSPACE/signin-evidence\"; timeout 900 bash lucid-android-src/gate/signin-gate.sh 2>&1 | tee \"$GITHUB_WORKSPACE/signin-evidence/step.log\"; rc=${PIPESTATUS[0]}; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+          # Not a pipe: this action runs each line of a script: block as its own sh -c, and PIPESTATUS is a
+          # bash array that sh does not have. On 14 December the wrapper therefore set rc to nothing and
+          # "exit $rc" failed with 2 - so a gate that printed RESULT: PASS reported a failed run, and the
+          # control gate refused to publish on that conclusion. The log is written by redirection, the exit
+          # code is the gate's own, and the log is printed after it so the step still shows the reason.
+          script: "set +e; mkdir -p \"$GITHUB_WORKSPACE/signin-evidence\"; timeout 900 bash lucid-android-src/gate/signin-gate.sh > \"$GITHUB_WORKSPACE/signin-evidence/step.log\" 2>&1; rc=$?; cat \"$GITHUB_WORKSPACE/signin-evidence/step.log\"; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit $rc"
 
       - name: What this run is evidence of, and nothing more. This gate does not publish.
         # This step used to take the release out of draft, and that was wrong twice over. It let a gate
