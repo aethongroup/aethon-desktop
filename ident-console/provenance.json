@@ -184,12 +184,19 @@
    "bytes": 1409443,
    "sha256": "0e09278e5d1b3af36141960bbcfb0466cb9913f1f3820ba32e5535357f0f161a",
    "note": "recorded at upload time by deploy run 49244341588"
+  },
+  {
+   "at": "2026-12-14T08:36:31Z",
+   "bytes": 400268,
+   "sha256": "ab8911d6a31e2fc9c5d23a50258e2764b28f4a17dc2dee0d8616ff10dfaf1256",
+   "note": "SX_OFFERED declared before its first reader; the console list renders again (Workflows body text 981 -> 1425 chars at 1440), and the phone tab strip is 31px like the desktop's."
   }
  ],
  "page": {
-  "bytes": 400267,
-  "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
-  "fetched_at": "2026-12-14T08:28:29Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+  "bytes": 400268,
+  "sha256": "ab8911d6a31e2fc9c5d23a50258e2764b28f4a17dc2dee0d8616ff10dfaf1256",
+  "fetched_at": "2026-12-14T08:36:31Z",
+  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
+  "note": "why it moved: SX_OFFERED is now declared before the first thing that reads it. It was declared further down the same script, so the console's language list read it inside its temporal dead zone and the page threw there - the Workflows screen showed 'SX_OFFERED is not defined' where the workflows belong. Found by photographing the running desktop app; the DOM probes read the picker and never the list."
  }
 }

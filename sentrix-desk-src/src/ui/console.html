@@ -968,6 +968,7 @@ async function loadList(){try{const{workflows:every}=await api('GET','/api/workf
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(t))/60000));return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 function guide(){const d=$('#detail');if(cur||!d||d.dataset.open)return;d.classList.remove('mut');
  const go=n=>()=>{tab=n;show()};
+ var SX_OFFERED=['en','ar'];
  const LGS=[['en','English'],['ar','العربية']].concat(SX_OFFERED.filter(c=>c!=='en'&&c!=='ar').map(c=>[c,nm(c)]));
  const curL=localStorage.getItem('sx-tl')||LANG;
  const lg=el('select',{translate:'no','aria-label':'Language',style:'min-width:10rem',onchange:e=>{try{localStorage.setItem(SXKEY,e.target.value);localStorage.removeItem('sx-tl')}catch(x){}location.reload()}},...LGS.map(([c,n])=>{const o=el('option',{value:c},n);if(c===curL)o.selected=true;return o}));
@@ -1208,7 +1209,6 @@ const nm=c=>{try{const n=new Intl.DisplayNames([c],{type:'language'}).of(c);retu
    reintroduces it. */
 const SXKEY='sx-lang';
 const SX_PACKS=()=>{try{const pk=document.getElementById('sx-packs');return pk?JSON.parse(pk.textContent):{}}catch(e){return {}}};
-let SX_OFFERED=['en','ar'];
 const TL=(function(){try{const t=localStorage.getItem('sx-tl');if(t){localStorage.setItem(SXKEY,t);localStorage.removeItem('sx-tl');return t}return localStorage.getItem(SXKEY)||'en'}catch(e){return 'en'}})();
 const cur=TL||LANG;
 const sxLine=msg=>{try{let d=document.getElementById('sx-langline');if(!d){d=document.createElement('div');d.id='sx-langline';d.setAttribute('role','status');d.style.cssText='position:fixed;inset-inline:0;bottom:0;z-index:100;background:#1b1f2a;color:#eef1fa;border-top:1px solid #3a4256;padding:8px;text-align:center;font-size:13px';document.body.append(d)}d.textContent=msg}catch(e){}};
