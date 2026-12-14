@@ -1,13 +1,13 @@
 {
-  "payload": 70,
+  "payload": 71,
   "other": 94,
-  "total": 164,
-  "accepted_at": "2026-12-14T06:22:30Z",
+  "total": 165,
+  "accepted_at": "2026-12-14T13:05:04Z",
   "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
-  "reason": "the full read of 1,082 releases carries 164 differing names: payload 70, installer/other 94. The reviewed 77 was a window that read 104 releases, and these are the 17 names it was hiding - EON, IDENT, LUCID, OMNIVERSE and SENTRIX installers that the products publish, plus audio-manifest-64k.tsv, which is three copies across the NUR audio releases with two distinct digests. Measured 2026-12-14T06:22Z; the served file says full_read true. The check now grades only a full read: a windowed file exits 3 instead of grading.",
+  "reason": "Payload 70 -> 71 (+1): lucid-vf27fe9f-web.zip, the same basename carried by three LUCID web release tags (lucid-web-vf27fe9f-sec15c3f, -s004b29a, -s3492edf). No route row names it: /version/lucid/web serves lucid-web-v7152610-sec15c3f / lucid-v7152610-web.zip at version 1.10.38 with sha256 87d002d2732abaabc9ecd7b6cd516b4c024ab8554d65bc8bf7445e6e614ae661, measured cache-busted at 13:03Z today, and /sha256/lucid/web returns that same digest, so the colliding name cannot point a route at the wrong file. Same shape as lucid-v7ba5ddb-web.zip, accepted earlier for route selection only. This records the name; it does not clear LUCID web's reused-basename naming scheme, which is why the collision keeps recurring.",
   "basis": "duplicate-names.json payload/installer",
-  "measured_from_feed": "2026-12-14T06:16:41.294Z",
-  "source": "duplicate-names.json (generated 2026-12-14T06:16:41.294Z)",
+  "measured_from_feed": "2026-12-14T09:17:29.732Z",
+  "source": "duplicate-names.json (generated 2026-12-14T09:17:29.732Z)",
   "payload_names": [
     "SHA256SUMS",
     "cortex-payload-manifest.json",
@@ -45,6 +45,7 @@
     "lucid-v868-web.tar.gz",
     "lucid-v868-web.zip",
     "lucid-vf1764be-web.zip",
+    "lucid-vf27fe9f-web.zip",
     "lucid-vfb7d905-web.zip",
     "payload.json",
     "payload.json.sha256",
@@ -238,6 +239,15 @@
       "accepted_at": "2026-12-14T00:21:40Z",
       "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
       "reason": "the three added names are .sha256 sidecars of payload.json, payload.stamp.txt and lucid-payload-manifest.json, first published in lucide-payload-v907/v908 at 2026-12-13T11:47:36Z; measured 2026-12-14T00:21Z: the feed lists 15 products and none is a payload product, and every route shape for each name (/dl/<name>, /version/<name>, /sha256/<name>/android) answers 404 bad_path from the Worker while the control /dl/lucid/android answers 302 - so no route can serve them and they are sidecars, not payload names",
+      "basis": "duplicate-names.json payload/installer"
+    },
+    {
+      "payload": 70,
+      "other": 94,
+      "total": 164,
+      "accepted_at": "2026-12-14T06:22:30Z",
+      "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
+      "reason": "the full read of 1,082 releases carries 164 differing names: payload 70, installer/other 94. The reviewed 77 was a window that read 104 releases, and these are the 17 names it was hiding - EON, IDENT, LUCID, OMNIVERSE and SENTRIX installers that the products publish, plus audio-manifest-64k.tsv, which is three copies across the NUR audio releases with two distinct digests. Measured 2026-12-14T06:22Z; the served file says full_read true. The check now grades only a full read: a windowed file exits 3 instead of grading.",
       "basis": "duplicate-names.json payload/installer"
     }
   ]
