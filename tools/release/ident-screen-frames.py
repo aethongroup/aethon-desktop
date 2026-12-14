@@ -605,13 +605,34 @@ def main():
     # 1. The app as it arrives, for the record - the tabs this build actually renders. The console page
     #    keeps Settings, Billing and Company login back until a person is signed in, so a signed-out run
     #    photographs eight and says so by name rather than failing on the three it cannot reach.
+    #
+    #    The tab bar is waited for, not assumed. On run 49306081060 the first read landed before the page
+    #    had painted, so the loop called "Workflows" absent from a build that renders it - and the same
+    #    sentence listed Workflows among the tabs that were there. A missing name is read twice, two
+    #    seconds apart, before it is called missing, and a tab bar that never paints stops the run
+    #    instead of producing a set of frames that quietly lacks a screen.
+    def tab_bar(timeout=45.0):
+        deadline = time.time() + timeout
+        while True:
+            xml = dump()
+            if hits(xml, "Workflows") or hits(xml, "Templates"):
+                return xml
+            if time.time() >= deadline:
+                fail("the console's tab bar never painted in %.0f s, so no screen could be named" % timeout, outdir)
+            time.sleep(1.5)
+
+    tab_bar()
     for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
                  "Data", "Settings"]:
-        if not hits(dump(), name):
+        xml = dump()
+        if not hits(xml, name):
+            time.sleep(2.0)
+            xml = dump()
+        if not hits(xml, name):
             print("not in this build signed out: %s (the tabs here are %s)"
                   % (name, ", ".join(n for n in ["Workflows", "Templates", "Nodes", "Runs", "Approvals",
                                                  "Dashboard", "Audit", "Data", "Settings", "Billing",
-                                                 "Company login"] if hits(dump(), n))))
+                                                 "Company login"] if hits(xml, n))))
             continue
         nav(name, at_rest)
         capture(at_rest, name)
