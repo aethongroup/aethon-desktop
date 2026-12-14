@@ -1436,6 +1436,48 @@ jobs:
           else
             echo "COULD-NOT-MEASURE: /version/cortex did not answer 200 inside the window (Worker last answered '${WORKER_CODE}', mirror last answered '${LIVE_CODE}'). That probe depends on the router's own upstream read, so it says nothing about this deployment; every assertion about this deployment's own address above it passed. Skipping the /version/cortex comparisons, and this line is the record."
           fi
+          # The static-probe probe set, from the lane that owns the router. All four are answered by this
+          # deployment's own tree - nothing runs in front of it under static mode - so a failure here is
+          # this run's fault and nobody else's. The address is $SITE because the commit match above has
+          # already proved $SITE is this deployment; none of these is asked of a cached alias.
+          #
+          # What each proves, so nobody has to infer it later:
+          #   1. /versions/ - the tree published WITH its _redirects. Without them every route on the site
+          #      is a page that lies about being a download.
+          #   2. /version/prism/windows - the rules are present AND the JSON bodies they point at exist.
+          #   3. /dl/ferry/windows - a person's download path ends in a redirect, not in a page wearing a
+          #      200.
+          #   4. /gh/<repo>/<tag>/<file> - every download link already in somebody's hands still resolves
+          #      to the Worker, taken from this tree's own feed so the probe cannot go stale.
+          # None of them proves the generation itself; that stays with the build.json commit match above.
+          check_json_200() { # path, what
+            local path="$1" what="$2" out code ct
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' --max-time 20 "$SITE$path" || echo '000 ')
+            code=${out%% *}; ct=${out#* }
+            if [ "$code" != "200" ]; then echo "FAIL: $path answered $code, not a 200 - $what"; exit 1; fi
+            case "$ct" in application/json*) ;; *) echo "FAIL: $path answered '$ct', not application/json - $what"; exit 1;; esac
+            echo "$path answers 200 application/json - $what"
+          }
+          check_json_200 "/versions/" "the tree published with its _redirects, so /versions/ is a rule onto versions.json"
+          check_json_200 "/version/prism/windows" "the rule is present and the JSON body the generator writes is there"
+
+          DL_HDR=$(curl -sS -o /dev/null -D - --max-time 20 "$SITE/dl/ferry/windows" || true)
+          DL_CODE=$(printf '%s' "$DL_HDR" | head -1 | awk '{print $2}')
+          DL_LOC=$(printf '%s' "$DL_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
+          case "$DL_CODE" in 30[12378]) ;; *) echo "FAIL: /dl/ferry/windows answered '$DL_CODE', not a 3xx - a person's download path must end in a redirect, and a 200 here is the old failure in a new coat: the status looks fine and the person gets a page"; exit 1;; esac
+          test -n "$DL_LOC" || { echo "FAIL: /dl/ferry/windows answered $DL_CODE with an empty Location, so there is nowhere for the download to go"; exit 1; }
+          echo "/dl/ferry/windows answers $DL_CODE to $DL_LOC"
+
+          GH_TAG=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('tag') or '')")
+          GH_FILE=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));r=d['products']['ident']['platforms']['windows'];print(r.get('file') or '')")
+          test -n "$GH_TAG" -a -n "$GH_FILE" || { echo "FAIL: this tree's own feed names no windows build for IDENT (tag '$GH_TAG', file '$GH_FILE'), so the /gh probe has nothing true to ask for"; exit 1; }
+          GH_HDR=$(curl -sS -o /dev/null -D - --max-time 20 "$SITE/gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE" || true)
+          GH_CODE=$(printf '%s' "$GH_HDR" | head -1 | awk '{print $2}')
+          GH_LOC=$(printf '%s' "$GH_HDR" | tr -d '\r' | grep -i '^location:' | head -1 | cut -d' ' -f2-)
+          case "$GH_CODE" in 30[12378]) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE answered '$GH_CODE', not a 3xx - links already in someone's hands point at /gh on this host"; exit 1;; esac
+          case "$GH_LOC" in *aethon-dl.aethongroup.workers.dev*) ;; *) echo "FAIL: /gh/aethongroup/aethon-desktop/$GH_TAG/$GH_FILE redirects to '$GH_LOC', which is not the Worker - the link in someone's hands would stop resolving"; exit 1;; esac
+          echo "/gh/<tag>/<file> answers $GH_CODE to $GH_LOC"
+
           if [ "$CORTEX_MEASURED" = "1" ]; then
             CT=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
             case "$CT" in *application/json*) ;; *) echo "FAIL: /version/cortex answered '$CT', not JSON - a shell page wearing a 200 is the defect this route exists to remove"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
