@@ -209,6 +209,15 @@ export function writeFeedPair(outDir, versionsBody, duplicateBody, servedBody) {
     writeFileSync(sTmp, servedBody);
     renameSync(sTmp, join(outDir, 'duplicate-names.json'));
     carriedForward = true;
+  } else if (!fullRead) {
+    /* Nothing to carry - the site has no report, which is the state my first fix left behind for half an
+       hour. A windowed report at the served path is worse than a full read and far better than a 404: the
+       surface exists, and its own full_read:false says exactly what it is, so route-freshness can refuse
+       to grade it instead of falling through to a release-list read that answers 422. */
+    const wTmp = join(outDir, '.duplicate-names.window-served.tmp');
+    writeFileSync(wTmp, duplicateBody);
+    renameSync(wTmp, join(outDir, 'duplicate-names.json'));
+    carriedForward = false;
   }
   return { stamp: vStamp, duplicateFile: name, fullRead, carriedForward };
 }

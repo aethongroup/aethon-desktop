@@ -3464,7 +3464,7 @@ if (!pair.fullRead) {
   console.log('duplicate report: this generation is WINDOWED, so its report is written to ' + pair.duplicateFile +
     (pair.carriedForward
       ? ', and the served duplicate-names.json is the last full read carried into this tree (generated ' + (previousDup && previousDup.generated) + ').'
-      : ', and there was NO previous full read to carry, so the site has no duplicate-names.json this generation - the next full read restores it.'));
+      : ', and there was NO previous full read to carry, so the served duplicate-names.json is this window with full_read:false saying so - the next full read replaces it.'));
 }
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should
