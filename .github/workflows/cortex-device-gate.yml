@@ -1,4 +1,8 @@
 name: CORTEX device gate
+# The run names the artifact and the build run it was handed, so the lane that dispatched it can read
+# back what this run is judging instead of trusting an id it was given. A gate that judges the wrong
+# APK and reports PASS is worse than a gate that did not run.
+run-name: gate ${{ inputs.artifact }} from run ${{ inputs.run_id }}
 # Two proofs, run separately on purpose: the permission sheet is not the fullscreen layout, and a layout
 # regression must not be able to hide behind a permission pass (or the other way round).
 #

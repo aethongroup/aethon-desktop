@@ -629,37 +629,76 @@ jobs:
           BASELINE_TAG: ${{ inputs.prove_update_from }}
         run: |
           set -euo pipefail
+          # Every input this step was handed must resolve to something real before the gate is asked anything.
+          # A named baseline whose release carries no APK, an artifact this run never uploaded, a version that
+          # came out empty: each of those used to fall through into a gate that ran the halves it could and
+          # said nothing about the one it could not. On 2026-12-14 the baseline read came back empty for a tag
+          # that does carry its APK and the step dispatched anyway, and its poller threw away the gate run it
+          # had just created. So: resolve every input, then refuse on any that did not.
+          fail() { echo "COULD-NOT-RUN: $1"; exit 3; }
+
+          [ -n "${GITHUB_RUN_ID:-}" ] || fail "this step has no run id to hand the gate, so the gate could not know which APK to fetch"
+          if [ -z "${VERSION:-}" ]; then
+            VERSION=$(basename "$APK" | sed -n 's/^CORTEX-Android-\(.*\)-release\.apk$/\1/p' || true)
+          fi
+          [ -n "${VERSION:-}" ] || fail "the version resolved to nothing: inputs.version was empty and the APK name '$APK' does not carry one, so the gate would compare an update against no version"
+          [ -n "${ARTIFACT:-}" ] || fail "the artifact name resolved to nothing, so the gate would fetch no binary"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name' > /tmp/arts.txt || fail "the artifact list for run $GITHUB_RUN_ID could not be read, so nothing proves '$ARTIFACT' is the binary this run built"
+          grep -qx "$ARTIFACT" /tmp/arts.txt || fail "run $GITHUB_RUN_ID has no artifact named '$ARTIFACT' (it has: $(tr '\n' ' ' < /tmp/arts.txt)), so the gate would fetch nothing"
+          echo "artifact: '$ARTIFACT' is this run's own, version $VERSION"
+
           # The baseline for the update half: the release this build is meant to update FROM, when the caller
           # named one. Without it the gate runs its permission and layout halves and says so; it never invents
-          # a baseline, because a gate that updates from nothing proves nothing about updating.
+          # a baseline, because a gate that updates from nothing proves nothing about updating. Two reads,
+          # because one empty read is not evidence the asset is absent.
           OLD_URL=""; OLD_SHA=""
           if [ -n "${BASELINE_TAG:-}" ]; then
-            OLD_URL=$(gh release view "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --json assets               --jq '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' | head -1)
-            SHA_URL=$(gh release view "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --json assets               --jq '.assets[] | select(.name | endswith(".sha256")) | .browser_download_url' | head -1)
-            if [ -n "$SHA_URL" ]; then OLD_SHA=$(curl -sSL "$SHA_URL" | awk '{print $1}' | head -1); fi
-            echo "baseline: $BASELINE_TAG -> ${OLD_URL:-no apk asset found}"
+            OLD_URL=$(gh release view "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' | head -1 || true)
+            SHA_URL=$(gh release view "$BASELINE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name | endswith(".sha256")) | .browser_download_url' | head -1 || true)
+            if [ -z "$OLD_URL" ] || [ -z "$SHA_URL" ]; then
+              echo "baseline: gh release view gave apk='${OLD_URL:-none}' sha='${SHA_URL:-none}'; asking the API directly before believing it"
+              OLD_URL=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$BASELINE_TAG" --jq '.assets[] | select(.name | endswith(".apk")) | .browser_download_url' | head -1 || true)
+              SHA_URL=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$BASELINE_TAG" --jq '.assets[] | select(.name | endswith(".sha256")) | .browser_download_url' | head -1 || true)
+            fi
+            if [ -n "$SHA_URL" ]; then OLD_SHA=$(curl -sSL "$SHA_URL" | awk '{print $1}' | head -1 || true); fi
+            echo "baseline: $BASELINE_TAG -> apk ${OLD_URL:-none}, sha ${OLD_SHA:-none} (after 2 attempts)"
+            [ -n "$OLD_URL" ] || fail "$BASELINE_TAG was named as the baseline to update from and two reads found no .apk asset in its release, so the update half would have nothing to update from. A gate that updates from nothing is not evidence about updating."
+            [ -n "$OLD_SHA" ] || fail "$BASELINE_TAG has an APK but no readable .sha256, so the update half could not prove the bytes it updated from were the released bytes"
           else
             echo "baseline: none named, so the gate will run its permission and layout halves only"
           fi
+
           BEFORE=$(gh run list --workflow=cortex-device-gate.yml --limit 1 --json databaseId --jq '.[0].databaseId' || echo 0)
-          gh workflow run cortex-device-gate.yml \
+          # The gate run's identity is the build run it was created for, not the branch it was dispatched
+          # from: a workflow_dispatch run carries the head of the ref it was dispatched at, and main moves
+          # under this lane while it builds. Matching on headSha threw away gate run 49396527480, which had
+          # been created and was queued, and reported COULD-NOT-RUN for a gate that was correct.
+          DISPATCH=$(gh workflow run cortex-device-gate.yml \
             -f run_id="$GITHUB_RUN_ID" \
             -f artifact="$ARTIFACT" \
             -f mode=both \
             -f api_level=34 \
             -f older_apk_url="$OLD_URL" \
             -f older_apk_sha256="$OLD_SHA" \
-            -f newer_version="$VERSION"
-          GATE_ID=""
-          for i in $(seq 1 30); do
-            sleep 10
-            GATE_ID=$(gh run list --workflow=cortex-device-gate.yml --limit 3 --json databaseId,headSha \
-              --jq "[.[] | select(.headSha == \"$GITHUB_SHA\")] | .[0].databaseId // empty" || true)
-            if [ -n "$GATE_ID" ] && [ "$GATE_ID" != "$BEFORE" ]; then break; fi
-            GATE_ID=""
-          done
-          [ -n "$GATE_ID" ] || { echo "COULD-NOT-RUN: the device gate was dispatched but no run of it appeared for this commit, so nothing judged this APK and nothing may publish"; exit 3; }
-          echo "device gate: run $GATE_ID"
+            -f newer_version="$VERSION" 2>&1) || fail "the gate dispatch was refused: $DISPATCH"
+          printf '%s\n' "$DISPATCH"
+          GATE_ID=$(printf '%s' "$DISPATCH" | grep -oE 'runs/[0-9]+' | head -1 | cut -d/ -f2 || true)
+          if [ -z "$GATE_ID" ]; then
+            for i in $(seq 1 30); do
+              sleep 10
+              GATE_ID=$(gh run list --workflow=cortex-device-gate.yml --limit 5 --json databaseId --jq "[.[] | select(.databaseId > ${BEFORE:-0})] | .[0].databaseId // empty" || true)
+              [ -n "$GATE_ID" ] && break
+            done
+          fi
+          [ -n "$GATE_ID" ] || fail "the gate was dispatched and no run of it appeared within 5 minutes, so nothing judged this APK and nothing may publish"
+          # An id is not proof of what the run is doing. The run names, in its own record, the artifact and
+          # the build run it was handed; if that does not match this one, the verdict would be about another
+          # lane's APK, which is worse than no verdict at all.
+          TITLE=$(gh run view "$GATE_ID" --json displayTitle --jq '.displayTitle' || true)
+          case "$TITLE" in
+            *"$ARTIFACT"*"$GITHUB_RUN_ID"*) echo "device gate: run $GATE_ID, and its own name says it holds $ARTIFACT from run $GITHUB_RUN_ID" ;;
+            *) fail "gate run $GATE_ID calls itself '${TITLE:-no title}', which does not name $ARTIFACT from run $GITHUB_RUN_ID, so it is not a judgement of this APK" ;;
+          esac
           for i in $(seq 1 90); do
             READ=$(gh run view "$GATE_ID" --json status,conclusion --jq '.status + " " + (.conclusion // "")' || echo "unknown ")
             case "$READ" in
