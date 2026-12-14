@@ -159,6 +159,12 @@ body {
   padding: 6px var(--pad) 8px;
 }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+/* On a phone the wordmark and the four controls were sharing one 360-wide strip, and the wordmark
+ * was the thing competing with them for it. It is the thing that can move: the app's identity on a
+ * phone is its icon, and the controls are what a thumb needs. Wide enough for both, both are shown. */
+@media (max-width: 480px) {
+  .bar .brand { display: none; }
+}
 .brand-mark { color: var(--accent); display: flex; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
 .brand-text b { font-size: 15px; letter-spacing: .22em; font-weight: 650; }
@@ -1059,6 +1065,20 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 
 .ph-here-k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--accent); }
 .ph-need { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; width: 76%; }
+/* The centre of the ring is one control: what is missing, and the thing that fixes it, in the one
+ * object a person is already looking at. The whole centre is pressable, so the target is the circle
+ * rather than a bar under it. */
+.ph-need-act {
+  background: none; border: 0; padding: 4px; font: inherit; color: inherit; cursor: pointer;
+  gap: 10px; width: 82%; border-radius: 16px;
+}
+.ph-need-act:active { background: var(--glass); }
+.ph-need-go {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 0 16px; border-radius: 12px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center;
+}
 .ph-need-t { font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
 .ph-more { align-self: center; margin: 6px auto 0; background: var(--glass); border: 1px solid var(--glass-line);
   border-radius: var(--r-sm); font: inherit; font-size: 11.5px; color: var(--ink-dim); cursor: pointer; padding: 6px 12px; }

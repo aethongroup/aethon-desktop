@@ -39,6 +39,15 @@
     var n = document.getElementById(id);
     if (n) n.click();
   }
+  /* The one place that asks the app for the hotspot screen. It is a bridge call because only the
+   * phone can open it; in a browser there is nothing to open, so the page says what the control
+   * does instead of doing nothing and looking broken. */
+  function openHotspot() {
+    try {
+      if (window.FerryNative && window.FerryNative.openHotspotSettings) { window.FerryNative.openHotspotSettings(); return; }
+    } catch (e) {}
+    if (A().toast) A().toast(T('openHotspot'));
+  }
   function ago(ms) {
     var s = Math.max(1, Math.round((Date.now() - ms) / 1000));
     if (s < 60) return s + 's';
@@ -167,9 +176,21 @@
       });
       radar.appendChild(here);
     } else {
-      var need = el('div', 'ph-need');
+      /* The ring is the biggest thing on the screen, so it is where the action belongs when there is
+       * nothing else in it. On 2026-12-14 it held one sentence and the control that fixes that
+       * sentence sat in its own bar underneath: two objects, one of them an empty circle, and the
+       * empty circle was the one the eye landed on. The address lives in this circle when there is
+       * one, so the control that gets you one lives here when there is not - one object, one action,
+       * nothing empty. The whole centre is the button, so a thumb cannot miss a small target inside
+       * a large circle, and the label is the app's own words for what it does: it opens the screen
+       * where the hotspot is switched on, because an app cannot switch it on itself. */
+      var need = el('button', 'ph-need ph-need-act');
+      need.type = 'button';
+      need.setAttribute('data-row', 'hotspot');
       need.appendChild(el('span', 'ph-here-t', T('thisDevice')));
       need.appendChild(el('span', 'ph-need-t', T('needHotspot')));
+      need.appendChild(el('span', 'ph-need-go', T('openHotspot')));
+      need.addEventListener('click', function () { openHotspot(); });
       radar.appendChild(need);
     }
 
@@ -225,20 +246,9 @@
       wrap.appendChild(more);
       wrap.appendChild(box);
     }
-    // No reachable address at all: the one thing that changes that is the hotspot, so the control
-    // that opens its settings sits where the address would have been.
-    if (!main) {
-      var open = el('button', 'ph-btn ph-btn-primary ph-open-hotspot', T('openHotspot'));
-      open.type = 'button';
-      open.setAttribute('data-row', 'hotspot');
-      open.addEventListener('click', function () {
-        try {
-          if (window.FerryNative && window.FerryNative.openHotspotSettings) window.FerryNative.openHotspotSettings();
-          else if (A().toast) A().toast(T('openHotspot'));
-        } catch (e) {}
-      });
-      wrap.appendChild(open);
-    }
+    // No reachable address at all: the control that changes that is inside the ring above, where the
+    // address will be. It used to sit here as a bar of its own, which made the ring an empty circle
+    // with an orphaned button under it.
 
     var list = el('div', 'ph-list');
     var lh = el('div', 'ph-lh');
