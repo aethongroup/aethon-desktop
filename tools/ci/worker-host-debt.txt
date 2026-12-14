@@ -5,8 +5,9 @@
 # fixes a finding takes its line out. Same rule as tools/ci/gates-without-adapter.txt.
 #
 # One entry per line: the check letter, a space, and the identity that check prints.
-# Every line below was measured on main at 2026-12-14T07:12Z.
-A .github/workflows/eon-android-build.yml:819
+# Measured on main at 2026-12-14T07:12Z. The A entry for eon-android-build.yml:819 came out at 07:25Z, in the
+# commit that found it gone: the download lane fixed the literal and the list refused to keep an entry for a
+# finding that no longer exists, which is the property that keeps this file from becoming a graveyard.
 C .github/workflows/almahdy-android.yml
 C .github/workflows/cortex-android-build.yml
 C .github/workflows/forge-android.yml

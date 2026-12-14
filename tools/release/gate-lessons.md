@@ -1589,3 +1589,13 @@ saying "the feed carries no pin any more" - every time, in seconds, including th
 Nothing about the step was red, and its name is the reason nobody looked: a step called "wait for the pin to
 clear" reads as a step that waits. A wait must be able to see the state it waits for and the state it waits
 against, and both have to be values it reads, not a string it hopes for.
+
+## A debt list proves itself the first time a fix lands without its bookkeeping (measured 2026-12-14)
+
+`tools/ci/worker-host-debt.txt` was created at 07:12Z with five entries. At 07:25Z the download lane fixed the
+literal host in `eon-android-build.yml` and did not touch the file - and the lint went red on the entry rather
+than quietly carrying a finding that no longer existed: "1 debt entry names a finding that is gone, so the list
+would stop shrinking". That red is the whole point of checking the file in both directions. A list that only
+fails on new findings decays into a graveyard of entries nobody can tell are real; a list that also fails on a
+stale entry is a list whose every line is a fact about the tree today, and the fix is one deletion in the
+commit that did the work.
