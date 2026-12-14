@@ -1,5 +1,14 @@
 # Files CORTEX's package needs that the live site's manifest does not declare.
-# Empty on purpose: the list is derived from the site's own manifest-files.json, so a file the site
+# Short on purpose: the list is derived from the site's own manifest-files.json, so a file the site
 # adds cannot be missing from the package, and a file the site drops cannot be demanded of it.
 # Add a path here only when something inside the app needs a file the manifest does not list, and
 # say in a comment why.
+#
+# version.json: the package has to carry the site's identity document. The step after the pull
+# completes it with the app's own versionName and versionCode, and without it the APK would say
+# nothing about the tree its web layer came from. The manifest cannot declare it, because its bytes
+# are defined to change after the manifest is written - the deploy stamps the build id into it - so
+# the manifest excludes it (cortex/site-src/tools/stamp-manifest.mjs says why beside the exclusion). It is a
+# file the site serves that the manifest deliberately cannot describe, so it comes from here and the
+# pull proves it rather than leaving it out silently.
+version.json
