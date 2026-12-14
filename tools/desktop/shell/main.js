@@ -181,6 +181,24 @@ function showSplash() {
   splash.once('ready-to-show', () => {
     if (splash && !splash.isDestroyed()) { splash.show(); splashShownAt = Date.now(); }
   });
+  // A sequence from the splash window itself. The display capture cannot see this window: every
+  // x11grab frame of a failing run is 1280x900 of black with the same 60 white pixels, with a
+  // compositor and without one (run 49357760164, frames 130/150/200). Sampling the window at 120ms
+  // rather than the main window's 400ms is deliberate - a 1.3s opening is about ten frames at 120ms
+  // and three at 400ms, and three is a sampling coin toss rather than a finding.
+  let splashShots = null;
+  splash.once('show', () => {
+    const t0 = Date.now();
+    splashShots = setInterval(() => {
+      if (!splash || splash.isDestroyed()) return;
+      const n = String(Math.round((Date.now() - t0) / 120)).padStart(2, '0');
+      splash.webContents.capturePage().then((img) => {
+        try { fs.writeFileSync(path.join(__dirname, 'splash-' + n + '.png'), img.toPNG()); } catch (e) {}
+      }).catch(() => {});
+    }, 120);
+    setTimeout(() => { if (splashShots) { clearInterval(splashShots); splashShots = null; } }, 8000);
+  });
+  splash.on('closed', () => { if (splashShots) { clearInterval(splashShots); splashShots = null; } });
   // What Electron itself thinks this window looks like, written where the capture can fetch it. The X11
   // frame and this file disagreeing is the difference between "the window is white" and "the screen is
   // showing a white surface while the window is dark", and those have different fixes.
