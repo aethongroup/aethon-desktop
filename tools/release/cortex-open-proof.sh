@@ -724,35 +724,50 @@ DW=${DIMS%% *}; DH=${DIMS##* }
 adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
 sleep 3
 adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
-# The erase control is the last thing on a page several screens tall, so scroll until a frame is identical
-# to the one before it: a scroll that has reached the end is the only reason two frames would match.
-prev=""
-for i in $(seq 1 24); do
-  adb shell input swipe "$((DW/2))" "$((DH*80/100))" "$((DW/2))" "$((DH*20/100))" 120 >/dev/null 2>&1 || true
-  sleep 0.6
+# The erase control is the last thing on a page several screens tall. Scroll from the right margin, where
+# there is no chip or button to swallow a drag, and print each frame's hash: an unchanged frame is the only
+# evidence that a swipe moved nothing, and two of them in a row is when this stops. Run 49270936376 stopped
+# short of the end because a swipe started on a control and did nothing, and a single unchanged pair was
+# read as "the end"; the hashes in the log are what that mistake looked like.
+prev=""; same=0
+for i in $(seq 1 40); do
+  adb shell input swipe "$((DW*92/100))" "$((DH*72/100))" "$((DW*92/100))" "$((DH*26/100))" 60 >/dev/null 2>&1 || true
+  sleep 0.4
   adb exec-out screencap -p > ev/twopress-scroll.png 2>/dev/null || true
   cur=$(md5sum ev/twopress-scroll.png 2>/dev/null | cut -d' ' -f1)
-  if [ -n "$prev" ] && [ "$cur" = "$prev" ]; then break; fi
+  echo "  scroll $i $cur"
+  if [ -n "$prev" ] && [ "$cur" = "$prev" ]; then same=$((same+1)); else same=0; fi
   prev="$cur"
+  [ "$same" -ge 2 ] && break
 done
 adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
 # The measured point first, then the same point a little up and down, because a control 44 CSS pixels tall
 # survives a small error but a scroll that stopped one swipe short does not. A tap that lands on nothing
 # logs nothing and is not evidence of anything, so the loop keeps going rather than reading a blank as a
 # pass; and after each miss it presses elsewhere, so nothing is left armed.
+#
+# The control's centre is at 33.8% of the width, but the phone's dock floats over the bottom of this sheet -
+# it is drawn from 18% to 82% of the width at 87% to 96% of the height - and the erase control is the last
+# element, so its centre is under the dock. Its left edge is not: the button starts at 4% of the width and
+# the dock at 18%, so the first point tried is 10%, then 15%, and only then the centre. The frame after each
+# attempt is kept, so a press that landed on the dock can be seen rather than argued about.
 ELSEWHERE_X=$((DW*30/1000)); ELSEWHERE_Y=$((DH*313/1000))
-TP_ARMED=""; TP_POINT=""
-for dy in 0 -40 40 -80 80 -120 120; do
-  adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW*338/1000))" "$((DH*923/1000 + dy))" >/dev/null 2>&1 || true
-  sleep 2
-  adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
-  if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
-    TP_POINT="$((DH*923/1000 + dy))"
-    TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
-    break
-  fi
-  adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
+TP_ARMED=""; TP_POINT=""; TP_X=""; n=0
+for xpct in 100 150 338; do
+  for dy in 0 -40 40 -80 80 -140 140; do
+    n=$((n+1))
+    adb logcat -c >/dev/null 2>&1
+    adb shell input tap "$((DW*xpct/1000))" "$((DH*923/1000 + dy))" >/dev/null 2>&1 || true
+    sleep 1.6
+    adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
+    adb exec-out screencap -p > "ev/twopress-try-$n.png" 2>/dev/null || true
+    if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
+      TP_X="$((DW*xpct/1000))"; TP_POINT="$((DH*923/1000 + dy))"
+      TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
+      break 2
+    fi
+    adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
+  done
 done
 if [ -z "$TP_ARMED" ]; then
   fail "no destructive control armed on any pressed point, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png)"
@@ -773,7 +788,7 @@ else
   # Arm it again, and this time the first press must arm and not run. Reaching the control at all here also
   # proves the press elsewhere did not leave the app: nothing but Settings has this control.
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW*338/1000))" "$TP_POINT" >/dev/null 2>&1 || true
+  adb shell input tap "$TP_X" "$TP_POINT" >/dev/null 2>&1 || true
   sleep 2
   adb logcat -d -s ${TAG}:I > ev/twopress-again.logcat.txt 2>/dev/null || true
   if grep -q "twopress armed" ev/twopress-again.logcat.txt && ! grep -q "twopress ran" ev/twopress-again.logcat.txt; then
@@ -782,7 +797,7 @@ else
     fail "the first press ran the control or did not arm it (log: $(grep -m2 'twopress ' ev/twopress-again.logcat.txt | tr '\n' ' '))"
   fi
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$((DW*338/1000))" "$TP_POINT" >/dev/null 2>&1 || true
+  adb shell input tap "$TP_X" "$TP_POINT" >/dev/null 2>&1 || true
   sleep 3
   adb logcat -d -s ${TAG}:I > ev/twopress-ran.logcat.txt 2>/dev/null || true
   if grep -q "twopress ran" ev/twopress-ran.logcat.txt; then
