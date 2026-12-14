@@ -166,8 +166,27 @@ else
     echo "  (the run could not be read: $(head -1 "${RUNNER_TEMP:-/tmp}/run-view.err" 2>/dev/null || echo 'no stderr'))"
     state="unknown/unknown"
   fi
+  # A run cancelled while it was still queued never started, so nothing about the feed was measured by it.
+  # That is a different fact from a run cancelled mid-flight, and on 2026-12-14 the two were read as the
+  # same thing in two lanes: 49268179858 was cancelled three seconds after a newer arrival took the single
+  # pending slot in its group, with zero jobs, and it read as a rebuild that failed. The job count is the
+  # tell - run_started_at is set on a pending run too, so it cannot separate them.
+  queued_only=no
+  if [ "$state" = "completed/cancelled" ]; then
+    jobs_seen=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '.total_count' 2>/dev/null || echo unknown)
+    case "$jobs_seen" in
+      0) queued_only=yes
+         echo "      That run was cancelled while it was still queued: $jobs_seen jobs, so it never started and"
+         echo "      nothing about the feed was measured by it. A newer arrival took the single pending slot in"
+         echo "      its concurrency group, which is the mechanism, not a failure of the rebuild." ;;
+      *) : ;;
+    esac
+  fi
   case "$state" in
-    completed/failure|completed/cancelled|completed/timed_out|completed/*)
+    completed/cancelled) [ "$queued_only" = yes ] || {
+      echo "FAIL: the feed rebuild run $run_url was cancelled after it started, so the routes still answer the last deploy."
+      echo "      Read that run: this is its failure, not a timeout waiting for it."; } ;;
+    completed/failure|completed/timed_out|completed/*)
       echo "FAIL: the feed rebuild run $run_url finished $state, so the routes still answer the last deploy."
       echo "      Read that run: this is its failure, not a timeout waiting for it."
       ;;

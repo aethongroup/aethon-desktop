@@ -152,7 +152,18 @@ concurrency:
   # Serialisation where it matters is unchanged and lives on the jobs: deploy, edge and site each keep their
   # own group (edge-deploy, deploy-datumhq), so two runs that both deploy still queue behind each other.
   # This key only decides which arrivals may supersede which.
-  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.candidate_run_id || inputs.restore_from_run || (inputs.full_release_list == 'true' && 'full-read' || '') || (github.event.schedule && 'sweep' || '') || 'manual' }}
+  # MEASURED, 2026-12-14: a pending run of this workflow is cancelled by the next arrival in the same
+  # group, whatever cancel-in-progress says. Run 49268179858 was a manual dispatch, created 10:44:52, and
+  # it was cancelled at 10:55:18 - three seconds after run 49269982933, another manual dispatch, arrived.
+  # It had zero jobs, so nothing ran and nothing was measured. EON's site deploy was waiting on it with a
+  # 636-second budget and reported COULD-NOT-RUN, which was correct and was not EON's red. GitHub keeps one
+  # pending run per group and the newer arrival takes that slot.
+  #
+  # So a manual dispatch now gets its own group: two people asking for a rebuild are two rebuilds, and
+  # neither can evict the other. The release and schedule keys are unchanged - two arrivals for the same
+  # tag mean the same page, which is what superseding is for - and the deploy jobs keep their own
+  # edge-deploy and deploy-datumhq groups, so deployments still serialise where it matters.
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.candidate_run_id || inputs.restore_from_run || (inputs.full_release_list == 'true' && 'full-read' || '') || (github.event.schedule && 'sweep' || '') || format('manual-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
