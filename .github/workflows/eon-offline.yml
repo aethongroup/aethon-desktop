@@ -53,7 +53,7 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.sha }}-${{ inputs.apk_url || 'none' }}
   cancel-in-progress: true
 jobs:
   offline:

@@ -2586,6 +2586,14 @@ Three things follow, and the first was mine being wrong before it was the code's
 3. Whatever a reader or a consumer does with the result: cancelled means nothing was measured. Not a pass,
    not a failure. Anything that waits on a verdict must read cancelled as not measured and re-dispatch.
 
-Still open after this pass: a dispatch-only workflow keyed on the commit still lets two dispatches of the
-same commit cancel each other, which is the smoke case exactly. Those need the input that identifies the
-target in the key as well, one named workflow at a time, not one blanket substitution.
+Second pass, same day: a dispatch-only workflow keyed on the commit still let two dispatches of the same
+commit cancel each other, which is the smoke case exactly - the commit was the same and only the target
+differed. 30 dispatch-only workflows had cancel-in-progress: true and an input naming the target (apk_url,
+release_tag, tag, asset, run_id, version, product, target, image) that was not in the key; 29 took it, and
+the thirtieth already had its tag there. Each key now ends with the target inputs the workflow declares, so
+two dispatches of the same commit about different APKs are two different measurements and neither cancels
+the other.
+
+What is still available after both passes, said plainly: two dispatches of the same commit for the same
+target still supersede each other. That is deliberate - it is the re-dispatch case, where the second attempt
+replaces the first - and it is why cancel-in-progress stays on.
