@@ -189,8 +189,7 @@
  "page": {
   "bytes": 400267,
   "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
-  "fetched_at": "2026-12-14T08:27:03Z",
-  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
-  "note": "why it moved again: the console now says which directory the language list came from. window.__SX_I18N_FROM names it and one console line prints it, so a gate can tell a language the host does not offer from a host whose asset server did not answer - the two used to read the same on the phone. No markup or CSS change; the page grew by 510 bytes."
+  "fetched_at": "2026-12-14T08:28:29Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
