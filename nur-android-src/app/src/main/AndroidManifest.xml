@@ -80,5 +80,16 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+    
+        <!-- The app comes back after its own update: Android kills the process when the package is
+             replaced, and this is the only broadcast that says so. Not exported: only the system sends it. -->
+        <receiver
+            android:name=".AfterUpdateReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
