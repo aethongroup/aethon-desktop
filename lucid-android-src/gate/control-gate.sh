@@ -376,7 +376,10 @@ adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not insta
     # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     # adb_t is a shell function here, so it cannot cross into the setup script: hand it the real adb.
-    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "COULD-NOT-RUN - the device setup did not settle the system cling, so no tap below could be measured. That is the device, not the app."; exit "$GATE_COULD_NOT_RUN"; }
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { rc=$?; \
+      # exit 3 is a missing tool, exit 1 is the device. Both stop the taps; only one is about this machine.
+      if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN - the device setup could not run because a tool it needs is missing, so no tap below could be measured. That is the runner, not the app."; \
+      else echo "COULD-NOT-RUN - the device setup did not complete, so no tap below could be measured. That is the device, not the app."; fi; exit "$GATE_COULD_NOT_RUN"; }
     source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || { echo "COULD-NOT-RUN - the system cling is holding focus, so no tap below could be measured. That is the device, not the app."; exit "$GATE_COULD_NOT_RUN"; }
 # The stop control lives in the notification. Granting the permission here is what the user's tap on

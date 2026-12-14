@@ -602,7 +602,12 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     ADB=adb
     export ADB
-    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || fatal "the device setup did not settle the system cling"
+    # Two different findings used to share one sentence. device-setup.sh exits 3 when a TOOL it needs is missing
+    # (ffmpeg, say) and 1 when the device itself would not settle; a missing tool is COULD-NOT-RUN, not a verdict
+    # about the app, and it names what it silenced.
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { rc=$?; \
+      if [ "$rc" = 3 ]; then fatal "the device setup could not run - a tool it needs is missing, so nothing below this line was measured"; \
+      else fatal "the device setup did not complete, so nothing measured after it is a verdict about the app"; fi; }
     source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || fatal "the device setup did not settle the system cling"
 
