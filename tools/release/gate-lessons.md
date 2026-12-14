@@ -2164,3 +2164,17 @@ next reader trusts whichever they read first. The superseded line came out in 42
 The tell is whether the upstream side changed text that existed or appended to it: a hunk that deletes lines is
 a revision, and a revision wins. Two contradicting rules are worse than either rule alone, because a file that
 argues with itself teaches a reader to pick.
+
+## A discarded exit status is a gate that can only pass (measured 2026-12-14)
+
+A re-stamp step was run as `node tools/sync-builds.mjs >/dev/null 2>&1` and it failed: the tool refuses a
+VERSION.json whose build no longer matches the bytes, and it said so in a message that went to /dev/null. The
+next step read the tree as stamped, committed, and the deploy refused the tree for exactly the reason the
+discarded message had given. The check was right both times; the only thing that lied was the shell line that
+threw away the answer.
+
+This is the same shape as the ones above it, and it is worth writing three times because it is the cheapest
+failure in this file to make and the hardest to notice: a command whose output nobody reads is a gate that can
+only pass. If a later step depends on a command having worked, its exit status has to reach the shell - `set -e`
+or an explicit check - and its output has to be visible, because "it printed nothing" and "I hid what it
+printed" look identical afterwards.
