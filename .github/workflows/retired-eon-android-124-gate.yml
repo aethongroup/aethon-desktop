@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-eon-android-124
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Identity, packaged payload and web version
         run: |
           set -e

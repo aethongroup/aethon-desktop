@@ -26,6 +26,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-android-icons-1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Fetch the currently released apps
         run: |
           B=${{ vars.DL_WORKER_HOST }}

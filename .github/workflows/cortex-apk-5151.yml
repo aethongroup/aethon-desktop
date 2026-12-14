@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-cortex-android-5151
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: APKs
         run: |
           ls -l co5151/CORTEX-Android-5.15.1.apk co5151/CORTEX-Android-5.15.1-gate.apk co5151/CORTEX-Android-5.12.0-old.apk

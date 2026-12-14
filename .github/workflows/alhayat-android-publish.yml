@@ -67,6 +67,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The page this run wraps, and nothing else
         shell: bash
         run: |
@@ -277,6 +284,13 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
       - name: The bytes the build leg uploaded
         uses: actions/download-artifact@v4
         with:
@@ -462,6 +476,13 @@ jobs:
       # stop and say why. The command that refreshes it is printed at the end of this job.
       - name: The site's source, read-only
         uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
+          # their scripts from whatever workspace called them, so the harness has to be in it: the action
+          # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
         with:
           repository: aethongroup/bench-alhayat
           ref: main

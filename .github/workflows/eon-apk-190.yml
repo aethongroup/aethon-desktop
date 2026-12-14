@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-eon-and-190
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: APKs and helpers
         run: |
           ls -l eon190/EON-Android-1.9.0-gate.apk eon190/EON-Android-1.9.0.apk

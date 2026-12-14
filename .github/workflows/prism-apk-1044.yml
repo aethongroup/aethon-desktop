@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-prism-1044
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: APKs and helpers
         run: |
           ls -l prism144/PRISM-Android-1.0.44.apk

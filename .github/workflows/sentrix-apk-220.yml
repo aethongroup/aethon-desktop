@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-android-220
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Old APK
         run: |
           curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/sentrix-android-v2.1.0/Sentrix-Android-2.1.0.apk' -o old.apk

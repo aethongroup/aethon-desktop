@@ -49,6 +49,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
       - name: Fetch the new build and hold it to its sha256
         shell: bash
         run: |

@@ -1777,3 +1777,17 @@ Two rules come out of it. A scripted edit owes an assertion about the whole file
 text it added: the object that breaks is often the one next to the object you touched, because an insertion
 changes what its neighbours mean. And a parse is not a validation - "it loads" answers a question about the
 parser, not about the format that consumes the file.
+## A composite action inherits the caller's tree, so a check inside one belongs to nobody (measured 2026-12-14)
+
+`.github/actions/android-emu` runs the gate, the renderer flags and the tile probe, and every one of those
+paths is relative to the workspace that called it. Fifty workflows call it, so any of them could swap the
+checker by checking out a different ref - and none of them would show it in a diff of the workflow, because
+the script is not in the workflow. That is how FERRY's desktop leg ran a checker three days behind main and
+reported `needs 2000` three runs after the floor moved.
+
+A composite action has no repository context of its own: it cannot know which tree it is in, so a check that
+lives inside one is owned by whoever called it. The action now refuses to run unless the caller has the
+harness checked out at `path: harness`, copies `harness/tools` over `tools/`, and prints the commit it ran -
+so a log says what judged the build instead of leaving it to be reasoned about. The rule for the sweep:
+enumerate every composite action and say whether it reads scripts from the calling workspace or carries its
+own. `android-emu` and `apk-permissions` did; `gpu-rescue` does not.

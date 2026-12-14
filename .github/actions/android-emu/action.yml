@@ -102,6 +102,28 @@ inputs:
 runs:
   using: composite
   steps:
+    # THE HARNESS, NOT THE CALLER'S TREE. A composite action inherits the workspace it was called into, so
+    # until 2026-12-14 the gate, the renderer flags and the probe all ran out of whatever tree the calling
+    # workflow had checked out - which is how FERRY's linux leg ran a checker three days behind main, and how
+    # any lane could swap a checker without editing a workflow. The caller checks the harness out at
+    # path: harness; this copies it over tools/ and refuses to run a checker it cannot vouch for.
+    - name: The harness judges this build, not the tree it built
+      shell: bash
+      run: |
+        set -e
+        if [ ! -d harness/tools ]; then
+          echo "FAIL: this workspace has no harness/tools, so the checkers this action runs would come from the"
+          echo "      tree under test - the exact defect this guard exists for. Add to the calling workflow:"
+          echo "        - uses: actions/checkout@v4"
+          echo "          with:"
+          echo "            ref: \${{ github.sha }}"
+          echo "            path: harness"
+          echo "      Nothing was measured."
+          exit 1
+        fi
+        rm -rf tools
+        cp -a harness/tools tools
+        echo "the harness judges this build: tools/ is the copy from $(cd harness && git rev-parse HEAD 2>/dev/null || echo 'the checked-out commit'), not from the tree under test"
     - name: The target is one the runner can name, before anything is downloaded
       shell: bash
       env:
