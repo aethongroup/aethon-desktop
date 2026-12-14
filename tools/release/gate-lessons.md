@@ -1858,3 +1858,22 @@ reinterpret the line shown with repr() or its equivalent. A report is evidence, 
 its own rendering is worse than no report, because it fails in the direction of looking like a bug somewhere
 else. The same rule applies to model output, user input, provider error bodies and anything read back from a
 release.
+
+## Where an artifact is pinned by content, the pin decides and the transport is reported beside it (measured 2026-12-14)
+
+The desk cut fetches its setup kit from the download host and pins its sha256. The step also asserted the HTTP
+code was 200, and failed on the code alone. Two runs in a row:
+
+- run 49240591370: `kit: HTTP 302 ... 0 bytes` - a redirect with an empty body, so there was nothing to hash.
+- run 49242035411: `kit: HTTP 000 ... 85141 bytes` - curl could not report a status because the transfer died
+  after the body had arrived. Those 85141 bytes hash to
+  `6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be`, which is exactly the pin the workflow
+  holds. The run had the right kit in hand and threw it away because the transport could not vouch for it.
+
+A status code is a proxy for "did I get the right bytes". Where there is a sha256 pin, the pin is the answer
+and the status is context: it is printed next to the hash and never gates in front of it. A redirect to a
+login page, an HTML error page or a truncated body still fails closed, because none of them hash to the pin.
+Retries and redirect-following are what give the pin a fair chance to be checked; they are not a weakening.
+
+This generalises past one workflow: every product fetches its kit through that host and every one of those
+steps has the same guard written the same way. When an artifact is pinned by content, the pin decides.
