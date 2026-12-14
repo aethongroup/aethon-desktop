@@ -122,11 +122,17 @@ fi
 
 # ---- --self-test: every refusal is taken out, and the case that proves it must go red ----
 SELF_FAILED=0
-say() { echo "self-test: $1"; }
+# EVERY LINE THIS FILE PRINTS BEGINS WITH ITS VERDICT. It used to prefix each line with "self-test:" and, on
+# a pass, quote the case's own failure text - so a green line read
+#   self-test: wrangler's exit code is refused - the refusal removed, the case went red: FAIL: ...
+# and a reader took it for a red. Measured 2026-12-14: run 49186364472's whole suite passed, and the report
+# of it was "the harness cannot fail", which cost a wrong conclusion about the instrument and the work.
+# A line's first word is what the line means, and the quoted failure text comes after it.
+say() { echo "$1"; }
 
 # 1. the suite passes on the real step
 if run_suite "$TMP/step.sh" > "$TMP/base" 2>&1; then
-  say "the step as shipped passes all five cases"
+  say "PASS: the step as shipped passes all five cases"
 else
   say "FAIL: the step as shipped does not pass its own five cases"
   sed -n '1,8p' "$TMP/base"
@@ -154,7 +160,7 @@ PY
     say "FAIL: $name - with the refusal removed the suite still passed, so that case proves nothing"
     SELF_FAILED=1
   elif grep -qF "$case_name" "$TMP/mut.out" && grep -q "^FAIL: $case_name" "$TMP/mut.out"; then
-    say "$name - the refusal removed, the case went red: $(grep -m1 "^FAIL: $case_name" "$TMP/mut.out")"
+    say "PASS: $name - the refusal removed, the case went red: $(grep -m1 "^FAIL: $case_name" "$TMP/mut.out")"
   else
     say "FAIL: $name - the suite went red but not on '$case_name', so the wrong case is carrying it"
     sed -n '1,6p' "$TMP/mut.out"
@@ -190,7 +196,7 @@ if run_case "a deliberately wrong expectation" 9 0 1 1 application/json "PROMOTE
   say "FAIL: a case with a wrong expected exit code passed, so this harness cannot report a failure"
   SELF_FAILED=1
 else
-  say "a wrong expectation is reported: $(grep -m1 '^FAIL: ' "$TMP/wrong")"
+  say "PASS: a wrong expectation is reported: $(grep -m1 '^FAIL: ' "$TMP/wrong")"
 fi
 
 if [ "$SELF_FAILED" = "0" ]; then
