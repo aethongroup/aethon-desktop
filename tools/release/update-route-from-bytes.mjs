@@ -53,6 +53,11 @@ const WHOLE = /https:\/\/[A-Za-z0-9.\-]+\/version\/[A-Za-z0-9._\-]+\/[A-Za-z0-9\
    hands its app. Alhayat's APK names no route on purpose; its page passes the feed URL in and the app
    checks the host against a whitelist. */
 const FEED_JSON = /https:\/\/[A-Za-z0-9.\-]+\/version\.json/g;
+/* A fourth shape, and the one that hid a real defect: the older desktop route was /dl/versions, a single
+   document holding every product's rows. A document that answers is not an answer; the product's row has
+   to be in it, and on 2026-12-14 reading only the status is how I reported a product as unable to update
+   when its row was there all along. */
+const LEGACY_FEED = /https:\/\/[A-Za-z0-9.\-]+\/dl\/versions/g;
 const HOST = /https:\/\/(?:[A-Za-z0-9\-]+\.)*(?:workers\.dev|pages\.dev)/g;
 /* A second update shape, and it is not a feed route at all: Al-Mahdi's updater asks the GitHub releases
    API and takes the version out of the tag prefix. Asking that app the door's version question was my
@@ -164,13 +169,13 @@ function candidates(text, product, os) {
      report a failure against a product that is fine. */
   const gh = [...new Set((text.match(GH_RELEASES) || []).filter((u) => /\/aethongroup\//.test(u)))];
   if (text.indexOf('/version') < 0 && !gh.length) return { whole: [], hosts: [], all: [] };
-  const whole = [...new Set((text.match(WHOLE) || []).concat(gh).concat(text.match(FEED_JSON) || []))];
+  const whole = [...new Set((text.match(WHOLE) || []).concat(gh).concat(text.match(FEED_JSON) || []).concat(text.match(LEGACY_FEED) || []))];
   const hosts = [...new Set(text.match(HOST) || [])];
   const built = hosts.map((h) => h + '/version/' + product + '/' + os);
   return { whole, hosts, all: [...new Set(whole.concat(built))] };
 }
 
-async function ask(url) {
+async function ask(url, product, os) {
   try {
     const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(25000), headers: { 'user-agent': 'aethon-update-route-check' } });
     const body = await r.text();
@@ -182,6 +187,10 @@ async function ask(url) {
       const first = j.length ? j[0] : null;
       const tags = j.map((x) => (x && x.tag_name) || '').filter(Boolean);
       return { url, status: r.status, version: (first && first.tag_name) || '', file: first ? 'releases list, ' + j.length + ' entries' : '', tags, body: body.slice(0, 160) };
+    }
+    if (j && j.products && typeof j.products === 'object') {
+      const row = ((j.products[product] || {}).platforms || j.products[product] || {})[os] || null;
+      return { url, status: r.status, version: (row && row.version) || '', file: (row && row.file) || '', body: body.slice(0, 160), feed: true };
     }
     const ver = (j && (j.version || j.versionName)) || '';
     const fil = (j && (j.file || j.apk || j.url)) || '';
@@ -290,7 +299,7 @@ async function run(o) {
   const results = [];
   for (const url of assertSet) {
     if (/^https:\/\/api\.github\.com\/repos\//.test(url)) results.push(await walkReleases(url, o.tagPrefix || (o.os === 'android' ? o.product + '-android-v' : o.product + '-'), perPage, pages));
-    else results.push(await ask(url));
+    else results.push(await ask(url, o.product, o.os));
   }
   const info = [];
   for (const url of infoSet) info.push(await ask(url));
