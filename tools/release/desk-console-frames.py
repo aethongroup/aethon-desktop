@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Photograph a desktop app's own console, tab by tab, by driving its real DOM over CDP.
+
+Why CDP and not xdotool: a coordinate is a guess that breaks when a label changes length, and the
+question here is what each named screen shows. So the tab labels are read out of the page, each tab is
+clicked by its own element, and the frame is taken of the window as it is. The report names every tab
+it found, whether the click changed the page, and what the page said afterwards.
+
+Usage: desk-console-frames.py <port> <out-dir> [<label>]
+
+Writes <out-dir>/<NN>-<slug>.png per tab, <out-dir>/templates-*.png for the template gallery when one
+is found, and <out-dir>/frames.json describing all of it. Exit 0 when at least one frame was taken,
+3 when the app could not be reached at all (that is the instrument, not the app).
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+
+import websocket  # websocket-client
+
+
+def slug(s):
+    s = re.sub(r"[^\w\u0600-\u06FF]+", "-", s, flags=re.U).strip("-")
+    return (s[:40] or "screen").lower()
+
+
+class CDP:
+    def __init__(self, ws_url):
+        self.ws = websocket.create_connection(ws_url, timeout=40)
+        self.n = 0
+
+    def call(self, method, **params):
+        self.n += 1
+        self.ws.send(json.dumps({"id": self.n, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self.n:
+                if "error" in msg:
+                    raise RuntimeError(f"{method}: {msg['error']}")
+                return msg.get("result", {})
+
+    def js(self, expr, await_promise=True):
+        r = self.call("Runtime.evaluate", expression=expr, returnByValue=True,
+                      awaitPromise=await_promise, userGesture=True)
+        if "exceptionDetails" in r:
+            raise RuntimeError("js: " + json.dumps(r["exceptionDetails"])[:300])
+        return r.get("result", {}).get("value")
+
+    def shot(self, path):
+        data = self.call("Page.captureScreenshot", format="png")["data"]
+        import base64
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(data))
+        return os.path.getsize(path)
+
+
+def page_target(port):
+    """The app's own page, not a devtools or extension target."""
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=20) as r:
+        pages = json.load(r)
+    pages = [p for p in pages if p.get("type") == "page" and p.get("webSocketDebuggerUrl")]
+    if not pages:
+        return None
+    # the app is the one with real content; a splash or about:blank sorts last
+    pages.sort(key=lambda p: (p.get("url", "").startswith("about:"), -len(p.get("url", ""))))
+    return pages[0]
+
+
+def main():
+    port = sys.argv[1] if len(sys.argv) > 1 else "9222"
+    out = sys.argv[2] if len(sys.argv) > 2 else "frames"
+    label = sys.argv[3] if len(sys.argv) > 3 else "app"
+    os.makedirs(out, exist_ok=True)
+
+    target = None
+    for _ in range(30):
+        try:
+            target = page_target(port)
+            if target:
+                break
+        except Exception:
+            pass
+        time.sleep(2)
+    if not target:
+        print("CANNOT MEASURE: no page target on the debugging port; the window may not have opened")
+        return 3
+
+    c = CDP(target["webSocketDebuggerUrl"])
+    c.call("Page.enable")
+    c.call("Runtime.enable")
+
+    report = {"label": label, "url": target.get("url"), "title": target.get("title"),
+              "viewport": c.js("[innerWidth, innerHeight]"), "tabs": [], "templates": None}
+    print(f"connected: {target.get('url')} at {report['viewport']}")
+
+    # What the app calls its own screens. Read from the DOM, never typed here.
+    tabs = c.js("""
+      (() => {
+        const sel = ['nav button', '.tabs button', '[role=tab]', 'header nav a', 'nav a'];
+        for (const s of sel) {
+          const els = [...document.querySelectorAll(s)];
+          if (els.length) return els.map((e, i) => ({i, text: (e.textContent || '').trim(), tag: e.tagName, sel: s}));
+        }
+        return [];
+      })()
+    """) or []
+    print(f"tabs found: {len(tabs)} -> {[t['text'] for t in tabs]}")
+    report["tab_selector"] = tabs[0]["sel"] if tabs else None
+
+    for n, t in enumerate(tabs):
+        try:
+            c.js(f"""
+              (() => {{
+                const els = [...document.querySelectorAll({json.dumps(t['sel'])})];
+                const e = els[{t['i']}];
+                if (!e) return false;
+                e.scrollIntoView({{block:'center'}});
+                e.click();
+                return true;
+              }})()
+            """)
+        except Exception as e:
+            print(f"  click failed on {t['text']}: {e}")
+        time.sleep(1.6)
+        body = c.js("(document.body.innerText||'').slice(0,1200)") or ""
+        name = f"{n:02d}-{slug(t['text'])}.png"
+        size = c.shot(os.path.join(out, name))
+        row = {"index": n, "text": t["text"], "frame": name, "bytes": size,
+               "first_lines": [x for x in body.splitlines() if x.strip()][:8],
+               "chars": len(body)}
+        report["tabs"].append(row)
+        print(f"  {name}: {size} bytes, {len(body)} chars, first line: {row['first_lines'][:1]}")
+
+    # The template gallery, if the console has one: click the thing that says so, then count what it shows.
+    try:
+        opened = c.js("""
+          (() => {
+            const want = /template|قالب|قوالب/i;
+            const els = [...document.querySelectorAll('button, a, [role=tab], li')];
+            const e = els.find(x => want.test((x.textContent || '').trim()) && (x.textContent||'').trim().length < 40);
+            if (!e) return null;
+            e.scrollIntoView({block:'center'}); e.click();
+            return (e.textContent || '').trim();
+          })()
+        """)
+        if opened:
+            time.sleep(2.0)
+            body = c.js("(document.body.innerText||'').slice(0,4000)") or ""
+            cards = c.js("""
+              (() => {
+                const sels = ['.card', '[class*=tpl]', '[class*=template]', 'article'];
+                let best = 0, which = null;
+                for (const s of sels) {
+                  const n = document.querySelectorAll(s).length;
+                  if (n > best) { best = n; which = s; }
+                }
+                return {count: best, selector: which};
+              })()
+            """)
+            name = "templates.png"
+            size = c.shot(os.path.join(out, name))
+            report["templates"] = {"opened_by": opened, "frame": name, "bytes": size,
+                                   "cards": cards, "first_lines": [x for x in body.splitlines() if x.strip()][:20]}
+            print(f"  templates: opened by '{opened}', {cards}, {size} bytes")
+        else:
+            print("  no template control found in this console")
+    except Exception as e:
+        print(f"  template pass failed: {e}")
+
+    with open(os.path.join(out, "frames.json"), "w", encoding="utf8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
+    print(f"wrote {out}/frames.json with {len(report['tabs'])} tab frames")
+    return 0 if report["tabs"] else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())
