@@ -2993,10 +2993,10 @@ prevent it.
 What would have caught it in seconds, and is worth running after any edit to such a block: take every
 line of the block and syntax-check it on its own, the way the runner will.
 
-    python3 - <<'PY'
-    # each line of the script: block, through `sh -n -c`
-    PY
+    sed -n '/script: |/,/^    - name:/p' .github/actions/android-emu/action.yml \
+      | sed '1d;$d' | sed 's/^          //' | grep -v 'script: |' \
+      | while IFS= read -r l; do sh -n -c "$l" 2>/dev/null || echo "DOES NOT PARSE: $l"; done
 
-Before the fix that was 8 syntax failures, the first being the brace opener with the message above;
-after, 0 of 84. A block that records what a machine is must never be able to fail the run it is
+Before the fix that printed 8 lines, the first being the brace opener with the message above; after,
+it printed none of 84. A block that records what a machine is must never be able to fail the run it is
 recording, and a line that cannot parse is the cheapest possible form of that failure to catch.
