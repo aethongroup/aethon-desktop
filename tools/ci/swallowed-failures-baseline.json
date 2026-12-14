@@ -152,8 +152,6 @@
     "tools/release/gate/opening.sh|or-true|adb shell mkdir -p /sdcard/open >/dev/null 2>&1 || true",
     "tools/release/gate/web-parity.sh|or-true|refs=$(grep -oE '(src|href)=\"/[^\"]+\"' \"$DIR/index.html\" | sed 's/.*=\"//;s/\"$//' | sort -u || true)",
     "tools/release/guard-published.sh|or-true|RES=$(find \"$W/deb\" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)",
-    "tools/release/guard-published.sh|or-true|RES=$(find \"$W/exe\" -maxdepth 3 -type d -name resources 2>/dev/null | head -1 || true)",
-    "tools/release/guard-published.sh|or-true|RES=$(find \"$W/exe\" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)",
     "tools/release/installer-sweep.sh|or-true|t=$(\"$SEVEN\" t \"$out\" 2>&1 || true)",
     "tools/release/installer-sweep.sh|or-true|tag=$(jq -r '.tag // empty' \"$T/feed-$p.json\" 2>/dev/null || true)",
     "tools/release/installer-sweep.sh|or-true|url=$(jq -r '.url // empty' \"$T/feed-$p.json\" 2>/dev/null || true)",
@@ -161,7 +159,6 @@
     "tools/release/tag-exact.sh|or-true|git fetch -q --tags origin 2>/dev/null || true",
     "tools/release/verify-release-exact.sh|or-true|rel=$(gh api \"repos/$repo/releases/tags/$tag\" 2>/dev/null || true)",
     "tools/release/versioncode-floor.sh|or-true|APK=$(ls \"$T\"/*.apk 2>/dev/null | head -1 || true)",
-    "tools/release/versioncode-floor.sh|or-true|TAG=$(grep -E \"^${PREFIX}[0-9]\" \"$T/tags.txt\" | sort -V | tail -1 || true)",
     "tools/splash/eon-offline.sh|or-true|adb install -r -g apks/eon-new.apk > \"$OUT/install-update.txt\" 2>&1 || true",
     "tools/splash/eon-offline.sh|or-true|adb install -r -g apks/eon-prev.apk > \"$OUT/install-prev.txt\" 2>&1 || true",
     "tools/splash/splash-check.sh|or-true|s=$(\"$MAGICK\" identify -format '%wx%h' \"$tmp/p$n.png\" 2>/dev/null || true)"

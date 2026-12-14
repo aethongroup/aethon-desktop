@@ -1,0 +1,42 @@
+# Debt for tools/ci/lint-swallowed-failures.py, and it only shrinks.
+#
+# One entry per line: the file, a space, and how many of its swallowed failures this check still reports
+# without a written reason. At or below that count they are named on every run and do not fail it; a file
+# not listed, or a file past its count, fails by name; a file that has dropped below its count is an error,
+# so the commit that fixes a line takes the number down with it. The frozen list beside this one is
+# different: an entry there names one line and a reason, and this file names a file and a number.
+#
+# Measured on main at 2026-12-14T09:24Z: 90 findings across 32 files.
+
+almahdy-android-src/gate/run.sh 11
+forge-android-src/gate/run.sh 4
+nur-android-src/gate/gate.sh 2
+nur-android-src/gate/lock-screen.sh 2
+nur-android-src/gate/offline-path.sh 1
+orion-android-src/gate/run.sh 20
+tools/android/check-signer.sh 1
+tools/android/eon-shade-proof.sh 1
+tools/android/self-update-proof.sh 1
+tools/ci/deploy-guard-content.sh 2
+tools/desktop/shell/deb-after-install.sh 1
+tools/device/alhayat_glass_run.sh 1
+tools/new-signing-key.sh 1
+tools/release/alhayat-open-proof.sh 4
+tools/release/check-signer.sh 1
+tools/release/cortex-open-proof.sh 4
+tools/release/deb-sandbox-gate.sh 3
+tools/release/deb-sandbox-proof.sh 3
+tools/release/deploy-cortex.sh 3
+tools/release/deploy-prism.sh 3
+tools/release/deploy-readback.sh 5
+tools/release/desk-behind-fleet.sh 1
+tools/release/engine-start-check.sh 2
+tools/release/ferry-desktop-open-check.sh 3
+tools/release/ferry-open-check.sh 1
+tools/release/gate/emulator-state.sh 1
+tools/release/in-app-update-discover.sh 2
+tools/release/in-app-update-step.sh 2
+tools/release/redline-publish-install.sh 1
+tools/release/rewrite-body.sh 1
+tools/release/versioncode-floor.sh 1
+tools/smoke/lucid-island-params.sh 1
