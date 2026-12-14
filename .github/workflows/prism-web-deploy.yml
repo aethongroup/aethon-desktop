@@ -115,7 +115,67 @@ jobs:
           echo "BUILD=$B" >> "$GITHUB_ENV"
           echo "the tree's own bytes are $B"
 
-      - name: Deploy, publish and prove the route
+      # ---- preview first, promote second (gate-common/gate-rules.md, rule 48) -------------------------
+      # On 2026-12-14 this workflow uploaded, moved the alias, and only then reached its /api/health proof,
+      # which printed COULD-NOT-RUN because ASSERT_PAGES_API_CONTROL is not set. The site went live one build
+      # ahead of the feed and the APK with the run red. A preview deployment is served at its own address and
+      # leaves the alias alone, so the page can be read before a visitor's page changes.
+      - name: Deploy a preview of this build
+        id: preview
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          BUILD: ${{ env.BUILD }}
+        run: |
+          set -euo pipefail
+          # PRISM_PREVIEW=1 deploys to a preview branch and stops before the alias can move: no readback, no
+          # release dispatch, because both are claims about production and production has not moved.
+          out=$(PRISM_PREVIEW=1 bash tools/release/deploy-prism.sh "$BUILD" 2>&1) || {
+            printf '%s\n' "$out" | tail -25
+            echo "FAIL: the preview deploy did not land, so nothing is promoted and production is untouched."
+            exit 1
+          }
+          printf '%s\n' "$out" | tail -8
+          url=$(printf '%s\n' "$out" | sed -n 's/^PREVIEW_URL=//p' | tail -1)
+          [ -n "$url" ] || { echo "FAIL: the preview deploy printed no address, so there is nothing to prove and nothing is promoted."; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "preview: $url"
+
+      - name: Prove the preview before the alias can move
+        shell: bash
+        env:
+          BUILD: ${{ env.BUILD }}
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          EXPECT: ${{ inputs.expect_index_sha256 }}
+        run: |
+          set -euo pipefail
+          [ -n "$PREVIEW_URL" ] || { echo "FAIL: no preview address, so nothing was proved and nothing is promoted."; exit 1; }
+          got=$(curl -fsS "$PREVIEW_URL/version.json" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))') || got=""
+          if [ -z "$got" ]; then
+            echo "FAIL: the preview at $PREVIEW_URL served no readable version.json, so whether it carries $BUILD was not measured and nothing is promoted."
+            exit 1
+          fi
+          [ "$got" = "$BUILD" ] || {
+            echo "FAIL: the preview serves build $got and this build is $BUILD, so nothing is promoted and the alias still serves the previous build."
+            exit 1
+          }
+          echo "the preview serves $got"
+          live=$(curl -fsS "$PREVIEW_URL/" | sha256sum | cut -d' ' -f1)
+          echo "the preview index.html is $live"
+          if [ -n "$EXPECT" ]; then
+            [ "$live" = "$EXPECT" ] || { echo "FAIL: the preview page is $live and this release expects $EXPECT, so nothing is promoted."; exit 1; }
+            echo "the preview page matches the expected $EXPECT"
+          else
+            echo "no expected page hash was given for this dispatch, so the preview's page bytes were read and not compared"
+          fi
+          # What a preview cannot prove, said in the step that would otherwise be read as proving everything:
+          # a Cloudflare preview deployment has no production bindings, so /api/health answers 500 there
+          # (measured 2026-12-11 on Al-Mahdy's preview). The endpoint is read after the promote, by the
+          # production deploy, and a readback that could not run is NOT VERIFIED through gate-exit.sh rather
+          # than a red that marks a good deploy as bad.
+          echo "NOT PROVEN HERE: /api/health - a preview has no production bindings. It is read after the promote."
+
+      - name: "Promote: deploy, publish and prove the route"
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -135,7 +195,18 @@ jobs:
           # deploy-prism.sh asserts this too. It is repeated here because this workflow is a second path to
           # the same project and a change to the script must not be the only thing standing between a
           # deploy without its Functions bundle and a green run.
-          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json
+          # Routed through gate-exit.sh like the script's own assertion, and for the same reason: a gate that
+          # could not look (ASSERT_PAGES_API_CONTROL unset, exit 3) is NOT VERIFIED and must not red a deploy
+          # whose bytes are live, while a gate that measured a failure (exit 1) fails and names the repair.
+          set +e
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json > /tmp/prism-api-step.txt 2>&1
+          rc=$?
+          set -e
+          cat /tmp/prism-api-step.txt
+          if [ "$rc" = "1" ]; then
+            printf 'FAIL: the promoted site answers /api/health as something other than data. The bytes are live - do not redeploy: rerun prism-web-release.yml for this build, which republishes the route from the same tree.\n' | tee -a /tmp/prism-api-step.txt
+          fi
+          bash tools/release/gate-exit.sh "PRISM's /api/health on the promoted site" "$rc" /tmp/prism-api-step.txt
 
       - name: The whole site, read back through the shared gate
         shell: bash

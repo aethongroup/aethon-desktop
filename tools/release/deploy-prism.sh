@@ -528,6 +528,41 @@ if [ "${PRISM_STOP_AT_DEPLOY:-0}" = "1" ]; then
   echo "flow test: reached the deploy step with OUT=$OUT PROJECT=$PROJECT B=$B"
   exit 0
 fi
+# ---- preview mode: publish to a preview branch, and stop before the alias can move ----------------
+# Rule 48 (gate-common/gate-rules.md): prove first, publish second. On 2026-12-14 this script uploaded, waited
+# for the alias, and only then reached its own /api/health proof, which printed COULD-NOT-RUN because
+# ASSERT_PAGES_API_CONTROL is not set - so the site went live one build ahead of the feed and the APK with the
+# run red. A preview deployment is served at its own address and leaves production alone, so the page can be
+# read before anything a visitor sees changes.
+#
+# What a preview cannot prove, and this mode does not pretend it does: a Cloudflare preview has no production
+# bindings, so /api/health answers 500 there (measured 2026-12-11 on Al-Mahdy's preview). The endpoint is read
+# after the promote, by the production deploy, and a readback that cannot run is NOT VERIFIED through
+# gate-exit.sh rather than a red on a good deploy.
+#
+# Nothing here is released: this mode stops before the readback and before prism-web-release.yml is dispatched,
+# because both are claims about production and production has not moved.
+if [ "${PRISM_PREVIEW:-0}" = "1" ]; then
+  echo "== 3/6 deploy, to a preview branch"
+  PREVIEW_BRANCH="preview-${B}"
+  WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch "$PREVIEW_BRANCH" --commit-dirty=true}
+  if ! DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 ); then
+    printf '%s\n' "$DEPLOY_OUT" | tail -20
+    echo "FAIL: wrangler exited non-zero, so nothing is known about what this preview published, and production is untouched"
+    exit 1
+  fi
+  printf '%s\n' "$DEPLOY_OUT" | tail -3
+  PREVIEW_URL=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
+  if [ -z "$PREVIEW_URL" ]; then
+    echo "FAIL: wrangler printed no deployment address for the preview, so the preview cannot be read, nothing is promoted and production is untouched"
+    exit 1
+  fi
+  echo "PREVIEW_BRANCH=$PREVIEW_BRANCH"
+  echo "PREVIEW_URL=$PREVIEW_URL"
+  echo "   preview only: the alias is untouched, /api/health is not readable here (no production bindings), and nothing was released"
+  exit 0
+fi
+
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
@@ -545,7 +580,22 @@ done
 # A deploy without its Functions bundle answers /api/* with the shell page: a 200 that curl -f accepts.
 # assert-pages-api.sh fails on HTML, on a 404, on a 5xx, and on a non-JSON body, so this line is the proof
 # the bundle shipped, not that the site is up.
-bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json
+#
+# Its exit code goes through gate-exit.sh, like the readback above, and that is the fix for 2026-12-14:
+# this line used to run bare, so when ASSERT_PAGES_API_CONTROL was not set the assertion printed
+# COULD-NOT-RUN and exited 3, and the runner turned "I could not look" into a red on a deploy whose bytes
+# were already live. A gate that could not measure is not a bad deploy. A gate that measured a failure is,
+# and that one now says what the repair is: the bytes are live, so the fix is the release path for this
+# build and never another deploy of the same tree.
+set +e
+bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json > /tmp/prism-api-assert.txt 2>&1
+API_RC=$?
+set -e
+cat /tmp/prism-api-assert.txt
+if [ "$API_RC" = "1" ]; then
+  printf 'FAIL: the promoted site answers /api/health as something other than data, so this deploy shipped without its endpoint. The bytes are live - do not redeploy to repair them: rerun prism-web-release.yml for build %s, which republishes the route from this same tree.\n' "$B" | tee -a /tmp/prism-api-assert.txt
+fi
+bash tools/release/gate-exit.sh "PRISM's /api/health after the alias moved" "$API_RC" /tmp/prism-api-assert.txt
 
 echo "== 4a/6 what the host actually serves is what was built"
 # check-cache-version.mjs --post compares the SERVED bytes - the page, the worker and one pack - against
