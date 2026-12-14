@@ -146,7 +146,9 @@ run_wrangler() { # <db-id> <sql>
 }
 TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
 if ! run_wrangler "$DB" "$(printf "$SQL_TMPL" "$DAYS")" > "$TMP" 2>"$TMP.err"; then
-  echo "COULD-NOT-RUN: the query failed against $BINDING ($DB): $(tail -3 "$TMP.err" | tr '\n' ' ')"
+  # Both streams: wrangler puts some failures on stdout and the token's refusal on stderr, and a message with
+  # the reason cut off is the one thing a COULD-NOT-RUN must never be.
+  echo "COULD-NOT-RUN: the query failed against $BINDING ($DB): $( (tail -4 "$TMP.err"; tail -4 "$TMP") | tr '\n' ' ' | cut -c1-600)"
   exit 3
 fi
 report "$TMP"
