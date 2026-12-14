@@ -231,12 +231,15 @@ if [ -n "$WANT" ]; then
   # healthy deploy broken, which is the same defect as every other one today - an instrument that cannot tell
   # "not yet" from "not there". The bound is 120 seconds in 15-second steps: the 56 seconds measured, doubled
   # for margin, rather than whatever number would have made that run pass.
-  # Default ONE read, not eight. Cloudflare quota emergency, 13 December: the account was at 91,080 of
-  # 100,000 free requests and about to cap, and the rule from main is one fetch per URL immediately after a
-  # deploy. The measurement above (56s of Function lag behind static assets) is why polling exists and what
-  # its bound should be when the emergency lifts - set READBACK_ATTEMPTS=8 READBACK_STEP=15 then. Until then
-  # a silent endpoint is a could-not-measure after one read rather than after eight requests.
-  ATTEMPTS=${READBACK_ATTEMPTS:-1}
+  # Default EIGHT reads over 120 seconds, restored on 14 December when the Cloudflare allowance reset.
+  # Through 13 December this defaulted to one read: the account was at 91,080 of 100,000 free requests and
+  # about to cap, so the rule was one fetch per URL immediately after a deploy. One read inside a window
+  # where a Pages Function is known to go live behind its static assets does not measure the deployment - it
+  # measures the lag. Measured on the CORTEX deploy that day: no stamp 14 seconds after the upload, the
+  # correct stamp 56 seconds after it. Every CORTEX deploy after that read CANNOT MEASURE at 15 seconds and
+  # went red over a deployment that had uploaded correctly and was serving by the next minute.
+  # 8 x 15s is the 56 seconds doubled, not a number chosen to make a run pass.
+  ATTEMPTS=${READBACK_ATTEMPTS:-8}
   STEP=${READBACK_STEP:-15}
   GOT=""; LAST=""; i=0
   while [ "$i" -lt "$ATTEMPTS" ]; do
