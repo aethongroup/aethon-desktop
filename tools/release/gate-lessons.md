@@ -2038,3 +2038,18 @@ the forty-line tree that used to be demanded. And a job that reports another job
 which step failed: writing the reason to a file the reporter reads is cheaper than teaching the reporter to
 guess. When a red names neither the job nor the rule that produced it, the report is the defect, not just the
 run.
+
+## Two artifacts that look alike are not the same artifact (measured 2026-12-14)
+
+The router's static `_redirects` and the site's are both `_redirects`, both derived from the same feed, and
+both carry `/latest` rules - and they are different shapes. The router's table is one exact rule per product
+and platform, naming the asset, because a client follows it directly. The site's is one splat to the Worker,
+because a per-product line would beat it. A check written against the site's shape, pointed at the router's
+file, does not fail as a shape mismatch: it fails as three zeros, which reads as "the generation produced
+nothing" and sends whoever reads it to the wrong program entirely.
+
+Two assertions in a row were wrong this way - the first demanded forty per-product lines, the second demanded
+a splat and no per-product lines - and each was correct about the artifact its author had in mind. The fix was
+not a better guess: `tools/release/dl-static-rules.mjs` names the stage, holds one property list per stage, and
+every caller says which artifact it is checking. Before pointing a check at a file, say which of the files
+that look like it you mean.
