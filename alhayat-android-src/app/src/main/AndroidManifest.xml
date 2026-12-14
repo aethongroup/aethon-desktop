@@ -31,5 +31,15 @@
     <receiver android:name=".InstallReceiver" android:exported="false">
       <intent-filter><action android:name="com.datum.alhayat.INSTALL_STATUS"/></intent-filter>
     </receiver>
+    <!-- The app has to come back after it replaces itself: the replacement kills this process and the
+         person is left on the home screen. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so the
+         launch from here is a launch of the new build. The installer's own success is a second hook, for
+         the moment the old process is still alive. -->
+    <receiver android:name=".RelaunchReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="com.datum.alhayat.INSTALL_STATUS"/>
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>
