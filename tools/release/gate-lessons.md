@@ -2597,3 +2597,29 @@ the other.
 What is still available after both passes, said plainly: two dispatches of the same commit for the same
 target still supersede each other. That is deliberate - it is the re-dispatch case, where the second attempt
 replaces the first - and it is why cancel-in-progress stays on.
+## A permission in the binary manifest is invisible to an ASCII grep, and that is a false red
+
+2026-12-14, checking that LUCID 1.10.41's shipped APK really declares REQUEST_INSTALL_PACKAGES. Two readings
+of the same 10,304-byte AndroidManifest.xml inside the APK:
+
+  b'REQUEST_INSTALL_PACKAGES' in manifest            -> False
+  b'REQUEST_INSTALL_PACKAGES'.encode('utf-16-le')    -> True
+
+The permission is there. It is invisible to grep, to `strings` without -e, and to any reader that assumes
+the file is text, because Android's binary XML keeps its strings in a pool that is UTF-16LE unless the pool's
+header sets the UTF-8 flag - and the ASCII name then appears as every other byte being zero. A check written
+as `grep -q REQUEST_INSTALL_PACKAGES` on that file reports the permission absent when it is declared, and a
+false red on a permission check teaches everyone to stop reading permission checks.
+
+What reads it correctly, both already in this repository:
+
+  python3 tools/release/perm-audit.py <apk>        # decodes the pool, both encodings (lines 38 and 43)
+  unzip -p <apk> AndroidManifest.xml | strings -el | grep -q NAME    # the shell equivalent, used by
+                                                                     # tools/release/cortex-open-proof.sh
+
+Measured on LUCID-1.10.41-release.apk: perm-audit.py lists 8 declared permissions including
+android.permission.REQUEST_INSTALL_PACKAGES, which is the reading the ASCII grep could not produce.
+
+The rule for the sweep: no manifest check greps the file. Read the pool - perm-audit.py for a product APK,
+aapt2 dump xmltree where a build-tools tree exists, `strings -el` at worst - and when a permission check goes
+red, prove the reader can see a permission that IS declared before believing that one is not.
