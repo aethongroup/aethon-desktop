@@ -28,6 +28,7 @@ on:
       - 'lucid-desk-src/main.js'
       - 'tools/release/upd-third-state-gate.mjs'
       - 'tools/release/lucid-update-card-test.mjs'
+      - 'tools/release/in-app-update-discover.sh'
       - 'tools/release/lucid-demote-guard-test.sh'
       - '.github/workflows/lucid-build-android.yml'
       - 'tools/release/ota-words-gate.mjs'
@@ -87,6 +88,12 @@ jobs:
       # run that finds no offer also prints which of the three it was.
       - name: The update offer survives the handoff, and the page says what it received
         run: node tools/release/lucid-update-card-test.mjs
+      # The discovery half of the update proof has five refusals and had no case for any of them: nobody
+      # knew whether they fire, what they print, or whether they fire for the wrong reason. Each case
+      # drives the real entry point with a stub device and a stub APK, and the sentence is asserted, not
+      # just the exit code - a refusal that exits 3 for a different reason reads identical from outside.
+      - name: Every refusal in the in-app update discovery fires, with the sentence it prints
+        run: bash tools/release/in-app-update-discover.sh --selftest
       # The demote step is the only thing that pulls a bad asset off a public release, and it ran with no
       # token and `|| true` for as long as it has existed: every call failed and the refusal was thrown
       # away. Three branches from the workflow's own text - no token, a refused demote, a demote that

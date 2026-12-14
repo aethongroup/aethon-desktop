@@ -10,6 +10,56 @@
 # Exit 0 if the app was installed, launched and the tree was read at least once; 3 if it could not be.
 set -uo pipefail
 ADB=${ADB:-adb}
+# One case per refusal below, through this script's own entry point. A refusal that has never fired is the
+# same blindness as a reading that cannot look: nobody knows whether it fires, what it prints, or whether it
+# would fire for the wrong reason. The stubs are the device and the APK, so the cases need neither.
+selftest() {
+  local T FIX FAILS=0 CASES=0 name want rc out
+  T=$(mktemp -d) || { echo "COULD-NOT-RUN: no temporary directory"; return 3; }
+  FIX="$(dirname "${BASH_SOURCE[0]}")/../android/self-update/alhayat/AlHayat-2.5.0-vc16.apk"
+  if [ ! -f "$FIX" ]; then
+    echo "COULD-NOT-RUN: the fixture APK is not at $FIX, so the two refusals that need a real package name cannot be made to fire"
+    rm -rf "$T"; return 3
+  fi
+  printf 'not an apk\n' > "$T/text.apk"
+  cat > "$T/adb" <<'STUB'
+#!/usr/bin/env bash
+args="$*"
+case "$args" in
+  "install -r"*) cat "$ADB_INSTALL" 2>/dev/null; exit 0 ;;
+  *resolve-activity*) cat "$ADB_ACT" 2>/dev/null; exit 0 ;;
+  *dumpsys*) printf 'versionName=1.10.38\r\n'; exit 0 ;;
+  *) exit 0 ;;
+esac
+STUB
+  chmod +x "$T/adb"
+  case_run() { # name want-phrase install-output activity-output -- <args...>
+    name="$1"; want="$2"; local inst="$3" act="$4"; shift 4
+    CASES=$((CASES+1))
+    printf '%s\n' "$inst" > "$T/install.txt"
+    printf '%s\n' "$act" > "$T/act.txt"
+    out=$(ADB="$T/adb" ADB_INSTALL="$T/install.txt" ADB_ACT="$T/act.txt" bash "${BASH_SOURCE[0]}" "$@" 2>&1)
+    rc=$?
+    if [ "$rc" -ne 3 ]; then
+      echo "FAIL: $name - exit $rc, wanted 3 (the refusal did not fire)"; printf '%s\n' "$out" | sed 's/^/    /' | tail -4; FAILS=$((FAILS+1)); return
+    fi
+    case "$out" in
+      *"$want"*) echo "PASS: $name (exit 3, said \"$want\")" ;;
+      *) echo "FAIL: $name - exit 3 was right and the sentence was not: wanted \"$want\""; printf '%s\n' "$out" | sed 's/^/    /' | tail -4; FAILS=$((FAILS+1)) ;;
+    esac
+  }
+  case_run "no APK at the path given"            "no APK at"                       "" "" --apk "$T/nope.apk" --out "$T/o1"
+  case_run "no --out directory"                  "no --out directory"              "" "" --apk "$FIX"
+  case_run "an APK whose package cannot be read" "could not read a package name"   "" "" --apk "$T/text.apk" --out "$T/o3"
+  case_run "the older build does not install"    "the older build did not install" "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]" "" --apk "$FIX" --out "$T/o4"
+  case_run "the package resolves no activity"    "resolves no launchable activity" "Success" "" --apk "$FIX" --out "$T/o5"
+  rm -rf "$T"
+  echo
+  if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS of $CASES refusals did not fire as they say they do"; return 1; fi
+  echo "PASS: all $CASES refusals fire, each with the sentence it prints"
+  return 0
+}
+
 APK=""; OUT=""; SETTLE=6; TAPS=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -19,6 +69,7 @@ while [ $# -gt 0 ]; do
     --tap-text) TAPS+=("$2"); shift 2 ;;
     --tap-xy) TAPS+=("xy:$2"); shift 2 ;;
     --tap-key) TAPS+=("key:$2"); shift 2 ;;
+    --selftest) selftest; exit $? ;;
     *) echo "unknown argument: $1"; exit 3 ;;
   esac
 done
