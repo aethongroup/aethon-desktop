@@ -30,7 +30,17 @@ import hashlib, json, os, re, subprocess, sys, urllib.request
 # label moved and no release was cut" was the only thing that could happen. With the version in the id a
 # bump changes the id, changes the tag, and forces a new release; the circularity that excluded version.json
 # stays solved because the id is derived from the hash and the version, not written into the file first.
-ID_DEF = 3
+ID_DEF = 4
+# Definition 4 stops asking a person which files count. Up to definition 3 each product declared what its id
+# skipped, and those lists were written by hand: cortex skipped i18n/*.js and manifest-files.json, LUCID skipped
+# _* and manifest-files.json - and LUCID's 106 i18n/<code>.js packs are committed files that the live site serves
+# (https://lucid-aethon.pages.dev/i18n/az-AZ.js answered 200 with 20,871 bytes on 2026-12-14), so a hand edit to
+# a pack changed what shipped and left vd4c737c where it was. Two different artifacts could wear one id, which is
+# the one direction that matters. The rule now is mechanical and needs no list: the id covers every byte that
+# ships, a generated file is covered through the source it is generated from, and the git index is what tells you
+# which one a file is - so a file is left out of the id only if git does not track it. Every id issued before
+# this one was derived under a list a person maintained; they are not comparable with these and none of them
+# claimed to cover every shipped byte.
 
 # Every product's id-bearing field, straight from products.json: {file, regex}. Read once, here, so the
 # derivation and the stamp cannot disagree about where a product keeps its build id.
@@ -144,10 +154,10 @@ def tree_id(webdir, definition=None, product=None):
     spec = _spec_for(product) if product else product_spec
     if spec.get("fingerprint"):
         return _fingerprint_id(webdir, spec)
-    excl = list(spec.get("excluded") or [])
-    if (definition or spec.get("id_def") or ID_DEF) < 2:
-        excl = [pat for pat in excl if pat != "_*"]
-    files = _walk_roots([webdir], ".", excl)
+    # No exclusion list. A file in the served tree is left out of the id only when git does not track it, which
+    # _walk_roots already enforces - the product's "excluded" entry is still read by nothing here on purpose, so
+    # a lane cannot put a shipped file back outside the id by adding a pattern to products.json.
+    files = _walk_roots([webdir], ".", [])
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
     base = _hash_files(files, spec)
@@ -386,6 +396,18 @@ def _hash_files(files, spec):
                 whole = m.group(0)
                 return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
             data = _re.sub(_blank, data)
+        if os.path.basename(rel) in ("version.json", "manifest-files.json"):
+            # These are hashed now because they ship, and both carry the id, so the value is blanked exactly as
+            # the build file's is - an id that hashed itself would depend on itself, which is the circularity
+            # that kept version.json out of the walk for three definitions.
+            data = re.sub(rb'("build"\s*:\s*")[^"]*(")', rb"\1vID\2", data)
+        if os.path.basename(rel) == "manifest-files.json":
+            # Its file map is a sha256 of every file in the tree, so hashing it raw made the id depend on
+            # itself one level down: measured 2026-12-14, stamping the tree and re-deriving gave a different id
+            # every time (cortex vea4de2d then v35c7fb5), which is a derivation that cannot agree with itself.
+            # The hashes are blanked and the structure is kept: which files the build listed, and how many. Every
+            # byte behind those hashes is hashed on its own account, so nothing ships that this misses.
+            data = re.sub(rb'[0-9a-f]{64}', rb"vID", data)
         if os.path.basename(rel) == "index.html":
             meta = (spec.get("meta") or "build").replace("-", r"\-")
             data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\1vID\2", data)
