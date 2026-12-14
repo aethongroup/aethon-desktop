@@ -39,11 +39,21 @@ on:
         description: 'Label used for the evidence artifact, e.g. lucid'
         required: true
         type: string
+      runner:
+        # Measured 14 Dec: macos-15 is arm64, and the first run of this leg sat in the queue for 15 minutes
+        # and was then cancelled with "The job was not acquired by Runner of type hosted even after multiple
+        # attempts", with GitHub's own note that arm64 macOS runners are capacity-constrained. The intel label
+        # is the one the mac build legs already use and it starts. A dmg proves only on its own architecture,
+        # so an arm64 dmg needs macos-15 and may have to wait; an x64 dmg proves on macos-15-intel today.
+        description: 'Runner label. macos-15-intel for the x64 dmg (capacity available); macos-15 for the arm64 dmg (arm64 capacity is constrained)'
+        required: false
+        default: 'macos-15-intel'
+        type: string
 permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
       - name: Fetch the published dmg and refuse anything that is not the file this run was told to test
@@ -161,5 +171,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ inputs.product }}-macos-install-proof
+          name: ${{ inputs.product }}-macos-install-proof-${{ inputs.runner }}
           path: ${{ runner.temp }}/proof/*
