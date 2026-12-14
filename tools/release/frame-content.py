@@ -128,7 +128,16 @@ def main(argv):
     ap.add_argument("--frame")
     ap.add_argument("--accent", action="append", default=[])
     ap.add_argument("--min-accent", type=int, default=100)
-    ap.add_argument("--min-colours", type=int, default=2000)
+    # THE FLOOR IS CALIBRATED, AND THE NUMBERS ARE HERE SO IT CAN BE CHECKED RATHER THAN TRUSTED.
+    #   395  a splash, 1080x1920 - a wordmark on a dark field, the highest "not a page" this has measured
+    #   800  the floor: about a factor of two above the splash and below the flattest real page
+    #  1315  EON's own page, 1280x800 - a deliberately flat dark design, and the reason 2000 was wrong:
+    #          that number was set from FERRY's and IDENT's pages and refused a real product's real page
+    #  4379  IDENT's page, 390x844
+    #  4892  a FERRY page, 1600x813
+    # The accent rule is the other half and it is unchanged: a page carries its own accent, a splash and a
+    # flat rectangle carry none (630 sampled accent pixels on EON's page, 0 on a splash).
+    ap.add_argument("--min-colours", type=int, default=800)
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:

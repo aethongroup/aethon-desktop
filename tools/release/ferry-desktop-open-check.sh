@@ -69,7 +69,14 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     return 3
   fi
   if [ "$content" != "yes" ]; then
-    echo "FAIL: the window was captured but it does not carry the page's own content, so it is a surface and not the app"
+    # SAY WHAT WAS MEASURED. This line used to assert that the window "does not carry the page's own
+    # content" - a claim about the page - when all that had been read was two numbers: how many distinct
+    # colours the frame holds and how many of its pixels sit on the product's accent. On 2026-12-14 it
+    # called EON's own page "a surface and not the app" because a flat dark design holds 1315 colours
+    # against a floor of 2000, which was set from other products' pages. The tool's own reading names
+    # which signal failed and by how much, and it is printed just above this line; the verdict points at
+    # it rather than inventing a conclusion the numbers do not support.
+    echo "FAIL: the frame was captured but it does not look like a page: the reading above names which signal failed - the accent pixel count (a page draws in its own accent, a splash and a flat surface do not) or the distinct-colour count (a page is not one flat field)."
     return 1
   fi
   if [ "$declared" = "yes" ]; then
