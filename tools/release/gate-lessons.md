@@ -2023,3 +2023,18 @@ invocations below are the whole test - no device, no frames, nothing on the tree
 
 Put a rule where it can be refused with nothing present. A check that needs the whole apparatus before it can
 say no is a check whose "no" nobody has heard, and the cost of moving it is one line's position.
+## The suite disagreed with itself, and both halves were green about their own half (measured 2026-12-14)
+
+The router deploy required forty or more per-product `/latest` lines in the derived tree. `dl-route-watch.yml`
+required zero, because a per-product line beats the splat on the host that serves it. Both assertions were
+written by people who could see their own half, both were correct about it, and together they made the deploy
+impossible to pass. The red that finally surfaced it was reported as "the post-deploy readback failed without
+naming a route" - a third instrument, describing a failure it had never seen, in the vocabulary it happened to
+have.
+
+Two rules come out of it. A shape that two jobs assert belongs in one place that both call, so neither job can
+write a rule the other forbids; the shape now lives in `tools/release/dl-static-rules.mjs`, with a fixture for
+the forty-line tree that used to be demanded. And a job that reports another job's failure must be able to say
+which step failed: writing the reason to a file the reporter reads is cheaper than teaching the reporter to
+guess. When a red names neither the job nor the rule that produced it, the report is the defect, not just the
+run.

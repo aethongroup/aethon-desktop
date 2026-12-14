@@ -126,11 +126,10 @@ jobs:
           #                           entry, and a per-product line would beat it.
           #   /version and /sha256    documents at their own extensionless paths - files the host serves,
           #                           no rule at all.
-          SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' /tmp/dl/_redirects || true)
-          LATESTOWNRULES=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' /tmp/dl/_redirects || true)
-          echo "rules derived from the release feed: latest splat $SPLAT, per-product /latest lines $LATESTOWNRULES"
-          test "$SPLAT" -ge 1 || { echo "FAIL: the derived tree carries no '/latest/* /dl/:splat 302' rule, so /latest has nothing to answer with and this check has nothing to compare the site against"; exit 1; }
-          test "$LATESTOWNRULES" -eq 0 || { echo "FAIL: $LATESTOWNRULES per-product /latest line(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; exit 1; }
+          # The shape itself is not restated here. tools/release/dl-static-rules.mjs holds it, and the
+          # router deploy asserts the same list against the tree it builds - the two jobs used to carry
+          # their own copies, and on 2026-12-14 those copies disagreed: one required forty per-product
+          # /latest lines and the other forbade them, each green about its own half.
           # The /dl shape is a list, not a count. Until 2026-12-13 this demanded at least forty per-product
           # /dl rules. The shape decided that night holds exactly the paths in tools/release/held-dl-paths.mjs
           # - the links a person was actually given - and every other /dl path falls through to the catch-all,
@@ -142,11 +141,7 @@ jobs:
           HELD=$(wc -l < /tmp/held-dl.txt)
           DLRULES=$(grep -cE '^/dl/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+ https://' /tmp/dl/_redirects || true)
           echo "held /dl paths $HELD, /dl rules naming a release asset $DLRULES"
-          MISSING=""
-          while read -r held; do
-            grep -qE "^/dl/${held} https://" /tmp/dl/_redirects || MISSING="$MISSING $held"
-          done < /tmp/held-dl.txt
-          test -z "$MISSING" || { echo "FAIL: held /dl path(s) with no rule naming a release asset:$MISSING - a person was given those links and a click on one must not go to the Worker"; exit 1; }
+          node tools/release/dl-static-rules.mjs --stage published --redirects /tmp/dl/_redirects --held /tmp/held-dl.txt
           # The held list is a FLOOR, not a fence, since /dl became the public family on 2026-12-14: every
           # /dl path that resolves gets a rule, and the eight here are the ones that must survive the
           # budget whatever else changes. Asserting that no other path may exist would forbid the shape
