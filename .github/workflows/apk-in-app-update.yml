@@ -105,12 +105,15 @@ jobs:
             exit 3
           fi
           cat ev/verdict.txt
-          # The reopen line, printed whether or not the version moved, because the sheet promises the person
-          # that the app comes back by itself and an unmeasured promise in product text is a claim nobody has
-          # checked. It does not decide the job: the update is proven by the version read out of the package.
-          grep -i '^reopen:' ev/verdict.txt || echo "reopen: NOT MEASURED - the emulator step wrote no reopen line"
+          # Two claims, named apart in the run's own words. "The package went from X to Y" is the fact about
+          # the installed bytes; "the app came back afterwards" is the experience, and only the second is
+          # about what the person sees. Before this, a run printed the update verdict and then a reopen line
+          # whose "not within 90s" could mean either "it did not come back" or "nobody read the screen" - so
+          # the promise in the sheet ("Updated. The app will reopen on its own") was never actually checked.
+          # It does not decide the job: the update is proven by the version read out of the package.
+          grep -i '^reopen:' ev/verdict.txt | sed 's/^/experience - /' || echo "experience - reopen: NOT MEASURED, the emulator step wrote no reopen line"
           case "$(head -1 ev/verdict.txt)" in
-            PASS*) echo "the update was proven, and the version read at the end is the one that was asked for" ;;
+            PASS*) echo "fact - the update was proven, and the version read at the end is the one that was asked for. This line says nothing about whether the app came back; the experience line above does." ;;
             COULD-NOT-RUN*)
               echo "COULD-NOT-RUN: the updater was never driven - a tap that missed or a row that was never there. Read the frames in ev/, they say which screen it stopped on"
               exit 3 ;;

@@ -139,19 +139,11 @@ PY2
   # promise had not been checked. This polls the resumed activity for up to 90 seconds and writes what it
   # saw, in its own line, so the claim is either measured or named as not measured. It does not decide the
   # job: the version moving is the proof of the update, and this is a separate statement about the app.
-  REOPEN="not within 90s"
-  TOP=""
-  for i in $(seq 1 45); do
-    TOP=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)
-    case "$TOP" in
-      *"$PKG"*) REOPEN="yes, after about $((i*2))s"; break ;;
-    esac
-    sleep 2
-  done
-  {
-    echo "reopen: $REOPEN"
-    echo "  resumed activity at the end: ${TOP:-could not be read}"
-  } | tee -a "$OUT/verdict.txt"
+  # The three-state reading lives in its own script so it can be tested without an emulator, and so the rule
+  # about what "no" and "not measured" mean has one home: bash tools/release/reopen-verdict.sh --selftest
+  REOPEN_LINE=$(bash "$(dirname "$0")/reopen-verdict.sh" "$PKG" "$OUT/verdict.txt" 45 2) \
+    || REOPEN_LINE="reopen: not measured - the reader did not run, so whether the app came back is unknown"
+  echo "$REOPEN_LINE"
   exit "$VRC"
 fi
 exit $rc
