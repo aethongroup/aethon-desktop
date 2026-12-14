@@ -26,11 +26,21 @@ const PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android
 const DEFAULT_FEED = 'https://datum-dl.pages.dev/versions.json';
 const DEFAULT_ROUTER = 'https://aethon-dl.aethongroup.workers.dev';
 
-/* The tag a /latest answer names, from its Location. A rule at the edge answers a bare 302 to
-   /gh/<owner>/<repo>/<tag>/<file>, so the tag is the segment after the repo. */
+/* The tag a /latest answer names, from its Location. A rule at the edge answers a bare 302, and the
+   redirect target has two shapes in service:
+     /gh/<owner>/<repo>/<tag>/<file>              - the branded path the site's own links use
+     /releases/download/<tag>/<file> on github.com - what the Worker answers today
+   Both name the same fact. Reading only the /gh shape made every row look stale on run 49406301585
+   (0 agree, 74 behind, each "answers nothing (HTTP 302)") while the edge was answering the right tag,
+   because a reader that recognises one shape and calls the rest nothing reports a defect it invented.
+   Anything of neither shape is still null, so an answer this check cannot read is never agreement. */
 export function tagOfLocation(location) {
-  const m = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(String(location || ''));
-  return m ? decodeURIComponent(m[1]) : null;
+  const loc = String(location || '');
+  const branded = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(loc);
+  if (branded) return decodeURIComponent(branded[1]);
+  const release = /\/releases\/download\/([^/]+)\//.exec(loc);
+  if (release) return decodeURIComponent(release[1]);
+  return null;
 }
 
 /* The comparison itself: feed rows in, edge answers in, three buckets out. Pure, so the self-test drives
@@ -85,6 +95,13 @@ export function verdict(counts) {
 
 function selfTest() {
   const failures = [];
+  // The rule this file was written to learn, and the one that found the reader defect on 2026-12-14:
+  // a uniform failure across every row is an instrument, not a product. A check whose failure mode is
+  // identical for every input is measuring its own assumptions. Run 49406301585 read 74 of 74 rows as
+  // "the edge answers nothing (HTTP 302)" while the edge was answering the right tag; nothing about the
+  // edge could produce 74 identical failures, and only a reader could. So each shape the edge may answer
+  // in gets a case here that fails when the shape is dropped, and an unrecognised shape stays unreadable
+  // rather than being accepted, because a reader that accepts anything passes everything.
   const feed = {
     products: {
       prism: { platforms: { android: { state: 'build', tag: 'prism-android-v1.0.126', file: 'P.apk' }, windows: { state: 'build', tag: 'prism-desktop-v1.0.126', file: 'P.exe' } } },
@@ -123,8 +140,17 @@ function selfTest() {
   // 5. the tag is read from the shape the edge actually answers
   if (tagOfLocation('https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/prism-android-v1.0.126/PRISM-Android-1.0.126-release.apk') !== 'prism-android-v1.0.126') failures.push('location: the tag was not read out of a /gh path');
   if (tagOfLocation('') !== null || tagOfLocation(null) !== null) failures.push('location: an empty location must read as no tag');
+  // 6. the second shape in service: the Worker answers the release asset itself. Run 49406301585 read
+  //    every one of these as "no tag" and called 74 correct rows stale. Both cases below fail if this
+  //    shape is dropped again: the first loses its tag, the second stops naming the stale one.
+  if (tagOfLocation('https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.126/PRISM-Android-1.0.126-release.apk') !== 'prism-android-v1.0.126') failures.push('location: the tag was not read out of a github releases/download path');
+  const staleAtGithub = compareRows(feed, (p, os) => ({ status: 302, tag: os === 'android' ? tagOfLocation('https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.125/PRISM-Android-1.0.125-release.apk') : feed.products[p].platforms[os].tag }));
+  if (staleAtGithub.behind.length !== 1 || staleAtGithub.behind[0].edge_tag !== 'prism-android-v1.0.125') failures.push('location: a stale tag behind a releases/download path must still be named, got ' + JSON.stringify(staleAtGithub.behind));
+  if (verdict(staleAtGithub) !== 1) failures.push('location: a stale tag behind a releases/download path must be red');
+  // and a shape this check does not know is still unreadable, not a pass
+  if (tagOfLocation('https://example.com/somewhere/else/file.apk') !== null) failures.push('location: an unknown shape must read as no tag');
   if (failures.length) { for (const f of failures) console.log('self-test FAIL: ' + f); process.exit(1); }
-  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, and the tag is read out of the /gh path the edge answers');
+  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, the tag is read out of both the /gh path and the github releases/download path the edge answers, a stale tag behind either is red, and an unknown shape is unreadable');
   process.exit(0);
 }
 
