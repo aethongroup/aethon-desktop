@@ -1,0 +1,212 @@
+name: Al-Hayat pointer and site deploy
+# Write the update pointer an installed phone reads, and deploy the site that serves it.
+#
+# Why this lives here and not in the site's own repository: aethongroup/bench-alhayat is private, and
+# every job in a private repository on this account is refused before it starts - "The job was not
+# started because recent account payments have failed or your spending limit needs to be increased".
+# Measured 2026-12-14 on bench-alhayat, prism, sentrix, forge, almahdy and lucid-island, all the same
+# sentence. So the site's deploy workflow cannot run, and the pointer - which decides whether a phone
+# is ever offered a new build - was left to whoever remembered to run a script. This repository is
+# public and its runners work, so the pointer is written here, in the chain that publishes the release.
+#
+# The pointer is never typed. tools/write-version-json.mjs (in the site's own tree) derives it from
+# the release lane's feed and then fetches the asset it names and hashes it, because a pointer is a
+# promise about a file. This workflow adds the two things the lane cannot know: that the site's tree
+# carries the page stamp the pointer promises, and that the host serves that page afterwards.
+#
+#   workflow_dispatch  a release that was published before this chain existed
+#   workflow_call      called by alhayat-android-publish.yml after the release is public
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'version the pointer must name, e.g. 2.7.6. Empty means whatever the release lane names.'
+        required: false
+        default: ''
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: 'version the pointer must name. Empty means whatever the release lane names.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alhayat-pointer-site
+  cancel-in-progress: false
+
+jobs:
+  pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The site's tree, with the token that can write to it. RELEASE_TOKEN is the fleet's publishing
+      # token and it is used for the same reason here: a cross-repository push needs a credential that
+      # reaches that repository, and checkout's own token reaches only this one.
+      - name: The site's own tree, with the token that can write to it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          path: site-repo
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+
+      - name: The token read the tree, and the tree is the site
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          # A token that cannot read the private repository does not fail the checkout with anything a
+          # person can act on; it leaves an empty directory. So the tree is asked what it holds.
+          test -s tools/write-version-json.mjs || {
+            echo "FAIL: the site checkout carries no tools/write-version-json.mjs, so RELEASE_TOKEN could not"
+            echo "      read aethongroup/bench-alhayat (it needs the repo scope). Nothing was written."
+            exit 1
+          }
+          test -s site/index.html || { echo "FAIL: the site checkout carries no site/index.html, so there is no page to deploy"; exit 1; }
+          test -s site/version.json || { echo "FAIL: the site checkout carries no site/version.json, so there is no pointer to update"; exit 1; }
+          echo "site tree: $(git rev-parse --short HEAD), page stamp $(sed -n 's/.*alhayat-web-\([0-9][0-9.]*[0-9]\).*/\1/p' site/index.html | head -1)"
+          echo "pointer before this run: $(cat site/version.json)"
+
+      # The lane is refreshed by feed-on-release.yml when a release is published, so it can be a minute
+      # behind the release this run follows. A wait with an end is honest; a read that happens to be
+      # early and reports the previous version is not.
+      - name: The release lane names the version this run must point at
+        shell: bash
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          set -e
+          ROUTE=https://datum-dl.pages.dev/version/alhayat/android
+          deadline=$(( $(date +%s) + 600 ))
+          while :; do
+            code=$(curl -sS -o /tmp/lane.json -w '%{http_code}' --max-time 30 "$ROUTE" || echo 000)
+            if [ "$code" = "200" ]; then
+              got=$(python3 -c "import json;print(json.load(open('/tmp/lane.json')).get('version') or '')" 2>/dev/null || echo '')
+              echo "lane: $ROUTE answered 200, version ${got:-<none>}"
+              if [ -n "$got" ]; then
+                if [ -n "$WANT" ] && [ "$got" != "$WANT" ]; then
+                  echo "FAIL: this run must point at $WANT and the release lane names $got. The pointer would"
+                  echo "      name a build nobody asked it to, so nothing was written."
+                  exit 1
+                fi
+                break
+              fi
+            else
+              echo "lane: $ROUTE answered $code"
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "COULD-NOT-MEASURE: the release lane did not name a version within 10 minutes, so the pointer"
+              echo "                   was not written. The lane is the only source this pointer is derived from."
+              exit 3
+            fi
+            sleep 20
+          done
+
+      - name: The pointer is derived from the lane, and the asset it names hashes to its own sha256
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          node tools/write-version-json.mjs --file site/version.json
+          echo "pointer: $(cat site/version.json)"
+          # The page stamp the pointer promises must be the page this tree would deploy. A pointer whose
+          # stamp disagrees with the host's page makes the installed app say "a build that includes them
+          # is being built now" forever, which is a sentence about our bookkeeping shown to a student.
+          STAMP=$(python3 -c "import json;print(json.load(open('site/version.json'))['pageStamp'])")
+          PAGE=$(sed -n 's/.*alhayat-web-\([0-9][0-9.]*[0-9]\).*/\1/p' site/index.html | head -1)
+          test "$STAMP" = "$PAGE" || {
+            echo "FAIL: the pointer promises page stamp $STAMP and this tree's page is $PAGE, so the deploy"
+            echo "      would promise a page the host does not serve. Nothing was committed and nothing was deployed."
+            exit 1
+          }
+          echo "page stamp: $STAMP, and the pointer names it"
+
+      - name: The file the site serves is the file the pointer names
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          URL=$(python3 -c "import json;print(json.load(open('site/version.json'))['apk'])")
+          SHA=$(python3 -c "import json;print(json.load(open('site/version.json'))['sha256'])")
+          SIZE=$(python3 -c "import json;print(json.load(open('site/version.json'))['size'])")
+          code=$(curl -sSL -o /tmp/pointer.apk -w '%{http_code}' --max-time 300 "$URL" || echo 000)
+          test "$code" = "200" || { echo "FAIL: the asset the pointer names answered $code: $URL"; exit 1; }
+          got=$(sha256sum /tmp/pointer.apk | cut -d' ' -f1)
+          gotn=$(wc -c < /tmp/pointer.apk | tr -d ' ')
+          test "$got" = "$SHA" || { echo "FAIL: $URL hashes to $got and the pointer says $SHA"; exit 1; }
+          test "$gotn" = "$SIZE" || { echo "FAIL: $URL is $gotn bytes and the pointer says $SIZE"; exit 1; }
+          cp /tmp/pointer.apk site/AlHayat.apk
+          echo "the pointer names bytes that exist: $gotn bytes, sha256 $got"
+
+      - name: Commit the pointer and the APK it names
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          git config user.name "Al-Hayat pointer"
+          git config user.email "dev@datum.local"
+          if git diff --quiet -- site/; then
+            echo "the pointer and the APK already say this; nothing to commit"
+          else
+            V=$(python3 -c "import json;print(json.load(open('site/version.json'))['versionName'])")
+            git add site/version.json site/AlHayat.apk
+            {
+              echo "pointer: $V - written by the run that published it, in the repository whose runners work"
+              echo
+              echo "site/version.json and site/AlHayat.apk are one artifact: the pointer names this APK's sha256"
+              echo "and size, and both are committed together so a deploy cannot carry one without the other."
+              echo
+              echo "The derivation is tools/write-version-json.mjs, run against the release lane; the page stamp"
+              echo "in the pointer was checked against the page in this tree before the commit. [skip ci]"
+            } > /tmp/pointer-msg.txt
+            git commit -q -F /tmp/pointer-msg.txt
+            git push origin HEAD:main
+            echo "committed $(git rev-parse --short HEAD)"
+          fi
+
+      - name: Deploy the site through its own refusals
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CLOUDFLARE_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "FAIL: no CLOUDFLARE_ACCOUNT_ID in this repository's secrets"; exit 1; }
+          cd site-repo
+          # The tree's own script: tree clean, disk set = committed set, the build reproduces the
+          # committed page, the worker names this build's cache, then it reads every served file back
+          # byte for byte. It exits non-zero on any of those, and this job inherits that.
+          sh tools/deploy-site.sh
+
+      - name: What the host serves now, read from the host
+        shell: bash
+        run: |
+          set -e
+          cd site-repo
+          curl -fsSL https://alhayat-789.pages.dev/ -o /tmp/live.html
+          curl -fsSL https://alhayat-789.pages.dev/version.json -o /tmp/live.json
+          LP=$(sha256sum /tmp/live.html | cut -d' ' -f1)
+          CP=$(sha256sum site/index.html | cut -d' ' -f1)
+          echo "page: host $LP, tree $CP"
+          test "$LP" = "$CP" || { echo "FAIL: the host serves a page that is not the one this tree holds"; exit 1; }
+          python3 - <<'PY'
+          import json
+          live = json.load(open('/tmp/live.json'))
+          tree = json.load(open('site/version.json'))
+          keys = ['versionCode', 'versionName', 'apk', 'sha256', 'size', 'pageStamp']
+          bad = [k for k in keys if str(live.get(k)) != str(tree.get(k))]
+          print('pointer on the host: ' + json.dumps(live, separators=(',', ':')))
+          if bad:
+              raise SystemExit('FAIL: the host pointer disagrees with the committed one on ' + ', '.join(bad))
+          print('POINTER LIVE: ' + str(live['versionName']) + ' (' + str(live['versionCode']) + '), ' + str(live['size']) + ' bytes, sha256 ' + str(live['sha256'])[:16] + '..., page stamp ' + str(live['pageStamp']))
+          PY
