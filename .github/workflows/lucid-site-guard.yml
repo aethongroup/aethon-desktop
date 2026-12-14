@@ -29,8 +29,12 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
+  # cancel-in-progress changed to true on 2026-12-14. The note above is about DEPLOYS, and this is not
+  # one: it measures a deploy that already happened and writes nothing. It waits for the deploy of its
+  # own tree, and a newer push starts a guard that waits for the newer tree - which is the tree that
+  # matters. A cancelled guard leaves no half-done work behind.
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   guard:
     runs-on: ubuntu-latest

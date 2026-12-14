@@ -28,8 +28,11 @@ permissions:
   contents: read
 
 concurrency:
+  # cancel-in-progress added 2026-12-14: this job answers "is this commit good", main is linear, and a
+  # superseded run's answer is already carried by the next commit. It writes nothing, so cancelling it
+  # throws away no work.
   group: gate-scripts-org
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   org:
