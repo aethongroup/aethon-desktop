@@ -143,7 +143,18 @@
       var here = el('button', 'ph-here');
       here.type = 'button';
       here.appendChild(el('span', 'ph-here-t', T('thisDevice')));
-      here.appendChild(el('span', 'ph-here-a', hostOf(main.url) || '\u2014'));
+      var hostPort = String(hostOf(main.url) || '\u2014');
+      var cut = hostPort.lastIndexOf(':');
+      var addrEl = el('span', 'ph-here-a');
+      var hostEl = el('b', null, cut > 0 ? hostPort.slice(0, cut) : hostPort);
+      hostEl.setAttribute('dir', 'ltr');
+      addrEl.appendChild(hostEl);
+      if (cut > 0) {
+        var portEl = el('i', null, hostPort.slice(cut));
+        portEl.setAttribute('dir', 'ltr');
+        addrEl.appendChild(portEl);
+      }
+      here.appendChild(addrEl);
       here.appendChild(el('span', 'ph-here-k', T('net_' + (main.kind || 'wifi'))));
       here.addEventListener('click', function () {
         try {

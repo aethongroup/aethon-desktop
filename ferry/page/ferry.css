@@ -1018,12 +1018,19 @@ html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }
 
 .ph-here {
   position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 5px;
-  text-align: center; width: 58%; padding: 12px 10px; border-radius: 18px; border: 1px solid transparent;
+  text-align: center; width: 82%; padding: 12px 6px; border-radius: 18px; border: 1px solid transparent;
   background: transparent; color: var(--ink); font: inherit; cursor: pointer;
 }
 .ph-here:active { background: var(--glass); border-color: var(--glass-line); }
 .ph-here-t { font-size: 9.5px; letter-spacing: .16em; font-weight: 700; color: var(--ink-dim); text-transform: uppercase; }
-.ph-here-a { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* The address is the one thing a person came to this screen for: read across a room, typed with a
+ * thumb. It is the biggest text on the screen by a clear margin, and the port is a separate span in
+ * the accent colour so the boundary between the address and the port is unmistakable rather than a
+ * suffix at the end of a number. */
+.ph-here-a { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ph-here-a b { font-size: 27px; letter-spacing: -.01em; }
+.ph-here-a i { font-style: normal; font-size: 20px; font-weight: 700; color: var(--accent); }
+.ph-here-k { margin-top: 2px; }
 
 .ph-blip { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; z-index: 3; }
 .ph-blip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), 0 0 14px var(--accent-soft); }
@@ -1038,13 +1045,17 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 .ph-here-k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--accent); }
 .ph-need { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; width: 76%; }
 .ph-need-t { font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
-.ph-more { align-self: center; margin: 0 auto; background: none; border: 0; font: inherit; font-size: 11.5px;
-  color: var(--ink-dim); text-decoration: underline; cursor: pointer; padding: 4px 8px; }
+.ph-more { align-self: center; margin: 6px auto 0; background: var(--glass); border: 1px solid var(--glass-line);
+  border-radius: 999px; font: inherit; font-size: 11.5px; color: var(--ink-dim); cursor: pointer; padding: 6px 12px; }
 .ph-addrs { display: flex; flex-direction: column; gap: 6px; padding: 0 18px; }
 .ph-addr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; }
 .ph-addr-row b { font-weight: 650; font-variant-numeric: tabular-nums; }
 .ph-addr-row em { font-style: normal; color: var(--ink-dim); }
-.ph-open-hotspot { flex: 0 0 auto; width: 100%; }
+/* A button is the size of its label. This one had flex:1 from .ph-btn and the rule that was meant
+ * to stop it growing came earlier in the file, so the later one won and the button filled the whole
+ * remaining column - a teal panel half the screen tall with a label in the middle. Specificity
+ * rather than order, and a height of its own. */
+.ph-btn.ph-open-hotspot { flex: 0 0 auto; width: 100%; height: 46px; }
 .ph-hint { text-align: center; font-size: 12px; line-height: 1.45; color: var(--ink-dim); padding: 0 18px; }
 
 .ph-list {
@@ -1065,7 +1076,10 @@ html.theme-light .ph-blip-l { background: rgba(255, 255, 255, .68); }
 .ph-dev-t { font-size: 10px; color: var(--ink-dim); }
 
 .ph-acts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: auto; padding-bottom: 2px; }
-.ph-search .ph-radar { margin-top: auto; }
+/* The column distributes its own space. Pushing the ring down with margin-top:auto left one dead
+ * band above it and nothing anywhere else; spread evenly, the same space reads as a layout. */
+.ph-search { justify-content: space-between; }
+.ph-search .ph-radar { margin-top: 0; }
 .icon-btn:focus { outline: none; }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ph-btn { flex: 1; min-width: 0; height: 46px; padding: 0 6px; border-radius: 14px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); }

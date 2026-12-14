@@ -721,6 +721,19 @@
       };
       var named = document.querySelectorAll('[data-row]');
       for (var i = 0; i < named.length; i++) add(named[i].getAttribute('data-row'), named[i]);
+      // The full rectangle of each control, not just its centre. Two controls whose centres are far
+      // apart can still overlap at their edges, and a gate that presses a centre cannot tell that it
+      // hit the neighbour: on 2026-12-14 the folder press opened the file picker and nothing in the
+      // report could say whether the targets overlapped.
+      var rects = {};
+      var rectOf = function (name, node) {
+        if (!node || !node.getBoundingClientRect) return;
+        var r = node.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        rects[name] = [Math.round(r.left * dpr), Math.round(r.top * dpr), Math.round(r.width * dpr), Math.round(r.height * dpr)];
+      };
+      for (var j = 0; j < named.length; j++) rectOf(named[j].getAttribute('data-row'), named[j]);
+      out.rects = rects;
       // The two controls that open the phone's pickers. They were the last things on the page the
       // gate still pressed by a coordinate read off an old frame, and on 2026-12-12 that coordinate
       // was "Choose files": the run drove the file picker, waited for a Download row the file picker

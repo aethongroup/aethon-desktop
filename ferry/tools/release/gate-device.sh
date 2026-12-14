@@ -77,7 +77,7 @@ row_xy() {
 # among them, the screen really does not carry it; if it named nothing, nothing was seen. So say which
 # controls were there, and in what language, before saying what is missing.
 rows_report() {
-  jq -r 'keys_unsorted | map(select(. != "langcode" and . != "style")) | join(", ")' "$EV/rows.json" 2>/dev/null
+  jq -r 'keys_unsorted | map(select(. != "langcode" and . != "style" and . != "addrstate" and . != "addrwords" and . != "rects")) | join(", ")' "$EV/rows.json" 2>/dev/null
 }
 tap_named() {
   xy=$(row_xy "$1")
@@ -607,6 +607,19 @@ grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the
 # on "Choose files": the run drove the file picker, looked for a Download row the file picker never
 # has, and reported a live screen as a stalled one three runs running. A position read off a frame
 # is evidence about that frame, not about the screen in front of you.
+# Two controls that overlap are one control with two names. Checked before the press, because after it
+# the only evidence is a picker that opened, and which one it was does not say why.
+if rows_now; then
+  ov=$(jq -r 'if (.rects and .rects.files and .rects.folder) then
+        ([.rects.files, .rects.folder] | .[0] as $a | .[1] as $b |
+         (($a[0] < $b[0]+$b[2]) and ($b[0] < $a[0]+$a[2]) and ($a[1] < $b[1]+$b[3]) and ($b[1] < $a[1]+$a[3])))
+      else "unknown" end' "$EV/rows.json" 2>/dev/null)
+  case "$ov" in
+    false) echo "the file and folder controls do not overlap" ;;
+    true)  bad "the file and folder controls overlap, so pressing one can press the other - see rects in the page report" ;;
+    *)     echo "the page reported no rectangles for the two picker controls, so overlap was not measured" ;;
+  esac
+fi
 if ! tap_named folder; then
   # tap_named has already said which of the two this is - the screen does not carry the control, or
   # nothing was seen. Repeating it as "the page did not report the folder control" is what made a
