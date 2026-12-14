@@ -247,10 +247,13 @@ def apply(product, repo, site, args, brand_repo=None):
             defs, fill = '', 'currentColor'
             if grad:
                 c0, c1, (x1, y1, x2, y2) = grad
-                defs = ('<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="%s" y1="%s" '
+                # The id is per product: the site inlines several product marks on one page, and two
+                # gradients called "g" would make the second one paint with the first one's colours.
+                gid = '%s-mark' % product
+                defs = ('<defs><linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%s" y1="%s" '
                         'x2="%s" y2="%s"><stop offset="0" stop-color="%s"/><stop offset="1" '
-                        'stop-color="%s"/></linearGradient></defs>' % (x1, y1, x2, y2, c0, c1))
-                fill = 'url(#g)'
+                        'stop-color="%s"/></linearGradient></defs>' % (gid, x1, y1, x2, y2, c0, c1))
+                fill = 'url(#%s)' % gid
             with open(p, 'w', encoding='utf-8') as f:
                 f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" '
                         'height="96">%s<path d="%s" fill="%s" fill-rule="evenodd"/></svg>'
