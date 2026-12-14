@@ -213,8 +213,7 @@
  "page": {
   "bytes": 400391,
   "sha256": "d397a5ae68b18e1b15d03055adf9436ae3f132bef28577e597def75f28d7b41e",
-  "fetched_at": "2026-12-14T08:49:03Z",
-  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
-  "note": "why it moved: the session token is kept in localStorage instead of sessionStorage, so signing in survives quitting the app. sessionStorage empties when the window closes, which is why a relaunch asked a person to sign in again. The read falls back to sessionStorage so an existing session moves across on its first write, and logout clears both so a signed-out state cannot be resurrected."
+  "fetched_at": "2026-12-14T08:49:51Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
