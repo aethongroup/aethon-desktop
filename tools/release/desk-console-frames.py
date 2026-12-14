@@ -66,8 +66,12 @@ def page_target(port):
     pages = [p for p in pages if p.get("type") == "page" and p.get("webSocketDebuggerUrl")]
     if not pages:
         return None
-    # the app is the one with real content; a splash or about:blank sorts last
-    pages.sort(key=lambda p: (p.get("url", "").startswith("about:"), -len(p.get("url", ""))))
+    # THE APP IS THE http PAGE, NOT THE TITLEBAR. IDENT exposes two page targets: the app at
+    # http://127.0.0.1:<port>/?shell=1 and a file:// .../titlebar.html for the window chrome. Sorting by
+    # URL length picked the titlebar - 18 elements, the text "IDENT", no tabs - and four runs reported
+    # that a console on screen had no screens. http first, then the longest URL.
+    pages.sort(key=lambda p: (0 if p.get("url", "").startswith("http") else 1,
+                              -len(p.get("url", ""))))
     return pages[0]
 
 
