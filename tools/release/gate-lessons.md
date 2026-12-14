@@ -706,7 +706,7 @@ lessons are made of.
 
 ## An exit code is not a verdict: when a tool can refuse in its own words, read its words
 
-Two cases, five weeks apart, the same shape.
+Two cases, a day apart, the same shape.
 
 2026-12-13, `guard-published.sh`: it unpacks a published artifact with 7z. On an NSIS installer under
 p7zip, `7z x` prints `Type = PE`, extracts no file, and exits 0. A guard that trusted that status would
