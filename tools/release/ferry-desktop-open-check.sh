@@ -195,7 +195,11 @@ if [ "$INSTALLED" = yes ]; then
     # product, and once the page loads its own <title> replaces that. An exact search for the product name
     # found the splash and a helper and never the window a person sees - and the largest-window rule below
     # is what turns "which of these is the app" into a measurement instead of a guess.
-    for wid in $(xdotool search --name 'FERRY' 2>/dev/null); do
+    # The product whose window to look for. It used to be the literal 'FERRY', so every other product's
+    # window was invisible to this check and the run said "window: none" about an app that had opened one:
+    # EON's 1.12.23 linux leg failed exactly that way at 00:49Z. The default keeps FERRY's own runs as they
+    # were; a caller passes PRODUCT from the package it just built.
+    for wid in $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null); do
       eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
       area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
       # The numbers go in the log. Two runs were spent fixing a window choice that the log could have told
@@ -203,7 +207,7 @@ if [ "$INSTALLED" = yes ]; then
       echo "window $wid: ${WIDTH:-0}x${HEIGHT:-0} at ${X:-0},${Y:-0}"
       if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
     done
-    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name 'FERRY' 2>/dev/null | wc -l) carrying the product name)"
+    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null | wc -l) carrying the product name)"
     if [ -n "$WINID" ]; then
       WINDOW=yes
       # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js

@@ -464,9 +464,12 @@ jobs:
           DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
           APPIMAGE=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.AppImage | head -1)
           echo "measuring $DEB and $APPIMAGE before they are public"
-          KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" \
+          # PRODUCT, because the check looks for the app's window by name and used to look for the literal
+          # 'FERRY': every other product's window was invisible to it, so EON's 1.12.23 linux leg reported
+          # "window: none" about an app that had opened its window.
+          KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" PRODUCT="$PRODUCT" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
-          KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" \
+          KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" PRODUCT="$PRODUCT" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
       - name: The package started the engine its caller named
         # Guarded on the input, not on the log: EON names no engine and its package is supposed to say exactly
