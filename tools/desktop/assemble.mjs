@@ -5,7 +5,7 @@
 // shell in tools/desktop/shell carries the window, the window bar and the navigation rules,
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync, chmodSync } from 'fs';
 import { join, extname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
@@ -284,6 +284,11 @@ mkdirSync(join(out, 'build'), { recursive: true });
 // (app-builder-lib 26.18.0, platformPackager.getResource), so "build/installer-check.nsh" lands on the copy
 // written here.
 copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', 'installer-check.nsh'));
+/* The deb's after-install script, copied beside the nsis include for the same reason: electron-builder
+   resolves it relative to the project, so it has to be in the directory it packages. It sets
+   chrome-sandbox to 4755, which the generated postinst does not do correctly - see the script's header. */
+copyFileSync(join(template, 'deb-after-install.sh'), join(out, 'build', 'after-install.sh'));
+chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 // splash.html is part of the shell, not of any product: it is the opening screen every product that
 // uses this template gets. It was left out of this list, so the splash window loaded nothing and showed
 // as a white rectangle on a dark product (run 48762711168).
@@ -343,6 +348,9 @@ try {
 // the path has no backslashes. Set as a value here, the serializer owns the escaping and there is no
 // platform on which a path can be a syntax error.
 pkgJson.build.nsis = { ...(pkgJson.build.nsis || {}), include: 'build/installer-check.nsh' };
+/* The deb's own after-install hook. Without it the package installs a chrome-sandbox the ordinary user
+   cannot use, and the app does not start at all. */
+pkgJson.build.deb = { ...(pkgJson.build.deb || {}), afterInstall: 'build/after-install.sh' };
 if (winIcon) {
   // Named relative to the project, like the nsis include above, for the same reason: an absolute path
   // spliced into JSON text is a Windows escape sequence waiting to fail.

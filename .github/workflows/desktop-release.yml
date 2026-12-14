@@ -498,6 +498,41 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
           python3 "$GITHUB_WORKSPACE/tools/release/frame-content.py" --self-test
 
+      - name: The deb this leg built leaves chrome-sandbox usable
+        # Build-time, on the package file itself, before anything is installed: the postinst that ships
+        # inside it has to set chrome-sandbox to 4755 and must not set it to 0755 anywhere. The generated
+        # postinst decided that mode by testing unprivileged user namespaces as root, so every package took
+        # the 0755 branch and every one of them was dead on arrival for an ordinary user. Nothing looked
+        # inside the package, which is how that reached four published products.
+        shell: bash
+        run: |
+          set -e
+          bash "$GITHUB_WORKSPACE/tools/release/check-deb-sandbox.sh" --selftest
+          DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          bash "$GITHUB_WORKSPACE/tools/release/check-deb-sandbox.sh" "$DEB"
+
+      - name: The package installs and opens the way a person opens it, sandbox and all
+        # The open check below launches with --no-sandbox, which is the flag that hides this defect, so it
+        # could never have seen it. This one launches the command from the desktop entry the package
+        # installed, with no flags, under its own display, and photographs the window. Then it puts the
+        # defect back on purpose and requires that launch to fail: a proof that cannot see the broken state
+        # is not a proof of the fixed one.
+        shell: bash
+        run: |
+          set -e
+          DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          bash "$GITHUB_WORKSPACE/tools/release/deb-sandbox-proof.sh" \
+            --deb "$DEB" --ev "$GITHUB_WORKSPACE/ev/sandbox" --product "$PRODUCT"
+      - name: Keep the sandbox proof's frame
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-sandbox-proof
+          path: |
+            ev/sandbox/frame-first.png
+            ev/sandbox/*.log
+          if-no-files-found: warn
+
       - name: The deb and the AppImage this leg just built, installed and opened
         # Measured here, before anything is public, on the files this job made. A check that needs a public
         # release either gets skipped or leaks: on 2026-12-13 a two-minute window opened so a download-based
