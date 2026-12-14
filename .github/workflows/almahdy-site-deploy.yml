@@ -207,6 +207,31 @@ jobs:
           test -n "$BUILT_ID" || { echo "FAIL: version.json carries no content id"; exit 1; }
           echo "BUILT_ID=$BUILT_ID" >> "$GITHUB_ENV"
           echo "built id $BUILT_ID, tag $TAG"
+          # One set, one place: the id is derived over the assembled payload, and the commit records THAT id
+          # with the file list it was derived from. So the check is not "the repository's own walk agrees with
+          # itself" - it is that re-assembling from this commit reproduces the id the commit records.
+          RECORDED_ID=$(python3 -c 'import json;print(json.load(open("site/version.json")).get("id") or "")')
+          RECORDED_TAG=$(python3 -c 'import json;print(json.load(open("site/version.json")).get("b") or "")')
+          if [ "$RECORDED_ID" != "$BUILT_ID" ]; then
+            echo "FAIL: the commit records id ${RECORDED_ID:-none} and this assembly derives $BUILT_ID. The record and the payload are two different claims about one build - run buildstamp.py over the assembled tree and commit its version.json."; exit 1
+          fi
+          if [ "$RECORDED_TAG" != "$TAG" ]; then
+            echo "FAIL: the commit records tag ${RECORDED_TAG:-none} and this run is building $TAG"; exit 1
+          fi
+          python3 - <<'PYCHK'
+          import json, sys
+          rec = json.load(open("site/version.json"))
+          dist = json.load(open("/tmp/dist/version.json"))
+          a = rec.get("id_files") or []
+          b = dist.get("id_files") or []
+          if not a:
+              sys.exit("FAIL: the commit records no id_files, so nobody can say which files the id describes")
+          if a != b:
+              only_a = [x["path"] for x in a if x not in b][:5]
+              only_b = [x["path"] for x in b if x not in a][:5]
+              sys.exit("FAIL: the commit's file list and the assembly's differ (only in the commit: %s; only in the assembly: %s)" % (only_a, only_b))
+          print("the commit records id %s over %d files, and this assembly reproduces both" % (rec.get("id"), len(a)))
+          PYCHK
           python3 site/mkmanifest.py --dir "$D" --tag "$TAG" --out /tmp/dist-payload \
             || { echo "FAIL: the payload manifest was not written, so this deploy would release an unnamed payload"; exit 1; }
 
