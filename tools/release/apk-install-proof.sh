@@ -172,6 +172,19 @@ proof() {
     # Unfiltered. The field that decides a reading sits at a different depth on every image, so a
     # filter chosen here is a filter that hides the answer on the next one.
     printf '%s\n' "$winrec" | sed 's/^/    win| /'
+    # THE THREE FACTS ON ONE LINE, from the same reads. "The app is resumed", "the window manager's current
+    # focus is the launcher" and "the window manager's focused APP is the launcher" are three different
+    # statements, and until 2026-12-14 the failure carried them on separate lines that a reader had to
+    # assemble - or could not see at all, because the log view shows a window of lines and not a file.
+    echo "  together: mCurrentFocus=$(printf '%s' "$focus" | grep -m1 'mCurrentFocus=' | sed 's/.*mCurrentFocus=//') | mFocusedApp=$(printf '%s' "$focus" | grep -m1 'mFocusedApp=' | sed 's/.*mFocusedApp=//') | $(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^}]*}' | head -1)"
+    # THE LAUNCHER'S OWN WINDOW, in the same dump. "The launcher holds the focus" and "the launcher is drawn
+    # over the app" are different facts, and one line saying the launcher holds the focus does not settle
+    # which one it is. This prints the launcher's block unfiltered so the next reader can see whether its
+    # surface is drawn and visible, or whether it merely holds the focus while drawing nothing.
+    printf '%s\n' "$windump" | awk '
+        /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
+        /^ *Window #/ { if (keep) exit; if ($0 ~ /[Ll]auncher/) { keep = 1; print; next } }
+        keep { print }' | head -14 | sed 's/^/    launcher| /'
     # The picture at the moment of failure. A person reading this wants it anyway, and it answers "what
     # was on screen" without anyone having to interpret a dumpsys block.
     shot=""
@@ -271,7 +284,7 @@ proof() {
            && printf '%s\n' "$winrec" | grep -qE 'mObscured=false' \
            && printf '%s\n' "$winrec" | grep -qE 'isVisible=true' \
            && printf '%s\n' "$winrec" | grep -qE 'mDrawState=HAS_DRAWN'; then
-          cannot "$pkg is resumed ($(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^ ]*' | head -1)) after $asks ask(s) for the foreground, and its window drew, is visible and is not obscured (${vis:-no isVisible field}${drawn:+, $drawn}), while the focus is held by ${holder}. A launcher keeping the focus off a normal application window is a window-manager condition on this device, not evidence about the app, so whether $pkg is what a person sees was not measured in this run. The screen at failure is the evidence${shot:+: $shot}"
+          cannot "$pkg is resumed ($(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^}]*}' | head -1)) after $asks ask(s) for the foreground, and its window drew, is visible and is not obscured (${vis:-no isVisible field}${drawn:+, $drawn}), while the focus is held by ${holder}. A launcher keeping the focus off a normal application window is a window-manager condition on this device, not evidence about the app, so whether $pkg is what a person sees was not measured in this run. The screen at failure is the evidence${shot:+: $shot}"
         fi ;;
     esac
     fail "$pkg drew a window (${vis:-the record carries no isVisible field}${drawn:+, $drawn}) and it is not the window on screen: something sits over it, and the focus is held by ${holder:-an unnamed window}. That is a focus or window-order defect, not an app that failed to draw"
