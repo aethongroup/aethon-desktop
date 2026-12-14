@@ -1,4 +1,4 @@
-package com.aethon.omniverse.update;
+package com.aethon.omniverse;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

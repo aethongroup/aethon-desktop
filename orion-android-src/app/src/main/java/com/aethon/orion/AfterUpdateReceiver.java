@@ -1,4 +1,4 @@
-package com.aethon.orion.update;
+package com.aethon.orion;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

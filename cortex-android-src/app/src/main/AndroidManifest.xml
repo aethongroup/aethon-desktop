@@ -133,7 +133,7 @@
          left on the home screen. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so the launch from here is
          a launch of the new build. Found in LUCID first (77f126311) and applied here under the rule that a fix
          found in one app applies to all of them. -->
-    <receiver android:name=".update.AfterUpdateReceiver" android:exported="false">
+    <receiver android:name=".AfterUpdateReceiver" android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
       </intent-filter>
