@@ -2919,3 +2919,36 @@ Two things follow, and they are both about reading a refusal.
 
 Same family as rule 48: prove first, publish second. Here the proof is not of the bytes but of the fact that
 what the page will claim can be downloaded.
+
+## A readback of a generated document must read the document's own timestamp
+
+The fourteen-minute case above has a second half, and it is the half that repeats.
+
+A document that is generated - the feed's /version/<product>/<os>.json, a site's version.json, a page stamp -
+carries the time it was generated, because it is written by something and not by the act of being read. A
+readback that compares such a document against a write it is checking is therefore comparing two different
+moments. If the document is older than the write, the answer is "not yet", never "missing".
+
+Measured twice on 2026-12-14, in two different places, both times invisible because the readback looked
+authoritative:
+
+- PRISM's payload and its APK: the site deploy's gate read "no prism-android-v1.0.130 with an APK" at 21:23:27Z;
+  the release was created at 21:25:35Z and published at 21:37:04Z.
+- PRISM's own route: deploy-prism.sh read /version/prism/web at 21:55:16Z, got 1.0.129, and exited 4 with "the
+  deploy published vc29e58d and the release behind it did not publish" - while the release had published and
+  the feed, whose own generated timestamp is 22:18:58Z, had not regenerated yet. The site was live and correct
+  the whole time; the verdict was wrong.
+
+What the rule asks of the code:
+
+- Read the document's own generated timestamp and compare it with the write. `generated` in the feed row,
+  `published_at` on the release, the build stamp on the page: whichever the document carries.
+- If the document predates the write, wait a bounded time and read again - the way the alias is already waited
+  for at 4/6 - and let the log carry the document's timestamp, so a reader can see how stale the read was.
+- Only when the document is newer than the write and still disagrees is it a failure. "The thing is missing" and
+  "the document that lists things has not been rewritten" are different facts and they must not share a verdict,
+  the same way a gap and a drift must not share a sentence.
+
+The tell to look for in a review: a check that reads a generated file and has no notion of when that file was
+made. It will be right most of the time and wrong exactly when something has just changed, which is the only
+moment anyone reads it.
