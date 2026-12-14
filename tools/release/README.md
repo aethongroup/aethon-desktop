@@ -62,13 +62,17 @@ product. The answer comes from the artifacts, not the name:
 So the Android line took the desktop number rather than a rename: **CORTEX Android 5.87.2, versionCode
 58702** (5*10000 + 87*100 + 2, above the 51625 the phone carried), cut on 2026-12-14.
 
-What this cut does not do, said plainly: 5.87.2 now names the 13 December desktop builds (Windows in
-`cortex-desktop-v5.87.2-r37`; Linux and macOS in `cortex-desktop-v5.87.2`) and the 14 December Android
-APK. The rule above prefers taking the number to a new one for every platform over rebuilding the
-laggard at the leader's number, so that one number means one build. That preference was not followed
-here: the desktop lanes were not being cut with it, and the point of this cut was that the phone and
-the laptop read the same number. The next cut that moves the desktop takes a new number for every
-platform, Android included.
+**One number here means one product, not one binary.** 5.87.2 names the 13 December desktop builds
+(Windows in `cortex-desktop-v5.87.2-r37`; Linux and macOS in `cortex-desktop-v5.87.2`) and the 14
+December Android APK: same product, same web layer, two build dates. A matching number on the phone and
+the laptop says the two devices are on one product; it does not say they are the same build, and nobody
+should read it that way.
+
+The rule above prefers taking the number to a new one for every platform over rebuilding the laggard at
+the leader's number, so that one number means one build. That preference was not followed here, on
+purpose: the desktop lanes were not being cut with it, and the point of this cut was that the phone and
+the laptop read the same number. **Commitment: the next cut that moves the desktop takes a new number for
+every platform, Android included.** That is what stops this from becoming the permanent arrangement.
 
 ## The release is the truth; a workflow file is a claim
 
