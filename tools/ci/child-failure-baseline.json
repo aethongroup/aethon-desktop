@@ -1,0 +1,83 @@
+{
+  "files": {
+    "tests/versioncode-floor-regression.mjs": {
+      "187": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/ci/check-push-landed.mjs": {
+      "106": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/ci/check-reporter-needs.mjs": {
+      "142": [
+        "R1 does not name the exit status"
+      ],
+      "156": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/i18n-translate.mjs": {
+      "93": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/guard-release-assets.mjs": {
+      "44": [
+        "R1 does not name the exit status"
+      ],
+      "65": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/i18n_arabic_faces.mjs": {
+      "189": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/i18n_arabic_shaping.mjs": {
+      "215": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/i18n_arabic_tracking.mjs": {
+      "111": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/i18n_write_guard.mjs": {
+      "21": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/read-installed-version.mjs": {
+      "59": [
+        "R1 does not name the exit status"
+      ],
+      "73": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/restamp-stale-trees.mjs": {
+      "100": [
+        "R1 does not name the exit status"
+      ],
+      "143": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/tree-carries-its-id.mjs": {
+      "81": [
+        "R1 does not name the exit status"
+      ]
+    },
+    "tools/release/verify-published.mjs": {
+      "60": [
+        "R1 does not name the exit status",
+        "R2 reads .stderr with nothing said when it is empty"
+      ]
+    }
+  },
+  "note": "Catches that break R1 or R2 of tools/ci/lint-child-failures.py. The rule and why it is narrow are in that file. This list may only shrink: fixing a catch means deleting its line here."
+}

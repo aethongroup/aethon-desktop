@@ -20,6 +20,12 @@
  *   catch (e) { fails.push('x.mjs failed: ' + whyFailed(e)); }
  *
  *   node tools/ci/child-failure.mjs --self-test
+ *
+ * The lint that keeps this from regressing is tools/ci/lint-child-failures.py, and it checks something
+ * narrower than "report both streams", on purpose. Measured 2026-12-14: of 15 catches that read one stream,
+ * 11 already reported the child's message (`e.stderr || e.message`); a lint demanding both would have flagged
+ * those eleven and taught the tree to ignore it. So the rule is: name the exit status, and say something when
+ * the child printed nothing. Both are decidable from the source, and both are what actually went silent here.
  */
 import { execFileSync } from 'node:child_process';
 
