@@ -2,3 +2,9 @@ node_modules/
 .wrangler/
 .DS_Store
 *.log
+
+# The locale packs are generated from public/i18n/<code>.json by tools/i18n/pack_source.mjs and by the
+# stamper, and the page loads them as script tags. They are never tracked: the .json is the file a person
+# edits, and it is tracked and hashed into the build id, so every pack is covered through its source. This
+# file lives outside public/ on purpose - a .gitignore inside a served tree is itself a served file.
+public/i18n/*.js

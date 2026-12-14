@@ -348,6 +348,17 @@ jobs:
         run: node .github/scripts/no-literal-worker-host.mjs .
       # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
       # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
+      - name: Every file in a served tree is tracked, or ignored, and nothing is left undeclared
+        # Measured 2026-12-14: cortex/site-src/public held 104 generated i18n/<code>.js packs that the page loads
+        # as script tags. They ship, they are generated so they are not tracked, and nothing ignored them - so
+        # they were outside the build id (which hashes the tracked bytes) and the deploy check would have refused
+        # a build that wrote them. Three facts that cannot all stand at once, and nothing said a word.
+        #
+        # The rule is the general form: a served file is either its own source (tracked, hashed into the id) or
+        # generated (ignored, and covered through the source it comes from). A file that is neither is undeclared
+        # and is named here, one line each, with what to do about it.
+        run: node tools/ci/lint-served-tree-declarations.mjs
+
       - name: A committed build id is debt in a list that can only shrink
         # A number in the tree that the build overwrites is a lie waiting to be read, and four carriers
         # agreeing on the same stale number make the mistake look verified - which is what CORTEX had:

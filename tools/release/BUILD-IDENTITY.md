@@ -176,3 +176,28 @@ declared artifact prefix; a committed file the build rewrites is a second tree).
 
 This is the stamp-twice test applied to the whole output rather than to the id. The id test proves the id is
 a function of the bytes; this one proves the bytes are the ones the repository holds.
+
+## Every byte that ships is in the id, and the git index says which bytes those are
+
+Definition 4 (2026-12-14). The id was derived under a list a person maintained per product, and the lists were
+wrong in the direction that matters: LUCID's 106 `i18n/<code>.js` packs are committed files in the served tree,
+the live site serves them (`/i18n/az-AZ.js` answered 200 with 20,871 bytes), and the list skipped them - so a hand
+edit to a pack changed what shipped and left the id where it was. Two different artifacts could wear one id.
+
+The rule now has no list: **the id covers every byte that ships.** A generated file is covered through the source
+it is generated from; a committed file is its own source. The git index is what tells you which one a file is, so
+the index decides, not a person. A file is left out of the id only when git does not track it.
+
+Two consequences a product has to answer for, and the second is the one that gets forgotten:
+
+- A generated file must be **ignored** beside the served tree, not merely absent from git. An untracked file that
+  nothing ignores sits in the tree undeclared: it ships, it is outside the id, and a deploy that refuses to
+  publish files no commit carries will refuse the tree. PRISM's `.gitignore` for its packs lives outside the web
+  tree because a `.gitignore` inside a served tree is itself a served file and moves the id. CORTEX learned the
+  same lesson the hard way on 2026-12-14 with 104 packs.
+- The source a generated file comes from must be **tracked and complete**. A pack generated from a `.json` that
+  is missing a language ships a language with nothing behind it, and no id will tell you. Measured for CORTEX on
+  2026-12-14: 104 languages offered in `i18n/index.json`, 104 pack `.json`, no orphans either way, none empty.
+
+`tools/ci/lint-served-tree-declarations.mjs` is the check: every file in a served tree must be tracked or
+ignored, and an undeclared file is named with what to do about it.
