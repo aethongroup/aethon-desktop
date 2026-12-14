@@ -2091,3 +2091,30 @@ Three rules, because this is a convention and not a tool:
 
 A run that is `cancelled` with zero jobs is a run somebody killed, not a run that failed. Before reading it as
 evidence about the code, find out who.
+
+## A flag added to make a test pass can make the test blind (measured 2026-12-14)
+
+Every check that opened a Linux desktop package did it with `--no-sandbox`. It was there for a good reason -
+an Electron app under a bare Xvfb without a session bus is a source of unrelated reds - and it also disabled
+exactly the mechanism whose absence was killing the app for every real user. Four published products carried
+`chrome-sandbox` at 0755, would not start on a current Ubuntu with "The SUID sandbox helper binary was found,
+but is not configured correctly", and every gate in the lane was green because the flag removed the failure
+mode the gate existed to catch.
+
+The sentence to keep: the flag that makes a test run is a change to the subject of the test. If a check needs
+a flag to get as far as its assertion, the assertion is about the flagged program, not the shipped one. So the
+proof of this fix launches the command from the desktop entry with no flags at all, and plants the defect
+back (`chmod 0755` on the installed helper) to show the same launch failing - a check that only ever shows
+the fixed state working cannot say the fix was needed.
+
+## A header is a fixed width budget, and every element you free takes it from a neighbour (measured 2026-12-14)
+
+EON's header mark had no flex basis, so at 390px the wordmark and the buttons squeezed it to a speck beside
+the E - a fragment of a logo, read as a rendering bug. The obvious fix, give the mark its size back, moved
+the same squeeze one element to the right: the sign-in button lost its words and became a blue square. Both
+frames looked like "the layout is broken", and only the second one also looked like a deliberate change.
+
+What worked was deciding which element leaves: below 430px the mark leaves the header and the wordmark carries
+the brand alone. When a row of fixed content does not fit, the question is not "how do I make this fit" but
+"which element is redundant here", and the answer is different at different widths. Check the frame at the
+width where it broke and at the width where your fix stops applying; the second one is where the new bug is.
