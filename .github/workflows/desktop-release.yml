@@ -1488,11 +1488,20 @@ jobs:
           # bytes with the updater's log inside it, and the packages on every platform carried a 17,576-byte
           # main.js with no log and no update UI - a tree the release does not name. Nothing compared the two,
           # so a package that was built from something else published under a tag that says otherwise.
+          # A REF THAT IS ABSENT IS NOT A REF THAT NAMES ANOTHER TREE. Measured 2026-12-14 on run
+          # 49311655973 (EON 1.12.24, first cut): GET /git/ref/tags/<tag> answered 404 and gh printed the
+          # error body on stdout, so TAG_REF_SHA held '{"message":"Not Found",...}' - non-empty - and the
+          # guard below refused with "already names {..}" against a tag that did not exist yet. Windows and
+          # Linux had built green in that run and nothing was published. The same shape fails every first
+          # cut of every desktop product, so a value counts as a ref only when it is a sha.
           TAG_REF_ERR=$(mktemp)
-          if TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>"$TAG_REF_ERR"); then
+          TAG_REF_RAW=""
+          if TAG_REF_RAW=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>"$TAG_REF_ERR") && printf '%s' "$TAG_REF_RAW" | grep -Eq '^[0-9a-f]{40}$'; then
+            TAG_REF_SHA="$TAG_REF_RAW"
             echo "tag: the ref read found $TAG_REF_SHA at $(date -u +%H:%M:%SZ)"
           else
-            echo "tag: the ref read found nothing at $(date -u +%H:%M:%SZ)$( [ -s "$TAG_REF_ERR" ] && echo " (it said: $(head -1 "$TAG_REF_ERR"))" || true)"
+            TAG_REF_SHA=""
+            echo "tag: the ref read found no ref at $(date -u +%H:%M:%SZ) (it answered: $(printf '%s' "${TAG_REF_RAW:-no answer}" | tr '\n' ' ' | cut -c1-160))$( [ -s "$TAG_REF_ERR" ] && echo " (stderr: $(head -1 "$TAG_REF_ERR"))" || true)"
           fi
           if [ -n "${TAG_REF_SHA:-}" ]; then
             if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
