@@ -29,6 +29,8 @@ on:
       - 'tools/release/upd-third-state-gate.mjs'
       - 'tools/release/lucid-update-card-test.mjs'
       - 'tools/release/in-app-update-discover.sh'
+      - 'tools/release/apk-has-updater.sh'
+      - 'tools/release/in-app-update-step.sh'
       - 'tools/release/lucid-demote-guard-test.sh'
       - '.github/workflows/lucid-build-android.yml'
       - 'tools/release/ota-words-gate.mjs'
@@ -94,6 +96,11 @@ jobs:
       # just the exit code - a refusal that exits 3 for a different reason reads identical from outside.
       - name: Every refusal in the in-app update discovery fires, with the sentence it prints
         run: bash tools/release/in-app-update-discover.sh --selftest
+      - name: A baseline with no updater in it is refused, and one with an updater is not
+        # Run 49351989930 pointed the update proof at 1.10.38, which was built before any updater existed in
+        # the app, and reported the result as a tap that missed. This is the check that says which of the two
+        # it is, with a planted fault on each side so it cannot be a constant answer.
+        run: bash tools/release/apk-has-updater.sh --selftest
       # The demote step is the only thing that pulls a bad asset off a public release, and it ran with no
       # token and `|| true` for as long as it has existed: every call failed and the refusal was thrown
       # away. Three branches from the workflow's own text - no token, a refused demote, a demote that

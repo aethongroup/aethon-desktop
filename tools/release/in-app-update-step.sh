@@ -93,6 +93,17 @@ else
   echo "install permission: the harness will tap 'Allow from this source' on the Settings screen instead, which is the same permission granted the way a person grants it"
 fi
 
+# The older build has to be able to update itself at all. Run 49351989930 installed 1.10.38, tapped Update,
+# and read 1.10.38's own home screen - no update row anywhere, because 1.10.38 was built before any updater
+# existed in it. The verdict called it "a tap that missed or a row that was never there", and both were
+# wrong: the baseline was the thing that could not work. So the baseline is read before it is driven, and a
+# baseline with no updater in it is refused in its own words rather than blamed on the tap.
+if ! bash tools/release/apk-has-updater.sh older.apk; then
+  mkdir -p "$OUT"
+  printf '%s\n' "COULD-NOT-RUN: the older build carries no updater code, so no tap in it could ever move the version. Drive a build that carries the updater as the older one." | tee "$OUT/verdict.txt"
+  exit 3
+fi
+
 ARGS=(--apk older.apk --out "$OUT" --settle "$SETTLE")
 # Semicolons, not commas: a coordinate tap is written xy:537,315 and a comma-separated list would split it in
 # two - which is exactly what the first attempt did (it tapped "xy:537" and then looked for the text "315").
