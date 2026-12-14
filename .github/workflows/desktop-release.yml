@@ -490,7 +490,14 @@ jobs:
           # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
           # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
           # apology: the build should refuse the package, not the app apologise for it.
+          set +e
           node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-linux.log
+          walk_rc=${PIPESTATUS[0]}
+          set -e
+          # A pipe hands back the exit status of tee, not of the check, so the status is taken from PIPESTATUS and
+          # read explicitly. Two different failures, named differently: a package that names a file it does not
+          # carry, and a walk that saw nothing (which is not a pass, it is an absence of evidence).
+          [ "$walk_rc" = 0 ] || { echo "FAIL: the package names a file it does not carry; the missing ones are named above"; exit 1; }
           grep -q '^PASS: walked' /tmp/packaged-requires-linux.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
@@ -911,7 +918,14 @@ jobs:
           # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
           # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
           # apology: the build should refuse the package, not the app apologise for it.
+          set +e
           node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-windows.log
+          walk_rc=${PIPESTATUS[0]}
+          set -e
+          # A pipe hands back the exit status of tee, not of the check, so the status is taken from PIPESTATUS and
+          # read explicitly. Two different failures, named differently: a package that names a file it does not
+          # carry, and a walk that saw nothing (which is not a pass, it is an absence of evidence).
+          [ "$walk_rc" = 0 ] || { echo "FAIL: the package names a file it does not carry; the missing ones are named above"; exit 1; }
           grep -q '^PASS: walked' /tmp/packaged-requires-windows.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
@@ -1283,7 +1297,14 @@ jobs:
           # 2.6.17/2.6.16 shipped with no splash.html while this lane was green, and each one logs "a file it needs
           # is not in the package, so none is shown" at run time. That sentence is a build failure wearing a runtime
           # apology: the build should refuse the package, not the app apologise for it.
+          set +e
           node "$GITHUB_WORKSPACE/tools/release/check-packaged-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" | tee /tmp/packaged-requires-mac.log
+          walk_rc=${PIPESTATUS[0]}
+          set -e
+          # A pipe hands back the exit status of tee, not of the check, so the status is taken from PIPESTATUS and
+          # read explicitly. Two different failures, named differently: a package that names a file it does not
+          # carry, and a walk that saw nothing (which is not a pass, it is an absence of evidence).
+          [ "$walk_rc" = 0 ] || { echo "FAIL: the package names a file it does not carry; the missing ones are named above"; exit 1; }
           grep -q '^PASS: walked' /tmp/packaged-requires-mac.log || { echo "FAIL: the walk over the packaged scripts reported nothing checked"; exit 1; }
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
