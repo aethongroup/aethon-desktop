@@ -31,6 +31,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# The shape of the calls, because a per-route count cannot tell a popular feature from a retry loop: 438 calls
+# spread over a day is usage, 438 in one ten-minute bucket is a bug that costs money. The table records a
+# timestamp and an outcome per row, so the distribution and the failure count answer it without storing an IP
+# or a session - which this table does not, and should not.
+SQL_SHAPE_TMPL="SELECT route, CAST(ts/600000 AS INTEGER) AS b10, COUNT(*) AS calls, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS errors FROM usage WHERE ts >= (strftime('%s','now') - %d*86400)*1000 GROUP BY route, b10 ORDER BY calls DESC LIMIT 200"
+
 SQL_TMPL="SELECT route, COUNT(*) AS calls, SUM(CASE WHEN neurons IS NULL THEN 1 ELSE 0 END) AS no_count, SUM(CASE WHEN neurons IS NULL THEN 0 ELSE 1 END) AS counted, SUM(COALESCE(neurons,0)) AS neurons FROM usage WHERE ts >= (strftime('%s','now') - %d*86400)*1000 GROUP BY route ORDER BY neurons DESC, calls DESC"
 
 report() { # <wrangler-json>
@@ -69,6 +75,55 @@ else:
 PY
 }
 
+shape() { # <wrangler-json> <window-days>
+  python3 - "$1" "$2" <<'PYEOF'
+import json, sys, datetime
+raw, days = sys.argv[1], int(sys.argv[2] or 1)
+try:
+    doc = json.load(open(raw, encoding='utf-8'))
+except Exception as e:
+    print('shape: COULD-NOT-RUN - the shape query output could not be read (%s)' % e); sys.exit(0)
+rows = None
+if isinstance(doc, list) and doc:
+    rows = doc[0].get('results') if isinstance(doc[0], dict) else None
+elif isinstance(doc, dict):
+    rows = (doc.get('result') or [{}])[0].get('results') if isinstance(doc.get('result'), list) else doc.get('results')
+if not rows:
+    print('shape: COULD-NOT-RUN - no rows in the window, so nothing is known about how the calls fell')
+    sys.exit(0)
+by_route = {}
+for r in rows:
+    rt = str(r.get('route'))
+    d = by_route.setdefault(rt, {'calls': 0, 'buckets': 0, 'top': 0, 'errors': 0, 'topb': None})
+    c = int(r.get('calls') or 0)
+    d['calls'] += c
+    d['buckets'] += 1
+    d['errors'] += int(r.get('errors') or 0)
+    if c > d['top']:
+        d['top'], d['topb'] = c, r.get('b10')
+
+
+def clock(b):
+    try:
+        return datetime.datetime.utcfromtimestamp(int(b) * 600).strftime('%H:%MZ')
+    except Exception:
+        return '?'
+
+
+print('')
+print('shape of the calls in the window - a count alone cannot tell usage from a retry loop:')
+for rt, d in sorted(by_route.items(), key=lambda kv: -kv[1]['calls']):
+    per = (d['calls'] / float(d['buckets'])) if d['buckets'] else 0
+    print('  %-22s %5d calls over %3d active 10-minute buckets, %.1f per active bucket, busiest %d at %s, %d failed'
+          % (rt, d['calls'], d['buckets'], per, d['top'], clock(d['topb']), d['errors']))
+print('')
+print('the busiest ten minutes in the window:')
+for r in sorted(rows, key=lambda x: -int(x.get('calls') or 0))[:5]:
+    print('  %-22s %s  %4d calls, %d failed'
+          % (str(r.get('route')), clock(r.get('b10')), int(r.get('calls') or 0), int(r.get('errors') or 0)))
+PYEOF
+}
+
 if [ "$SELFTEST" = 1 ]; then
   ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
   mkdir -p "$ST/bin"
@@ -90,11 +145,10 @@ EOF
 #!/usr/bin/env bash
 if [ -n "${FAKE_WRANGLER_FAIL:-}" ]; then echo '{"success":false}' >&2; exit 1; fi
 if [ -n "${FAKE_WRANGLER_EMPTY:-}" ]; then echo '[{"results":[],"success":true}]'; exit 0; fi
-cat <<'JSON'
-[{"results":[{"route":"chat","calls":12,"no_count":2,"counted":10,"neurons":84},
-             {"route":"image","calls":3,"no_count":0,"counted":3,"neurons":204},
-             {"route":"tts","calls":4,"no_count":4,"counted":0,"neurons":0}],"success":true}]
-JSON
+case "$*" in
+  *b10*) echo '[{"results":[{"route":"chat","b10":29700000,"calls":9,"errors":0},{"route":"chat","b10":29700001,"calls":3,"errors":0},{"route":"tts","b10":29700000,"calls":4,"errors":4}],"success":true}]' ;;
+  *) echo '[{"results":[{"route":"chat","calls":12,"no_count":2,"counted":10,"neurons":84},{"route":"image","calls":3,"no_count":0,"counted":3,"neurons":204},{"route":"tts","calls":4,"no_count":4,"counted":0,"neurons":0}],"success":true}]' ;;
+esac
 EOF
   chmod +x "$ST/bin/curl" "$ST/bin/wrangler"
 
@@ -103,6 +157,9 @@ EOF
 
   out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x bash "$0" 2>&1); rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "tts" && printf '%s' "$out" | grep -q "routes that recorded no count at all.*tts"; then ok "a route with no counted calls is named rather than folded into the total"; else no "a blind route was not named" "$out"; fi
+
+  out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x bash "$0" 2>&1)
+  if printf '%s' "$out" | grep -q "busiest 9 at" && printf '%s' "$out" | grep -q "the busiest ten minutes"; then ok "the shape says how the calls fell, not only how many"; else no "the shape did not print" "$out"; fi
 
   out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x FAKE_WRANGLER_EMPTY=1 bash "$0" 2>&1); rc=$?
   if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "no usage rows"; then ok "an empty window is COULD-NOT-RUN, never a pass over zero rows"; else no "an empty read passed" "$out"; fi
@@ -167,4 +224,12 @@ if ! run_wrangler "$DBNAME" "$(printf "$SQL_TMPL" "$DAYS")" > "$TMP" 2>"$TMP.err
   echo "COULD-NOT-RUN: the query failed against $BINDING ($DBNAME, $DB): $( (tail -4 "$TMP.err"; tail -4 "$TMP") | tr '\n' ' ' | cut -c1-600)"
   exit 3
 fi
-report "$TMP"
+# A failed or empty table read ends the report here: the shape of calls that were not counted is not an answer
+# to anything, and letting the shape query's exit code become the script's would turn COULD-NOT-RUN into a pass.
+report "$TMP" || exit $?
+SHAPE_TMP=$(mktemp); trap 'rm -f "$TMP" "$SHAPE_TMP"' EXIT
+if run_wrangler "$DBNAME" "$(printf "$SQL_SHAPE_TMPL" "$DAYS")" > "$SHAPE_TMP" 2>"$SHAPE_TMP.err"; then
+  shape "$SHAPE_TMP" "$DAYS"
+else
+  echo "shape: COULD-NOT-RUN - the shape query failed: $( (tail -2 "$SHAPE_TMP.err"; tail -2 "$SHAPE_TMP") | tr '\n' ' ' | cut -c1-300)"
+fi
