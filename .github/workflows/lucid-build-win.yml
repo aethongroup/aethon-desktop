@@ -389,7 +389,7 @@ jobs:
           # has read desktop 1.10.38 for hours while the phone went to 1.10.46. Each leg now waits only for
           # what it just uploaded and publishes its own release; all-three-or-nothing belongs in one place
           # that reads all three, not in a cycle where each leg waits for the others.
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe --checks 10 --since "$RUN_START" --job-budget-seconds 600
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe --checks 40 --since "$RUN_START" --job-budget-seconds 2100
           case "$rc" in
             0) echo "every platform's asset is in $TAG; this leg publishes" ;;
             3) echo "COULD NOT MEASURE: the wait stopped without a verdict - nothing failed, an asset was still missing from $TAG. The release stays a draft."; exit 3 ;;
