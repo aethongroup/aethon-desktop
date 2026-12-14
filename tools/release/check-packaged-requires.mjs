@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Every file a packaged app asks for, however deep, must be in the package.
 //
+// A guard that says "a file it needs is not in the package, so none is shown" is a build failure wearing a runtime
+// apology: the build refuses the package, and the app does not apologise for it.
+//
 // CORTEX 5.87.3 shipped for Windows and Linux with updater.cjs requiring ./updatelog.cjs while
 // package.json build.files did not list it. Both artifacts started and died on
 // "Cannot find module './updatelog.cjs'". The source tree had the file, every build step passed, the
