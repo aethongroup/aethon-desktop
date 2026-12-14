@@ -634,16 +634,19 @@ html[data-theme=aurora-light] .tabs button.on {
    so the accent walks linearly instead of easing back. */
 @keyframes aurora-accent { from { --hA: 29deg } to { --hA: 389deg } }
 /* The passage sits between blue and violet: 275deg of the accent's own turn, reached at
-   68.3% of the 300s cycle, held from 64% to 72.5% (about 25 seconds). Blue and violet keep
-   their full chroma, and so does every other stop, because the window closes before either.
-   The dip values differ per theme because the same grey has to sit on two different grounds:
-   dark goes down to a 0.55 lightness, light up to 0.56. */
-html[data-theme=aurora] { --kAg: 0.12; --dAg: -0.24; }
-html[data-theme=aurora-light] { --kAg: 0.10; --dAg: 0.06; }
+   68.3% of the 300s cycle. It is a state, not a moment: full gunmetal is held from 65.5% to
+   71% (16.5 seconds), and the whole fade in and out spans 62% to 74.5% (37.5 seconds). Blue
+   (61.4%) and violet (75.3%) sit outside that window and keep their full chroma, as does
+   every other stop. The values differ per theme because the same metal has to sit on two
+   grounds: dark at 0.65 lightness with a trace of chroma so the accent controls still read
+   as live, light at 0.56. */
+html[data-theme=aurora] { --kAg: 0.25; --dAg: -0.14; }
+html[data-theme=aurora-light] { --kAg: 0.22; --dAg: 0.06; }
 @keyframes aurora-gunmetal {
-  0%, 64%   { --kA: 1; --dA: 0 }
-  68.3%     { --kA: var(--kAg); --dA: var(--dAg) }
-  72.5%, 100% { --kA: 1; --dA: 0 }
+  0%, 62%   { --kA: 1; --dA: 0 }
+  65.5%     { --kA: var(--kAg); --dA: var(--dAg) }
+  71%       { --kA: var(--kAg); --dA: var(--dAg) }
+  74.5%, 100% { --kA: 1; --dA: 0 }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme=aurora], html[data-theme=aurora-light] { animation: none }
