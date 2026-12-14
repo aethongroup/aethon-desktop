@@ -2443,3 +2443,19 @@ than the dead button, because at least a dead button is honest about being broke
 The rule for the next sweep: count to find the candidates, then read every call site before changing it, and
 report the ones whose intent is not obvious instead of guessing. A number produced by a grep is a map of where
 to look, never a measurement of what is there.
+
+## A commit message is a claim; the tree is the fact
+
+2026-12-14, PRISM. The commit said, in its own message, that a new check had been added and what it proved. It
+had not. `git commit -a` stages what is already tracked and silently skips what is new, so the check existed in
+the working directory and in the message, and nowhere in the tree. The push was green, because a push does not
+read the commit message.
+
+This is the same family as the $EVIDENCE_DIR no-op and the fixture list written before its directory existed:
+the thing that was supposed to exist did not, and nothing said so. A green push is evidence that bytes moved,
+not that the bytes you meant moved.
+
+The habit that caught it, and the one to keep: after a push, read your own tree, not your own push -
+`git show --stat <commit>` or `git ls-tree -r <commit> --name-only | grep <the new file>`. A file that is new
+must be `git add`ed explicitly; `-a` will never carry it. If a commit message names a file, that commit should
+be able to show it.
