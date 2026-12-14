@@ -45,9 +45,25 @@ export const PRODUCTS = {
   prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
   cortex: { desk: ['cortex-desktop-v', 'omniverse-v'], mac: ['cortex-desktop-v', 'omniverse-v'], android: ['cortex-android-v'], web: null },
   almahdy: { android: ['almahdy-android-v'] },
-  nur: { android: ['nur-android-v'] },
+  // Four products had releases and no row here, so they were absent from parity rather than lagging in
+  // it - the quieter fault, because a product nobody enumerates cannot be reported behind. Each family
+  // below is taken from the workflow that creates the tag (nur-desktop.yml, alhayat-desktop.yml, and the
+  // router's own table for ferry), not from a release list.
+  nur: { desk: ['nur-desktop-v'], mac: ['nur-desktop-v'], android: ['nur-android-v'] },
+  alhayat: { desk: ['alhayat-desktop-v'], mac: ['alhayat-desktop-v'], android: ['alhayat-android-v'] },
+  // FERRY is hidden from the site by the owner's rule and its versions are content hashes, so a cut is
+  // unparsed rather than guessed - which is the honest answer for a family whose tags carry no order.
+  ferry: { desk: ['ferry-v'], mac: null, android: ['ferry-android-v', 'ferry-v'] },
   orion: { android: ['orion-android-v'], desk: ['orion-desktop-v'] },
 };
+
+/* What this table does not read, and why, in one place so the gap is named rather than implied:
+   - redline: it releases from aethongroup/redline-downloads, and this file is handed one repository's
+     release list, so its rows cannot be measured here at all.
+   - ident-android-store-v*: deliberately outside the family. Its in-app updater is compiled off
+     (AppGallery review guidelines 3.9), so a store build offered as an update would hand out a download
+     that can never install.
+   - stash, orion-sim, cortex-full: reachable and unadvertised routes, not products on a parity row. */
 
 const fits = (name, plat) => {
   if (/\.sha256$|\.txt$|\.json$|\.yml$|\.blockmap$/i.test(name)) return false;
