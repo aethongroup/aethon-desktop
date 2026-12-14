@@ -133,6 +133,44 @@ case "$seen" in
     exit 1 ;;
 esac
 
+# Answer it, so the next launch is a fair test of "asked once" and the screen is clear for the gate.
+xy=$(python3 "$HERE/perms-allow.py" "$EV/eon-perms-dialog.xml" 2>/dev/null || true)
+if [ -n "$xy" ]; then
+  # shellcheck disable=SC2086
+  $ADB shell input tap $xy >/dev/null 2>&1 || true
+  echo "answered: tapped Allow at $xy"
+  sleep 2
+else
+  echo "FAIL: the notification dialog was on screen but no Allow button could be found in it, so it"
+  echo "      could not be answered and the next launch would measure a dialog, not the app"
+  exit 1
+fi
+grant=$($ADB shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 "POST_NOTIFICATIONS: granted" || true)
+case "$grant" in
+  *granted=true*) echo "granted: $grant" ;;
+  *) echo "FAIL: the dialog was answered but POST_NOTIFICATIONS is not granted ($grant) - the answer did"
+     echo "      not take, so this says nothing about whether the app asks correctly"
+     exit 1 ;;
+esac
+
+# Asked once: the same app, opened again, must not ask again.
+$ADB shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 1
+$ADB shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+j=0
+while [ "$j" -lt "$BACK_WAIT" ]; do
+  j=$((j + 1))
+  sleep 1
+  if dialog_up; then
+    dump "$EV/eon-perms-second.xml" || true
+    again=$(python3 "$HERE/perms-classify.py" "$EV/eon-perms-second.xml" 2>/dev/null || echo "unreadable")
+    echo "FAIL: a permission dialog came up again ${j}s after the app was reopened ($again) - the app asks"
+    echo "      every time instead of once"
+    exit 1
+  fi
+done
+echo "asked once: no dialog on the next open"
+
 
 # And the manifest the app installed with, in its own words.
 req=$($ADB shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n '/requested permissions:/,/install permissions:/p' | grep -o "android\.permission\.[A-Z_]*" | sort -u)
