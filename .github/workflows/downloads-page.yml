@@ -687,9 +687,17 @@ jobs:
           # the tree it deployed answered /latest and every legacy /<product>/<os> with a 404, because
           # nothing runs behind the page's edge. The generator refuses that state now; this is the count
           # that would have said so out loud.
+          # /latest is ONE rule since 2026-12-14: the splat onto /dl on our own host. A count was the
+          # right shape while it was a rule per pair; the fact to assert now is the shape, and it is the
+          # stronger statement - exactly one /latest rule, it is the splat, and no per-product line has
+          # crept back, because a per-product line beats the splat and takes /dl's place in a click.
           LATEST=$(grep -c '^/latest/' downloads/_redirects || true)
-          echo "/latest rules: $LATEST"
-          test "$LATEST" -ge 40 || { echo "FAIL: only $LATEST static /latest rule(s) in the tree that is about to deploy; a page with none of them answers /latest with a 404"; exit 1; }
+          LATEST_SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' downloads/_redirects || true)
+          LATEST_PER=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' downloads/_redirects || true)
+          echo "/latest rules: $LATEST (splat onto /dl: $LATEST_SPLAT, per-product lines: $LATEST_PER)"
+          test "$LATEST" -eq 1 || { echo "FAIL: the tree carries $LATEST /latest rule(s). /latest is one splat onto /dl and nothing else, so a second rule is a second opinion about a path the splat already answers"; exit 1; }
+          test "$LATEST_SPLAT" -eq 1 || { echo "FAIL: the one /latest rule is not '/latest/* /dl/:splat 302', so /latest either leaves our host or answers nothing"; exit 1; }
+          test "$LATEST_PER" -eq 0 || { echo "FAIL: $LATEST_PER per-product /latest line(s) in the tree; a per-product line beats the splat, and /dl is the address a person was given"; exit 1; }
           # A rule for a platform with no build would hand out an older file, so there must be none.
           if grep -qE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects; then
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
@@ -991,8 +999,13 @@ jobs:
           if grep -qE '^/version/\* |^/sha256/\* ' downloads/_redirects; then
             echo "FAIL: a splat sends /version or /sha256 to the Worker, so every update check is a Function invocation and dies with the allowance"; exit 1
           fi
-          grep -qE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' downloads/_redirects \
-            || { echo "FAIL: the generated _redirects does not carry the /latest splat, so the products the generator forgot would answer 404 again"; exit 1; }
+          # Assert the absence, not the absence of one line. No rule in this tree may target a
+          # workers.dev host at all: that host answers 429 when its daily allowance is spent, and a
+          # download that reaches it dies there. Checking that one particular line is gone proves
+          # nothing about the next one somebody writes.
+          if grep -nE '^[^#[:space:]]+ +https?://[^ ]*workers\.dev' downloads/_redirects; then
+            echo "FAIL: a rule above targets a workers.dev host, so a click can reach the Worker and die with its allowance"; exit 1
+          fi
           # /dl rules are the site's now. With no _worker.js, a /dl/<product>/<os> that has no rule
           # answers the site's HTML 404, which reads to a person as a page rather than as a missing
           # build - so the rules are required, not optional.

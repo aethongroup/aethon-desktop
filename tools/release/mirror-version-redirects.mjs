@@ -66,7 +66,9 @@ const DROPPED = /^\/dl\/\S+\s+https?:\/\/[^ ]*(?:workers\.dev|pages\.dev)\/gh\//
    fallback for a path nobody holds - it is no longer the answer for a path the feed knows.
    Order matters and the vendor says so: the first matching rule wins, so per-product lines come first. */
 const rules = () => [
-  `/latest/* ${worker}/latest/:splat 302`,
+  // Same host, onto /dl, which is itself a static rule onto the release asset: one entry instead of 74,
+  // and no Worker in the path of a download click.
+  `/latest/* /dl/:splat 302`,
 ];
 /* Nothing the generator writes is superseded any more: /version, /sha256 and /latest are all facts the feed
    knows at generation time, and each one is written onto the release asset or onto our own document. The
@@ -109,8 +111,11 @@ export function applyRedirects(current) {
   const lines = current.split('\n');
   /* Blank lines are dropped rather than carried: with the splat appended last, a carried empty line lands
      between the generated rules and the splat, and the second run stops being the first run. */
-  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && l !== MARK).map(latestToDl);
-  const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l));
+  /* A per-product /latest line is dropped rather than kept: the splat answers every one of them onto
+     /dl, and a per-product line would beat the splat on the host that serves it. */
+  const PER_PRODUCT_LATEST = /^\/latest\/(?!\*)\S+\s/;
+  const kept = lines.filter((l) => l.trim() !== '' && !COVERED.test(l) && !DROPPED.test(l) && !PER_PRODUCT_LATEST.test(l) && l !== MARK);
+  const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l) || PER_PRODUCT_LATEST.test(l));
   const body = [MARK, ...kept, ...rules()].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
@@ -136,10 +141,9 @@ function selfTest() {
   ok(out[0] === MARK, 'the mark is the first line');
   const lastIdx = out.findIndex((l) => l.startsWith('/latest/* '));
   const perProduct = out.map((l, i) => [l, i]).filter(([l]) => /^\/latest\/[a-z]/.test(l));
-  ok(perProduct.length > 0, 'the generated per-product /latest lines survive: a download from our own name must not hop to the Worker');
-  ok(perProduct.every(([, i]) => i < lastIdx), 'every per-product /latest line sits before the splat, because the first matching rule wins');
-  ok(lastIdx > 0 && out[lastIdx].endsWith(' 302'), 'the splat to the Worker is kept, last, as the fallback for a path nobody holds');
-  ok(perProduct.some(([l]) => l === '/latest/lucid/mac-arm64 /dl/lucid/mac-arm64 302'), 'a per-product /latest line points at that product\'s /dl path, so the first hop stays on our own host');
+  ok(perProduct.length === 0, 'no per-product /latest line survives: one splat answers them all, and a per-product line would beat it');
+  ok(lastIdx > 0 && out[lastIdx] === '/latest/* /dl/:splat 302', 'the one /latest rule is a splat onto /dl on our own host, so no download click reaches the Worker');
+  ok(out.filter((l) => l.startsWith('/latest/')).length === 1, 'the /latest family is a single entry, which is what keeps the table inside the host\'s hundred');
   ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'the /dl rules the /latest lines point at name the release asset itself, so the second hop is a static rule and not the Worker');
   ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
   ok(out.some((l) => l.startsWith('/sha256/lucid/windows /sha256/lucid/windows.txt 200')), 'the generated /sha256 rule survives');
@@ -149,9 +153,9 @@ function selfTest() {
   const doorOut = applyRedirects(doorFixture).body.split('\n');
   ok(!doorOut.some((l) => l.includes('/gh/')), 'a /dl rule naming our own door is dropped: it would send a person through the router');
   ok(out.some((l) => l.startsWith('/lucid/windows /latest/lucid/windows 301')), 'a legacy 301 shape is not mistaken for a /latest rule');
-  ok(stale.length === 0, 'nothing the generator writes is replaced any more (' + stale.length + ' dropped): the per-product /latest lines, /version, /sha256 and the asset /dl rules all ship as written, and the only thing this file still removes is a /dl rule naming our own door');
+  ok(stale.length === 2, 'the two per-product /latest lines in the fixture are dropped and counted, so the drop is never silent (' + stale.length + ')');
   const doorStale = applyRedirects(doorFixture).stale;
-  ok(doorStale.length === 1, 'the one line this file still removes is counted, so a drop can never be silent (' + doorStale.length + ')');
+  ok(doorStale.length === 3, 'every line this file removes is counted - the two per-product /latest lines and the /dl rule naming our own door - so a drop can never be silent (' + doorStale.length + ')');
   const again = applyRedirects(body).body;
   ok(again === body, 'running twice changes nothing');
   ok((again.match(new RegExp(MARK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1, 'the mark appears once');

@@ -120,7 +120,13 @@ const HELD_DL_PATHS = new Set(HELD_DL_LIST);
 
 const EMIT_LEGACY_ALIASES = false;
 const EMIT_ROLLUPS = false;
-const EMIT_PER_PRODUCT_LATEST = true;
+/* /latest is ONE splat onto /dl, not a rule per pair. Decided 2026-12-14: /dl is the public family -
+   the eight held paths are /dl links a person was given - so one /dl rule per pair (74) plus
+   `/latest/* -> /dl/:splat` is 75 entries and fits inside the host's hundred, where 148 could not:
+   measured on run 49229413931, a 193-rule table lost 26 of its 74 /dl pairs and the deploy's own
+   probe caught /dl/orion/android answering 404. A per-product /latest line would beat the splat,
+   which is why dl-route-watch refuses to see one. */
+const EMIT_PER_PRODUCT_LATEST = false;
 
 /* The rule budget is enforced where the deployed table is written - tools/release/mirror-version-redirects.mjs
    drops the per-product /latest lines and adds the splat, so that file is the one that knows the final
