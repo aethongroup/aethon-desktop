@@ -61,7 +61,7 @@ CURLSTUB
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
   echo "CASES RUN: $cases"
   if [ "$cases" != "$CASES_DECLARED" ]; then
-    echo "SELF-TEST FAIL: the declaration says $CASES_DECLARED case(s) and the run executed $cases"
+    badrow "the declaration says $CASES_DECLARED case(s) and the run executed $cases"
     bad=$((bad + 1))
   fi
   echo "self-test: $cases/$cases - the entry refusals fire from a fixture; the payload and probe refusals need a build and are not claimed"
@@ -222,8 +222,7 @@ ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
 # chrome-sandbox is 0755. deb-sandbox-gate.sh requires our own marker and the unconditional line, and proves
 # both directions against that real package in its self-test.
 DEB=$(ls work/dist/*.deb | head -1)
-# delegated: tools/release/deb-sandbox-gate.sh - the refusal below is that gate's, and its own
-# suite proves both directions; this line only turns its verdict into this build's exit.
+# delegated: tools/release/deb-sandbox-gate.sh - that gate's refusal, proved in both directions by its own suite.
 bash tools/release/deb-sandbox-gate.sh --self-test --artifact "$DEB" || { echo "FAIL: the sandbox-helper gate is not working on this machine, so its verdict cannot be trusted"; exit 1; }
 # delegated: tools/release/deb-sandbox-gate.sh - the sandbox refusal is that gate's, proved there.
 bash tools/release/deb-sandbox-gate.sh "$DEB" || { echo "FAIL: $DEB does not set the sandbox helper unconditionally, so the app cannot start on a desktop where unprivileged user namespaces are restricted"; exit 1; }
