@@ -1957,3 +1957,24 @@ When a change touches a shared script, the check that proves it must assert some
 was not about - the list beside the picker, the body text of the screen you did not touch - and the cheapest
 version of that is to photograph the screen and look at it. A DOM probe can be written to pass; a screenshot of
 a page that died halfway cannot.
+
+## A check run as root deciding a question that happens as a normal user (measured 2026-12-14)
+
+Every .deb we publish ships chrome-sandbox 0755, and the app refuses to start on a current Ubuntu with
+"The SUID sandbox helper binary was found, but is not configured correctly... make sure that
+/opt/<PRODUCT>/chrome-sandbox is owned by root and has mode 4755." The cause is one line of electron-builder's
+postinst:
+
+  if ! { [[ -L /proc/self/ns/user ]] && unshare --user true; }; then chmod 4755 ...; else chmod 0755 ...; fi
+
+That test runs as root during the install, where user namespaces always work, so it always takes the 0755
+branch. The sandbox decision it is trying to predict happens later, at runtime, as the ordinary user, where
+Ubuntu 24.04+ restricts unprivileged user namespaces for unconfined binaries. So the test passes in the
+condition it is made and the answer it produced is wrong in the condition that matters - the same family as a
+poll that asks a question once and calls the silence an answer, and a screencap taken before the window exists.
+
+The rule: when a check's answer depends on who runs it or on when it runs, it has to be made in the same
+condition as the thing it decides, or it must not be trusted to decide. Where that is impossible, make the safe
+choice unconditionally and say so in the script - here, set the helper 4755 always, which is what Chrome's own
+.deb does. And verify the artifact rather than the intention: the Linux build now extracts the built package's
+own postinst and fails if the chmod is not in it.

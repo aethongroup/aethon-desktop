@@ -76,6 +76,9 @@
       "maintainer": "DATUM <hello@datumhq.pages.dev>",
       "synopsis": "FORGE website builder",
       "artifactName": "FORGE-Linux-${arch}.${ext}"
+    },
+    "deb": {
+      "afterInstall": "after-install.sh"
     }
   },
   "homepage": "https://aethonforge.pages.dev"

@@ -57,7 +57,10 @@
       "category": "public.app-category.video",
       "artifactName": "PRISM-macOS-${arch}-${version}.${ext}"
     },
-    "artifactName": "PRISM-${os}-${arch}-${version}.${ext}"
+    "artifactName": "PRISM-${os}-${arch}-${version}.${ext}",
+    "deb": {
+      "afterInstall": "after-install.sh"
+    }
   },
   "devDependencies": {
     "electron": "^45.5.0",
