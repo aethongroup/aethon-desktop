@@ -49,6 +49,10 @@ const args = process.argv.slice(2);
 const opt = (n, d = '') => { const i = args.indexOf('--' + n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 
 const WHOLE = /https:\/\/[A-Za-z0-9.\-]+\/version\/[A-Za-z0-9._\-]+\/[A-Za-z0-9\-]+/g;
+/* A third shape: a bare /version.json on the product's own host, which is what a page-driven product
+   hands its app. Alhayat's APK names no route on purpose; its page passes the feed URL in and the app
+   checks the host against a whitelist. */
+const FEED_JSON = /https:\/\/[A-Za-z0-9.\-]+\/version\.json/g;
 const HOST = /https:\/\/(?:[A-Za-z0-9\-]+\.)*(?:workers\.dev|pages\.dev)/g;
 /* A second update shape, and it is not a feed route at all: Al-Mahdi's updater asks the GitHub releases
    API and takes the version out of the tag prefix. Asking that app the door's version question was my
@@ -118,7 +122,7 @@ function candidates(text, product, os) {
      report a failure against a product that is fine. */
   const gh = [...new Set((text.match(GH_RELEASES) || []).filter((u) => /\/aethongroup\//.test(u)))];
   if (text.indexOf('/version') < 0 && !gh.length) return { whole: [], hosts: [], all: [] };
-  const whole = [...new Set((text.match(WHOLE) || []).concat(gh))];
+  const whole = [...new Set((text.match(WHOLE) || []).concat(gh).concat(text.match(FEED_JSON) || []))];
   const hosts = [...new Set(text.match(HOST) || [])];
   const built = hosts.map((h) => h + '/version/' + product + '/' + os);
   return { whole, hosts, all: [...new Set(whole.concat(built))] };
@@ -137,7 +141,9 @@ async function ask(url) {
       const tags = j.map((x) => (x && x.tag_name) || '').filter(Boolean);
       return { url, status: r.status, version: (first && first.tag_name) || '', file: first ? 'releases list, ' + j.length + ' entries' : '', tags, body: body.slice(0, 160) };
     }
-    return { url, status: r.status, version: (j && j.version) || '', file: (j && j.file) || '', body: body.slice(0, 160) };
+    const ver = (j && (j.version || j.versionName)) || '';
+    const fil = (j && (j.file || j.apk || j.url)) || '';
+    return { url, status: r.status, version: ver, file: fil, body: body.slice(0, 160) };
   } catch (e) {
     return { url, status: 0, version: '', file: '', error: String((e && e.message) || e).split('\n')[0] };
   }
@@ -206,7 +212,11 @@ async function run(o) {
   const file = join(dir, 'artifact');
   writeFileSync(file, buf);
   const read = artifactText(buf, file);
-  const c = candidates(read.text, o.product, o.os);
+  let c = candidates(read.text, o.product, o.os);
+  /* A product can name no route in its own bytes and still have one: alhayat's page passes the feed URL
+     in. An explicit --route is asserted the same way, and the output says where it came from, because a
+     route the caller supplied is a different fact from a route read out of the artifact. */
+  if (!c.all.length && o.route) c = { whole: [o.route], hosts: [], all: [o.route], fromCaller: true };
   const listed = listedArtifact(name);
 
   if (!c.all.length) {
@@ -238,7 +248,7 @@ async function run(o) {
     console.log(JSON.stringify({ artifact: name, product: o.product, os: o.os, read: read.how, found: c, results, info }, null, 2));
   } else {
     console.log('artifact: ' + name + '  (' + read.how + ')');
-    console.log('  whole routes in the bytes: ' + (c.whole.length ? c.whole.join(', ') : 'none'));
+    console.log('  ' + (c.fromCaller ? 'route from the caller, not from the bytes: ' + c.whole.join(', ') : 'whole routes in the bytes: ' + (c.whole.length ? c.whole.join(', ') : 'none')));
     console.log('  download hosts in the bytes: ' + (c.hosts.length ? c.hosts.join(', ') : 'none'));
     for (const r of results) {
       if (r.releases) {
@@ -338,5 +348,5 @@ if ((!ARTIFACT && !ARTIFACT_URL) || !PRODUCT || !OS) {
   console.error('usage: update-route-from-bytes.mjs (--artifact PATH | --artifact-url URL) --product P --os OS [--json] | --self-test');
   process.exit(2);
 }
-const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, tagPrefix: opt('tag-prefix', ''), perPage: opt('per-page', ''), pages: opt('pages', ''), json: args.includes('--json') });
+const r = await run({ artifact: ARTIFACT, artifactUrl: ARTIFACT_URL, product: PRODUCT, os: OS, tagPrefix: opt('tag-prefix', ''), perPage: opt('per-page', ''), pages: opt('pages', ''), route: opt('route', ''), json: args.includes('--json') });
 process.exit(r.code);
