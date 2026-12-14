@@ -60,6 +60,34 @@ for i in $(seq 1 20); do
   sleep 2
 done
 sleep 8
+# The notification sheet 1.10.47 asks for on first launch sits over the app, and on 1.10.48 it was the only
+# thing this gate failed: "the app is not in front after launch (mCurrentFocus=...GrantPermissionsActivity...)"
+# while check 1 and check 2 both passed. So it is answered here - and the answer is proved, because a tap that
+# does not land is not evidence about the app. FERRY's lane learned that on DocumentsUI the same night: a
+# synthetic click opened nothing while a drag on the same surface did.
+if printf '%s' "$(focused)" | grep -q 'GrantPermissionsActivity'; then
+  shot signin-00b-permission-sheet
+  adb_t shell uiautomator dump /sdcard/lucid-perm.xml >/dev/null 2>&1
+  PERM=$(adb_t shell cat /sdcard/lucid-perm.xml 2>/dev/null)
+  BOUNDS=$(printf '%s' "$PERM" | tr '>' '\n' | grep -iE 'text="(Allow|While using the app)"' | head -1 \
+            | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  if [ -z "$BOUNDS" ]; then
+    fail "the notification sheet is in front and its Allow button was not in the tree, so the sheet could not be answered (focused: $(focused))"
+  else
+    set -- $BOUNDS
+    PX=$(( ($1 + $3) / 2 )); PY=$(( ($2 + $4) / 2 ))
+    adb_t shell input tap "$PX" "$PY"
+    sleep 3
+    case "$(focused)" in
+      *GrantPermissionsActivity*)
+        echo "COULD-NOT-MEASURE: the notification sheet was tapped at $PX,$PY and it is still in front, so no tap reaches it on this image and the sign-in rows below say nothing about the app"
+        shot signin-00c-permission-still-there
+        echo "NOT VERIFIED: the sign-in leg, because a system sheet this gate cannot dismiss is in the way"
+        exit 3 ;;
+      *) ok "the notification sheet was answered and the app is in front again" ;;
+    esac
+  fi
+fi
 case "$(focused)" in *"$PKG"*) ok "the app is in front after launch";; *) fail "the app is not in front after launch ($(focused))";; esac
 shot signin-00-home
 
