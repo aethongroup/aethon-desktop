@@ -1077,6 +1077,13 @@ jobs:
           # The run's own token, and it has to be: this step dispatches a workflow and creates nothing.
           GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches a feed rebuild, writes no release
           VERSION: ${{ inputs.version }}
+          # What this release published, so its own route decides instead of a rebuild run any other lane
+          # can cancel. Same shape as eon-android-build, lucid-build-mac and nur-android.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_PRODUCT: almahdy
+          FEED_OS: android
+          FEED_VERSION: ${{ env.VERSION }}
         run: |
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that

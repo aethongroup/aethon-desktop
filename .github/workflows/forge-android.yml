@@ -661,11 +661,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # VERSION arrives through GITHUB_ENV from the build step, so it is a shell variable here rather
+          # than an expression: exporting it is what lets the script ask about the version this run
+          # published instead of waiting on a rebuild run another lane can cancel.
+          export FEED_PRODUCT=forge FEED_OS=android FEED_VERSION="$VERSION"
+          export FEED_BASE=https://datum-dl.pages.dev FEED_ROUTE_BASE="${DL_WORKER_HOST:-https://aethon-dl.aethongroup.workers.dev}"
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that
           # dispatches and reports success while the document still names the previous version is the
           # failure this exists for, and it is the gap every "the update never works" report came from.
-          node tools/release/feed-readback.mjs --product forge --os android --version "$FEED_VERSION" --wait 300
+          node tools/release/feed-readback.mjs --product forge --os android --version "$VERSION" --wait 300
   provenance:
     # The publish in the job above is only allowed to stand on a measurement, and the measurement is in
     # that job's own log. The jobs API cannot show a composite action's internal steps, so asking it

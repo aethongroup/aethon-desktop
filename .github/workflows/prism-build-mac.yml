@@ -267,6 +267,11 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # This run publishes two dmgs, x64 and arm64, so naming one platform would under-report the
+          # other. The tag covers both, which is the question a multi-platform release should ask.
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
+          FEED_TAG: ${{ inputs.tag }}
         run: bash tools/release/ask-feed-rebuild.sh
       - name: Download the published dmg and prove it still carries the payload
         run: |
