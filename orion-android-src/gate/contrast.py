@@ -338,7 +338,15 @@ def main():
             if k not in baseline:
                 baseline[k] = round(r['median'], 3)
                 baseline[key('corep90', r['label'])] = round(r['p90'], 3)
-                baseline[key('rect', r['label'])] = r['rect']
+                # NOT the rect. A label's first sighting is the one read that can happen before the
+                # layout settles, and a rect recorded then is a number nobody can clear later: run
+                # 49214303349 failed on 844x364/dark with "Notes [140, 114, 28, 12] was [140, 122, 28, 12]"
+                # for five labels, and the 122 came from exactly this line in run 48956439954, the run
+                # that first saw them. The contrast reading is safe to record first - it is a property
+                # of the pixels - but the geometry is taken on the next run, when the label is already
+                # known and this file no longer reports it as having no baseline yet.
+                print('  not recording a rect for %s: this run is the first to see it, so its geometry '
+                      'may be a pre-layout read. It is recorded on the next run.' % r['label'])
                 added += 1
         if added:
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
@@ -351,9 +359,17 @@ def main():
                 if r['median'] is None:
                     continue
                 k = key('core', r['label'])
+                known = k in baseline
                 baseline[k] = round(r['median'], 3)
                 baseline[key('corep90', r['label'])] = round(r['p90'], 3)
-                baseline[key('rect', r['label'])] = r['rect']
+                if known:
+                    baseline[key('rect', r['label'])] = r['rect']
+                else:
+                    # Same rule as --record-missing: a first sighting's geometry is not a baseline.
+                    # The core ratio is recorded either way, because it does not depend on layout.
+                    print('  not recording a rect for %s: this run is the first to see it, so its '
+                          'geometry may be a pre-layout read. It is recorded on the next run.'
+                          % r['label'])
                 keys.append('%s %.2f' % (k, r['median']))
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
             print('recorded %d label(s) into %s, under %s:' % (len(keys), a.baseline, key_prefix))

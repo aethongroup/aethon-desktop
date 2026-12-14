@@ -1033,36 +1033,6 @@
  "800x336-dark-en-android|flat|Settings": 1.198,
  "800x336-dark-en-android|flat|System Monitor": 1.252,
  "800x336-dark-en-android|flat|Terminal": 1.227,
- "800x336-dark-en-android|rect|Files": [
-  57,
-  122,
-  22,
-  12
- ],
- "800x336-dark-en-android|rect|Notes": [
-  140,
-  122,
-  28,
-  12
- ],
- "800x336-dark-en-android|rect|Settings": [
-  307,
-  122,
-  38,
-  12
- ],
- "800x336-dark-en-android|rect|System Monitor": [
-  375,
-  122,
-  74,
-  12
- ],
- "800x336-dark-en-android|rect|Terminal": [
-  220,
-  122,
-  41,
-  12
- ],
  "800x336-light-en-android|Files": 1.993,
  "800x336-light-en-android|Notes": 1.94,
  "800x336-light-en-android|Settings": 1.816,
@@ -1073,36 +1043,6 @@
  "800x336-light-en-android|flat|Settings": 1.791,
  "800x336-light-en-android|flat|System Monitor": 1.985,
  "800x336-light-en-android|flat|Terminal": 1.935,
- "800x336-light-en-android|rect|Files": [
-  57,
-  122,
-  22,
-  12
- ],
- "800x336-light-en-android|rect|Notes": [
-  140,
-  122,
-  28,
-  12
- ],
- "800x336-light-en-android|rect|Settings": [
-  307,
-  122,
-  38,
-  12
- ],
- "800x336-light-en-android|rect|System Monitor": [
-  375,
-  122,
-  74,
-  12
- ],
- "800x336-light-en-android|rect|Terminal": [
-  220,
-  122,
-  41,
-  12
- ],
  "844x364-dark-en-android|Files": 1.261,
  "844x364-dark-en-android|Notes": 1.249,
  "844x364-dark-en-android|Settings": 1.228,
@@ -1113,36 +1053,6 @@
  "844x364-dark-en-android|flat|Settings": 1.228,
  "844x364-dark-en-android|flat|System Monitor": 1.299,
  "844x364-dark-en-android|flat|Terminal": 1.274,
- "844x364-dark-en-android|rect|Files": [
-  57,
-  122,
-  22,
-  12
- ],
- "844x364-dark-en-android|rect|Notes": [
-  140,
-  122,
-  28,
-  12
- ],
- "844x364-dark-en-android|rect|Settings": [
-  307,
-  122,
-  38,
-  12
- ],
- "844x364-dark-en-android|rect|System Monitor": [
-  375,
-  122,
-  74,
-  12
- ],
- "844x364-dark-en-android|rect|Terminal": [
-  220,
-  122,
-  41,
-  12
- ],
  "844x364-light-en-android|Files": 1.93,
  "844x364-light-en-android|Notes": 1.888,
  "844x364-light-en-android|Settings": 1.802,
@@ -1152,35 +1062,5 @@
  "844x364-light-en-android|flat|Notes": 1.85,
  "844x364-light-en-android|flat|Settings": 1.774,
  "844x364-light-en-android|flat|System Monitor": 2.033,
- "844x364-light-en-android|flat|Terminal": 1.891,
- "844x364-light-en-android|rect|Files": [
-  57,
-  122,
-  22,
-  12
- ],
- "844x364-light-en-android|rect|Notes": [
-  140,
-  122,
-  28,
-  12
- ],
- "844x364-light-en-android|rect|Settings": [
-  307,
-  122,
-  38,
-  12
- ],
- "844x364-light-en-android|rect|System Monitor": [
-  375,
-  122,
-  74,
-  12
- ],
- "844x364-light-en-android|rect|Terminal": [
-  220,
-  122,
-  41,
-  12
- ]
+ "844x364-light-en-android|flat|Terminal": 1.891
 }
