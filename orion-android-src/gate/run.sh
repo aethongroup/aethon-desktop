@@ -455,14 +455,15 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # The painted frames first, so the glyph core can be found: the row measures the core, not the blend of
   # glyph and wallpaper that a shadowed label's antialias ring produces (that ring is what reported 1.228
   # for Settings in the dark theme, a number about the fringe rather than about reading the label).
-  # THE LABELS ARE RE-ASKED BEFORE EVERY SHOT. Run 49338522097 recorded both rows on all four combos, and every
-  # row still rested on one frame of five: the label was there for the first shot and gone by the second, so the
-  # page is hiding its own labels inside the capture window. Asking once at the top of the block cannot survive
-  # that; asking before each frame can, and contrast.py then proves on the last frame that the label was still
-  # there (its per-label "painted frames" count). Five samples instead of one, which is what a tolerance needs.
+  # THE DOCK IS TOLD TO SHOW ITS LABELS BEFORE EVERY SHOT. Runs 49338522097 and 49349808110 both recorded both
+  # rows on all four combos and both still rested on one frame of five: the labels were there for the first shot
+  # and gone by the second. The reason is in the page, not the loop - site.html shows .tb-lab only when #mdock
+  # carries data-labels="1", and a re-render of the dock drops that attribute. `labels-on` could not bring them
+  # back because it only restores colours it recorded earlier. `labels-show` sets the attribute itself, so it is
+  # idempotent, and contrast.py still proves per frame that the label was painted.
   for i in 1 2 3 4 5; do
     f="ev/lit-$1-$2-$i.png"
-    python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
+    python3 "$G/bridges.py" labels-show >/dev/null 2>&1 || true
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
     LITS+=("$f"); sleep 0.3
   done
@@ -474,6 +475,9 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # frame named bare. The names were right; the order was not.
   python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
   for i in 1 2 3 4 5; do
+    # the same attribute, so the box keeps its layout and only the glyph's colour is gone - a dock that drops
+    # the attribute would take the label out of the flow and move every rect the fit probe measured
+    python3 "$G/bridges.py" labels-show >/dev/null 2>&1 || true
     f="ev/bare-$1-$2-$i.png"
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
     BARES+=("$f"); sleep 0.3
