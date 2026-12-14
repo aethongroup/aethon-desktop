@@ -382,7 +382,14 @@ jobs:
           # red stops meaning anything - the reader cannot tell a broken leg from a slow one, and the next
           # person to see it treats both as the same news. The release stays a draft on all three endings.
           rc=0
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --since "$RUN_START" --job-budget-seconds 2400 --siblings lucid-build-mac.yml,lucid-build-linux.yml || rc=$?
+          # This platform's own assets, in this platform's own release - nothing else.
+          # The wait used to ask for every platform's asset (.exe,.AppImage,.deb) inside ONE platform's tag,
+          # which no leg could ever satisfy: linux waited 1982s for an .exe that only the win leg builds, and
+          # the win leg waited 2282s for an .AppImage that only linux builds. Neither published, and the feed
+          # has read desktop 1.10.38 for hours while the phone went to 1.10.46. Each leg now waits only for
+          # what it just uploaded and publishes its own release; all-three-or-nothing belongs in one place
+          # that reads all three, not in a cycle where each leg waits for the others.
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe --checks 10 --since "$RUN_START" --job-budget-seconds 600
           case "$rc" in
             0) echo "every platform's asset is in $TAG; this leg publishes" ;;
             3) echo "COULD NOT MEASURE: the wait stopped without a verdict - nothing failed, an asset was still missing from $TAG. The release stays a draft."; exit 3 ;;
