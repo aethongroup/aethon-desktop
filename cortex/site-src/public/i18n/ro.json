@@ -1156,5 +1156,13 @@
  "More actions": "Mai multe acțiuni",
  "More": "Mai mult",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Noua versiune nu este încă disponibilă. ceea ce aveți încă funcționează."
+ "The new version is not available yet. What you have still works.": "Noua versiune nu este încă disponibilă. ceea ce aveți încă funcționează.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Setări > Aplicații > CORTEX > cele trei puncte (din dreapta sus) > Permite setări restricționate.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 și versiunile ulterioare păstrează următorul pas gri până când acesta este pornit, deoarece CORTEX a fost instalat dintr-un fișier mai degrabă decât din Play.",
+ "Press again to delete": "Apăsaţi din nou pentru a şterge",
+ "Press again to erase everything on this device": "Apăsaţi din nou pentru a şterge totul de pe acest dispozitiv",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Treceți acest lucru și panoul rămâne gol: CORTEX afișează numai notificările proprii și nimic din telefonul dvs. nu ajunge la el.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Politica de confidențialitate și termenii de utilizare, în limba engleză și arabă.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Activați CORTEX în accesul la notificări. Dacă este închis, deschideți mai întâi informațiile despre aplicație: cele trei puncte, apoi permiteți setările restricționate.",
+ "Turn on phone notifications - two screens": "Apăsați notificările telefonice - două ecrane"
 }

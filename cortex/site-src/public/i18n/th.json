@@ -1156,5 +1156,12 @@
  "More actions": "การดำเนินการเพิ่มเติม",
  "More": "มากกว่า",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "เวอร์ชันใหม่ยังไม่สามารถใช้ได้ สิ่งที่คุณมียังคงทํางาน"
+ "The new version is not available yet. What you have still works.": "เวอร์ชันใหม่ยังไม่สามารถใช้ได้ สิ่งที่คุณมียังคงทํางาน",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. การตั้งค่า > การแจ้งเตือน > การเข้าถึงการแจ้งเตือน > CORTEX > เปิดแล้วอนุญาต",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 และใหม่ ๆ เก็บขั้นตอนต่อไปสีเทาออกจนกว่าจะเปิดเพราะ CORTEX ถูกติดตั้งจากไฟล์แทนจากการเล่น",
+ "Press again to erase everything on this device": "คลิกอีกครั้งเพื่อลบทุกอย่างบนอุปกรณ์นี้",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "ผ่านสิ่งนี้และแผงจะว่างเปล่า: CORTEX แสดงการแจ้งเตือนของตัวเองเท่านั้นและไม่มีอะไรจากโทรศัพท์ของคุณเข้าถึง",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "นโยบายความเป็นส่วนตัวและเงื่อนไขการใช้งานในภาษาอังกฤษและภาษาอาหรับ พวกเขาจะเปิดในแท็บใหม่",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "เปิด CORTEX ใน การเข้าถึงการแจ้งเตือน หากสีเทาเปิดข้อมูลแอปพลิเคชันครั้งแรก: สามจุดแล้วอนุญาตการตั้งค่าที่ จํากัด จนกระทั่งนั้น CORTEX จะแสดงการแจ้งเตือนของตัวเองเท่านั้น",
+ "Turn on phone notifications - two screens": "เปิดการแจ้งเตือนโทรศัพท์ - สองหน้าจอ"
 }

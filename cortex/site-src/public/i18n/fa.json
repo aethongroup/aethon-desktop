@@ -1156,5 +1156,9 @@
  "More actions": "اقدامات بیشتر",
  "More": "بیشتر",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند."
+ "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "تنظیمات > هشدار > دسترسی به هشدار > CORTEX > خاموش، سپس اجازه دهید.",
+ "Press again to delete": "برای حذف دوباره فشار دهید",
+ "Press again to erase everything on this device": "برای حذف همه چیز در این دستگاه دوباره فشار دهید.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "CORTEX را در دسترسی به اطلاع ها فعال کنید.اگر رنگ سبز شده است، ابتدا اطلاعات برنامه را باز کنید: سه نقطه، سپس اجازه دهید تنظیمات محدود. تا زمانی که CORTEX فقط اطلاع های خود را نشان می دهد."
 }

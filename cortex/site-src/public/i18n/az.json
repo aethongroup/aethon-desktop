@@ -1155,5 +1155,7 @@
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
  "More actions": "Daha çox hərəkət",
  "More": "Daha çox",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Bunu keçib panel boş qalır: CORTEX yalnız öz bildirimlərini göstərər və telefonunuzdan heç bir şey ona çatmaz.",
+ "Turn on phone notifications - two screens": "Telefon xəbərləri açın - iki ekran"
 }

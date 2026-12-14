@@ -1156,5 +1156,9 @@
  "More actions": "Meer aksies",
  "More": "Meer",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog."
+ "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 en nuwer hou die volgende stap grijs totdat dit ingesluit is, omdat CORTEX uit 'n lêer geïnstalleer is eerder as uit Play.",
+ "Press again to erase everything on this device": "Druk weer om alles op hierdie toestel te verwyder",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Skip dit en die paneel bly leeg: CORTEX toon slegs sy eie kennisgewings, en niks van jou telefoon bereik dit nie.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Die privaatheidsbeleid en die gebruiksvoorwaardes, in Engels en Arabiese."
 }

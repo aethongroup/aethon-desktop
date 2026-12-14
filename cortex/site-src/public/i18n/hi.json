@@ -1156,5 +1156,11 @@
  "More actions": "अधिक क्रियाएं",
  "More": "अधिक",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "नया संस्करण अभी तक उपलब्ध नहीं है. आपके पास क्या है अभी भी काम करता है।"
+ "The new version is not available yet. What you have still works.": "नया संस्करण अभी तक उपलब्ध नहीं है. आपके पास क्या है अभी भी काम करता है।",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "एंड्रॉयड 13 और बाद में अगले चरण को सफेद रखता है जब तक कि यह चालू नहीं होता है, क्योंकि CORTEX को प्ले के बजाय एक फ़ाइल से स्थापित किया गया था।",
+ "Press again to erase everything on this device": "इस डिवाइस पर सब कुछ हटाने के लिए फिर से दबाएं",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "इसे छोड़ दें और पैनल खाली रहता है: CORTEX केवल अपने स्वयं के नोटिस दिखाता है, और आपके फोन से कुछ भी उस तक नहीं पहुंचता है।",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "गोपनीयता नीति और उपयोग की शर्तें, अंग्रेजी और अरबी में।",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "नोटिस एक्सेस में CORTEX को चालू करें. यदि यह ग्रे हो गया है, तो पहले ऐप जानकारी खोलें: तीन अंक, फिर सीमित सेटिंग्स की अनुमति दें. तब तक CORTEX केवल अपने स्वयं के नोटिस दिखाता है.",
+ "Turn on phone notifications - two screens": "फोन की सूचनाएं चालू करें - दो स्क्रीन"
 }

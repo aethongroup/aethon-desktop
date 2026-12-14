@@ -1156,5 +1156,7 @@
  "More actions": "نور عملونه",
  "More": "نور",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "د نوي نسخه اوس هم شتون نلري. هغه څه چې تاسو لري اوس هم کار کوي."
+ "The new version is not available yet. What you have still works.": "د نوي نسخه اوس هم شتون نلري. هغه څه چې تاسو لري اوس هم کار کوي.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "د پرائیویسی پالیسی او د کارولو شرایط، په انګلیسي او عربی کې. دوی په نوي تلیفون کې بازوي.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "CORTEX په نوښت دسترسی کې فعال کړئ. که چیرې ښکلي وي، لومړی د اپلیکیشن معلومات راټول کړئ: درې ټکونه، بیا محدود تنظیماتو اجازه کړئ. تر هغه وخت پورې CORTEX یوازې خپل نوښتونه ښيي."
 }
