@@ -99,6 +99,28 @@ proof() {
   done
   echo "foreground after ${waited}s (settle floor ${SETTLE}s): $focus"
   if ! echo "$focus" | grep -q "$pkg"; then
+    # ONE EXPLICIT BRING-TO-FRONT, THEN JUDGE ON THE SECOND READ. On the emulator image used on 2026-12-13 and
+    # 2026-12-14 the launcher keeps the focus while the app is resumed and its window drawn, visible and
+    # unobscured - three nights, two launcher packages - so the app is asked a second time before anything is
+    # concluded. The retry is recorded as a retry: the first read stays in the log above, and a PASS it
+    # produces says the device had to be asked twice. What it must not become is a branch that turns every
+    # "the app will not come forward" into a device note, so the activity is read again after the retry and
+    # an app that is not resumed after being asked twice still FAILS, below.
+    echo "  the app is not focused after the first start; asking the device once more to bring the task to the front"
+    $ADB shell am start -W -n "$act" 2>&1 | tr -d '\r' | sed 's/^/    retry: /' || true
+    waited=0
+    while :; do
+      focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
+      echo "$focus" | grep -q "$pkg" && break
+      [ "$waited" -ge "$((SETTLE * 3))" ] && break
+      sleep 1; waited=$((waited + 1))
+    done
+    echo "  foreground after the retry (${waited}s): $focus"
+    if echo "$focus" | grep -q "$pkg"; then
+      echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device - on the second ask"
+      echo "  covers: a clean-device first install. The device did not give the app the focus on the first start; the retry is in the log above."
+      return 0
+    fi
     # A launcher in focus after the wait has two very different causes, and on 48959088436 the log could not
     # tell them apart: the app dying on launch, or the window never being brought forward. Both leave the
     # launcher focused and both read the same. So the failure carries what separates them - whether the
@@ -225,6 +247,12 @@ proof() {
       fail "$pkg started and its window record says ${vis:-no isVisible field}${drawn:+, $drawn}: the window exists and was never made visible, so the app drew nothing a person could see"
     fi
     holder=$(printf '%s\n' "$focus" | grep -oE 'u0 [^ }]+' | head -1 | sed 's/^u0 //')
+    # Asked twice and still not the resumed activity: that is the app not coming forward, which is the
+    # defect this row exists to catch. It is a FAIL and not a device note, or the launcher branch below
+    # becomes the place where a real "the app will not come to the front" bug hides forever.
+    if ! printf '%s' "${resumed:-}" | grep -q "$pkg"; then
+      fail "$pkg did not come to the front when asked twice: after an explicit bring-to-front the activity manager does not name it as the resumed activity (${resumed:-<no resumed line>}) and the focus is held by ${holder:-an unnamed window}. The app was asked twice and did not come forward - that is the app, not the device"
+    fi
     # A launcher holding the focus while the app is resumed, drawn, visible and NOT obscured is its own
     # outcome, and it is not a verdict about the app. Measured 2026-12-14, run 49386505882, 40 of 40:
     # topResumedActivity named app.sentrix/.MainActivity, and the window block carried ty=BASE_APPLICATION,
@@ -669,6 +697,56 @@ esac'
     ok=$((ok+1)); echo "PASS self-test: the launcher branch does not swallow a window that is not a launcher"
   else
     echo "FAIL self-test: a non-launcher window over a drawn app was not judged as one"; sed -n '1,24p' "$dir/out"
+  fi
+  # The retry: the same claim, against a device that has been asked twice. Both directions are planted,
+  # because the branch is only worth having if it can still fail the app that will not come forward.
+  run "the app comes to the front on the second ask" 0 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "$*" >> "$STATEDIR/amlog"; echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.android.launcher3/.Launcher}:\n    isVisible=true\n  Window #9 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mViewVisibility=0x0 mObscured=false\n    isVisible=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) if [ "$(grep -c . "$STATEDIR/amlog" 2>/dev/null || echo 0)" -ge 2 ]; then echo "  mCurrentFocus=Window{9 u0 app.sentrix/app.sentrix.MainActivity}"; else echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}"; fi ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{3 u0 app.sentrix/.MainActivity t9}" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'on the second ask' "$dir/out" && grep -q 'asking the device once more' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a start that needed a second ask passes, and the log says it was asked twice"
+  else
+    echo "FAIL self-test: the second ask did not produce a pass that records the retry"; sed -n '1,24p' "$dir/out"
+  fi
+  run "the app is still not resumed after the second ask" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      window) case "${4:-}" in
+                                windows) printf "  Window #0 Window{1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}:\n    isVisible=true\n  Window #9 Window{9 u0 app.sentrix/app.sentrix.MainActivity}:\n    mViewVisibility=0x0 mObscured=false\n    isVisible=true\n    mDrawState=HAS_DRAWN\n" ;;
+                                *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                              esac ;;
+                      activity) echo "    topResumedActivity=ActivityRecord{launcher}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'did not come to the front when asked twice' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: an app that is not resumed after the second ask is a failure, not a device note"
+  else
+    echo "FAIL self-test: an app that will not come forward after two asks was not failed"; sed -n '1,24p' "$dir/out"
   fi
   run "the window record carries no visibility field on this image" 3 'case "$1" in
   install) echo "Success" ;;
