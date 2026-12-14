@@ -140,4 +140,16 @@ if (violations.C.length) {
   console.error(`C. NEW: uses ${VAR} without refusing to run when it is empty:`);
   for (const f of violations.C) console.error('   ' + f);
 }
+/* The annotation is what a person sees without opening the log. On 2026-12-14 this lint reddened a run
+   whose summary said only "Process completed with exit code 1" - it had named the file, in stderr, in a
+   log nobody opened. A red that names nothing teaches everyone to skim, and by the third appearance they
+   start treating the workflow as noisy rather than the tree as broken. Each finding is emitted as an error
+   annotation too, capped, with the remainder counted rather than dropped. */
+const annotations = [];
+for (const h of violations.A) annotations.push(`literal ${HOST} - ${h}`);
+for (const f of violations.B) annotations.push(`reads a shimmed datum-dl path without vars.${VAR} - ${f}`);
+for (const c of violations.C) annotations.push(`uses ${VAR} without refusing an empty value - ${c}`);
+for (const st of stale) annotations.push(`debt entry names a finding that is gone - ${st}`);
+for (const a of annotations.slice(0, 10)) console.log(`::error title=no-literal-worker-host::${a}`);
+if (annotations.length > 10) console.log(`::error title=no-literal-worker-host::and ${annotations.length - 10} more, in the log`);
 process.exit(1);
