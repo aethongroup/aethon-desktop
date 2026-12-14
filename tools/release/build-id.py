@@ -396,7 +396,17 @@ def _hash_files(files, spec):
                 whole = m.group(0)
                 return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
             data = _re.sub(_blank, data)
-        if os.path.basename(rel) in ("version.json", "manifest-files.json"):
+        if os.path.basename(rel) == "version.json":
+            # Blanked whole, not just its id. version.json is a document the stamp WRITES - it is built from
+            # the desk package's version and the tree's own id, and the stamper rewrites it end to end (product,
+            # version, build, web). Hashing its body made the id depend on a document the id is written into,
+            # and on 2026-12-14 that broke the fixed point for LUCID: stamping a tree with its own id changed
+            # the shape of this file (source_commit, server and id_def dropped, web added) and re-deriving gave
+            # v98269f3 for a tree stamped v15cb1dd. tests/build-id-invariant.mjs named it in three cases.
+            # The version this file carries is already in the id from the desk package beside the tree, and
+            # every other byte of the tree is hashed on its own account, so nothing ships that this misses.
+            data = b"vID"
+        elif os.path.basename(rel) == "manifest-files.json":
             # These are hashed now because they ship, and both carry the id, so the value is blanked exactly as
             # the build file's is - an id that hashed itself would depend on itself, which is the circularity
             # that kept version.json out of the walk for three definitions.
