@@ -2,7 +2,12 @@
 // false, and each exit removes the node and the key listener. A stub document is enough because the
 // question here is the promise, not the pixels.
 import fs from 'node:fs';
-const src = fs.readFileSync('app.js','utf8');
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+// The tree is read from this file's own location, not the directory it happens to be run from: run from the
+// repository root it could not find app.js and reported ENOENT instead of a verdict.
+const HERE = dirname(fileURLToPath(import.meta.url));
+const src = fs.readFileSync(join(HERE, '..', 'app.js'),'utf8');
 const m = src.match(/function askConfirm\(m\)\{[\s\S]*?\n\}/);
 const t = src.match(/function askText\(title, value\)\{[\s\S]*?\n\}/);
 if(!m) { console.log('FAIL: askConfirm not found'); process.exit(1); }
