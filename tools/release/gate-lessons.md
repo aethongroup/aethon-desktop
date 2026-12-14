@@ -3,6 +3,43 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## A step that could not do its work says COULD-NOT-RUN and stops. Nothing downstream judges the product on what was never read.
+
+This is the headline rule, and the argument for it is one day. On 2026-12-14, four separate mechanisms produced
+a verdict about something that had not been measured:
+
+- A run was cancelled 34 seconds in by another lane's dispatch of the same workflow (the concurrency group was
+  keyed on the branch). Its result sat in a list beside runs that did measure. Fixed by keying the group on what
+  the run is about.
+- The APK smoke test printed "adb: device offline" twice during setup, swallowed both with `|| true` - one was
+  the keyguard dismissal - and then reported "no 'Create this EON' control after 40s, so the app did not reach
+  its first-run gallery". Every word about the app, from a device that had said it was not there. The same APK
+  on a device whose setup was checked reached its gallery.
+- The contrast row measured a block whose five "painted" frames carried no label at all, and the label box row
+  reported 4.15-4.61 for it - the wallpaper's contrast with itself - under a name that means "can a person read
+  this".
+- A cut TLS connection on one file of 967 was reported as "1 file(s) the manifest names did not arrive as
+  published", the same words used for a site serving wrong bytes, and it took the whole build down.
+
+Four mechanisms, one shape: the run could not do its work, and something downstream still said something about
+the product. Each is fixed at its own site, but the rule is the same one, and it is cheaper to apply the rule
+than to keep rediscovering it:
+
+  the step that could not do its work exits 3 with a sentence naming what was not measured and why, and nothing
+  downstream judges the product on what was never read.
+
+The part that takes judgement is telling "could not" from "did, and the answer is bad", because both arrive as a
+red. The test: could the thing you are checking have answered differently if it were healthy? A 404 is a fact
+about the site - the site does not serve a file its own manifest names, and it would have answered 200 if it
+did. A dropped connection is a fact about the connection - the site may be perfectly correct. A hash that
+disagrees is a fact about the bytes; a timeout is a fact about the network. So: retry once, and then a transport
+failure is exit 3 while a 404 or a hash mismatch stays exit 1. That split, in `orion-android-src/gate/
+fetch-web.py`, is the pattern to copy.
+
+Keep the evidence with the verdict. On the fetch case the live site matched 951 of 967 files on the same day the
+connection was cut - the site was healthy and the connection was not, and before the split those two were
+indistinguishable in the verdict.
+
 ## `!cancelled()` is not "run this only if the thing before it worked"
 
 `if: inputs.publish == 'true' && !cancelled()` reads like "and do not start if I cancelled the run". It
