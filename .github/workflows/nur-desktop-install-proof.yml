@@ -128,11 +128,10 @@ jobs:
         run: |
           set -e
           DEB=$(ls /tmp/proof/*.deb | head -1)
-          CTL=$(mktemp -d); dpkg-deb -e "$DEB" "$CTL"
-          grep -q 'after-install: ' "$CTL/postinst" || { echo "FAIL: $DEB does not carry an after-install script, so chrome-sandbox keeps electron-builder's default mode"; head -20 "$CTL/postinst"; exit 1; }
-          grep -q 'chmod 4755 "$f"' "$CTL/postinst" || { echo "FAIL: $DEB carries an after-install script that does not set 4755 unconditionally"; exit 1; }
-          echo "the package sets the helper unconditionally: $(grep -c 'chmod 4755 "$f"' "$CTL/postinst") line(s)"
-          rm -rf "$CTL"
+          # One gate, not a fourth spelling check: tools/release/deb-sandbox-gate.sh is the single
+          # implementation of this question, and a proof that answers it its own way is another opinion to
+          # reconcile. It reads the control script out of the package itself.
+          bash tools/release/deb-sandbox-gate.sh "$DEB" || { echo "FAIL: $DEB does not set the sandbox helper unconditionally, so it would need a hand-fix to start"; exit 1; }
       - name: Install it
         run: |
           set -e
