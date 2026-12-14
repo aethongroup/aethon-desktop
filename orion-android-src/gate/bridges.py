@@ -83,6 +83,26 @@ JS = {
                    "window.__gbLabels.push([e,e.style.color,e.style.textShadow]);"
                    "e.style.color='transparent';n++;}"
                    "return 'glyphs hidden, shadows kept '+n})()"),
+    # The wall behind the labels animates, so five captures of it are five different backdrops and the row
+    # keeps the worst of them: on 2026-12-14 three recording runs on the same guest, same build and same
+    # viewport disagreed by up to 2.41 on one label in the dark theme and 1.21 in the light, with every dark
+    # delta negative. That is the backdrop moving, not the app. This stops it before the captures: CSS
+    # animations and transitions are paused, and requestAnimationFrame is replaced with a no-op after the
+    # current frame so a canvas wall stops redrawing too. The report says what it found, so a run that could
+    # not freeze anything says so instead of looking frozen.
+    'wall-still': ("(function(){"
+                   "var out=[];var n=0;"
+                   "if(document.getAnimations){var as=document.getAnimations();"
+                   "for(var i=0;i<as.length;i++){try{as[i].pause();n++;}catch(e){}}}"
+                   "out.push('paused '+n+' animation(s)');"
+                   "var cv=document.querySelectorAll('canvas').length;out.push(cv+' canvas(es)');"
+                   "var raf=window.requestAnimationFrame;"
+                   "window.__gbRaf=raf;"
+                   "window.requestAnimationFrame=function(){return 0;};"
+                   "out.push('requestAnimationFrame frozen');"
+                   "return out.join(', ')})()"),
+    'wall-live': ("(function(){if(window.__gbRaf){window.requestAnimationFrame=window.__gbRaf;}"
+                  "return 'requestAnimationFrame restored'})()"),
     'labels-flat': ("(function(){var a=window.__gbLabels||[];"
                     "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
                     "return 'shadows off '+a.length})()"),

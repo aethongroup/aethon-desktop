@@ -370,6 +370,13 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     exit 1
   fi
   sleep 1
+  # Stop the wall before anything is captured. The backdrop animates, so five captures are five different
+  # walls and the row keeps the worst frame: on 2026-12-14 three runs on the same guest and the same build
+  # disagreed by up to 2.41 on one label in dark and 1.21 in light, with every dark delta negative. A
+  # tolerance wide enough to cover that would only catch a collapse, so the instrument is made still first
+  # and the noise is measured again on the still wall. What it found is printed, so a run that could not
+  # freeze anything says so rather than looking frozen.
+  echo "  wall: $(python3 "$G/bridges.py" wall-still 2>&1 || echo 'the bridge did not answer, so whether the wall is still was not established')"
 # no-fail: printed as ${FIT:-no answer} and handed to evidence(), which refuses with verdict_could_not_run when it carries no JSON
   FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1/$2: ${FIT:-no answer}"
