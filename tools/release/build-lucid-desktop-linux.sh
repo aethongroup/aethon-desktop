@@ -222,7 +222,10 @@ ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
 # chrome-sandbox is 0755. deb-sandbox-gate.sh requires our own marker and the unconditional line, and proves
 # both directions against that real package in its self-test.
 DEB=$(ls work/dist/*.deb | head -1)
+# delegated: tools/release/deb-sandbox-gate.sh - the refusal below is that gate's, and its own
+# suite proves both directions; this line only turns its verdict into this build's exit.
 bash tools/release/deb-sandbox-gate.sh --self-test --artifact "$DEB" || { echo "FAIL: the sandbox-helper gate is not working on this machine, so its verdict cannot be trusted"; exit 1; }
+# delegated: tools/release/deb-sandbox-gate.sh - the sandbox refusal is that gate's, proved there.
 bash tools/release/deb-sandbox-gate.sh "$DEB" || { echo "FAIL: $DEB does not set the sandbox helper unconditionally, so the app cannot start on a desktop where unprivileged user namespaces are restricted"; exit 1; }
 # The packaged app, not the tree that fed it: agent-client.js spawns the desk agent from
 # resources/agent/src/index.js on Linux too, over a unix socket in the temp dir. Name the missing

@@ -72,6 +72,14 @@ SUITE = re.compile(r'--self-?test\b', re.I)
 # where a case is executed - not a constant typed beside the declaration, because then we would have replaced an
 # unreliable inference with a reliable falsehood. The suite itself fails when the two disagree, and this lint
 # fails a declaration that nothing backs.
+# A wrapper does not refuse anything. build-lucid-desktop-linux.sh calls deb-sandbox-gate.sh and turns its verdict
+# into its own exit; the refusal is that gate's, and that gate's suite proves it in both directions. Counting the
+# wrapper's `|| { echo FAIL; exit 1; }` as a refusal of its own asks for a case that would have to rebuild the deb
+# to reach it, which is a case nobody can write and nobody should. So a line may say where the refusal really
+# lives: `# delegated: <file>` on the line or the one above it. It is subtracted from this file's count, but only
+# when that file exists and has cases of its own - a pointer at a file that proves nothing is not a delegation,
+# it is an excuse, and it is named as one.
+DELEGATED = re.compile(r'delegated:\s*([A-Za-z0-9_./-]+\.(?:sh|py|mjs|js))')
 DECLARED = re.compile(r'^\s*(?:export\s+)?CASES_DECLARED\s*=\s*(\d+)\s*$', re.M)
 CASES_RUN = re.compile(r'CASES RUN:')
 COUNTER = re.compile(r'cases\s*=\s*\$\(\(\s*cases\s*\+\s*1\s*\)\)|\$?\(\(\s*cases\s*\+\s*1\s*\)\)'
@@ -170,6 +178,32 @@ def fragments_of(line):
     return out
 
 
+def count_refusals(text, rel=''):
+    """Refusal sites in a file, minus the ones it delegates to another gate. Returns (count, unbacked delegations)."""
+    n = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
+    unbacked = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = DELEGATED.search(line) or (DELEGATED.search(lines[i - 1]) if i else None)
+        if not m:
+            continue
+        here = len(REFUSAL.findall(line)) + len(VERDICT_LINE.findall(line))
+        if not here:
+            continue
+        owner = m.group(1)
+        path = os.path.join(ROOT, owner)
+        try:
+            owner_text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            unbacked.append('%s:%d delegates to %s, which does not exist' % (rel, i + 1, owner))
+            continue
+        if not (SUITE.search(owner_text) and ASSERT.search(owner_text)):
+            unbacked.append('%s:%d delegates to %s, which has no cases of its own to prove it' % (rel, i + 1, owner))
+            continue
+        n -= here
+    return n, unbacked
+
+
 def region_sha(text):
     """A hash of the part of the file that runs its cases, so a strengthened case shows up as a change."""
     region = case_region(text)
@@ -256,7 +290,7 @@ def measure(path, credit=None, one_hop=None):
     rel = os.path.relpath(path, ROOT)
     if rel.startswith('tools/ci/lint-fixture-coverage'):
         return None
-    refusals = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
+    refusals = count_refusals(text, rel)[0]
     decl = DECLARED.search(text)
     declared = int(decl.group(1)) if decl else None
     if declared is None:
@@ -288,7 +322,8 @@ def measure(path, credit=None, one_hop=None):
         state, kind = 'none', 'nobody-runs-it'         # nothing runs it: this is the debt that matters
     return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind,
                  'covered': sorted(set(covered)), 'unreadable': unreadable, 'region': region_sha(text),
-                 'declared': declared, 'backed': backed}
+                 'declared': declared, 'backed': backed,
+                 'unbacked_delegations': count_refusals(text, rel)[1]}
 
 
 def workflow_texts():
@@ -502,6 +537,10 @@ def main(argv):
                            'to prove and lands freely, so a lane that cannot write the case yet lands the file '
                            'without the refusals and adds both together later' % (rel, cur['refusals']))
             continue
+        # A delegation to a file that does not exist, or that proves nothing, is an excuse, not a delegation.
+        for why in (cur.get('unbacked_delegations') or []):
+            bad.append(why)
+            continue
         # A declaration that nothing backs is not a measurement, so it fails before any count is believed.
         if cur.get('declared') is not None and not cur.get('backed'):
             bad.append('%s declares %d case(s) but does not print CASES RUN from a counter that increments where a '
@@ -665,6 +704,34 @@ def self_test():
             problems.append('the assertion pattern does not count a case recorded with %r' % spelling.split()[0])
     if ASSERT.search('echo "this line records no case at all"'):
         problems.append('the assertion pattern counts a line that records no case')
+    # A delegation subtracts only when the file it names exists and has cases. Both directions, on real files.
+    del_dir = tempfile.mkdtemp()
+    try:
+        owner = os.path.join(ROOT, 'tools', 'release', 'deb-sandbox-gate.sh')
+        backed = os.path.join(del_dir, 'backed.sh')
+        # Four refusal sites, one of them delegated, so the probe clears the three-refusal floor that decides
+        # whether a file is measured at all - a probe under it measures nothing and would pass this case by
+        # never running it.
+        open(backed, 'w').write('#!/usr/bin/env bash\n# delegated: tools/release/deb-sandbox-gate.sh\n'
+                                'bash x || { echo "FAIL: it did not take"; exit 1; }\n'
+                                'echo "FAIL: a plain one"\necho "FAIL: another"\necho "FAIL: a third"\n')
+        got = measure(backed)
+        if got is None:
+            problems.append('a file with four refusal sites, one delegated, was not measured at all')
+        elif got[1]['refusals'] != 3:
+            problems.append('a delegation to a gate with its own cases was counted as this file\'s refusal '
+                            '(counted %d, wanted 2)' % got[1]['refusals'])
+        missing = os.path.join(del_dir, 'missing.sh')
+        open(missing, 'w').write('#!/usr/bin/env bash\n# delegated: tools/release/no-such-gate.sh\n'
+                                 'bash x || { echo "FAIL: it did not take"; exit 1; }\n'
+                                 'echo "FAIL: a plain one"\necho "FAIL: another"\necho "FAIL: a third"\n')
+        got = measure(missing)
+        if got is None:
+            problems.append('a file whose delegation names a missing gate was not measured at all')
+        elif got[1]['refusals'] != 4 or not got[1]['unbacked_delegations']:
+            problems.append('a delegation to a file that does not exist was accepted instead of named')
+    finally:
+        shutil.rmtree(del_dir, ignore_errors=True)
     # The declaration, measured on real files rather than described: a counter that increments where a case runs
     # is backed, and a constant printed beside the declaration is not. Without this second half, a suite could
     # declare any number and print it, which is a reliable falsehood rather than an unreliable inference.
