@@ -423,6 +423,10 @@ jobs:
         # cannot fail at the thing it exists to catch. So the served field is compared, and the wait is for the
         # feed to catch up rather than for a fixed minute. At the bound this exits 3 and names the row it last
         # saw, because "the feed is slow" and "the route is wrong" must not arrive as the same red.
+        #
+        # A route that cannot be read is a third answer and it is never a value: an empty body, a body that is
+        # not JSON, or a row with no tag stops the step at exit 3 naming what could not be read, rather than
+        # defaulting a field to a word and then comparing that word as if it were a served row.
         env:
           WANT: ${{ inputs.version }}
         run: |
@@ -430,20 +434,33 @@ jobs:
           t="${TAG:-}"; [ -n "$t" ] || t="ident-mac-v$WANT"
           URL="${{ vars.DL_WORKER_HOST }}/version/ident/mac?refresh=1"
           END=$(( $(date +%s) + 360 ))
-          SERVED="-"; BEHIND="-"; OBS="-"
           while :; do
             BODY=$(curl -sS --max-time 20 "$URL" || true)
-            FIELD=$(printf '%s' "$BODY" | jq -r '[.tag // "-", (if .document_behind then "behind" else "current" end), (.observed_tag // "-")] | @tsv' 2>/dev/null) || FIELD="unreadable	unreadable	unreadable"
-            SERVED=$(printf '%s' "$FIELD" | cut -f1); BEHIND=$(printf '%s' "$FIELD" | cut -f2); OBS=$(printf '%s' "$FIELD" | cut -f3)
-            SERVED="${SERVED:-unreadable}"; BEHIND="${BEHIND:-unreadable}"; OBS="${OBS:-unreadable}"
-            echo "read: served '$SERVED' ($BEHIND) observed '$OBS'"
+            if [ -z "$BODY" ]; then
+              echo "COULD NOT MEASURE: $URL answered nothing, so this step cannot tell which row the route serves."
+              exit 3
+            fi
+            if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (if .document_behind == true then "behind" else "current" end), (.observed_tag // "")] | @tsv' 2>/dev/null); then
+              echo "COULD NOT MEASURE: $URL did not answer JSON this step can read: $(printf '%s' "$BODY" | head -c 200)"
+              exit 3
+            fi
+            SERVED=$(printf '%s' "$FIELD" | cut -f1)
+            BEHIND=$(printf '%s' "$FIELD" | cut -f2)
+            OBS=$(printf '%s' "$FIELD" | cut -f3)
+            if [ -z "$SERVED" ] || [ -z "$BEHIND" ]; then
+              echo "COULD NOT MEASURE: $URL answered a body with no tag or no document_behind field: $(printf '%s' "$BODY" | head -c 200)"
+              exit 3
+            fi
+            echo "read: served '$SERVED' ($BEHIND) observed '${OBS:-none}'"
             if [ "$SERVED" = "$t" ] && [ "$BEHIND" = "current" ]; then
               echo "ROUTER SERVES $t: the served field names it and document_behind is not set"
               exit 0
             fi
-            if [ "$(date +%s)" -ge "$END" ]; then
+            NOW=$(date +%s)
+            [ -n "$NOW" ] || { echo "COULD NOT MEASURE: the clock did not read, so the bound cannot be evaluated."; exit 3; }
+            if [ "$NOW" -ge "$END" ]; then
               echo unmeasured > "$GITHUB_WORKSPACE/router-unmeasured.txt"
-              echo "COULD NOT MEASURE: after six minutes the route's served tag is '$SERVED' (behind=$BEHIND) and it names '$OBS' as observed. Release $t is published and its bytes were verified against this run; this is the feed not having caught up, not the route being wrong."
+              echo "COULD NOT MEASURE: after six minutes the route's served tag is '$SERVED' (behind=$BEHIND) and it names '${OBS:-none}' as observed. Release $t is published and its bytes were verified against this run; this is the feed not having caught up, not the route being wrong."
               exit 3
             fi
             sleep 15

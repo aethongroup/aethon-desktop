@@ -1901,6 +1901,10 @@ jobs:
         # actually serves) and "observed_tag" (the newest tag in the release list), so grepping the body for
         # the tag can go green on a mention while the row still serves the previous build. The desktop
         # release carries three platform rows; the two a person installs from are checked, both as fields.
+        #
+        # A route that cannot be read is a third answer and it is never a value: an empty body, a body that is
+        # not JSON, or a row with no tag stops the step at exit 3 naming what could not be read, rather than
+        # defaulting a field to a word and then comparing that word as if it were a served row.
         env:
           WANT: ${{ matrix.ver }}
           TAGINPUT: ${{ matrix.tag }}
@@ -1909,21 +1913,36 @@ jobs:
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
           END=$(( $(date +%s) + 360 ))
           while :; do
-            OK=1; SUMMARY=""
+            OK=1
+            SUMMARY=""
             for os in windows linux; do
-              BODY=$(curl -sS --max-time 20 "${{ vars.DL_WORKER_HOST }}/version/ident/$os?refresh=1" || true)
-              FIELD=$(printf '%s' "$BODY" | jq -r '[.tag // "-", (if .document_behind then "behind" else "current" end), (.observed_tag // "-")] | @tsv' 2>/dev/null) || FIELD="unreadable	unreadable	unreadable"
-              SERVED=$(printf '%s' "$FIELD" | cut -f1); BEHIND=$(printf '%s' "$FIELD" | cut -f2); OBS=$(printf '%s' "$FIELD" | cut -f3)
-              SUMMARY="$SUMMARY $os served '${SERVED:-unreadable}' (${BEHIND:-unreadable}) observed '${OBS:-unreadable}';"
-              { [ "${SERVED:-}" = "$t" ] && [ "${BEHIND:-}" = "current" ]; } || OK=0
+              URL="${{ vars.DL_WORKER_HOST }}/version/ident/$os?refresh=1"
+              BODY=$(curl -sS --max-time 20 "$URL" || true)
+              if [ -z "$BODY" ]; then
+                echo "COULD NOT MEASURE: $URL answered nothing, so this step cannot tell which row the $os route serves."
+                exit 3
+              fi
+              if ! FIELD=$(printf '%s' "$BODY" | jq -r '[.tag, (if .document_behind == true then "behind" else "current" end), (.observed_tag // "")] | @tsv' 2>/dev/null); then
+                echo "COULD NOT MEASURE: $URL did not answer JSON this step can read: $(printf '%s' "$BODY" | head -c 200)"
+                exit 3
+              fi
+              SERVED=$(printf '%s' "$FIELD" | cut -f1)
+              BEHIND=$(printf '%s' "$FIELD" | cut -f2)
+              OBS=$(printf '%s' "$FIELD" | cut -f3)
+              if [ -z "$SERVED" ] || [ -z "$BEHIND" ]; then
+                echo "COULD NOT MEASURE: $URL answered a body with no tag or no document_behind field: $(printf '%s' "$BODY" | head -c 200)"
+                exit 3
+              fi
+              SUMMARY="$SUMMARY $os served '$SERVED' ($BEHIND) observed '${OBS:-none}';"
+              { [ "$SERVED" = "$t" ] && [ "$BEHIND" = "current" ]; } || OK=0
             done
             echo "read:$SUMMARY"
             [ "$OK" = "1" ] && { echo "ROUTER SERVES $t for windows and linux"; exit 0; }
-            if [ "$(date +%s)" -ge "$END" ]; then
+            NOW=$(date +%s)
+            [ -n "$NOW" ] || { echo "COULD NOT MEASURE: the clock did not read, so the bound cannot be evaluated."; exit 3; }
+            if [ "$NOW" -ge "$END" ]; then
               echo "COULD NOT MEASURE: after six minutes the rows are:$SUMMARY Release $t is published; the feed has not caught up, which is a different answer from the route being wrong."
               exit 3
             fi
             sleep 15
           done
-
-
