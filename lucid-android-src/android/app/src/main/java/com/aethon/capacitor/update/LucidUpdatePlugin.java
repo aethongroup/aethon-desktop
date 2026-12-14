@@ -1,6 +1,7 @@
 package com.aethon.capacitor.update;
 
 import android.content.Intent;
+import android.util.Log;
 
 import com.aethon.lucid.update.SelfUpdater;
 import com.getcapacitor.JSObject;
@@ -71,8 +72,41 @@ public class LucidUpdatePlugin extends Plugin {
         }
     }
 
+    /** Logged once per state() call, which the page makes at startup. See tapOrigin(). */
+    private boolean probeLogged = false;
+
+    /**
+     * Where the WebView starts on the screen, in device pixels, and what the page's own clicks land on.
+     *
+     * A page reports a control's centre in its own pixels, and the WebView does not start at the top of the
+     * screen: a status bar or a cutout shifts it down. FERRY's gate missed a button by 2 pixels on a 48-pixel
+     * origin and read as the app opening the wrong picker for two runs. The same shape is in this app's gate
+     * (gate/device-gate.sh taps the rect the page reported, with no offset), so the origin is logged here for
+     * the gate to add - the shape ALMAHDY already uses - and every click the page receives is logged too, so
+     * a tap that lands on nothing and a handler that opens nothing stop looking like the same red row.
+     */
+    private void tapOrigin() {
+        if (probeLogged) return;
+        try {
+            android.webkit.WebView w = getBridge() == null ? null : getBridge().getWebView();
+            if (w == null) return;
+            int[] loc = new int[2];
+            w.getLocationOnScreen(loc);
+            Log.i("LUCID", "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+            w.evaluateJavascript(
+                "(function(){if(window.__lucidClickProbe)return;window.__lucidClickProbe=1;"
+              + "document.addEventListener('click',function(e){var t=e.target||{};"
+              + "console.log('probe=click tag='+(t.tagName||'?')+' id='+(t.id||'')+' cls='+(t.className||'')"
+              + "+' text='+String((t.textContent||'').trim()).slice(0,24));},true);})()", null);
+            probeLogged = true;
+        } catch (Throwable t) {
+            Log.w("LUCID", "probe: the WebView origin could not be read: " + t);
+        }
+    }
+
     @PluginMethod
     public void state(PluginCall call) {
+        tapOrigin();
         JSObject o = new JSObject();
         o.put("status", state.getString("status", "idle"));
         for (String k : new String[]{"version", "current", "target", "file", "errorKind", "error"}) {

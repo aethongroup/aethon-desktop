@@ -64,7 +64,31 @@ last_kill() { adb_t logcat -d 2>/dev/null | grep "Killing .*$PKG" | tail -1 | se
 tap_in_app() {
   local x=$1 y=$2 what=$3
   assert_ours "before tapping ${what}" || return 1
-  adb_t shell input tap "$x" "$y"
+  local ox oy
+  read -r ox oy <<EOF
+$(weborigin)
+EOF
+  # A rect from the page is in the page's pixels; the tap is in the screen's. Without this offset the tap
+  # lands as many pixels above the control as the WebView is inset from the top of the screen.
+  local sx=$(( x + ${ox:-0} )) sy=$(( y + ${oy:-0} ))
+  adb_t logcat -c 2>/dev/null || true
+  adb_t shell input tap "$sx" "$sy"
+  # No verdict about a tap without the page naming which control the tap reached: a tap that lands on
+  # nothing and a handler that opens nothing look identical in a screenshot, and both look like a red row
+  # about the app. The page logs every click it receives (probe=click tag=...), so the tap reports what it
+  # actually hit.
+  local hit=""
+  local i=0
+  while [ "$i" -lt 5 ]; do
+    hit=$(adb_t logcat -d 2>/dev/null | grep -o 'probe=click tag=[^ ]* id=[^ ]*' | tail -1 || true)
+    [ -n "$hit" ] && break
+    sleep 1; i=$((i+1))
+  done
+  if [ -n "$hit" ]; then
+    echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached ${hit}"
+  else
+    echo "tap ${what}: screen ${sx},${sy} (page ${x},${y} + origin ${ox:-0},${oy:-0}) reached NOTHING - the page logged no click, so this tap is not evidence about the app"
+  fi
   return 0
 }
 
@@ -104,6 +128,17 @@ dpr = dens / 160.0
 print(int(round((r["left"] + r["right"]) / 2 * dpr)), int(round((r["top"] + r["bottom"]) / 2 * dpr)))
 PY
 }
+# Where the WebView starts on the screen. The page reports a control's centre in its own pixels and the
+# WebView does not start at the top: a status bar or a cutout shifts it down. FERRY's gate missed a button by
+# 2 pixels on a 48-pixel origin and read as the app opening the wrong picker for two runs. The app logs its
+# origin at startup (LucidUpdatePlugin.tapOrigin), and every rect the page reports is offset by it.
+weborigin() {
+  local line
+  line=$(adb_t logcat -d -s LUCID:I 2>/dev/null | grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' | tail -1 || true)
+  if [ -z "$line" ]; then echo "0 0"; return 0; fi
+  echo "${line#*x=}" | sed 's/ y=/ /'
+}
+
 composer_xy() {
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
 import json, sys
