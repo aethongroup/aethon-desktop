@@ -1451,12 +1451,16 @@ jobs:
           #      to the Worker, taken from this tree's own feed so the probe cannot go stale.
           # None of them proves the generation itself; that stays with the build.json commit match above.
           check_json_200() { # path, what
-            local path="$1" what="$2" out code ct
-            out=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' --max-time 20 "$SITE$path" || echo '000 ')
-            code=${out%% *}; ct=${out#* }
-            if [ "$code" != "200" ]; then echo "FAIL: $path answered $code, not a 200 - $what"; exit 1; fi
-            case "$ct" in application/json*) ;; *) echo "FAIL: $path answered '$ct', not application/json - $what"; exit 1;; esac
-            echo "$path answers 200 application/json - $what"
+            local path="$1" what="$2" out code ct hops
+            # -L because a _redirects rule is what /versions/ IS: it answers 302 and lands on the JSON body.
+            # Judging the first answer refused the thing the rule exists to do (measured 2026-12-14: /versions/
+            # answers 302 text/plain to a bare request and 200 application/json once followed), so the probe
+            # follows the rule and judges the document a person actually receives.
+            out=$(curl -sSL -o /dev/null -w '%{http_code} %{content_type} %{num_redirects}' --max-time 20 "$SITE$path" || echo '000 0 0')
+            code=${out%% *}; rest=${out#* }; ct=${rest%% *}; hops=${rest#* }
+            if [ "$code" != "200" ]; then echo "FAIL: $path answered $code, not a 200, after $hops redirect(s) - $what"; exit 1; fi
+            case "$ct" in application/json*) ;; *) echo "FAIL: $path answered '$ct', not application/json, after $hops redirect(s) - $what"; exit 1;; esac
+            echo "$path answers 200 application/json after $hops redirect(s) - $what"
           }
           check_json_200 "/versions/" "the tree published with its _redirects, so /versions/ is a rule onto versions.json"
           check_json_200 "/version/prism/windows" "the rule is present and the JSON body the generator writes is there"
