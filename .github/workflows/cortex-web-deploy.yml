@@ -95,6 +95,10 @@ jobs:
         run: |
           set -euo pipefail
           cd cortex/site-src
+          # build.mjs imports esbuild and puppeteer-core, which are devDependencies of this tree and are
+          # not on a bare runner: without the install the build stops with ERR_MODULE_NOT_FOUND, which
+          # reads like a broken tree rather than a missing install. The lockfile is committed, so ci.
+          npm ci --no-audit --no-fund 2>&1 | tail -3
           node build.mjs 2>&1 | tail -20
           cd ../..
           # The build may move the tree's bytes, so the stamp it wrote is the one to deploy: print the four
