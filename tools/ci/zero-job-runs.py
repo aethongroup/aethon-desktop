@@ -86,7 +86,21 @@ def main():
                     candidates.append((repo, r['id'], r['name'], r['path'], r['head_sha'][:7], r['created_at']))
             if oldest is not None and oldest < cutoff:
                 break
+    # Only the newest run of each workflow path is judged. A file that was broken and then fixed
+    # leaves its broken runs in the window for as long as the window reaches: almahdy-site-deploy.yml
+    # at 03f70876 did not parse - a comment at six spaces inside a ten-space block scalar ended the
+    # block - GitHub created run 49373681992 with no jobs, and ec416e44 fixed it 35 seconds later.
+    # That run reads 0 jobs forever, so an unbounded scan reports a corpse as news on every watch. A
+    # real regression still shows, because the newest run of a path is the broken one.
+    newest = {}
+    for c in candidates:
+        key = (c[0], c[3])
+        if key not in newest or c[5] > newest[key][5]:
+            newest[key] = c
+    candidates = list(newest.values())
+
     found = []
+    skipped_dead = []
     for repo, rid, name, path, sha, created in candidates:
         try:
             n = len(get('https://api.github.com/repos/aethongroup/%s/actions/runs/%d/jobs' % (repo, rid), tok).get('jobs', []))
@@ -94,9 +108,24 @@ def main():
             errors += 1
             continue
         if n == 0:
+            # A run with no jobs is only news if the file has not been changed since. A broken file
+            # that was fixed a minute later leaves a run that reads 0 jobs forever, and reporting it
+            # on every watch buries the one regression worth finding. The file's newest commit is the
+            # bound: newer than this run means the defect was addressed and this run is a corpse.
+            try:
+                c = get('https://api.github.com/repos/aethongroup/%s/commits?path=%s&per_page=1' % (repo, path), tok)
+                fixed_at = c[0]['commit']['committer']['date'] if c else None
+            except urllib.error.HTTPError:
+                fixed_at = None
+            if fixed_at and fixed_at > created:
+                skipped_dead.append((repo, rid, path, created, fixed_at))
+                continue
             found.append((repo, rid, name, path, sha, created))
-    print('scanned %d run(s) from the last %dh across %s; %d named by file path'
+    print('scanned %d run(s) from the last %dh across %s; %d workflow path(s) judged by their newest run'
           % (scanned, hours, ', '.join(REPOS), len(candidates)))
+    for repo, rid, path, created, fixed_at in skipped_dead:
+        print('known-dead: run %s of %s reads 0 jobs and the file was changed at %s, after the run'
+              % (rid, path, fixed_at))
     if not found:
         print('no zero-job runs: every workflow that ran, loaded')
         return 1 if errors else 0
