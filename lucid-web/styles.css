@@ -1090,3 +1090,14 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 .nb-dropped{font-size:11.5px;color:var(--muted,#9AA0AE)}
 .nb-status{font-size:11.5px;color:var(--muted,#9AA0AE);min-height:14px}
 .nb-open{flex:none}
+
+/* The confirmation card. Built from the modal classes the app already has, so it inherits the glass, the
+   radius and the theme; these rules only place the two buttons and the sentence between them. */
+.confirm-card{width:min(420px,100%);padding:18px 18px 14px}
+.confirm-card .sheet-head{margin-bottom:6px}
+.confirm-body{margin:0 0 16px;color:var(--doc-text,inherit);font-size:14.5px;line-height:1.5;opacity:.92}
+.confirm-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.confirm-actions button{min-width:104px}
+/* The control that asked, while the work it asked for is running. It is the button he pressed that shows it
+   is working, not a toast that has already gone. */
+.is-pending{opacity:.55;pointer-events:none}

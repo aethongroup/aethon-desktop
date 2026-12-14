@@ -501,7 +501,70 @@ function startTranslator() {
   new MutationObserver(ms => { for (const m of ms) { if (m.type === 'childList') m.addedNodes.forEach(trNode); else if (m.type === 'characterData') trNode(m.target); else trNode(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
 }
-const askConfirm = (m) => window.confirm(trText(m));
+/* A confirmation that actually appears.
+   window.confirm() returns false in a WebView without drawing anything, so on the phone every confirmation in
+   LUCID was a press that did nothing - delete a chat, clear what LUCID remembers, erase everything: each one
+   silently refused, with no dialog and no reason. This is the app's own card, built from the classes the app
+   already has, so nothing about the look changes:
+     - it names the thing being confirmed (the caller passes a message with the object in it, and a title that
+       says which action it is, so "Are you sure?" never stands alone);
+     - it is cancellable three ways - the cancel button, Escape, and the backdrop;
+     - it marks the control that asked while the work runs, so the pressed state is on the thing he pressed
+       rather than in a toast that has already gone.
+   It resolves true or false and never throws. */
+const askConfirm = (message, opts = {}) => new Promise((resolve) => {
+  const control = opts.control || null;
+  const okLabel = opts.ok || t('Delete');
+  const cancelLabel = opts.cancel || t('Cancel');
+  const title = opts.title || '';
+  let done = false;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal confirm-modal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  if (title) overlay.setAttribute('aria-label', title);
+
+  const card = document.createElement('div');
+  card.className = 'modal-card confirm-card';
+  const head = document.createElement('div');
+  head.className = 'sheet-head';
+  const h = document.createElement('h2');
+  h.textContent = title || t('Cancel');           /* a heading that always exists, never "Are you sure?" alone */
+  head.appendChild(h);
+  const body = document.createElement('p');
+  body.className = 'confirm-body';
+  body.textContent = message;
+  const actions = document.createElement('div');
+  actions.className = 'confirm-actions';
+  const no = document.createElement('button');
+  no.type = 'button'; no.className = 'ghost-btn'; no.textContent = cancelLabel;
+  const yes = document.createElement('button');
+  yes.type = 'button'; yes.className = 'danger-btn'; yes.textContent = okLabel;
+  actions.appendChild(no); actions.appendChild(yes);
+  card.appendChild(head); card.appendChild(body); card.appendChild(actions);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const close = (answer) => {
+    if (done) return;
+    done = true;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    if (control) { control.removeAttribute('aria-busy'); control.classList.remove('is-pending'); }
+    resolve(answer);
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(false); }
+    else if (e.key === 'Enter' && document.activeElement === yes) { e.preventDefault(); close(true); }
+  };
+  no.onclick = () => close(false);
+  yes.onclick = () => close(true);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(false); });
+  document.addEventListener('keydown', onKey, true);
+  if (control) { control.setAttribute('aria-busy', 'true'); control.classList.add('is-pending'); }
+  no.focus();
+});
 
 
 /* ---------------- images ---------------- */
@@ -1676,7 +1739,7 @@ function openChatMenu(id) {
     [t('rename'), () => { const v = prompt(t('rename'), c.title); if (v) { c.title = v.slice(0, 80); save(); renderAll(); } }],
     [c.pinned ? t('unpin') : t('pin'), () => { c.pinned = !c.pinned; save(); renderAll(); }],
     [t('exportChat'), () => exportChat(c)],
-    [t('del'), () => { if (askConfirm(t('Delete {name}?', { name: c.title }))) delChat(id); }, true],
+    [t('del'), (el) => { askConfirm(t('Delete {name}?', { name: c.title }), { title: t('Delete'), ok: t('Delete'), control: el }).then((yes) => { if (yes) delChat(id); }); }, true],
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
@@ -1684,7 +1747,14 @@ function openChatMenu(id) {
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
-    b.onclick = () => { fn(); sheet.remove(); };
+    /* A menu item that asks something keeps the sheet open until the answer is in, and hands the item to the
+       caller so the pressed state lands on the row that was pressed. A fire-and-forget item still closes at
+       once, which is every other row. */
+    b.onclick = () => {
+      const r = fn(b);
+      if (r && typeof r.then === 'function') r.finally(() => sheet.remove());
+      else sheet.remove();
+    };
     list.appendChild(b);
   });
   sheet.querySelector('[data-x]').onclick = () => sheet.remove();
@@ -2681,14 +2751,14 @@ function wire() {
   }
   const memClearBtn = $('#memClear');
   if (memClearBtn) memClearBtn.onclick = async () => {
-    if (!askConfirm(t('Remove everything LUCID remembers here?'))) return;
+    if (!await askConfirm(t('Remove everything LUCID remembers here?'), { title: t('Erase'), ok: t('Erase'), control: memClearBtn })) return;
     try { await memCall({ op: 'clear' }); await renderMemory(); toast(t('Erased')); }
     catch (e) { toast(t('Try again')); }
   };
   window.renderMemory = renderMemory;
   renderMemory();
 
-  $('#wipeAll').onclick = async () => { if (askConfirm(t('This erases all chats and settings from this device. Sure?'))) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast(t('Erased')); } };
+  $('#wipeAll').onclick = async () => { if (await askConfirm(t('This erases all chats and settings from this device. Sure?'), { title: t('Erase'), ok: t('Erase'), control: $('#wipeAll') })) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast(t('Erased')); } };
 
   document.addEventListener('click', (e) => {
     const chd = e.target.closest('.has-art .code-head'); if (chd && !e.target.closest('button')) chd.parentElement.classList.toggle('open');
