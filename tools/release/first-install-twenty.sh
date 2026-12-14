@@ -84,6 +84,15 @@ STUB
   rule "one unmeasured in twenty, naming nothing"    1 unattributed 1 10
   rule "two unmeasured in twenty, both attributed"   3 attributed   2 10
   rule "a measured failure beside an attributed kill" 1 fail         1 10
+  # The summary line has to add up. A failed attempt is not a measured pass, and in run 49420042820 the
+  # line said it was: "40 of 40 measured and passed, 0 unmeasured, 1 failed".
+  run "one measured failure, nothing unmeasured" 1 \
+    STUB_MODE=fail STUB_KILLS=1 STUB_COUNT="$dir/count-sum" \
+    MANIFEST="$dir/manifest" PROOF="$dir/proof" \
+    APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=10
+  if grep -q '^first installs: 19 of 20 measured and passed, 0 unmeasured, 1 failed' "$dir/out"; then
+    echo "PASS self-test: the summary line counts a failed attempt as failed, not as a measured pass"
+  else echo "SELF-TEST FAIL: the summary line said: $(grep '^first installs:' "$dir/out" | tail -1)"; bad=1; fi
   # The launcher condition is neither a failure nor an attributable kill, and it must stop the run at the
   # first one: forty attempts measure the device forty times and the build zero times.
   STUB_COUNT="$dir/count-launcher" run "the launcher holds the focus off a resumed window" 3 \
@@ -216,7 +225,11 @@ for apk in "$APK_STORE" "$APK_FULL"; do
 done
 
 TOTAL=$((ATTEMPTS * 2))
-MEASURED=$((TOTAL - unmeasured))
+# Measured-and-passed is what is left after the attempts that could not be measured AND the ones that
+# were measured and failed. Run 49420042820 printed "40 of 40 measured and passed, 0 unmeasured, 1
+# failed" - a line that contradicts itself - because this subtraction counted a failed attempt as a pass.
+# A summary that overstates what happened is worse than no summary: it is the one line a reader trusts.
+MEASURED=$((TOTAL - unmeasured - failed))
 
 # The rule, and it is this narrow on purpose:
 #   a publish proceeds when every attempt that was measured passed, and every attempt that was not measured
