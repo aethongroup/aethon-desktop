@@ -1688,3 +1688,18 @@ without comparing its value: it finds the words, not the finding.
 The tell is the company a line keeps. A real verdict is followed by the run's own consequence ("nothing was
 promoted", "##[error]", a nonzero exit); a self-test case is followed by another case and a summary. Reading
 the four lines after a FAIL costs nothing and settles which one it is.
+
+## A check must never be read from the tree it is checking (measured 2026-12-14)
+
+FERRY's desktop linux leg checks out `ref: ferry` for the product and then runs the open check and the frame
+checker out of that same workspace. Every fix made to those two tools on main during the morning applied
+everywhere except FERRY: three runs still printed `needs 2000` after the floor was recalibrated to 800, and
+graded the engine row with a rule that had changed hours earlier. The verdicts read as product findings and
+were the harness's own age.
+
+The tool that judges a build belongs to the harness - pinned to a known commit, or taken from the run's own
+commit - and never to the workspace the build produced. `desktop-release.yml` now checks this run's commit out
+at `path: harness` and copies `harness/tools` over `tools/` before anything runs (65d08f616). The shape to
+look for elsewhere: a workflow that checks out a product branch or any ref other than main, and then invokes
+`tools/...` out of that same checkout. Every one of those is the same hole, and the proof is the one that
+cannot be faked: break the checker on main deliberately and watch the product's run go red.
