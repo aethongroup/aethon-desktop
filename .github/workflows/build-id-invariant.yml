@@ -179,6 +179,15 @@ jobs:
           set -uo pipefail
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi || {
             echo "COULD-NOT-RUN: cortex/site-src's dependencies did not install, so its build was never run and nothing was compared"; exit 3; }
+      - name: Install what the build's own gates need
+        # CORTEX's build runs tools/make-open-mark.py --check, and that tool says it needs Pillow and that a
+        # missing Pillow is the environment rather than drift in the marks - its own words. A check that
+        # reports the environment as a product defect is the thing this repository keeps fixing, so the
+        # environment is supplied here and a failure to supply it is COULD-NOT-RUN, not a red against CORTEX.
+        run: |
+          set -uo pipefail
+          python3 -m pip install --quiet pillow || {
+            echo "COULD-NOT-RUN: Pillow did not install, so the build's opening-screen mark check cannot run and nothing was compared"; exit 3; }
       - name: The CORTEX build is the committed tree, twice
         run: |
           set -uo pipefail
