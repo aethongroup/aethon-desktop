@@ -14,7 +14,7 @@ import { spawnSync } from 'child_process';
 // drifted the moment a file was added: updatelog.cjs went into the copy list and not into the fixture, so all
 // five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
 // broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
-const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs'];
+const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'deb-after-install.sh'];
 import { declare, fired, dump } from '../ci/refusals.mjs';
 const ENGINE_DIR = arg('engine', false) || '';
 const ENGINE_ENTRY = arg('engine-entry', false) || '';
@@ -165,6 +165,12 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
       '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
     expectFail('a no-credit package that still names DATUM is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'still names DATUM');
   }
+  // 8. a template with no deb after-install script, which would ship an app that cannot start
+  {
+    const d = tree('no-deb-after-install');
+    rmSync(join(d, 'template', 'deb-after-install.sh'), { force: true });
+    expectFail('a template with no deb after-install script is refused by name', run(d), 'is missing');
+  }
   // and the control: a good tree assembles, so the cases above are failing for their own reasons
   {
     const d = tree('good');
@@ -287,6 +293,13 @@ copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', '
 /* The deb's after-install script, copied beside the nsis include for the same reason: electron-builder
    resolves it relative to the project, so it has to be in the directory it packages. It sets
    chrome-sandbox to 4755, which the generated postinst does not do correctly - see the script's header. */
+// Refused by name rather than left to a stack trace: without this file the deb carries electron-builder's own
+// postinst, which always takes the 0755 branch and leaves an app that will not start. On 2026-12-14 the first
+// version of this copy threw ENOENT against a smoke fixture and the red read as "the assembly is broken".
+if (!existsSync(join(template, 'deb-after-install.sh'))) {
+  console.error(`FAIL: ${join(template, 'deb-after-install.sh')} is missing, so the deb would carry electron-builder's own postinst - the one that decides chrome-sandbox's mode by testing user namespaces as root, always takes 0755, and leaves an app that will not start. Refusing to assemble a Linux package without it.`);
+  process.exit(1);
+}
 copyFileSync(join(template, 'deb-after-install.sh'), join(out, 'build', 'after-install.sh'));
 chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 // splash.html is part of the shell, not of any product: it is the opening screen every product that
