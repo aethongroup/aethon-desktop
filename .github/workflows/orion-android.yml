@@ -1384,9 +1384,19 @@ jobs:
           i=0
           while [ "$i" -lt "$CLEAR_ROUNDS" ]; do
             i=$((i + 1))
-            if ! curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" | grep -q '"advertised"'; then
+            # The pin, read as a field. This asked whether the body contained the string "advertised",
+            # which the live feed does not carry at all today (its keys are generated, staleAfter,
+            # generator, version_parity, products, parts) - so the loop exited on its first round every
+            # time and the wait it describes never happened. A failed read is COULD-NOT-RUN, not "the pin
+            # has gone": the two used to be the same answer.
+            if ! curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" -o /tmp/pin-feed.json; then
+              echo "CANNOT MEASURE: the feed could not be read on attempt $i, so whether the pin has left it is unknown"; exit 3
+            fi
+            PINS=$(node tools/release/feed-pin-count.mjs /tmp/pin-feed.json)
+            if [ "${PINS:-unread}" = "0" ]; then
               echo "the feed carries no pin any more (attempt $i)"; exit 0
             fi
+            echo "the feed still advertises ${PINS:-an unreadable number of} pin(s) (attempt $i/$CLEAR_ROUNDS)"
             echo "waiting for the pin to leave the feed ($i/$CLEAR_ROUNDS)"; sleep 15
           done
           if [ "$i" -ne "$CLEAR_ROUNDS" ]; then

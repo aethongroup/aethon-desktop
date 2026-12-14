@@ -385,8 +385,12 @@ jobs:
             *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
           esac
           v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
-          if grep -q '"version"' <<< "$v"; then
-            echo "ok   /version/sentrix/android answers $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("version"), d.get("file"))')"
+          # The value, not the key. Asking whether the body contained "version" passed on a nested key,
+          # on "version": "" and on any other product's document; it now reads the field and requires it
+          # to be a non-empty string, which is what "answers with a version" means.
+          v_ver=$(printf '%s' "$v" | python3 -c 'import sys,json;d=json.load(sys.stdin);v=d.get("version");print(v if isinstance(v,str) and v.strip() else "")' 2>/dev/null)
+          if [ -n "$v_ver" ]; then
+            echo "ok   /version/sentrix/android answers $v_ver $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("file"))')"
           else
             fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200 || true)"
           fi

@@ -1565,3 +1565,17 @@ comparison, and a comparison is provable on fixtures with no subject at all. Two
 Where a caller genuinely has no independent subject, say so with an explicit flag (`--no-control`) rather
 than letting a default make that choice silently. An explicit opt-out is a sentence a reader can audit; a
 default is not.
+
+## A check must compare a value; the presence of a key is not an answer (measured 2026-12-14)
+
+The screen that found this looked for checks grepping a JSON body instead of reading its field, and the
+worst of the 25 were three that only asked whether a key existed: `grep -q '"advertised"'`,
+`grep -q '"version"'`, `grep -q '"version"' <<< "$v"`. A check like that cannot be made to fail by any wrong
+value - `"advertised": false`, `"version": ""`, a nested object with the same key, or a body about a
+different product all pass it. One of the three was worse than weak: the live feed carries no `advertised`
+key at all while it is unpinned, so the wait it guarded exited on its first round every time.
+
+Two rules follow. A check reads the field and compares the value it means (`tools/release/feed-pin-count.mjs`
+counts pins; the version greps read `.version` and require a non-empty string). And each gets a planted case
+where the key is present with a wrong, empty or nested value, because a rule that only ever sees a good body
+is a rule nobody has watched fail.

@@ -127,6 +127,7 @@
     "tools/release/feed-keeps-rows.mjs",
     "tools/release/feed-readback.mjs",
     "tools/release/ferry-publish-install.sh",
+    "tools/release/feed-pin-count.mjs",
     "tools/release/fetch_rules.py",
     "tools/release/first-install-twenty.sh",
     "tools/release/fleet-sweep.mjs",
