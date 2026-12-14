@@ -324,6 +324,20 @@ public class MainActivity extends Activity {
                         Log.i(TAG, "viewport=" + value);
                     }
                 });
+                // Where the page starts on the SCREEN, not only where it starts in the window. A rect the page
+                // reports is measured from its own top-left, and the page does not start at the top of the
+                // screen: a status bar, a docked bar or a cutout can put it below. FERRY's gate missed a
+                // control by 2 device pixels on 14 December for exactly this and read as "the app opened the
+                // wrong picker" for two runs. Only the app can see this, so the app says it, and the gate
+                // adds it to every rect before it taps - and refuses to tap at all when this line is absent.
+                view.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        int[] loc = new int[2];
+                        view.getLocationOnScreen(loc);
+                        Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+                    }
+                });
                 // Now there is a document to hand the insets to, and the app's own bottom bar exists
                 // to dock the version line above. Both are repeated once the first paint has settled.
                 pushSafeAreas();
