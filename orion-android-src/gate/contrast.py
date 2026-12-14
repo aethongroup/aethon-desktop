@@ -252,9 +252,13 @@ def main():
     # five, the backdrop must be the fill this number was measured on, and the image must be the one the
     # baseline names.
     #
-    # The light figure is still the moving-wall measurement and is not on the same footing: no light sample
-    # existed on the fill when this was written, because the one run that produced one captured it while the
-    # dock was still coming up. It stays at 1.3 until a settled run says otherwise.
+    # The dark figure is PROVISIONAL until a run puts five painted frames behind it. Every reading it rests on
+    # came from a block where four of the five frames carried no label, so the "worst frame" had one candidate:
+    # that is one sample, not a spread, and a second painted frame may move it. The row now prints and records
+    # the frame count so the next reader can see which kind of number they have.
+    #
+    # The light figure is still the moving-wall measurement and is not on the same footing, and no valid light
+    # reading exists yet on the fill at all - the one run that produced a figure had label-free frames.
     ap.add_argument('--image', default='',
                     help='the runner image this reading came from, recorded beside the guest and refused when '
                          'it differs from the one the baseline names: the tolerance is tied to an image')
@@ -465,7 +469,7 @@ def main():
         rows.append({'label': L.get('t'), 'median': s['median'], 'p90': s['p90'], 'min': s['min'],
                      'spread': spread, 'box_median': s['box_median'], 'why': s.get('why', ''),
                      'whole_p05': s['whole_p05'], 'core': s['core'], 'found': s['found'],
-                     'px': s['px'], 'frame': worst + 1, 'frames': len(per_frame),
+                     'px': s['px'], 'frame': worst + 1, 'frames': len(bare_px),
                      'color': L.get('c'), 'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
                      'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
                      'painted': len(per_frame), 'lit': bool(lits)})
@@ -599,7 +603,13 @@ def main():
                     print('  not recording a rect for %s: this run is the first to see it, so its '
                           'geometry may be a pre-layout read. It is recorded on the next run.'
                           % r['label'])
-                keys.append('%s %.2f' % (k, r['median']))
+                keys.append('%s %.2f (%d of %d painted frames)' % (k, r['median'], r.get('painted', 0), r.get('frames', 0)))
+                # HOW MANY FRAMES STOOD BEHIND THE NUMBER, recorded beside it. On 2026-12-14 the dark block
+                # judged on 1 of 5 frames because the other four carried no label, and the baseline that
+                # followed would have looked exactly like one measured five times. A tolerance resting on a
+                # single frame moves when a second frame arrives, and the next reader calls that drift.
+                if r.get('median') is not None:
+                    baseline[key('frames', r['label'])] = r.get('painted', 0)
             if guest:
                 baseline['_guest'] = guest
             if image:
@@ -618,6 +628,11 @@ def main():
         print('COULD-NOT-RUN: %s' % tol_why)
         return 3
     print('  tolerance: %.2f (%s)' % (tol, tol_why))
+    thin = [r['label'] for r in rows if r.get('painted', 0) < len(frames)]
+    if thin:
+        print('  THIN: %s judged on fewer than %d frame(s) - a row that saw the label in one frame is one '
+              'sample, not a worst over five, and a baseline recorded from it will move when a second frame '
+              'arrives' % (', '.join(thin), len(frames)))
     under = [r for r in rows if r['median'] is not None and r['median'] < a.floor]
     regressions = []
     unbaselined = []
@@ -732,13 +747,20 @@ def main():
                      key=lambda r: r['median'], default=None)
     box_worst = min((r for r in rows if r['box_median'] is not None),
                     key=lambda r: r['box_median'], default=None)
+    # THE COUNT TRAVELS WITH THE NUMBER. A row that saw the label in one frame of five is one sample, not a
+    # worst over five, and the sentence that quotes it has to say which - otherwise the next reader compares a
+    # one-sample figure with a five-sample one and calls the difference drift.
+    def with_frames(r, v):
+        if not r:
+            return 'not measured'
+        n, m = r.get('painted', 0), r.get('frames', 0)
+        return 'worst %.2f (%s, %d of %d frames)' % (v, r['label'], n, m)
+
     print('PASS: at %s no label regressed on either row - glyph core: %s%s; label box: %s'
           % (where,
-             ('worst %.2f (%s)' % (core_worst['median'], core_worst['label'])) if core_worst
-             else 'not measured on any label',
+             with_frames(core_worst, core_worst['median']) if core_worst else 'not measured on any label',
              spread_note,
-             ('worst %.2f (%s)' % (box_worst['box_median'], box_worst['label'])) if box_worst
-             else 'not measured'))
+             with_frames(box_worst, box_worst['box_median']) if box_worst else 'not measured'))
     return 0
 
 
