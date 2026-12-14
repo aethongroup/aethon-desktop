@@ -1442,6 +1442,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          # Say which command died. On 2026-12-14 this step exited 1 with no message at all, immediately
+          # after the asset listing: the shell's own -e ended it on the next command and nothing was
+          # printed, so the log held the ls and then a failure. A step that can fail without a message is
+          # the same defect as a gate that reads exit 3 as success - the reader has to guess, and the guess
+          # is always "the release is broken" rather than "this command returned non-zero".
+          trap 'rc=$?; echo "FAIL: this step stopped at line $LINENO (exit $rc): $BASH_COMMAND"; exit $rc' ERR
           mkdir -p "$GITHUB_WORKSPACE/assets"
           cd "$GITHUB_WORKSPACE/assets"
           echo "collected from the legs:"
