@@ -124,6 +124,32 @@ def main():
         return best.map((e, i) => ({i, text: (e.textContent || '').trim()}));
       })()
     """) or []
+    # The console is not there the moment the window is: the app paints an opening first and ignores input
+    # until it is done, so a single read at eight seconds found an empty page twice and called a console
+    # that was plainly on screen "no screens". This waits for the tab bar itself - the thing being
+    # measured - and gives up loudly rather than photographing the opening.
+    for attempt in range(30):
+        if len(tabs) >= 3:
+            break
+        time.sleep(2)
+        tabs = c.js("""
+          (() => {
+            const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+            const cand = [...document.querySelectorAll('button, a, [role=tab], li, .tab')]
+              .filter(e => vis(e) && (e.textContent || '').trim().length >= 2
+                           && (e.textContent || '').trim().length <= 24);
+            const byParent = new Map();
+            for (const e of cand) {
+              const p = e.parentElement; if (!p) continue;
+              if (!byParent.has(p)) byParent.set(p, []);
+              byParent.get(p).push(e);
+            }
+            let best = null, bestN = 0;
+            for (const [p, els] of byParent) { if (els.length > bestN) { bestN = els.length; best = els; } }
+            if (!best || bestN < 3) return [];
+            return best.map((e, i) => ({i, text: (e.textContent || '').trim()}));
+          })()
+        """) or []
     print(f"tabs found: {len(tabs)} -> {[t['text'] for t in tabs]}")
 
     for n, t in enumerate(tabs):
