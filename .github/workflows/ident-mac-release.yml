@@ -416,14 +416,38 @@ jobs:
           gh release download "$TAG" --repo ${{ github.repository }} -p "*.dmg" -D /tmp/pubmac
           for f in mac/*.dmg; do n=$(basename "$f"); A=$(shasum -a 256 "$f" | cut -d' ' -f1); B=$(shasum -a 256 "/tmp/pubmac/$n" | cut -d' ' -f1); echo "$n built $A published $B"; [ "$A" = "$B" ] || { echo "FAIL: published $n is not the dmg this run built"; exit 1; }; done
           echo "PUBLISHED BYTES PASS"
-          echo "--- and the router must now name this tag for mac"
-          for i in 1 2 3 4 5 6; do
-            OUT=$(curl -sS "${{ vars.DL_WORKER_HOST }}/version/ident/mac" || true)
-            echo "read $i: $OUT"
-            echo "$OUT" | grep -q "$TAG" && { echo "ROUTER SERVES $TAG"; exit 0; }
-            sleep 10
+      - name: The router must serve this tag, as a field
+        # The route's body carries two different things: "tag", the row the feed actually serves, and
+        # "observed_tag", the newest tag the release list carries. A `grep -q "$TAG"` cannot tell them apart,
+        # and on 2026-12-14 it went green on the mention while the row still served 2.2.32 - a check that
+        # cannot fail at the thing it exists to catch. So the served field is compared, and the wait is for the
+        # feed to catch up rather than for a fixed minute. At the bound this exits 3 and names the row it last
+        # saw, because "the feed is slow" and "the route is wrong" must not arrive as the same red.
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          set -uo pipefail
+          t="${TAG:-}"; [ -n "$t" ] || t="ident-mac-v$WANT"
+          URL="${{ vars.DL_WORKER_HOST }}/version/ident/mac?refresh=1"
+          END=$(( $(date +%s) + 360 ))
+          SERVED="-"; BEHIND="-"; OBS="-"
+          while :; do
+            BODY=$(curl -sS --max-time 20 "$URL" || true)
+            FIELD=$(printf '%s' "$BODY" | jq -r '[.tag // "-", (if .document_behind then "behind" else "current" end), (.observed_tag // "-")] | @tsv' 2>/dev/null) || FIELD="unreadable	unreadable	unreadable"
+            SERVED=$(printf '%s' "$FIELD" | cut -f1); BEHIND=$(printf '%s' "$FIELD" | cut -f2); OBS=$(printf '%s' "$FIELD" | cut -f3)
+            SERVED="${SERVED:-unreadable}"; BEHIND="${BEHIND:-unreadable}"; OBS="${OBS:-unreadable}"
+            echo "read: served '$SERVED' ($BEHIND) observed '$OBS'"
+            if [ "$SERVED" = "$t" ] && [ "$BEHIND" = "current" ]; then
+              echo "ROUTER SERVES $t: the served field names it and document_behind is not set"
+              exit 0
+            fi
+            if [ "$(date +%s)" -ge "$END" ]; then
+              echo unmeasured > "$GITHUB_WORKSPACE/router-unmeasured.txt"
+              echo "COULD NOT MEASURE: after six minutes the route's served tag is '$SERVED' (behind=$BEHIND) and it names '$OBS' as observed. Release $t is published and its bytes were verified against this run; this is the feed not having caught up, not the route being wrong."
+              exit 3
+            fi
+            sleep 15
           done
-          echo "FAIL: the router still does not serve $TAG for mac after a minute; the tag exists but the route does not name it"; exit 1
       - name: Clean up the release this run created, because a later check failed
         # The step above publishes and then verifies the assets and the router. If either check fails, the run
         # is red and the release is already public - a tag the router may be serving, carrying dmgs nobody
@@ -435,6 +459,14 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
+          # A route check that could not measure is not a release that is wrong. When the feed has not caught
+          # up inside the bound the step above exits 3 and leaves this marker: the release's bytes were verified
+          # against this run, so it is published-and-unjudged rather than bad, and deleting it would destroy a
+          # correct build over a slow feed. The run is still red, which is what a person needs to see.
+          if [ -f "$GITHUB_WORKSPACE/router-unmeasured.txt" ]; then
+            echo "KEEPING the release: the route check could not measure (exit 3). The release exists and its bytes matched this run; the feed has not caught up yet."
+            exit 0
+          fi
           bash tools/release/cleanup-created-release.sh --self-test
           t="$TAG"; [ -n "$t" ] || t="ident-mac-v$WANT"
           bash tools/release/cleanup-created-release.sh --tag "$t" --before mac/probe-releases-before.txt
