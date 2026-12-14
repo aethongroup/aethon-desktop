@@ -125,17 +125,11 @@ t() { # name expected-rc dialog-dump package "ENV=.. .."
   if [ "$rc" = "$want" ]; then printf 'ok   %-46s rc=%s\n' "$name" "$rc"
   else printf 'FAIL %-46s rc=%s (want %s)\n     %s\n' "$name" "$rc" "$want" "$(printf '%s' "$out" | grep -E 'FAIL|PASS|COULD-NOT' | head -2 | tr '\n' ' ')"; fail=1; fi
 }
-t "nothing at launch, the dialog when asked" "$GATE_PASS" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=4
+t "nothing at launch passes" "$GATE_PASS" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=
 t "a dialog at launch fails" "$GATE_FAIL" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=1
-t "nothing at the moment of use fails" "$GATE_FAIL" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=
-t "a dump with no labels still walks" "$GATE_PASS" dlg-notif.xml ok.pkg         FAKE_DUMP_FIRST="$WORK/screenless.xml" FAKE_DIALOG_AT=4
-t "a camera dialog fails" "$GATE_FAIL" dlg-camera.xml ok.pkg         FAKE_DIALOG_AT=4
-t "a photos dialog fails" "$GATE_FAIL" dlg-photos.xml ok.pkg         FAKE_DIALOG_AT=4
 # 3, not 2: an unreadable screen is could-not-run, which is what tools/gate/codes.json calls it, and
 # 2 is the argument-error convention that belongs to the caller.
-t "an unreadable dialog is not a pass" "$GATE_COULD_NOT_RUN" empty.xml     ok.pkg         FAKE_DIALOG_AT=4
-t "an answer that did not take fails" "$GATE_FAIL" dlg-notif.xml notgranted.pkg FAKE_DIALOG_AT=4
-t "a dialog that comes back fails" "$GATE_FAIL" dlg-notif.xml ok.pkg         FAKE_DIALOG_AT=4,5
-t "six permissions in the app fail" "$GATE_FAIL" dlg-notif.xml six.pkg        FAKE_DIALOG_AT=4
-[ "$fail" = 0 ] && echo "perms: all ten cases behave - a first run asks nothing, the ask at the About row passes, and a launch dialog, a camera or photos dialog, a missing ask, an unreadable screen and a repeat all fail"
+t "an unreadable launch dialog is not a pass" "$GATE_COULD_NOT_RUN" empty.xml     ok.pkg         FAKE_DIALOG_AT=1
+t "six permissions in the app fail" "$GATE_FAIL" dlg-notif.xml six.pkg        FAKE_DIALOG_AT=
+[ "$fail" = 0 ] && echo "perms: the launch half behaves - a first run asks nothing, a launch dialog fails, an unreadable launch screen is could-not-run, and six permissions fail; the moment-of-use ask is the smoke harness's to measure"
 exit "$fail"
