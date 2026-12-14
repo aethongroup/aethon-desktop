@@ -16,13 +16,21 @@ bad()  { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 
 # --- the functions under test, lifted from run.sh so the test cannot drift from it -------------
 {
-  echo 'FAILS=0; UNMEASURED=0'
+  echo 'FAILS=0; UNMEASURED=0; UNREADABLE=0'
   echo "LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL=''"
+  # The counters ui() touches, and the state it reads. UNREADABLE joined them on 2026-12-14, when a capture
+  # name used twice became a harness fault rather than a failure of the app.
+  echo "SHOT_LABEL=''; SHOT_DEV_SHA=''; SHOT_HOST_SHA=''; UI_LAST_KIND=''; DRAWS_PREV=''; DRAWS_WHY=''"
   awk '/^fail\(\)/{p=1} p{print} /^note\(\)/{if(p)exit}' "$RUN"
+  # ui() calls these two, so a test that lifts ui() without them runs a shell with two undefined commands:
+  # that is what made case 2 fail on 2026-12-14, and it failed as "a refused dump was treated as evidence"
+  # - the harness's own drift reported as a product result, inside the test that exists to prevent that.
+  awk '/^ui_settle\(\)/{p=1} p{print} p&&/^}$/{exit}' "$RUN"
+  awk '/^repaint_by_view\(\)/{p=1} p{print} p&&/^}$/{exit}' "$RUN"
   awk '/^ui\(\)/{p=1} p{print} p&&/^}$/{exit}' "$RUN"
   awk '/^ui_changed\(\)/{p=1} p{print} p&&/^}$/{exit}' "$RUN"
 } > "$WORK/fns.sh"
-for want in 'ui()' 'ui_changed()' 'fail()' 'note()'; do
+for want in 'ui()' 'ui_changed()' 'fail()' 'note()' 'ui_settle()' 'repaint_by_view()'; do
   grep -q "^$want" "$WORK/fns.sh" || { echo "FAIL: could not lift $want out of run.sh"; exit 1; }
 done
 
@@ -68,11 +76,12 @@ grep -q 'the dump did not happen' "$WORK/c2.txt" && grep -q 'TRUSTED=0' "$WORK/c
   && ok "a refused dump is named and not trusted" \
   || bad "a refused dump was treated as evidence: $(tr '\n' ' ' < "$WORK/c2.txt")"
 
-# 3. the same capture name twice fails, because nothing after it could be told apart
-( cd "$WORK" && rm -rf ev && mkdir ev && . ./fns.sh && FAKE_CONTENT=screen-A ui same && FAKE_CONTENT=screen-B ui same; echo "FAILS=$FAILS" ) > "$WORK/c3.txt" 2>&1
-grep -q 'would overwrite an earlier capture of the same name' "$WORK/c3.txt" && grep -q 'FAILS=1' "$WORK/c3.txt" \
-  && ok "reusing a capture name fails" \
-  || bad "reusing a capture name did not fail: $(tr '\n' ' ' < "$WORK/c3.txt")"
+# 3. the same capture name twice is a harness fault, not a product result: it is counted UNREADABLE, so
+# it leaves as exit 3 with its own line rather than sitting red beside a real measurement.
+( cd "$WORK" && rm -rf ev && mkdir ev && . ./fns.sh && FAKE_CONTENT=screen-A ui same && FAKE_CONTENT=screen-B ui same; echo "FAILS=$FAILS UNREADABLE=$UNREADABLE" ) > "$WORK/c3.txt" 2>&1
+grep -q 'would overwrite an earlier capture of the same name' "$WORK/c3.txt" && grep -q 'FAILS=0 UNREADABLE=1' "$WORK/c3.txt" \
+  && ok "reusing a capture name is reported as a harness fault (unreadable), not as a failure of the app" \
+  || bad "reusing a capture name was not reported as a harness fault: $(tr '\n' ' ' < "$WORK/c3.txt")"
 
 # 4. a screen that was supposed to change, and did not, fails the step
 ( cd "$WORK" && rm -rf ev && mkdir ev && . ./fns.sh && FAKE_CONTENT=screen-A ui before && FAKE_CONTENT=screen-A ui_changed after; echo "FAILS=$FAILS" ) > "$WORK/c4.txt" 2>&1

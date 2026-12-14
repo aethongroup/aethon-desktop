@@ -289,7 +289,11 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   # harness read that stale file as the screen after the back press. So: a new device path per
   # capture, no host name used twice, and the dump command has to say it dumped.
   if [ -e "ev/ui-$label.xml" ]; then
-    fail "the capture for $label would overwrite an earlier capture of the same name, so nothing after it could be told apart from the one before it"
+    # UNREADABLE, not FAIL: a name used twice is a defect in this script, and the run that hits it has
+    # measured nothing on that row. Counting it as a failure put a red beside a real result on 2026-12-14
+    # (the upgrade-v4-sheet retry loop asked for the same name nine times), so the product looked like the
+    # thing that broke. A harness fault is its own outcome and leaves as exit 3, with the sentence below.
+    unreadable "the capture for $label would overwrite an earlier capture of the same name, so nothing after it could be told apart from the one before it - this is a fault in this script, not a result about the app"
   fi
   UI_SEQ=$((UI_SEQ+1)); dev="/sdcard/ui-${UI_SEQ}.xml"
   # Wait for the window to stop drawing before asking for the dump. uiautomator's dump waits for an idle
@@ -700,15 +704,21 @@ PY
         # that no format row existed. The main flow waits up to 60 s for a row; this waits 45 s, and says
         # which reading it settled on.
         V4_FMT=""
+        # One capture name per reading. The loop used to call ui upgrade-v4-sheet on every pass, so the
+        # second reading hit the duplicate-name guard and the run went red on the harness while the row it
+        # was measuring never got an answer. Each reading keeps its own file, and the last one read is the
+        # one the messages below name.
+        V4_SHEET_FILE=""
         for attempt in 1 2 3 4 5 6 7 8 9; do
           sleep 5
-          ui upgrade-v4-sheet
-          V4_FMT=$(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'mp4|best|m4a|mp3' | head -1)
+          ui "upgrade-v4-sheet-$attempt"
+          V4_SHEET_FILE="ev/ui-upgrade-v4-sheet-$attempt.xml"
+          V4_FMT=$(grep -o 'text="[^"]*"' "$V4_SHEET_FILE" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'mp4|best|m4a|mp3' | head -1)
           [ -n "$V4_FMT" ] && { note "the published build's sheet named a format row on reading $attempt: $V4_FMT"; break; }
         done
         if [ -z "$V4_FMT" ]; then
-          note "the sheet on the published build named no format row this script can tap (texts: $(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | tr '\n' ' ' | cut -c1-180)), so no download was asked for"
-        elif tap_text ev/ui-upgrade-v4-sheet.xml "$V4_FMT" >/dev/null 2>&1; then
+          note "the sheet on the published build named no format row this script can tap (texts: $(grep -o 'text="[^"]*"' "${V4_SHEET_FILE:-/dev/null}" 2>/dev/null | sed 's/text="//;s/"$//' | tr '\n' ' ' | cut -c1-180)), so no download was asked for"
+        elif tap_text "${V4_SHEET_FILE:-ev/ui-upgrade-v4-sheet-1.xml}" "$V4_FMT" >/dev/null 2>&1; then
           V4_FMT_TAPPED=yes
           note "tapped the format row \"$V4_FMT\" on the published build, which is the tap that asks for a file"
           # What the folder holds at the moment the item is queued. A queue item that finishes leaves the
