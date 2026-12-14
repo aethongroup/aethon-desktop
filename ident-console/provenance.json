@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
-  "bytes": 1409619,
-  "fetched_at": "2026-12-14T08:56:32Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49248932378; this is the script production serves",
+  "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435",
+  "bytes": 1410406,
+  "fetched_at": "2026-12-14T09:37:20Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49256019720; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -226,6 +226,12 @@
    "bytes": 401230,
    "sha256": "2b04a924f3274a12832a637595c8c37eea2ab32157d1c733d0bf93a0be195aa1",
    "note": "signed-out first screen is the template gallery; the web tree carries 96 language packs and a catalog.js (105 generated files)."
+  },
+  {
+   "at": "2026-12-14T09:37:20Z",
+   "bytes": 1410406,
+   "sha256": "b66b8817f08584098f0a14da5e0f15e4713b3cfc2ec489774ffcf69006139435",
+   "note": "recorded at upload time by deploy run 49256019720"
   }
  ],
  "page": {
