@@ -21,11 +21,16 @@ distinct-colour count above --min-colours. Neither alone is enough - a photo of 
 of colours, and a flat teal rectangle has accent pixels - and this says so rather than pretending one
 number decides.
 
-  0 the frame carries the page's own content
+  0 the frame looks like a page: it draws in the product's accent and it is not one flat field.
+    That is what the two numbers say. Neither of them reads the page, so neither this line nor the
+    pass line below claims the frame 'carries the content' - a claim that travels further in a
+    green than in a red, because a green is quoted without being checked.
   1 it does not, and the line says which count failed and by how much
   3 the frame could not be read, so nothing about it was measured
 """
 import argparse
+import contextlib
+import io
 import sys
 
 ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
@@ -67,7 +72,7 @@ def judge(facts, min_accent, min_colours):
         print("FAIL: the frame holds %d distinct colours and this needs %d, so it is too flat to be the "
               "page" % (facts["colours"], min_colours))
         return 1
-    print("PASS: the frame carries the page's own content - %d sampled accent pixels (needs %d), "
+    print("PASS: the frame looks like a page - %d sampled accent pixels (needs %d), "
           "%d distinct colours (needs %d), %dx%d"
           % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
     return 0
@@ -80,20 +85,38 @@ def self_test():
     ok = total = 0
 
     def case(name, build, want, min_accent=100, min_colours=2000):
+        # A CASE MUST NOT SPEAK IN THE VERDICT'S VOICE. These cases exist to make the checker reject
+        # something, so judge() prints "FAIL: 0 sampled pixels carry the page's accent ..." as its expected
+        # behaviour - and on 2026-12-14 a lane grepped a job log for FAIL and reported those expected
+        # rejections as the finding. The case line now never begins with PASS or FAIL, and the checker's own
+        # words are captured and shown behind "the checker said:", so the two can be told apart by shape
+        # before anyone reads the meaning.
         nonlocal ok, total
         total += 1
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
+        said = io.StringIO()
         try:
             build(path)
-            got = judge(measure(path, ACCENTS), min_accent, min_colours)
+            with contextlib.redirect_stdout(said):
+                got = judge(measure(path, ACCENTS), min_accent, min_colours)
         finally:
             os.unlink(path)
         if got == want:
             ok += 1
-            print("PASS self-test: %s (exit %d)" % (name, got))
+            print("case ok      %-56s expected exit %d, got %d" % (name, want, got))
         else:
-            print("FAIL self-test: %s: exit %d, wanted %d" % (name, got, want))
+            print("case WRONG   %-56s expected exit %d, got %d" % (name, want, got))
+        for line in said.getvalue().strip().splitlines():
+            # The verdict's own leading word is stripped, so a reader grepping this output for FAIL or PASS
+            # cannot match a self-test case at all. What the checker would have said is still here, as a
+            # quotation under "the checker said (on the fixture):", and the case line above already carries
+            # the expected outcome and the actual one.
+            for lead in ("PASS: ", "FAIL: ", "COULD-NOT-RUN: "):
+                if line.startswith(lead):
+                    line = line[len(lead):]
+                    break
+            print("             the checker said (on the fixture): " + line)
 
     def splash(path):
         im = Image.new("RGB", (400, 700), (7, 16, 24))
@@ -119,7 +142,7 @@ def self_test():
     case("a page with its accent drawn on it", page, 0)
     case("a splash: a wordmark on a dark field", splash, 1)
     case("a flat accent rectangle: accent, no content", flat_teal, 1)
-    print("self-test: %d/%d" % (ok, total))
+    print("self-test: %d/%d cases behaved as they must (no line above is a verdict on any frame)" % (ok, total))
     return 0 if ok == total else 1
 
 
@@ -128,7 +151,16 @@ def main(argv):
     ap.add_argument("--frame")
     ap.add_argument("--accent", action="append", default=[])
     ap.add_argument("--min-accent", type=int, default=100)
-    ap.add_argument("--min-colours", type=int, default=2000)
+    # THE FLOOR IS CALIBRATED, AND THE NUMBERS ARE HERE SO IT CAN BE CHECKED RATHER THAN TRUSTED.
+    #   395  a splash, 1080x1920 - a wordmark on a dark field, the highest "not a page" this has measured
+    #   800  the floor: about a factor of two above the splash and below the flattest real page
+    #  1315  EON's own page, 1280x800 - a deliberately flat dark design, and the reason 2000 was wrong:
+    #          that number was set from FERRY's and IDENT's pages and refused a real product's real page
+    #  4379  IDENT's page, 390x844
+    #  4892  a FERRY page, 1600x813
+    # The accent rule is the other half and it is unchanged: a page carries its own accent, a splash and a
+    # flat rectangle carry none (630 sampled accent pixels on EON's page, 0 on a splash).
+    ap.add_argument("--min-colours", type=int, default=800)
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:

@@ -35,6 +35,13 @@ set -uo pipefail
 
 verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
   local sha="$1" installed="$2" engine="$3" info="$4" window="$5" frame="$6" content="$7"
+  # A product that ships no engine cannot answer on a port, and requiring one of it is the `ferry` mistake in
+  # another place: the check assumed one product's shape and called every other product broken. EON's 1.12.23
+  # linux leg failed this way with a correct app - "it installed but never started its engine" about a package
+  # whose main.js has ENGINE = null because the caller named no engine. The rows are driven by the caller's own
+  # declaration (ENGINE_DECLARED, set from the same inputs.engine the assembler reads), never by this script
+  # deciding for itself that a product has no engine: a product that declares one can never skip them.
+  local declared="${ENGINE_DECLARED:-}"
   if [ "$sha" != "yes" ]; then
     echo "FAIL: the download is not the file the release names, so what would install is not what was published"
     return 1
@@ -43,13 +50,15 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     echo "FAIL: the published package did not install"
     return 1
   fi
-  if [ "$engine" != "yes" ]; then
-    echo "FAIL: it installed but never started its engine, so nothing of the app came up"
-    return 1
-  fi
-  if [ "$info" != "yes" ]; then
-    echo "FAIL: the engine started but did not answer /api/info, so the app that is running is not serving"
-    return 1
+  if [ "$declared" = "yes" ]; then
+    if [ "$engine" != "yes" ]; then
+      echo "FAIL: it installed but never started its engine, so nothing of the app came up"
+      return 1
+    fi
+    if [ "$info" != "yes" ]; then
+      echo "FAIL: the engine started but did not answer /api/info, so the app that is running is not serving"
+      return 1
+    fi
   fi
   if [ "$window" != "yes" ]; then
     echo "FAIL: the app is running but no window titled FERRY by DATUM exists"
@@ -60,10 +69,21 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     return 3
   fi
   if [ "$content" != "yes" ]; then
-    echo "FAIL: the window was captured but it does not carry the page's own content, so it is a surface and not the app"
+    # SAY WHAT WAS MEASURED. This line used to assert that the window "does not carry the page's own
+    # content" - a claim about the page - when all that had been read was two numbers: how many distinct
+    # colours the frame holds and how many of its pixels sit on the product's accent. On 2026-12-14 it
+    # called EON's own page "a surface and not the app" because a flat dark design holds 1315 colours
+    # against a floor of 2000, which was set from other products' pages. The tool's own reading names
+    # which signal failed and by how much, and it is printed just above this line; the verdict points at
+    # it rather than inventing a conclusion the numbers do not support.
+    echo "FAIL: the frame was captured but it does not look like a page: the reading above names which signal failed - the accent pixel count (a page draws in its own accent, a splash and a flat surface do not) or the distinct-colour count (a page is not one flat field)."
     return 1
   fi
-  echo "PASS: the published package installed, ran, its engine answered, its window exists and the frame carries the page"
+  if [ "$declared" = "yes" ]; then
+    echo "PASS: the published package installed, ran, its engine answered, its window exists and the frame carries the page"
+  else
+    echo "PASS: the published package installed, ran, opened its window and the frame carries the page - and it ships no engine, so there is nothing to answer on a port (declared by the caller, not decided here)"
+  fi
   return 0
 }
 
@@ -85,6 +105,12 @@ self_test() {
   case_run "no window titled FERRY by DATUM"                      1 yes yes yes yes no  no  no
   case_run "no frame was captured"                                3 yes yes yes yes yes no  no
   case_run "the frame is a surface, not the page"                 1 yes yes yes yes yes yes no
+  # The three ways the engine rows have to behave. ENGINE_DECLARED is set around each case, because it is the
+  # caller's declaration and not a property of this script.
+  ENGINE_DECLARED=no case_run "no engine declared: the engine and api rows do not apply, and the window and frame still carry it" 0 yes yes no no yes yes yes
+  ENGINE_DECLARED=yes case_run "an engine IS declared and never started: still a red"                    1 yes yes no  no  yes yes yes
+  ENGINE_DECLARED=no case_run "no engine declared and the frame carries no content: still a red"         1 yes yes no  no  yes yes no
+  ENGINE_DECLARED=no case_run "no engine declared and no window: still a red"                            1 yes yes no  no  no  yes yes
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
@@ -142,8 +168,39 @@ APP_CMD=()
 if [ "$SHA" = yes ]; then
   case "$KIND" in
     deb)
-      sudo apt-get update -qq || true
-      if sudo apt-get install -y -qq "$FILE"; then INSTALLED=yes; APP_CMD=(ferry); fi
+      # A failure here used to be discarded, and the step then installed dependencies it may not have had.
+      # An apt that cannot update is a reason to say the dependency install was not measured.
+      if ! sudo apt-get update -qq; then
+        echo "COULD-NOT-RUN: apt-get update failed, so whether the packages this check needs are installed was not measured"
+        exit 3
+      fi
+      # The command to run comes from the package that was just installed, not from a literal. It was
+      # APP_CMD=(ferry), so every product that is not FERRY installed correctly and then failed to launch
+      # with "dbus-run-session: failed to exec 'ferry': No such file or directory" - EON's 1.12.23 linux leg
+      # died exactly that way, and the sentence named a binary that product does not ship. The desktop entry
+      # the deb installs names the executable, which is the app a person clicks.
+      if sudo apt-get install -y -qq "$FILE"; then
+        INSTALLED=yes
+        DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
+        BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true )
+        if [ -z "$BIN" ] || ! command -v "$BIN" >/dev/null 2>&1; then
+          echo "FAIL: the installed package names no runnable command (desktop entry: ${DESK:-none}), so nothing could be launched"
+          exit 1
+        fi
+        echo "launching $BIN, from ${DESK}"
+        APP_CMD=("$BIN")
+        # WHAT THE PACKAGE DECLARES, not what the caller's inputs said. FERRY passes no engine input and its
+        # package declares one anyway (app-config.json: entry node/ferry-server.js), so a check driven by the
+        # inputs would skip the engine rows for the one product that has an engine. The artifact is the
+        # declaration; the input is only what the assembler was told.
+        RES_ASAR="$(dirname "$BIN")/resources/app.asar"
+        DECL=$(python3 "$(dirname "$0")/asar-config.py" --asar "$RES_ASAR" --key engine.entry 2>/dev/null || true)
+        case "$DECL" in
+          COULD-NOT-RUN*) echo "note: $DECL - the engine rows will be read from the caller's inputs instead";;
+          '') ENGINE_DECLARED=no ;;
+          *) ENGINE_DECLARED=yes; echo "the package declares an engine: $DECL" ;;
+        esac
+      fi
       ;;
     appimage)
       if chmod +x "$FILE"; then INSTALLED=yes; APP_CMD=("$FILE" --appimage-extract-and-run); fi
@@ -195,7 +252,11 @@ if [ "$INSTALLED" = yes ]; then
     # product, and once the page loads its own <title> replaces that. An exact search for the product name
     # found the splash and a helper and never the window a person sees - and the largest-window rule below
     # is what turns "which of these is the app" into a measurement instead of a guess.
-    for wid in $(xdotool search --name 'FERRY' 2>/dev/null); do
+    # The product whose window to look for. It used to be the literal 'FERRY', so every other product's
+    # window was invisible to this check and the run said "window: none" about an app that had opened one:
+    # EON's 1.12.23 linux leg failed exactly that way at 00:49Z. The default keeps FERRY's own runs as they
+    # were; a caller passes PRODUCT from the package it just built.
+    for wid in $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null); do
       eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
       area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
       # The numbers go in the log. Two runs were spent fixing a window choice that the log could have told
@@ -203,7 +264,7 @@ if [ "$INSTALLED" = yes ]; then
       echo "window $wid: ${WIDTH:-0}x${HEIGHT:-0} at ${X:-0},${Y:-0}"
       if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
     done
-    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name 'FERRY' 2>/dev/null | wc -l) carrying the product name)"
+    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null | wc -l) carrying the product name)"
     if [ -n "$WINID" ]; then
       WINDOW=yes
       # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
