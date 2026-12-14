@@ -606,6 +606,16 @@ def main():
             if any(abs(int(now[i]) - int(was[i])) > 1 for i in range(4)):
                 moved.append((r['label'], was, now))
 
+    if mask_moved:
+        print('COULD-NOT-RUN: at %s the glyph-core reading differs from the committed baseline by more than '
+              'the tolerance on %d label(s), which is a change of instrument rather than a change in the app: '
+              '%s' % (where, len(mask_moved),
+                      '; '.join('%s %.2f was %.2f (%+.2f)' % (r['label'], r['median'], was, r['median'] - was)
+                                for r, was in mask_moved)))
+        print('              The mask is relative now and the painted frame is the painted one (2026-12-14). '
+              'Re-record the core baseline with --record and a stated reason, and do not read this row as a '
+              'verdict until that baseline exists.')
+        return 3
     for r in under:
         print('under %s:1 - %s at %.2f (core median)' % (a.floor, r['label'], r['median']))
     if unbaselined:
@@ -644,16 +654,6 @@ def main():
               'verdict: %s' % (len(box_unbaselined), ', '.join(r['label'] for r in box_unbaselined)))
         print('              It is recorded by the next --record run on a guest you trust; it has never had '
               'a baseline of its own, and this run does not invent one.')
-    if mask_moved:
-        print('COULD-NOT-RUN: at %s the glyph-core reading differs from the committed baseline by more than '
-              'the tolerance on %d label(s), which is a change of instrument rather than a change in the app: '
-              '%s' % (where, len(mask_moved),
-                      '; '.join('%s %.2f was %.2f (%+.2f)' % (r['label'], r['median'], was, r['median'] - was)
-                                for r, was in mask_moved)))
-        print('              The mask is relative now and the painted frame is the painted one (2026-12-14). '
-              'Re-record the core baseline with --record and a stated reason, and do not read this row as a '
-              'verdict until that baseline exists.')
-        return 3
     if nocore:
         print('COULD-NOT-RUN: at %s the glyph core could not be found for %d label(s) this baseline has a '
               'core figure for: %s'
