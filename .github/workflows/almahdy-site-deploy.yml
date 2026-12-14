@@ -393,9 +393,18 @@ jobs:
             sleep 5
           done
           echo "deployment /api/health: status=$S content-type=$CT"
-          case "$CT" in
-            application/json*) echo "PROMOTE OK: $ADDR answers an API path as data (HTTP $S), so the Functions are in this upload" ;;
-            *) echo "FAIL: the deployment at $ADDR answers an API path with '$CT' after 60s, not data - the Functions are not in the upload"; exit 1 ;;
+          # Production must answer the product's own health shape, not any JSON. On 14 Dec the live
+          # site answered {"error":"auth"} on /api/health and the lenient reading below passed it as
+          # "the Functions are in this upload" - so a deploy that shipped a tree without the public
+          # health route would have gone green. The lenient reading stays for previews, which have no
+          # production bindings; production gets the shape.
+          case "$S:$CT" in
+            200:application/json*)
+              case "$BODY" in
+                *'"ok":1'*|*'"ok": 1'*) echo "PROMOTE OK: $ADDR answers /api/health with the product's shape (HTTP 200, $BODY)" ;;
+                *) echo "FAIL: $ADDR answers /api/health with HTTP 200 but not the product's health shape (body: $BODY) - an auth error is not a health answer, and this tree is missing the public route"; exit 1 ;;
+              esac ;;
+            *) echo "FAIL: the deployment at $ADDR answers /api/health $S '$CT' after 60s, not the product's health shape - the Functions are not in the upload"; exit 1 ;;
           esac
 
       - name: The edge serves this build, not a mix
