@@ -1649,3 +1649,22 @@ than on the page count. And print the denominator: "scanned 568 runs from the la
 whether a clean result is a fact or a short window, where "no zero-job runs" on its own says nothing about how
 much was looked at. Every scan in this repository that walks a paginated API should be able to say how many
 items it saw and where it stopped.
+
+## A probe that is never invoked is not a probe, and it reads as a clean bill of health (measured 2026-12-14)
+
+`tools/ci/webview-tile-probe.sh` exists, is careful, and measures exactly the thing three releases were
+arguing about: whether the WebView command-line file is honoured and what the screen and density actually
+are. Nothing invoked it. Not the emulator action, not `orion-android.yml`, not any gate script. So on
+2026-12-14 ORION's gate logged `tile memory limits exceeded` 59 times with the flags file in place and
+`ro.debuggable=1`, and "the flags were honoured" was read off a property instead of measured - because the
+instrument that would have answered it was sitting in the tree unused.
+
+The same sweep found `tools/ci/zero-job-runs.py`, which detects runs GitHub created and never gave a job
+to - the exact failure a workflow file with one bad operand produces. It had never run either, and two
+ORION runs with 0 jobs went by before a person noticed by eye.
+
+A script in `tools/ci` is not part of the gate until something invokes it, and its presence makes the tree
+look more careful than it is. The check is mechanical and cheap: for every script under `tools/ci`, name
+the workflow or gate that invokes it, and treat "nothing" as a finding - dead and deleted, or meant to run
+and wired in. Fixtures: `webview-tile-probe.sh` (wired in by 3ca098b8d) and `zero-job-runs.py` (still
+uninvoked).
