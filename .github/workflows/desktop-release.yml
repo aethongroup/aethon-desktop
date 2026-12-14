@@ -1460,7 +1460,7 @@ jobs:
           # answers 404 for a draft while the same release comes back fine under the alias. Resolve a draft
           # by id (gh release view --json databaseId), never through the tag endpoint.
           git tag "$TAG" >/dev/null 2>&1; TAG_LOCAL_RC=$?
-          echo "  [git tag $TAG] exit $TAG_LOCAL_RC$([ "$TAG_LOCAL_RC" -ne 0 ] && echo ' - ignored: the ref below is what decides' || true)"
+          echo "tag: local 'git tag $TAG' exit $TAG_LOCAL_RC at $(date -u +%H:%M:%SZ)$([ "$TAG_LOCAL_RC" -ne 0 ] && echo ' - ignored: the ref below is what decides' || true)"
           # A tag push that fails for any reason other than "already there" used to be swallowed by a note,
           # and the failure then surfaced three lines later as "tag <tag> doesn't exist in the repo, aborting
           # due to --verify-tag" - a message about the symptom, with the reason gone. On 2026-12-13 that cost
@@ -1478,8 +1478,10 @@ jobs:
           # nothing and the same words came back twice. The API creates the ref from the commit and says
           # what it objected to when it objects. Same fix, same reason, as ferry-android-release.yml:281,
           # where the android lane hit this on 0.1.2; the shared desktop path never got it.
-          TAG_SHA=$(git rev-parse HEAD); TAG_SHA_RC=$?
-          echo "  [git rev-parse HEAD] exit $TAG_SHA_RC -> ${TAG_SHA:-nothing}"
+          # Under `set -e` a failing command substitution ends the step at the assignment, so the status has
+          # to be handled on the same line rather than read afterwards.
+          TAG_SHA=$(git rev-parse HEAD) || { RC=$?; echo "FAIL: 'git rev-parse HEAD' exited $RC at $(date -u +%H:%M:%SZ), so there is no commit for the tag to name"; exit 1; }
+          echo "tag: this job built $TAG_SHA at $(date -u +%H:%M:%SZ)"
           TAG_CREATE=""
           # THE RELEASE MUST NAME THE COMMIT THAT WAS BUILT, and this is where that is decided rather than
           # assumed. Measured 2026-12-14: eon-desktop-v1.12.21 named a commit whose shared shell is 31,467
@@ -1488,9 +1490,9 @@ jobs:
           # so a package that was built from something else published under a tag that says otherwise.
           TAG_REF_ERR=$(mktemp)
           if TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>"$TAG_REF_ERR"); then
-            echo "  [read ref tags/$TAG] exit 0 -> $TAG_REF_SHA"
+            echo "tag: the ref read found $TAG_REF_SHA at $(date -u +%H:%M:%SZ)"
           else
-            echo "  [read ref tags/$TAG] exit non-zero -> ${TAG_REF_SHA:-nothing}$( [ -s "$TAG_REF_ERR" ] && echo " ($(head -1 "$TAG_REF_ERR"))" || true)"
+            echo "tag: the ref read found nothing at $(date -u +%H:%M:%SZ)$( [ -s "$TAG_REF_ERR" ] && echo " (it said: $(head -1 "$TAG_REF_ERR"))" || true)"
           fi
           if [ -n "${TAG_REF_SHA:-}" ]; then
             if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
@@ -1520,7 +1522,7 @@ jobs:
             TAG_PATH="push"
             PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1); PUSH_RC=$?
             TAG_CREATE="push said: $(printf '%s' "${PUSH_OUT:-no answer}" | tr '\n' ' ')"
-            echo "  [git push refs/tags/$TAG] exit $PUSH_RC"
+            echo "tag: the push exited $PUSH_RC at $(date -u +%H:%M:%SZ)"
             if [ "$PUSH_RC" != 0 ]; then
               TAG_PATH="api"
               API_OUT=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
@@ -1531,6 +1533,7 @@ jobs:
             echo "creating $TAG on $TAG_SHA by $TAG_PATH: $TAG_CREATE"
           fi
           if ! TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
+            echo "tag: the verifying read found no ref at $(date -u +%H:%M:%SZ) (this is the assertion failing, not a silent death)"
             echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref}, and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
             printf '%s\n' "$TAG_CREATE"
             exit 1
