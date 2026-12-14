@@ -102,32 +102,44 @@ def main():
               "viewport": c.js("[innerWidth, innerHeight]"), "tabs": [], "templates": None}
     print(f"connected: {target.get('url')} at {report['viewport']}")
 
-    # What the app calls its own screens. Read from the DOM, never typed here.
+    # What the app calls its own screens, read from the DOM and never typed here. A fixed selector list
+    # guessed at markup and found zero tabs on a console that plainly had them; the nav is found instead
+    # as the parent holding the most short-text controls, which is what a tab bar is whatever it is built
+    # from.
     tabs = c.js("""
       (() => {
-        const sel = ['nav button', '.tabs button', '[role=tab]', 'header nav a', 'nav a'];
-        for (const s of sel) {
-          const els = [...document.querySelectorAll(s)];
-          if (els.length) return els.map((e, i) => ({i, text: (e.textContent || '').trim(), tag: e.tagName, sel: s}));
+        const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+        const cand = [...document.querySelectorAll('button, a, [role=tab], li, .tab')]
+          .filter(e => vis(e) && (e.textContent || '').trim().length >= 2
+                       && (e.textContent || '').trim().length <= 24);
+        const byParent = new Map();
+        for (const e of cand) {
+          const p = e.parentElement; if (!p) continue;
+          if (!byParent.has(p)) byParent.set(p, []);
+          byParent.get(p).push(e);
         }
-        return [];
+        let best = null, bestN = 0;
+        for (const [p, els] of byParent) { if (els.length > bestN) { bestN = els.length; best = els; } }
+        if (!best || bestN < 3) return [];
+        return best.map((e, i) => ({i, text: (e.textContent || '').trim()}));
       })()
     """) or []
     print(f"tabs found: {len(tabs)} -> {[t['text'] for t in tabs]}")
-    report["tab_selector"] = tabs[0]["sel"] if tabs else None
 
     for n, t in enumerate(tabs):
         try:
-            c.js(f"""
-              (() => {{
-                const els = [...document.querySelectorAll({json.dumps(t['sel'])})];
-                const e = els[{t['i']}];
-                if (!e) return false;
-                e.scrollIntoView({{block:'center'}});
-                e.click();
-                return true;
-              }})()
-            """)
+            clicked = c.js("""
+              (() => {
+                const want = %s;
+                const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+                const els = [...document.querySelectorAll('button, a, [role=tab], li, .tab')]
+                  .filter(e => vis(e) && (e.textContent || '').trim() === want);
+                if (!els.length) return false;
+                els[0].scrollIntoView({block:'center'}); els[0].click(); return true;
+              })()
+            """ % json.dumps(t["text"]))
+            if not clicked:
+                print(f"  no element with the text {t['text']!r} on this screen any more")
         except Exception as e:
             print(f"  click failed on {t['text']}: {e}")
         time.sleep(1.6)
