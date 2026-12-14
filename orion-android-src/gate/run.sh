@@ -455,8 +455,14 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # The painted frames first, so the glyph core can be found: the row measures the core, not the blend of
   # glyph and wallpaper that a shadowed label's antialias ring produces (that ring is what reported 1.228
   # for Settings in the dark theme, a number about the fringe rather than about reading the label).
+  # THE LABELS ARE RE-ASKED BEFORE EVERY SHOT. Run 49338522097 recorded both rows on all four combos, and every
+  # row still rested on one frame of five: the label was there for the first shot and gone by the second, so the
+  # page is hiding its own labels inside the capture window. Asking once at the top of the block cannot survive
+  # that; asking before each frame can, and contrast.py then proves on the last frame that the label was still
+  # there (its per-label "painted frames" count). Five samples instead of one, which is what a tolerance needs.
   for i in 1 2 3 4 5; do
     f="ev/lit-$1-$2-$i.png"
+    python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
     LITS+=("$f"); sleep 0.3
   done
