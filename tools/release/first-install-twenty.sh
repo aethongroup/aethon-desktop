@@ -95,6 +95,21 @@ STUB
   else
     echo "SELF-TEST FAIL: the launcher condition ran $(cat "$dir/count-launcher" 2>/dev/null || echo 0) attempts instead of stopping at 1"; bad=1
   fi
+  # The setup wait, and the per-attempt ceiling. The AOSP image answered HOME with the SDK setup activity
+  # on 2026-12-15 while two attempts passed and the next hung, so a device that never leaves setup is
+  # refused by name instead of measured, and a hung attempt is a counted, named failure instead of a step
+  # that never returns.
+  mkdir -p "$dir/bin2"
+  printf '#!/bin/bash\ncase "$*" in *getprop*) echo 1;; *resolve-activity*) echo com.android.sdksetup/.DefaultActivity;; esac\nexit 0\n' > "$dir/bin2/adb"; chmod +x "$dir/bin2/adb"
+  rc=0
+  env PATH="$dir/bin2:$PATH" SETUP_TIMEOUT=0 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" bash "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 3 ] && grep -q 'never finished setting up' "$dir/out"; then echo "PASS self-test: a device still in setup is refused by name"
+  else echo "SELF-TEST FAIL: a device still in setup exited $rc, wanted 3; said: $(head -1 "$dir/out")"; bad=1; fi
+  printf '#!/bin/bash\nsleep 30\n' > "$dir/hang"; chmod +x "$dir/hang"
+  rc=0
+  env PATH="$dir/bin:$PATH" ATTEMPT_TIMEOUT=1 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/hang" bash "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 1 ] && grep -q 'DID NOT FINISH' "$dir/out"; then echo "PASS self-test: an attempt that hangs is a counted, named failure"
+  else echo "SELF-TEST FAIL: a hung attempt exited $rc, wanted 1; said: $(head -1 "$dir/out")"; bad=1; fi
   rm -rf "$dir"
   return "$bad"
 }
@@ -112,6 +127,28 @@ for i in $(seq 1 90); do
 done
 sleep 5
 
+# THE DEVICE HAS TO HAVE FINISHED SETTING UP BEFORE ANYTHING IS MEASURED. On the AOSP image on 2026-12-15
+# HOME still resolved to com.android.sdksetup/.DefaultActivity while two attempts passed and the next one
+# hung: the SDK setup activity owns HOME until setup completes, so a gate that reads focus before then is
+# measuring a half-configured device. Poll until HOME is something else, with a ceiling, and refuse by
+# name - a setup stub answering HOME is not a launcher, and recording it as one describes a machine that
+# was never ready.
+setup_wait() {
+  local waited=0 ceiling=${SETUP_TIMEOUT:-300} home
+  while :; do
+    home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1)
+    case "$home" in
+      *sdksetup*) ;;
+      *) echo "the device finished setting up: HOME resolves to ${home:-<nothing>}"; return 0 ;;
+    esac
+    if [ "$waited" -ge "$ceiling" ]; then
+      cannot "HOME still resolves to the setup activity '${home}' after ${ceiling}s, so this device never finished setting up. Nothing measured on it would be a measurement of the app, and no attempt was run."
+    fi
+    sleep 5; waited=$((waited + 5))
+  done
+}
+setup_wait
+
 failed=0
 passed=0
 unmeasured=0
@@ -124,11 +161,22 @@ for apk in "$APK_STORE" "$APK_FULL"; do
   for n in $(seq 1 "$ATTEMPTS"); do
     # A first install is one with nothing to update over, so the package is removed before every attempt.
     adb uninstall "$pkg" >/dev/null 2>&1 || true
-    if out=$(bash "$PROOF" --apk "$apk" --settle 4 2>&1); then
+    # AN ATTEMPT THAT HANGS IS A NAMED FAILURE, NOT A SILENT STEP. Run 49410546424 sat on attempt 2 for
+    # thirty-seven minutes and printed nothing, and the run before it stopped at attempt 3 the same way:
+    # with no ceiling the loop has no way to say "this attempt did not finish", so the step reports nothing
+    # at all and the run reads as a stall. With one, the attempt is counted, named, and the evidence it did
+    # produce is printed.
+    if out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1); then
       echo "  attempt $n: PASS - $(echo "$out" | tail -1)"
       passed=$((passed + 1))
     else
       rc=$?
+      if [ "$rc" = 124 ]; then
+        echo "  attempt $n: DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s - the attempt hung, so it measured nothing about the build"
+        failed=$((failed + 1))
+        printf '%s\n' "$out" | sed 's/^/    /'
+        continue
+      fi
       # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
       # (see apk-install-proof.sh's exit-record branch) exits 3, and counting it as a failure is how forty
       # device kills read as a broken app on 2026-12-13. Counted apart, and reported apart, below.
