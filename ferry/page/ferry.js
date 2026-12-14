@@ -771,6 +771,11 @@
           out.ringrect = 'no-element';
         }
       } catch (e) { out.ringrect = 'error'; }
+      // The window's own size, because a ring of 2x2 with its centre on the middle of the screen is
+      // what an inset:0 box looks like inside a parent of no width, and the parent's width is
+      // min(92vw,380px) - zero exactly when the window is zero wide. Without this the report cannot
+      // tell "the ring is not drawn" from "the page had no width when it was measured".
+      out.vw = window.innerWidth; out.vh = window.innerHeight;
       add('files', document.getElementById('btnFiles'));
       add('folder', document.getElementById('btnFolder'));
       add('settings', document.getElementById('btnSettings'));
