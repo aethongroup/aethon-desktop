@@ -364,11 +364,15 @@ const scan = (dir) => {
     const mm = txt.match(/"build"\s*:\s*"([^"]+)"|<meta name="build" content="([^"]+)"/);
     // A carrier already holding this id is not a stray: it agrees, and the stamper has nothing to re-derive.
     const val = mm ? (mm[1] || mm[2]) : null;
-    /* Only a value shaped like an id is a carrier. Measured 2026-12-14: ident-web/build.mjs writes JSON with a
-     * build field, so it contains this scan's own pattern as source text, and the scan read the pattern back as
-     * a carrier holding "[^" - a refusal about a file that carries nothing, which sends the next person to the
-     * wrong file. An id or a cache name is letters, digits, dot, dash and underscore; a regex is not. */
-    if (val && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(val)) continue;
+    /* Only a value shaped like an id is a carrier. Two false positives, both measured on 2026-12-14:
+     * ident-web/build.mjs writes JSON with a build field, so it contains this scan's own pattern as source
+     * text and the scan read the pattern back as a carrier holding "[^"; and eon's i18n/af.js holds a
+     * translation whose key is "build" and whose value is the untranslated word "build", so it was read as
+     * a carrier holding "build". Both sent the next person to a file that carries no id. The shape is the
+     * product's own id_pattern from products.json - the same one the derivation writes - so a carrier that
+     * really holds a stale id is still named, and a file that merely mentions the word is not. */
+    const idShape = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || '^v[0-9a-f]{7}$');
+    if (val && !idShape.test(val)) continue;
     if (val && val !== build) strays.push([path.relative(out, p), val]);
   }
 };
