@@ -421,8 +421,12 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   case "${RECORD_CONTRAST:-}" in ''|0|false|False|FALSE) ;; *) RC="--record" ;; esac
   # A recording run has to say why: contrast.py refuses --record with no reason, so this passes the one the
   # dispatch supplied. Empty means the recorder refuses and the run says so, which is the intended outcome.
-  REASON_ARG=""
-  [ -n "${RECORD_REASON:-}" ] && REASON_ARG="--reason $RECORD_REASON"
+  # The reason travels in the environment, never on the command line. Run 49250271705 built it as
+  # "--reason $RECORD_REASON" and the shell split the sentence at every space, so contrast.py received
+  # --reason "the" and four stray words, died with "unrecognized arguments" on all eight rows, and every
+  # row reported NOT MEASURED: three recording runs that measured nothing, from a quoting mistake. An
+  # environment value cannot be word-split, and contrast.py already reads this variable.
+  export CONTRAST_RECORD_REASON="${RECORD_REASON:-}"
   RM=""
   case "${RECORD_MISSING:-}" in ''|0|false|False|FALSE) ;; *) RM="--record-missing" ;; esac
   # Captured, not piped bare. contrast.py exits 3 when a label has no committed baseline, and through
@@ -432,12 +436,22 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --lit "${LITS[@]}" --flat "${FLATS[@]}" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" $RM $RC $REASON_ARG 2>&1) || CRC=$?
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" --guest "${GUEST:-}" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
   if [ -n "$RC$RM" ]; then
     cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
     echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
+  fi
+  # An invocation the probe does not accept is not "the contrast was not measured": nothing ran, and a
+  # row that says NOT MEASURED for it hides a harness defect behind a measurement that was never tried.
+  # This is the tell from 49250271705, and it says which word the probe refused.
+  if printf '%s' "$CONTRAST_OUT" | grep -qE 'unrecognized arguments|usage: contrast\.py'; then
+    echo "  COULD-NOT-RUN: contrast.py refused the arguments this gate passed it, so no label was read at"
+    echo "  $1 in the $2 theme. The probe never started; this is not a contrast result either way:"
+    printf '%s\n' "$CONTRAST_OUT" | grep -m1 -E 'unrecognized arguments|usage: contrast\.py' | sed 's/^/    /'
+    NM=1
+    return 0
   fi
   if [ "$CRC" -eq 3 ] || [ "$CRC" -eq 2 ]; then
     # Could not be measured is not a failure and it is not a pass: the repo spells it 3, and the row
