@@ -458,33 +458,44 @@ jobs:
           echo "above for its own error, and do not read the draft release as a refusal."
           exit 1
 
-      # The committed pointer in the site's repository is a validated input, not a source of truth.
-      # With a read-only token this run writes the pointer on the host and cannot write it back to the
-      # repository, so the committed copy lags what is deployed. That is safe rather than lucky because
-      # tools/deploy-alhayat.sh refuses to deploy a pointer that disagrees with the release lane before
-      # it uploads anything: a stale committed copy cannot roll the host back, it makes a manual deploy
-      # stop and say why. The command that refreshes it is printed at the end of this job.
-      - name: The site's source, read-only
+      # The site's source, with a token that can WRITE to it. This run derives the pointer from the asset
+      # it built, commits that pointer into the site's own tree, and deploys that commit. Before
+      # 2026-12-14 it wrote the pointer into a read-only checkout and uploaded a dirty tree with
+      # --commit-dirty=true, which is how the host came to serve a /version.json that no commit in
+      # bench-alhayat carries: 2.7.6 / versionCode 20706 / a pageId field, against a596cc6c's 2.7.5.
+      # Run 49331308157 deployed that and then failed on its own readback, so production moved inside a
+      # step that did not pass.
+      - name: The site's source, with a token that can write to it
         uses: actions/checkout@v4
         with:
           repository: aethongroup/bench-alhayat
           ref: main
           path: site-src
-          token: ${{ secrets.SITE_READ_TOKEN }}
-          persist-credentials: false
-          sparse-checkout: |
-            site
-            tools
-            build.mjs
-            src
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
 
-      - name: Deploy the site with the pointer this run derived
+      - name: The token read the tree, and the tree carries the gate this run must pass
+        shell: bash
+        run: |
+          set -e
+          test -s site-src/tools/write-version-json.mjs || {
+            echo "FAIL: the site checkout carries no tools/write-version-json.mjs, so RELEASE_TOKEN could not"
+            echo "      read aethongroup/bench-alhayat (it needs the repo scope). Nothing was written, nothing deployed."
+            exit 1
+          }
+          test -s site-src/tools/gate-site.sh || {
+            echo "FAIL: the site checkout carries no tools/gate-site.sh, so this run cannot run the site's own"
+            echo "      refusals before it uploads. Deploying without them is the defect this step closes."
+            exit 1
+          }
+
+      - name: Commit the pointer this run derived, and deploy that commit
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
-          APK_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/${{ env.ASSET }}
+          DL_DOC_ORIGIN: ${{ vars.DL_DOC_ORIGIN }}
         run: |
           set -e
           SHA=$(cat "$ASSET.sha256")
@@ -496,87 +507,91 @@ jobs:
           # No apostrophe in this message: bash does not quote the word of ${VAR:?word}, so one there
           # opens a string that never closes. Measured on run 49057532250.
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the pointer may name is unknown}"
-          # The app's own allowlist, kept beside the app's rule.
+          # The asset URL the pointer names is the one the release lane derives, not one invented here:
+          # ${DL_DOC_ORIGIN}/gh/<owner>/<repo>/<tag>/<asset>. That is the shape the site's own generator
+          # writes from the lane feed, so the pointer this run commits and the pointer that generator
+          # would write for the same release are the same bytes - checked, not assumed.
+          : "${DL_DOC_ORIGIN:?DL_DOC_ORIGIN is not set, so the address the pointer may name is unknown}"
+          APK_URL="${DL_DOC_ORIGIN}/gh/${GITHUB_REPOSITORY}/${TAG}/${ASSET}"
           case "$APK_URL" in
-            "$DL_WORKER_HOST/gh/"*|https://github.com/*/releases/download/*) ;;
-            *) echo "FAIL: the installed app will not accept this pointer URL: $APK_URL"; exit 1 ;;
+            https://*/gh/*/*/*) ;;
+            *) echo "FAIL: the pointer would name $APK_URL, which is not the release lane's asset shape"; exit 1 ;;
           esac
-          # A pointer is a promise about a file. The file is the one this run built, so hash it here
-          # rather than trusting the digest beside it twice.
-          got=$(sha256sum "$ASSET" | cut -d' ' -f1)
-          [ "$got" = "$SHA" ] || { echo "FAIL: the APK hashes to $got and its sidecar says $SHA"; exit 1; }
-          cp "$ASSET" site-src/site/AlHayat.apk
-          # The page stamp the installed app compares against. Without it the update sheet cannot prove
-          # the download is current, so it renders "a build that includes them is being built now; until
-          # it lands, open the courses in the web app" on every install - a line that was built to retire
-          # itself the moment the two agree, reporting the pointer's silence as a fact about the build.
-          # It is read out of the page inside the APK, not assumed from the version, and the two must
-          # agree: the version was derived from that same page, so a disagreement means this run is
-          # publishing something other than what it built.
           STAMP=$(unzip -p "$ASSET" assets/app.html | sed -n 's/.*alhayat-web-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
           [ -n "$STAMP" ] || { echo "FAIL: the page inside the APK carries no alhayat-web-<major>.<minor>.<patch> stamp, so the pointer would leave the update sheet unable to prove anything"; exit 1; }
           [ "$STAMP" = "$VERSION" ] || { echo "FAIL: the page inside the APK carries alhayat-web-$STAMP and this run is publishing $VERSION"; exit 1; }
           echo "the page inside the APK stamps itself alhayat-web-$STAMP, which is what the pointer will carry"
-          # A content-derived id for the web tree, the way the other products carry one: the page a person
-          # loads, hashed, so the pointer names the bytes it serves instead of only repeating a version
-          # number that a human wrote down twice. The pointer itself is left out because this id is being
-          # written into it, and the APK is left out because it changes on every release and would make the
-          # id a restatement of the version rather than of the page.
-          PAGE_ID=$(cd site-src/site && find . -type f ! -name version.json ! -name 'AlHayat.apk' \
-                     -not -path './.git/*' -print0 | LC_ALL=C sort -z \
-                     | xargs -0 sha256sum | sha256sum | cut -c1-12)
-          echo "pageId: the served site tree hashes to $PAGE_ID"
-          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" "$STAMP" "$PAGE_ID" <<'PY'
+          # The pointer, in the shape the site's own generator writes: exactly these six fields. No pageId:
+          # nothing in either repository reads one (checked 2026-12-14), and a field only this step could
+          # produce is what made the served pointer unreproducible from a commit in the first place.
+          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" "$STAMP" <<'PY'
           import json, sys
-          code, name, url, sha, size, stamp, page_id = (int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4],
-                                                        int(sys.argv[5]), sys.argv[6], sys.argv[7])
+          code, name, url, sha, size, stamp = (int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4],
+                                               int(sys.argv[5]), sys.argv[6])
           p = 'site-src/site/version.json'
-          feed = {}
-          try:
-              feed = json.load(open(p, encoding='utf-8'))
-          except Exception:
-              feed = {}
-          # Two ids that are allowed to move independently, on purpose:
-          #   versionName names the RELEASE. It is derived from the page when the release is built and it
-          #     moves only when a release is published.
-          #   pageId names the PAGE. It is a hash of the tree that is being served, so it moves when the
-          #     page changes, whether or not a release happened.
-          # pageStamp is the page's own hand-written version and can lag the tree; both are written here so
-          # a page edited without its stamp moving, a page changed without a release, and a release with no
-          # page change are all visible in this file rather than impossible to see.
-          feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size,
-                       'pageStamp': stamp, 'pageId': page_id})
-          open(p, 'w', encoding='utf-8').write(json.dumps(feed, separators=(',', ':')))
-          print('pointer: ' + json.dumps(feed))
+          want = {'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size, 'pageStamp': stamp}
+          open(p, 'w', encoding='utf-8').write(json.dumps(want, separators=(',', ':')) + '\n')
+          print('pointer: ' + json.dumps(want))
           PY
+          # The URL is a promise about a file, so the file is fetched and hashed before the promise is
+          # written: a pointer whose asset does not answer, or answers with other bytes, is a phone told
+          # to install something nobody verified.
+          GOT=$(curl -fsSL --max-time 60 "$APK_URL" | sha256sum | cut -d' ' -f1)
+          [ "$GOT" = "$SHA" ] || { echo "FAIL: $APK_URL hashes to $GOT and this run measured $SHA, so the pointer would name bytes it does not serve"; exit 1; }
+          cp "$ASSET" site-src/site/AlHayat.apk
           cd site-src
-          npx --yes wrangler@3 pages deploy site --project-name alhayat --branch main --commit-dirty=true 2>&1 | tee /tmp/wr.log | tail -6
+          # The site's own refusals, run on the machine doing the upload: dirty tree, file set, build
+          # reproduces the committed page, sw.js names this build's cache, and the pointer against the
+          # page and the APK it ships beside. A deploy that cannot pass them does not leave this step.
+          sh tools/gate-site.sh
+          git add site/version.json site/AlHayat.apk
+          if git diff --cached --quiet; then
+            echo "FAIL: the pointer and the APK this run derived are already what the site's main carries, so"
+            echo "      this commit would be empty and the deployment would name a commit that says nothing about"
+            echo "      this release. Bump the version, or find out why this release rebuilds the same pointer."
+            exit 1
+          fi
+          git -c user.name=aethon-ci-agent -c user.email=aethontechgroup@gmail.com commit -q -m "pointer: $VERSION from $TAG ($(printf '%s' "$SHA" | cut -c1-16))"
+          SITE_COMMIT=$(git rev-parse HEAD)
+          git push origin HEAD:main
+          echo "the site's main now carries the pointer: $SITE_COMMIT"
           cd ..
+          # No --commit-dirty here. The tree is the commit; the flag would be a claim about it that nobody
+          # checked, and it was the flag that let a dirty upload look ordinary.
+          npx --yes wrangler@4 pages deploy site-src/site --project-name alhayat --branch main \
+            --commit-hash "$SITE_COMMIT" --commit-message "publish: $VERSION" 2>&1 | tee /tmp/wr.log | tail -6
           DEP=$(grep -oE 'https://[a-z0-9]+\.alhayat-789\.pages\.dev' /tmp/wr.log | head -1)
           [ -n "$DEP" ] && echo "this run's deployment: $DEP"
-          # The deployment is not believed: it is read back from the host a person uses. It is read until the
-          # alias moves, because a read that is early is not a finding about the site. On 2026-12-14 the
-          # pointer was deployed and read back once, immediately, and that read returned the previous
-          # pointer - wrangler had printed its deployment URL and the production alias simply had not
-          # caught up. The step failed, the release stayed a draft, and the host was correct a minute later.
+          # Read the alias until it serves the committed bytes. The pointer is compared byte for byte, not
+          # field by field, because a field check passes on a file no commit carries - which is exactly how
+          # the 2.7.6 pointer looked healthy for four hours.
           deadline=$(( $(date +%s) + 120 ))
           while :; do
-            P=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json || true)
-            if echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE and d.get('pageId')=='$PAGE_ID'; sys.exit(0 if ok else 1)" 2>/dev/null; then
-              echo "the live pointer names $VERSION / $SHA: $P"
+            curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json -o /tmp/live-ptr.json || true
+            if cmp -s /tmp/live-ptr.json site-src/site/version.json; then
+              echo "the live pointer is the committed file, byte for byte: $(cat /tmp/live-ptr.json)"
               break
             fi
             if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "live pointer after two minutes: $P"
+              echo "live pointer after two minutes: $(cat /tmp/live-ptr.json 2>/dev/null)"
+              echo "committed pointer: $(cat site-src/site/version.json)"
               if [ -n "$DEP" ]; then echo "this run's own deployment serves:"; curl -sSL --max-time 30 "$DEP/version.json" || true; fi
-              echo "FAIL: the live pointer still does not name $VERSION / $SHA two minutes after the deploy. The release stays a draft."
+              echo "FAIL: the live pointer is not the pointer this run committed. The release stays a draft."
               exit 1
             fi
             sleep 5
           done
           D=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/AlHayat.apk | sha256sum | cut -d' ' -f1)
           [ "$D" = "$SHA" ] || { echo "FAIL: the site serves an APK hashing to $D and the pointer promises $SHA. The release stays a draft."; exit 1; }
-          echo "the live site carries this run's pointer and this run's bytes: $SHA"
+          # The host's own record: this commit, from a clean tree. A deployment that cannot name the commit
+          # it published is the thing this step exists to stop producing.
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/alhayat/deployments?per_page=1" > /tmp/latest.json
+          RC=$(python3 -c 'import json;print(json.load(open("/tmp/latest.json"))["result"][0]["deployment_trigger"]["metadata"].get("commit_hash") or "")')
+          RD=$(python3 -c 'import json;print(json.load(open("/tmp/latest.json"))["result"][0]["deployment_trigger"]["metadata"].get("commit_dirty"))')
+          [ "$RC" = "$SITE_COMMIT" ] || { echo "FAIL: the host records commit ${RC:-none} and this run deployed $SITE_COMMIT"; exit 1; }
+          case "$RD" in False|false) ;; *) echo "FAIL: the host says the tree this deployment published was dirty ($RD)"; exit 1 ;; esac
+          echo "the live site carries this run's pointer and this run's bytes: $SHA, from commit $SITE_COMMIT, tree clean"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
@@ -611,6 +626,13 @@ jobs:
       - name: Verify - the pointer names this build, and the bytes match it
         if: inputs.publish == 'true'
         shell: bash
+        env:
+          # The guard refuses when it is not told what to compare (exit 3, COULD-NOT-RUN). Without these
+          # three it retried twelve times and then failed, so this step could never pass however right the
+          # pointer was - a guard wired to nothing reads as a red step that proves nothing.
+          LANE_URL: ${{ vars.DL_WORKER_HOST }}/version/alhayat/android
+          POINTER_URL: https://alhayat-789.pages.dev/version.json
+          SITE_TREE: ${{ github.workspace }}/site-src
         run: |
           for i in $(seq 1 12); do
             if bash tools/android/check-update-pointer.sh; then exit 0; fi
