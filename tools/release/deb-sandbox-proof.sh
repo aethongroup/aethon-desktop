@@ -99,7 +99,17 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   # how the other check killed the shell that was running it.
   pkill -f "$BIN" 2>/dev/null || true
   kill "$job" 2>/dev/null || true
-  sleep 1
+  # Wait for the window to actually go before the next launch looks for one. In run 49248740510 the first
+  # app was stopped with SIGTERM and its window was still on the display when the control launch searched,
+  # so the control row read "window=yes" about a window that belonged to the fixed launch. The control's
+  # decisive signal is the error line, but a field that reports the previous launch's window is a fact
+  # nobody can use, so this clears it and says so when it cannot.
+  local gone=no
+  for i in $(seq 1 20); do
+    if ! command -v xdotool >/dev/null 2>&1 || [ -z "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then gone=yes; break; fi
+    sleep 0.5
+  done
+  [ "$gone" = yes ] || echo "note: $PRODUCT's window was still on the display 10s after the launch was stopped, so the next launch's window field may describe this one"
   LAST_LOG="$log"
 }
 
