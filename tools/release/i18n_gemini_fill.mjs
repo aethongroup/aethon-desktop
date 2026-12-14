@@ -25,6 +25,7 @@
  *                      and an echo, and requires every guard to catch its own case
  */
 import fs from 'node:fs';
+import { spend, tokensFromText } from './ai-spend.mjs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import http from 'node:http';
@@ -175,6 +176,16 @@ async function callRoute(url, locale, cells) {
   const text = await r.text();
   let j = null; try { j = JSON.parse(text); } catch (e) { j = null; }
   const results = j && Array.isArray(j.results) ? j.results : null;
+  /* Booked where the call is made, priced by the published rate. The figure is the rate, not the meter: the
+     meter is Cloudflare's own dataset and needs a Workers token this machine does not hold. A call the route
+     refused before running the model is booked at zero, because pricing it would invent a spend. */
+  spend({
+    product: 'i18n', route: 'i18n-fill-gemini', model: (j && j.model) || 'unknown',
+    inTokens: tokensFromText(cells.map((c) => c.s || '').join('\n')),
+    outTokens: tokensFromText((results || []).map((x) => x.t || '').join('\n')),
+    estimated: true, refused: !results, ms: Date.now() - t0, ok: !!results,
+    note: locale + ': asked ' + cells.length + ', got ' + ((results || []).filter((x) => x.ok).length),
+  });
   return {
     status: r.status, ms: Date.now() - t0, results, model: (j && j.model) || '', text,
     ok: j && j.ok, failed: j && j.failed, requestsUsed: j && j.requests_used, requestsLimit: j && j.requests_limit,
