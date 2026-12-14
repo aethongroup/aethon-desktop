@@ -829,6 +829,12 @@ jobs:
           fi
 
       - name: The release's provenance, read back from the release itself
+        # Only when this run published. A build-only dispatch has no release to read, and on 2026-12-14
+        # both of the day's 1.12.24 runs were publish=false: this step "succeeded" against a release that
+        # did not exist, and the feed step below then waited for a pointer to it and went red with
+        # NO-ANSWER-YET - a red that said the feed was behind when the truth was that nothing had been
+        # published at all.
+        if: ${{ inputs.publish == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -847,6 +853,10 @@ jobs:
           [ -n "$TAG" ] || { echo "FAIL: no tag was built from VERSION, so there is nothing to read back"; exit 1; }
           bash tools/release/provenance-step.sh "$TAG" --sidecar "EON-Android-$VERSION.sha256" --repo "${{ github.repository }}"
       - name: Ask the download feed to rebuild
+        # The same condition as Publish, for the same reason: a run that published nothing has nothing for
+        # the feed to carry, and asking anyway turns a deliberate build-only run into a red that blames
+        # the feed.
+        if: ${{ inputs.publish == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
