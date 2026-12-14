@@ -434,7 +434,11 @@ jobs:
           case "$HB" in
             *'count'*|*'users'*|*'items'*|*'sales'*) echo "FAIL: /api/health leaks state: $HB"; exit 2 ;;
           esac
-          bash rel/tools/release/assert-pages-api.sh "$BASE" /api/health --expect-json \
+          # The control route is declared once, as the repository variable, so no lane carries a copy of
+          # the account's address. rel/ is a checkout of another repo, so its copy of the script may not
+          # require this yet; passing it is what makes the two agree when that copy is next vendored.
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" \
+            bash rel/tools/release/assert-pages-api.sh "$BASE" /api/health --expect-json \
             || { echo "FAIL: the API assert failed - the site is answering an API path as the shell page"; exit 4; }
           echo "deploy verified: $BASE serves $TAG ($BUILT_ID)"
 

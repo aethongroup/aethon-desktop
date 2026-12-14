@@ -1286,13 +1286,13 @@ jobs:
           # 429 are CANNOT MEASURE (3). Passed straight to the runner, that 3 was a red step blaming the
           # deploy for the throttle - run 49107684772, 2026-12-13, on a deploy that was fine.
           set +e
-          bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json > /tmp/api-versions.txt 2>&1
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json > /tmp/api-versions.txt 2>&1
           RC=$?
           set -e
           cat /tmp/api-versions.txt
           bash tools/release/gate-exit.sh "the site answers versions.json as data" "$RC" /tmp/api-versions.txt
           set +e
-          bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json > /tmp/api-version.txt 2>&1
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json > /tmp/api-version.txt 2>&1
           RC=$?
           set -e
           cat /tmp/api-version.txt

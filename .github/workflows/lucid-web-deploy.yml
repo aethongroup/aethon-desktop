@@ -480,11 +480,11 @@ jobs:
           # preview's job is the layout, which is static.
           if [ "${PREVIEW}" = 1 ]; then echo "NOT CHECKED (preview): /api/health is served by the production deployment's Functions bundle, and this alias answers 404 for it by platform design, so this run cannot judge the API"; exit 0; fi
           # Known-bad case first: the shell page must FAIL this check, or the check proves nothing.
-          if bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
+          if ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
             cat /tmp/api-bad.txt; echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'; exit 1
           fi
           echo 'the check refuses the shell page, as it must'
-          bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
 
       - name: Prove it against the change itself
         env:
@@ -621,7 +621,7 @@ jobs:
             exit 1
           fi
           echo "[web-release] the packed zip carries version $ZV, the same number this release is cut as"
-          DL_DOC_ORIGIN="https://${{ vars.DL_WORKER_HOST }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
+          DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
           # Under `set -e` the status of a pipeline is tee's, so this line's failure was invisible: run
           # 48679362485 printed "[web-release] FAIL: ... nothing is replaced here" and the step went green.
           # The publisher's own exit code is read through the pipeline, and the log is read too, because a
@@ -718,7 +718,7 @@ jobs:
               # somebody chasing a deploy that was fine. It stops here and says COULD NOT MEASURE. Exit 0 is
               # caught up; anything else is "not yet", which is the only case worth waiting on.
               _rc=0
-              DL_DOC_ORIGIN="https://${{ vars.DL_WORKER_HOST }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1 || _rc=$?
+              DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1 || _rc=$?
               case "$_rc" in
                 0) ok=1; break ;;
                 3) echo "COULD NOT MEASURE: the router could not be read, so whether it resolves $PUBLISHED_TAG is unknown and this is not a verdict on the deploy."
@@ -776,7 +776,7 @@ jobs:
           # measured is printed rather than passed off as a pass.
           ok=0; last=""
           for i in $(seq 1 8); do
-            if last=$(DL_DOC_ORIGIN="https://${{ vars.DL_WORKER_HOST }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only 2>&1); then ok=1; break; fi
+            if last=$(DL_DOC_ORIGIN="${{ vars.DL_DOC_ORIGIN }}" node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only 2>&1); then ok=1; break; fi
             echo "read $i of 8: the router has not caught up yet, waiting 15 s"
             sleep 15
           done
