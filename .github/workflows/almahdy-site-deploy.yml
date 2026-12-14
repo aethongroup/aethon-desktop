@@ -412,30 +412,36 @@ jobs:
             exit 1
           fi
           echo "deployment address: $ADDR"
+          # The per-deployment host does not serve the Functions. On 2026-12-14 it answered 404 with
+          # Cloudflare's own JSON page while the alias answered {"ok":1}, and this step redded a deploy that had
+          # already moved production - a failure recorded against a healthy site. So the deployment address is
+          # read as propagation and printed, and the product's own health shape is demanded of PRODUCTION,
+          # which is the surface a person uses.
+          DADDR_S=$(curl -s -o /dev/null -w '%{http_code}' "$ADDR/api/health?cb=$RANDOM" || true)
+          echo "deployment host /api/health: $DADDR_S (Functions attach to the alias, not to a per-deployment host)"
           S=""; CT=""; BODY=""
           for i in $(seq 1 12); do
-            S=$(curl -s -o /tmp/dapi -w '%{http_code}' "$ADDR/api/health?cb=$RANDOM" || true)
-            CT=$(curl -s -o /dev/null -w '%{content_type}' "$ADDR/api/health?cb=$RANDOM" || true)
+            S=$(curl -s -o /tmp/dapi -w '%{http_code}' "$BASE/api/health?cb=$RANDOM" || true)
+            CT=$(curl -s -o /dev/null -w '%{content_type}' "$BASE/api/health?cb=$RANDOM" || true)
             BODY=$(head -c 200 /tmp/dapi | tr -d '\n')
-            echo "deployment /api/health (try $i) -> $S ($CT) $BODY"
-            case "$CT" in
-              application/json*) break ;;
+            echo "production /api/health (try $i) -> $S ($CT) $BODY"
+            case "$S:$CT" in
+              200:application/json*) case "$BODY" in *'"ok":1'*|*'"ok": 1'*) break ;; esac ;;
             esac
             sleep 5
           done
-          echo "deployment /api/health: status=$S content-type=$CT"
-          # Production must answer the product's own health shape, not any JSON. On 14 Dec the live
-          # site answered {"error":"auth"} on /api/health and the lenient reading below passed it as
-          # "the Functions are in this upload" - so a deploy that shipped a tree without the public
-          # health route would have gone green. The lenient reading stays for previews, which have no
-          # production bindings; production gets the shape.
+          echo "production /api/health: status=$S content-type=$CT"
+          # Production must answer the product's own health shape, not any JSON. On 14 Dec the live site
+          # answered {"error":"auth"} on /api/health and a lenient content-type reading passed it as "the
+          # Functions are in this upload", so a deploy shipping a tree without the public health route would
+          # have gone green. The lenient reading stays for previews, which have no production bindings.
           case "$S:$CT" in
             200:application/json*)
               case "$BODY" in
-                *'"ok":1'*|*'"ok": 1'*) echo "PROMOTE OK: $ADDR answers /api/health with the product's shape (HTTP 200, $BODY)" ;;
-                *) echo "FAIL: $ADDR answers /api/health with HTTP 200 but not the product's health shape (body: $BODY) - an auth error is not a health answer, and this tree is missing the public route"; exit 1 ;;
+                *'"ok":1'*|*'"ok": 1'*) echo "PROMOTE OK: production answers /api/health with the product's shape (HTTP 200, $BODY)" ;;
+                *) echo "FAIL: production answers /api/health with HTTP 200 but not the product's health shape (body: $BODY) - an auth error is not a health answer, and this tree is missing the public route"; exit 1 ;;
               esac ;;
-            *) echo "FAIL: the deployment at $ADDR answers /api/health $S '$CT' after 60s, not the product's health shape - the Functions are not in the upload"; exit 1 ;;
+            *) echo "FAIL: production answers /api/health $S '$CT' after 60s, not the product's health shape - the Functions are not in this upload"; exit 1 ;;
           esac
 
       - name: The edge serves this build, not a mix
