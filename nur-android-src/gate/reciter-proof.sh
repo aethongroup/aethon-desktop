@@ -169,7 +169,20 @@ if ! printf '%s' "$TX" | grep -qE '^[0-9]+ [0-9]+$'; then
   echo "COULD-NOT-RUN: the row's rect came back empty (\"$RECT\"), so there were no coordinates to tap and no tap was sent. Nothing here is a verdict about the app."
   exit 3
 fi
-echo "tapping the first surah at $TX (scaled by the page's own device pixel ratio)"
+# The page's rect is measured from the page's own top-left, and the page does not start at the top of the
+# screen. The app reports where it starts (probe=weborigin), and that term is added here: FERRY's gate missed
+# a control by 2 device pixels on 14 December for want of it, and a near miss and a wrong control look the
+# same in a screenshot. No line means no tap: a rect alone does not say which pixel it is.
+WORIGIN=$(adb shell logcat -d -v brief 2>/dev/null | grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' | tail -1)
+if [ -z "$WORIGIN" ]; then
+  echo "COULD-NOT-RUN: the app never reported where its page starts on the screen (no probe=weborigin line), so no tap can be placed. Nothing here is a verdict about the app."
+  exit 3
+fi
+WOX=$(printf '%s' "$WORIGIN" | sed 's/.*x=\(-\{0,1\}[0-9]*\).*/\1/')
+WOY=$(printf '%s' "$WORIGIN" | sed 's/.*y=\(-\{0,1\}[0-9]*\).*/\1/')
+set -- $TX
+TX="$(( $1 + WOX )) $(( $2 + WOY ))"
+echo "tapping the first surah at $TX (the page's own device pixel ratio, plus the page origin $WOX,$WOY)"
 adb shell input tap $TX || echo "NOTE: the tap did not register"
 sleep 5
 

@@ -140,7 +140,17 @@ print("1 %d %d %d %s" % (1 if g.get("ok") else 0,
                          round(float(at.get("y") or 0) * scale), note))
 PY
 )
-  echo "  where the press would land: ${GNOTE:-the page said nothing}"
+  # The press point is a page rect scaled to device pixels, and it is still measured from the page's own
+  # top-left. The app says where that is; without the line there is no press, because a rect alone does not
+  # say which pixel of the screen it is.
+  WORIGIN=$(adb shell logcat -d -v brief 2>/dev/null | grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' | tail -1)
+  if [ -z "$WORIGIN" ]; then
+    cnr "the app never reported where its page starts on the screen (no probe=weborigin line), so the press point is not a pixel on the screen and no press was sent"
+    exit 3
+  fi
+  WOX=$(printf '%s' "$WORIGIN" | sed 's/.*x=\(-\{0,1\}[0-9]*\).*/\1/')
+  WOY=$(printf '%s' "$WORIGIN" | sed 's/.*y=\(-\{0,1\}[0-9]*\).*/\1/')
+  echo "  where the press would land: ${GNOTE:-the page said nothing} (plus the page origin $WOX,$WOY)"
   if [ "${FOUND:-0}" != "1" ]; then
     cnr "the page has no download control for this surah, so the download was not driven and the offline claim was not tested"
   elif [ "${GOK:-0}" != "1" ]; then

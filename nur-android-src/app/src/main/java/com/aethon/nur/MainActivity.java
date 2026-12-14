@@ -519,6 +519,19 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "loaded=" + url + " innerWidth=" + view.getWidth());
+                // Where the page starts on the SCREEN, not only where it starts in the window: a rect the page
+                // reports is measured from its own top-left, and a status bar, a docked bar or a cutout puts
+                // that below the screen's top. FERRY's gate missed a control by 2 device pixels on 14 December
+                // for exactly this. Only the app can see this, so the app says it and the gates add it - and
+                // they refuse to tap at all when the line is absent.
+                view.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        int[] loc = new int[2];
+                        view.getLocationOnScreen(loc);
+                        Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+                    }
+                });
                 // Which page is this frame actually running, asked of the page
                 // itself: its own BUILD string, the shell the app saved on an
                 // earlier load, and whether a service worker answered this
