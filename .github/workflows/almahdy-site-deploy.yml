@@ -34,7 +34,7 @@ on:
       site_ref:
         description: branch or sha of aethongroup/almahdy to deploy
         required: false
-        default: t216-content-ready
+        default: main
         type: string
       preview_only:
         description: stop after the preview is proven, and do not touch production
@@ -92,7 +92,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: aethongroup/almahdy
-          ref: ${{ inputs.site_ref || 't216-content-ready' }}
+          ref: ${{ inputs.site_ref || 'main' }}
           token: ${{ secrets.ALMAHDY_REPO_TOKEN }}
           path: site
 
