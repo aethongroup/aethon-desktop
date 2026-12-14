@@ -113,7 +113,10 @@ function candidates(text, product, os) {
      becomes a candidate only when the artifact carries the word /version at all, which is what a feed
      route is made of. Without it the artifact names no route this file can see, and it goes on the
      unread list as a gap rather than failing as a defect. */
-  const gh = [...new Set(text.match(GH_RELEASES) || [])];
+  /* Only the repository this product ships from is asserted. A stash APK carries three yt-dlp release
+     routes because it bundles a yt-dlp updater; asking those for a stash tag answers nothing and would
+     report a failure against a product that is fine. */
+  const gh = [...new Set((text.match(GH_RELEASES) || []).filter((u) => /\/aethongroup\//.test(u)))];
   if (text.indexOf('/version') < 0 && !gh.length) return { whole: [], hosts: [], all: [] };
   const whole = [...new Set((text.match(WHOLE) || []).concat(gh))];
   const hosts = [...new Set(text.match(HOST) || [])];
@@ -225,7 +228,7 @@ async function run(o) {
   const pages = Number(o.pages || 8);
   const results = [];
   for (const url of assertSet) {
-    if (/^https:\/\/api\.github\.com\/repos\//.test(url)) results.push(await walkReleases(url, o.tagPrefix || (o.product + '-'), perPage, pages));
+    if (/^https:\/\/api\.github\.com\/repos\//.test(url)) results.push(await walkReleases(url, o.tagPrefix || (o.os === 'android' ? o.product + '-android-v' : o.product + '-'), perPage, pages));
     else results.push(await ask(url));
   }
   const info = [];
@@ -255,7 +258,9 @@ async function run(o) {
      on 2026-12-14 that page held thirty releases and not one of them was almahdy, so the list answered
      and the phone could not see an update. The prefix is the assertion for this shape, and it comes from
      the product unless the caller names one. */
-  const prefix = o.tagPrefix || (o.product + '-');
+  /* The tag family, not the product name: prism's web build is prism-web-<sha>, and a prefix of "prism-"
+     matches that on page one and reports a web release as if it were the Android update. */
+  const prefix = o.tagPrefix || (o.os === 'android' ? o.product + '-android-v' : o.product + '-');
   const listWithout = (r) => r.releases && r.found == null;
   const unreadable = results.filter((r) => r.status === 0 || r.throttled);
   const answers = (r) => r.status === 200 && ((r.releases && r.found) || (r.version && r.file));
