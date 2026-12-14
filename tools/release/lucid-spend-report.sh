@@ -117,10 +117,15 @@ print('what the failures said - the model column carries the chain step and the 
 def clean(v):
     return ' '.join(re.sub(r'[\x00-\x1f\x7f]+', ' ', str(v if v is not None else '')).split())
 
-print('route'.ljust(10) + 'calls'.rjust(7) + '  ' + 'what the row says'.ljust(62) + 'first'.rjust(13) + 'last'.rjust(13))
+# One row per line, labelled: a column layout was tried first and the log came back with the timestamps and
+# nothing else, which reads like a broken query and is a rendering problem - a labelled line cannot be
+# silently eaten that way, and the model text is shown with repr() so a control character is visible rather
+# than acting on the terminal.
+print('%d failed row group(s)' % len(rows))
 for r in rows:
-    print(clean(r.get('route')).ljust(10) + str(r.get('calls')).rjust(7) + '  '
-          + clean(r.get('model'))[:62].ljust(62) + clock(r.get('first_ts')).rjust(13) + clock(r.get('last_ts')).rjust(13))
+    print('fail route=%s calls=%s model=%s first=%s last=%s'
+          % (clean(r.get('route')), r.get('calls'), repr(clean(r.get('model')))[:90],
+             clock(r.get('first_ts')), clock(r.get('last_ts'))))
 PYEOF
 }
 
