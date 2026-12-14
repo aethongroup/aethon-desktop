@@ -17,6 +17,19 @@ name: Download page and update feeds
 # content-type: datum-dl had single-page-application handling on, which answers an unknown path with
 # index.html at 200, and a status code alone would call that healthy.
 on:
+  # A push that touches the generator or a table it reads regenerates the feed. Without this, a change
+  # to derive-downloads.mjs lands in the repo and nothing runs it: on 2026-12-14 the versionNote fix was
+  # pushed at 13:10:47Z and no run was created, so the site kept serving the old notes until the workflow
+  # was dispatched by hand. Path-filtered so an ordinary commit does not spend a full release listing, and
+  # deliberately not watching this file: a trigger on the workflow itself is how a deploy that commits
+  # anything turns into a loop. A manual dispatch stays as the way to force a generation.
+  push:
+    paths:
+      - 'tools/release/derive-downloads.mjs'
+      - 'tools/release/mirror-version-redirects.mjs'
+      - 'tools/release/held-dl-paths.mjs'
+      - 'tools/release/version-parity.mjs'
+      - 'tools/release/datum-dl-worker/worker.js'
   # Measured 2026-12-10 with the Actions API, event-filtered: this trigger has fired 36 times, most
   # recently 2026-12-10T01:17Z. An earlier note here said it had never fired and could not; that was
   # wrong, and it came from one publish on 9 Dec that produced no run at all (lucid-web-vfb7d905,
