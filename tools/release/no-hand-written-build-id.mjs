@@ -19,7 +19,7 @@
  */
 import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, basename } from 'node:path';
+import { dirname, basename, relative, sep } from 'node:path';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -181,15 +181,29 @@ function products() {
   }
 }
 
-function derivedId(tree) {
-  const ids = new Map();
-  for (const product of products()) {
-    const r = spawnSync('python3', [join(root, 'tools/release/build-id.py'), product, '--from-tree', tree],
-                        { encoding: 'utf8', cwd: root });
-    const out = (r.stdout || '').trim();
-    if (r.status === 0 && /^v?[0-9a-z]{6,}$/.test(out)) ids.set(product, out.startsWith('v') ? out : 'v' + out);
-  }
-  return ids;
+/* Which product owns this tree, from products.json's own web.dir. A carrier belongs to a tree and a tree
+   belongs to one product; deriving EVERY product's id from one tree is not a fact about anything. Measured
+   2026-12-14: the update path did exactly that, and cortex/site-src/public derived v5b6236a for lucid, cortex
+   and ident at once, so the "exactly one product's id matches" test could never pass and --update refused a
+   correct tree by naming three products that were reading one directory. */
+function ownerOf(tree) {
+  const rel = relative(root, tree).split(sep).join('/');
+  try {
+    const d = JSON.parse(readFileSync(join(root, 'tools/release/products.json'), 'utf8'));
+    for (const [name, spec] of Object.entries(d)) {
+      const dir = spec && spec.web && String(spec.web.dir || '').replace(/\/$/, '');
+      if (dir && dir === rel) return name;
+    }
+  } catch { /* no declaration, reported by the caller */ }
+  return null;
+}
+
+function derivedId(product, tree) {
+  const r = spawnSync('python3', [join(root, 'tools/release/build-id.py'), product, '--from-tree', tree],
+                      { encoding: 'utf8', cwd: root });
+  const out = (r.stdout || '').trim();
+  if (r.status !== 0 || !/^v?[0-9a-z]{6,}$/.test(out)) return null;
+  return out.startsWith('v') ? out : 'v' + out;
 }
 
 function update(paths) {
@@ -222,15 +236,23 @@ function update(paths) {
       process.exit(3);
     }
     const held = hit.value.trim();
-    const ids = derivedId(tree);
-    const match = [...ids.entries()].filter(([, id]) => id === held);
-    if (match.length !== 1) {
-      console.error(`REFUSED: ${rel} holds ${held} and the tree derives ${[...ids.entries()].map(([p, i]) => p + ' ' + i).join(', ') || '(nothing)'}. `
-        + 'The tree and the derivation disagree, so writing the baseline would record an id this tree does not produce. '
-        + 'Fix the tree first, or name the entry you mean by hand.');
+    const product = ownerOf(tree);
+    if (!product) {
+      console.error(`COULD-NOT-RUN: no product in products.json declares ${relative(root, tree)} as its web.dir, so which derivation this carrier belongs to was not answered and nothing was written`);
       process.exit(3);
     }
-    wrote.push({ rel, id: held, product: match[0][0] });
+    const derived = derivedId(product, tree);
+    if (!derived) {
+      console.error(`COULD-NOT-RUN: build-id.py could not derive ${product}'s id from ${relative(root, tree)}, so there is no id to compare ${held} with`);
+      process.exit(3);
+    }
+    if (derived !== held) {
+      console.error(`REFUSED: ${rel} holds ${held} and ${product}'s own bytes derive ${derived}. `
+        + 'The tree and the derivation disagree, so writing the baseline would record an id this tree does not produce. '
+        + 'Fix the tree first.');
+      process.exit(3);
+    }
+    wrote.push({ rel, id: held, product });
   }
   for (const { rel, id } of wrote) {
     let found = false;
