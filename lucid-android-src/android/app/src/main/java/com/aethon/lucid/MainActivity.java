@@ -155,6 +155,7 @@ public class MainActivity extends BridgeActivity {
            dialog, the keyboard or a permission sheet puts them back. */
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         hideBars();
+        askForNotificationsOnce();
         /* BridgeActivity's own onResume is not overridable from here, so the bars are re-hidden on a
            short schedule after launch as well: a dialog, the keyboard or the notification sheet puts
            them back, and focus does not always change when that happens. */
@@ -516,6 +517,31 @@ public class MainActivity extends BridgeActivity {
        the second screen this app promised not to have; the ask belongs where the reason is, which is
        the phone-control panel. This only posts the way in, once per install, and does nothing at all
        if notifications are not granted yet. */
+    /**
+     * Ask for notifications once, at first launch, because a notice is the only way this app can tell a person
+     * that an update finished when Android blocks it from coming back by itself.
+     *
+     * Measured 14 December (run 49401387590): the update went 1.10.45 -> 1.10.46 and the receiver fired and
+     * tried to reopen the app, the platform aborted the start ("Abort background activity starts from 10126"),
+     * and the notice that 1.10.46 posts on that same path was never shown - because POST_NOTIFICATIONS had
+     * never been granted. The manifest has it and the control panel asks for it, but the control panel is not
+     * somewhere a person goes on their first launch, so the app had a notification it could not post. Asking
+     * here is what makes the notice real.
+     */
+    private void askForNotificationsOnce() {
+        try {
+            if (Build.VERSION.SDK_INT < 33) return;
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            android.content.SharedPreferences sp = getSharedPreferences("lucid_update", MODE_PRIVATE);
+            if (sp.getBoolean("asked_notifications", false)) return;
+            sp.edit().putBoolean("asked_notifications", true).apply();
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 0x4C56);
+        } catch (Throwable t) {
+            Log.w(TAG, "the notification permission could not be asked for: " + t);
+        }
+    }
+
     private void controlOnboarding() {
         try {
             if (com.aethon.lucid.control.LucidControlService.isOn()) return;
