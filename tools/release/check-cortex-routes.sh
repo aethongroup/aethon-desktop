@@ -44,12 +44,13 @@ STUB
   out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
   if [ "$rc" = 1 ] && grep -q 'FAIL: /version/cortex/linux never reported 9.9.9' <<<"$out" && grep -q 'last answer was 9.9.8' <<<"$out" && ! grep -q 'FAIL: /version/cortex/windows' <<<"$out" \
      && grep -q 'release edit cortex-desktop-v9.9.9 .*--draft=true' "$T/gh.log" && grep -q 'set back to draft' <<<"$out" \
-     && grep -q 'workflow run dl-worker-deploy.yml' "$T/gh.log" && grep -q 'router deploy requested' <<<"$out"; then
+     && grep -q 'workflow run dl-worker-deploy.yml' "$T/gh.log" && grep -q 'router deploy requested' <<<"$out" \
+     && grep -q 'workflow run downloads-page.yml' "$T/gh.log" && grep -q 'publisher requested' <<<"$out"; then
     echo "self-test ok: a linux route that never moves fails naming linux and both versions, and the release goes back to draft"
   else bad=$((bad+1)); echo "self-test FAIL: stale linux route not handled for its reason (exit $rc): $out"; fi
   scen 9.9.8
   out=$(go env REDRAFT_ON_FAIL=) && rc=0 || rc=$?
-  if [ "$rc" = 1 ] && ! grep -q -- '--draft=true' "$T/gh.log" && ! grep -q 'dl-worker-deploy' "$T/gh.log" && grep -q 'was already public before this run' <<<"$out"; then
+  if [ "$rc" = 1 ] && ! grep -q -- '--draft=true' "$T/gh.log" && ! grep -q 'dl-worker-deploy' "$T/gh.log" && ! grep -q 'downloads-page' "$T/gh.log" && grep -q 'was already public before this run' <<<"$out"; then
     echo "self-test ok: a release this run did not undraft is never pulled back, and the output says why"
   else bad=$((bad+1)); echo "self-test FAIL: redraft condition (exit $rc): $out"; fi
   [ "$bad" = 0 ] && echo "PASS self-test" || echo "FAIL self-test: $bad case(s)"
@@ -130,6 +131,17 @@ if [ "$fail" != 0 ]; then
       echo "router deploy requested: dl-worker-deploy.yml, so the static /latest rules stop naming $TAG"
     else
       echo "FAIL: the pull could not request the router deploy (dl-worker-deploy.yml); the static /latest rules may keep naming $TAG until someone runs it"
+    fi
+    # And the publisher, for the same reason one layer up. The feed is what /version and the rules resolve from, and it
+    # only changes when downloads-page.yml runs. A pull that leaves the feed naming the pulled tag leaves every /latest
+    # for that product 302ing at an asset a draft no longer serves - a 404 for every platform - until something else
+    # regenerates it. feed-freshness deliberately waits 45 minutes before treating that as a fault, so waiting for it is
+    # waiting for a window that exists to avoid noise, not to fix this. Measured 2026-12-14: ORION and Al-Hayat 404'd on
+    # every platform from the pull until the publisher was run by hand.
+    if gh workflow run downloads-page.yml >/dev/null 2>&1; then
+      echo "publisher requested: downloads-page.yml, so the feed stops naming $TAG"
+    else
+      echo "FAIL: the pull could not request the publisher (downloads-page.yml); the feed may keep naming $TAG and every download for it may answer 404"
     fi
   else
     echo "$TAG was already public before this run, so this run does not pull it back"
