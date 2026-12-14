@@ -123,6 +123,11 @@ jobs:
             echo "FAIL: version.json in this tree does not carry $B"; cat /tmp/out/version.json 2>/dev/null | head -c 200; exit 1; }
           ( cd /tmp/out && zip -qry "/tmp/prism-$B-web.zip" . )
           ls -l "/tmp/prism-$B-web.zip"
+          # The bytes, not the name. On 2026-12-14 prism-web-v329d65a published a gzipped tar named .zip -
+          # 1f 8b 08, 294 files - and nothing looked at the bytes, because the workflow that builds this
+          # payload proves it by unpacking and that asset came from a release created through the API with no
+          # run behind it. The check is four bytes and it names what it found.
+          bash tools/release/web-payload-gate.sh "/tmp/prism-$B-web.zip"
           echo "zip files: $(unzip -l "/tmp/prism-$B-web.zip" | tail -1)"
       - name: Every language the page offers is in the zip
         shell: bash

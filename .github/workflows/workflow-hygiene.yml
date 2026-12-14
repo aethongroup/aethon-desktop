@@ -1946,6 +1946,49 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/ci/zero-job-runs.py 24
 
+  web-payload-is-a-zip:
+    name: Every published web payload is a zip, read from the bytes
+    # On 2026-12-14 https://datum-dl.pages.dev/version/prism/web named prism-web-v329d65a, whose asset began
+    # 1f 8b 08 - a gzipped tar named .zip, which a phone's file manager refuses. Four products beside it were
+    # real zips, and nothing was checking: the workflow that builds PRISM's payload proves it by unpacking, and
+    # that release was created through the API with no run behind it. A release made by a token has no workflow
+    # to have checked it, which is why this reads the published asset rather than the pipeline.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The gate still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest.
+        if: always()
+        run: bash tools/release/web-payload-gate.sh --self-test
+      - name: The newest published web payload of each product is a zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          # One release per product: the newest web tag each product published. A product with no web release
+          # is not a finding - it is a product that publishes no web payload.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt \
+            --jq '[.[] | select(.tagName | test("-web-v"))] | group_by(.tagName | sub("-web-v.*$";"")) | map(sort_by(.publishedAt) | last) | .[].tagName' \
+            > /tmp/web-tags.txt || { echo "COULD-NOT-RUN: the release list could not be read, so nothing was measured"; exit 3; }
+          n=0; bad=0
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            n=$((n+1))
+            rc=0
+            bash tools/release/web-payload-gate.sh --published "$tag" || rc=$?
+            case "$rc" in
+              0) ;;
+              3) echo "COULD-NOT-RUN: $tag could not be read, so it is not a pass and not a failure"; bad=$((bad+1)) ;;
+              *) echo "FAIL: $tag published a web payload that is not a zip"; bad=$((bad+1)) ;;
+            esac
+          done < /tmp/web-tags.txt
+          echo "checked $n product(s), $bad not a zip or not readable"
+          [ "$bad" = 0 ]
+
   step-shape:
     name: Every step is exactly one of uses or run, with only with uses, and no key written twice
     # On 2026-12-14 a script inserted a step into thirteen workflow files and, in seven of them, put it
