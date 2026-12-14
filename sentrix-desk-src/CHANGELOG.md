@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.47 - 2026-12-14
+- A confirmation now asks on the button itself: the first press changes the button's own words and the second press does the thing, because the system dialog those buttons used to call never appeared inside the app's own window. Seven of them - restore a version, delete a workflow, delete finished runs, cancel a run, delete a secret, delete a user, remove the company login. // التأكيد بقى على الزرار نفسه: أول ضغطة بتغيّر كلام الزرار والتانية بتنفّذ، لأن نافذة النظام اللي الأزرار دي كانت بتناديها ماكانتش بتظهر جوه نافذة التطبيق. سبعة أزرار - استرجاع نسخة، مسح شغل، مسح التشغيلات اللي خلصت، إلغاء تشغيل، مسح سر، مسح مستخدم، وفصل تسجيل الدخول الشركة.
+- The desktop now carries the phone's number: 2.2.47 in both places, so the version a person reads in the app is the version the store lists. // الديسكتوب بقى شايل رقم الموبايل: ٢.٢.٤٧ في الاتنين، فالإصدار اللي أي حد يقراه في التطبيق هو نفسه اللي المتجر بيقول عليه.
+
 ## 2.2.46 - 2026-12-14
 - The first screen of the installed app is the template library: 26 built-in automations a person can read before signing in, instead of a login form and the words "Log in first". The catalogue now ships beside the page in the desktop app the same way it does on the phone. // أول شاشة في التطبيق المثبّت بقت مكتبة القوالب: ٢٦ أتمتة مدمجة تقدر تقراها قبل ما تسجّل الدخول، بدل شاشة تسجيل دخول وكلمة "سجّل الدخول الأول". الكتالوج بقى بيتبعت مع الصفحة في تطبيق الديسكتوب زي الموبايل.
 - Every generated copy in the tree is checked against the tool that produces it, and the release refuses to build when one is stale; the app also checks that the files its own page asks for are actually served, after 2.2.45 asked for the catalogue and answered 404 for it. // كل نسخة متولّدة في الشجرة بقت بتتقارن بالأداة اللي بتنتجها، والإصدار بيرفض يتبني لو واحدة قديمة؛ والتطبيق بقى بيتأكد إن الملفات اللي صفحته بتطلبها بتتخدم فعلاً، بعد ما ٢.٢.٤٥ طلب الكتالوج وردّ ٤٠٤.
