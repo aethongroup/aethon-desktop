@@ -139,6 +139,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: The web layer in this APK is today's live site
         run: |
