@@ -1976,7 +1976,13 @@ jobs:
           # a complete, correct verdict, reported to the run as "its log names no STOP or FAIL line". A
           # reader of that annotation cannot tell whether the site is broken or the gate is, which is the
           # one thing an annotation exists to prevent.
-          first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error|DEPLOY FAILED|BUILT NOT SERVED FAILED|COULD-NOT-RUN)' "$log" || true)
+          # The deploy prints one canonical line on every exit - "VERDICT: PASS|FAIL|COULD-NOT-RUN <code> <reason>" -
+          # and this reads that and nothing else. The wider pattern stays as a fallback for logs written before
+          # 2026-12-14, when the deploy printed its verdict in whatever shape the failing step happened to use.
+          first=$(grep -m1 -E '^VERDICT:' "$log" || true)
+          if [ -z "$first" ]; then
+            first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error|DEPLOY FAILED|BUILT NOT SERVED FAILED|COULD-NOT-RUN)' "$log" || true)
+          fi
           if [ -n "${first:-}" ]; then
             echo "::error::site deploy: $first"
           else
