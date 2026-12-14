@@ -107,6 +107,12 @@ public class MainActivity extends BridgeActivity {
            super.onCreate, which is when Capacitor builds the bridge. */
         com.aethon.capacitor.signin.SigninReturnPlugin.configure("lucid-aethon.pages.dev", "/auth");
         registerPlugin(com.aethon.capacitor.signin.SigninReturnPlugin.class);
+        /* The self-update bridge. SelfUpdater has held the whole capability since it was written and
+           nothing called it, so on a phone the app could refresh its web and never install a new APK.
+           This is the caller: check, download, install, and the settings screen for a phone that has
+           never allowed this app to install packages. Registered before super.onCreate, like the
+           sign-in return above, because that is when Capacitor builds the bridge. */
+        registerPlugin(com.aethon.capacitor.update.LucidUpdatePlugin.class);
 
         super.onCreate(savedInstanceState);
         /* The gate's console probe: --ez aethon_console_probe true makes the wrapper call

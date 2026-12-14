@@ -1,0 +1,211 @@
+package com.aethon.capacitor.update;
+
+import android.content.Intent;
+
+import com.aethon.lucid.update.SelfUpdater;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.File;
+
+/**
+ * The bridge that lets LUCID update itself on a phone.
+ *
+ * SelfUpdater has been in this tree with the whole capability in it - the feed read, the version
+ * comparison, the sha256 and size check, the signature check against this app's own key, the install
+ * intent and the settings intent for the install permission - and nothing called it. On 14 December the
+ * web card was the only update path, and its two branches are the desktop bridge and a service worker
+ * that can only swap cached page content, so on Android the app could refresh its web and never install
+ * a new APK. Every fix then cost the person a manual reinstall on a phone with no computer.
+ *
+ * This is the missing caller. It speaks the same contract the desktop bridge speaks, so the card runs one
+ * code path on both platforms:
+ *
+ *   state()    the current state, with no network
+ *   check()    read the feed and compare, off the main thread
+ *   download() download, verify, and hand the APK to the system installer
+ *   openInstallPermission()  the settings screen, for a phone that has never allowed this app to install
+ *
+ * Every refusal is a state with a sentence in it, never a silent no-op, and the status vocabulary is the
+ * card's own: idle, checking, available, downloading, ready, handed, current, error, unknown.
+ *
+ * The install itself is the system's: the APK goes to the package installer, the person taps Install, and
+ * this process is killed when it lands. Nothing here replaces an installed app behind the person's back.
+ */
+@CapacitorPlugin(name = "LucidUpdate")
+public class LucidUpdatePlugin extends Plugin {
+
+    private JSObject state = idle();
+
+    private static JSObject idle() {
+        JSObject o = new JSObject();
+        o.put("status", "idle");
+        return o;
+    }
+
+    /** Set the state and push it to the page. One place, so the page and state() cannot disagree. */
+    private JSObject set(JSObject s) {
+        state = s;
+        notifyListeners("state", s);
+        return s;
+    }
+
+    private static JSObject failure(String status, String errorKind, String why, String current) {
+        JSObject o = new JSObject();
+        o.put("status", status);
+        o.put("errorKind", errorKind);
+        o.put("error", why);
+        if (current != null && !current.isEmpty()) o.put("current", current);
+        return o;
+    }
+
+    /** The installed version, or an empty string when this build never learned its own. */
+    private String currentOrEmpty() {
+        try {
+            return SelfUpdater.ownVersion();
+        } catch (SelfUpdater.Refused r) {
+            return "";
+        }
+    }
+
+    @PluginMethod
+    public void state(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("status", state.getString("status", "idle"));
+        for (String k : new String[]{"version", "current", "target", "file", "errorKind", "error"}) {
+            if (state.has(k)) o.put(k, state.getString(k));
+        }
+        o.put("current", currentOrEmpty());
+        call.resolve(o);
+    }
+
+    /**
+     * Read the feed and say whether there is a newer build. Off the main thread: this is a network read,
+     * and a WebView waiting on it is a frozen screen.
+     */
+    @PluginMethod
+    public void check(final PluginCall call) {
+        set(failure("checking", null, null, currentOrEmpty()));
+        new Thread(new Runnable() {
+            @Override public void run() {
+                JSObject o;
+                if (!SelfUpdater.allowed()) {
+                    o = failure("unknown", "unsupported",
+                            "this build ships through a store, so the store owns its updates", currentOrEmpty());
+                } else {
+                    String own = currentOrEmpty();
+                    if (own.isEmpty()) {
+                        o = failure("unknown", "no-version",
+                                "this build does not carry its own release version, so whether a newer one exists cannot be answered", "");
+                    } else {
+                        try {
+                            SelfUpdater.Feed f = SelfUpdater.fetchFeed();
+                            if (SelfUpdater.isNewer(f.version, own)) {
+                                o = new JSObject();
+                                o.put("status", "available");
+                                o.put("version", f.version);
+                                o.put("current", own);
+                                o.put("target", f.url);
+                                o.put("notes", f.notes == null ? "" : f.notes);
+                            } else {
+                                o = new JSObject();
+                                o.put("status", "current");
+                                o.put("current", own);
+                                o.put("version", f.version);
+                            }
+                        } catch (SelfUpdater.Refused r) {
+                            o = failure("unknown", "feed", r.getMessage(), own);
+                        }
+                    }
+                }
+                set(o);
+                call.resolve(o);
+            }
+        }, "lucid-update-check").start();
+    }
+
+    /**
+     * Download the feed's APK, verify it, and hand it to the installer. The download is the slow half and
+     * runs off the main thread; the handover is on it, because starting an activity from a background
+     * thread is how an install silently does nothing.
+     */
+    @PluginMethod
+    public void download(final PluginCall call) {
+        set(failure("downloading", null, null, currentOrEmpty()));
+        new Thread(new Runnable() {
+            @Override public void run() {
+                if (!SelfUpdater.allowed()) {
+                    call.resolve(set(failure("error", "unsupported",
+                            "this build ships through a store, so the store owns its updates", currentOrEmpty())));
+                    return;
+                }
+                final String own = currentOrEmpty();
+                if (own.isEmpty()) {
+                    call.resolve(set(failure("unknown", "no-version",
+                            "this build does not carry its own release version, so whether a newer one exists cannot be answered", "")));
+                    return;
+                }
+                final File apk;
+                final SelfUpdater.Feed feed;
+                try {
+                    feed = SelfUpdater.fetchFeed();
+                    if (!SelfUpdater.isNewer(feed.version, own)) {
+                        JSObject o = new JSObject();
+                        o.put("status", "current");
+                        o.put("current", own);
+                        o.put("version", feed.version);
+                        call.resolve(set(o));
+                        return;
+                    }
+                    apk = SelfUpdater.download(getContext(), feed);
+                } catch (SelfUpdater.Refused r) {
+                    call.resolve(set(failure("error", "download", r.getMessage(), own)));
+                    return;
+                }
+                JSObject ready = new JSObject();
+                ready.put("status", "ready");
+                ready.put("version", feed.version);
+                ready.put("current", own);
+                ready.put("file", apk.getAbsolutePath());
+                set(ready);
+                final PluginCall c = call;
+                getActivity().runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            SelfUpdater.install(getContext(), apk);
+                            JSObject handed = new JSObject();
+                            handed.put("status", "handed");
+                            handed.put("version", feed.version);
+                            handed.put("current", own);
+                            handed.put("file", apk.getAbsolutePath());
+                            c.resolve(set(handed));
+                        } catch (SelfUpdater.Refused r) {
+                            /* The one refusal a person can fix: Android has not allowed this app to
+                               install packages. It gets its own kind, because the card's answer to it is
+                               a sentence and a button to the settings screen, not "could not update". */
+                            boolean permission = r.getMessage() != null && r.getMessage().contains("not allowed this app to install");
+                            c.resolve(set(failure("error", permission ? "permission" : "install", r.getMessage(), own)));
+                        }
+                    }
+                });
+            }
+        }, "lucid-update-download").start();
+    }
+
+    /** The settings screen where Android lets this app install packages. */
+    @PluginMethod
+    public void openInstallPermission(PluginCall call) {
+        Intent i = SelfUpdater.installPermissionIntent(getContext());
+        if (i == null) {
+            call.reject("this Android version has no per-app install permission to grant");
+            return;
+        }
+        getActivity().startActivity(i);
+        JSObject o = new JSObject();
+        o.put("opened", true);
+        call.resolve(o);
+    }
+}
