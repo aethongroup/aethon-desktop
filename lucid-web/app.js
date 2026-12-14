@@ -567,6 +567,74 @@ const askConfirm = (message, opts = {}) => new Promise((resolve) => {
 });
 
 
+/* A text prompt that exists, for the same reason askConfirm does: window.prompt() returns null in a WebView
+   without drawing anything, so renaming a chat or a folder on the phone silently did nothing - the only way to
+   name a chat was a control that produced no dialog. Resolves the typed string, or null when cancelled. It
+   keeps the same three ways out (Cancel, Escape, backdrop) and the same pressed state on the control that
+   asked, and it hands focus to the field with the existing name selected so a rename starts from the name.
+   The line it shows names the object and its current name, built from keys the packs already carry
+   ('Chat', 'Folder', 'Rename'), because a new English sentence here would read as English in all 98
+   languages until every pack caught up - a rename dialog that is English on an Arabic phone. */
+const askText = (message, opts = {}) => new Promise((resolve) => {
+  const control = opts.control || null;
+  const okLabel = opts.ok || t('Save');
+  const cancelLabel = opts.cancel || t('Cancel');
+  const title = opts.title || '';
+  let done = false;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal confirm-modal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  if (title) overlay.setAttribute('aria-label', title);
+  const card = document.createElement('div');
+  card.className = 'modal-card confirm-card';
+  const head = document.createElement('div');
+  head.className = 'sheet-head';
+  const h = document.createElement('h2');
+  h.textContent = title || message;
+  head.appendChild(h);
+  const body = document.createElement('p');
+  body.className = 'confirm-body';
+  body.textContent = message;
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.className = 'confirm-input';
+  field.value = opts.value || '';
+  field.setAttribute('aria-label', title || message);
+  const actions = document.createElement('div');
+  actions.className = 'confirm-actions';
+  const no = document.createElement('button');
+  no.type = 'button'; no.className = 'ghost-btn'; no.textContent = cancelLabel;
+  const yes = document.createElement('button');
+  yes.type = 'button'; yes.className = 'ghost-btn'; yes.textContent = okLabel;
+  actions.appendChild(no); actions.appendChild(yes);
+  card.appendChild(head); card.appendChild(body); card.appendChild(field); card.appendChild(actions);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const close = (answer) => {
+    if (done) return;
+    done = true;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    if (control) { control.removeAttribute('aria-busy'); control.classList.remove('is-pending'); }
+    resolve(answer);
+  };
+  const submit = () => close(field.value.trim() ? field.value.trim() : null);
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(null); }
+    else if (e.key === 'Enter') { e.preventDefault(); submit(); }
+  };
+  no.onclick = () => close(null);
+  yes.onclick = submit;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
+  document.addEventListener('keydown', onKey, true);
+  if (control) { control.setAttribute('aria-busy', 'true'); control.classList.add('is-pending'); }
+  field.focus();
+  try { field.setSelectionRange(0, field.value.length); } catch (e) {}
+});
+
 /* ---------------- images ---------------- */
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 async function downscale(src, max, q) {
@@ -1736,7 +1804,7 @@ async function readFile(f) {
 function openChatMenu(id) {
   const c = S.chats.find(x => x.id === id); if (!c) return;
   const items = [
-    [t('rename'), () => { const v = prompt(t('rename'), c.title); if (v) { c.title = v.slice(0, 80); save(); renderAll(); } }],
+    [t('rename'), (el) => askText(t('Chat') + ': ' + c.title, { title: t('rename'), value: c.title, ok: t('Save'), control: el }).then((v) => { if (v) { c.title = v.slice(0, 80); save(); renderAll(); } })],
     [c.pinned ? t('unpin') : t('pin'), () => { c.pinned = !c.pinned; save(); renderAll(); }],
     [t('exportChat'), () => exportChat(c)],
     [t('del'), (el) => { askConfirm(t('Delete {name}?', { name: c.title }), { title: t('Delete'), ok: t('Delete'), control: el }).then((yes) => { if (yes) delChat(id); }); }, true],
@@ -1762,9 +1830,9 @@ function openChatMenu(id) {
   sheet.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { c.folder = b.dataset.f || null; save(); renderAll(); sheet.remove(); });
   /* Renaming keeps the chip's id, so every chat already in it stays in it. A seeded chip loses its seed
      the moment it is renamed: from then on the word is the person's, not the pack's. */
-  sheet.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => {
+  sheet.querySelectorAll('[data-rn]').forEach(b => b.onclick = async () => {
     const f = S.folders.find(x => x.id === b.dataset.rn); if (!f) return;
-    const v = prompt(t('rename'), folderLabel(f));
+    const v = await askText(t('Folder') + ': ' + folderLabel(f), { title: t('rename'), value: folderLabel(f), ok: t('Save'), control: b });
     if (v === null) return;
     const name = v.trim().slice(0, 40);
     if (!name) return;

@@ -1101,3 +1101,8 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 /* The control that asked, while the work it asked for is running. It is the button he pressed that shows it
    is working, not a toast that has already gone. */
 .is-pending{opacity:.55;pointer-events:none}
+/* The field in a rename prompt. Same card, same tokens; the input only needs the app's own field look. */
+.confirm-input{width:100%;margin:0 0 14px;padding:11px 13px;border-radius:14px;font:inherit;font-size:15px;
+  background:color-mix(in srgb,var(--bg2) 70%,transparent);color:inherit;
+  border:1px solid color-mix(in srgb,currentColor 16%,transparent);outline:none}
+.confirm-input:focus{border-color:color-mix(in srgb,var(--accent,#8b5cf6) 55%,transparent)}
