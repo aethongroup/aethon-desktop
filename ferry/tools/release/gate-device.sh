@@ -872,13 +872,23 @@ else
   # What the app itself says it was asked for and what it started. The system's start line says which
   # picker is in front; this says which one the app chose, and the two disagreeing is a fact worth
   # having rather than a puzzle. On 2026-12-14 the start line was the only evidence there was.
-  adb logcat -d -s FERRY:I 2>/dev/null | grep -aE "asked for the (folder|file) picker|starting the (folder|file) picker|folder picker could not be started" | tail -8 > "$EV/picker-app.txt" 2>/dev/null || true
+  adb logcat -d -s FERRY:I 2>/dev/null | grep -aE "page: |asked for the (folder|file) picker|starting the (folder|file) picker|folder picker could not be started" | tail -10 > "$EV/picker-app.txt" 2>/dev/null || true
   if [ -s "$EV/picker-app.txt" ]; then
     echo "the app's own account:"
     sed 's/^/  /' "$EV/picker-app.txt"
   else
     echo "the app logged nothing about a picker, so either the press never reached the bridge or this build predates that line"
   fi
+  # Which control the tap reached, in the page's own words. Two controls that the page names can
+  # still be one press away from each other, and a tap that lands on the neighbour is the instrument
+  # pressing the wrong thing - not the product opening the wrong picker.
+  pressed=$(grep -a "control pressed: " "$EV/picker-app.txt" 2>/dev/null | sed 's/.*control pressed: //' | tr -d '\r' | tail -1)
+  case "$pressed" in
+    folder) echo "the press reached the folder control, as it should" ;;
+    files)  bad "the press reached the files control, not the folder one: the page reported both rectangles and the tap landed on the neighbour, so this is the instrument, not the app" ;;
+    "")     echo "the page did not say which control the press reached (this build may predate that line), so the tap target is unconfirmed" ;;
+    *)      echo "the press reached a control the page called '$pressed'" ;;
+  esac
   if [ "$KIND" = "none" ]; then
     # The control is on the screen and pressing it started nothing. That is not the file picker and it
     # is not the folder picker: it is the press being swallowed, and saying "files" about it is the

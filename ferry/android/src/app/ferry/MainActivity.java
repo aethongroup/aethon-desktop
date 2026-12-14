@@ -736,6 +736,15 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /* What the page did, in the page's own words. The gate reads the app's log to know which
+         * picker was asked for, and on 2026-12-14 the app could only say which one IT started - not
+         * which control the tap reached. The page says that now, so a press that lands on the wrong
+         * control is a fact in the log instead of a reconstruction from rectangles. */
+        @JavascriptInterface
+        public void note(String what) {
+            android.util.Log.i("FERRY", "page: " + what);
+        }
+
         @JavascriptInterface
         public void pickFolder() {
             runOnUiThread(new Runnable() {

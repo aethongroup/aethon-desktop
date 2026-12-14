@@ -1653,6 +1653,9 @@
      * app's own, through the bridge; in a browser it is the input, as before. */
     function nativePick(which) {
       try {
+        if (window.FerryNative && window.FerryNative.note) window.FerryNative.note("asking for the " + which + " picker");
+      } catch (err) {}
+      try {
         if (window.FerryNative && window.FerryNative.pickShare) {
           if (which === 'folder' && window.FerryNative.pickFolder) window.FerryNative.pickFolder();
           else window.FerryNative.pickShare();
