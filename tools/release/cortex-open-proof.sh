@@ -449,8 +449,13 @@ grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed
 # So: sample the glass every 400 ms from the page's own paint signal, keep every sample, and require content
 # within 2 s. Run 48910239075 captured a uniform grey (luma 26 everywhere) 1.2 s after the page said it had
 # painted, and content only later, which is exactly the shape this loop now measures instead of missing.
+# Each sample is timestamped when its frame arrives, not when the loop started, because a screencap on this
+# emulator takes about a second and a loop timed from its start charges that second to the app. Run 49243549401
+# measured the same commit at 1040 ms and 2177 ms across its two attempts and the difference was the harness.
+# What the row judges now is the last moment the glass was seen flat, measured from the paint signal, and it
+# prints that beside the number of flat samples it was judged on: one flat sample and twenty do not read alike.
 first_frame() { # the glass, sampled from the page's paint signal until it has content in it
-  BLANK_FRAMES=0; GOT=no; T0=$(date +%s%N)
+  BLANK_FRAMES=0; GOT=no; LASTFLAT_MS=0; SEEN_MS=0; T0=$(date +%s%N)
   for i in $(seq 1 15); do
     f="ev/cortex-first-$i.png"
     if ! focused_app; then
@@ -462,12 +467,13 @@ first_frame() { # the glass, sampled from the page's paint signal until it has c
     frame_has_content "$f"; local rc=$?
     if [ "$rc" -eq 0 ]; then
       GOT=yes
-      MS=$(( ($(date +%s%N) - T0) / 1000000 ))
-      echo "PASS: the glass shows content ${MS} ms after the page's paint signal, after ${BLANK_FRAMES} flat sample(s)"
+      SEEN_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      echo "PASS: the glass shows content by sample $i, ${SEEN_MS} ms after the page's paint signal; the last flat sample was seen at ${LASTFLAT_MS} ms, on ${BLANK_FRAMES} flat sample(s)"
       echo "    $f ($(stat -c%s "$f") bytes)"
       break
     elif [ "$rc" -eq 1 ]; then
       BLANK_FRAMES=$((BLANK_FRAMES+1))
+      LASTFLAT_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
     else
       fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
       break
@@ -479,8 +485,8 @@ first_frame() { # the glass, sampled from the page's paint signal until it has c
   fi
 }
 first_frame
-if [ "$BLANK_FRAMES" -gt 0 ] && [ "$GOT" = yes ] && [ "${MS:-0}" -gt 2000 ]; then
-  fail "first: the app was blank for ${MS} ms after its page signalled a painted frame - a splash that hands over to a flat screen is a flash, and ${BLANK_FRAMES} sample(s) caught it"
+if [ "$BLANK_FRAMES" -gt 0 ] && [ "$GOT" = yes ] && [ "${LASTFLAT_MS:-0}" -gt 2000 ]; then
+  fail "first: the glass was still flat ${LASTFLAT_MS} ms after the page signalled a painted frame, on ${BLANK_FRAMES} flat sample(s), and had content by ${SEEN_MS} ms - a splash that hands over to a flat screen is a flash"
 fi
 
 echo "--- backgrounded: nothing in the shade and no service of its own"
