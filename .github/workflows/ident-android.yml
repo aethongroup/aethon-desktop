@@ -344,7 +344,11 @@ jobs:
               echo "== the app's own window record, visibility fields included:"
               grep -A 30 'Window{.*app.sentrix' "$DIR/dumpsys-window.txt" | grep -E 'Window\{|isVisible|mHasSurface|mDrawState|mViewVisibility' | head -20 || true
             fi
-            exit "$rc"
+            # The step's status is this last command, not an exit: run 47 showed that an explicit exit
+            # inside the action's wrapper leaves its shell reading for a closing "fi" it never gets
+            # ("Syntax error: end of file unexpected (expecting \"fi\")", exit code 2), so a passing
+            # probe would still have been reported as a failed step.
+            test "$rc" -eq 0
 
       - name: Keep what a failed install check left on the device
         if: failure()
