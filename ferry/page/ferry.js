@@ -414,9 +414,11 @@
     draw('');
     on(search, 'input', function () { draw(search.value); });
     openSheet();
-    try { search.focus(); } catch (e) {}
-    // focusing the search box opens the keyboard, which shrinks the viewport and moves the list: the
-    // positions reported when the sheet opened are positions from before the keyboard was there
+    // The search box does not take focus on open. Focusing it raises the keyboard over the bottom
+    // half of a 97-language list, which covers the rows a person came to tap and - on 2026-12-14 -
+    // made the gate's "close the keyboard" BACK press close the whole sheet instead, so the language
+    // never switched and every step after it read a screen that was no longer there. A search box
+    // that waits to be tapped is the whole of the fix.
     reportRects();
     setTimeout(reportRects, 700);
   }

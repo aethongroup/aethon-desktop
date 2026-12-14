@@ -24,10 +24,20 @@ const CHUNK = 64 * 1024; // the pipe size for every copy this process makes
 
 function readVersion() {
   try {
-    return fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim() || 'v0';
-  } catch (e) {
-    return 'v0';
-  }
+    const v = fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim();
+    if (v) return v;
+  } catch (e) { /* no VERSION next to the engine: fall through to the page */ }
+  // The package carries no VERSION file beside the engine, so the engine used to answer "v0" - a
+  // value that looks like a version and is not one. Anything comparing it to the page's stamp would
+  // find a mismatch that means nothing and would hide one that meant something. The page the
+  // package carries has the stamp in it, and that is the same string the app shows: one source, not
+  // two copies that can drift.
+  try {
+    const html = fs.readFileSync(path.join(ROOT, 'page', 'index.html'), 'utf8');
+    const m = /<meta\s+name="build"\s+content="([^"]+)"/.exec(html);
+    if (m && m[1]) return m[1];
+  } catch (e) { /* no page either: v0 is the honest answer */ }
+  return 'v0';
 }
 
 const VERSION = readVersion();
