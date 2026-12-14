@@ -78,10 +78,15 @@ function artifactText(buf, file) {
     const members = list.split('\n').map((n) => n.trim())
       .filter((n) => /(^|\/)(classes[0-9]*\.dex|.*\.asar|.*\.(c|m)?js|.*\.json|resources\.arsc|AndroidManifest\.xml)$/.test(n));
     const parts = [];
+    const files = [];
     for (const m of members) {
-      try { parts.push(execFileSync('unzip', ['-p', file, m], { encoding: 'latin1', maxBuffer: 256 * 1024 * 1024 })); } catch (e) { /* skipped, and the count shows it */ }
+      try {
+        const t = execFileSync('unzip', ['-p', file, m], { encoding: 'latin1', maxBuffer: 256 * 1024 * 1024 });
+        parts.push(t);
+        files.push({ path: m, text: t });
+      } catch (e) { /* skipped, and the count shows it */ }
     }
-    return { text: parts.join('\n'), how: 'zip, ' + parts.length + ' of ' + members.length + ' members read' };
+    return { text: parts.join('\n'), files, how: 'zip, ' + parts.length + ' of ' + members.length + ' members read' };
   }
   /* An AppImage: ELF magic, and a squashfs 7z can list. The asar and the updater code inside it are
      the same code every desktop build carries, so proving the route on the AppImage proves the code,
@@ -99,15 +104,52 @@ function artifactText(buf, file) {
     } catch (e) { found = ''; }
     const files = found.split('\n').filter(Boolean);
     const parts = [];
+    const kept = [];
     for (const f of files) {
       try {
         const b = readFileSync(f);
-        if (b.length < 64 * 1024 * 1024) parts.push(b.toString('latin1'));
+        if (b.length >= 64 * 1024 * 1024) continue;
+        const shown = f.replace(dir, '');
+        if (/\.asar$/.test(f)) {
+          const inner = asarMembers(b, shown);
+          if (inner.length) { for (const m of inner) { parts.push(m.text); kept.push(m); } continue; }
+        }
+        const t = b.toString('latin1'); parts.push(t); kept.push({ path: shown, text: t });
       } catch (e) { /* skipped */ }
     }
-    return { text: parts.join('\n'), how: 'AppImage squashfs, ' + parts.length + ' of ' + files.length + ' code and data files read' };
+    return { text: parts.join('\n'), files: kept, how: 'AppImage squashfs, ' + parts.length + ' of ' + files.length + ' code and data files read' };
   }
   return { text: buf.toString('latin1'), how: 'scanned in place' };
+}
+
+/* An Electron package keeps its code in an asar, so naming the asar is not an answer: the route can sit
+   in renderer/app.js, which is the page that also serves the phone, and that is a different fact from
+   the desktop main process asking it. Nur's feed URL labels a download row for the Android app; ferry's
+   is guarded by window.FerryNative, which the desktop preload does not define, so on a desktop it sets
+   nofeed and never fetches. Both look like a desktop install being offered an APK until the file inside
+   the asar is named. */
+function asarMembers(buf, outer) {
+  try {
+    const headerSize = buf.readUInt32LE(4);
+    const jsonSize = buf.readUInt32LE(12);
+    const header = JSON.parse(buf.slice(16, 16 + jsonSize).toString('utf8'));
+    const base = 8 + headerSize;
+    const out = [];
+    const walk = (node, prefix) => {
+      for (const name of Object.keys(node.files || {})) {
+        const ent = node.files[name];
+        const path = prefix + '/' + name;
+        if (ent.files) { walk(ent, path); continue; }
+        if (ent.size === undefined || ent.size > 64 * 1024 * 1024) continue;
+        const start = base + Number(ent.offset);
+        out.push({ path: outer + '!' + path, text: buf.slice(start, start + ent.size).toString('latin1') });
+      }
+    };
+    walk(header, '');
+    return out;
+  } catch (e) {
+    return [];
+  }
 }
 
 function candidates(text, product, os) {
@@ -232,6 +274,15 @@ async function run(o) {
     return { code: 1, read, c, stale: listed };
   }
 
+  /* Which file named it, because that is the difference between the product's updater and a string that
+     happens to be in the package. Nur and ferry carry an Android feed URL inside renderer/app.js, the page
+     that also serves the phone; the desktop main process never asks it, and without this line the sweep
+     reports a desktop install being offered an APK when nothing of the sort happens. */
+  const where = (url) => {
+    if (!read.files) return '';
+    for (const f of read.files) if (f.text.indexOf(url) >= 0) return f.path;
+    return '';
+  };
   const assertSet = c.whole.length ? c.whole : c.all;
   const infoSet = c.whole.length ? c.all.filter((u) => !c.whole.includes(u)) : [];
   const perPage = Number(o.perPage || 100);
@@ -256,7 +307,7 @@ async function run(o) {
         console.log('  ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + '  ->  ' + where);
         continue;
       }
-      console.log('  ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + (r.version ? '  ->  ' + r.version + ' ' + r.file : (r.status === 0 ? '  (' + r.error + ')' : '  ' + r.body)));
+      console.log('  ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + (r.version ? '  ->  ' + r.version + ' ' + r.file : (r.status === 0 ? '  (' + r.error + ')' : '  ' + r.body)) + (where(r.url) ? '   [named in ' + where(r.url) + ']' : ''));
     }
     for (const r of info) {
       console.log('  (reported, not asserted) ' + (r.status === 0 ? 'UNREADABLE' : r.status) + ' ' + r.url + (r.version ? '  ->  ' + r.version : ''));
