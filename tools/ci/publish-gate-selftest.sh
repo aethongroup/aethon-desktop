@@ -45,6 +45,18 @@ run_case() {
 mkdir -p "$TMP/bin" "$TMP/sc"
 ln -sf "$STUB" "$TMP/bin/gh"
 
+# A curl that answers what a case asks for, so the post-flip asset readback can be exercised without a release.
+# CURLCASE=noanswer is a timeout: 000 through -w and a non-zero exit, which is what a real timeout looks like.
+cat > "$TMP/bin/curl" <<'CURLSTUB'
+#!/usr/bin/env bash
+case "${CURLCASE:-ok}" in
+  noanswer) printf 000; exit 28 ;;
+  404) printf 404; exit 0 ;;
+  *) printf 200; exit 0 ;;
+esac
+CURLSTUB
+chmod +x "$TMP/bin/curl"
+
 # 1. The read is refused. Not "absent": a refused read is about the token, and the gate must say so rather than
 #    conclude anything about the release.
 printf 'release view\t1\terr.txt\n' > "$TMP/sc/responses"
@@ -86,5 +98,63 @@ if [ "$fails" -ne 0 ]; then
   say "SELF-TEST FAILED: $fails case(s)"
   exit 1
 fi
+# 4. A release that reaches the flip: every leg present, the tag name right, and the asset readback afterwards
+#    giving no answer at all. A non-answer is not a broken release, so the gate must leave the public state
+#    alone, exit 3 and say the state is unknown. The assertion that matters is in the calls log: no edit that
+#    would hide the release.
+cat > "$TMP/sc/full.json" <<'J'
+{"isDraft":true,"tagName":"cortex-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
+{"name":"CORTEX-Linux-x86_64-9.9.9.AppImage"},{"name":"CORTEX-Linux-x86_64-9.9.9.AppImage.sha256"},
+{"name":"CORTEX-Linux-x86_64-9.9.9.deb"},{"name":"CORTEX-Linux-x86_64-9.9.9.deb.sha256"},
+{"name":"CORTEX-macOS-arm64.dmg"},{"name":"CORTEX-macOS-x64.dmg"},{"name":"CORTEX-9.9.9-mac.sha256"}]}
+J
+cat > "$TMP/sc/prev.json" <<'J'
+{"isDraft":false,"tagName":"cortex-desktop-v9.9.8","assets":[
+{"name":"CORTEX-Linux-x86_64-9.9.8.AppImage"},{"name":"CORTEX-Linux-x86_64-9.9.8.AppImage.sha256"},
+{"name":"CORTEX-Linux-x86_64-9.9.8.deb"},{"name":"CORTEX-Linux-x86_64-9.9.8.deb.sha256"},
+{"name":"CORTEX-macOS-arm64.dmg"},{"name":"CORTEX-9.9.8-mac.sha256"}]}
+J
+printf '{"isDraft":false,"tagName":"cortex-desktop-v9.9.8-r1","assets":[{"name":"CORTEX-Setup-9.9.8-1.exe"},{"name":"CORTEX-Setup-9.9.8-1.exe.sha256"}]}\n' > "$TMP/sc/win8.json"
+cat > "$TMP/sc/win.json" <<'J'
+{"isDraft":false,"tagName":"cortex-desktop-v9.9.9-r1","body":"Windows installer. This build packages live web build `v1234567`.","assets":[{"name":"CORTEX-Setup-9.9.9-1.exe"},{"name":"CORTEX-Setup-9.9.9-1.exe.sha256"}]}
+J
+printf '[{"tagName":"cortex-desktop-v9.9.8","isDraft":false},{"tagName":"cortex-desktop-v9.9.8-r1","isDraft":false},{"tagName":"cortex-desktop-v9.9.9-r1","isDraft":false}]\n' > "$TMP/sc/list.json"
+# Every line repeats: the gate reads the same list in three steps and one release per sampled tag, and a
+# scenario consumed in order would answer the later steps with the wrong payload.
+{
+  printf 'release view cortex-desktop-v9.9.9-r1\t0\twin.json\trepeat\n'
+  printf 'release view cortex-desktop-v9.9.8-r1\t0\twin8.json\trepeat\n'
+  printf 'release view cortex-desktop-v9.9.9\t0\tfull.json\trepeat\n'
+  printf 'release view cortex-desktop-v9.9.8\t0\tprev.json\trepeat\n'
+  printf 'release list\t0\tlist.json\trepeat\n'
+  printf 'release edit\t0\t-\trepeat\n'
+  printf 'release download cortex-desktop-v9.9.9-r1\t0\t-\tdownload,repeat\n'
+  printf 'git/ref/tags/cortex-desktop-v9.9.9-r1\t0\tref.json\trepeat\n'
+  printf 'contents/cortex/desk-src/package.json\t0\tpkg.json\trepeat\n'
+  printf 'contents/cortex/site-src/public/version.json\t0\twebver.json\trepeat\n'
+} > "$TMP/sc/responses"
+printf '{"object":{"sha":"0123456789abcdef0123456789abcdef01234567","type":"commit"}}\n' > "$TMP/sc/ref.json"
+printf '{"version":"9.9.9"}\n' > "$TMP/sc/pkg.json"
+printf '{"build":"v1234567","version":"9.9.9","product":"cortex"}\n' > "$TMP/sc/webver.json"
+export CURLCASE=noanswer
+run_case "a readback that gave no answer is a could-not-run and leaves the release public" 3 "public state is unknown"
+if grep -q 'draft=true' "$TMP/sc/calls.log"; then
+  say "  FAIL a non-answer pulled the release back to draft: $(grep 'draft=true' "$TMP/sc/calls.log" | head -1)"
+  fails=$((fails + 1))
+else
+  say "  ok   a non-answer did not touch the draft state"
+fi
+# 5. And the other side of it: a definite 404 is a measured failure, so the release is pulled back to draft and
+#    the gate fails. Same fixture, one different answer.
+export CURLCASE=404
+run_case "a definite 404 pulls the release back to draft and fails" 1 "pulled back to draft"
+if grep -q 'draft=true' "$TMP/sc/calls.log"; then
+  say "  ok   a definite 404 flipped the release back to draft"
+else
+  say "  FAIL a definite 404 did not flip the release back to draft"
+  fails=$((fails + 1))
+fi
+unset CURLCASE
+
 say "self-test: a refused read, an unreadable isDraft, an owed leg and an undescribed call all reach their own verdict"
 exit 0

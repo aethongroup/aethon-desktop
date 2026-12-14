@@ -6,8 +6,19 @@
 # The gate's own comments record what that cost - 5.87.0 went public by hand because the check could never pass.
 #
 # The scenario is a directory named by GH_STUB_DIR:
-#   <dir>/responses   one line per call, in order: <argv pattern>\t<exit>\t<stdout file or ->
-#                     the first line whose pattern is a substring of "$*" answers that call and is consumed
+#   <dir>/responses   one line per call: <argv pattern>\t<exit>\t<stdout file or ->[\trepeat]
+#                     the first line whose pattern is a substring of "$*" answers that call. A line is
+#                     consumed by default, which is how a scenario says "the first read fails and the second
+#                     succeeds". A fourth field of `repeat` keeps the line available: a call the gate makes
+#                     once per item - a `release view` for each sampled tag, a `release list` in three
+#                     different steps - would otherwise eat the lines the later steps need, and a fixture
+#                     written around that ordering tests the ordering rather than the gate.
+#                     The fourth field is a comma-separated flag list, because a line can be both: `download,repeat`.
+#                     A flag of `download` makes the call behave like `gh release download`: it writes
+#                     each --pattern name into the -D directory, and a name ending .sha256 gets the sha256 of
+#                     its own base file, so the gate's hash check runs on real bytes instead of on a fixture
+#                     that cannot answer it. A release gate that verifies a download cannot be tested by a stub
+#                     that only prints JSON.
 #   <dir>/default     optional: the same three fields, used when no line matches
 # A call with no matching line and no default is itself a finding: the gate asked something the fixture did
 # not describe, and a stub that invents an answer turns "this run cannot tell" into a pass.
@@ -37,7 +48,10 @@ pick() {
       if printf '%s' "$*" | grep -qF -- "$pat"; then line="$candidate"; break; fi
     done < "$DIR/responses"
     if [ -n "$line" ]; then
-      grep -vFx -- "$line" "$DIR/responses" > "$DIR/responses.tmp" && mv "$DIR/responses.tmp" "$DIR/responses"
+      case ",$(printf '%s' "$line" | cut -sf4)," in
+        *,repeat,*) : ;;  # stays in the scenario: this call answers every time it is asked
+        *) grep -vFx -- "$line" "$DIR/responses" > "$DIR/responses.tmp" && mv "$DIR/responses.tmp" "$DIR/responses" ;;
+      esac
     fi
   fi
   [ -n "$line" ] || { [ -f "$DIR/default" ] && line=$(cat "$DIR/default"); }
@@ -51,6 +65,40 @@ pick() {
 LINE=$(pick "$@") || exit 99
 CODE=$(printf '%s' "$LINE" | cut -f2)
 BODY=$(printf '%s' "$LINE" | cut -f3)
+KIND=$(printf '%s' "$LINE" | cut -sf4)
+
+# A download is answered by writing the files it would have fetched. The content is the file's own name, which
+# is all the gate reads it for: it hashes the binary and compares it with the sidecar, and both are ours.
+case ",$KIND," in
+*,download,*) DOWNLOAD=1 ;;
+*) DOWNLOAD=0 ;;
+esac
+if [ "$DOWNLOAD" = "1" ] && [ "$CODE" = "0" ]; then
+  dest=""
+  pats=()
+  prev=""
+  for a in "$@"; do
+    case "$prev" in
+      -D) dest="$a" ;;
+      --pattern) pats+=("$a") ;;
+    esac
+    prev="$a"
+  done
+  [ -n "$dest" ] || { echo "STUB: a download with no -D directory cannot be answered" >&2; exit 99; }
+  mkdir -p "$dest"
+  for name in ${pats[@]+"${pats[@]}"}; do
+    case "$name" in
+      *.sha256) continue ;;
+    esac
+    printf '%s' "$name" > "$dest/$name"
+  done
+  for name in ${pats[@]+"${pats[@]}"}; do
+    case "$name" in
+      *.sha256) printf '%s  %s\n' "$(sha256sum "$dest/${name%.sha256}" | cut -d' ' -f1)" "${name%.sha256}" > "$dest/$name" ;;
+    esac
+  done
+  exit 0
+fi
 
 if [ "$CODE" != "0" ]; then
   [ "$BODY" = "-" ] || cat "$DIR/$BODY" >&2

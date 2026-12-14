@@ -182,7 +182,11 @@ else
   [ -n "$CBRAW" ] || { echo "FAIL: could not read cortex/site-src/public/version.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the web build disagrees."; exit 1; }
   CB=$(printf '%s' "$CBRAW" | jq -r .build 2>/dev/null) || CB=""
   [ -n "$CB" ] || { echo "FAIL: $WC carries a cortex/site-src/public/version.json with no readable build"; exit 1; }
-  RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/')
+  # `|| true`, because this script runs under set -e: a notes body that does not carry the sentence makes grep
+  # exit 1, and the pipeline took the whole gate down with it - exit 1, nothing printed, and the check on the
+  # next line that exists to say "these notes do not name the web build" was never reached. Found by the fixture
+  # that finally reaches this line; the sentence is now reported by the check, not by a silent death.
+  RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/' || true)
   [ -n "$RB" ] || { echo "FAIL: $WTAG's notes do not say which web build the installer packages"; exit 1; }
   [ "$CB" = "$RB" ] || { echo "FAIL: $WTAG packages web build $RB but its commit's site tree is $CB"; exit 1; }
   echo "Windows: $WTAG, commit $WC, $exe matches its sidecar ($got), version $CV, web build $RB"

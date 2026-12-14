@@ -5,6 +5,13 @@
 # 2026-12-14 Al-Hayat desktop 2.6.20 published with a tag_name of "untagged-e4cf8f8bc68bcfc182c5", so every
 # asset URL answered 404 until a lane patched the name by hand. The count was complete the whole time.
 #
+# Why the classification is a file of its own rather than three lines inside the gate: the first draft of it
+# carried `|| echo 000` after curl, so a timeout - where -w already printed 000 and curl exited 28 - produced
+# "000000", a code that is not a code, and the classifier called it unclassifiable instead of reading it as no
+# answer at all. A fallback that fabricates a value turns one outcome into another, silently, and this gate's
+# whole job is telling a broken release from one nobody could read. If you add a default here, add it only for
+# the empty case, and add a self-test case that would catch it.
+#
 # This is the readback, and it has three outcomes rather than two, because "no answer" is not "broken":
 #   0  the URL answered with bytes (200 or 206). The file a person would download exists.
 #   1  the URL answered with a definite refusal (404 or 410). The release is public and its asset is not there.
