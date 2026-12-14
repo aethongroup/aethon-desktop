@@ -225,6 +225,25 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The commit this platform was built from
         shell: bash
         # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
@@ -555,6 +574,25 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The commit this platform was built from
         shell: bash
         # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
@@ -855,6 +893,25 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The commit this platform was built from
         shell: bash
         # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
@@ -1150,6 +1207,25 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: Collect the commit each platform was built from
         uses: actions/download-artifact@v4
         with:
@@ -1493,6 +1569,25 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # THE HARNESS, FROM THIS RUN'S OWN COMMIT, NEVER FROM THE PRODUCT'S BRANCH. A check must not be
+          # read from the tree it is checking: on 2026-12-14 FERRY's linux leg ran the open check and the
+          # frame checker out of the ferry branch's copy, so every fix made to them on main that morning
+          # applied everywhere except the product that needed it - three runs reported "needs 2000" after
+          # the floor was recalibrated, and graded the engine row with a rule that had already changed.
+          # Pinned to github.sha, which is the commit this workflow file came from.
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build, not the tree it built
+        shell: bash
+        run: |
+          set -e
+          # One copy, before anything runs, so every tools/ path below is the harness's. The product's own
+          # tooling lives under its own directory (ferry/tools/...), which this does not touch.
+          rm -rf tools
+          cp -a harness/tools tools
+          echo "tools/ is the harness copy from ${{ github.sha }}, not from ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}"
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
