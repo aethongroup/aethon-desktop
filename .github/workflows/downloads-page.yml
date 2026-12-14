@@ -1589,24 +1589,24 @@ jobs:
             CT=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
             case "$CT" in *application/json*) ;; *) echo "FAIL: /version/cortex answered '$CT', not JSON - a shell page wearing a 200 is the defect this route exists to remove"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
             WORKER_BODY="$WORKER_BODY" python3 - <<'PYVER'
-            import json, os, sys
-            want = json.loads(os.environ["WORKER_BODY"])
-            got = json.load(open("/tmp/live-cortex.json"))
-            print("cortex feed:", got.get("version"), "platforms:", ",".join(sorted(got.get("platforms") or {})))
-            if want != got:
-                # A FINDING, not a refusal. One product's row disagreeing with the Worker used to stop
-                # every row in the document from deploying (run 1366), which turned one row's problem
-                # into a fleet outage - and on 2026-12-14 it was the Worker that was wrong: it answered
-                # eon/windows with the android build. The row is named here, loudly, and the rest of the
-                # document ships; main's decision of 09:31 removes the Worker's /version and /sha256
-                # entirely, so this comparison is on its way out rather than being the reference.
-                differs = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
-                print("FINDING: the mirror's /version/cortex differs from the Worker's answer for the same path in", differs[:6])
-                print("worker:", json.dumps(want)[:400])
-                print("mirror:", json.dumps(got)[:400])
-                print("::warning::/version/cortex: the Worker and the mirror disagree (%s). The mirror is what this site serves; the Worker is the fallback and is being removed." % ",".join(differs[:6]))
-            else:
-                print("the mirror's /version/cortex body equals the Worker's answer")
+          import json, os, sys
+          want = json.loads(os.environ["WORKER_BODY"])
+          got = json.load(open("/tmp/live-cortex.json"))
+          print("cortex feed:", got.get("version"), "platforms:", ",".join(sorted(got.get("platforms") or {})))
+          if want != got:
+              # A FINDING, not a refusal. One product's row disagreeing with the Worker used to stop
+              # every row in the document from deploying (run 1366), which turned one row's problem
+              # into a fleet outage - and on 2026-12-14 it was the Worker that was wrong: it answered
+              # eon/windows with the android build. The row is named here, loudly, and the rest of the
+              # document ships; main's decision of 09:31 removes the Worker's /version and /sha256
+              # entirely, so this comparison is on its way out rather than being the reference.
+              differs = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
+              print("FINDING: the mirror's /version/cortex differs from the Worker's answer for the same path in", differs[:6])
+              print("worker:", json.dumps(want)[:400])
+              print("mirror:", json.dumps(got)[:400])
+              print("::warning::/version/cortex: the Worker and the mirror disagree (%s). The mirror is what this site serves; the Worker is the fallback and is being removed." % ",".join(differs[:6]))
+          else:
+              print("the mirror's /version/cortex body equals the Worker's answer")
           PYVER
 
             # The cache lifetime is read back from the live response, not from the file we deployed: a
