@@ -1614,3 +1614,24 @@ So a workflow edit is checked for the shapes the parser cannot catch: an `if:` w
 operator, and a mapping key that appears twice in one block. The fixture for this one is
 `orion-android.yml` at e9c7fefe1, and the proof that a fix worked is a run with a job count above zero -
 never the push, and never the YAML check.
+
+## The signal for a refused workflow is the absence of jobs, and it costs one field (measured 2026-12-14)
+
+The section above names the defect and the two orion-android runs. What it does not carry is the shape that
+finds it without reading any YAML, and the other file that had it the same morning.
+
+`build-id-invariant.yml` at f8d0574 carried the same `run:` line twice in one step - valid YAML, last key wins,
+GitHub refuses the file. Runs 49226034679 (f8d0574), 49226238236 (d1fc044), 49226299863 (171b08c) and
+49226400799 (1f72bb1), 0 jobs each. The gate had last really run at 49225878131 (d9c07d4, 06:17:53Z, two
+jobs, success), so across four pushes the whole-fleet id invariant was checked by nothing at all - and every
+one of those runs sat in the list looking like a red gate.
+
+So the rule is not "parse the YAML". It is: before classifying any red, ask whether the run has jobs. A refused
+file produces no job, so no job can report that it did not run, and the only trace is the run's own shape - a
+`name` equal to its `path`, a duration of 0.0 seconds, a job count of zero. That check costs one field and
+needs no parser, and it has to run across the repositories rather than the one that alerted: on 14 December a
+72-hour scan of four repositories (1,169 runs) found exactly six such runs, in two files, and nothing else.
+
+Both fixes were one line each - the duplicate `run:` deleted, the missing operand supplied. The lesson they
+share is that a gate which cannot load must never be allowed to borrow the word "failure": it did not fail, it
+did not run, and the report should say which.
