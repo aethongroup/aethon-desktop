@@ -1,7 +1,14 @@
 {
  "am": [
   "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.",
-  "☁️ CORTEX Cloud Identity & Sync"
+  "☁️ CORTEX Cloud Identity & Sync",
+  "The new version is not available yet. What you have still works."
+ ],
+ "ar": [
+  "The new version is not available yet. What you have still works."
+ ],
+ "be": [
+  "The new version is not available yet. What you have still works."
  ],
  "bn": [
   "Enter CORTEX"
@@ -12,7 +19,7 @@
   "Developer Studio"
  ],
  "gu": [
-  "Showers"
+  "The new version is not available yet. What you have still works."
  ],
  "he": [
   "DEMO WORLD"
@@ -20,28 +27,31 @@
  "hi": [
   "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time."
  ],
+ "ja": [
+  "The new version is not available yet. What you have still works."
+ ],
  "ka": [
   "NETWORK WORLD"
  ],
  "kk": [
   "Cloud Identity & Sync",
   "DEMO WORLD",
-  "Notifications from CORTEX and your apps appear here."
+  "Notifications from CORTEX and your apps appear here.",
+  "The new version is not available yet. What you have still works."
  ],
  "km": [
   "Crimson Arena",
   "Developer Studio",
-  "Fog",
-  "Mint Fresh",
-  "Showers"
+  "Mint Fresh"
  ],
  "kn": [
   "Notifications from CORTEX and your apps appear here.",
-  "Storm"
+  "The new version is not available yet. What you have still works."
  ],
  "ky": [
   "AMOLED Black",
-  "DEMO WORLD"
+  "DEMO WORLD",
+  "The new version is not available yet. What you have still works."
  ],
  "lo": [
   "App Runtime",
@@ -49,18 +59,21 @@
   "Cloud Identity & Sync",
   "Digital Souk",
   "Galaxy",
-  "☁️ CORTEX Cloud Identity & Sync"
+  "☁️ CORTEX Cloud Identity & Sync",
+  "The new version is not available yet. What you have still works."
+ ],
+ "ml": [
+  "The new version is not available yet. What you have still works."
  ],
  "mn": [
   "Cloud Identity & Sync",
   "DEMO WORLD",
-  "Fog",
   "Genesis Plaza",
-  "NETWORK WORLD"
+  "NETWORK WORLD",
+  "The new version is not available yet. What you have still works."
  ],
  "mr": [
-  "Enter CORTEX",
-  "Showers"
+  "Enter CORTEX"
  ],
  "my": [
   "Aurora Glass",
@@ -68,33 +81,36 @@
   "Export manifest",
   "Light Frost",
   "Office Hub",
-  "Showers",
-  "Synthwave"
+  "Synthwave",
+  "The new version is not available yet. What you have still works."
  ],
  "ne": [
   "Notifications from CORTEX and your apps appear here.",
-  "Showers"
+  "The new version is not available yet. What you have still works."
  ],
  "or": [
-  "Notifications from CORTEX and your apps appear here."
+  "Notifications from CORTEX and your apps appear here.",
+  "The new version is not available yet. What you have still works."
  ],
  "pa": [
   "☁️ CORTEX Cloud Identity & Sync"
  ],
+ "sd": [
+  "The new version is not available yet. What you have still works."
+ ],
  "si": [
   "CPU cores",
-  "Developer Studio",
-  "Showers"
+  "Developer Studio"
  ],
  "sr": [
-  "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.",
-  "Showers"
+  "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time."
  ],
- "ta": [
-  "Showers"
+ "te": [
+  "The new version is not available yet. What you have still works."
  ],
  "tg": [
-  "Cloud Identity & Sync"
+  "Cloud Identity & Sync",
+  "The new version is not available yet. What you have still works."
  ],
  "ug": [
   "App Runtime",
@@ -187,9 +203,16 @@
   "World Clock",
   "d ago",
   "h ago",
-  "min ago"
+  "min ago",
+  "The new version is not available yet. What you have still works."
  ],
- "uk": [
-  "OFFLINE"
+ "yi": [
+  "The new version is not available yet. What you have still works."
+ ],
+ "zh-CN": [
+  "The new version is not available yet. What you have still works."
+ ],
+ "zh-TW": [
+  "The new version is not available yet. What you have still works."
  ]
 }
