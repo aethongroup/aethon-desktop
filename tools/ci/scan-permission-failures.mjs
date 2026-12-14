@@ -17,15 +17,22 @@ import { readFileSync } from 'node:fs';
 // timestamps, and a scan that reports timestamps is a scan nobody trusts by the second morning.
 const REFUSAL = /Resource not accessible by integration|refusing to allow[^\n]{0,80}|does not have [a-z ]{0,30}permission|HTTP 403|status code 403|status":"403"|Resource protected by organization/;
 
-const CASES_DECLARED = 4;
+const CASES_DECLARED = 6;
 
 function judge(line) {
+  // GitHub echoes a run block with colour escapes in front of every line, so a comment arrives as
+  // "\u001b[36;1m# ..." and a test for a leading "#" misses it. Measured 2026-12-14 on run 49293978368: the
+  // one hit that scan reported was a comment in the step's own script, quoted back by the runner.
+  // A saved log carries the escape either as the byte or as the caret notation "^[[36;1m", depending on
+  // how it was captured, so both come off. Measured 2026-12-14: a log written by the CLI held the caret form.
+  line = line.replace(/(?:\u001b|\^\[)\[[0-9;]*m/g, '');
   // A shell or YAML comment is where the tree explains an error, so it is the one place the error string
   // is expected. Indented comments too: the workflows quote their own failures four spaces in.
   if (/^\s*#/.test(line)) return false;
-  // A runner log line starts with a timestamp; the body after it is what a person reads. Strip it so the
-  // match is about the sentence rather than about the milliseconds, which is how ".403Z" was counted once.
-  const body = line.replace(/^\S+Z\s?/, '');
+  // A runner log line starts with "<job>\t<step>\t<timestamp>"; the body after it is what a person reads.
+  // Strip that and the milliseconds go with it, which is how ".403Z" was counted once. A line with no
+  // timestamp is judged whole, so a log pasted without one is still scanned.
+  const body = line.replace(/^.*?\d{4}-\d\d-\d\dT[\d:.]+Z\s?/, '');
   if (/^\s*#/.test(body)) return false;
   return REFUSAL.test(body);
 }
@@ -41,6 +48,10 @@ if (process.argv.includes('--self-test')) {
           'a timestamp ending in 403 is not a refusal');
   st_case(judge('2026-12-14T11:22:11Z # installation API budget answered "API rate limit exceeded for installation ... (HTTP 403)",') === false,
           'a comment that quotes a 403 in a runner line is not reported');
+  st_case(judge('watch\tSay what is wrong, where a person will see it\t2026-12-14T13:11:38.3188435Z \u001b[36;1m# installation API budget answered "API rate limit exceeded for installation ... (HTTP 403)",\u001b[0m') === false,
+          'the same comment in the shape a runner log actually has - job, step, timestamp, escape byte - is not reported; run 49293978368 reported it');
+  st_case(judge('watch\tSay what is wrong, where a person will see it\t2026-12-14T13:11:38.3188435Z ^[[36;1m# installation API budget answered "API rate limit exceeded for installation ... (HTTP 403)",^[[0m') === false,
+          'and the same comment when the escape was saved in caret notation, which is what the CLI writes to a file');
   console.log(`CASES RUN: ${cases}`);
   if (cases !== CASES_DECLARED) { console.log(`FAIL: CASES_DECLARED is ${CASES_DECLARED} and ${cases} case(s) ran`); process.exitCode = 1; }
   process.exit(process.exitCode || 0);
