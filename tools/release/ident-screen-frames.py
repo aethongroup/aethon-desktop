@@ -31,7 +31,13 @@ When this harness fails, the app was right and the instrument was wrong six time
 2026-12-13: a stale dump read as a screen that did not change, a language list read as missing because
 the wanted entry was above the visible part, an Arabic tab searched for by its English name, a language
 control tapped where it had been before the page mirrored, a tap computed while the keyboard was still
-up, and a screen whose control was in front of the camera. Suspect this file first. Every failure now
+up, and a screen whose control was in front of the camera. On 2026-12-14 three more runs paid for three
+more sentences about one list: a card title reported "on screen at y=0" when the node had no area and was
+nowhere (49330236848), the card's button looked for under a name this build does not use - it renders
+"Run here", not "Use this template" (49333126694), and the card found and then not findable because the
+Templates list re-renders when the search box's filter clears (49337017736). Each of those is fixed
+where it happened; the sentence that covers all three is that this list moves, so nothing is pressed
+from a reading that was not taken immediately before the press. Suspect this file first. Every failure now
 prints what the screen actually said, so the next reader does not have to take a screenshot by hand to
 find out. Every step that must have happened is read back off the screen before the next one runs:
 a frame of the wrong screen is worse than a red run.
@@ -307,15 +313,33 @@ def add_template(query, name, outdir):
         sh("adb shell input keyevent 111", check=False)
         time.sleep(1.6)
         xml = dump()
-    if not hits(xml, name):
+    # The list re-renders under this harness when the search box's filter clears, and three runs each paid
+    # one sentence to learn that: 49330236848 found no button under a card that was not on the screen,
+    # 49333126694 found the card and then reported it had left, and 49337017736 could not find it again.
+    # So the card is waited for in two readings a second apart - a list that still carries it a second
+    # later has settled - and the tap is resolved from the reading taken immediately before it, never from
+    # the one that settled, because a settled list can still re-render between a dump and a tap.
+    def settled(timeout=25.0):
+        deadline = time.time() + timeout
+        prev = False
+        while time.time() < deadline:
+            x = dump()
+            here = bool(hits(x, name))
+            if here and prev:
+                return x
+            prev = here
+            time.sleep(1.0)
+        return None
+
+    if settled(timeout=6.0) is None:
         for _ in range(14):
             sh("adb shell input swipe %d %d %d %d 300" % (W // 2, int(H * 0.72), W // 2, int(H * 0.30)))
             time.sleep(0.9)
-            xml = dump()
-            if hits(xml, name):
+            if settled(timeout=5.0) is not None:
                 break
         else:
-            fail("the template %r is not in this package's library" % name, outdir)
+            fail("the template %r is not in this package's library: it was not in two consecutive readings "
+                 "after each of fourteen scrolls" % name, outdir)
     # The coordinates are read fresh, immediately before the press, and read again if the card's own
     # button is not on screen: the earlier readings came from a list that was still settling, and one
     # of them tapped the neighbouring card (run 49146484986 added "Webhook to Slack" while asking for
@@ -364,25 +388,24 @@ def add_template(query, name, outdir):
         return x, ty, b
 
     xml, title_y, btn = None, None, None
-    first = xml_now
     for _ in range(6):
-        if first is None:
-            time.sleep(0.7)
-        xml, title_y, btn = pressable(first)
-        first = None
+        time.sleep(0.5)
+        # One reading, immediately before the tap. The button's coordinates are only good while the list
+        # is not moving, so the reading that produced them is the last thing that happens before the tap.
+        xml, title_y, btn = pressable()
         if btn:
             break
+        if title_y is not None and title_y < 40:
+            # The title is at the very top edge: the card is half scrolled off and its button may belong
+            # to the layout above. Move the list a little and read again rather than pressing a guess.
+            sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.55), W // 2, int(H * 0.62)))
+            time.sleep(0.8)
+            continue
         if title_y is None:
-            # The card was in a reading a moment ago and is not in this one. The list moves on its own
-            # after the search box closes, so the card is looked for again instead of being called gone:
-            # run 49333126694 found it and then reported it had "left the screen between finding it and
-            # pressing it" without pressing anything. A card that cannot be found twice is gone; one
-            # that moved is not.
-            _x, found = find_scroll(name)
-            if not found:
-                fail("the %r card could not be found again after it left the screen, so nothing was "
-                     "pressed" % name, outdir)
-            first = _x
+            _x = settled(timeout=8.0)
+            if _x is None:
+                fail("the %r card could not be found in two consecutive readings after it left the screen, "
+                     "so nothing was pressed" % name, outdir)
             continue
         # The card is on screen and its button is not: move the list by half a screen and look again.
         sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.66), W // 2, int(H * 0.46)))
