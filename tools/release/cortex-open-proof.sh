@@ -377,6 +377,19 @@ if [ -n "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" ]; then
 fi
 adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; fail "the APK would not install"; }
 grep -q "Success" ev/install.txt || { cat ev/install.txt; fail "adb install did not report Success"; }
+
+# Which page the artifact carries, against the page this tree holds. Measured 2026-12-14: run 49307382275's APK
+# carried assets/app.js byte-identical to the bundle committed one commit earlier (sha256 6de571c3...), while its
+# assets/version.json named source_commit 74e78ab - so the rows below described a page that was not this commit's,
+# and the drawn-card row failed for a reason that had nothing to do with the drawn-card row. A proof that does not
+# say which page it ran is a proof about an unknown page.
+APK_PAGE=$(unzip -p "$APK" assets/app.js 2>/dev/null | sha256sum | cut -d' ' -f1)
+TREE_PAGE=$(sha256sum cortex/site-src/public/app.js | cut -d' ' -f1)
+if [ -n "$APK_PAGE" ] && [ "$APK_PAGE" = "$TREE_PAGE" ]; then
+  echo "PASS: the page in the APK is the page this tree holds ($APK_PAGE)"
+else
+  fail "the page in the APK is not the page this tree holds (apk ${APK_PAGE:-none}, tree $TREE_PAGE), so every row below describes a page that is not this commit's"
+fi
 [ "$FAILS" -eq 0 ] || { echo; echo "FAILED: $FAILS row(s) went red before the app was opened"; exit 1; }
 
 # A notification listener binds only once the user has allowed it, and no app can allow itself. So the grant
@@ -647,10 +660,16 @@ if [ -n "$EXPECT_SVC" ]; then
   # A card with nothing to say is not a card. This is the rule that stops the ranker_group summary - a grouping
   # record with no title and no text - from being the first thing on the glass, and from being the card this
   # proof could mistake for the one it planted.
-  if grep -q 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt 2>/dev/null; then
+  # A row about what was not drawn can only pass if something was drawn. Measured 2026-12-14: on run 49307382275
+  # this row passed while the page logged no drawn card at all - the page in that APK predated the instrument - so
+  # absence read as success, which is the defect this whole file exists to catch.
+  DRAWN_N=$(grep -c 'shade drawn' ev/panel-cards.logcat.txt 2>/dev/null || true)
+  if [ "${DRAWN_N:-0}" -eq 0 ]; then
+    fail "the page logged no drawn card at all, so whether the cards on the glass have something to say was not measured"
+  elif grep -q 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt 2>/dev/null; then
     fail "a card was drawn with no title and no text, so the panel puts a row on the glass that has nothing to say ($(grep -m1 'shade drawn .*title="" text=""' ev/panel-cards.logcat.txt | sed 's/^ *//'))"
   else
-    echo "PASS: no card was drawn with an empty title and text, so every row on the glass has something to say"
+    echo "PASS: no card was drawn with an empty title and text, and $DRAWN_N card(s) were read back from the glass"
   fi
   adb exec-out screencap -p > ev/cortex-shade.png 2>/dev/null || true
   if [ -s ev/cortex-shade.png ]; then
