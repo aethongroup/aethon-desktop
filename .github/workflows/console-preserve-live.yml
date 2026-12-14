@@ -27,7 +27,7 @@ concurrency:
   # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
   # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
   # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   preserve:

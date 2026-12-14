@@ -2562,3 +2562,30 @@ note and the row still judges; a different image is exit 3 with both versions na
 
 The same rule applies to the guest, which this row already refused to compare across: anything a reading is
 tied to belongs in the baseline beside the reading, and a difference in it is a could-not-run, not drift.
+
+## A cancelled run is a run that did not measure, so the group has to name what the run is about
+
+2026-12-14: run 49333132072 (an EON APK) was cancelled 34 seconds in by run 49333234904 (a PRISM APK)
+dispatched 29 seconds later on the same commit. Both were correct on their own. The group was
+`${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: true`, so any lane's dispatch on main
+killed any other lane's in-flight run of that workflow. The cost is not the wasted minutes: a cancelled run
+is a run that did not measure, sitting in a list next to runs that did, and it will be read as one of them.
+
+Three things follow, and the first was mine being wrong before it was the code's:
+
+1. The key has to name what the run is about. Ref and sha would not have prevented it - the two runs were on
+   the same commit and differed only in which APK they measured. For `apk-smoke-test.yml` the key is now the
+   workflow, the commit, and the APK (release_tag, else candidate_run_id, else candidate_asset_id, else
+   apk_url). A re-dispatch of the same APK on the same commit still supersedes its own earlier attempt.
+2. Superseding is only wanted where the newer run genuinely replaces the older one. For a push-triggered
+   build, a newer commit's build does replace the older one, and cancelling it is what keeps the runner pool
+   from filling up (that is why these groups were added on 2026-12-12). For a workflow_dispatch, the newer
+   run is usually a different question, not a replacement - so the 97 dispatch-only workflows in this tree
+   now key on the commit instead of the branch, and the 54 push/schedule-triggered ones were deliberately
+   left keyed on the ref.
+3. Whatever a reader or a consumer does with the result: cancelled means nothing was measured. Not a pass,
+   not a failure. Anything that waits on a verdict must read cancelled as not measured and re-dispatch.
+
+Still open after this pass: a dispatch-only workflow keyed on the commit still lets two dispatches of the
+same commit cancel each other, which is the smoke case exactly. Those need the input that identifies the
+target in the key as well, one named workflow at a time, not one blanket substitution.

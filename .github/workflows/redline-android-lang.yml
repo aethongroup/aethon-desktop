@@ -57,7 +57,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: redline-lang-${{ github.ref }}
+  group: redline-lang-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   lang:
