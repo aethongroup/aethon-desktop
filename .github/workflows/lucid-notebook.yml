@@ -10,6 +10,13 @@ name: LUCID notebook grounding
 on:
   workflow_dispatch:
   push:
+    # branches/tags added 2026-12-14. This workflow declared `paths` and nothing else, and GitHub does
+    # not apply `paths` to a tag push - so every release tag fired it with none of its inputs changed.
+    # Measured 05:50Z-08:15Z: 8 runs, 4 here and 4 in lucid-notebook.yml, every one on a commit that
+    # touched tools/release/route-freshness.py alone. No workflow in this repo is meant to run on a tag;
+    # `branches` keeps the paths filter honest, and `tags-ignore` says so out loud.
+    branches: [main]
+    tags-ignore: ['**']
     paths:
       - 'lucid-web/notebook.js'
       - 'lucid-web/notebook/**'
