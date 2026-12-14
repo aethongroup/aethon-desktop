@@ -177,6 +177,17 @@ if [ "$SHA" = yes ]; then
         fi
         echo "launching $BIN, from ${DESK}"
         APP_CMD=("$BIN")
+        # WHAT THE PACKAGE DECLARES, not what the caller's inputs said. FERRY passes no engine input and its
+        # package declares one anyway (app-config.json: entry node/ferry-server.js), so a check driven by the
+        # inputs would skip the engine rows for the one product that has an engine. The artifact is the
+        # declaration; the input is only what the assembler was told.
+        RES_ASAR="$(dirname "$BIN")/resources/app.asar"
+        DECL=$(python3 "$(dirname "$0")/asar-config.py" --asar "$RES_ASAR" --key engine.entry 2>/dev/null || true)
+        case "$DECL" in
+          COULD-NOT-RUN*) echo "note: $DECL - the engine rows will be read from the caller's inputs instead";;
+          '') ENGINE_DECLARED=no ;;
+          *) ENGINE_DECLARED=yes; echo "the package declares an engine: $DECL" ;;
+        esac
       fi
       ;;
     appimage)
