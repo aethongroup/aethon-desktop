@@ -853,6 +853,44 @@ else
     done
     return 1
   }
+  # dump_tree - refresh $EV/ui-picker.xml from a fresh uiautomator dump; 0 only when one was written.
+  # A failed dump leaves the previous file in place, and reading that describes a screen that is gone.
+  dump_tree() {
+    adb shell rm -f /sdcard/ui2.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+    adb shell ls /sdcard/ui2.xml >/dev/null 2>&1 || return 1
+    rm -f "$EV/ui-picker.xml"
+    adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
+    [ -s "$EV/ui-picker.xml" ]
+  }
+  # keywalk_to <want> [steps] - move the focus with DPAD until the wanted row has it, then open it with
+  # ENTER. The picker on this emulator reads key events and does not read presses at all: four runs
+  # pressed Download at a coordinate inside its tile, with `input tap` and with a 120 ms press, and the
+  # screen never changed, while a key event moved it. So the walk has a second way in, and it says
+  # which one worked.
+  keywalk_to() {
+    local want="$1" max="${2:-30}" i
+    for i in $(seq 1 "$max"); do
+      if dump_tree && python3 "$HERE/focused-is.py" "$EV/ui-picker.xml" "$want" >/dev/null 2>&1; then
+        echo "'$want' has the focus after $i step(s); opening it with a key event"
+        adb shell input keyevent KEYCODE_DPAD_CENTER >/dev/null 2>&1 || true
+        sleep 3
+        return 0
+      fi
+      adb shell input keyevent KEYCODE_DPAD_DOWN >/dev/null 2>&1 || true
+      sleep 1
+    done
+    echo "the focus never reached '$want' after $max key presses"
+    return 1
+  }
+  # enter_row <want> <expect> - open a row, by press if the picker reads presses, by key if it does not.
+  enter_row() {
+    local want="$1" expect="$2"
+    if tap_text_then "$want" 6 "$expect" 2; then return 0; fi
+    echo "pressing '$want' did not change the screen; trying the key events this picker does read"
+    keywalk_to "$want" 30 || return 1
+    tap_text_seen "$expect" 6
+  }
   # tap_text_then <want> <tries> <expect> [presses] - press, and count the press only when the screen
   # shows what the press was for.
   #
@@ -975,9 +1013,9 @@ else
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     sleep 2
   fi
-  if [ "$KIND" = "tree" ] && tap_text_then "download" 6 "ferry-gate" 3; then
+  if [ "$KIND" = "tree" ] && enter_row "download" "ferry-gate"; then
     shot folder-picker-downloads
-    if tap_text_then "ferry-gate" 8 "use this folder" 2; then
+    if enter_row "ferry-gate" "use this folder"; then
       shot folder-picker-inside
       tap_text_then "use this folder" 6 "allow" 2 || true
       shot folder-picker-confirm
