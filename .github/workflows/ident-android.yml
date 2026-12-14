@@ -208,6 +208,15 @@ jobs:
           cd android/sentrix
           STORE=1 VC="${{ inputs.vc_store }}" VN="${{ inputs.vn_store }}" OUT="IDENT-Android-${{ inputs.vn_store }}-store.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-${{ inputs.vn_store }}-store.apk" "$GITHUB_WORKSPACE/apk/"
+          # The payload document is stamped once, before both builds, with the product's number - so the
+          # channel APK used to carry a version.json naming the store's version while its tag and its
+          # versionName named one patch more. The check after this step refused 2.2.48 for exactly that,
+          # on its first run. Stamp again with the channel's own number before building it.
+          cd "$GITHUB_WORKSPACE"
+          printf '{"version":"%s"}' "$CHANNEL_VN" > /tmp/channel-version.json
+          python3 tools/release/ident-payload-stamp.py --assets android/sentrix/assets \
+            --version-from /tmp/channel-version.json --commit "$GITHUB_SHA"
+          cd android/sentrix
           STORE=0 VC="${{ inputs.vc_full }}" VN="$CHANNEL_VN" OUT="IDENT-Android-$CHANNEL_VN.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-$CHANNEL_VN.apk" "$GITHUB_WORKSPACE/apk/"
           ls -l "$GITHUB_WORKSPACE/apk"
