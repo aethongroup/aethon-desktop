@@ -816,7 +816,7 @@ jobs:
           # state: a rebuild can be cancelled by any other lane's dispatch, and its conclusion then says
           # nothing about whether this APK reached the feed. Same shape as lucid-build-mac and nur-android.
           FEED_BASE: https://datum-dl.pages.dev
-          FEED_ROUTE_BASE: https://aethon-dl.aethongroup.workers.dev
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
           FEED_PRODUCT: eon
           FEED_OS: android
           FEED_VERSION: ${{ inputs.version }}

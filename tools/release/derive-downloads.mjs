@@ -3809,7 +3809,11 @@ export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown
   return 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
 }
 
-const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
+/* The served tree's /latest family is ONE splat onto /dl, written by the mirror script after this
+   generator has finished, so "no per-product /latest line written here" is the expected state and
+   not an empty family. The router's own table keeps its teeth unchanged: it answers /latest itself,
+   so a rule per route is still required there and it is still refused when it would be empty. */
+const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE && EMIT_PER_PRODUCT_LATEST, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
 if (refusal) {
   console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
   console.error('  ' + refusal);
