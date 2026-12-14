@@ -49,12 +49,36 @@ jobs:
           # comparing anything.
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the address of the lane is unknown and nothing was compared}"
 
+      # The site's own tree, so the pointer the host serves can be compared with the pointer a commit
+      # carries. Without it the watch can only compare production with production, which stayed green
+      # while the host served a 2.7.6 pointer that no commit in that repository carries.
+      - name: The site's own tree, read-only
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          ref: main
+          path: site-tree
+          token: ${{ secrets.SITE_READ_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: |
+            site
+
+      - name: The token read the tree, and the tree is the site
+        shell: bash
+        run: |
+          test -s site-tree/site/version.json || {
+            echo "FAIL: the site checkout carries no site/version.json, so SITE_READ_TOKEN could not read"
+            echo "      the private repository and there is nothing to compare the served pointer with."
+            exit 1
+          }
+
       - name: The pointer an installed build reads, against the build the lane published
         id: check
         shell: bash
         env:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
           LANE_URL: ${{ vars.DL_WORKER_HOST }}/version/alhayat/android
+          SITE_TREE: ${{ github.workspace }}/site-tree
         run: |
           set +e
           bash tools/android/check-update-pointer.sh > /tmp/pointer.txt 2>&1

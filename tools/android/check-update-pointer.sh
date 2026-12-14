@@ -18,7 +18,14 @@
 #   1  they disagree - the pointer is behind or ahead of the lane, or it names bytes it does not serve
 #   3  one side could not be read, so nothing was compared (printed as NOT MEASURED, never as a pass)
 #
-#   LANE_URL=... POINTER_URL=... bash tools/android/check-update-pointer.sh   # both required
+#   LANE_URL=... POINTER_URL=... SITE_TREE=/path/to/bench-alhayat \
+#     bash tools/android/check-update-pointer.sh
+#
+# SITE_TREE is the site's own repository. With it, the pointer the host serves is compared byte for byte
+# with the pointer the commit carries - the comparison that catches a pointer published from a tree no
+# commit carried. On 2026-12-14 the host served a version.json naming 2.7.6 / versionCode 20706 with a
+# "pageId" field while commit a596cc6c carried 2.7.5, and every check that compared production with
+# production was green: a pointer no commit carries cannot be seen from production alone.
 set -uo pipefail
 
 # Both addresses are the subject of this watch: which release lane it reads and which update pointer it
@@ -53,6 +60,29 @@ code=$(fetch "$LANE_URL" "$tmpd/lane.json")
 [ "$code" = "200" ] || unmeasured "the release lane ($LANE_URL)" "it answered ${code}"
 code=$(fetch "$POINTER_URL" "$tmpd/pointer.json")
 [ "$code" = "200" ] || unmeasured "the update pointer ($POINTER_URL)" "it answered ${code}"
+
+# The pointer the host serves against the pointer a commit carries. Compared first, because a pointer
+# that is in no commit is not a fact about a release at all.
+SITE_TREE=${SITE_TREE:-}
+if [ -z "$SITE_TREE" ]; then
+  echo "SKIPPED: served-against-committed was not measured, because SITE_TREE is not set - this run cannot say whether the pointer the host serves is one a commit carries."
+elif [ ! -s "$SITE_TREE/site/version.json" ]; then
+  unmeasured "the site tree ($SITE_TREE)" "it carries no site/version.json, so there is nothing committed to compare the served pointer with"
+elif ! cmp -s "$tmpd/pointer.json" "$SITE_TREE/site/version.json"; then
+  echo "POINTER NOT FROM A COMMIT: $POINTER_URL serves bytes that $SITE_TREE/site/version.json does not carry."
+  python3 - "$tmpd/pointer.json" "$SITE_TREE/site/version.json" <<'PYDIFF'
+import json, sys
+served = json.load(open(sys.argv[1]))
+committed = json.load(open(sys.argv[2]))
+for k in sorted(set(served) | set(committed)):
+    if str(served.get(k)) != str(committed.get(k)):
+        print("  %s: served %s, committed %s" % (k, json.dumps(served.get(k)), json.dumps(committed.get(k))))
+PYDIFF
+  echo "  A pointer the host serves and no commit carries is how a release lane's injected file outlives the tree it came from."
+  exit 1
+else
+  echo "  served pointer == the pointer committed in $SITE_TREE/site/version.json"
+fi
 
 lane_version=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version",""))' "$tmpd/lane.json" 2>/dev/null) || lane_version=""
 lane_sha=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("sha256",""))' "$tmpd/lane.json" 2>/dev/null) || lane_sha=""
