@@ -408,10 +408,19 @@ const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { c
    Rates: https://developers.cloudflare.com/workers-ai/platform/pricing/ (read 2026-12-08).
    Which is why the order below is Gemini, Gemini lite, Pollinations, and Workers AI last: one build
    through the 70b is 7% of the whole account's daily allowance, shared with three other products. */
+/* Whether asking again can plausibly help. A 5xx is a provider having a bad moment and one more attempt is
+   worth its cost; a 429 is the key saying no, and asking the same key again 400ms later gets the same no for
+   the same price. Measured 2026-12-14 over six days of this table: 172 build rows are "gemini-3.5-flash
+   http429" and another 36 are the same refusal on a second full pass, which together with the 503s was 320 of
+   the 344 failures on a route that runs 438 times a day. None of them produced an answer. */
+const retryable = (status) => [500, 502, 503, 504].includes(status);
 async function buildAnswer(env, ctx, bm) {
   /* Every provider is its own path with its own record. geminiCall walks the whole chain and reports
      only the last error, which made a 503 on flash-lite and a 503 on the pool look like the same
      failure; here each model is asked, recorded and backed off on its own. */
+  /* Set when a Gemini model answers 429: the key has refused, so the second full pass over the same chain
+     would be the same refusal at the same price. */
+  let quotaHit = false;
   const askGemini = async (msgs, tag) => {
     const key = geminiKey(env);
     if (!key) return null;
@@ -423,7 +432,8 @@ async function buildAnswer(env, ctx, bm) {
           const r = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(geminiBody(msgs, 8192, step.thinking, 0)) }), 45000);
           if (!r.ok) {
             usage(env, ctx, 'build', (tag + ' ' + step.model + ' http' + r.status).slice(0, 80), 0, Date.now() - t0);
-            if (![429, 500, 502, 503, 504].includes(r.status) || attempt === 2) break;
+            if (r.status === 429) { quotaHit = true; break; }
+            if (!retryable(r.status) || attempt === 2) break;
             await new Promise(z => setTimeout(z, 400 * (attempt + 1)));
             continue;
           }
@@ -447,8 +457,12 @@ async function buildAnswer(env, ctx, bm) {
   if (geminiKey(env)) {
     const first = await askGemini(bm, 'gemini');
     if (first) return { text: first.text, model: 'gemini ' + first.model };
-    const second = await askGemini([...bm, { role: 'user', content: 'Your previous answer was not a complete HTML document. Return ONE complete file now. It must start with <!DOCTYPE html> and end with </html>, and stay under 9 KB.' }], 'gemini retry');
-    if (second) return { text: second.text, model: 'gemini ' + second.model };
+    /* The retry pass is for a document-less answer, which a stricter instruction can fix. It is not for a
+       refused key: that pass wrote 36 + 26 rows of the same 429 and 503 over six days and answered nothing. */
+    if (!quotaHit) {
+      const second = await askGemini([...bm, { role: 'user', content: 'Your previous answer was not a complete HTML document. Return ONE complete file now. It must start with <!DOCTYPE html> and end with </html>, and stay under 9 KB.' }], 'gemini retry');
+      if (second) return { text: second.text, model: 'gemini ' + second.model };
+    }
   }
   /* Third path, outside both clouds: Pollinations serves text the way it serves images. If it returns
      something that is not a document the contract refuses it, so the cost of trying is one attempt. */

@@ -1842,3 +1842,19 @@ belongs in the same step as the glob that carries it, and the two are read toget
 path the uploader does not list is the same family as a probe nobody invokes and a checker reading the wrong
 tree: a thing that exists, is referenced, and is not actually in play. When a recorded file cannot be found,
 read the artifact's file list before the run's log; the log will insist it is there.
+
+## A report that prints untrusted text can lie about itself (measured 2026-12-14)
+
+LUCID's spend report groups its failures by the text the build path writes into the usage table, and that
+text can carry the last forty characters of a model's own answer. The first two runs of the section printed a
+header, thirty-two timestamps, and nothing else - no route, no message - which reads exactly like a query that
+selected the wrong columns. It was not the query. A carriage return or an escape sequence in a model's answer
+moves the terminal cursor when the log is rendered, so the line the report printed and the line a reader sees
+are not the same line. Two runs were spent looking at SQL before anyone looked at the data.
+
+The rule: any text a program prints that a third party authored is untrusted output, and it is sanitised and
+delimited before it reaches a log - control characters stripped, values labelled, and anything that could
+reinterpret the line shown with repr() or its equivalent. A report is evidence, and evidence that can rewrite
+its own rendering is worse than no report, because it fails in the direction of looking like a bug somewhere
+else. The same rule applies to model output, user input, provider error bodies and anything read back from a
+release.

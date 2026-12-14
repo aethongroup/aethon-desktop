@@ -36,6 +36,7 @@ on:
       - 'lucid-desk-src/package.json'
       - 'tests/build-id-invariant.mjs'
       - 'tests/lucid-usage-neurons.mjs'
+      - 'tests/lucid-build-retry-policy.mjs'
       - 'tests/lucid-tts-stream-gate.mjs'
       - 'tools/i18n/gen-folder-seeds.mjs'
       - 'tools/release/ask-router-deploy.sh'
@@ -229,6 +230,11 @@ jobs:
         # the number the response returned and a null - never a zero - when it returned none, and that a
         # failing insert or a missing database cannot break a reply.
         run: node tests/lucid-usage-neurons.mjs
+
+      - name: A refusal is not paid for twice
+        # 320 of 344 build failures over six days were retries against a key that had already answered 429.
+        # This asserts the policy and the two places that apply it.
+        run: node tests/lucid-build-retry-policy.mjs
 
       - name: The build id is a hash of the tree, and every stamp is written from it
         # One derivation, in build-id.py --from-tree. The tree's own `const C` is overwritten rather
