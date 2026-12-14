@@ -29,15 +29,42 @@ import org.json.JSONObject;
    taps install. An app that replaces itself without that screen would be a worse thing to ship
    than an app that never updates. */
 final class Updater {
-    private static final java.util.regex.Pattern RELEASE_ASSET = java.util.regex.Pattern.compile(
-        "^https://(aethon-dl\\.aethongroup\\.workers\\.dev/gh/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[^/]+" +
-        "|github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[^/]+" +
-        // The product's own site, as an exact host and a single .apk at its root. The feed this app
-        // reads is served from that host and names a file there, so the installed builds were told
-        // "pointer names no published build" about a real, byte-identical build. Spelled out rather
-        // than loosened: a lookalike domain cannot match, a path into anything but a root .apk cannot
-        // match, and the HEAD plus the size comparison below still do the work a pattern cannot.
-        "|alhayat-789\\.pages\\.dev/[A-Za-z0-9._-]+\\.apk)$");
+    /* THE ADDRESS IS NOT THE THING TO CHECK.
+     *
+     * This used to be a list of host shapes, and every move of a file made it wrong: aethon-dl's
+     * /gh/<owner>/<repo>/<tag>/<asset> first, then github.com's releases/download, then the product's own
+     * site - each one added after a person was told "pointer names no published build" about a real,
+     * byte-identical build. A guard that has to be widened after every change is a guard that is always one
+     * move behind, and on 2026-12-12 that is exactly what it did: the feed named a shape the installed build
+     * did not know, and the app refused an update that was published and correct.
+     *
+     * So the shape is no longer what is checked. What is checked is where the document came from and whether
+     * the bytes at the address are the bytes the document names:
+     *   - the feed itself must have been fetched over TLS from a host we control (see trustedFeed below),
+     *     so an offer can only be authored by us and a lookalike domain cannot write one;
+     *   - the address must be https;
+     *   - it must answer 2xx with exactly the size the document states;
+     *   - and the sha256 it states is still verified against the bytes as they arrive, at install time,
+     *     which is the check that actually protects the phone.
+     * A host-shape list added nothing to those four and took the offer away whenever we changed where we
+     * put the file. */
+    private static final java.util.regex.Pattern HTTPS_URL = java.util.regex.Pattern.compile("^https://[^\\s]+$");
+
+    /* The one host allowed to author an offer. The page fetches https://alhayat-789.pages.dev/version.json
+       (app.html's FEED_URL), and that host is the product's own site. Exact match, lower case, https only. */
+    private static final String FEED_HOST = "alhayat-789.pages.dev";
+    private static volatile boolean feedTrusted = false;
+
+    static boolean trustedFeed(String feedUrl) {
+        try {
+            java.net.URL u = new java.net.URL(feedUrl);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String h = u.getHost();
+            return h != null && FEED_HOST.equals(h.toLowerCase(java.util.Locale.US));
+        } catch (Throwable e) {
+            return false;
+        }
+    }
 
     static final int REQ_UNKNOWN = 602;
 
@@ -98,6 +125,7 @@ final class Updater {
                     while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                     try { in.close(); } catch (Throwable e) {}
                     String body = bo.toString("UTF-8");
+                    feedTrusted = trustedFeed(feedUrl);
                     /* A pointer is not a build. The update feed lives on a shared site that any
                        deploy can overwrite, so before the page is told an update exists, the package
                        it names has to be an immutable release asset that really answers with the
@@ -294,8 +322,10 @@ final class Updater {
             long size = o.optLong("size", 0);
             String sha = o.optString("sha256", "").trim();
             if (!sha.matches("[0-9a-fA-F]{64}") || size <= 0) return false;
-            java.util.regex.Matcher m = RELEASE_ASSET.matcher(apk);
-            if (!m.matches()) return false;
+            /* The offer has to have been authored by our own feed over TLS, and it has to point at https.
+               The host it points at is deliberately not checked: see the note at HTTPS_URL. */
+            if (!feedTrusted) return false;
+            if (!HTTPS_URL.matcher(apk).matches()) return false;
             h = (HttpURLConnection) new URL(apk).openConnection();
             h.setInstanceFollowRedirects(true);
             h.setConnectTimeout(10000);
