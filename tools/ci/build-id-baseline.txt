@@ -13,5 +13,5 @@ eon-web/sw.js vde98a06
 eon-web/version.json vde98a06
 ident-web/index.html vb42b69c
 ident-web/version.json vb42b69c
-lucid-web/index.html v0a80dad
-lucid-web/version.json v0a80dad
+lucid-web/index.html vd8f7b9c
+lucid-web/version.json vd8f7b9c
