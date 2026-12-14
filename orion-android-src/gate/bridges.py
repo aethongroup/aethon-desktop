@@ -271,9 +271,18 @@ JS = {
             "out.gridClientH=grid.clientHeight;out.gridScrollH=grid.scrollHeight;"
             "out.scrollTopAtTop=Math.round(grid.scrollTop);"
             "function inside(r){return r.top>=clip.top-1&&r.bottom<=clip.bottom+1;}"
-            "function scan(tag){var part=[],clipd=[],cov=[],fold=[];"
+            "function scan(tag){var part=[],clipd=[],cov=[],fold=[],foldTop=[],foldBottom=[];"
             "for(var i=0;i<tiles.length;i++){var e=tiles[i],r=e.getBoundingClientRect();"
-            "if(!inside(r)){fold.push(nm(e)+' '+Math.round(r.top)+'..'+Math.round(r.bottom));continue;}"
+            "if(!inside(r)){var lbl=nm(e)+' '+Math.round(r.top)+'..'+Math.round(r.bottom);fold.push(lbl);"
+            # Which edge the tile ran past. A tile that straddles the box's bottom edge at scroll top,
+            # or its top edge at the bottom scroll position, is the fold of a scroll container and is
+            # expected. One that straddles the other edge is content where the scroll cannot reach it.
+            # Both used to land in one list called fold, and nothing in the reading said which edge -
+            # on 15 Dec a tile at -4..60 (4 px above the top edge, at the bottom scroll position) read
+            # as an ordinary fold entry while the field named "partial" held zero, because partial
+            # never meant a partly visible tile: it means an icon or label outside its own tile.
+            "if(r.top<clip.top-1){foldTop.push(lbl);}else{foldBottom.push(lbl);}"
+            "continue;}"
             "var bits=[].slice.call(e.querySelectorAll('img,svg'));"
             "for(var b=0;b<bits.length;b++){var br=bits[b].getBoundingClientRect();"
             "if(br.height<1)continue;"
@@ -288,22 +297,50 @@ JS = {
             "var h=document.elementFromPoint(x,y);"
             "if(!h||!(h===e||e.contains(h)))cov.push(nm(e)+' under '+((h&&(h.id||h.className||h.tagName))||'nothing'));}"
             "out[tag+'_partial']=part.slice(0,8);out[tag+'_partialN']=part.length;"
+            "out[tag+'_iconOut']=part.slice(0,8);out[tag+'_iconOutN']=part.length;"
             "out[tag+'_labelsClipped']=clipd.slice(0,8);out[tag+'_labelsClippedN']=clipd.length;"
             "out[tag+'_covered']=cov.slice(0,8);out[tag+'_coveredN']=cov.length;"
             "out[tag+'_fold']=fold.slice(0,8);out[tag+'_foldN']=fold.length;"
+            "out[tag+'_foldTop']=foldTop.slice(0,8);out[tag+'_foldTopN']=foldTop.length;"
+            "out[tag+'_foldBottom']=foldBottom.slice(0,8);out[tag+'_foldBottomN']=foldBottom.length;"
             "out[tag+'_judged']=tiles.length-fold.length;}"
             "scan('top');"
             "out.firstRowWhole=tiles.length?inside(tiles[0].getBoundingClientRect()):null;"
             "var bottomOk=null;"
-            "if(scrollable){grid.scrollTop=grid.scrollHeight;"
+            "if(scrollable){"
+            # A REACHABILITY VERDICT NEEDS A RECT READ AFTER THE SCROLL LANDED. On 15 Dec this probe
+            # scrolled the grid to its end, read scrollTop 142, and then judged the last tile from a
+            # rect at 354..418 - its position before the scroll - and answered false. In a WebView the
+            # scroll offset can be applied on the compositor a frame or two after the property is set,
+            # so one frame() is not evidence that the content moved. The probe now records the rects on
+            # both sides of the scroll, waits up to ten frames for the tiles to move by the scroll
+            # amount, and when they never do it records lastTileReachable as null with the reason,
+            # which fit.py refuses to judge instead of turning into a false.
+            "var firstBefore=(tiles.length?tiles[0].getBoundingClientRect().top:null);"
+            "if(tiles.length){var lrB=tiles[tiles.length-1].getBoundingClientRect();"
+            "out.lastTileBefore=nm(tiles[tiles.length-1])+' '+Math.round(lrB.top)+'..'+Math.round(lrB.bottom);}"
+            "grid.scrollTop=grid.scrollHeight;"
             "await frame();"
-            "clip=grid.getBoundingClientRect();"
             "out.gridScrollTopAfter=Math.round(grid.scrollTop);"
             "out.gridScrollHAfter=grid.scrollHeight;"
+            "var moved=null,tries=0;"
+            "while(tries<10){if(tiles.length&&firstBefore!==null){var ft=tiles[0].getBoundingClientRect().top;"
+            "moved=firstBefore-ft;"
+            "if(Math.abs(moved-out.gridScrollTopAfter)<=2){break;}}"
+            "tries++;await frame();}"
+            "out.scrollMovedPx=(moved===null?null:Math.round(moved));"
+            "out.scrollConfirmed=(moved!==null&&Math.abs(moved-out.gridScrollTopAfter)<=2);"
+            "clip=grid.getBoundingClientRect();"
             "out.gridBottomAfter=Math.round(clip.bottom);"
             "scan('bottom');"
             "var last=tiles[tiles.length-1];"
-            "if(last){var lr=last.getBoundingClientRect();bottomOk=inside(lr);}"
+            "if(last){var lr=last.getBoundingClientRect();"
+            "out.lastTile=nm(last);"
+            "out.lastTileRectAfter=[Math.round(lr.top),Math.round(lr.bottom)];"
+            "out.lastTileAfter=nm(last)+' '+Math.round(lr.top)+'..'+Math.round(lr.bottom);"
+            "if(!out.scrollConfirmed){out.lastTileReachable=null;"
+            "out.lastTileWhy='the grid was scrolled to its end and read scrollTop '+out.gridScrollTopAfter+' px, but the tiles moved '+(moved===null?'not at all':Math.round(moved)+' px')+', so the last tile rect is the one from before the scroll and whether it can be brought into view was not measured';}"
+            "else{bottomOk=inside(lr);out.lastTileReachable=bottomOk;}}"
             "grid.scrollTop=0;}else{out.bottom_partial=[];out.bottom_partialN=0;"
             "out.bottom_labelsClipped=[];out.bottom_labelsClippedN=0;"
             "out.bottom_covered=[];out.bottom_coveredN=0;out.bottom_fold=[];out.bottom_foldN=0;"

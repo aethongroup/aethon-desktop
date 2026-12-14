@@ -122,7 +122,12 @@ else:
                    'scroll top, so the probe did not measure a resting launcher'
                    % (judged, d.get('tiles')))
     if d.get('top_partialN'):
-        bad.append('%d tile(s) with the icon or label cut at the grid edge: %s'
+        # "partial" is an icon or a label outside its own tile, which is a cut however the tile sits.
+        # It is NOT a tile that straddles the grid edge - that is the fold, reported below by edge, so
+        # a reading says which edge and the two cannot share a sentence. The message used to say "cut
+        # at the grid edge" for this, and on 15 Dec that read as a claim about the fold while the fold
+        # list held the tile at -4..60 and this count was zero.
+        bad.append('%d tile(s) carry an icon or label outside their own tile: %s'
                    % (d['top_partialN'], '; '.join(d.get('top_partial') or [])))
     clipped = (d.get('top_labelsClippedN') or 0) + (d.get('bottom_labelsClippedN') or 0)
     if clipped:
@@ -165,8 +170,32 @@ else:
                        % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron'),
                           where, d.get('dpr'), _chev.get('display'), page_build,
                           ', '.join(heads) if heads else 'not measured'))
-        if not d.get('lastTileReachable'):
-            bad.append('the grid scrolls but its last tile cannot be brought into view')
+        # A REACHABILITY VERDICT IS ONLY AN ANSWER WHEN IT COMES FROM A RECT READ AFTER THE SCROLL
+        # LANDED. On 15 Dec the reading said false while its own numbers said the last row was
+        # reachable - 352 px of content in a 210 px box is exactly the 142 px it had scrolled - and the
+        # rect behind the false was the tile's position BEFORE the scroll (354..418 against a box
+        # ending at 276). A gate that answers false on its own arithmetic is worse than one that says
+        # nothing, so a reading that cannot show the tiles moved is refused rather than judged.
+        reach = d.get('lastTileReachable')
+        if d.get('scrollConfirmed') is None:
+            print('COULD-NOT-RUN: at %s the grid scrolls (%s px of %s) but the reading carries no '
+                  'evidence that the tiles moved when it was scrolled, so whether the last tile can be '
+                  'brought into view was not measured. This reading predates the probe that records the '
+                  'rects on both sides of the scroll: re-read it rather than judge it.'
+                  % (where, d.get('gridScrollH'), d.get('gridClientH')))
+            sys.exit(3)
+        if reach is None:
+            print('COULD-NOT-RUN: at %s the grid scrolls and whether its last tile can be brought into '
+                  'view was not measured: %s'
+                  % (where, d.get('lastTileWhy') or 'the probe gave no reason'))
+            sys.exit(3)
+        if reach is not True:
+            bad.append('the grid scrolls but its last tile cannot be brought into view even scrolled to '
+                       'the end: "%s" sits at %s in a box ending at %s, and the content moved %s px for '
+                       'a %s px scroll'
+                       % (d.get('lastTile') or 'the last tile', d.get('lastTileRectAfter'),
+                          d.get('gridBottomAfter'), d.get('scrollMovedPx'),
+                          d.get('gridScrollTopAfter')))
     elif d.get('chevron') == 'visible':
         notes.append('the grid does not scroll but the chevron is visible')
     if d.get('chevron') == 'visible' and not d.get('chevronInScreen'):
@@ -179,6 +208,18 @@ else:
         notes.append('%d tile(s) sit past the grid edge at the bottom scroll position, which '
                      'is the fold and not a cut: %s'
                      % (d['bottom_foldN'], '; '.join(d.get('bottom_fold') or [])))
+    # Which edge a folded tile crossed, now that the probe says. At scroll top, tiles past the BOTTOM
+    # edge are the fold; at the bottom scroll position, tiles past the TOP edge are. A tile past the
+    # other edge is content no scroll position can reach, and that is a defect rather than a fold -
+    # until 15 Dec the reading kept both in one list, so a tile above the top edge and a tile below the
+    # bottom edge read the same, and the sentence said neither.
+    if d.get('top_foldTopN'):
+        bad.append('%d tile(s) sit above the grid box at scroll top, where no scroll position reaches '
+                   'them: %s' % (d['top_foldTopN'], '; '.join(d.get('top_foldTop') or [])))
+    if d.get('bottom_foldBottomN'):
+        bad.append('%d tile(s) sit below the grid box with the grid scrolled to its end, so the scroll '
+                   'cannot reach them: %s'
+                   % (d['bottom_foldBottomN'], '; '.join(d.get('bottom_foldBottom') or [])))
     if d.get('bottom_coveredN'):
         notes.append('%d tile(s) sit under the desktop toolbar when scrolled to the very '
                      'bottom, which is a scroll position, not the resting screen: %s'
@@ -289,7 +330,7 @@ if bad:
 # whatever the probe returned, which is the same defect the judge exists to catch - a check
 # whose output claims a reading it never took.
 print('PASS: at %s the %s holds %s tiles in %s px (%s px of content), %s, the chevron reads %s, '
-      'no icon or label is cut at the edge, no label is clipped top or bottom, no card covers a '
-      'tile, and the version chip is clear'
+      'no icon or label sits outside its own tile, no label is clipped top or bottom, no card covers a '
+      'tile, nothing sits where the scroll cannot reach it, and the version chip is clear'
       % (where, d.get('gridId'), d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
          'scrollable' if d.get('scrollable') else 'not scrollable', d.get('chevron')))

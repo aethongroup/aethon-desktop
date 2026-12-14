@@ -426,6 +426,12 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   THEME_RC=0
   THEME_OUT=$(printf '%s' "$FIT" | python3 "$G/fit.py" 2>&1) || THEME_RC=$?
   printf '%s\n' "$THEME_OUT" | sed 's/^/  /'
+  # A judge that refuses to answer is not a verdict on the page: fit.py exits 3 when its reading
+  # cannot support the question (the reachability rect, for one), and the fleet's convention is that
+  # 3 is COULD-NOT-RUN and travels as such rather than being read as a red on the product.
+  if [ "$THEME_RC" -eq 3 ]; then
+    verdict_could_not_run "the fit judge at $1 in the $2 theme refused to answer: $(printf '%s' "$THEME_OUT" | tr '\n' ' ')"
+  fi
   if [ "$THEME_RC" -ne 0 ]; then
     echo "FAIL: at $1 in the $2 theme the phone layout or its wallpaper is wrong: ${FIT:-the page did not answer}"
     exit 1
@@ -638,6 +644,12 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
   FIT_RC=0
   FIT_VERDICT=$(printf '%s' "$FIT_JSON" | python3 "$(dirname "$0")/fit.py" 2>&1) || FIT_RC=$?
   printf '%s\n' "$FIT_VERDICT" | sed 's/^/  /'
+  # 3 is the judge saying it cannot answer this reading, not the page failing: same passthrough as
+  # the theme judge above, so a probe that could not confirm its own scroll is not reported as a
+  # launcher that does not fit.
+  if [ "$FIT_RC" -eq 3 ]; then
+    verdict_could_not_run "the fit judge at $1 refused to answer rather than answer false: $(printf '%s' "$FIT_VERDICT" | tr '\n' ' ')"
+  fi
   if [ "$FIT_RC" -ne 0 ]; then
     echo "FAIL: at $1 the launcher grid does not fit the phone: ${FIT_JSON}"
     exit 1
@@ -648,6 +660,12 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
 # ORION 0.4.9 published with a version line that said the update check failed
 # and this gate passed it, so the check is tested with that exact line planted.
 bash "$(dirname "$0")/version-check-test.sh"
+# And the fit judge, for the same reason: on 2026-12-15 it answered "the last tile cannot be brought
+# into view" from a rect it had read before the scroll landed, while its own numbers said the last row
+# was reachable. A judge that has only ever been seen to pass has not been tested, and one that answers
+# false on its own arithmetic is worse than one that says nothing: fit-test.sh makes that reading refuse
+# and makes each neighbouring reading fail for its own reason.
+bash "$(dirname "$0")/fit-test.sh"
 
 # `|| true` because `ls` exits 2 when nothing matched, and under pipefail that killed this step before
 # it could say there was no APK to install - the line beneath exists to say exactly that.
