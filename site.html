@@ -2127,6 +2127,12 @@ html[dir="rtl"] .bydatum{letter-spacing:.3em!important}
 #mdock.shell-bar .tb-task>.ico svg{width:100%;height:100%}
 #mdock.shell-bar .tb-lab{font-size:12.5px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
 #mdock.shell-bar .tb-pin .tb-lab{display:none}
+/* THE PHONE DOCK AND THE DESKTOP DOCK ARE TWO COMPONENTS, NOT ONE AT TWO SIZES. This rule hides the pin
+   label on the phone dock, so at 844x364 the labels the gate measures belong to the desktop shell and the
+   phone dock has none. They agree on the pins and disagree on the label: a change to the desktop label
+   does not reach the phone, and a check that reads one says nothing about the other. Found 2026-12-14
+   while measuring dock-label contrast, where the phone dock rendered with five pins and zero visible
+   labels at the desktop size. */
 #mdock[data-labels="0"] .tb-lab{display:none}
 #mdock.shell-bar .tb-tray{display:flex;align-items:center;gap:9px;padding:0 2px}
 #mdock.shell-bar .tb-tray svg{width:17px;height:17px;opacity:.85;display:block}

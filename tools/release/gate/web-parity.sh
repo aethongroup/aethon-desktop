@@ -1,4 +1,11 @@
 #!/bin/sh
+# AND ONE MORE THING WEARS IT. The phone dock and the desktop dock are two components that agree on the pins
+# and disagree on the label: the phone's pin labels are display:none at 844x364 (site.html, the rule beside
+# #mdock.shell-bar .tb-pin .tb-lab). So a change to the desktop label does not reach the phone dock, and a
+# check that reads one of them says nothing about the other. Found 2026-12-14 while measuring dock-label
+# contrast: at the desktop size the phone dock rendered five pins and zero visible labels, and the labels the
+# gate measures came from the desktop shell. Compare like with like, and name which dock a reading came from.
+#
 # Two different things wear the same word "parity", and conflating them deleted an app.
 #
 # A WRAPPER's payload is a snapshot of its site, so the payload must equal what the site serves today:
