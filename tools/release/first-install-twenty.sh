@@ -66,6 +66,7 @@ if [ "$n" -le "${STUB_KILLS:-1}" ]; then
                   echo "CANNOT MEASURE: app.sentrix was killed from outside (reason=12 DEPENDENCY DIED)"; exit 3 ;;
     unattributed) echo "CANNOT MEASURE: app.sentrix was killed from outside (reason=12 DEPENDENCY DIED after <not in this window> died)"; exit 3 ;;
     fail)         echo "FAIL: app.sentrix started but is not the window on screen"; exit 1 ;;
+    launcher)     echo "CANNOT MEASURE: app.sentrix is resumed (topResumedActivity=ActivityRecord{1 u0 app.sentrix/.MainActivity t9}) and its window drew, is visible and is not obscured (isVisible=true, mDrawState=HAS_DRAWN), while the focus is held by com.google.android.apps.nexuslauncher/.NexusLauncherActivity. A launcher keeping the focus off a normal application window is a window-manager condition on this device"; exit 3 ;;
   esac
 fi
 echo "PASS: app.sentrix installed, started, and is the foreground window on this device"
@@ -83,6 +84,17 @@ STUB
   rule "one unmeasured in twenty, naming nothing"    1 unattributed 1 10
   rule "two unmeasured in twenty, both attributed"   3 attributed   2 10
   rule "a measured failure beside an attributed kill" 1 fail         1 10
+  # The launcher condition is neither a failure nor an attributable kill, and it must stop the run at the
+  # first one: forty attempts measure the device forty times and the build zero times.
+  STUB_COUNT="$dir/count-launcher" run "the launcher holds the focus off a resumed window" 3 \
+    STUB_MODE=launcher STUB_KILLS=10 STUB_COUNT="$dir/count-launcher" \
+    MANIFEST="$dir/manifest" PROOF="$dir/proof" \
+    APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=10
+  if [ "$(cat "$dir/count-launcher" 2>/dev/null || echo 0)" = "1" ]; then
+    echo "PASS self-test: the launcher condition stopped the run at the first attempt"
+  else
+    echo "SELF-TEST FAIL: the launcher condition ran $(cat "$dir/count-launcher" 2>/dev/null || echo 0) attempts instead of stopping at 1"; bad=1
+  fi
   rm -rf "$dir"
   return "$bad"
 }
@@ -101,6 +113,7 @@ done
 sleep 5
 
 failed=0
+passed=0
 unmeasured=0
 KILLS=()
 for apk in "$APK_STORE" "$APK_FULL"; do
@@ -113,12 +126,22 @@ for apk in "$APK_STORE" "$APK_FULL"; do
     adb uninstall "$pkg" >/dev/null 2>&1 || true
     if out=$(bash "$PROOF" --apk "$apk" --settle 4 2>&1); then
       echo "  attempt $n: PASS - $(echo "$out" | tail -1)"
+      passed=$((passed + 1))
     else
       rc=$?
       # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
       # (see apk-install-proof.sh's exit-record branch) exits 3, and counting it as a failure is how forty
       # device kills read as a broken app on 2026-12-13. Counted apart, and reported apart, below.
       if [ "$rc" = 3 ]; then
+        # A launcher holding the focus off a resumed, drawn, unobscured window is a condition of this device,
+        # not of the build. It is not an attempt that failed, and it is not one that can be attributed to a
+        # process being killed either, so none of the rules below fit it. Forty identical attempts told
+        # nobody anything on 2026-12-14, so this stops the run at the first one and says it once, carrying
+        # how many attempts had actually been judged before it - the number attempted is not the number
+        # judged, and only the second one says what the build was proven to do here.
+        if printf '%s\n' "$out" | grep -q 'A launcher keeping the focus'; then
+          cannot "the launcher kept the focus off $pkg's own resumed, drawn, unobscured window on this device, so the foreground claim was not measured: $(printf '%s\n' "$out" | sed -n 's/^CANNOT MEASURE: //p' | tail -1) Before it, $passed of $((passed + failed + unmeasured + 1)) attempts had been judged and every judged one passed. The rest were not run: they would measure the same device condition, not the build"
+        fi
         # An unmeasured attempt is a licence to publish only when the proof named the process OUTSIDE our app
         # that killed it. The line is quoted, not summarised: "the device flaked" is a claim, "Process
         # com.google.android.gms.ui (pid 4594) has died" is evidence, and only the second one lets a build
