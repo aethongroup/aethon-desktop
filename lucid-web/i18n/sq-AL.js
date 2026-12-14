@@ -244,18 +244,18 @@ window.LUCIDTR["sq-AL"] = {
  "/undo — take the last change back": "/undo — kthe ndryshimin e fundit",
  "/save — save to this device": "/save — ruaj në këtë pajisje",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Çdo gjë tjetër është udhëzim: kthehet si skedar i plotë, me ndryshime dhe Zhbëj.",
- "No project open. Start one in Code Canvas.": "Nuk ka projekt të hapur. Nis një në Kanavacën e kodit.",
+ "No project open. Start one in Code Canvas.": "Nuk ka projekt të hapur. Nis një në Code Canvas.",
  "lines": "rreshta",
  "Name a file: /open index.html": "Emërto një skedar: /open index.html",
  "cut here, the file is longer": "prerë këtu, skedari është më i gjatë",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Kuti rëre. Lexon dhe ndryshon vetëm projektin e Kanavacës së kodit në këtë pajisje, asgjë tjetër.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Kuti rëre. Lexon dhe ndryshon vetëm projektin e Code Canvas në këtë pajisje, asgjë tjetër.",
  "Cancel": "Anulo",
  "ran": "u ekzekutua",
  "Already running. Stop it first.": "Po ekzekutohet tashmë. Ndaloje më parë.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Të ekzekutohet ky projekt në kuti rëre? Nuk mund të lexojë skedarët e tu ose të arrijë rrjetin.",
  "Cancelled. Nothing ran.": "U anulua. Asgjë nuk u ekzekutua.",
  "Could not read the project.": "Projekti nuk u lexua dot.",
- "The project is empty. Open Code Canvas and write something first.": "Projekti është bosh. Hap Kanavacën e kodit dhe shkruaj diçka më parë.",
+ "The project is empty. Open Code Canvas and write something first.": "Projekti është bosh. Hap Code Canvas dhe shkruaj diçka më parë.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Po ekzekutohet në kuti rëre. Dalja shfaqet më poshtë; Ndalo është pranë fushës së hyrjes.",
  "Stopped.": "U ndal.",
  "Undo": "Zhbëj",
@@ -310,4 +310,4 @@ window.LUCIDTR["sq-AL"] = {
  "Mini games": "Mini lojëra",
  "Small offline games that run inside the app.": "Lojëra të vogla jashtë linje që funksionojnë brenda aplikacionit.",
  "The preview did not open. Try again.": "Pamja paraprake nuk u hap. Provo sërish."
-};
+,"Follow the phone":"Ndiqni telefonin","Could not check for updates.":"Nuk mund të kontrollohej për përditësime.","{n} chats":"{n} biseda","Attachments not ready":"Shtojcat nuk janë gati","Audio saved ✓":"Audioja u ruajt ✓","Could not add the photo":"Fotografia nuk mund të shtohej","Full backup exported ✓":"Rezervimi i plotë u eksportua ✓","Kept on your device, and not removed when a chat is deleted.":"Mbajtur në pajisjen tuaj dhe nuk hiqet kur një bisedë fshihet.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Duhet një herë interneti për të marrë bibliotekën 3D. Pas kësaj ai shkon nga cache.","No conversation":"Asnjë bisedë","No projects yet":"Asnjë projekt ende","No saved attachments yet":"Nuk ka ende bashkëngjitje të ruajtura","No saved code yet. In any reply with code, tap “Save code”.":"Nuk ka ende kod të ruajtur. Në çdo përgjigje me kod, trokitni lehtë mbi \"Ruaj kodin\".","Not a valid backup":"Nuk është një kopje rezervë e vlefshme","Nothing to read":"Asgjë për të lexuar","Popup blocked":"Dritarja kërcyese u bllokua","Preparing…":"Po përgatitet…","Project name":"Emri i projektit","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projektet e bisedave në grup. Fshirja e një projekti heq vetëm emrin e tij; muhabetet qëndrojnë.","Removed; chats kept":"U hoq; bisedat e mbajtura","Restored — reloading":"Restauruar - rimbushje","Save audio":"Ruaj audion","Saved to codes":"Ruajtur në kode","code":"kodi"};

@@ -244,18 +244,18 @@ window.LUCIDTR["lo-LA"] = {
  "/undo — take the last change back": "/undo — ຍົກເລີກການປ່ຽນແປງຫຼ້າສຸດ",
  "/save — save to this device": "/save — ບັນທຶກໃສ່ອຸປະກອນນີ້",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
- "No project open. Start one in Code Canvas.": "ບໍ່ໄດ້ເປີດໂຄງການ. ເລີ່ມໃໝ່ໃນແຜ່ນແຕ້ມໂຄດ.",
+ "No project open. Start one in Code Canvas.": "ບໍ່ໄດ້ເປີດໂຄງການ. ເລີ່ມໃໝ່ໃນ Code Canvas.",
  "lines": "ແຖວ",
  "Name a file: /open index.html": "ຕັ້ງຊື່ໄຟລ໌: /open index.html",
  "cut here, the file is longer": "ຕັດຢູ່ນີ້, ໄຟລ໌ຍາວກວ່ານີ້",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "ກ່ອງຊາຍ. ມັນອ່ານ ແລະ ແກ້ໄຂໂຄງການແຜ່ນແຕ້ມໂຄດໃນອຸປະກອນນີ້ເທົ່ານັ້ນ, ບໍ່ມີອັນອື່ນ.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "ກ່ອງຊາຍ. ມັນອ່ານ ແລະ ແກ້ໄຂໂຄງການ Code Canvasໃນອຸປະກອນນີ້ເທົ່ານັ້ນ, ບໍ່ມີອັນອື່ນ.",
  "Cancel": "ຍົກເລີກ",
  "ran": "ຮັນແລ້ວ",
  "Already running. Stop it first.": "ກຳລັງຮັນຢູ່ແລ້ວ. ຢຸດມັນກ່ອນ.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "ຮັນໂຄງການນີ້ໃນກ່ອງຊາຍບໍ? ມັນອ່ານໄຟລ໌ຂອງເຈົ້າບໍ່ໄດ້ ແລະ ຕໍ່ເຄືອຂ່າຍບໍ່ໄດ້.",
  "Cancelled. Nothing ran.": "ຍົກເລີກແລ້ວ. ບໍ່ມີຫຍັງຖືກຮັນ.",
  "Could not read the project.": "ບໍ່ສາມາດອ່ານໂຄງການໄດ້.",
- "The project is empty. Open Code Canvas and write something first.": "ໂຄງການຫວ່າງເປົ່າ. ເປີດແຜ່ນແຕ້ມໂຄດ ແລະ ຂຽນຫຍັງກ່ອນ.",
+ "The project is empty. Open Code Canvas and write something first.": "ໂຄງການຫວ່າງເປົ່າ. ເປີດ Code Canvas ແລະ ຂຽນຫຍັງກ່ອນ.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "ກຳລັງຮັນໃນກ່ອງຊາຍ. ຜົນອອກຈະສະແດງຢູ່ລຸ່ມ; ປຸ່ມຢຸດຢູ່ຂ້າງຊ່ອງປ້ອນ.",
  "Stopped.": "ຢຸດແລ້ວ.",
  "Undo": "ຍົກເລີກ",
@@ -310,4 +310,4 @@ window.LUCIDTR["lo-LA"] = {
  "Mini games": "ເກມຂະໜາດນ້ອຍ",
  "Small offline games that run inside the app.": "ເກມອອບໄລນ໌ຂະໜາດນ້ອຍທີ່ແລ່ນພາຍໃນແອັບ.",
  "The preview did not open. Try again.": "ການສະແດງຕົວຢ່າງບໍ່ໄດ້ເປີດ. ລອງອີກຄັ້ງ."
-};
+,"Follow the phone":"ຕິດຕາມໂທລະສັບ","Could not check for updates.":"ບໍ່ສາມາດກວດສອບການອັບເດດໄດ້.","{n} chats":"{n} ການສົນທະນາ","Attachments not ready":"ໄຟລ໌ແນບບໍ່ພ້ອມ","Audio saved ✓":"ບັນທຶກສຽງ ✓","Could not add the photo":"ບໍ່ສາມາດເພີ່ມຮູບໄດ້","Full backup exported ✓":"ສົ່ງອອກສໍາຮອງຂໍ້ມູນຢ່າງເຕັມທີ່ ✓","Kept on your device, and not removed when a chat is deleted.":"ເກັບຮັກສາໄວ້ໃນອຸປະກອນຂອງທ່ານ, ແລະບໍ່ໄດ້ເອົາອອກເມື່ອການສົນທະນາຖືກລຶບ.","Needs internet once to fetch the 3D library. After that it runs from cache.":"ຕ້ອງການອິນເຕີເນັດຄັ້ງດຽວເພື່ອເອົາຫ້ອງສະໝຸດ 3 ມິຕິ. ຫຼັງຈາກນັ້ນ, ມັນດໍາເນີນການຈາກ cache.","No conversation":"ບໍ່ມີການສົນທະນາ","No projects yet":"ບໍ່ມີໂຄງການເທື່ອ","No saved attachments yet":"ບໍ່ມີໄຟລ໌ແນບທີ່ບັນທຶກໄວ້ເທື່ອ","No saved code yet. In any reply with code, tap “Save code”.":"ຍັງບໍ່ມີລະຫັດທີ່ບັນທຶກໄວ້ເທື່ອ. ໃນການຕອບກັບດ້ວຍລະຫັດ, ແຕະ “ບັນທຶກລະຫັດ”.","Not a valid backup":"ບໍ່ແມ່ນການສຳຮອງຂໍ້ມູນທີ່ຖືກຕ້ອງ","Nothing to read":"ບໍ່ມີຫຍັງທີ່ຈະອ່ານ","Popup blocked":"ບລັອກປັອບອັບແລ້ວ","Preparing…":"ກຳລັງກະກຽມ...","Project name":"ຊື່ໂຄງການ","Projects group chats. Deleting a project only removes its name; the chats stay.":"ໂຄງການສົນທະນາກຸ່ມ. ການລຶບໂຄງການພຽງແຕ່ເອົາຊື່ຂອງມັນອອກ; ການສົນທະນາຢູ່.","Removed; chats kept":"ເອົາອອກ; ການສົນທະນາທີ່ເກັບໄວ້","Restored — reloading":"ຟື້ນຟູແລ້ວ - ກຳລັງໂຫຼດໃໝ່","Save audio":"ບັນທຶກສຽງ","Saved to codes":"ບັນທຶກໃສ່ລະຫັດ","code":"ລະຫັດ"};

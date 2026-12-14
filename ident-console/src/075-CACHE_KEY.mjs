@@ -1,0 +1,1 @@
+var CACHE_KEY = "https://sentrix-dl.edge-cache/v3/releases";

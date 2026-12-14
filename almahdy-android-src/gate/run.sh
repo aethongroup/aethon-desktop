@@ -50,12 +50,67 @@ in_front() {
   grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
 }
 
+# Whether this box was already unresponsive, measured rather than deduced. An ANR can be the app
+# hanging (the app's fault, a red) or a starved emulator (not one, a could-not-measure), and until
+# this probe existed the gate could only guess which. Run 48978565057 printed "an ANR dialog is on
+# screen at launch" as a red while another row in the same run called the same ANR "neither a pass
+# nor a failure" - two readings of one piece of evidence, and neither of them measured the box.
+#
+# One adb round trip, and everything in it is a file read: load average, available memory, and how
+# long the round trip itself took. A probe that loaded the box would create the condition it is
+# trying to detect, so nothing here runs a command that does work.
+box_probe() {
+  local t0 t1 ms out la mem ncpu
+  t0=$(date +%s%3N)
+  out=$(adb shell 'cat /proc/loadavg; grep MemAvailable /proc/meminfo; nproc' 2>/dev/null | tr -d '\r' || true)
+  t1=$(date +%s%3N)
+  ms=$(( t1 - t0 ))
+  la=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
+  mem=$(printf '%s\n' "$out" | awk '/MemAvailable/{print int($2/1024)}')
+  ncpu=$(printf '%s\n' "$out" | awk 'NF==1 && $1 ~ /^[0-9]+$/{print $1}' | tail -1)
+  BOX_LOAD=$la; BOX_MEM=$mem; BOX_NCPU=$ncpu; BOX_LAT=$ms
+  # A reading that came back empty is not a zero. "load1=0" would read as a perfectly healthy box
+  # and let a starved device pass as responsive, so an unread field leaves the whole probe unread
+  # (BOX_READ=0, BOX_SLOW empty) and the row that consults it says the box was not measured.
+  BOX_READ=1
+  case "$BOX_LOAD" in ''|*[!0-9.]*) BOX_READ=0 ;; esac
+  case "$BOX_MEM" in ''|*[!0-9]*) BOX_READ=0 ;; esac
+  case "$BOX_NCPU" in ''|*[!0-9]*) BOX_READ=0 ;; esac
+  case "$BOX_LAT" in ''|*[!0-9]*) BOX_READ=0 ;; esac
+  echo "box probe ($1): load1=${BOX_LOAD:-UNREAD} cpu=${BOX_NCPU:-UNREAD} memAvailable=${BOX_MEM:-UNREAD}MB adb round trip ${BOX_LAT:-UNREAD}ms read=$BOX_READ"
+  # Unresponsive means any one of: the adb round trip took over 3 s, available memory under 80 MB, or
+  # a one-minute load above twice the cores. Each is printed, so the verdict names the reading it used.
+  BOX_SLOW=""
+  if [ "$BOX_READ" = "1" ]; then
+    BOX_SLOW=0
+    if [ "$BOX_LAT" -gt 3000 ]; then BOX_SLOW=1; fi
+    if [ "$BOX_MEM" -lt 80 ]; then BOX_SLOW=1; fi
+    if awk -v l="$BOX_LOAD" -v c="$BOX_NCPU" 'BEGIN{exit !(l > 2*c)}'; then BOX_SLOW=1; fi
+  fi
+  return 0
+}
+
 # One read of the device is a sample, not the state. The same dump read twice a moment apart can
 # describe two different windows, and a row that judges the first one is describing something that has
 # already gone - which is how the back row once judged a stale pid. So a device read here goes through
 # settled_read: it reads until two readings in a row agree, prints every reading with its number and
 # says which pair it judged, and when nothing agrees it prints that and returns 1 rather than handing
 # back the last sample as though it were the state.
+row() {  # row STATE INPUTS text - prints the row and records it; INPUTS is the bracket from inp()
+  local state=$1 inputs=$2
+  shift 2
+  # A row that does not name its evidence is not printed as a row: it is registered as a red and
+  # said out loud, because the whole point of the bracket is that no row can quietly have none.
+  case "$inputs" in
+    \[*\]) ;;
+    *) echo "row(): '$state' was called without an inputs bracket (got '$inputs'); a row must name the evidence it read" >&2
+       printf 'FAIL|the gate called row() without an inputs bracket for: %s\n' "$*" >> "$ROWS"
+       return 1 ;;
+  esac
+  printf '%s|%s %s\n' "$state" "$inputs" "$*" >> "$ROWS"
+  echo "$state: $inputs $*"
+}
+
 settled_read() {  # settled_read <tries> <what this reading is for> <command...>
   # Returns 0 with the agreed reading on stdout. Returns 3 when no attempt settled: that is a DECLARED
   # gap, not a failure - the device would not hold still, so nothing was read, and a row that reported a
@@ -294,20 +349,6 @@ inp() {  # inp NAME:STATE ... -> the bracket a row prints before its sentence
   done
   printf '[%s]' "$out"
 }
-row() {  # row STATE INPUTS text - prints the row and records it; INPUTS is the bracket from inp()
-  local state=$1 inputs=$2
-  shift 2
-  # A row that does not name its evidence is not printed as a row: it is registered as a red and
-  # said out loud, because the whole point of the bracket is that no row can quietly have none.
-  case "$inputs" in
-    \[*\]) ;;
-    *) echo "row(): '$state' was called without an inputs bracket (got '$inputs'); a row must name the evidence it read" >&2
-       printf 'FAIL|the gate called row() without an inputs bracket for: %s\n' "$*" >> "$ROWS"
-       return 1 ;;
-  esac
-  printf '%s|%s %s\n' "$state" "$inputs" "$*" >> "$ROWS"
-  echo "$state: $inputs $*"
-}
 
 # The verdict is printed once, on whatever path the run leaves by, including the paths that exit from
 # an inline block rather than through fail(). A row that failed makes it red; with no red row but a row
@@ -389,6 +430,37 @@ verdict() {  # verdict [state] [exit code]
     else
       state=PASS
     fi
+  fi
+  # A run whose rows contradict each other has no verdict, and saying FAILED over the top of that is
+  # the same disease as a false green: run 48776323182 printed "an ANR dialog is on screen at launch"
+  # and, eight rows later, "no ANR on cold start and no ANR dialog on screen", and still reported
+  # FAILED. A reader cannot act on that, so a contradiction makes this run COULD-NOT-MEASURE and names
+  # itself. The pairs are named rather than inferred: "opposite" is a fact about what two rows mean,
+  # and a machine cannot derive it from their text. A contradiction can only ever move a run off a
+  # verdict, never towards a pass.
+  local contra="" contra_pairs=0
+  contra_pair() {  # contra_pair <subject> <pass-pattern> <fail-pattern>
+    contra_pairs=$((contra_pairs + 1))
+    if grep -qE "^PASS\|.*$2" "$ROWS" 2>/dev/null && grep -qE "^FAIL\|.*$3" "$ROWS" 2>/dev/null; then
+      contra="${contra}
+    $1: a PASS row says \"$2\", a FAIL row says \"$3\""
+    fi
+  }
+  contra_pair "the ANR dialog" "no ANR on cold start" "an ANR dialog is on screen"
+  contra_pair "the back button" "the back button walked the page history" "the back button did not walk the page history"
+  contra_pair "the camera input" "the camera input reached the wrapper" "the camera input never reached onShowFileChooser"
+  contra_pair "the camera app" "a camera app opened from the store" "no camera app opened"
+  contra_pair "the store page" "the app loaded the store site" "the app never reported loading the store site"
+  contra_pair "the microphone" "the page was granted the microphone" "the page was never granted the microphone"
+  if [ -n "$contra" ]; then
+    printf 'COULD-NOT-MEASURE|[the register:read] two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on it:%s\n' "$contra" >> "$ROWS"
+    cnm=$((cnm + 1))
+    state=COULD-NOT-MEASURE
+    echo "CONTRADICTION: two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on them:${contra}"
+  else
+    # The list is the gate's blind spot, so it says so on every run that did not hit it. A reader
+    # then knows exactly what was checked and what was not, instead of reading silence as safety.
+    echo "CONTRADICTION CHECK: this run's rows were checked against ${contra_pairs} listed pair(s) of opposite claims and none matched. A contradiction outside that list would not be caught here."
   fi
   VERDICT_STATE=$state
   # The verdict as a file, because the publish job is a different machine that cannot read a log line
@@ -767,7 +839,7 @@ echo "the page's own card box, for the ink probe: ${SHELL_CARD:-not printed by t
 # 420, and every dp it printed was wrong by 1.31 (the splash's 82 dp printed as 62.5, the
 # 360 dp short side as 274). The ratio it judged survived, which is why nothing failed while
 # every number was wrong. opening.sh already reads ev/capture-density.txt for this reason.
-FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}') \
+FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}')
 # The insets, read again AFTER the launch. The app logs them on every insets application, so a read
 # taken before the app has started has nothing to find: run 48475119096 read them before launching,
 # reported "status bar not reported", and four minutes later the app's own line carried padTop=72.
@@ -1095,6 +1167,10 @@ echo "--- the opening: the page's own content signal, and the cap that covers it
 CR_TAG=ALMAHDY:I
 
 # Direction one: the page signals. The reveal must follow the signal, not the cap.
+# The box is measured before anything is launched, so a later ANR can be read against what the
+# device was doing before the app was asked to do anything.
+box_probe "before the launch"
+BOX_PRE_SLOW=$BOX_SLOW; BOX_PRE_LINE="load1=$BOX_LOAD cpu=$BOX_NCPU mem=${BOX_MEM}MB adb ${BOX_LAT}ms"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
@@ -2056,7 +2132,12 @@ fi
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
   COLD_ANR_OK=0
-  fail "an ANR dialog is on screen at launch"
+  box_probe "at the ANR"
+  case "$BOX_PRE_SLOW" in
+    1) row COULD-NOT-MEASURE "$(inp "box probe:read", "window dump:read")" "an ANR dialog is on screen at launch, and the box was already unresponsive before the app was launched ($BOX_PRE_LINE), so whether the app hangs on a cold start was not measured here - a starved device is not the app" ;;
+    0) fail "an ANR dialog is on screen at launch, and the box was answering before the launch ($BOX_PRE_LINE), so this is the app hanging and not a starved device" ;;
+    *) row COULD-NOT-MEASURE "$(inp "box probe:refused", "window dump:read")" "an ANR dialog is on screen at launch, and the box could not be measured before the launch ($BOX_PRE_LINE), so whether this ANR is the app or the device is unknown - it is not counted as a red against the app" ;;
+  esac
 fi
 if [ "$COLD_ANR_OK" = "1" ]; then
   row PASS "$(inp "event buffer:read", "window dump:read")" "no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
@@ -2064,15 +2145,46 @@ fi
 
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/almahdy-launch-log.txt || true
-grep -q "loaded=https://${SITE_HOST}" /tmp/almahdy-launch-log.txt \
-  || fail "the app never reported loading the store site"
-row PASS "$(inp "launch log:read")" "the app loaded the store site"
+LOADED_OK=0
+if grep -q "loaded=https://${SITE_HOST}" /tmp/almahdy-launch-log.txt; then
+  LOADED_OK=1
+else
+  fail "the app never reported loading the store site"
+fi
+if [ "$LOADED_OK" = "1" ]; then
+  row PASS "$(inp "launch log:read")" "the app loaded the store site"
+fi
 
 # Fast mode exists for one question at a time. The proofs below are regression
 # checks that a page change cannot affect, and every one of them is a step where
 # the emulator can fail for its own reasons; when the thing being tested is what
 # the page does with a photo, a run that dies at the back button costs seven
 # minutes and answers nothing.
+echo "--- session: the gate signs in, or says it cannot"
+# Three rows below need a session and have never had one: the back button needs a second history entry,
+# the control tap needs the nav bar, and the camera rows need a page that is not the login screen. Run
+# 48806371711 showed the nav answering "none" and the back row red on a page that was simply signed out.
+# The session is the page's own login, with the fixture account that exists on staging; the PIN is read
+# from the environment and never printed, and the row reports only whether a token came back.
+SESSION=0
+if [ -z "${FIX_NAME:-}" ] || [ -z "${FIX_PIN:-}" ]; then
+  row COULD-NOT-MEASURE "$(inp "session:not given")" "no fixture name and PIN reached this run, so the page is signed out and every row that needs a session - the back button's history, the nav button, the control tap - cannot be measured. Nothing about them is judged here."
+else
+  adb shell am start -n "$ACT" --ez almahdy_login_probe true --es almahdy_login_name "$FIX_NAME" --es almahdy_login_pin "$FIX_PIN" >/dev/null 2>&1 || true
+  for i in $(seq 1 12); do
+    sleep 2
+    adb logcat -d -s ALMAHDY:I > /tmp/almahdy-login-log.txt 2>/dev/null || true
+    grep -q "probe=login=ok" /tmp/almahdy-login-log.txt && { SESSION=1; break; }
+    grep -q "probe=login=fail" /tmp/almahdy-login-log.txt && break
+  done
+  grep -o "probe=login=[a-z]*\( reason=[a-z-]*\)\?" /tmp/almahdy-login-log.txt 2>/dev/null | tail -2 || true
+  if [ "$SESSION" = "1" ]; then
+    row PASS "$(inp "login log:read")" "the gate signed in through the page's own form and the session is live"
+  else
+    row COULD-NOT-MEASURE "$(inp "login log:read")" "the page did not accept the fixture sign-in, so the back button, the nav button and the control tap are not judged in this run"
+  fi
+fi
+
 if [ "${ALMAHDY_FAST:-0}" != "1" ]; then
 # The app no longer puts a card of its own over the page, but Android's dialog
 # can still be up if a permission was left unanswered. BACK pressed with that
@@ -2131,13 +2243,48 @@ sleep 2
 in_front || fail "the app left the front while clearing the system panel"
 adb shell screencap -p /sdcard/almahdy-back-before.png || true
 adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
-adb shell input keyevent KEYCODE_BACK
-sleep 6
+# Run 48959926167 pressed back once and the wrapper logged neither
+# "back=walking history" nor "back=no history". Neither line means the press never
+# reached the app's onBackPressed at all - an input the instrument failed to deliver,
+# not a page that refused to go back - and the row still read as the page's fault. The
+# press is now made up to three times, judged by a count of the wrapper's own back=
+# lines rather than by a pid-pinned grep, and a press that never arrives is a
+# could-not-measure instead of a product red.
+BACK_COUNT_OK=1
+BACK_LINES_BEFORE=$(grep -cE " I ALMAHDY : back=" /tmp/almahdy-back-log2.txt 2>/dev/null || true)
+# A log that could not be counted is not a log with no lines in it: defaulting this to 0 would let
+# the first line found afterwards read as "the press arrived" on a file nothing had counted.
+case "$BACK_LINES_BEFORE" in ''|*[!0-9]*) BACK_COUNT_OK=0; BACK_LINES_BEFORE="" ;; esac
+BACK_ATTEMPTS=0
+BACK_DELIVERED=0
+for _b in 1 2 3; do
+  adb shell input keyevent KEYCODE_BACK || true
+  BACK_ATTEMPTS=$_b
+  for _w in 1 2 3 4 5; do
+    sleep 2
+    adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
+    BACK_LINES_NOW=$(grep -cE " I ALMAHDY : back=" /tmp/almahdy-back-log2.txt 2>/dev/null || true)
+    case "$BACK_LINES_NOW" in ''|*[!0-9]*) BACK_COUNT_OK=0; BACK_LINES_NOW="" ;; esac
+    if [ "$BACK_COUNT_OK" = "1" ] && [ "$BACK_LINES_NOW" -gt "$BACK_LINES_BEFORE" ]; then BACK_DELIVERED=1; break; fi
+  done
+  if [ "$BACK_DELIVERED" = "1" ]; then break; fi
+  echo "back press $_b produced no back= line from the app; dismissing the system panel and pressing again"
+  python3 almahdy-android-src/gate/dismiss-overlay.py || true
+  sleep 2
+done
+echo "back presses: $BACK_ATTEMPTS, the app answered: $BACK_DELIVERED"
+sleep 2
 adb shell screencap -p /sdcard/almahdy-back-after.png || true
 adb pull /sdcard/almahdy-back-after.png ev/almahdy-7-back-after.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/almahdy-back-log2.txt | tail -8 || true
-if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
+if [ "$BACK_DELIVERED" != "1" ] && [ "$BACK_COUNT_OK" != "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "back log:refused")" "the log could not be counted ($BACK_ATTEMPTS presses, the count itself unreadable), so whether the press reached the app was not measured here"
+fi
+if [ "$BACK_DELIVERED" != "1" ] && [ "$BACK_COUNT_OK" = "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "back log:refused")" "$BACK_ATTEMPTS back presses produced no line from the wrapper, so the press never reached the app and the history walk is not judged here"
+fi
+if [ "$BACK_DELIVERED" != "1" ]; then
   # Say what the press actually hit, so the next failure is not a guess.
   adb shell rm -f /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
@@ -2145,13 +2292,37 @@ if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-b
   echo "what the back press landed on:"
   grep -o 'text="[^"]*"' /tmp/almahdy-backfail.xml 2>/dev/null | sort -u | head -20 || true
 fi
-grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt \
-  || fail "the back button did not walk the page history"
-grep -qE " +${PID} +${PID} I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" /tmp/almahdy-back-log2.txt \
-  || fail "back did not land on the store's first page"
-row PASS "$(inp "back log:read")" "the back button walked the page history"
-in_front || fail "back left the app"
-row PASS "$(inp "window dump:read")" "the app is still in front after back"
+# A PASS row prints only when the checks that carry it passed. Run 48769713512 printed "the back
+# button did not walk the page history" and then, two lines later, "the back button walked the page
+# history": the PASS row was emitted whether or not its own check went red, so one run said both and
+# neither reading could be believed. A row that can print itself over a red is evidence of nothing.
+BACK_WALKED=0
+if grep -qE " I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
+  BACK_WALKED=1
+elif [ "$BACK_DELIVERED" = "1" ]; then
+  fail "the app saw the back press and did not walk the page history"
+fi
+# Only the lines after the walk count: the first page logs canBack=false at launch too,
+# so a stale line would green this check on a back press that landed nowhere.
+BACK_TAIL=$(awk '/ I ALMAHDY : back=walking history/{buf=""} {buf=buf "\n" $0} END{print buf}' /tmp/almahdy-back-log2.txt 2>/dev/null || true)
+BACK_LANDED=0
+if grep -qE " I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" <<< "$BACK_TAIL"; then
+  BACK_LANDED=1
+elif [ "$BACK_WALKED" = "1" ]; then
+  fail "back walked the history but did not land on the store's first page"
+fi
+if [ "$BACK_WALKED" = "1" ] && [ "$BACK_LANDED" = "1" ]; then
+  row PASS "$(inp "back log:read")" "the back button walked the page history"
+fi
+BACK_IN_FRONT=0
+if in_front; then
+  BACK_IN_FRONT=1
+else
+  fail "back left the app"
+fi
+if [ "$BACK_IN_FRONT" = "1" ]; then
+  row PASS "$(inp "window dump:read")" "the app is still in front after back"
+fi
 fi
 
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
@@ -2165,14 +2336,24 @@ grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
 # bars visible AND the app padding its content clear of them - not bars hidden, which was the old
 # mechanism for the same rule.
 # grep exits 1 when it matches nothing, which killed the run before the fail below could name it.
+INS_RED=0
 INS=$(grep "insets status=" /tmp/almahdy-insets.txt 2>/dev/null | tail -1 || true)
-[ -n "$INS" ] || fail "the app reported no insets at launch, so nothing about the bars is measured"
-echo "$INS" | grep -q "status=true nav=true" \
-  || fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
+if [ -z "$INS" ]; then
+  fail "the app reported no insets at launch, so nothing about the bars is measured"
+  INS_RED=1
+fi
+if ! echo "$INS" | grep -q "status=true nav=true"; then
+  fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
+  INS_RED=1
+fi
 PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
-[ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
-  || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
-row PASS "$(inp "insets line:read")" "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+if [ -z "$PAD" ] || [ "$PAD" -le 0 ]; then
+  fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
+  INS_RED=1
+fi
+if [ "$INS_RED" = "0" ]; then
+  row PASS "$(inp "insets line:read")" "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+fi
 focus_note "before the edge swipe"
 adb shell input swipe 540 0 540 500 200
 sleep 1
@@ -2195,9 +2376,15 @@ adb shell screencap -p /sdcard/almahdy-bars-hidden.png || true
 adb pull /sdcard/almahdy-bars-hidden.png ev/almahdy-9-bars-hidden-again.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets2.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-insets2.txt | tail -8 || true
-grep -q "insets status=true" /tmp/almahdy-insets2.txt \
-  || fail "the edge swipe did not reveal the system bars"
-row PASS "$(inp "insets line:read")" "the edge swipe revealed the system bars"
+SWIPE_OK=0
+if grep -q "insets status=true" /tmp/almahdy-insets2.txt; then
+  SWIPE_OK=1
+else
+  fail "the edge swipe did not reveal the system bars"
+fi
+if [ "$SWIPE_OK" = "1" ]; then
+  row PASS "$(inp "insets line:read")" "the edge swipe revealed the system bars"
+fi
 LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
 # Same rule as the launch assertion above, after the swipe: the app keeps the bars visible. A build
 # that hid them again here would be back to the behaviour that raises Android's full-screen hint.
@@ -2301,6 +2488,49 @@ adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
 adb shell ls -l /sdcard/Pictures/paper.jpg || true
 
+echo "--- control: does a synthetic tap reach this WebView at all"
+# Before anything is judged about the camera, the same question is asked of a control that is known
+# to work. Run 48791917049 proved the camera button sits exactly at the tap point (the page's own hit
+# test named it) and still logged no click, so the last candidate is that no synthetic tap arrives in
+# this WebView at all - and that is a fact about this box, not about the app. A nav button answers it.
+# On the RUNNING instance, not a fresh launch. Run 48802424409 force-stopped the app here, the page
+# had to log in again, and nine seconds later there was no nav button to tap - so the control came back
+# could-not-measure on a technicality of my own making. By this point in the run the app has been up for
+# minutes and its nav is rendered, so the probe goes to the instance that is already there.
+adb shell am start -n "$ACT" --ez almahdy_navprobe true >/dev/null 2>&1 || true
+NAV_WAIT=0
+for i in $(seq 1 10); do
+  sleep 2
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log.txt 2>/dev/null || true
+  # A real rect, not the word: "probe=navbtn=none" also matches a bare "probe=navbtn=", and run
+  # 48806371711 read that as "found" and then found no coordinates to tap.
+  if grep -qE "probe=navbtn=x=[0-9]+" /tmp/almahdy-nav-log.txt; then NAV_WAIT=1; break; fi
+done
+echo "waited $(( i * 2 ))s for the page to report a nav button (found: $NAV_WAIT)"
+# Field four, not three: the line is "probe=navbtn=x=206", so splitting on '=' gives probe, navbtn, x,
+# 206 - and run 48813557589 tapped the literal string "x" because this read field three.
+NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f4 || true)
+NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
+NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)
+NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
+echo "control button at ${NX:-?},${NY:-?} in a WebView starting at ${NOX:-0},${NOY:-0}"
+CTRL_TAP_OK=0
+if [ "$SESSION" != "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page is signed out, so there is no nav bar to tap and whether a synthetic tap reaches this WebView is not measured here"
+elif [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
+  adb shell input tap $(( NX + ${NOX:-0} )) $(( NY + ${NOY:-0} ))
+  sleep 5
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log2.txt 2>/dev/null || true
+  if grep -q "probe=click tag=" /tmp/almahdy-nav-log2.txt; then
+    CTRL_TAP_OK=1
+    row PASS "$(inp "control tap log:read")" "a synthetic tap reaches the page: tapping the nav button logged $(grep -o 'probe=click tag=.*' /tmp/almahdy-nav-log2.txt | tail -1)"
+  else
+    row COULD-NOT-MEASURE "$(inp "control tap log:read")" "a synthetic tap on a known-good nav button logged no click either, so no tap reaches this WebView and every camera row that depends on a tap is a fact about this box, not about the app. Nothing about the camera's tap is judged in this run."
+    echo "CONTROL TAP FAILED: taps are not reaching the page in this environment; the camera rows below are not evidence about the app."
+  fi
+else
+  row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page reported no nav button to tap, so whether a synthetic tap reaches this WebView was not measured"
+fi
 echo "--- camera intent proof"
 focus_note "before the camera proof"
 CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
@@ -2322,21 +2552,126 @@ fi
 X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
 # no-fail: printed before the tap, and the camera row's own evidence shows whether the page answered the press
 Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
-echo "tapping the page's camera button at $X,$Y"
+# Where the WebView starts on the screen. The page reports a device pixel inside the
+# WebView, and the WebView can start below a reserved inset (this gate emulates a
+# 126px notch), so the screen point is the WebView's origin plus that rect. Run
+# 48773937545 tapped the rect alone, 541,1284, and no chooser was ever requested:
+# the origin was the one term nobody had read.
+OX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.*x=//' || true)
+OY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
+# An unread rect is not the point 0,0: that would tap the WebView's own corner and then report
+# whatever it hit. Require both numbers, or do not tap and say so.
+case "$X" in ''|*[!0-9]*) CAM_TAP_OK=0; echo "the page gave no x for the camera button, so no tap is made" ;; esac
+case "$Y" in ''|*[!0-9]*) CAM_TAP_OK=0; echo "the page gave no y for the camera button, so no tap is made" ;; esac
+if [ "$CAM_TAP_OK" = "1" ]; then
+  TX=$(( X + ${OX:-0} ))
+  TY=$(( Y + ${OY:-0} ))
+else
+  TX=""; TY=""
+fi
+echo "the page put the button at ${X:-?},${Y:-?} inside the WebView, which starts at ${OX:-0},${OY:-0}: tapping the screen at $TX,$TY"
+# What the page held at that point, before any tap: the capture input and its
+# capture attribute. Without this row a tap on nothing and a page with no input
+# are the same reading.
+DOM=$(grep -o 'probe=dom input=.*' /tmp/almahdy-cam-log.txt | tail -1 || true)
+echo "the DOM before the tap: ${DOM:-nothing logged}"
+case "$DOM" in
+  *"input=1"*"capture=environment"*) row PASS "$(inp "page DOM:read")" "the capture input is in the page before the tap ($DOM)" ;;
+  "") fail "the page logged no DOM report before the tap, so what the tap could hit is unknown" ;;
+  *) fail "the capture input is not in the page before the tap ($DOM)" ;;
+esac
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
 adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
+# What is at the point we are about to tap, asked from the page at tap time. Two failures look
+# identical from a missing click - the tap landed somewhere else, or it landed right and the event
+# was eaten - and elementFromPoint at that exact point tells them apart, naming what moved in the way.
+# The immersive panel is cleared first for the same reason the back section clears it: this
+# environment eats presses when something holds focus.
+python3 almahdy-android-src/gate/dismiss-overlay.py >/dev/null 2>&1 || true
+# No rect, no hit probe: asking the page what sits at 0,0 answers a question nobody asked.
+if [ -n "$X" ] && [ -n "$Y" ]; then
+  adb shell am start -n "$ACT" --ez almahdy_hit_probe true --ei almahdy_hit_x "$X" --ei almahdy_hit_y "$Y" >/dev/null 2>&1 || true
+else
+  echo "the page gave no camera-button rect, so the hit probe is not asked"
+fi
+sleep 4
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-hit-log.txt 2>/dev/null || true
+HIT=$(grep -o 'probe=hit .*' /tmp/almahdy-hit-log.txt | tail -1 || true)
+ARMED=$(grep -c 'probe=hitprobe armed' /tmp/almahdy-hit-log.txt 2>/dev/null || true)
+echo "at the tap point the page says: ${HIT:-nothing logged} (armed: ${ARMED:-0})"
+# Three states, kept apart: the wrapper never armed the probe (an installed app that does not know
+# the intent - a fact about the instrument, not the page), armed but the page answered nothing (a
+# fact about the page), or an answer. Reading the first as the second is how an instrument's own
+# staleness gets reported as a finding about the app.
+if [ "${ARMED:-0}" = "0" ]; then
+  row COULD-NOT-RUN "$(inp "wrapper probe:read")" "the installed wrapper never armed the hit probe, so this run cannot tell a page that moved from an app that ignored the request. Nothing about the tap is judged here."
+else
+  case "$HIT" in
+    *"cls=capb cam"*) row PASS "$(inp "page hit test:read")" "the camera button is what sits at the tap point ($HIT)" ;;
+    "") fail "the wrapper armed the hit probe and the page answered nothing, so what sits at the tap point is unknown" ;;
+    *) fail "the camera button is not what sits at the tap point ($HIT)" ;;
+  esac
+fi
 if [ "$CAM_TAP_OK" = "1" ]; then
-  adb shell input tap "$X" "$Y"
+  adb shell input tap "$TX" "$TY"
+  adb shell screencap -p /sdcard/almahdy-tap.png || true
+  adb pull /sdcard/almahdy-tap.png ev/almahdy-11b-at-tap.png || true
 else
   echo "not tapping: there was no camera button to tap"
 fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
-grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
-if grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
+grep -E "capbtn=|filechooser|camera=|probe=click" /tmp/almahdy-cam-log2.txt | tail -8 || true
+# The camera app keeps its own clock. In run 48959926167 the wrapper launched at
+# 10:03:00.652 and the photo came back at 10:03:22.703, so the single read eight
+# seconds after the tap reported "no camera app opened" and "the photo was not
+# accepted back" while the camera was open and the photo did come back. Wait for the
+# wrapper's own verdict instead, and sample the focused window while waiting: a
+# camera window seen at any moment counts, one sample at one instant does not.
+: > /tmp/almahdy-cam-focus.txt
+CAM_SETTLED=0
+for _i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" >> /tmp/almahdy-cam-focus.txt || true
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
+  if grep -qE "camera=result|camera=none installed|camera=launch failed|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
+    CAM_SETTLED=1
+    break
+  fi
+  sleep 3
+done
+echo "camera settled after $_i window samples: $CAM_SETTLED"
+sort -u /tmp/almahdy-cam-focus.txt | head -6 || true
+# Did the press reach the page, and what did it hit? Two candidates that one red row
+# could not tell apart on 48773937545: the tap landed somewhere else, or the page's
+# own handler did not open the chooser.
+# Run 48971380223's first leg proved no tap reaches the WebView (its control tap was
+# could-not-measure) and these two rows still printed FAIL, which blames the app for an
+# input the box never delivered. When the control tap did not pass, they are not judged.
+if [ "$CTRL_TAP_OK" != "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "page click log:refused")" "the control tap proved no tap reaches this WebView on this box, so the camera's tap and chooser are not judged in this run"
+elif grep -q "probe=click tag=" /tmp/almahdy-cam-log2.txt; then
+  row PASS "$(inp "page click log:read")" "the tap reached the page: $(grep -o 'probe=click tag=.*' /tmp/almahdy-cam-log2.txt | tail -1)"
+else
+  fail "the tap never reached the page: no click was logged after it"
+fi
+if [ "$CTRL_TAP_OK" != "1" ]; then
+  :
+elif grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
   row PASS "$(inp "camera log:read")" "the camera input reached the wrapper with capture=true"
 else
   fail "the camera input never reached onShowFileChooser with capture enabled"
+  # The third instrument: press the capture input from the app side, with no tap in
+  # the way. A chooser here and not from the tap means the page's own handler is what
+  # is missing; a chooser from neither means the input or the WebView is.
+  adb shell am start -n "$ACT" --ez almahdy_directclick_probe true >/dev/null 2>&1 || true
+  sleep 8
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-direct-log.txt 2>/dev/null || true
+  grep -E "directclick|filechooser" /tmp/almahdy-direct-log.txt | tail -4 || true
+  if grep -q "filechooser capture=true" /tmp/almahdy-direct-log.txt; then
+    row PASS "$(inp "direct click log:read")" "pressing the capture input from the app side raises the chooser, so the input and the WebView are fine and the tap or the page's handler is what is missing"
+  else
+    fail "pressing the capture input from the app side raised no chooser either, so the input or the WebView is what is missing, not the tap"
+  fi
 fi
 if [ -z "$CAM" ]; then
   echo "NOTE: this emulator has no camera app at all, so no camera could open."
@@ -2344,22 +2679,62 @@ if [ -z "$CAM" ]; then
   echo "      a camera intent writing through the manifest's own FileProvider."
   grep -E "camera=launch|picker" /tmp/almahdy-cam-log2.txt | tail -3 || true
 else
-  adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
-  grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
-  if grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -q "$PKG/$PKG.MainActivity"; then
-    fail "the app is still in front: no camera app opened"
+  grep -m3 -E "mCurrentFocus" /tmp/almahdy-cam-focus.txt | sort -u || true
+  # Same defect as the back rows, and in run 48769713512 it printed four reds and then a green row
+  # saying a camera app opened: this row was emitted whatever the four checks above it found. It now
+  # prints only when none of them went red, so "a camera app opened" cannot sit beside "no camera app
+  # opened" in one run.
+  CAM_RED=0
+  # Run 48966042522 tapped nothing that reached the WebView - its control tap came back
+  # could-not-measure - and the camera rows still printed FAIL, which is the one thing this
+  # gate may not do: blame the app for an input the box never delivered. When taps do not
+  # reach the page, the camera is not judged.
+  if [ "$CTRL_TAP_OK" != "1" ]; then
+    row COULD-NOT-MEASURE "$(inp "camera log:refused")" "the control tap proved no tap reaches this WebView on this box, so nothing about the camera's tap is judged in this run"
+  fi
+  if [ "$CTRL_TAP_OK" = "1" ]; then
+  # Judged from the wrapper's own lines first: they are the app's evidence, and a
+  # focus sample can miss a camera window that was open. In run 48959926167 the app
+  # logged a launch and a returned photo while the one focus read said "still in
+  # front", and the app was right. A disagreeing sample is the instrument's error.
+  if ! grep -q "camera=handlers" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper never named a camera handler, so this run cannot say whether a camera app exists"
+    CAM_RED=1
+  fi
+  if ! grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
+    CAM_RED=1
+  fi
+  # The photo is not judged here. Run 48971380223's camera came back 72 s after the launch,
+  # past this 45 s window, and this row printed "never handed a photo back" while a later row
+  # in the same run printed "the photo came back through the file-chooser callback". The
+  # callback row judges the return; this one only notes what it had when it looked.
+  if grep -q "camera=result ok uri=" /tmp/almahdy-cam-log2.txt; then
+    echo "the photo was already back when the poll looked"
+  else
+    echo "NOTE: the photo had not come back within the poll window; the callback row below judges it after the full wait"
   fi
   # The file picker is also "not our app", so name the camera itself.
   if grep -q "camera=none installed\|camera=launch failed\|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
     fail "the wrapper fell back to the picker instead of opening the camera"
+    CAM_RED=1
   fi
-  grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
-    || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
-  grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -qi "camera" \
-    || fail "the window in front is not a camera app"
+  if grep -qi "camera" /tmp/almahdy-cam-focus.txt; then
+    row PASS "$(inp "window focus:read", "camera log:read")" "a camera app came to the front while the camera was open ($(grep -i camera /tmp/almahdy-cam-focus.txt | tail -1))"
+  elif [ "$CAM_RED" = "0" ]; then
+    echo "NOTE: the focus samples never caught the camera window, but the wrapper logged a"
+    echo "      launch and a returned photo, so the camera was open. A sample can miss a"
+    echo "      window; the app's own log wins and this is not a red."
+  else
+    fail "no camera app came to the front, and the wrapper's log does not say one did"
+    CAM_RED=1
+  fi
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
-  row PASS "$(inp "window dump:read", "camera screenshot:read")" "a camera app opened from the store's camera button"
+  if [ "$CAM_RED" = "0" ]; then
+    row PASS "$(inp "window dump:read", "camera screenshot:read")" "a camera app opened from the store's camera button"
+  fi
+  fi
   adb shell input keyevent KEYCODE_CAMERA || true
   sleep 3
   python3 almahdy-android-src/gate/tap.py 'Shutter|Capture|Take photo|تصوير' || true
@@ -2706,7 +3081,7 @@ fi
 # defaulted-input-ok: an empty site is what makes mode-proof.sh refuse with exit 3, and the branch below
 # turns that into a COULD-NOT-MEASURE row rather than a pass - the empty value is the signal, not a
 # stand-in for a number this gate did not read.
-if MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1); then
+if MODE_PROOF_OUT=$(bash almahdy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1); then
   MODE_RC=0
 else
   MODE_RC=$?

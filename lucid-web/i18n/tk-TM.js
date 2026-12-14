@@ -241,7 +241,7 @@ window.LUCIDTR["tk-TM"] = {
  "/undo — take the last change back": "/ yzyna gaýtarmak - soňky üýtgeşmäni yzyna alyň",
  "/save — save to this device": "/ saklamak - bu enjama ýazdyryň",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Başga bir zat görkezme: tapawut we yzyna gaýtarmak bilen tutuş bir faýl hökmünde gaýdyp gelýär.",
- "No project open. Start one in Code Canvas.": "Taslama açyk däl. Birini “Canvas” -da başlaň.",
+ "No project open. Start one in Code Canvas.": "Taslama açyk däl. Birini Code Canvas -da başlaň.",
  "lines": "setirler",
  "Name a file: /open index.html": "Faýlyň adyny aýdyň: / index.html",
  "cut here, the file is longer": "bu ýerde kesiň, faýl has uzyn",
@@ -252,7 +252,7 @@ window.LUCIDTR["tk-TM"] = {
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Bu taslamany sandyk gutusynda işlediňmi? Faýllaryňyzy okap ýa-da tora baryp bilmez.",
  "Cancelled. Nothing ran.": "Atyryldy Hiç zat ylgady.",
  "Could not read the project.": "Taslamany okap bilmedim",
- "The project is empty. Open Code Canvas and write something first.": "Taslama boş. Kod kanwasyny açyň we ilki bir zat ýazyň.",
+ "The project is empty. Open Code Canvas and write something first.": "Taslama boş. Code Canvas açyň we ilki bir zat ýazyň.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Gum gutusynda ylgamak. Çykyş aşakda görkezilýär; Stop girişiň gapdalynda.",
  "Stopped.": "Durdy.",
  "Undo": "Yza gaýtar",
@@ -307,4 +307,4 @@ window.LUCIDTR["tk-TM"] = {
  "Mini games": "Mini oýunlar",
  "Small offline games that run inside the app.": "Programmanyň içinde işleýän kiçi oflayn oýunlar.",
  "The preview did not open. Try again.": "Deslapky syn açylmady. Gaýtadan synanyşyň."
-};
+,"Follow the phone":"Telefony yzarlaň","Could not check for updates.":"Täzelenmeleri barlap bolmady","{n} chats":"{n} söhbetler","Attachments not ready":"Goşundylar taýýar däl","Audio saved ✓":"Ses ýatda saklandy ✓","Could not add the photo":"Surat goşup bilmedim","Full backup exported ✓":"Doly ätiýaçlyk eksport ✓","Kept on your device, and not removed when a chat is deleted.":"Enjamyňyzda saklaň we söhbet öçürilende aýrylmaýar.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D kitaphanasyny almak üçin bir gezek internete mätäç. Ondan soň keşden işleýär.","No conversation":"Gepleşik ýok","No projects yet":"Entek taslama ýok","No saved attachments yet":"Saklanan goşundylar ýok","No saved code yet. In any reply with code, tap “Save code”.":"Saklanan kod ýok Kod bilen islendik jogapda “Kody ýatda saklaň” düwmesine basyň.","Not a valid backup":"Dogry ätiýaçlyk däl","Nothing to read":"Okamaly zat ýok","Popup blocked":"Açylýan bölek petiklendi","Preparing…":"Taýýarlyk…","Project name":"Taslamanyň ady","Projects group chats. Deleting a project only removes its name; the chats stay.":"Taslamalar toparlaýyn söhbetdeşlikler. Taslamany pozmak diňe adyny aýyrýar; söhbetdeşlikler galýar.","Removed; chats kept":"Aýyryldy; söhbetdeşlikler saklandy","Restored — reloading":"Dikeldildi - täzeden ýüklemek","Save audio":"Ses ýazdyryň","Saved to codes":"Kodlara ýazdyryldy","code":"kody"};

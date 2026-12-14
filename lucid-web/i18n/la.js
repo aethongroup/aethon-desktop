@@ -244,18 +244,18 @@ window.LUCIDTR["la"] = {
  "/undo — take the last change back": "/undo — mutationem ultimam revoca",
  "/save — save to this device": "/save — in hoc instrumento serva",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Cetera omnia mandata sunt: redit ut fasciculus plenus, cum mutationibus et Revoca.",
- "No project open. Start one in Code Canvas.": "Nullum inceptum apertum. Unum in Tabula codicis incipe.",
+ "No project open. Start one in Code Canvas.": "Nullum inceptum apertum. Unum in Code Canvas incipe.",
  "lines": "linea",
  "Name a file: /open index.html": "Nomen fasciculi dic: /open index.html",
  "cut here, the file is longer": "hic praecisum, fasciculus longior est",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Arca harenae. Solum inceptum Tabulae codicis in hoc instrumento legit et edit, nihil aliud.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Arca harenae. Solum inceptum Code Canvas in hoc instrumento legit et edit, nihil aliud.",
  "Cancel": "Abroga",
  "ran": "cursum est",
  "Already running. Stop it first.": "Iam currit. Prius siste.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Hoc inceptum in arca harenae currere? Fasciculos tuos legere non potest nec in rete ire.",
  "Cancelled. Nothing ran.": "Curri non potuit. Nihil cucurrit.",
  "Could not read the project.": "Inceptum legi non potuit.",
- "The project is empty. Open Code Canvas and write something first.": "Inceptum vacuum est. Tabulam codicis aperi et prius aliquid scribe.",
+ "The project is empty. Open Code Canvas and write something first.": "Inceptum vacuum est. Code Canvas aperi et prius aliquid scribe.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "In arca harenae currit. Eventus infra apparet; Siste iuxta campum initiationis est.",
  "Stopped.": "Sistitum est.",
  "Undo": "Revoca",
@@ -312,4 +312,4 @@ window.LUCIDTR["la"] = {
  "The preview did not open. Try again.": "Pro rebum aperiam noluisse et. Iterum tenta.",
  "Project name": "Nomen Project",
  "Preparing…": "Praeparans…"
-};
+,"Follow the phone":"Sequere telephonum","Could not check for updates.":"Non reprehendo pro updates.","Attachments not ready":"Attachiamenta non est paratum","Could not add the photo":"Non addere photo","Full backup exported ✓":"Plena tergum exportatum","Kept on your device, and not removed when a chat is deleted.":"Serva in tuo consilio, nec removetur cum chat deleta est.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Penitus semel opus est ad 3D bibliothecam arcessendam. Post hoc currit e thesauro.","No conversation":"Non colloquium","No projects yet":"No projects adhuc","No saved attachments yet":"Non servata attachiamenta adhuc","No saved code yet. In any reply with code, tap “Save code”.":"Nondum codice servata est. In omni responso cum codice, sonum \"Save codice\".","Not a valid backup":"Non validum tergum","Nothing to read":"Nihil legere","Popup blocked":"Populus clausus","Projects group chats. Deleting a project only removes its name; the chats stay.":"Inceptos coetus curabitur. Deletio rei nomen solum tollit; in chats manere.","Removed; chats kept":"remotus; chats custodiri","Restored — reloading":"Restaurata - reloading","Save audio":"Servare audio","Saved to codes":"Salvus in codicibus"};

@@ -2,6 +2,18 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.43 - 2026-12-14
+- The Templates screen now offers only the templates that run on this device, and names the node type that is missing when one needs the server; the data steps - filter, sort, aggregate - run here instead of only on the server. // شاشة القوالب بقت بتعرض القوالب اللي بتشتغل على الجهاز ده بس، وبتقول أي نوع خطوة ناقص لما القالب محتاج السيرفر؛ وخطوات البيانات (الفلترة والترتيب والتجميع) بقت بتشتغل هنا مش على السيرفر بس.
+- The opening screen hides when the app has actually painted rather than on a timer, and the window keeps the product's name afterwards instead of the opening screen's internal marker. // شاشة البداية بقت تختفي لما التطبيق يرسم فعلاً مش بمؤقت، والنافذة بتحتفظ باسم المنتج بعدها بدل العلامة الداخلية لشاشة البداية.
+- 70 interface strings in 48 languages carried a translated placeholder, so a variable name reached the screen as a translated word; they now carry the English placeholder. // ٧٠ نص في الواجهة في ٤٨ لغة كانوا شايلين اسم متغير مترجم، فاسم المتغير كان بيظهر على الشاشة ككلمة مترجمة؛ دلوقتي بقوا شايلين الاسم الإنجليزي.
+
+## 2.2.33 - 2026-12-12
+- The app now keeps a short record of its own launches and updates, carrying its version, the build it was made from and the platform it runs on; the record is rotated so it cannot grow. // التطبيق الآن يحتفظ بسجل قصير لمرات تشغيله وتحديثاته، يحمل رقم إصداره والبِلد الذي بُني منه والمنصة التي يعمل عليها، ويُستبدل دورياً فلا يكبر حجمه.
+
+## 2.2.32 - 2026-12-12
+- A run that a crash interrupted now waits for you to press Resume when it had already sent, posted or called something, and a run that only did logic, data or trigger steps still starts again by itself. // التشغيل اللي اتقطع بسبب كراش بقى يستنى لما تدوس استكمال لو كان بعت أو نشر أو نادى حاجة برة التطبيق، والتشغيل اللي عمل خطوات منطق أو بيانات أو تشغيل بس لسه بيكمل لوحده.
+- The installer refuses and says so when it cannot install into the folder it was given, instead of reporting success and leaving the machine without the app. // المثبّت بقى يرفض ويقول لو مش قدر يثبّت في المجلد اللي اتحدد له، بدل ما يقول إنه نجح ويسيب الجهاز من غير التطبيق.
+
 ## 2.2.24 - 2026-12-09
 - No visible change in the app itself; the installer in this build is the one that moves an existing Sentrix install to IDENT, keeps your data and leaves one entry in Add or remove programs. // لا تغيير ظاهر في التطبيق نفسه؛ المثبّت في البناء ده هو اللي بينقل نسخة Sentrix المثبتة لـIDENT، وبيحفظ بياناتك، ويسيب مدخل واحد في إضافة أو إزالة البرامج.
 

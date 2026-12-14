@@ -25,6 +25,12 @@ try {
 const { app, BrowserWindow, Menu, shell, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
+/* The one shared update log, the same file every product writes (tools/desktop/shell/updatelog.cjs).
+   desk.log stays what it was - the shell's own record for the build gate - but the startup line now
+   lands in update.log at the path the resolver already knows, so this product can be measured the way
+   the others are: one line saying what it is, from the moment it runs. */
+const { createUpdateLog } = require('./updatelog.cjs');
+const ulog = createUpdateLog({ app, product: 'ALMAHDY' });
 
 const SITE = 'https://almahdy-store.pages.dev/';
 const HOST = 'almahdy-store.pages.dev';
@@ -133,6 +139,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => allow(wc, perm));
   createWindow();
   note('start site=' + SITE);
+  ulog.start(process.platform + '-' + process.arch);
 });
 
 app.on('window-all-closed', () => app.quit());

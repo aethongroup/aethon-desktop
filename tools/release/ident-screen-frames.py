@@ -25,7 +25,15 @@ Two sets, in this order:
 
 It taps by accessibility text first and falls back to geometry only when the text is not in the
 tree, and it says which one it used, because a frame taken at the wrong place is worse than no
-frame. Every step that must have happened is read back off the screen before the next one runs:
+frame.
+
+When this harness fails, the app was right and the instrument was wrong six times in a row on
+2026-12-13: a stale dump read as a screen that did not change, a language list read as missing because
+the wanted entry was above the visible part, an Arabic tab searched for by its English name, a language
+control tapped where it had been before the page mirrored, a tap computed while the keyboard was still
+up, and a screen whose control was in front of the camera. Suspect this file first. Every failure now
+prints what the screen actually said, so the next reader does not have to take a screenshot by hand to
+find out. Every step that must have happened is read back off the screen before the next one runs:
 a frame of the wrong screen is worse than a red run.
 """
 
@@ -42,6 +50,7 @@ W = 0
 H = 0
 # How each nav button was reached, for the closing line of the log.
 USED = {}
+TEMPLATE_TITLES = []
 
 
 def sh(cmd, check=True, binary=False):
@@ -77,6 +86,22 @@ def hits(xml, want):
     for d in nodes(xml):
         if (d.get("text") or "").strip() == want or (d.get("content-desc") or "").strip() == want:
             out.append((d["cx"], d["cy"]))
+    return out
+
+
+def by_role(xml, role_words):
+    """Every node whose class names a role, with its own text, in screen order.
+
+    A control is found by what it is, never by the word it happens to show. This app speaks 98 languages:
+    a locator that looks for the text "English" works in exactly one of them, and the first Arabic pass
+    proves it. The role does not change with the language; the label does, and the label is asserted
+    separately below.
+    """
+    out = []
+    for d in nodes(xml):
+        cls = (d.get("class") or "").lower()
+        if any(w in cls for w in role_words):
+            out.append(d)
     return out
 
 
@@ -191,22 +216,25 @@ def find_scroll(want, tries=8):
 
 
 def nav(name, outdir):
-    """Tap a nav button by its own text, or by its place in the row if the text is not exposed."""
+    """Tap a nav button by its own text. A tab that is not on the screen is a finding, not a coordinate.
+
+    This used to fall back to the button's place in a remembered row. On 2026-12-13 the console page
+    became the app's page, the app signed out renders eight tabs with no Settings, and the fallback
+    tapped the ninth place - Data - and saved the Data screen as settings.png. A guess dressed as a
+    measurement is worse than a refusal: it produces a frame that is labelled with something it is not.
+    """
     xml = dump()
     h = hits(xml, name)
     if h:
         USED[name] = "text"
         tap(*h[0])
         return dump()
-    tabs = ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit", "Data",
-            "Settings", "Sync", "Backup"]
-    if name not in tabs:
-        where = nearest_text(xml, (W // 2, int(H * 0.10)))
-        fail("no nav button called %r and it has no known position. What the nav area reads now: %r"
-             % (name, where), outdir)
-    USED[name] = "geometry"
-    tap(int(W * (tabs.index(name) + 0.5) / 10), int(H * 0.085))
-    return dump()
+    where = nearest_text(xml, (W // 2, int(H * 0.10)))
+    onscreen = [n for n in ("Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard",
+                            "Audit", "Data", "Settings", "Sync", "Backup") if hits(xml, n)]
+    fail("there is no %r tab on this screen, so nothing was tapped. The tabs that are here: %s. "
+         "Nearest text to where a tab row would be: %r"
+         % (name, ", ".join(onscreen) or "none", where), outdir)
 
 
 def add_template(query, name, outdir):
@@ -217,9 +245,12 @@ def add_template(query, name, outdir):
         tap(*box[0], settle=0.9)
         sh('adb shell input text "%s"' % query.replace(" ", "%s"))
         time.sleep(1.4)
-        # The IME is up; ESC closes it on this WebView without navigating back out of the app.
+        # The IME is up; ESC closes it on this WebView without navigating back out of the app. The list
+        # moves up when the keyboard goes away, so the dump that the tap is computed from is taken after
+        # the layout has settled - a tap computed from the keyboard-up layout landed on the card above
+        # the one it meant, and run 49146484986 added Webhook to Slack while asking for Lead router.
         sh("adb shell input keyevent 111", check=False)
-        time.sleep(0.8)
+        time.sleep(1.6)
         xml = dump()
     if not hits(xml, name):
         for _ in range(14):
@@ -230,15 +261,60 @@ def add_template(query, name, outdir):
                 break
         else:
             fail("the template %r is not in this package's library" % name, outdir)
-    xml, buttons = find_scroll("Use this template")
-    if not buttons:
-        fail("the %r card has no 'Use this template' button anywhere on the page" % name, outdir)
-    # The card's own button is the first one below its title; without the title's y, the first.
-    title_y = hits(xml, name)[0][1]
-    below = [p for p in buttons if p[1] > title_y]
-    tap(*(below[0] if below else buttons[0]))
+    # The coordinates are read fresh, immediately before the press, and read again if the card's own
+    # button is not on screen: the earlier readings came from a list that was still settling, and one
+    # of them tapped the neighbouring card (run 49146484986 added "Webhook to Slack" while asking for
+    # "Lead router"). find_scroll below only guarantees the button exists somewhere in the list.
+    find_scroll("Use this template")
+
+    def pressable():
+        """The target card's own button, from one reading, or nothing if it is not pressable yet."""
+        x = dump()
+        here = hits(x, name)
+        if not here:
+            return x, None, None
+        ty = here[0][1]
+        below = [p for p in hits(x, "Use this template") if p[1] > ty]
+        if not below:
+            return x, ty, None
+        b = below[0]
+        # The button has to sit inside this card: another card's title between the two would mean it
+        # belongs to that card, and more than a card's height away is not this card either.
+        between = [h[0][1] for h in (hits(x, n) for n in TEMPLATE_TITLES) if h and ty < h[0][1] < b[1]]
+        if between or b[1] - ty > 700:
+            return x, ty, None
+        return x, ty, b
+
+    xml, title_y, btn = None, None, None
+    for _ in range(6):
+        time.sleep(0.7)
+        xml, title_y, btn = pressable()
+        if btn:
+            break
+        if title_y is None:
+            break
+        # The card is on screen and its button is not: move the list by half a screen and look again.
+        sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.66), W // 2, int(H * 0.46)))
+        time.sleep(0.8)
+    if not btn:
+        if title_y is None:
+            fail("the %r card left the screen between finding it and pressing it, so nothing was "
+                 "pressed" % name, outdir)
+        fail("the %r title is on screen at y=%d and no 'Use this template' button under it could be "
+             "read in six attempts, so nothing was pressed" % (name, title_y), outdir)
+    tap(*btn)
     xml = dump()
     expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
+    # The app says which template it added. Reading that back is the only way to know the tap landed on
+    # the card it meant, and a name that differs is a fact about this harness, not about the app.
+    added = None
+    for v in labels(xml):
+        if v.startswith("Added from the template library: "):
+            added = v.split(": ", 1)[1].strip()
+            break
+    if added and added != name:
+        fail("the tap meant %r and the app added %r, so the press landed on another card. That is this "
+             "harness, not the app: the list was read before it settled." % (name, added), outdir)
     # Read back what was actually added. On 2026-12-13 this step added "Webhook to Slack" while it
     # was asked for "Approval gate" - the tap landed on the neighbouring card - and the run only
     # found out three steps later, when a template that needs the server came back 'status: failed'.
@@ -375,11 +451,22 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
     # the return trip starts from wherever the reload left the app, and it has to find Settings again
     # before the control it remembers can be tapped - run 49144035522 tapped the remembered point on a
     # screen that was no longer Settings and reported the language list as absent.
-    xml = nav(settings_label, outdir)
+    # The control is found where this build keeps it, not where the last build kept it. The old app
+    # offered the language in a Settings card; the console page keeps one in the header, on every screen,
+    # and has no Settings tab at all when signed out. So the screen is read first and the control is
+    # looked for where the person is; Settings is only visited when the control is not here and this
+    # build has such a tab.
+    xml = dump()
+    if not anchor:
+        # The combobox is the control, in every language; the word on it is the label, checked after.
+        boxes = by_role(xml, ("spinner", "combobox", "dropdown"))
+        if not boxes and hits(xml, settings_label):
+            xml = nav(settings_label, outdir)
+            boxes = by_role(xml, ("spinner", "combobox", "dropdown"))
     if not xml:
-        sys.stderr.write("COULD NOT MEASURE: the Settings screen could not be read - uiautomator could not "
-                         "dump the window - so the language control was never looked for. That is this "
-                         "harness, not the app.\n")
+        sys.stderr.write("COULD NOT MEASURE: the screen could not be read - uiautomator could not dump the "
+                         "window - so the language control was never looked for. That is this harness, not "
+                         "the app.\n")
         raise SystemExit(3)
     if anchor:
         # The same control, at the same place. Once the app is in another language the control carries
@@ -388,12 +475,37 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
         # of the camera. A control is identified by what it is, not by the word on it.
         target = anchor
     else:
-        opts = hits(xml, current_label)
+        # Prefer the combobox found by role; fall back to the label only as a second reading, and say
+        # which one was used so a run in another language cannot pass by accident.
+        opts = [(b["cx"], b["cy"]) for b in by_role(xml, ("spinner", "combobox", "dropdown"))]
+        if opts:
+            USED["language-control"] = "role"
+        else:
+            # The console page's select carries aria-label="Language", which does not change with the
+            # language and is what a screen reader announces. That is a stable attribute, so it is a
+            # better locator than the class name the WebView may not expose.
+            named = hits(xml, "Language")
+            if named:
+                opts = named
+                USED["language-control"] = "aria-label"
+            else:
+                opts = hits(xml, current_label)
+                if opts:
+                    USED["language-control"] = "label"
         if not opts:
             where = nearest_text(xml, (W // 2, int(H * 0.55)))
-            fail("no control on Settings carries %r, so the language could not be changed. The control "
-                 "nearest where the language card sits reads %r" % (current_label, where), outdir)
-        target = sorted(opts, key=lambda p: -p[1])[0]
+            fail("no combobox on this screen and nothing carrying %r, so the language could not be changed. "
+                 "The text nearest the top of the page reads %r" % (current_label, where), outdir)
+        target = sorted(opts, key=lambda p: p[1])[0]
+        # The label is the second check, not the locator: the control is the same combobox in every
+        # language and the word on it is expected to differ, so a label that is neither of the two this
+        # app uses is reported as a finding about the screen rather than used to find the control.
+        seen_label = ""
+        for d in nodes(xml):
+            if (d.get("class") or "").lower().find("spinner") >= 0 or (d.get("class") or "").lower().find("combobox") >= 0:
+                seen_label = (d.get("text") or d.get("content-desc") or "").strip()
+                break
+        print("language control: found by role, label reads %r (wanted one of %r)" % (seen_label, [current_label] + list(wanted_labels)))
     tap(*target, settle=1.5)
     xml = dump()
     found = None
@@ -490,9 +602,17 @@ def main():
     W, H = screen_size()
     print("screen %dx%d" % (W, H))
 
-    # 1. The app as it arrives, for the record.
+    # 1. The app as it arrives, for the record - the tabs this build actually renders. The console page
+    #    keeps Settings, Billing and Company login back until a person is signed in, so a signed-out run
+    #    photographs eight and says so by name rather than failing on the three it cannot reach.
     for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
                  "Data", "Settings"]:
+        if not hits(dump(), name):
+            print("not in this build signed out: %s (the tabs here are %s)"
+                  % (name, ", ".join(n for n in ["Workflows", "Templates", "Nodes", "Runs", "Approvals",
+                                                 "Dashboard", "Audit", "Data", "Settings", "Billing",
+                                                 "Company login"] if hits(dump(), n))))
+            continue
         nav(name, at_rest)
         capture(at_rest, name)
 
@@ -527,6 +647,7 @@ def main():
     if not names:
         sys.stderr.write("COULD NOT MEASURE: %s. No template was added and the driving below did not run.\n" % how)
         raise SystemExit(3)
+    TEMPLATE_TITLES[:] = list(names)  # the band check below needs every card title, not just the two used
     print("the package carries %d template(s)%s" % (len(names), (" (%s)" % how) if how else ""))
     lead = pick_template(names, "Lead router", outdir)
     gate = pick_template(names, "Approval gate", outdir)

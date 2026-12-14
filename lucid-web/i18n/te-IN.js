@@ -241,18 +241,18 @@ window.LUCIDTR["te-IN"] = {
  "/undo — take the last change back": "/దిద్దుబాటు — చివరి మార్పును వెనక్కి తీసుకోండి",
  "/save — save to this device": "/సేవ్ — ఈ పరికరానికి సేవ్ చేయండి",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "మరేదైనా సూచన: ఇది తేడా మరియు అన్‌డుతో మొత్తం ఫైల్‌గా తిరిగి వస్తుంది.",
- "No project open. Start one in Code Canvas.": "ప్రాజెక్ట్ తెరవలేదు. కోడ్ కాన్వాస్‌లో ఒకదాన్ని ప్రారంభించండి.",
+ "No project open. Start one in Code Canvas.": "ప్రాజెక్ట్ తెరవలేదు. Code Canvas‌లో ఒకదాన్ని ప్రారంభించండి.",
  "lines": "పంక్తులు",
  "Name a file: /open index.html": "ఫైల్‌కు పేరు పెట్టండి: /open index.html",
  "cut here, the file is longer": "ఇక్కడ కత్తిరించండి, ఫైల్ పొడవుగా ఉంది",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "శాండ్‌బాక్స్. ఇది ఈ పరికరంలో కోడ్ కాన్వాస్ ప్రాజెక్ట్‌ను చదివింది మరియు ఎడిట్ చేస్తుంది, మరేమీ లేదు.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "శాండ్‌బాక్స్. ఇది ఈ పరికరంలో Code Canvas ప్రాజెక్ట్‌ను చదివింది మరియు ఎడిట్ చేస్తుంది, మరేమీ లేదు.",
  "Cancel": "రద్దు చేయి",
  "ran": "పరిగెత్తాడు",
  "Already running. Stop it first.": "ఇప్పటికే నడుస్తోంది. ముందు ఆపు.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "ఈ ప్రాజెక్ట్‌ను శాండ్‌బాక్స్‌లో అమలు చేయాలా? ఇది మీ ఫైల్‌లను చదవదు లేదా నెట్‌వర్క్‌ను చేరుకోలేదు.",
  "Cancelled. Nothing ran.": "రద్దు చేయబడింది. ఏమీ నడవలేదు.",
  "Could not read the project.": "ప్రాజెక్ట్ చదవలేకపోయింది.",
- "The project is empty. Open Code Canvas and write something first.": "ప్రాజెక్ట్ ఖాళీగా ఉంది. కోడ్ కాన్వాస్‌ని తెరిచి, ముందుగా ఏదైనా రాయండి.",
+ "The project is empty. Open Code Canvas and write something first.": "ప్రాజెక్ట్ ఖాళీగా ఉంది. Code Canvas‌ని తెరిచి, ముందుగా ఏదైనా రాయండి.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "శాండ్‌బాక్స్‌లో నడుస్తోంది. అవుట్‌పుట్ క్రింద కనిపిస్తుంది; ఇన్‌పుట్ పక్కన స్టాప్ ఉంది.",
  "Stopped.": "ఆగిపోయింది.",
  "Undo": "అన్డు",
@@ -307,4 +307,4 @@ window.LUCIDTR["te-IN"] = {
  "Mini games": "మినీ గేమ్స్",
  "Small offline games that run inside the app.": "యాప్‌లో ఉండే చిన్న ఆఫ్‌లైన్ గేమ్‌లు.",
  "The preview did not open. Try again.": "ప్రివ్యూ తెరవలేదు. మళ్లీ ప్రయత్నించండి."
-};
+,"Follow the phone":"ఫోన్‌ని అనుసరించండి","Could not check for updates.":"నవీకరణల కోసం తనిఖీ చేయడం సాధ్యపడలేదు.","{n} chats":"{n} చాట్‌లు","Attachments not ready":"జోడింపులు సిద్ధంగా లేవు","Audio saved ✓":"ఆడియో సేవ్ చేయబడింది ✓","Could not add the photo":"ఫోటోను జోడించడం సాధ్యపడలేదు","Full backup exported ✓":"పూర్తి బ్యాకప్ ఎగుమతి చేయబడింది ✓","Kept on your device, and not removed when a chat is deleted.":"మీ పరికరంలో ఉంచబడుతుంది మరియు చాట్ తొలగించబడినప్పుడు తీసివేయబడదు.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D లైబ్రరీని పొందడానికి ఒకసారి ఇంటర్నెట్ అవసరం. ఆ తర్వాత అది కాష్ నుండి నడుస్తుంది.","No conversation":"సంభాషణ లేదు","No projects yet":"ఇంకా ప్రాజెక్ట్‌లు లేవు","No saved attachments yet":"ఇంకా సేవ్ చేయబడిన జోడింపులు లేవు","No saved code yet. In any reply with code, tap “Save code”.":"ఇంకా సేవ్ చేయబడిన కోడ్ లేదు. కోడ్‌తో కూడిన ఏదైనా ప్రత్యుత్తరంలో, “కోడ్‌ను సేవ్ చేయి” నొక్కండి.","Not a valid backup":"చెల్లుబాటు అయ్యే బ్యాకప్ కాదు","Nothing to read":"చదవడానికి ఏమీ లేదు","Popup blocked":"పాప్అప్ బ్లాక్ చేయబడింది","Preparing…":"సిద్ధమవుతోంది...","Project name":"ప్రాజెక్ట్ పేరు","Projects group chats. Deleting a project only removes its name; the chats stay.":"ప్రాజెక్ట్స్ గ్రూప్ చాట్‌లు. ప్రాజెక్ట్‌ను తొలగిస్తే దాని పేరు మాత్రమే తీసివేయబడుతుంది; చాట్‌లు అలాగే ఉంటాయి.","Removed; chats kept":"తీసివేయబడింది; చాట్‌లు ఉంచబడ్డాయి","Restored — reloading":"పునరుద్ధరించబడింది - రీలోడ్ అవుతోంది","Save audio":"ఆడియోను సేవ్ చేయండి","Saved to codes":"కోడ్‌లలో సేవ్ చేయబడింది","code":"కోడ్"};

@@ -248,18 +248,18 @@ window.LUCIDTR["pt-PT"] = {
  "/undo — take the last change back": "/undo — desfazer a última alteração",
  "/save — save to this device": "/save — guardar neste dispositivo",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Tudo o resto é uma instrução: volta como um ficheiro inteiro, com diferenças e Desfazer.",
- "No project open. Start one in Code Canvas.": "Nenhum projeto aberto. Comece um na Tela de código.",
+ "No project open. Start one in Code Canvas.": "Nenhum projeto aberto. Comece um na Code Canvas.",
  "lines": "linhas",
  "Name a file: /open index.html": "Diga um ficheiro: /open index.html",
  "cut here, the file is longer": "cortado aqui, o ficheiro é maior",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Só lê e edita o projeto da Tela de código neste dispositivo, mais nada.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Só lê e edita o projeto da Code Canvas neste dispositivo, mais nada.",
  "Cancel": "Cancelar",
  "ran": "executado",
  "Already running. Stop it first.": "Já está a correr. Pare primeiro.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Executar este projeto numa sandbox? Não consegue ler os seus ficheiros nem aceder à rede.",
  "Cancelled. Nothing ran.": "Cancelado. Não correu nada.",
  "Could not read the project.": "Não foi possível ler o projeto.",
- "The project is empty. Open Code Canvas and write something first.": "O projeto está vazio. Abra a Tela de código e escreva algo primeiro.",
+ "The project is empty. Open Code Canvas and write something first.": "O projeto está vazio. Abra a Code Canvas e escreva algo primeiro.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "A correr na sandbox. O resultado aparece abaixo; Parar está ao lado do campo de entrada.",
  "Stopped.": "Parado.",
  "Undo": "Desfazer",
@@ -314,4 +314,4 @@ window.LUCIDTR["pt-PT"] = {
  "Mini games": "Minijogos",
  "Small offline games that run inside the app.": "Pequenos jogos offline que rodam dentro do aplicativo.",
  "The preview did not open. Try again.": "A visualização não abriu. Tente novamente."
-};
+,"Follow the phone":"Siga o telefone","Could not check for updates.":"Não foi possível verificar se há atualizações.","{n} chats":"{n} bate-papos","Attachments not ready":"Anexos não prontos","Audio saved ✓":"Áudio salvo ✓","Could not add the photo":"Não foi possível adicionar a foto","Full backup exported ✓":"Backup completo exportado ✓","Kept on your device, and not removed when a chat is deleted.":"Mantido no seu dispositivo e não removido quando um bate-papo é excluído.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Precisa de internet uma vez para buscar a biblioteca 3D. Depois disso, ele é executado no cache.","No conversation":"Sem conversa","No projects yet":"Ainda não há projetos","No saved attachments yet":"Ainda não há anexos salvos","No saved code yet. In any reply with code, tap “Save code”.":"Nenhum código salvo ainda. Em qualquer resposta com código, toque em “Salvar código”.","Not a valid backup":"Não é um backup válido","Nothing to read":"Nada para ler","Popup blocked":"Pop-up bloqueado","Preparing…":"Preparando…","Project name":"Nome do projeto","Projects group chats. Deleting a project only removes its name; the chats stay.":"Bate-papos em grupo de projetos. Excluir um projeto remove apenas seu nome; as conversas ficam.","Removed; chats kept":"Removido; bate-papos mantidos","Restored — reloading":"Restaurado – recarregando","Save audio":"Salvar áudio","Saved to codes":"Salvo em códigos","code":"código"};

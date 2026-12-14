@@ -3,8 +3,9 @@
 // (for example /app.js?v=527) still resolve to the pre-cached /app.js offline.
 const CACHE = 'cortex-__OMNI_BUILD__';
 const SHELL = [
-  '/', '/index.html', '/app.css', '/app.js', '/aethon-splash.js',
+  '/', '/index.html', '/app.css', '/cortex-mix.css', '/app.js', '/aethon-splash.js',
   '/cortex-open.js', '/cortex-mark.png',
+  '/theme/accent-row.css', '/theme/accent-row.js',
   '/wall-blur.png',
   '/icon-splash.png', '/manifest.webmanifest',
   '/icon.svg', '/icon-192.png', '/icon-512.png',

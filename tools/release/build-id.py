@@ -34,6 +34,20 @@ ID_DEF = 3
 
 # Every product's id-bearing field, straight from products.json: {file, regex}. Read once, here, so the
 # derivation and the stamp cannot disagree about where a product keeps its build id.
+# --file-list-from <tree>: hash the bytes under the path being asked about, but take the LIST of files from
+# git in <tree>. A build output is not a git tree and never will be, so a stamper that verifies the id of the
+# directory it just wrote has no repository to ask. The bytes that ship are the output's; the fact about which
+# files belong in the build is the source tree's. This keeps both true instead of moving one to the wrong place.
+#   missing from the output -> refusal: the stamp did not write everything it claims
+#   present in the output and not in the list -> reported, not part of the id
+FILE_LIST_FROM = None
+if "--file-list-from" in sys.argv:
+    _i = sys.argv.index("--file-list-from")
+    if _i + 1 >= len(sys.argv):
+        sys.exit("FAIL: --file-list-from needs the tree to read the file list from, and none was given")
+    FILE_LIST_FROM = sys.argv[_i + 1]
+    del sys.argv[_i:_i + 2]
+
 def _build_fields():
     here = os.path.dirname(os.path.abspath(__file__))
     try:
@@ -128,6 +142,8 @@ def tree_id(webdir, definition=None, product=None):
     files, which a live site can never serve back, so those ids are only compared with each other.
     """
     spec = _spec_for(product) if product else product_spec
+    if spec.get("fingerprint"):
+        return _fingerprint_id(webdir, spec)
     excl = list(spec.get("excluded") or [])
     if (definition or spec.get("id_def") or ID_DEF) < 2:
         excl = [pat for pat in excl if pat != "_*"]
@@ -158,6 +174,53 @@ def tree_id(webdir, definition=None, product=None):
         mixed = hashlib.sha256((base + "\0" + ver).encode("utf-8")).hexdigest()
         return "v" + mixed[:7]
     return base
+
+
+def _fingerprint_id(webdir, spec):
+    """A product whose id was derived elsewhere before this tool derived it, reproduced from its declaration.
+
+    EON is the case, and it is the reason this exists rather than a special case inside the walk below. Its
+    own repository has hashed the served bytes since before this tool did (tools/derive-build.mjs ->
+    contentFingerprint in tools/sync-builds.mjs), and the two derivations could never agree: this tool's eon
+    entry excluded i18n/* - 96 packs of served content, so a pack-only fix did not move the id at all - and
+    the _-prefixed host config, while including sw.js and index.html, which eon's rule skips because they are
+    the carriers of the id rather than content. Measured on 13 December 2026: eon's tree gave 450380cd under
+    its own rule and vd76a185 under this tool's, and the disagreement was read as a stale tree that wanted a
+    re-stamp. It did not: the tree was correct and the two sides were hashing different file sets.
+
+    So the rule is declared in products.json, in the same block as every other product's regex and
+    exclusions, and this function applies it. One derivation, named once, whose answer is the id eon already
+    publishes. The file list still comes from git in that tree, which is the one place this is deliberately
+    stricter than eon's own walk: a directory walk hashes whatever junk is lying there, and an id that moves
+    because a build output landed beside the tree is not an id that names the build.
+    """
+    fp = spec["fingerprint"]
+    skip = set(fp.get("skip") or [])
+    blanks = fp.get("blank") or []
+    files = _walk_roots([webdir], ".", [], None)
+    if not files:
+        sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
+    h = hashlib.sha256()
+    for rel, path in sorted(files):
+        rel = rel.replace(os.sep, "/")
+        if rel in skip:
+            continue
+        data = open(path, "rb").read()
+        if fp.get("text_roundtrip") == "utf8-replace":
+            # eon's blankedForHash decodes every file it touches as UTF-8 with replacement and re-encodes it,
+            # so a PNG or an MP4 loses every byte that is not valid UTF-8 before it is hashed. That is not
+            # something to copy on principle - it makes two different binaries hash the same - but the id it
+            # produces is the one eon has published, and reproducing a published id exactly is the whole
+            # reason this branch exists. Declared in products.json with the defect written beside it.
+            data = data.decode("utf-8", "replace").encode("utf-8")
+        for b in blanks:
+            if b.get("file") != rel:
+                continue
+            data = re.sub(b["regex"].encode("utf-8"), b["replace"].encode("utf-8"), data)
+        h.update(rel.encode("utf-8"))
+        h.update(b"\0")
+        h.update(data)
+    return str(fp.get("prefix") or "") + h.hexdigest()[: int(fp.get("hex") or 8)]
 
 
 def server_id(webdir, product=None):
@@ -209,25 +272,93 @@ def _missing_root(root):
     sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product_name, root))
 
 
+def _tracked(base):
+    """The files git tracks under an absolute path, and the repository root they are relative to.
+
+    The id used to hash whatever was on disk, and on 2026-12-13 that produced three ids from one commit:
+    v7bc421d locally, v96fad7b in CI and in a git-archive extraction of the same tree, because an untracked
+    build output sat inside the product directory and walked into the hash. A hash of "whatever is on disk"
+    is not a fact about the build, and a commit that cannot produce the same id twice is the failure content
+    ids exist to prevent. FERRY found it in its own stamper (5ca6542376); this is the shared tool's copy.
+
+    The repository is found from the path rather than assumed to be the one this script runs in, so a
+    checked-out work tree anywhere on disk answers for itself - which is what the fleet check uses.
+    """
+    try:
+        top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"],
+                             capture_output=True, check=True).stdout.decode("utf-8", "replace").strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit("FAIL: %s's tree at %s is not in a git work tree (git rev-parse failed: %s), so the id "
+                 "cannot be a fact about the committed bytes. Run this in a checkout - falling back to a "
+                 "disk walk would hash untracked files and give the same commit two ids."
+                 % (product_name, base, e))
+    rel = os.path.relpath(base, top)
+    try:
+        out = subprocess.run(["git", "-C", top, "ls-files", "-z", "--", rel],
+                             capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit("FAIL: git could not list the tracked files of %s (%s), so the id cannot be derived"
+                 % (base, e))
+    return top, [n for n in out.decode("utf-8", "replace").split("\0") if n]
+
+
 def _walk_roots(roots, repo_root, excluded, include=None):
     files = []
     for root in roots:
-        base = os.path.join(repo_root, root)
+        base = root if os.path.isabs(root) else os.path.join(repo_root, root)
         if os.path.isfile(base):
             files.append((os.path.basename(root), base))
             continue
         if not os.path.isdir(base):
             _missing_root(root)
-        for cur, dirs, names in os.walk(base):
-            dirs.sort()
-            for n in sorted(names):
-                path = os.path.join(cur, n)
-                rel = os.path.relpath(path, base).replace(os.sep, "/")
+        if FILE_LIST_FROM:
+            # The file list is the source tree's git; the bytes are the ones under `base`. Nothing about the
+            # output directory has to be a repository for this to hold.
+            fl_base = os.path.abspath(FILE_LIST_FROM)
+            top, tracked = _tracked(fl_base)
+            listed = set()
+            for rel_repo in sorted(tracked):
+                src_path = os.path.join(top, rel_repo)
+                rel = os.path.relpath(src_path, fl_base).replace(os.sep, "/")
+                listed.add(rel)
                 if _excluded(rel, excluded):
                     continue
                 if include and not _match(rel, include):
                     continue
+                path = os.path.join(base, rel)
+                if not os.path.isfile(path):
+                    sys.exit("FAIL: %s is a tracked file of %s and is not in %s, so this output did not write "
+                             "everything the file list says it should - the id would describe a build that is "
+                             "missing a file it claims" % (rel, FILE_LIST_FROM, base))
                 files.append((rel, path))
+            extras = []
+            for cur, dirs, names in os.walk(base):
+                dirs.sort()
+                for n in sorted(names):
+                    p = os.path.join(cur, n)
+                    rel = os.path.relpath(p, base).replace(os.sep, "/")
+                    if rel in listed:
+                        continue
+                    if _excluded(rel, excluded):
+                        continue
+                    if include and not _match(rel, include):
+                        continue
+                    extras.append(rel)
+            for rel in sorted(extras):
+                sys.stderr.write("note [build-id]: %s is in %s and not in the file list of %s, so it is not part "
+                                 "of the id\n" % (rel, base, FILE_LIST_FROM))
+            continue
+        top, tracked = _tracked(base)
+        for rel_repo in sorted(tracked):
+            path = os.path.join(top, rel_repo)
+            if not os.path.isfile(path):
+                continue  # tracked and deleted in the working tree: not part of the committed bytes
+            rel = os.path.relpath(path, base).replace(os.sep, "/")
+            if _excluded(rel, excluded):
+                continue
+            if include and not _match(rel, include):
+                continue
+            files.append((rel, path))
     return files
 
 

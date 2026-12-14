@@ -244,18 +244,18 @@ window.LUCIDTR["fil-PH"] = {
  "/undo — take the last change back": "/undo — ibalik ang huling pagbabago",
  "/save — save to this device": "/save — i-save sa device na ito",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anumang iba ay utos: bumabalik ito bilang buong file, may diff at Undo.",
- "No project open. Start one in Code Canvas.": "Walang bukas na proyekto. Magsimula ng isa sa Code canvas.",
+ "No project open. Start one in Code Canvas.": "Walang bukas na proyekto. Magsimula ng isa sa Code Canvas.",
  "lines": "linya",
  "Name a file: /open index.html": "Pangalanan ang file: /open index.html",
  "cut here, the file is longer": "putol dito, mas mahaba ang file",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Binabasa at inaayos lang nito ang proyekto sa Code canvas sa device na ito, wala nang iba.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Binabasa at inaayos lang nito ang proyekto sa Code Canvas sa device na ito, wala nang iba.",
  "Cancel": "Kanselahin",
  "ran": "tumakbo",
  "Already running. Stop it first.": "Tumatakbo na. Itigil muna.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Patakbuhin ang proyektong ito sa sandbox? Hindi nito mababasa ang mga file mo o makakapasok sa network.",
  "Cancelled. Nothing ran.": "Kinansela. Walang tumakbo.",
  "Could not read the project.": "Hindi mabasa ang proyekto.",
- "The project is empty. Open Code Canvas and write something first.": "Walang laman ang proyekto. Buksan ang Code canvas at magsulat muna.",
+ "The project is empty. Open Code Canvas and write something first.": "Walang laman ang proyekto. Buksan ang Code Canvas at magsulat muna.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Tumatakbo sa sandbox. Lumalabas sa ibaba ang output; ang Itigil ay katabi ng input.",
  "Stopped.": "Naitigil.",
  "Undo": "I-undo",
@@ -310,4 +310,4 @@ window.LUCIDTR["fil-PH"] = {
  "Mini games": "Mini games",
  "Small offline games that run inside the app.": "Maliit na offline na laro na tumatakbo sa loob ng app.",
  "The preview did not open. Try again.": "Hindi nabuksan ang preview. Subukan muli."
-};
+,"Follow the phone":"Sundin ang telepono","Could not check for updates.":"Hindi masuri ang mga update.","{n} chats":"{n} mga chat","Attachments not ready":"Hindi handa ang mga attachment","Audio saved ✓":"Na-save ang audio ✓","Could not add the photo":"Hindi maidagdag ang larawan","Full backup exported ✓":"Na-export na ang buong backup ✓","Kept on your device, and not removed when a chat is deleted.":"Pinapanatili sa iyong device, at hindi inaalis kapag na-delete ang isang chat.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Nangangailangan ng internet nang isang beses upang makuha ang 3D library. Pagkatapos nito ay tumatakbo ito mula sa cache.","No conversation":"Walang usapan","No projects yet":"Wala pang projects","No saved attachments yet":"Wala pang naka-save na attachment","No saved code yet. In any reply with code, tap “Save code”.":"Wala pang naka-save na code. Sa anumang tugon na may code, i-tap ang “I-save ang code”.","Not a valid backup":"Hindi wastong backup","Nothing to read":"Walang mababasa","Popup blocked":"Na-block ang popup","Preparing…":"Inihahanda…","Project name":"Pangalan ng proyekto","Projects group chats. Deleting a project only removes its name; the chats stay.":"Mga panggrupong chat sa proyekto. Ang pagtanggal ng isang proyekto ay nag-aalis lamang ng pangalan nito; nananatili ang mga chat.","Removed; chats kept":"Inalis; itinago ang mga chat","Restored — reloading":"Naibalik — nagre-reload","Save audio":"I-save ang audio","Saved to codes":"Nai-save sa mga code"};

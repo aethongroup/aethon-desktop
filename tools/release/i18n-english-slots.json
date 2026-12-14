@@ -1,0 +1,85 @@
+{
+ "id": "i18n-english-slots",
+ "question": "How many slots still render English, per product, right now.",
+ "measured": "2026-12-13 10:05 EET",
+ "commits": {
+  "aethon-desktop": "26fe16f3",
+  "aethongroup/forge": "9d725aa"
+ },
+ "method": "For every locale pack, a slot is still English when its value is identical to the English value after whitespace normalisation - the key itself for LUCID and EON, en.json for PRISM, CORTEX and FORGE. Two numbers are reported because one alone misleads: 'prose' counts only identical values whose English has a space and a word of three letters or more, so a product name, a code token or an abbreviation that is the same in both languages is not called untranslated; 'raw' counts every identical value. 'missing' counts keys the pack does not carry at all, which also render English but are a different defect. Nothing here is a plan or a schedule.",
+ "caveat": "The number on record before this was about 1,981 slots. It is not comparable to these figures: the definition behind it is not recorded anywhere I could find, and under the definitions here the same tree gives 3,352 prose / 10,342 raw. A number without its definition and its commit is not a number.",
+ "products": {
+  "LUCID": {
+   "locales": 104,
+   "slots": 32077,
+   "still_english_prose": 689,
+   "identical_raw": 1666,
+   "missing": 2139
+  },
+  "EON": {
+   "locales": 97,
+   "slots": 57512,
+   "still_english_prose": 100,
+   "identical_raw": 442,
+   "missing": 0
+  },
+  "PRISM": {
+   "locales": 97,
+   "slots": 60826,
+   "still_english_prose": 1123,
+   "identical_raw": 2626,
+   "missing": 673
+  },
+  "CORTEX site": {
+   "locales": 105,
+   "slots": 118966,
+   "still_english_prose": 1413,
+   "identical_raw": 4821,
+   "missing": 2414
+  },
+  "FORGE": {
+   "locales": 97,
+   "slots": 36852,
+   "still_english_prose": 27,
+   "identical_raw": 787,
+   "missing": 9
+  }
+ },
+ "total": {
+  "still_english_prose": 3352,
+  "identical_raw": 10342,
+  "missing": 5235
+ },
+ "not_counted_twice": {
+  "CORTEX desk": {
+   "still_english_prose": 1406,
+   "identical_raw": 4815,
+   "missing": 2515,
+   "why": "cortex/desk-src/app/i18n and cortex/site-src/public/i18n carry the same key set; the site tree is the one counted, and the desk tree differs by 7 prose cells"
+  }
+ },
+ "eon_missing_note": "EON has no declared key list in the tree, so its slot universe is the union of the keys its packs carry and missing is zero by construction - not measured.",
+ "worst_five_locales": [
+  {
+   "locale": "sn",
+   "still_english_prose": 290
+  },
+  {
+   "locale": "sm",
+   "still_english_prose": 185
+  },
+  {
+   "locale": "ny",
+   "still_english_prose": 176
+  },
+  {
+   "locale": "haw",
+   "still_english_prose": 155
+  },
+  {
+   "locale": "fy",
+   "still_english_prose": 78
+  }
+ ],
+ "worst_five_note": "summed across the five counted products, with LUCID region codes folded to their language (sn-ZW -> sn) because they are the same language as the sn packs elsewhere."
+}

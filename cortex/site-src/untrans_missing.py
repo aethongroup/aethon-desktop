@@ -150,7 +150,8 @@ for loc in want:
     acc = nul = rej = 0; reasons = {}
     for i in range(0, len(todo), 200):
         batch = todo[i:i+200]
-        payload = json.dumps({"source": "en", "target": loc, "strings": batch, "model": "llama"})
+        # Names the product so datum-tr books this spend to CORTEX instead of the shared unnamed bucket.
+        payload = json.dumps({"product": "cortex", "source": "en", "target": loc, "strings": batch, "model": "llama"})
         open('/tmp/_um.json', 'w').write(payload)
         t0 = time.time(); j = {'results': []}
         for attempt in range(3):

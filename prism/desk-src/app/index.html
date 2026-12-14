@@ -42,7 +42,13 @@ html{background:var(--bg,#07040a)}
    transport wraps into the rows it needs instead of hiding behind a scroll, and the mode labels stay on
    one line down to 320. */
 @media (max-width:560px){
-  #app>#stage{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0;height:auto;max-height:none;min-height:0}
+  #app>/* flex:0 1 auto, not 0 0 auto. The stage is sized by its canvas, so a vertical 9:16 project asked for
+   641px of a 799px screen at 360 wide and pushed the transport, the tool row, the timeline and the panel
+   below the fold, where the fixed mode bar covered them: measured 2026-12-12 at 360x800, stage 50..691,
+   timeline 781..936, tool row 937, panel 936..1112, on a document that does not scroll. Letting the
+   stage be the row that shrinks gives it 267 and everything else its own height, and a 16:9 project is
+   untouched at 204 because nothing overflows. The preview letterboxes inside the stage it gets. */
+#stage{flex:0 1 auto;display:flex;align-items:center;justify-content:center;padding:0;height:auto;max-height:none;min-height:0}
   #preview{max-height:none;max-width:100%}
   /* v257: the timeline header holds one row. Wrapping it onto a second row cost 40px, and at 360 that
      40px was the whole track area - zero scrubbable pixels on the commonest Android width there is. The
@@ -112,7 +118,7 @@ html{background:var(--bg,#07040a)}
 <link rel="shortcut icon" href="favicon.ico">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>PRISM | DATUM Technology Group</title>
+<title>PRISM by DATUM</title>
 <meta name="description" content="PRISM, a phone-first video and design editor by DATUM Technology Group. Timeline editing, effects, keyframes, captions and on-device MP4 export.">
 <meta name="application-name" content="PRISM">
 <meta name="apple-mobile-web-app-title" content="PRISM">
@@ -120,12 +126,12 @@ html{background:var(--bg,#07040a)}
      JavaScript, so translating them client-side would produce a share card that is still English to
      everyone who sees it and would look translated only to us. A share card is one language by
      nature, and English is the right one for a product aimed at the US and Europe. -->
-<meta property="og:title" content="PRISM | DATUM Technology Group">
+<meta property="og:title" content="PRISM by DATUM">
 <meta property="og:description" content="Phone-first video and design editor by DATUM Technology Group.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DATUM Technology Group">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="PRISM | DATUM Technology Group">
+<meta name="twitter:title" content="PRISM by DATUM">
 <style>
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansKannada.ttf") format("truetype");unicode-range:U+0C80-0CFF;font-display:swap}
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansMyanmar.ttf") format("truetype");unicode-range:U+1000-109F,U+A9E0-A9FF,U+AA60-AA7F;font-display:swap}
@@ -251,10 +257,23 @@ html[data-theme=dark] body .aam .btn{color:#1a0410}
     round avatar outline - 36px instead of 77 - and the words come back as soon as there is room. The
    control's own name is still on it for a screen reader and for a long-press tooltip. */
 @media(max-width:420px){
-  #datumAcctHost .datum-account-btn{width:36px;max-width:36px;padding:0;justify-content:center;height:32px}
-  #datumAcctHost .datum-account-btn .lbl{display:none}
-  #datumAcctHost .datum-account-btn .dot{width:13px;height:13px;background:transparent;border:2px solid currentColor;opacity:.85}
-  #datumAcctHost .datum-account-btn.on .dot{background:#5b7cfa;border-color:#5b7cfa;opacity:1}
+  #datumAcctHost .datum-account-btn{width:36px;max-width:36px;padding:0;justify-content:center;height:32px;gap:0}
+  /* The label cannot be hidden with display:none: the shared account script writes
+     style="display:block !important" on it inline, and an inline !important beats every stylesheet rule,
+     so the label stayed laid out inside a 36px button and printed the letters "SI" outside it (measured
+     360, 390 and 412 wide on 2026-12-12: the label box was 13x12 px at x=216, spilling past the button's
+     right edge at 230). Collapsing it to zero width hides it whatever its display says, and gap:0 centres
+     the 13px ring in the button instead of leaving it 1px from the left edge. */
+  #datumAcctHost .datum-account-btn .lbl{display:none;width:0!important;min-width:0!important;max-width:0!important;overflow:hidden!important;padding:0!important;margin:0!important;flex:0 0 0!important}
+  /* The ring read as an empty circle on a phone (2026-12-13): the label cannot come back at 390 - the
+     77px pill pushes the row 24px into overflow and clips Export, measured above - so the control carries
+     a person glyph in the same 36px footprint instead of a bare ring. Its name stays on it for a screen
+     reader and a long-press tooltip. */
+  #datumAcctHost .datum-account-btn .dot{display:none}
+  #datumAcctHost .datum-account-btn::before{content:"";width:16px;height:16px;background:currentColor;opacity:.9;flex:0 0 auto;
+    -webkit-mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.6' r='4.1'/%3E%3Cpath d='M3.9 21.4c0-4.5 3.6-8.1 8.1-8.1s8.1 3.6 8.1 8.1z'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.6' r='4.1'/%3E%3Cpath d='M3.9 21.4c0-4.5 3.6-8.1 8.1-8.1s8.1 3.6 8.1 8.1z'/%3E%3C/svg%3E") center/contain no-repeat}
+  #datumAcctHost .datum-account-btn.on::before{background:#5b7cfa;opacity:1}
 }
 .dmk,.dmkl{width:12px;height:12px;vertical-align:-2px;margin-inline-end:5px;opacity:.95}
 .abdmk,.abdmkl{width:26px;height:26px;vertical-align:-6px;margin-inline-end:8px}
@@ -537,6 +556,12 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
    page's own language; it stays hidden until it carries a link, because an empty row is a promise with
    nothing behind it. */
 #morePop .mlegal{padding:7px 2px 0;border-top:1px solid var(--line);font-size:12px;text-align:center}
+/* The legal row in the project panel. Same 12px dim type as the rows above it, aligned to the start edge so it
+   follows the document direction: margin-inline-start and text-align:start are what make it sit on the right
+   in Arabic without a second rule. It is a row, not a bar: it scrolls with the panel. */
+.legalrow{margin:14px 0 2px;font-size:12px;color:var(--dim);justify-content:flex-start;text-align:start}
+.legalrow span{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+html[dir=rtl] .legalrow{justify-content:flex-start}
 #morePop .mlegal a{color:var(--acc1);text-decoration:none;padding:2px 5px;display:inline-block}
 #morePop .mlegal a:hover,#morePop .mlegal a:focus-visible{text-decoration:underline}
 /* [hidden] is a browser default, not a guarantee: any class rule that sets display outranks it, so an
@@ -818,7 +843,8 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
    rather than in the first block. It sits above the tool area, and its text is white on its own fill. */
 #toast{color:#fff;background:#120d14;border:1px solid var(--acc1);text-transform:none;letter-spacing:0;font-size:13px;line-height:1.4;max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 @media (max-width:560px){#toast{bottom:calc(var(--toast-lift,56px) + var(--sab) + 12px)!important}}
-</style></head>
+</style><link rel="stylesheet" href="soft-glass.css">
+</head>
 <body style="background:var(--bg,#07040A)">
 <div id="prismOpenBoot" aria-hidden="true" style="position:fixed;inset:0;z-index:2147483000;background:#07040A;display:flex;align-items:center;justify-content:center"><img alt="" src="data:image/webp;base64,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" style="width:29.6vmin;height:29.6vmin;object-fit:contain"></div>
 <script>/* If the opening screen's own script never arrives, the boot screen must not hold the app hostage: the same
@@ -1952,6 +1978,11 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+":"+s.toFixed(1).padStart(4,"0")};
 
 /* ---------- i18n ---------- */
+/* Every string in this dictionary is a KEY, not just a label: i18n/<code>.json is keyed by the English
+   value, so editing an English value here orphans that key in every one of the 96 packs at once and the
+   served-i18n gate then refuses the release (it reported 96 locales short on 2026-12-11 for a one-word
+   change to docTitle). Change a value here only when the packs are being refilled in the same breath;
+   when only the wording at one call site has to change, leave the dictionary alone and set the literal. */
 const I18N={
 en:{docTitle:"PRISM | DATUM Technology Group",presents:"DATUM PRESENTS",tagline:"Video & Design Studio",productOf:"A PRODUCT OF DATUM TECHNOLOGY GROUP",
 new:"New",export:"Export",split:"Split",dup:"Copy",del:"Delete",addTrack:"+ Track",addText:"T Text",
@@ -2071,9 +2102,15 @@ voice:"تغيير الصوت",search:"بحث",v_chipmunk:"سنجاب",v_deep:"ع
 tp_neon:"نيون",tp_minimal:"بسيط",tp_shadow:"بظل",tp_outline:"محدد",tp_box:"في صندوق",
 grid:"شبكة",
 projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",dlApp:"حمّل التطبيق",projectsEmpty:"مفيش مشاريع لسه. شغلك بيتحفظ هنا على الجهاز ده.",mediaImage:"صورة",sampleName:"صورة تجريبية",psSample:"جرّب صورة جاهزة",introLead:"اقطع الفيديو، ضيف نص وأشكال، وصدّر. كله على جهازك.",introOnce:"بتظهر مرة واحدة على الجهاز ده.",introGo:"ابدأ",srtExport:"تصدير .srt",srtImport:"استيراد ترجمة",srtBad:"مش قادر أقرا ملف الترجمة ده",srtNone:"مفيش مقاطع نص للتصدير",fullPrev:"معاينة بشاشة كاملة",close2:"إغلاق","abPlayPause":"تشغيل / إيقاف","abSplit":"تقسيم","abDeleteClip":"حذف المقطع","abUndoRedo":"تراجع / إعادة","abNudgeClipShift1":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","abMoveClipToAnother":"نقل المقطع إلى مسار آخر","abTrimTheStartShift":"قصّ البداية (Shift = ثانية)","abMarker":"علامة","abLoop":"تكرار","abThisPanel":"هذه النافذة","abVideoDesignStudio":"استوديو فيديو وتصميم","abAProductOfDatum":"منتج من مجموعة DATUM للتقنية","abInstallApp":"تثبيت التطبيق","abClose":"إغلاق","abCheckForUpdates":"اتأكد من التحديثات","abOnline":"متصل","abOfflineYourWorkStays":"غير متصل: شغلك محفوظ على جهازك","expSplit":"تقسيم إلى أجزاء","expMinutes":"دقيقة","expSplitGo":"اقسم وصدّر كل جزء","expTotal":"الإجمالي","expPart":"جارٍ تصدير الجزء","downloadAll":"نزّل الكل","t_splitNeed":"أدخل طول الجزء بالدقائق","drvTitle":"جوجل درايف","drvOff":"غير متصل","drvOn":"متصل","drvScope":"بريزم بيطلب وصول للملفات اللي بيعملها بس. مش بيشوف باقي الدرايف بتاعك.","drvConnect":"اربط جوجل درايف","drvBlocked":"جوجل منع الاتصال","drvFailBody":"الاتصال مكمّلش. جرّب تاني.","saving":"جارٍ الحفظ…","savedTo":"اتحفظ في {p}","saveFailed":"مش قادر أحفظ الملف. اضغط عشان تحاول تاني.","rcNeedsNative":"تسجيل الشاشة محتاج إذن للشاشة أندرويد بيديه لتطبيق تسجيل أصلي بس.","drvFolder":"المجلد","drvDisconnect":"فصل","drvDest":"بيتبعت إلى: {f} في الدرايف","drvDestWill":"بريزم هيعمل فولدر اسمه {f} في الدرايف بتاعك.","drvUploads":"الرفع","drvDone":"اتحفظ في الدرايف","drvFailed":"الرفع فشل","drvReconnectBody":"الاتصال بالدرايف انتهى. اربطه تاني تكمل الرفع.","drvCancelled":"اتلغى","drvOpen":"افتح في الدرايف","drvRetry":"جرّب تاني","drvSend":"ابعت ملف","drvSendHint":"اختار ملف من الجهاز وبريزم هيرفعه في مجلده على الدرايف.","drvChoose":"اختار ملف","drvNewFolder":"اسم المجلد الجديد","ndUpdChecking":"بيتأكد من التحديثات","ndUpdUnreachable":"مش قادر يوصل لقائمة التحديثات","ndUpdCurrent":"إنت على آخر إصدار ({v})","ndUpdBadSum":"الملف اللي اتنزل مش مطابق للتحقق، فاتمسح","ndUpdVerified":"التحديث اتنزل واتأكد","ndUpdTitle":"في تحديث جديد","ndUpdMessage":"بريزم {v} جاهز. عندك {cur}.","ndUpdNow":"حدّث دلوقتي","ndUpdLater":"بعدين","ndInstTitle":"اسمح لبريزم يثبت التحديثات","ndInstExplain":"أندرويد محتاج إذن لبريزم عشان يثبت تحديثاته. شغّل السماح من المصدر ده وارجع.","ndInstSettings":"افتح الإعدادات","moreAppearance":"المظهر","aprPreset":"قالب","aprColours":"الألوان","aprLine":"قوة الخطوط","aprCut":"قطع الزاوية","aprReset":"إرجاع","aprDone":"تم","aprSaved":"محفوظ","aprUnsaved":"مش محفوظ","aprAccent":"اللون الأساسي","aprAccent2":"اللون الثاني","aprBg":"الخلفية","aprPanel":"اللوحة","aprText":"النص","aprLowBg":"النص على الخلفية","aprLowPanel":"النص على اللوحة","aprWarn":"التركيبة دي مش مقروءة: {pairs}. الحد الأدنى 4.5:1. بتظهر بس مش محفوظة، وآخر إعداد مقروء بيفضل.","capStudio":"استوديو الترجمة","capCount":"مقطع","capCountOne":"مقطع","capCountMany":"مقاطع","capEmpty":"مفيش ترجمة لسه. ضيف مقطع عند المؤشر أو الصق النص بتاعك.","capAddCue":"+ مقطع","capSplitCue":"تقسيم","capDel":"حذف المقطع","capImport":"استيراد .srt","capExport":"تصدير .srt","capFont":"الخط","capWeight":"السماكة","capSize":"الحجم","capColour":"اللون","capBox":"الخلفية","capBoxNone":"بدون","capBoxSolid":"بلوك","capBoxPill":"كبسولة","capOutline":"حدود","capPos":"الموضع","capTop":"أعلى","capMid":"وسط","capLow":"الثلث السفلي","capCaps":"الحالة","capCapsOn":"حروف كبيرة","capCapsOff":"كما هو مكتوب","capApplies":"ستايل واحد بيتكتب على كل الترجمات على التايم لاين. اضغط على مقطع تروح له.","capPaste":"الصق النص","capPasteGo":"أضف السطور","capNoSel":"اختار مقطع الأول","capSeek":"روح للمقطع ده","capText":"نص الترجمة","autoCapTitle":"ترجمة تلقائية","autoCapHint":"بريزم بيفرّغ الصوت على سيرفرات كلاودفلير وبيضيف مسار ترجمة. مش بيتبعت أي حاجة غير لما تضغط فرّغ.","autoCapSrc":"مصدر الصوت","autoCapNoAudio":"المشروع ده مفيهوش صوت لسه. استورد فيديو أو ملف صوت الأول.","autoCapGo":"فرّغ","autoCapPreparing":"بنجهّز الصوت…","autoCapUploading":"بيرفع {p}%","autoCapWorking":"بيفرّغ الجزء {n} من {t}… {s} ثانية","autoCapDone":"اتضاف {n} مقطع","autoCapLimit":"لحد {m} دقيقة صوت في المرة، حوالي 35 ثانية لكل دقيقتين. مش بيتبعت حاجة غير لما تضغط فرّغ.","autoCapTooLong":"الصوت ده طوله {d} دقيقة. الترجمة التلقائية بتشيل لحد {m} دقيقة، فمفيش حاجة اتبعتت.","autoCapNoSpeech":"مفيش كلام في الصوت ده، فمفيش حاجة اتضافت.","autoCapOffline":"بريزم مش قادر يوصل لخدمة الترجمة. اتأكد من الاتصال وجرّب تاني. ترجمتك متغيرتش.","autoCapUnavailable":"الترجمة التلقائية مش متاحة دلوقتي. صوتك وترجمتك متغيروش.","autoCapFailed":"التفريغ فشل على الصوت ده. ترجمتك متغيرتش.","autoCapUnreadable":"بريزم مش قادر يقرا صوت من الملف ده. جرّب فيديو أو ملف صوت.","autoCapCancelled":"اتلغى. ترجمتك متغيرتش.","tpArabic":"عنوان عربي","tpGold":"خط ذهبي","permLoc":"الموقع","permContacts":"جهات الاتصال","permFiles":"الوصول لكل الملفات","permOverlay":"العرض فوق التطبيقات","permBattery":"البطارية (التشغيل في الخلفية)","permUsage":"الوصول لبيانات الاستخدام","permNotifAccess":"الوصول للإشعارات","permStorage":"التخزين والملفات","permNotifList":"الإشعارات","permAllowed":"مسموح","permBadgeBlocked":"مرفوض","permAsk":"يسأل","permCheck":"تحقق","permNA":"غير متاح","bcCouldNotAdd":"تعذّرت الإضافة","okBtn":"حسناً","txYourTitle":"عنوانك","txSubtitleHere":"العنوان الفرعي","txWaitForIt":"استنى للآخر…","txFollowForMore":"تابعني للمزيد","txQuickTip":"نصيحة سريعة","txMainPoint":"الفكرة الأساسية هنا","txNew":"جديد","txSwipeUp":"اسحب لأعلى","txProductName":"اسم المنتج","txOnly99":"فقط 99$","txShopNow":"تسوّق الآن","txWelcome":"أهلًا بك","txGladYouAreHere":"سعداء بوجودك","txYouAreInvited":"أنت مدعو","txEventName":"اسم المناسبة","txDatePlace":"التاريخ · المكان","txQuote":"«اكتب اقتباسك هنا»","txAuthor":"— المؤلف","txSale":"تخفيضات","txUpTo50":"خصم حتى 50%","txGo":"يلا!","txStep1":"الخطوة 1","txStep2":"الخطوة 2","txStep3":"الخطوة 3","txThanks":"شكرًا للمشاهدة","txSubscribe":"اشترك","tnReelsIntro":"مقدمة ريلز","tnTikTokHook":"خطاف تيك توك","tnYouTubeShort":"شورت يوتيوب","tnStoryAnnouncement":"إعلان ستوري","tnProductPromo":"ترويج منتج","tnWelcome":"ترحيب","tnEventInvitation":"دعوة مناسبة","tnQuoteCard":"بطاقة اقتباس","tnSaleOffer":"عرض تخفيض","tnCountdown":"عدّ تنازلي 3-2-1","tnTutorialSteps":"خطوات شرح","tnOutro":"خاتمة","byDatum":"من DATUM","fitTl":"اعرض الخط الزمني كله","designLayer":"تصميم","swResetBlack":"أسود","prevAria":"معاينة الفيديو","modesAria":"أوضاع بريزم","moreAria":"المزيد","undoBtn":"تراجع","redoBtn":"إعادة","playBtn":"تشغيل","zoomInBtn":"تكبير","zoomOutBtn":"تصغير","waveZoom":"تكبير الموجة","mselBtn":"تحديد متعدد","stickerBtn":"ملصق","voBtn":"تعليق صوتي","musicBtn":"موسيقى","sfxBtn":"مؤثرات صوتية","closePhoto":"إغلاق استوديو الصور","closeCreator":"إغلاق استوديو الصانع","closeBroadcast":"إغلاق البث"}};
-/* 98 languages: Arabic + English written by hand; the other 96 are machine-translated dictionaries
+/* 96 languages offered: Arabic + English written by hand, the other 94 machine-translated dictionaries.
+   Kannada and Hausa are declared in i18n/index.json and their packs stay in the tree, but they are not
+   offered here until every string the app asks for is translated in them: the served-i18n gate refuses a
+   release that offers a locale it cannot fill, and offering 94 complete languages is honest where
+   offering 96 with two broken is not. Putting the two codes back into this list is the whole of what it
+   takes to offer them again. */
+/* 98 languages declared: Arabic + English written by hand; the other 96 are machine-translated dictionaries
    in /i18n/<code>.json (English source text as key), loaded only when a language is chosen. */
-const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
+const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
 const RTLS=["ar","he","fa","ur","ps","sd","yi"];
 /* Device language, used only when the person has not chosen one. A saved choice always wins: that is
    the user overriding the device. Match by base tag, so ar-EG finds ar and fr-CA finds fr. */
@@ -2115,6 +2152,10 @@ const T=k=>{
   if(XT){
     if(typeof en==="string"){const v=XT[en];if(typeof v==="string"&&v)return bidiNum(v);}
     if(en&&typeof en==="object"){const o={};for(const kk in en)o[kk]=bidiNum(XT[en[kk]]||en[kk]);return o;}
+    /* A raw English string, not a dictionary identifier: L() used to hand these to a second path that only
+       knew Arabic, so a string could be in the packs and never reach them. The pack is keyed by the English
+       string, so the key itself is a valid lookup. */
+    if(en===undefined){const v=XT[k];if(typeof v==="string"&&v)return bidiNum(v);}
   }
   return bidiNum((I18N[LANG]&&I18N[LANG][k])||en||k);
 };
@@ -2263,7 +2304,21 @@ async function setLang(c,remember){
 function applyI18n(){
   document.documentElement.lang=LANG;
   document.documentElement.dir=RTLS.includes(LANG)?"rtl":"ltr";
-  document.title=T("docTitle");
+  /* The title is the product's name in Latin, in every language: a translated title makes the tab, the
+   bookmark and the share card disagree with each other, and "PRISM" is not a word to translate. It is a
+   literal here for that reason and not T("docTitle"). The dictionary entry itself is left exactly as it
+   was, because a pack is keyed by the English string: changing the value here would orphan that key in
+   every one of the 96 packs and the served-i18n gate would (rightly) refuse the release. */
+document.title="PRISM by DATUM";
+  /* The account button is a shared component loaded from datumhq, so its two words are handed to it here
+     from PRISM's own dictionary, in the language the interface is in. It reads this global at paint time,
+     so a language switch reaches it on the next pass and a fresh load is right from the first one.
+     The two are passed as dictionary identifiers, not as the English words: an identifier resolves in
+     Arabic from the page's own table and in every other language through the pack, which is keyed by the
+     English string the identifier carries ("DATUM account", "Sign in"). A raw English literal would come
+     back as English in Arabic, because the Arabic table is keyed by identifier.
+     Unset, the component falls back to its own English - which is what PRISM showed before this. */
+  try{window.DATUM_ACCOUNT_STRINGS={account:T("authAcct"),signIn:T("authSign")};}catch(e){}
   buildLsel();
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T(el.dataset.i);if(typeof v==="string")el.textContent=v;});
   glyphNames();
@@ -3693,6 +3748,18 @@ function tabMedia(body){
   const tp=document.createElement("button");tp.textContent=T("templates");
   tp.onclick=showTemplates;
   br.appendChild(imp);br.appendChild(smp);br.appendChild(sld);br.appendChild(tp);body.appendChild(br);
+  /* Privacy and Terms on the surface itself. The projects panel's slot lives inside a dialog that is closed
+     at rest and the About dialog's lives inside About, so both measured 0x0 on the page a person opens. This
+     is the same [data-datum-legal] slot - the shared account script fills it with the links in the page's own
+     language - at the end of the panel that is on screen when the app opens. Hidden until it has a link, so an
+     unreachable script leaves no empty rule behind, and it is a row rather than a fixed bar, so it moves with
+     the panel's scroll instead of taking height from the editor. */
+  const lgRow=document.createElement("div");lgRow.className="row legalrow";
+  const lgSlot=document.createElement("span");lgSlot.setAttribute("data-datum-legal","prism");
+  lgRow.appendChild(lgSlot);body.appendChild(lgRow);
+  const lgSeen=()=>{lgRow.hidden=!lgSlot.querySelector("a");};lgSeen();
+  try{new MutationObserver(lgSeen).observe(lgSlot,{childList:true,subtree:true,characterData:true});}catch(e){}
+  setTimeout(lgSeen,1800);setTimeout(lgSeen,4500);
   const stRow=document.createElement("div");stRow.className="row";
   stRow.innerHTML="<label></label>";stRow.querySelector("label").textContent=T("stickers");
   const stg=document.createElement("div");stg.className="chips";stg.style.maxHeight="132px";stg.style.overflowY="auto";
@@ -4198,10 +4265,13 @@ $("fileIn").addEventListener("change",e=>{importFiles([...e.target.files]);e.tar
 "use strict";
 /* ---------- Sample clip generator ---------- */
 /* The sample used to be recorded: four seconds of canvas animation through MediaRecorder, so a new
-   project sat empty until the recording finished and the clip existed only after it. It is drawn once
-   instead - the same gradient, the same three glows, the same wordmark - and imported as a still. The
-   clip carries motion "float", so it moves when it plays, and nothing is recorded, so it exists on the
-   next frame rather than four seconds later. */
+   project sat empty until the recording finished and the clip existed only after it. Then it became a
+   drawn still - the same gradient, the same three glows, the same wordmark - which exists on the next
+   frame, but which also meant a new project's preview showed a card that moved by 1.5% of its height for
+   four seconds: honest playback of an asset with no motion in it, and it reads as a frozen editor. The
+   sample is now media/prism-sample.mp4, four seconds of the app's own launch mark turning over the same
+   card, built by tools/release/prism-sample-clip.py from prism-intro.mp4. The still is still here and is
+   still used when the clip cannot be fetched, so a first run with no network keeps working. */
 function sampleCard(){
   const cv=document.createElement("canvas");cv.width=960;cv.height=540;const x=cv.getContext("2d");
   const g=x.createLinearGradient(0,0,960,540);
@@ -4220,9 +4290,20 @@ function sampleCard(){
 }
 async function addSampleClip(){
   try{
-    const blob=await new Promise(r=>sampleCard().toBlob(r,"image/png"));
-    if(!blob)throw new Error("no image");
-    await importFiles([new File([blob],"PRISM Sample.png",{type:"image/png"})]);
+    let file=null;
+    /* The clip first, the drawn still second. A fetch that fails, answers empty or answers something that
+       is not a video leaves the still in charge, so the button does the same thing on a first run with no
+       network as it does online. */
+    try{
+      const res=await fetch("media/prism-sample.mp4",{cache:"force-cache"});
+      if(res.ok){const b=await res.blob();if(b&&b.size>1024&&/^video\//.test(b.type||"video/mp4"))file=new File([b],"PRISM Sample.mp4",{type:"video/mp4"});}
+    }catch(_){}
+    if(!file){
+      const blob=await new Promise(r=>sampleCard().toBlob(r,"image/png"));
+      if(!blob)throw new Error("no image");
+      file=new File([blob],"PRISM Sample.png",{type:"image/png"});
+    }
+    await importFiles([file]);
     const sid=Object.keys(S.media).pop();if(!sid)return;
     /* The seeded sample's label is a display name, not the file's name: a person who never named this
        project should not see "PRISM Sample" in a Hebrew or Arabic rail. The file keeps its own name; the
@@ -4891,6 +4972,15 @@ function shellSave(blob,name,mime){
    this reason, and every other save path still used the anchor. Where the bridge exists they all use
    it now; in a browser nothing changes. */
 function saveBlobToDevice(blob,name,mime){
+  /* Test seam, and nothing else. tools/release/prism-export-drive.mjs drives this export in a headless
+     browser and reads the file the app produced from here, because a headless browser's download shelf does
+     not carry it. It assigns and returns: it changes nothing about what is saved, when, or how. It is
+     reachable only on a page loaded with ?prism-export-test=1, which the app itself never sets, so a normal
+     load cannot reach it. The check that reads it is tools/release/export-clean-check.mjs, run by
+     .github/workflows/prism-export-clean.yml. */
+  if(new URLSearchParams(location.search).has("prism-export-test")){
+    try{window.__prismExport={blob:blob,name:name,mime:mime};}catch(e){}
+  }
   if(window.PrismNative&&window.PrismNative.saveBegin){
     return shellSave(blob,name,mime||blob.type||"application/octet-stream")
       .catch(function(e){
@@ -4923,6 +5013,13 @@ function finishExport(blob,ext,withAudio){
   const label=(ext==="gif"?T("downloadGif"):ext==="webm"?T("downloadWebm"):T("download"))+" ("+isoTag(sz+(codecName?" \u00b7 "+codecName:""))+")";
   const fname=(S.name||"PRISM")+"."+ext;
   const fmime=blob.type||"application/octet-stream";
+  /* The test seam, in the one place every format passes through with the finished file in hand. It assigns
+     and returns - nothing about what is exported, when or how changes - and it is reachable only on a page
+     loaded with ?prism-export-test=1, which the app itself never sets. tools/release/prism-export-drive.mjs
+     reads it; tools/release/export-clean-check.mjs grades the bytes it hands over. */
+  if(new URLSearchParams(location.search).has("prism-export-test")){
+    try{window.__prismExport={blob:blob,name:fname,mime:fmime};}catch(e){}
+  }
   if(window.PrismNative&&window.PrismNative.saveBegin){
     /* In the app the browser's own download does nothing: a WebView has no download listener, so the
        button looked like success and wrote no file. The shell writes it into the public Movies or
@@ -6052,7 +6149,12 @@ sync();
 (function(){
 const $=i=>document.getElementById(i);
 const ar=()=>{try{return LANG==="ar";}catch(e){return false;}};
-const L=(en,arn)=>bidiNum(ar()?arn:(typeof window.__PTR==="function"?window.__PTR(en):en));
+/* One translator, one place a string is declared.
+   L() used to answer Arabic from a literal passed at the call site and everything else from an English one,
+   so eight strings lived in the packs, in the product, and in no key list - invisible to both i18n gates.
+   It now asks T() like every other string does. The Arabic literal stays only as the last resort, for a
+   language whose pack has nothing for the key, which is the case the second argument was added for. */
+const L=(en,arn)=>{const v=T(en);return bidiNum((v===en&&ar()&&arn)?arn:v);};
 const N=(typeof window.AndroidPerm!=="undefined"&&window.AndroidPerm)?window.AndroidPerm:null;
 const isApp=!!N;
 const NAMES={cam:"bcCam",mic:"rcMic",scr:"permScr",loc:"permLoc",contacts:"permContacts",allfiles:"permFiles",overlay:"permOverlay",battery:"permBattery",usage:"permUsage",notifa:"permNotifAccess",store:"permStorage",notif:"permNotifList"};
@@ -8168,6 +8270,55 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
   letter-spacing: normal !important;
   word-spacing: normal !important;
+}
+/* Phone-width controls, smaller by his word ("the buttons are big and not nice", 2026-12-12). Height,
+   padding and label size move together so the proportions stay the same; colours, shapes and the cut
+   corner are untouched. Measured at 390 wide before this: transport 36px tall with a 12px label, icon
+   tools 40x40, timeline head 40, tab strip 36, panel 36. Against a letterboxed 9:16 preview that read
+   as furniture rather than as controls. */
+@media(max-width:560px){
+  #transport{gap:4px}
+  #transport button{min-height:30px;padding:4px 7px;font-size:11px}
+  #transport button:first-child{font-size:13px}
+  #tlHeadBtns{gap:3px}
+  /* The icon tools are squares. The two text tools keep their own width, so "+ Track" and "T Text" stay
+     whole words instead of being cut to their first letters by a square's fixed width. */
+  #tlHeadBtns button:not(#addTrack):not(#addText){width:34px;min-width:34px;height:34px;min-height:34px;padding:0;font-size:11px}
+  #tlHeadBtns #addTrack,#tlHeadBtns #addText{width:auto;min-width:0;height:34px;min-height:34px;padding:4px 8px;font-size:11px}
+  #tlHead button{min-height:30px;padding:3px 7px;font-size:11px}
+  #tabs button{min-height:30px;padding:4px 4px;font-size:11px}
+  #tabBody button{min-height:30px;padding:4px 7px;font-size:11px}
+  #tabBody select,#tabBody input{min-height:30px;font-size:11px}
+  /* The panel's bottom edge is fixed by the mode bar, so whatever row is at that edge gets sliced. With
+     the controls smaller the rows came up short of the edge by a different amount and the frame-rate row
+     was cut in half at 390x844 (row 770..800 against an edge at 782). 20dvh moves the fold into the gap
+     after the canvas-size row - at 390x844 the last full row ends at 770 and at 360x800 at 735 - so the
+     default screen shows whole rows only, and the panel still scrolls for the rest. The space it gives
+     back goes to the stage, 319 -> 336, which is a letterboxed preview and the one thing on screen that
+     is not a control. */
+  #app>#panel,#panel{max-height:20dvh}
+  #tabBody{padding-bottom:12px}
+  /* The sheet's scroll window ended at the viewport's bottom, where the fixed mode bar paints over it.
+     Measured at 390x844 with the sheet at rest: ADD SAMPLE CLIP sat at y 814..844 in an 844-tall viewport,
+     26px of it under a bar whose top edge is 788, and elementFromPoint at the middle of that button
+     returned the BROADCAST tab - a tap aimed at the button opened the tab underneath it. The app column
+     now ends at the bar's top edge instead of the viewport's, and the sheet's own scroll content reserves
+     the bar's height so its last row can be scrolled clear of the edge rather than coming to rest on it.
+     Nothing here changes a control's look: same heights, same labels, same colours. */
+  #app{height:calc(100dvh - 56px - var(--sab))!important;min-height:0!important;padding-bottom:0!important}
+  #tabBody{padding-bottom:calc(12px + 56px + var(--sab))!important}
+  /* "the buttons look nicer than this and are not stuck to anything else" - his words, 2026-12-12, the
+     half of that pass the sizes did not cover. Nothing about a control changes here: same height, same
+     label size, same colours, same cut corner. This is the space around and between them, measured at 390
+     before: transport gap 4 with 6px 10px padding, the tool row 3px apart with 4px 6px, so a row read as
+     one welded block. After: 6 and 6, both rows starting at 12px from the edge so their left edges line up
+     with each other, and 8px between the transport's own buttons. The two segmented bars - the tab strip
+     and the mode bar - keep their shared edges on purpose: they are one bar with cells, not a row of
+     separate buttons, and giving them gaps would show the page through the bar. */
+  #transport{gap:6px;padding:8px 12px}
+  #transportBtns{gap:8px}
+  #tlHead{gap:6px;padding:6px 12px}
+  #tlHeadBtns{gap:6px}
 }
 </style>
 <script>

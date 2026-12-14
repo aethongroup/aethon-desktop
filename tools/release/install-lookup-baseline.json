@@ -1,0 +1,18 @@
+{
+ "note": "Searches that existed when the rule landed on 2026-12-12. May only shrink: a new search fails the lint, and deleting an entry is how a file graduates to the resolver.",
+ "known": [
+  ".github/workflows/electron-gpu-bisect.yml:124",
+  ".github/workflows/flash-win.yml:66",
+  ".github/workflows/gpu-sweep-win.yml:71",
+  ".github/workflows/ident-payload-probe.yml:138",
+  ".github/workflows/install-probe-win.yml:106",
+  ".github/workflows/install-probe-win.yml:117",
+  ".github/workflows/install-probe-win.yml:238",
+  ".github/workflows/installer-run-check.yml:181",
+  ".github/workflows/installer-run-check.yml:184",
+  ".github/workflows/installer-run-check.yml:228",
+  ".github/workflows/lucid-diag-oneclick.yml:162",
+  ".github/workflows/prism-win-window-probe.yml:64",
+  ".github/workflows/prism-win-window-probe.yml:67"
+ ]
+}

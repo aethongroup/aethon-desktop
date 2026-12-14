@@ -308,5 +308,13 @@ window.LUCIDTR["pt-BR"] = {
  "The preview did not open.": "A pré-visualização não abriu.",
  "Mini games": "Minijogos",
  "Small offline games that run inside the app.": "Pequenos jogos offline que rodam dentro do aplicativo.",
- "The preview did not open. Try again.": "A visualização não abriu. Tente novamente."
-};
+ "The preview did not open. Try again.": "A visualização não abriu. Tente novamente.",
+ "Could not check for updates.": "Não consegui verificar as atualizações.",
+ "Could not check for updates.": "Não consegui verificar as atualizações.",
+ "Could not add the photo": "Não consigo adicionar a foto",
+ "Needs internet once to fetch the 3D library. After that it runs from cache.": "Precisa de internet uma vez para pegar a biblioteca 3D. Depois disso, ele é executado a partir do cache.",
+ "No projects yet": "Nenhum projeto ainda",
+ "No saved attachments yet": "Não há anexos salvos ainda",
+ "Not a valid backup": "Não há backup válido",
+ "Projects group chats. Deleting a project only removes its name; the chats stay.": "Excluir um projeto remove apenas o seu nome; os chats permanecem."
+,"Follow the phone":"Siga o telefone","{n} chats":"{n} bate-papos","Attachments not ready":"Anexos não prontos","Audio saved ✓":"Áudio salvo ✓","Full backup exported ✓":"Backup completo exportado ✓","Kept on your device, and not removed when a chat is deleted.":"Mantido no seu dispositivo e não removido quando um bate-papo é excluído.","No conversation":"Sem conversa","No saved code yet. In any reply with code, tap “Save code”.":"Nenhum código salvo ainda. Em qualquer resposta com código, toque em “Salvar código”.","Nothing to read":"Nada para ler","Popup blocked":"Pop-up bloqueado","Preparing…":"Preparando…","Project name":"Nome do projeto","Removed; chats kept":"Removido; bate-papos mantidos","Restored — reloading":"Restaurado – recarregando","Save audio":"Salvar áudio","Saved to codes":"Salvo em códigos","code":"código"};

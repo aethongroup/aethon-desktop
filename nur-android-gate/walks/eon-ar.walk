@@ -1,9 +1,22 @@
-# EON in Arabic (the app follows the device locale).
-tap السماح
-sleep 4
-tap السماح
-sleep 3
-shot eon-ar-01|لا كيانات|قائمة الكيانات عند أول تشغيل بلا نافذة فوقها
+# EON in Arabic: only screens that show the product working - the starter gallery, and the create form with
+# the entity named in it.
 swipe up 400
 sleep 2
-shot eon-ar-02|EON|قوالب الكيانات الجاهزة بعد التمرير
+shot eon-ar-01|قوالب EON جاهزة|قوالب الكيانات اللي EON بيجي بيها
+tap إنشاء
+sleep 4
+tap الاسم
+sleep 1
+type Northwind
+sleep 2
+key BACK
+sleep 2
+shot eon-ar-02|Northwind|نموذج إنشاء الكيان في EON والاسم مكتوب فيه
+# The submit button sits below the form's fields, so the form is scrolled before it is pressed; and it is
+# tapped by substring because the exact-label match did not find it, which means the label node carries more
+# than the words.
+swipe up 600
+sleep 2
+tap أنشئ وتحقق
+sleep 10
+shot eon-ar-03|الجينوم|الكيان اللي EON عمله من النموذج، بجينومه وهويته

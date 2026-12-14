@@ -12,6 +12,11 @@ So this script is the only thing that writes those constants. Run it after chang
 """
 import base64, hashlib, io, pathlib, re, sys
 
+# Exit 2 is "this environment cannot run the check", which is not the same claim as exit 1, "the marks have
+# drifted". Measured 2026-12-14: the deploy runner has no Pillow, so the check raised ModuleNotFoundError inside
+# main() and the deploy printed a bare python traceback. Nobody could tell a missing package from a wrong mark.
+COULD_NOT_RUN = 2
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # The size is the size the screen DRAWS, not a thumbnail: the overlay scales the mark to 0.296 of the
 # short side and grows it to 1.52x (about 324px on a 1280x720 desktop), and the shared splash draws
@@ -36,6 +41,13 @@ def embed(source: pathlib.Path, size: int, quality: int) -> str:
 
 def main() -> int:
     check = '--check' in sys.argv
+    try:
+        from PIL import Image  # noqa: F401 - presence is the question, embed() imports it for use
+    except ImportError:
+        print('make-open-mark: COULD-NOT-RUN - this needs Pillow (PIL) and the environment has none. '
+              'That is the environment, not drift in the marks: install it (python3 -m pip install pillow) '
+              'rather than reading this as a failed check.')
+        return COULD_NOT_RUN
     lines, drift = [], []
     for src, target, name, pattern, size, quality in TARGETS:
         source = ROOT / src

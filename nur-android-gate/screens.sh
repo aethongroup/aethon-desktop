@@ -39,6 +39,12 @@ fi
 
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" 2>&1 | tail -1
+# A permission dialog is the platform asking, not the app showing a screen, so it is answered before the
+# launch instead of being taught to the walk: EON's notification prompt sat over both frames of run 18 and
+# one of them was dropped for it. Granting it here keeps the platform's question out of the glass.
+for P in android.permission.POST_NOTIFICATIONS android.permission.RECORD_AUDIO; do
+  adb shell pm grant "$PKG" "$P" >/dev/null 2>&1 || true
+done
 INSTALLED_VER=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')
 echo "  installed: ${INSTALLED_VER:-unread}"
 
@@ -106,16 +112,21 @@ tap_text() {
   adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/w.xml > /tmp/w.xml 2>/dev/null || true
   local CO
-  CO=$(python3 - /tmp/w.xml "$1" <<'PY'
+  CO=$(python3 - /tmp/w.xml "$1" "${2:-sub}" <<'PY'
 import sys, re, xml.etree.ElementTree as ET
 try:
     root = ET.parse(sys.argv[1]).getroot()
 except Exception:
     sys.exit(1)
-want = sys.argv[2].lower(); best = None
+want = sys.argv[2].lower(); mode = sys.argv[3] if len(sys.argv) > 3 else 'sub'; best = None
 for n in root.iter('node'):
     t = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip().lower()
-    if want and want in t:
+    # 'exact' matches a node whose own label IS the word. Run 25's English EON walk tapped "Create" and the
+    # form never opened: the first node containing that word was the sentence "No entities yet. Create the
+    # first one.", not the Create tab. The Arabic walk passed because its nav word (إنشاء) does not appear in
+    # that sentence, which is the sort of accident a walk should not depend on.
+    hit = (t == want) if mode == 'exact' else (bool(want) and want in t)
+    if hit:
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
         if not m: continue
         x1, y1, x2, y2 = map(int, m.groups())
@@ -146,13 +157,30 @@ shot_keep() { # name | marker | one line
   local rest="${step_in#*|}"
   local marker="${rest%%|*}"
   local line="${rest#*|}"
+  # A marker beginning with ! is a thing that must NOT be on the glass. It exists because run 18 kept two
+  # LUCID frames named "a conversation with a real answer" that were the empty chat screen with the keyboard
+  # up: the marker they named was still on screen as a suggestion chip. A screen is proved by what it shows
+  # and by what it no longer shows.
+  local want_present="$marker" want_absent=""
+  case "$marker" in '!'*) want_absent="${marker#!}"; want_present="" ;; esac
   if ! wait_drawn "$name" 4; then
     DROPPED=$((DROPPED+1)); HARNESS=$((HARNESS+1))
     echo "  DROPPED $name: the page never drew - four looks and still nothing labelled on the glass - so there was nothing to prove. This is the instrument, not a missing screen."
     return 0
   fi
   shot "$name"; window_dump "$name"
-  if grep -qiF -- "$marker" "ev/$name.txt" 2>/dev/null; then
+  local MARK_OK=1
+  # A system dialog is not the app: run 21 kept a LUCID frame named "a conversation with a real answer" that
+  # was the microphone permission dialog over the chat, with the keyboard up. Nothing the platform draws goes
+  # into a set, whatever the marker says.
+  if grep -qE 'permissioncontroller|GrantPermissionsActivity|com.android.systemui' "ev/$name.txt" 2>/dev/null; then
+    MARK_OK=0
+    echo "  DROPPED $name: a system dialog is on the glass, not the app. What it says: $(tr '\n' '|' < "ev/$name.txt" | cut -c1-200)"
+  fi
+  local MARK_OK=1
+  if [ -n "$want_present" ] && ! grep -qiF -- "$want_present" "ev/$name.txt" 2>/dev/null; then MARK_OK=0; fi
+  if [ -n "$want_absent" ] && grep -qiF -- "$want_absent" "ev/$name.txt" 2>/dev/null; then MARK_OK=0; fi
+  if [ "$MARK_OK" = 1 ]; then
     cp "ev/$name.png" "$OUT/$name.png" 2>/dev/null || true
     # Size rules, checked on the file that would be submitted.
     local SZ W H
@@ -200,6 +228,14 @@ echo "=== launching $APP"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || \
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 12
+# Run 21 photographed the launcher instead of IDENT: the launch had not taken and the first look found a
+# drawn screen, which is all wait_drawn asks for. A screen that belongs to another package is not this app
+# drawing, so the app is started again, once, before anything is claimed about it.
+if ! adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "$PKG"; then
+  echo "  the launch did not take: focus is $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 8
+fi
 if wait_drawn 00-launch 6; then
   echo "  the page drew: $(node_count ev/00-launch.xml) labelled node(s)"
 else
@@ -217,6 +253,12 @@ echo "=== the walk"
 while IFS= read -r step <&3; do
   case "$step" in
     ""|\#*) continue ;;
+    tapexact\ *) # tapexact <text>: the node whose own label is exactly this word, for a nav item whose
+                 # word also appears in a sentence on the same screen.
+                 if tap_text "${step#tapexact }" exact >/dev/null; then sleep 4; else
+                   echo "  MISS: '${step#tapexact }' (exact) is not on this screen. The walk stops here rather than photographing whatever is on the glass next."
+                   WALK_FAILED=1; WALK_MISS="${step#tapexact } (exact)"; break
+                 fi ;;
     tap\ *) # A miss stops the walk. It used to print MISS and carry on, so every step after the miss
             # photographed whatever happened to be on the glass and four frames of the console landing page
             # were captured as evidence of screens that were never opened (IDENT, 10 Dec). A set that is
@@ -240,6 +282,21 @@ while IFS= read -r step <&3; do
               sleep 2 ;;
     clear\ *) # clear the focused field: 40 deletes is more than any field here holds
               for i in $(seq 1 40); do adb shell input keyevent 67 >/dev/null 2>&1; done; sleep 1 ;;
+    key\ *) # key <NAME>: one Android key event, e.g. key ENTER to send what was typed
+             adb shell input keyevent "${step#key }" >/dev/null 2>&1 || echo "  NOT MEASURED: key ${step#key } failed"
+             sleep 1 ;;
+    ensure\ *) # ensure: if the app is not the focused window, start it again. Run 22 lost IDENT's English
+             # pass to the launcher after the create tap: the app was gone and the next shot photographed the
+             # home screen. This brings it back instead of recording a phone's launcher as the app.
+             if ! adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "$PKG"; then
+               echo "  the app is not in front ($(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')); starting it again"
+               adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+               sleep 6
+             fi ;;
+    tapxy\ *) # tapxy <x> <y>: a control with no text of its own, at a coordinate the 450x800 panel fixes
+              TX=${step#tapxy }; TX=${TX%% *}; TY=${step#tapxy }; TY=${TY#* }
+              adb shell input tap "$TX" "$TY" >/dev/null 2>&1 || echo "  NOT MEASURED: tapxy $TX $TY failed"
+              sleep 4 ;;
     *) echo "  unknown step: $step" ;;
   esac
 done 3< "$WALK"

@@ -1,16 +1,13 @@
-# PRISM's AppGallery walk, written from the frames of the 10 Dec capture run.
-# The studio is the first screen; the project name is the input reading "Untitled Project"; Export opens the
-# export panel.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
-tap Untitled Project
-sleep 2
-clear
-type Launch film
-sleep 2
-shot prism-01|Launch film|Studio with a named project open and a clip on the track
-tap Export
-sleep 5
-shot prism-02|SPLIT INTO PARTS|Export panel open with its output settings over a real clip
+# PRISM 1.0.122 opens on a project that already carries a sample photo on the timeline. Three screens a
+# listing can use: the studio, the export panel, and the project list behind Projects. The text-templates tap
+# did nothing in two runs - the export panel stayed on the glass and the frame came back byte-identical - so
+# it is out.
+shot prism-01|PROJECT NAME|The studio on a project that carries a sample photo on its timeline
 tap EXPORT
-sleep 8
-shot prism-03|PRISM.mp4|A real render started from the export panel
+sleep 5
+shot prism-02|SPLIT INTO PARTS|The export panel with its output settings over a real clip
+key BACK
+sleep 2
+tap Projects
+sleep 4
+shot prism-03|Projects|The project list, with the project this run worked in

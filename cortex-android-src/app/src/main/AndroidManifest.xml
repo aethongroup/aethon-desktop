@@ -15,7 +15,6 @@
     <uses-permission android:name="android.permission.FLASHLIGHT" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Android 13+ refuses a notification from an app that has not been granted this. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Asked at runtime by the bridge (permState/requestPerm) and by the WebView's own camera and
          geolocation callbacks. An undeclared runtime permission is refused instantly with no dialog,
          which reads to the user as the app never asking at all. -->

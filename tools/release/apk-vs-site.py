@@ -16,8 +16,17 @@ have one, otherwise builds, otherwise whatever key they share. A key that says "
   BEHIND        the APK packages an older build than the site serves            exit 1
   BEHIND (order unreadable)  the ids differ and the versions do not order them  exit 1
   COULD-NOT-RUN either side could not be read                                   exit 3
+  NO WEB BUILD  the artifact states, in its own identity document, that it has no web build at all   exit 4
+                (web_build: "none"). Nothing to compare, and that is a fact about the product rather
+                than a reader that could not find an id - the two must never print the same thing.
 
 usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
+       apk-vs-site.py --doc FILE --site URL|FILE [--product NAME]
+         --doc reads the identity from a published document instead of from inside an artifact. A desktop
+         release cannot be opened without a container reader per format, and it should not need one: it
+         publishes a small build-identity asset beside its artifacts, and that document is read here with the
+         same pairing and the same verdicts as an APK. Two readers with two sets of words would drift apart
+         exactly where they must agree.
        apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
@@ -42,9 +51,15 @@ def ids_from(doc):
     for k in ID_KEYS:
         if usable(doc.get(k)):
             out[k] = doc[k].strip()
-    for k in ('version', 'versionName'):
+    # The version a document names, under the name it has now or the one it had before CORTEX's package
+    # identity gave the site's version a name of its own (2026-12-14): site_version and version land in the
+    # same bucket, so a package made before that rename still compares with a site that publishes `version`.
+    for k in ('version', 'site_version'):
         if usable(doc.get(k)):
-            out[k] = doc[k].strip()
+            out['version'] = doc[k].strip()
+            break
+    if usable(doc.get('versionName')):
+        out['versionName'] = doc['versionName'].strip()
     if usable(doc.get('commit')):
         out['commit'] = doc['commit'].strip()
     return out
@@ -71,6 +86,38 @@ def read_packaged(apk):
     return found, None
 
 
+def read_declaration(apk):
+    """An artifact that STATES it has no web build, rather than omitting one.
+
+    STASH is the case: its identity document carries web_build: "none", build: null, a note saying its
+    assets are locales only, and a payload id for the bytes it does carry. Read as "no build id", that
+    document is the same COULD-NOT-RUN as a product that simply failed to stamp itself - the shrug the
+    document was written to end. So the declaration gets its own verdict, and it is deliberately narrow:
+    only web_build exactly "none" counts, a missing web_build falls through to the ordinary read, and a
+    document that says "none" and also names a web build contradicts itself and is not trusted."""
+    try:
+        zf = zipfile.ZipFile(apk)
+    except Exception:
+        return None, None, None
+    for name in zf.namelist():
+        if not name.startswith('assets/') or not PACKAGED_PATTERN.search(name):
+            continue
+        try:
+            doc = json.loads(zf.read(name).decode('utf-8', 'replace'))
+        except Exception:
+            continue
+        if not isinstance(doc, dict):
+            continue
+        wb = doc.get('web_build')
+        if isinstance(wb, str) and wb.strip().lower() == 'none':
+            if usable(doc.get('build')) or usable(doc.get('stamp')):
+                return None, None, ('it declares web_build "none" and also names a web build (%s), so the '
+                                    'document contradicts itself' % (doc.get('build') or doc.get('stamp')))
+            note = doc.get('note')
+            return name, (note.strip() if isinstance(note, str) else ''), None
+    return None, None, None
+
+
 def fetch(url):
     """curl, not urllib: the sites sit behind Cloudflare, which answers urllib's own user agent with 403
     and would have made this check report that a product serves no build. curl is on every runner and in
@@ -86,7 +133,16 @@ def fetch(url):
 
 
 def read_site(site):
+    """EVERY identity document the site serves, merged, not the first one that answers.
+
+    ORION is why: its build.json carries stamp orion-web-v562 and its version.json carries build
+    b9d5d3d88de4. Reading only the first document that answered compared the APK's stamp against the site's
+    build - two things of different kinds deciding a question, which is the rule this file exists to keep.
+    Merging lets the best pair win: a stamp against a stamp when both sides have one, exactly as the
+    docstring above promises. The documents that answered are printed either way, so a site whose two
+    documents disagree is visible rather than averaged away."""
     if site.startswith('http://') or site.startswith('https://'):
+        merged, docs = {}, []
         for doc in SITE_DOCS:
             url = site.rstrip('/') + '/' + doc
             raw = fetch(url)
@@ -96,14 +152,37 @@ def read_site(site):
                 ids = ids_from(json.loads(raw.decode('utf-8', 'replace')))
             except Exception:
                 continue
-            if ids:
-                return ids, url
-        return None, 'it served neither version.json nor build.json with a build id in it'
+            if not ids:
+                continue
+            docs.append(doc)
+            for k, v in ids.items():
+                merged.setdefault(k, v)
+        if not merged:
+            return None, 'it served neither version.json nor build.json with a build id in it'
+        return merged, '%s [%s]' % (site.rstrip('/'), ' + '.join(docs))
     try:
         with open(site, encoding='utf-8') as f:
             return ids_from(json.load(f)), site
     except Exception as e:
         return None, 'the file could not be read (%s)' % e
+
+
+def kind(v):
+    """What KIND of thing an id is, because two ids of different kinds must never decide a question.
+
+    This file already learned it once with an 8-hex id against a 16-hex fingerprint. ORION is the second
+    lesson: its APK carries "build": "orion-web-v280" - a stamp, whatever the key is called - while its site
+    answers "build": "b9d5d3d88de4" in version.json and "stamp": "orion-web-v562" in build.json. Comparing by
+    key name put a stamp against a fingerprint; comparing by shape pairs the two stamps, which is the only
+    pair that can be ordered."""
+    s = (v or '').strip()
+    if re.fullmatch(r'v?[0-9a-fA-F]{7,40}', s):
+        return 'fingerprint'
+    if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*-v[0-9A-Za-z.]+', s):
+        return 'stamp'
+    if re.fullmatch(r'\d+(\.\d+)*', s):
+        return 'version'
+    return 'other'
 
 
 def vparts(v):
@@ -132,6 +211,14 @@ CASES = [
     # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
     ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'IN STEP'),
+    # The shape CORTEX's package carries from 2026-12-14: the site's version named site_version, and the
+    # app's own version beside it. The site still publishes `version`, and the two have to compare - so the
+    # case carries no build id at all, because with one the comparison would be made on the build and this
+    # would prove nothing about the rename.
+    ('in step with the site version named', {'assets/version.json': '{"product":"x","site_version":"1.0.0","package":{"name":"x","version":"9.9.9","versionCode":999}}'},
+     '{"product":"x","version":"1.0.0"}', 0, 'IN STEP'),
+    ('behind, with the site version named', {'assets/version.json': '{"product":"x","site_version":"1.0.0","package":{"name":"x","version":"9.9.9","versionCode":999}}'},
+     '{"product":"x","version":"1.0.2"}', 1, 'BEHIND'),
     ('behind by version', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},
@@ -140,6 +227,27 @@ CASES = [
      '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable'),
     ('a stamp against a stamp', {'assets/www/build-stamp.json': '{"stamp":"nur-web-v239","build":"null"}'},
      '{"stamp":"nur-web-v239","build":"82ba5229"}', 0, 'comparing stamp'),
+    # ORION's shape: the APK calls its stamp "build", the site answers a fingerprint under "build" and the
+    # stamp under "stamp". Comparing by key name put a stamp against a fingerprint; by shape it pairs the two
+    # stamps, which is the only pair that can be ordered.
+    ('a stamp named build against a site that splits its ids',
+     {'assets/www/version.json': '{"build":"orion-web-v280","version":"0.3.3"}'},
+     '{"stamp":"orion-web-v562","build":"b9d5d3d88de4","version":"0.3.16"}', 1, 'against the site\'s stamp'),
+    # STASH's shape: a document that states it has no web build. The verdict is its own, and the same
+    # document with the declaration removed must still be COULD-NOT-RUN - otherwise the branch would swallow
+    # a product that simply failed to stamp itself.
+    ('an artifact that declares it has no web build',
+     {'assets/version.json': '{"product":"stash","web_build":"none","build":null,"payload":"pe3b0c44","version":"1.0.14","note":"STASH packages no web page: its assets are locales only"}'},
+     '{"build":"vAAAA"}', 4, 'NO WEB BUILD'),
+    ('the same document with no web_build declaration',
+     {'assets/version.json': '{"product":"stash","build":null,"payload":"pe3b0c44","version":"1.0.14"}'},
+     '{"build":"vAAAA"}', 3, 'COULD-NOT-RUN'),
+    ('a document that declares no web build and also names one',
+     {'assets/version.json': '{"web_build":"none","build":"vAAAA","version":"1.0.0"}'},
+     '{"build":"vAAAA"}', 3, 'contradicts itself'),
+    # A published identity document instead of an artifact: the same pairing, the same verdicts.
+    ('a document that names an older build', {'__doc__': '{"product":"x","build":"vAAAA","version":"1.0.0","container":"mac"}'},
+     '{"build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('a site that names no build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x"}', 3, 'COULD-NOT-RUN'),
     ('an artifact that names no build', {'assets/notes.txt': 'hello'},
@@ -153,9 +261,13 @@ def _fixtures(tmp):
     made = []
     for i, (name, members, site, want_rc, want_word) in enumerate(CASES):
         apk = os.path.join(tmp, 'apk-%d.apk' % i)
-        with zipfile.ZipFile(apk, 'w') as zf:
-            for member, body in members.items():
-                zf.writestr(member, body)
+        if '__doc__' in members:
+            with open(apk, 'w', encoding='utf-8') as f:
+                f.write(members['__doc__'])
+        else:
+            with zipfile.ZipFile(apk, 'w') as zf:
+                for member, body in members.items():
+                    zf.writestr(member, body)
         site_path = os.path.join(tmp, 'site-%d.json' % i)
         if site is not None:
             with open(site_path, 'w', encoding='utf-8') as f:
@@ -170,7 +282,8 @@ def suite(script, tmp):
     """Run every case against one script. Returns (passed, failed) lists of names."""
     passed, failed = [], []
     for name, apk, site, want_rc, want_word in _fixtures(tmp):
-        r = subprocess.run([sys.executable, script, '--apk', apk, '--site', site, '--product', 'x'],
+        flag = '--doc' if open(apk, 'rb').read(1) == b'{' else '--apk'
+        r = subprocess.run([sys.executable, script, flag, apk, '--site', site, '--product', 'x'],
                            capture_output=True, text=True, timeout=120)
         out = (r.stdout or '') + (r.stderr or '')
         if r.returncode == want_rc and want_word in out:
@@ -220,46 +333,108 @@ def main():
     if '--self-test' in sys.argv[1:]:
         return self_test()
     ap = argparse.ArgumentParser()
-    ap.add_argument('--apk', required=True)
+    ap.add_argument('--apk')
+    ap.add_argument('--doc')
     ap.add_argument('--site', required=True)
     ap.add_argument('--product', default='')
     a = ap.parse_args()
+    if not a.apk and not a.doc:
+        print('usage: apk-vs-site.py (--apk FILE | --doc FILE) --site URL|FILE')
+        return 2
     label = a.product or 'this product'
 
-    cands, why = read_packaged(a.apk)
-    if cands is None:
-        print('COULD-NOT-RUN %s: %s' % (label, why))
-        return 3
+    if a.doc:
+        # The published document is the artifact's own statement about itself, so it is read exactly as a
+        # document inside an APK is read - including the no-web-build declaration, which a desktop release can
+        # make for the same reason a phone package can.
+        try:
+            with open(a.doc, encoding='utf-8') as f:
+                doc = json.load(f)
+        except Exception as e:
+            print('COULD-NOT-RUN %s: the identity document could not be read (%s)' % (label, e))
+            return 3
+        if not isinstance(doc, dict):
+            print('COULD-NOT-RUN %s: the identity document is not a JSON object, so it names no build' % label)
+            return 3
+        wb = doc.get('web_build')
+        if isinstance(wb, str) and wb.strip().lower() == 'none':
+            if usable(doc.get('build')) or usable(doc.get('stamp')):
+                print('COULD-NOT-RUN %s: it declares web_build "none" and also names a web build (%s), so the '
+                      'document contradicts itself' % (label, doc.get('build') or doc.get('stamp')))
+                return 3
+            print('NO WEB BUILD: %s declares web_build "none" in %s - there is nothing for it to be behind'
+                  % (label, a.doc))
+            return 4
+        ids = ids_from(doc)
+        if not ids:
+            print('COULD-NOT-RUN %s: the identity document names no build, stamp, payload or version, so there '
+                  'is nothing to compare' % label)
+            return 3
+        cands, why = [(a.doc, ids)], None
+    else:
+        decl, note, contradiction = read_declaration(a.apk)
+        if contradiction:
+            print('COULD-NOT-RUN %s: %s' % (label, contradiction))
+            return 3
+        if decl:
+            print('NO WEB BUILD: %s declares web_build "none" in %s - there is nothing for this APK to be '
+                  'behind, and that is the artifact saying so rather than a reader failing to find an id.%s'
+                  % (label, decl, ' ' + note if note else ''))
+            return 4
+
+        cands, why = read_packaged(a.apk)
+        if cands is None:
+            print('COULD-NOT-RUN %s: %s' % (label, why))
+            return 3
     sids, ssrc = read_site(a.site)
     if sids is None:
         print('COULD-NOT-RUN %s: %s, so the build the site is serving was not read' % (label, ssrc))
         return 3
 
-    # Like with like, and the best pair available: a stamp against a stamp, then a build against a build,
-    # then whatever the two sides actually share. The document that answered is printed either way.
-    key = None
-    pids, psrc = None, None
-    for k in ['stamp', 'build', 'payload', 'commit', 'version', 'versionName']:
-        if k not in sids:
-            continue
+    # Like with like, chosen by SHAPE first and key name second. Every id either side offers is a candidate,
+    # and the pair that wins is the one whose two values are the same kind of thing - two stamps, or two
+    # fingerprints - preferring the same key name when there is a choice. A pair of different kinds is used
+    # only when nothing else exists, and then the line says so, because that comparison cannot be ordered.
+    ORDER = ['stamp', 'build', 'payload', 'commit', 'version', 'versionName']
+    best, best_score = None, None
+    for pk in ORDER:
         for src, ids in cands:
-            if k in ids:
-                key, pids, psrc = k, ids, src
-                break
-        if key:
+            if pk not in ids:
+                continue
+            for sk in ORDER:
+                if sk not in sids:
+                    continue
+                # A pair under two different key names is allowed only when both values are a stamp or a
+                # fingerprint - the two kinds whose shape is the thing being matched. Two "other" values
+                # under different names (a payload against a build, say) are not a comparison, they are two
+                # different questions, and pairing them invents a verdict.
+                if pk != sk and kind(ids[pk]) not in ('stamp', 'fingerprint'):
+                    continue
+                same_kind = kind(ids[pk]) == kind(sids[sk])
+                score = (0 if same_kind else 1,
+                         0 if kind(ids[pk]) in ('stamp', 'fingerprint') else 1,
+                         0 if pk == sk else 1,
+                         ORDER.index(pk), ORDER.index(sk))
+                if best is None or score < best_score:
+                    best, best_score = (pk, sk, ids[pk], sids[sk], src), score
             break
-    if key is None:
+    if best is None:
         named = '; '.join('%s names %s' % (src, sorted(ids)) for src, ids in cands)
         print('COULD-NOT-RUN %s: the artifact (%s) and the site (%s) share no build id, so nothing was '
               'compared' % (label, named, sorted(sids) or 'no id'))
         return 3
 
-    P, S = pids[key], sids[key]
+    pk, sk, P, S, psrc = best
+    pids = dict(next(ids for src, ids in cands if src == psrc))
     pver, sver = pids.get('version') or pids.get('versionName'), sids.get('version') or sids.get('versionName')
     print('packaged: %s%s%s  [%s]' % (P, ' (version %s)' % pver if pver else '',
                                       ' from commit %s' % pids['commit'] if pids.get('commit') else '', psrc))
     print('site:     %s%s  [%s]' % (S, ' (version %s)' % sver if sver else '', ssrc))
-    print('comparing %s' % key)
+    if pk == sk:
+        print('comparing %s (%s against %s)' % (pk, kind(P), kind(S)))
+    else:
+        print('comparing the artifact\'s %s against the site\'s %s - the only pair of the same kind (%s against %s)'
+              % (pk, sk, kind(P), kind(S)))
 
     if P == S:
         print('IN STEP: %s packages the build its site is serving (%s). What he installs is what the page shows.' % (label, P))

@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /* Stamp the served page with the build it belongs to.
  *
- * Not ferry/tools/stamp-build.mjs. That one derives FERRY's own version id from a hash of FERRY's tree and
- * has --print and --verify; this one stamps a page directory (--src, --out, --product) and has neither.
- * Two files with the same name doing different jobs cost an hour on 2026-12-13 because a report about one
- * was read against the other.
+ * NAME COLLISION, and it cost a wrong instruction on 2026-12-13: there is a second stamp-build.mjs in this
+ * repository - ferry/tools/stamp-build.mjs, on the ferry branch - which stamps FERRY's own id from FERRY's own
+ * tree and carries --print and --verify. This file is the shared tool for products whose page is served from a
+ * web directory, and it has --src, --out and --product and no --verify. A note that says "run stamp-build
+ * --verify" is therefore ambiguous, and the wrong reading is a usage refusal at best. If you are looking for a
+ * mode this file does not list in its usage line below, you are probably in the wrong file.
+ *
  *
  * The point of <meta name="build"> is that anyone can ask a browser which build it is holding and get an
  * answer that came from the build, not from a release note. That only works if the value is written when
@@ -83,6 +86,32 @@ if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec
 
 /* The rule the version check applies, in one function so --self-test drives the same code the run does: a
  * fixture for a rule the production path never calls is not a fixture for the production path. */
+/* Who owns the number, in one function for the same reason versionVerdict is one: the run and the
+ * fixtures must drive the same code. A stamp that preserves whatever it finds cannot notice that the thing
+ * it preserves is behind - on 2026-12-13 the desk source said 2.2.40 while ident-web's stamp said 2.2.38,
+ * and the tool wrote 2.2.38. So the caller names the authority, or says the tree is the only place the
+ * number lives, and saying neither is a refusal rather than a silent preserve. */
+export function versionAuthority({ fromFlag, fromPath, authorityVersion, existingVersion, treeIsAuthority, acceptChange }) {
+  if (fromFlag && treeIsAuthority) {
+    return { code: 1, message: 'FAIL [stamp-build]: --version-from and --version-authority-is-this-tree contradict each other; name one authority, not two' };
+  }
+  if (!fromFlag && !treeIsAuthority) {
+    return { code: 1, message: `FAIL [stamp-build]: no version authority was named. This tool used to preserve whatever version.json already carried${existingVersion ? ` (${existingVersion} here)` : ''}, which cannot notice that the number is behind its own product. Pass --version-from <package.json> for a product whose number has an authority, or --version-authority-is-this-tree for a tree that is the only place the number lives. Nothing was written.` };
+  }
+  if (treeIsAuthority) return { code: 0, message: 'the tree is the only place this number lives; preserving it' };
+  if (!authorityVersion) {
+    return { code: 1, message: `FAIL [stamp-build]: --version-from ${fromPath} carries no version field, so there is no authority to take the number from` };
+  }
+  /* A placeholder is not an advertised number. PRISM's tree carries "unstamped" until a deploy writes the
+   * real one, and refusing to replace it would stop every first stamp of every tree - the refusal exists
+   * for a number that people are reading, not for a marker that says there is none yet. */
+  const advertised = existingVersion && /^\d+\.\d+\.\d+$/.test(String(existingVersion));
+  if (advertised && existingVersion !== authorityVersion && !acceptChange) {
+    return { code: 1, message: `FAIL [stamp-build]: the stamp says ${existingVersion} and the authority ${fromPath} says ${authorityVersion}. That is a change of the advertised number, so it is refused rather than written: pass --accept-version-change once you mean it, or fix whichever of the two is wrong. Nothing was written.` };
+  }
+  return { code: 0, message: existingVersion && existingVersion !== authorityVersion ? `the stamp said ${existingVersion} and the authority ${fromPath} says ${authorityVersion}; writing the authority's number` : `the number comes from ${fromPath}: ${authorityVersion}` };
+}
+
 export function versionVerdict(treeVersion, servedVersion, versionPath) {
   const semver = (v) => (/^\d+\.\d+\.\d+$/.test(String(v || '')) ? String(v).split('.').map(Number) : null);
   const served = semver(servedVersion);
@@ -116,8 +145,37 @@ function selfTest() {
     if (want === 1 && !/backwards|not x\.y\.z/.test(got.message)) { console.log(`FAIL: ${label} refused without saying why (${got.message})`); bad = 1; continue; }
     console.log(`PASS ${label} -> ${got.code}`);
   }
+  /* The authority fixtures. The first is the defect itself: on 2026-12-13 the tree's stamp said 2.2.38,
+   * the desk source said 2.2.40, and the tool preserved 2.2.38 because nobody had told it who owned the
+   * number. A run that names no authority now refuses instead of preserving. */
+  const authCases = [
+    ['no authority named refuses and names the number it would have preserved',
+      { fromFlag: false, fromPath: null, authorityVersion: null, existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: false }, 1, /no version authority was named.*2\.2\.38/],
+    ['the tree as the only authority preserves, when it is said out loud',
+      { fromFlag: false, fromPath: null, authorityVersion: null, existingVersion: '2.2.38', treeIsAuthority: true, acceptChange: false }, 0, /preserving/],
+    ['an authority that disagrees with the stamp refuses and names both',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: false }, 1, /stamp says 2\.2\.38.*sentrix-desk-src\/package\.json says 2\.2\.40/],
+    ['the same disagreement is written once the change is accepted',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: true }, 0, /writing the authority's number/],
+    ['a placeholder in the tree is replaced without asking',
+      { fromFlag: true, fromPath: 'prism/desk-src/package.json', authorityVersion: '1.0.126', existingVersion: 'unstamped', treeIsAuthority: false, acceptChange: false }, 0, /writing the authority's number/],
+    ['an authority that agrees writes quietly',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.40', treeIsAuthority: false, acceptChange: false }, 0, /the number comes from/],
+    ['an authority with no number refuses rather than writing null',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: null, existingVersion: '2.2.40', treeIsAuthority: false, acceptChange: false }, 1, /carries no version field/],
+    ['two authorities named at once refuse',
+      { fromFlag: true, fromPath: 'p.json', authorityVersion: '2.2.40', existingVersion: '2.2.40', treeIsAuthority: true, acceptChange: false }, 1, /contradict each other/],
+  ];
+  const authorityFailures = [];
+  for (const [label, args, want, re] of authCases) {
+    const got = versionAuthority(args);
+    if (got.code !== want) { authorityFailures.push(`${label} returned ${got.code}, expected ${want} (${got.message})`); continue; }
+    if (!re.test(got.message)) { authorityFailures.push(`${label} refused without naming what it saw (${got.message})`); continue; }
+    console.log(`PASS ${label} -> ${got.code}`);
+  }
+  for (const f of authorityFailures) { console.log(`FAIL: ${f}`); bad = 1; }
   if (bad) return 1;
-  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, and a version that cannot be ordered refuses');
+  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases and 8 authority cases');
   return 0;
 }
 
@@ -131,6 +189,29 @@ try {
   const prev = JSON.parse(fs.readFileSync(path.join(out, 'version.json'), 'utf8'));
   if (prev && typeof prev.version === 'string' && prev.version) productVersion = prev.version;
 } catch (e) { /* no previous version.json, or not JSON: null is the honest answer */ }
+
+/* Where the number comes from, when a caller names it. This tool preserves the version already in the
+ * tree, which is right for a tree that is the only place the number lives - and wrong for a product
+ * whose number has an authority elsewhere. IDENT's does: sentrix-desk-src/package.json is what ships,
+ * and the APK guard says so in as many words ("the store build carries the product's number: bump the
+ * tree, commit it, then release"). On 2026-12-13 the desk source said 2.2.40 and this tool wrote
+ * 2.2.38, because 2.2.38 was what the tree already carried: a preserve tool cannot notice that the
+ * thing it preserves is behind. So a caller can name the source, and the number it writes is that
+ * one - still refusing to move backwards when --served-version says what the site serves. */
+const versionFrom = opt('--version-from');
+const treeIsAuthority = argv.includes('--version-authority-is-this-tree');
+const acceptChange = argv.includes('--accept-version-change');
+let authorityVersion = null;
+if (versionFrom) {
+  try { authorityVersion = JSON.parse(fs.readFileSync(versionFrom, 'utf8')).version || null; }
+  catch (e) { console.error(`FAIL [stamp-build]: --version-from ${versionFrom} could not be read (${e.code || e.message}), so there is no authority to take the number from. Nothing was written.`); process.exit(1); }
+}
+/* Decided before anything is written: a refusal that comes after the page has been rewritten says
+ * "nothing was written" over a tree that has already changed, and this file's history has one of those. */
+const authority = versionAuthority({ fromFlag: !!versionFrom, fromPath: versionFrom, authorityVersion, existingVersion: productVersion, treeIsAuthority, acceptChange });
+if (authority.code !== 0) { console.error(authority.message); process.exit(1); }
+console.log(authority.message);
+if (versionFrom && authorityVersion) productVersion = authorityVersion;
 
 /* The version this tool preserves is the one already in the tree, and a tree can be behind the site it
  * deploys to. On 12 Dec LUCID's tree carried 1.10.17 while the site served 1.10.18, so a person following a
@@ -164,8 +245,15 @@ if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: t
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
 if (spec.content_addressed) {
-  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out], { encoding: 'utf8' }).trim();
-  if (!/^v[0-9a-f]{7}$/.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id`); process.exit(1); }
+  // The output directory is not a git tree, and it must not pretend to be one: the bytes hashed are the
+  // output's, and the list of files that belong in the build comes from the source tree's git. Without
+  // this the derivation refuses on the very directory the stamp just wrote (PRISM deploy 49161849435).
+  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
+  /* The shape comes from the product's declaration when it has one: eon publishes 8 hex, every other product
+     7, and a reader that types 7 into itself refuses eon's correct id as "not a content id" (measured on
+     13 December 2026, the first time this stamper was run over eon's tree). */
+  const idPattern = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || '^v[0-9a-f]{7}$');
+  if (!idPattern.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id (expected ${idPattern})`); process.exit(1); }
   const before = fs.readFileSync(buildFilePath, 'utf8');
   const hit = before.match(specRe);
   if (!hit) { console.error(`FAIL [stamp-build]: ${spec.file} carries no line matching ${spec.regex} (products.json, ${product}) to write the derived id into`); process.exit(1); }
@@ -240,7 +328,7 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * pass - but they still ship, and a change to the worker alone moves what the site does without moving
  * the id. So the identity is the pair, and the guard keys on both. Same definition as the id: this calls
  * build-id.py rather than hashing here, so there is one implementation and not two. */
-const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--server-of', out], { encoding: 'utf8' }).trim();
+const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--server-of', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
 if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
 /* The definition the id came from, written beside it. A derivation is only comparable with another id
  * produced by the same definition, and 0e8a4b68 changed it on 2026-12-09 - so an id with no definition

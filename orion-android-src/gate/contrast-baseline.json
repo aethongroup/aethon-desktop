@@ -1022,5 +1022,205 @@
   424,
   44,
   14
+ ],
+ "800x336-dark-en-android|Files": 1.261,
+ "800x336-dark-en-android|Notes": 1.249,
+ "800x336-dark-en-android|Settings": 1.228,
+ "800x336-dark-en-android|System Monitor": 1.299,
+ "800x336-dark-en-android|Terminal": 1.274,
+ "800x336-dark-en-android|corep90|Files": 17.601,
+ "800x336-dark-en-android|corep90|Notes": 17.296,
+ "800x336-dark-en-android|corep90|Settings": 17.158,
+ "800x336-dark-en-android|corep90|System Monitor": 16.84,
+ "800x336-dark-en-android|corep90|Terminal": 17.168,
+ "800x336-dark-en-android|core|Files": 15.623,
+ "800x336-dark-en-android|core|Notes": 14.705,
+ "800x336-dark-en-android|core|Settings": 14.823,
+ "800x336-dark-en-android|core|System Monitor": 14.471,
+ "800x336-dark-en-android|core|Terminal": 14.864,
+ "800x336-dark-en-android|flat|Files": 1.213,
+ "800x336-dark-en-android|flat|Notes": 1.192,
+ "800x336-dark-en-android|flat|Settings": 1.198,
+ "800x336-dark-en-android|flat|System Monitor": 1.252,
+ "800x336-dark-en-android|flat|Terminal": 1.227,
+ "800x336-dark-en-android|rect|Files": [
+  57,
+  114,
+  22,
+  12
+ ],
+ "800x336-dark-en-android|rect|Notes": [
+  140,
+  114,
+  28,
+  12
+ ],
+ "800x336-dark-en-android|rect|Settings": [
+  307,
+  114,
+  38,
+  12
+ ],
+ "800x336-dark-en-android|rect|System Monitor": [
+  375,
+  114,
+  74,
+  12
+ ],
+ "800x336-dark-en-android|rect|Terminal": [
+  220,
+  114,
+  41,
+  12
+ ],
+ "800x336-light-en-android|Files": 1.993,
+ "800x336-light-en-android|Notes": 1.94,
+ "800x336-light-en-android|Settings": 1.816,
+ "800x336-light-en-android|System Monitor": 2.035,
+ "800x336-light-en-android|Terminal": 1.983,
+ "800x336-light-en-android|corep90|Files": 12.774,
+ "800x336-light-en-android|corep90|Notes": 12.936,
+ "800x336-light-en-android|corep90|Settings": 13.265,
+ "800x336-light-en-android|corep90|System Monitor": 13.887,
+ "800x336-light-en-android|corep90|Terminal": 12.923,
+ "800x336-light-en-android|core|Files": 10.974,
+ "800x336-light-en-android|core|Notes": 11.727,
+ "800x336-light-en-android|core|Settings": 11.8,
+ "800x336-light-en-android|core|System Monitor": 12.721,
+ "800x336-light-en-android|core|Terminal": 12.196,
+ "800x336-light-en-android|flat|Files": 1.952,
+ "800x336-light-en-android|flat|Notes": 1.908,
+ "800x336-light-en-android|flat|Settings": 1.791,
+ "800x336-light-en-android|flat|System Monitor": 1.985,
+ "800x336-light-en-android|flat|Terminal": 1.935,
+ "800x336-light-en-android|rect|Files": [
+  57,
+  114,
+  22,
+  12
+ ],
+ "800x336-light-en-android|rect|Notes": [
+  140,
+  114,
+  28,
+  12
+ ],
+ "800x336-light-en-android|rect|Settings": [
+  307,
+  114,
+  38,
+  12
+ ],
+ "800x336-light-en-android|rect|System Monitor": [
+  375,
+  114,
+  74,
+  12
+ ],
+ "800x336-light-en-android|rect|Terminal": [
+  220,
+  114,
+  41,
+  12
+ ],
+ "844x364-dark-en-android|Files": 1.261,
+ "844x364-dark-en-android|Notes": 1.249,
+ "844x364-dark-en-android|Settings": 1.228,
+ "844x364-dark-en-android|System Monitor": 1.299,
+ "844x364-dark-en-android|Terminal": 1.274,
+ "844x364-dark-en-android|corep90|Files": 17.555,
+ "844x364-dark-en-android|corep90|Notes": 17.199,
+ "844x364-dark-en-android|corep90|Settings": 17.401,
+ "844x364-dark-en-android|corep90|System Monitor": 17.218,
+ "844x364-dark-en-android|corep90|Terminal": 17.289,
+ "844x364-dark-en-android|core|Files": 15.54,
+ "844x364-dark-en-android|core|Notes": 14.456,
+ "844x364-dark-en-android|core|Settings": 15.627,
+ "844x364-dark-en-android|core|System Monitor": 15.487,
+ "844x364-dark-en-android|core|Terminal": 14.978,
+ "844x364-dark-en-android|flat|Files": 1.261,
+ "844x364-dark-en-android|flat|Notes": 1.249,
+ "844x364-dark-en-android|flat|Settings": 1.228,
+ "844x364-dark-en-android|flat|System Monitor": 1.299,
+ "844x364-dark-en-android|flat|Terminal": 1.274,
+ "844x364-dark-en-android|rect|Files": [
+  57,
+  114,
+  22,
+  12
+ ],
+ "844x364-dark-en-android|rect|Notes": [
+  140,
+  114,
+  28,
+  12
+ ],
+ "844x364-dark-en-android|rect|Settings": [
+  307,
+  114,
+  38,
+  12
+ ],
+ "844x364-dark-en-android|rect|System Monitor": [
+  375,
+  114,
+  74,
+  12
+ ],
+ "844x364-dark-en-android|rect|Terminal": [
+  220,
+  114,
+  41,
+  12
+ ],
+ "844x364-light-en-android|Files": 1.93,
+ "844x364-light-en-android|Notes": 1.888,
+ "844x364-light-en-android|Settings": 1.802,
+ "844x364-light-en-android|System Monitor": 2.069,
+ "844x364-light-en-android|Terminal": 1.936,
+ "844x364-light-en-android|corep90|Files": 12.765,
+ "844x364-light-en-android|corep90|Notes": 12.985,
+ "844x364-light-en-android|corep90|Settings": 12.676,
+ "844x364-light-en-android|corep90|System Monitor": 13.939,
+ "844x364-light-en-android|corep90|Terminal": 13.045,
+ "844x364-light-en-android|core|Files": 10.974,
+ "844x364-light-en-android|core|Notes": 11.835,
+ "844x364-light-en-android|core|Settings": 11.293,
+ "844x364-light-en-android|core|System Monitor": 12.904,
+ "844x364-light-en-android|core|Terminal": 12.333,
+ "844x364-light-en-android|flat|Files": 1.88,
+ "844x364-light-en-android|flat|Notes": 1.85,
+ "844x364-light-en-android|flat|Settings": 1.774,
+ "844x364-light-en-android|flat|System Monitor": 2.033,
+ "844x364-light-en-android|flat|Terminal": 1.891,
+ "844x364-light-en-android|rect|Files": [
+  57,
+  114,
+  22,
+  12
+ ],
+ "844x364-light-en-android|rect|Notes": [
+  140,
+  114,
+  28,
+  12
+ ],
+ "844x364-light-en-android|rect|Settings": [
+  307,
+  114,
+  38,
+  12
+ ],
+ "844x364-light-en-android|rect|System Monitor": [
+  375,
+  114,
+  74,
+  12
+ ],
+ "844x364-light-en-android|rect|Terminal": [
+  220,
+  114,
+  41,
+  12
  ]
 }

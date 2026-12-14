@@ -244,18 +244,18 @@ window.LUCIDTR["ht-HT"] = {
  "/undo — take the last change back": "/undo — defèt dènye chanjman an",
  "/save — save to this device": "/save — sove sou aparèy sa a",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Rès la se enstriksyon: li retounen kòm yon fichye konplè, ak chanjman yo ak Defèt.",
- "No project open. Start one in Code Canvas.": "Pa gen pwojè louvri. Kòmanse youn nan Kanva kòd.",
+ "No project open. Start one in Code Canvas.": "Pa gen pwojè louvri. Kòmanse youn nan Code Canvas.",
  "lines": "liy",
  "Name a file: /open index.html": "Non fichye a: /open index.html",
  "cut here, the file is longer": "koupe isit la, fichye a pi long",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Bwat sab. Li li epi modifye sèlman pwojè Kanva kòd sou aparèy sa a, anyen lòt.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Bwat sab. Li li epi modifye sèlman pwojè Code Canvas sou aparèy sa a, anyen lòt.",
  "Cancel": "Anile",
  "ran": "kouri",
  "Already running. Stop it first.": "Li deja ap kouri. Sispann an premye.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Kouri pwojè sa a nan bwat sab? Li pa ka li fichye w yo epi li pa ka ale sou rezo a.",
  "Cancelled. Nothing ran.": "Pa t ka kouri. Anyen pa kouri.",
  "Could not read the project.": "Pa t ka li pwojè a.",
- "The project is empty. Open Code Canvas and write something first.": "Pwojè a vid. Louvri Kanva kòd epi ekri yon bagay an premye.",
+ "The project is empty. Open Code Canvas and write something first.": "Pwojè a vid. Louvri Code Canvas epi ekri yon bagay an premye.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Ap kouri nan bwat sab. Sorti a parèt anba a; Sispann sou kote chan an.",
  "Stopped.": "Sispann.",
  "Undo": "Defèt",
@@ -310,4 +310,4 @@ window.LUCIDTR["ht-HT"] = {
  "Mini games": "Mini jwèt",
  "Small offline games that run inside the app.": "Ti jwèt offline ki kouri andedan app a.",
  "The preview did not open. Try again.": "Aperçu a pa t louvri. Eseye ankò."
-};
+,"Follow the phone":"Swiv telefòn nan","Could not check for updates.":"Pa t 'kapab tcheke pou mizajou.","{n} chats":"{n} chat","Attachments not ready":"Atachman yo pa pare","Audio saved ✓":"Odyo sove ✓","Could not add the photo":"Pa t 'kapab ajoute foto a","Full backup exported ✓":"Sovgad konplè ekspòte ✓","Kept on your device, and not removed when a chat is deleted.":"Kenbe sou aparèy ou an, epi yo pa retire lè yo efase yon chat.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Bezwen entènèt yon fwa pou chache bibliyotèk 3D la. Apre sa, li kouri soti nan kachèt.","No conversation":"Pa gen konvèsasyon","No projects yet":"Pa gen pwojè ankò","No saved attachments yet":"Pa gen okenn atachman sove ankò","No saved code yet. In any reply with code, tap “Save code”.":"Pa gen kòd ki sove ankò. Nan nenpòt repons ak kòd, tape \"Sove kòd\".","Not a valid backup":"Pa yon backup valab","Nothing to read":"Pa gen anyen pou li","Popup blocked":"Popup bloke","Preparing…":"Preparasyon…","Project name":"Non pwojè a","Projects group chats. Deleting a project only removes its name; the chats stay.":"Pwojè gwoup chat. Efase yon pwojè sèlman retire non li; chat yo rete.","Removed; chats kept":"Retire; chat kenbe","Restored — reloading":"Retabli - rechaje","Save audio":"Sove odyo","Saved to codes":"Sove nan kòd","code":"kòd"};

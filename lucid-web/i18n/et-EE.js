@@ -244,18 +244,17 @@ window.LUCIDTR["et-EE"] = {
  "/undo — take the last change back": "/undo — võta viimane muudatus tagasi",
  "/save — save to this device": "/save — salvesta sellesse seadmesse",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Kõik muu on juhis: see tuleb tagasi tervikfailina, koos diffi ja Võta tagasi nupuga.",
- "No project open. Start one in Code Canvas.": "Ükski projekt pole avatud. Alusta ühte koodilõuendil.",
  "lines": "rida",
  "Name a file: /open index.html": "Nimeta fail: /open index.html",
  "cut here, the file is longer": "lõigatud siin, fail on pikem",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Liivakast. Loeb ja muudab ainult selle seadme koodilõuendi projekti, mitte midagi muud.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Liivakast. Loeb ja muudab ainult selle seadme Code Canvas projekti, mitte midagi muud.",
  "Cancel": "Tühista",
  "ran": "käivitatud",
  "Already running. Stop it first.": "Juba töötab. Peata see enne.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Käivitada see projekt liivakastis? See ei saa sinu faile lugeda ega võrku pääseda.",
  "Cancelled. Nothing ran.": "Tühistatud. Midagi ei käivitatud.",
  "Could not read the project.": "Projekti ei saanud lugeda.",
- "The project is empty. Open Code Canvas and write something first.": "Projekt on tühi. Ava koodilõuend ja kirjuta enne midagi.",
+ "The project is empty. Open Code Canvas and write something first.": "Projekt on tühi. Ava Code Canvas ja kirjuta enne midagi.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Töötab liivakastis. Väljund ilmub alla; Peata on sisestusvälja kõrval.",
  "Stopped.": "Peatatud.",
  "Undo": "Võta tagasi",
@@ -331,5 +330,7 @@ window.LUCIDTR["et-EE"] = {
  "Restored — reloading": "Taastatud — laaditakse uuesti",
  "Save audio": "Salvesta heli",
  "Saved to codes": "Salvestatud koodidesse",
- "code": "code"
-};
+ "code": "code",
+ "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida.",
+ "No project open. Start one in Code Canvas.": "Ei ole avatud projekti. Alusta üht Code Canvas-is."
+,"Follow the phone":"Jälgi telefoni"};

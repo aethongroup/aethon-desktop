@@ -50,7 +50,9 @@ for l in (WANT or sorted(report, key=lambda x: -len(report[x]))):
     samples = []
     for i in range(0, len(todo), 200):
         batch = todo[i:i+200]
-        payload = json.dumps({"source": "en", "target": l, "strings": batch, "model": "llama"})
+        # The worker records spend per product, but only for a caller that names itself: without this
+        # key CORTEX's translation spend is booked with every other unnamed caller in one bucket.
+        payload = json.dumps({"product": "cortex", "source": "en", "target": l, "strings": batch, "model": "llama"})
         open('/tmp/_mp.json', 'w').write(payload)
         j = {'results': []}
         for attempt in range(3):

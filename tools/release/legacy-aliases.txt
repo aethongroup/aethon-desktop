@@ -1,0 +1,139 @@
+# The legacy aliases, kept here so cutting them is one copy and not a reconstruction.
+
+Nothing in this file is deployed from here. It is the exact text of two families of rule that the
+generator writes today and that the table cannot afford to keep: on 2026-12-13 a _redirects whose head
+carries splat rules applies only its first hundred entries and silently drops the rest, and this table
+is 232.
+
+  * 103 legacy 301 aliases - /<product>/<os> and /<sentrix>/<os>, redirecting to /latest/<product>/<os>.
+    Nothing in the record (50 messages, 47 distinct paths) has ever named one. If one turns up dead,
+    the line below is the whole fix: paste it back into the generated _redirects, or add it to the
+    generator beside the block that writes them.
+  * 17 bare /dl/<product> rollups - one hop to the root of the site, for a shape nothing names.
+
+Both are regenerated from the product table, so this file is a record and a restore source, not a
+second copy to maintain. It was taken from the tree generated on 2026-12-13 at commit HEAD.
+
+# ---- legacy 301 aliases (103) ----
+/forge/windows /latest/forge/windows 301
+/forge/linux /latest/forge/linux 301
+/forge/linux-deb /latest/forge/linux-deb 301
+/forge/mac /latest/forge/mac 301
+/forge/mac-intel /latest/forge/mac-intel 301
+/forge/android /latest/forge/android 301
+/forge/web /latest/forge/web 301
+/forge/mac-arm64 /latest/forge/mac 301
+/forge/mac-x64 /latest/forge/mac-intel 301
+/eon/windows /latest/eon/windows 301
+/eon/linux /latest/eon/linux 301
+/eon/linux-deb /latest/eon/linux-deb 301
+/eon/mac /latest/eon/mac 301
+/eon/mac-intel /latest/eon/mac-intel 301
+/eon/android /latest/eon/android 301
+/eon/web /latest/eon/web 301
+/eon/mac-arm64 /latest/eon/mac 301
+/eon/mac-x64 /latest/eon/mac-intel 301
+/lucid/windows /latest/lucid/windows 301
+/lucid/linux /latest/lucid/linux 301
+/lucid/linux-deb /latest/lucid/linux-deb 301
+/lucid/mac /latest/lucid/mac 301
+/lucid/mac-intel /latest/lucid/mac-intel 301
+/lucid/android /latest/lucid/android 301
+/lucid/web /latest/lucid/web 301
+/lucid/mac-arm64 /latest/lucid/mac 301
+/lucid/mac-x64 /latest/lucid/mac-intel 301
+/ident/windows /latest/ident/windows 301
+/ident/linux /latest/ident/linux 301
+/ident/linux-deb /latest/ident/linux-deb 301
+/ident/mac /latest/ident/mac 301
+/ident/mac-intel /latest/ident/mac-intel 301
+/ident/android /latest/ident/android 301
+/ident/mac-arm64 /latest/ident/mac 301
+/ident/mac-x64 /latest/ident/mac-intel 301
+/prism/windows /latest/prism/windows 301
+/prism/linux /latest/prism/linux 301
+/prism/linux-deb /latest/prism/linux-deb 301
+/prism/mac /latest/prism/mac 301
+/prism/mac-intel /latest/prism/mac-intel 301
+/prism/android /latest/prism/android 301
+/prism/web /latest/prism/web 301
+/prism/mac-arm64 /latest/prism/mac 301
+/prism/mac-x64 /latest/prism/mac-intel 301
+/cortex/windows /latest/cortex/windows 301
+/cortex/linux /latest/cortex/linux 301
+/cortex/linux-deb /latest/cortex/linux-deb 301
+/cortex/mac /latest/cortex/mac 301
+/cortex/mac-intel /latest/cortex/mac-intel 301
+/cortex/android /latest/cortex/android 301
+/cortex/mac-arm64 /latest/cortex/mac 301
+/cortex/mac-x64 /latest/cortex/mac-intel 301
+/redline/windows /latest/redline/windows 301
+/redline/linux /latest/redline/linux 301
+/redline/linux-deb /latest/redline/linux-deb 301
+/redline/mac /latest/redline/mac 301
+/redline/mac-intel /latest/redline/mac-intel 301
+/redline/android /latest/redline/android 301
+/redline/mac-arm64 /latest/redline/mac 301
+/redline/mac-x64 /latest/redline/mac-intel 301
+/almahdy/android /latest/almahdy/android 301
+/stash/android /latest/stash/android 301
+/nur/windows /latest/nur/windows 301
+/nur/linux /latest/nur/linux 301
+/nur/linux-deb /latest/nur/linux-deb 301
+/nur/mac /latest/nur/mac 301
+/nur/mac-intel /latest/nur/mac-intel 301
+/nur/android /latest/nur/android 301
+/nur/mac-arm64 /latest/nur/mac 301
+/nur/mac-x64 /latest/nur/mac-intel 301
+/alhayat/windows /latest/alhayat/windows 301
+/alhayat/linux /latest/alhayat/linux 301
+/alhayat/linux-deb /latest/alhayat/linux-deb 301
+/alhayat/mac /latest/alhayat/mac 301
+/alhayat/mac-intel /latest/alhayat/mac-intel 301
+/alhayat/android /latest/alhayat/android 301
+/alhayat/mac-arm64 /latest/alhayat/mac 301
+/alhayat/mac-x64 /latest/alhayat/mac-intel 301
+/orion/windows /latest/orion/windows 301
+/orion/linux /latest/orion/linux 301
+/orion/linux-deb /latest/orion/linux-deb 301
+/orion/mac /latest/orion/mac 301
+/orion/mac-intel /latest/orion/mac-intel 301
+/orion/android /latest/orion/android 301
+/orion/mac-arm64 /latest/orion/mac 301
+/orion/mac-x64 /latest/orion/mac-intel 301
+/cortex-full/android /latest/cortex-full/android 301
+/ferry/windows /latest/ferry/windows 301
+/ferry/linux /latest/ferry/linux 301
+/ferry/linux-deb /latest/ferry/linux-deb 301
+/ferry/mac /latest/ferry/mac 301
+/ferry/mac-intel /latest/ferry/mac-intel 301
+/ferry/android /latest/ferry/android 301
+/ferry/mac-arm64 /latest/ferry/mac 301
+/ferry/mac-x64 /latest/ferry/mac-intel 301
+/sentrix/windows /latest/ident/windows 301
+/sentrix/linux /latest/ident/linux 301
+/sentrix/linux-deb /latest/ident/linux-deb 301
+/sentrix/mac /latest/ident/mac 301
+/sentrix/mac-intel /latest/ident/mac-intel 301
+/sentrix/android /latest/ident/android 301
+/sentrix/mac-arm64 /latest/ident/mac 301
+/sentrix/mac-x64 /latest/ident/mac-intel 301
+
+# ---- bare /dl rollups (17) ----
+/dl/versions /versions.json 302
+/dl/forge / 302
+/dl/eon / 302
+/dl/lucid / 302
+/dl/ident / 302
+/dl/prism / 302
+/dl/cortex / 302
+/dl/redline / 302
+/dl/almahdy https://github.com/aethongroup/aethon-desktop/releases/download/almahdy-android-v1.0.23/Almahdy-Android-1.0.23-release.apk 302
+/dl/stash https://github.com/aethongroup/aethon-desktop/releases/download/stash-android-v1.0.13/stash.apk 302
+/dl/nur / 302
+/dl/alhayat / 302
+/dl/orion / 302
+/dl/orion-sim / 302
+/dl/cortex-full https://github.com/aethongroup/aethon-desktop/releases/download/cortex-full-android-v5.16.16/CORTEX-Full-Android-5.16.16-release.apk 302
+/dl/ferry / 302
+/dl/sentrix / 302

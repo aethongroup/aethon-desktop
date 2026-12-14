@@ -24,6 +24,10 @@
 # refuses a debuggable APK - so this gate reads the page through the signals the page and the wrapper
 # already emit, and never through the accessibility tree, which sees one WebView node with no text.
 set -uo pipefail
+# The package id is the APK's own, read out of it below. The value here is only the fixture the self-test
+# plants: a proof that takes the package id from a line in this file measures whatever happens to be
+# installed under that name, which on this repository is the plain package that is already on the emulator
+# while a Full build is the thing being proved.
 PKG=com.aethon.omniverse
 ACT="$PKG/.MainActivity"
 TAG=CORTEX
@@ -68,15 +72,69 @@ judge_shade() {
   return 0
 }
 
-# judge_services <dumpsys activity services> - a service of this app's own is a failure; chromium's and
-# androidx's are the WebView's and are named here rather than dropped quietly.
+# judge_services <dumpsys activity services> [expected service class] - a service of this app's own is a
+# failure, with one named exception: a package that declares the notification listener exists to run one.
+# chromium's and androidx's are the WebView's and are named here rather than dropped quietly.
+#
+# The second argument is not a relaxation, it is the other half of the same assertion. For the Full package
+# "no service of its own" is false by design - the listener IS the difference between the two editions - so
+# the proof requires that service to be there and still refuses any other. Passing nothing (the plain
+# package) keeps the original rule exactly.
 judge_services() {
-  local d="$1" ours
+  local d="$1" want="${2:-}" ours rest
   ours=$(printf '%s' "$d" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' || true)
+  if [ -n "$want" ]; then
+    if ! printf '%s\n' "$ours" | grep -q -- "$want"; then
+      echo "FAIL: this package declares the notification listener ($want) and it is not registered while the app is backgrounded"
+    fi
+    rest=$(printf '%s\n' "$ours" | grep -v -- "$want" || true)
+    if [ -n "$rest" ]; then
+      echo "FAIL: the app registers a service of its own beside the listener:"
+      printf '%s\n' "$rest" | sed 's/^/      /'
+    fi
+    return 0
+  fi
   if [ -n "$ours" ]; then
     echo "FAIL: the app registers a service of its own while backgrounded:"
     printf '%s\n' "$ours" | sed 's/^/      /'
   fi
+  return 0
+}
+
+# post_notification <tag> <text> - plant a notification from the shell, which is another app's from the
+# app's point of view. The remote command goes over as one quoted argument on purpose: handed over as
+# separate arguments, the device shell re-splits them, the title loses its space and the tag loses its
+# first five letters. Run 49240750459 asked for tag "cortexproof" and the device posted tag "proof", so the
+# proof went red saying the listener never received a notification it had in fact received.
+post_notification() {
+  adb shell "cmd notification post -S bigtext -t 'CORTEX proof' '$1' '$2'"
+}
+
+# band_diff <a.png> <b.png> - mean luma difference across the notification band, or nothing when the two frames
+# cannot be compared. The band is the lower third, where the app draws its list; the header and the tiles sit
+# above it, so a clock change is not counted as a row arriving. Measured on run 49246358951's frames: identical
+# frames give 0, and two different screens give 13-14.
+band_diff() {
+  command -v ffmpeg >/dev/null 2>&1 || return 1
+  local out
+  out=$(ffmpeg -hide_banner -nostdin -loglevel error -i "$1" -i "$2" -filter_complex \
+    "[0:v]crop=iw:ih*35/100:0:ih*60/100,format=gray[a];[1:v]crop=iw:ih*35/100:0:ih*60/100,format=gray[b];[a][b]blend=all_mode=difference,signalstats,metadata=print:file=-" \
+    -f null - 2>&1 | sed -n 's/.*signalstats.YAVG=//p' | head -1)
+  [ -n "$out" ] || return 1
+  printf '%s' "$out"
+}
+
+# judge_listener <logcat> <tag> - empty when the listener received the notification planted for it. The
+# wrapper logs "received <key>" the moment the listener is called, before it decides whether the page can
+# take it, so this reads the listener and not the bridge. A package whose whole purpose is the shade that
+# never logs a receive is a package that does not read the shade, whatever else is green.
+judge_listener() {
+  local log="$1" tag="$2" got
+  if printf '%s' "$log" | grep -q "received .*$tag"; then return 0; fi
+  # The keys the listener did receive, so a tag the device posted differently is visible as itself instead of
+  # as "never received": run 49240750459 reported exactly that, because the tag had been split in transit.
+  got=$(printf '%s' "$log" | sed -n 's/.*OMNINOTIF: received \([^ ]*\).*/\1/p' | head -3 | tr '\n' ' ')
+  echo "FAIL: the notification listener never received the notification planted for it (tag $tag), so the package that exists to read the shade does not read it${got:+ - what it did receive: $got}"
   return 0
 }
 
@@ -172,6 +230,30 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
   want_shade "our own notification is refused" "NotificationRecord(0x2: pkg=$PKG user=0)" "is in the shade"
   if [ -z "$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}")" ]; then echo "PASS self-test: chromium's service is exempt and named as exempt"; else echo "SELF-TEST FAIL: chromium's service was counted as the app's"; ST=1; fi
   want_svc "a service of the app's own is refused" "ServiceRecord{2 u0 $PKG/.KeepAlive}" "registers a service of its own"
+  # The Full mode, both ways: the listener is required and is not a defect; its absence is a refusal; and a
+  # second service beside it is still a defect. A mode that only ever passes is not an instrument.
+  if [ -z "$(judge_services "ServiceRecord{3 u0 $PKG/com.aethon.omniverse.OmniNotifications}" OmniNotifications)" ]; then
+    echo "PASS self-test: for a package that declares the listener, the listener registered is not a defect"
+  else echo "SELF-TEST FAIL: the listener was counted as a service of its own: $(judge_services "ServiceRecord{3 u0 $PKG/com.aethon.omniverse.OmniNotifications}" OmniNotifications)"; ST=1; fi
+  L=$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}" OmniNotifications)
+  case "$L" in
+    *"declares the notification listener (OmniNotifications) and it is not registered"*) echo "PASS self-test: for a package that declares the listener, its absence is refused" ;;
+    *) echo "SELF-TEST FAIL: a declared listener that is not registered was not refused - got '$(printf '%s' "$L" | tr '\n' ' ')'"; ST=1 ;;
+  esac
+  L=$(judge_services "ServiceRecord{3 u0 $PKG/com.aethon.omniverse.OmniNotifications}
+ServiceRecord{4 u0 $PKG/.KeepAlive}" OmniNotifications)
+  case "$L" in
+    *"beside the listener"*) echo "PASS self-test: a second service beside the listener is still refused" ;;
+    *) echo "SELF-TEST FAIL: a service beside the listener was not refused - got '$(printf '%s' "$L" | tr '\n' ' ')'"; ST=1 ;;
+  esac
+  if [ -z "$(judge_listener "I/OMNINOTIF: received 0|cortexproof|com.android.shell|0" cortexproof)" ]; then
+    echo "PASS self-test: a listener that received the planted notification passes"
+  else echo "SELF-TEST FAIL: a received notification was not accepted"; ST=1; fi
+  L=$(judge_listener "I/OMNINOTIF: dropped 0|cortexproof|com.android.shell|0: no web view attached" cortexproof)
+  case "$L" in
+    *"never received"*) echo "PASS self-test: a listener that never received it is refused" ;;
+    *) echo "SELF-TEST FAIL: a missing receive was not refused"; ST=1 ;;
+  esac
   want_focus() { local got; got=$(judge_focus "$2"); case "$got" in *"$3"*) echo "PASS self-test: $1";; *) echo "SELF-TEST FAIL: $1 - got '${got:-nothing}'"; ST=1;; esac; }
   if [ -z "$(judge_focus "mCurrentFocus=Window{1 u0 $PKG/$PKG.MainActivity}")" ]; then echo "PASS self-test: our own activity in front passes"; else echo "SELF-TEST FAIL: our own activity was refused"; ST=1; fi
   want_focus "the launcher in front is refused" "mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/com.android.launcher3.Launcher}" "not this app"
@@ -191,13 +273,75 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
     echo "COULD-NOT-RUN: no ffmpeg, so the frame verdict's direction was not proven in this run"
   fi
   echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
-  echo "self-test: 14 planted states, each refused for its own reason, and the good ones stay green"
+  echo "self-test: every planted state above is refused for its own reason and the good ones stay green, including the Full mode both ways - a listener that is registered is not a defect, a declared listener that is not registered is refused, a second service beside it is still refused, and a notification planted for the listener has to be seen received"
   exit 0
 fi
 
 APK="${APK:-}"
 if [ -z "$APK" ]; then echo "FAIL: APK is not set - the build step names the file this proof installs, and this proof installs no other"; exit 1; fi
 test -s "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }
+
+# The artifact is the source for what it is. aapt2/aapt is on the Android runner and in ANDROID_HOME's
+# build-tools; when neither can be found the answer is COULD-NOT-RUN, because a proof that falls back to a
+# typed package id is a proof about that id.
+apk_package() { # <apk> -> the package id, or nothing
+  local a out
+  for a in aapt2 aapt; do
+    command -v "$a" >/dev/null 2>&1 || continue
+    out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+    [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+  done
+  if [ -n "${ANDROID_HOME:-}" ]; then
+    a=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+    if [ -n "$a" ]; then
+      out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+      [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+    fi
+  fi
+  return 0
+}
+# Does this APK declare the notification listener? Asked of the APK's own binary manifest, the same way the
+# build's read-back step asks it, so the answer is about the file and not about which workflow dispatched it.
+apk_declares_listener() {
+  unzip -p "$1" AndroidManifest.xml 2>/dev/null | strings -el 2>/dev/null | grep -q 'OmniNotifications'
+}
+# The activity to start, also read out of the APK. Composing it as "$PKG/.MainActivity" is what run
+# 49238199138 died on: the Full flavour changes the applicationId, not the Java package, so
+# com.aethon.omniverse.full/.MainActivity resolved to com.aethon.omniverse.full.MainActivity, which does
+# not exist. `am start` answered "Error type 3 ... does not exist" and exited 0, so the proof went on to
+# judge a launcher screen. The APK knows its own launchable activity; ask it.
+apk_launchable() { # <apk> -> the launchable activity's class, or nothing
+  local a out
+  for a in aapt2 aapt; do
+    command -v "$a" >/dev/null 2>&1 || continue
+    out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -1)
+    [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+  done
+  if [ -n "${ANDROID_HOME:-}" ]; then
+    a=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+    if [ -n "$a" ]; then
+      out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -1)
+      [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+    fi
+  fi
+  return 0
+}
+
+DERIVED=$(apk_package "$APK")
+if [ -z "$DERIVED" ]; then
+  echo "COULD-NOT-RUN: the package id could not be read out of $(basename "$APK") (no aapt2/aapt, or the file is not an APK). This proof installs and judges one package, and it does not know which one that is. Nothing was installed and nothing was measured."
+  exit 3
+fi
+PKG="$DERIVED"
+CLASS=$(apk_launchable "$APK")
+if [ -z "$CLASS" ]; then
+  echo "COULD-NOT-RUN: the APK's launchable activity could not be read out of $(basename "$APK"). Composing one from the package id is how the Full proof started the wrong component and judged the launcher. Nothing was installed and nothing was measured."
+  exit 3
+fi
+ACT="$PKG/$CLASS"
+EXPECT_SVC=""
+if apk_declares_listener "$APK"; then EXPECT_SVC="OmniNotifications"; fi
+echo "the APK's own identity: package $PKG, activity $ACT, notification listener ${EXPECT_SVC:-none declared}"
 echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
 
 # A frame with no content in it is a blank app: measure it rather than eyeball it. ffmpeg's signalstats
@@ -231,11 +375,38 @@ adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; fail "the A
 grep -q "Success" ev/install.txt || { cat ev/install.txt; fail "adb install did not report Success"; }
 [ "$FAILS" -eq 0 ] || { echo; echo "FAILED: $FAILS row(s) went red before the app was opened"; exit 1; }
 
+# A notification listener binds only once the user has allowed it, and no app can allow itself. So the grant
+# happens here, before anything judges the service list: run 49240750459 dumped the services first, went red
+# on "declares the listener and it is not registered", and then received a notification through that same
+# listener - the listener was working and the proof had asked before the permission existed.
+if [ -n "$EXPECT_SVC" ]; then
+  CMP="$PKG/com.aethon.omniverse.$EXPECT_SVC"
+  adb shell cmd notification allow_listener "$CMP" > ev/listener-grant.txt 2>&1 || true
+  adb shell settings put secure enabled_notification_listeners "$CMP" >> ev/listener-grant.txt 2>&1 || true
+  # `allow_listener` can exit 0 and change nothing, so the check is the setting the system will bind from.
+  GRANTED=$(adb shell settings get secure enabled_notification_listeners 2>/dev/null | tr -d '\r')
+  echo "    enabled_notification_listeners: ${GRANTED:-<empty>}"
+  case "$GRANTED" in
+    *"$CMP"*) : ;;
+    *) fail "the notification listener could not be allowed on this device: asked for $CMP and the setting reads '${GRANTED:-<empty>}' (see ev/listener-grant.txt)";;
+  esac
+  # Then wait for the system to bind it instead of assuming it is bound by the time the service list is read.
+  for i in $(seq 1 20); do
+    adb shell dumpsys activity services "$PKG" 2>/dev/null | grep -q "$EXPECT_SVC" && break
+    sleep 1
+  done
+fi
+
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1
 adb shell settings put system user_rotation 0 >/dev/null 2>&1
 adb shell wm size reset >/dev/null 2>&1
 adb logcat -c >/dev/null 2>&1
 adb shell am start -W -n "$ACT" > ev/start.txt 2>&1 || fail "the launcher could not start $ACT"
+# `am start` exits 0 while answering "Error type 3 ... does not exist" - run 49238199138 proved it, and the
+# proof then spent two minutes judging a launcher screen. The start's own words are the check.
+if grep -qE '^Error|does not exist|Error type' ev/start.txt; then
+  fail "the launcher refused to start $ACT: $(grep -m1 -E '^Error|does not exist' ev/start.txt | sed 's/^ *//')"
+fi
 # The page's own signal, waited for rather than slept through.
 for i in $(seq 1 30); do
   adb logcat -d -s ${TAG}:I > ev/launch.logcat.txt 2>/dev/null || true
@@ -292,8 +463,13 @@ grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed
 # So: sample the glass every 400 ms from the page's own paint signal, keep every sample, and require content
 # within 2 s. Run 48910239075 captured a uniform grey (luma 26 everywhere) 1.2 s after the page said it had
 # painted, and content only later, which is exactly the shape this loop now measures instead of missing.
+# Each sample is timestamped when its frame arrives, not when the loop started, because a screencap on this
+# emulator takes about a second and a loop timed from its start charges that second to the app. Run 49243549401
+# measured the same commit at 1040 ms and 2177 ms across its two attempts and the difference was the harness.
+# What the row judges now is the last moment the glass was seen flat, measured from the paint signal, and it
+# prints that beside the number of flat samples it was judged on: one flat sample and twenty do not read alike.
 first_frame() { # the glass, sampled from the page's paint signal until it has content in it
-  BLANK_FRAMES=0; GOT=no; T0=$(date +%s%N)
+  BLANK_FRAMES=0; GOT=no; LASTFLAT_MS=0; SEEN_MS=0; T0=$(date +%s%N)
   for i in $(seq 1 15); do
     f="ev/cortex-first-$i.png"
     if ! focused_app; then
@@ -305,12 +481,13 @@ first_frame() { # the glass, sampled from the page's paint signal until it has c
     frame_has_content "$f"; local rc=$?
     if [ "$rc" -eq 0 ]; then
       GOT=yes
-      MS=$(( ($(date +%s%N) - T0) / 1000000 ))
-      echo "PASS: the glass shows content ${MS} ms after the page's paint signal, after ${BLANK_FRAMES} flat sample(s)"
+      SEEN_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      echo "PASS: the glass shows content by sample $i, ${SEEN_MS} ms after the page's paint signal; the last flat sample was seen at ${LASTFLAT_MS} ms, on ${BLANK_FRAMES} flat sample(s)"
       echo "    $f ($(stat -c%s "$f") bytes)"
       break
     elif [ "$rc" -eq 1 ]; then
       BLANK_FRAMES=$((BLANK_FRAMES+1))
+      LASTFLAT_MS=$(( ($(date +%s%N) - T0) / 1000000 ))
     else
       fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
       break
@@ -322,8 +499,8 @@ first_frame() { # the glass, sampled from the page's paint signal until it has c
   fi
 }
 first_frame
-if [ "$BLANK_FRAMES" -gt 0 ] && [ "$GOT" = yes ] && [ "${MS:-0}" -gt 2000 ]; then
-  fail "first: the app was blank for ${MS} ms after its page signalled a painted frame - a splash that hands over to a flat screen is a flash, and ${BLANK_FRAMES} sample(s) caught it"
+if [ "$BLANK_FRAMES" -gt 0 ] && [ "$GOT" = yes ] && [ "${LASTFLAT_MS:-0}" -gt 2000 ]; then
+  fail "first: the glass was still flat ${LASTFLAT_MS} ms after the page signalled a painted frame, on ${BLANK_FRAMES} flat sample(s), and had content by ${SEEN_MS} ms - a splash that hands over to a flat screen is a flash"
 fi
 
 echo "--- backgrounded: nothing in the shade and no service of its own"
@@ -334,10 +511,35 @@ adb shell dumpsys notification --noredact > ev/notification.txt 2>/dev/null || t
 adb shell dumpsys activity services "$PKG" > ev/services.txt 2>/dev/null || true
 S=$(judge_shade "$(cat ev/notification.txt)"); [ -z "$S" ] || fail "${S#FAIL: }"
 [ -n "$S" ] || echo "PASS: no notification of $PKG is in the shade while it is backgrounded"
-V=$(judge_services "$(cat ev/services.txt)"); if [ -n "$V" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$V"; else
-  echo "PASS: no service of $PKG's own is registered while it is backgrounded (chromium's and androidx's are the WebView's, and are exempt by name)"
+V=$(judge_services "$(cat ev/services.txt)" "$EXPECT_SVC"); if [ -n "$V" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$V"; else
+  if [ -n "$EXPECT_SVC" ]; then
+    echo "PASS: the listener $PKG/com.aethon.omniverse.$EXPECT_SVC is registered while the app is backgrounded, and no other service of $PKG's own is (chromium's and androidx's are the WebView's)"
+  else
+    echo "PASS: no service of $PKG's own is registered while it is backgrounded (chromium's and androidx's are the WebView's, and are exempt by name)"
+  fi
 fi
 grep -m1 "notification suppressed" ev/launch.logcat.txt | sed 's/^/    /' || true
+
+# A package that exists to read the shade has to be seen reading it. Planting a notification and requiring
+# the listener's own "received" line is the only part of that which is about the listener rather than about
+# the bridge: the wrapper logs it before it decides whether the page can take the notification.
+if [ -n "$EXPECT_SVC" ]; then
+  echo "--- the listener reads the shade"
+  CMP="$PKG/com.aethon.omniverse.$EXPECT_SVC"
+  post_notification cortexproof 'planted so the listener has to read it' > ev/listener-post.txt 2>&1 || true
+  for i in $(seq 1 15); do
+    adb logcat -d -s OMNINOTIF:I > ev/listener.logcat.txt 2>/dev/null || true
+    grep -q 'received .*cortexproof' ev/listener.logcat.txt && break
+    sleep 1
+  done
+  R=$(judge_listener "$(cat ev/listener.logcat.txt 2>/dev/null || true)" cortexproof)
+  if [ -z "$R" ]; then
+    echo "PASS: the listener received the notification planted for it ($(grep -m1 'received .*cortexproof' ev/listener.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "${R#FAIL: }"
+    sed 's/^/      /' ev/listener-post.txt 2>/dev/null | head -3 || true
+  fi
+fi
 
 echo "--- returned: the same process, still the same page"
 adb shell am start -W -n "$ACT" > ev/return.txt 2>&1 || fail "the app could not be brought back"
@@ -369,6 +571,118 @@ else
   capture returned
 fi
 
+# Wired is not working. The Full edition exists to show other apps' notifications in its own panel, so this
+# asserts that and not only the listener: the page logs one line per event with the action, the key and
+# whether its panel was open, and the panel is photographed for the record. The planted notification is
+# posted by the shell, so it is another app's from CORTEX's point of view.
+if [ -n "$EXPECT_SVC" ]; then
+  echo "--- the panel takes a notification from another app"
+  adb logcat -c >/dev/null 2>&1
+  post_notification cortexproof-fg 'shown while CORTEX is in front' > ev/panel-post-1.txt 2>&1 || true
+  for i in $(seq 1 15); do
+    adb logcat -d -s ${TAG}:I > ev/panel.logcat.txt 2>/dev/null || true
+    grep -q 'notif event action=posted key=.*cortexproof-fg' ev/panel.logcat.txt && break
+    sleep 1
+  done
+  if grep -q 'notif event action=posted key=.*cortexproof-fg' ev/panel.logcat.txt; then
+    echo "PASS: the page took the notification planted for another app ($(grep -m1 'notif event action=posted key=.*cortexproof-fg' ev/panel.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "the listener's event never reached the page while the app was in front, so the panel cannot be showing it (the page logged: $(grep -m1 'notif event' ev/panel.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'nothing'))"
+  fi
+  # Open CORTEX's own panel and plant a second one: the page's own line then says shade=open, which is the
+  # state in which it redraws the list. CORTEX has its own shade (the page's #shade) and it is what a top-edge
+  # swipe opens, because the app runs fullscreen and there is no system status bar there to take the gesture.
+  # Written down because it was misread once: the frame from run 49244821463 was called Android's quick-settings
+  # shade when it was CORTEX's own panel - every tile in it ("Style", "Language", "Fullscreen", "Phone
+  # settings", "Allow brightness control", "Clear all") is a string in app.js, and the X is the app's button.
+  # A picture is identified by what its own strings belong to, not by resembling the platform it imitates.
+  SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+  SW=${SIZE%% *}; SH=${SIZE##* }
+  SY=$(( ${SH:-0} / 24 )); [ "$SY" -lt 80 ] && SY=80
+  if [ -n "${SW:-}" ] && [ -n "${SH:-}" ]; then
+    adb shell input swipe "$((SW/2))" "$SY" "$((SW/2))" "$((SH*2/3))" 300 >/dev/null 2>&1 || true
+  else
+    adb shell input swipe 540 80 540 1200 300 >/dev/null 2>&1 || true
+  fi
+  sleep 2
+  # The panel as it stands before this plant, so "a row arrived" is a measured difference between two frames
+  # rather than a hope that the capture happened to contain one.
+  adb exec-out screencap -p > ev/panel-before.png 2>/dev/null || true
+  post_notification cortexproof-shade 'shown with the panel open' > ev/panel-post-2.txt 2>&1 || true
+  for i in $(seq 1 15); do
+    adb logcat -d -s ${TAG}:I > ev/panel-open.logcat.txt 2>/dev/null || true
+    grep -q 'notif event action=posted key=.*cortexproof-shade.*shade=open' ev/panel-open.logcat.txt && break
+    sleep 1
+  done
+  # The key is userid|pkg|id|tag|uid, so the uid sits between the tag and the state: "cortexproof-shade" and
+  # "shade=open" are never adjacent. Written adjacent, this row went red on run 49243549401 while printing
+  # the line that satisfied it - "key=0|com.android.shell|2020|cortexproof-shade|2000 shade=open".
+  if grep -q 'notif event action=posted key=.*cortexproof-shade.*shade=open' ev/panel-open.logcat.txt; then
+    echo "PASS: with CORTEX's panel open, a notification from another app arrived and the page took it in the open state - the branch that redraws the list"
+  else
+    fail "with the panel opened by a swipe from the top edge, a planted notification did not arrive in the open state ($(grep -m1 'cortexproof-shade' ev/panel-open.logcat.txt 2>/dev/null | sed 's/^ *//' || echo 'the page logged no event for it'))"
+  fi
+  adb exec-out screencap -p > ev/cortex-shade.png 2>/dev/null || true
+  if [ -s ev/cortex-shade.png ]; then
+    frame_has_content ev/cortex-shade.png; src=$?
+    case $src in
+      0) echo "PASS: the open panel was captured with content on it (ev/cortex-shade.png)" ;;
+      1) fail "the frame captured with the panel open is one flat colour, so what is on the glass is not a panel with a row in it" ;;
+      *) fail "the panel frame's luma range could not be read, so whether it shows anything was not measured" ;;
+    esac
+  else
+    fail "no frame of the open panel was captured"
+  fi
+  # A second frame after BACK, kept because it answers a question the first one cannot: does the app's panel
+  # survive the system shade closing? Measured on run 49246358951, it does not close - the two frames were byte
+  # identical (md5 77ca0ec56221fa796bf0616103a1bee5) - so a duplicate here is the expected result and is printed
+  # as one rather than judged. A frame that differs is the interesting case.
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+  adb exec-out screencap -p > ev/cortex-shade-app.png 2>/dev/null || true
+  if [ -s ev/cortex-shade-app.png ]; then
+    frame_has_content ev/cortex-shade-app.png; src=$?
+    case $src in
+      0) if cmp -s ev/cortex-shade.png ev/cortex-shade-app.png; then echo "PASS: a second frame was captured after BACK and it is identical to the first (ev/cortex-shade-app.png) - the app's panel does not close with the system shade"; else echo "PASS: a second frame was captured after BACK and it differs from the first (ev/cortex-shade-app.png) - compare the two before concluding which panel holds the row"; fi ;;
+      1) echo "NOTE: the frame after the system shade closed is one flat colour, so the app's own panel was not open behind it (ev/cortex-shade-app.png)" ;;
+      *) echo "NOTE: the frame after the system shade closed could not be measured (ev/cortex-shade-app.png)" ;;
+    esac
+  else
+    echo "NOTE: no frame was captured after the system shade closed"
+  fi
+  # What the frame has to contain, measured rather than assumed. Three facts, each with its own failure:
+  # the window in front is the app's own and not the system's shade; the list band changed when the notification
+  # arrived; and where the runner can read text, the label of the app that posted it is in the band.
+  FOCUS_PANEL=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$FOCUS_PANEL" in
+    *"$PKG/"*) echo "PASS: the frame was captured with CORTEX's own window in front (${FOCUS_PANEL})" ;;
+    *NotificationShade*|*StatusBar*|*systemui*) fail "the frame was captured with the system shade in front, so it is a picture of Android's panel and not CORTEX's (focus: ${FOCUS_PANEL:-unreadable})" ;;
+    *) fail "the frame was captured with something other than CORTEX in front, so it cannot be a picture of CORTEX's panel (focus: ${FOCUS_PANEL:-unreadable})" ;;
+  esac
+  DIFF=$(band_diff ev/panel-before.png ev/cortex-shade.png || true)
+  if [ -z "$DIFF" ]; then
+    echo "NOTE: the notification band could not be compared with the frame taken before the plant (no ffmpeg, or a frame unreadable), so the row rests on the page's log line and the focus above"
+  else
+    case "$DIFF" in
+      0|0.0|0.00|0.000) fail "the panel's list band is identical before and after the notification arrived (mean luma difference $DIFF), so the row the page logged never reached the panel" ;;
+      *) echo "PASS: the panel's list band changed by mean luma $DIFF when the notification arrived, so a row appeared in the panel and not only in the log" ;;
+    esac
+  fi
+  if command -v tesseract >/dev/null 2>&1; then
+    ffmpeg -hide_banner -nostdin -loglevel error -y -i ev/cortex-shade.png -vf "crop=iw:ih*35/100:0:ih*60/100" ev/panel-band.png 2>/dev/null || true
+    if [ -s ev/panel-band.png ]; then
+      TEXT=$(tesseract ev/panel-band.png - 2>/dev/null | tr '\n' ' ')
+      case "$TEXT" in
+        *SHELL*|*Shell*|*"CORTEX proof"*|*"CORTEX Proof"*) echo "PASS: the band's own text reads back the app that posted it - so the row in CORTEX's panel is another app's notification ($(printf '%s' "$TEXT" | tr -s ' ' | cut -c1-80))" ;;
+        *) fail "the band does not read back the posting app's label; it reads: $(printf '%s' "$TEXT" | tr -s ' ' | cut -c1-200)" ;;
+      esac
+    fi
+  else
+    echo "NOTE: no OCR on this runner, so the row's text was not read back - the band difference and the focus are what this run measured, and the frame is kept for the eye"
+  fi
+  echo "    what this still does not prove, said here rather than left implied: the wording inside the card. The release WebView exposes no text to this gate, so the card's own words are the captured frame beside the page's own log line."
+fi
+
 echo "--- the console is live: a line the page prints reaches this log"
 adb logcat -c >/dev/null 2>&1
 adb shell am force-stop "$PKG" >/dev/null 2>&1
@@ -386,4 +700,8 @@ fi
 
 echo
 if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS row(s) went red"; exit 1; fi
-echo "PASS: installed, painted, backgrounded with nothing of its own, returned in the same process, and the console is a live channel from the page"
+if [ -n "$EXPECT_SVC" ]; then
+  echo "PASS: installed, painted, backgrounded with its listener registered and reading the shade, returned in the same process, and the console is a live channel from the page (package $PKG)"
+else
+  echo "PASS: installed, painted, backgrounded with nothing of its own, returned in the same process, and the console is a live channel from the page (package $PKG)"
+fi

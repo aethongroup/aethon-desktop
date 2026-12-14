@@ -246,18 +246,18 @@ window.LUCIDTR["vi-VN"] = {
  "/undo — take the last change back": "/undo — hoàn tác thay đổi gần nhất",
  "/save — save to this device": "/save — lưu vào thiết bị này",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Mọi thứ khác là một chỉ dẫn: nó trả về một tệp đầy đủ, kèm phần khác biệt và Hoàn tác.",
- "No project open. Start one in Code Canvas.": "Chưa mở dự án. Hãy tạo một dự án trong Bảng mã.",
+ "No project open. Start one in Code Canvas.": "Chưa mở dự án. Hãy tạo một dự án trong Code Canvas.",
  "lines": "dòng",
  "Name a file: /open index.html": "Nêu tên tệp: /open index.html",
  "cut here, the file is longer": "cắt ở đây, tệp còn dài hơn",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Hộp cát. Nó chỉ đọc và sửa dự án Bảng mã trên thiết bị này, không gì khác.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Hộp cát. Nó chỉ đọc và sửa dự án Code Canvas trên thiết bị này, không gì khác.",
  "Cancel": "Hủy",
  "ran": "đã chạy",
  "Already running. Stop it first.": "Đang chạy rồi. Hãy dừng trước.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Chạy dự án này trong hộp cát? Hộp cát không đọc được tệp của bạn và không ra được mạng.",
  "Cancelled. Nothing ran.": "Đã hủy. Không chạy gì.",
  "Could not read the project.": "Không đọc được dự án.",
- "The project is empty. Open Code Canvas and write something first.": "Dự án trống. Mở Bảng mã và viết gì đó trước.",
+ "The project is empty. Open Code Canvas and write something first.": "Dự án trống. Mở Code Canvas và viết gì đó trước.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Đang chạy trong hộp cát. Kết quả hiện bên dưới; nút Dừng ở cạnh ô nhập.",
  "Stopped.": "Đã dừng.",
  "Undo": "Hoàn tác",
@@ -311,5 +311,6 @@ window.LUCIDTR["vi-VN"] = {
  "The preview did not open.": "Bản xem trước không mở được.",
  "Mini games": "Trò chơi nhỏ",
  "Small offline games that run inside the app.": "Trò chơi ngoại tuyến nhỏ chạy bên trong ứng dụng.",
- "The preview did not open. Try again.": "Bản xem trước không mở được. Hãy thử lại."
-};
+ "The preview did not open. Try again.": "Bản xem trước không mở được. Hãy thử lại.",
+ "Could not check for updates.": "Không thể kiểm tra cập nhật."
+,"Follow the phone":"Theo dõi điện thoại","{n} chats":"{n} cuộc trò chuyện","Attachments not ready":"Tệp đính kèm chưa sẵn sàng","Audio saved ✓":"Đã lưu âm thanh ✓","Could not add the photo":"Không thể thêm ảnh","Full backup exported ✓":"Đã xuất bản sao lưu đầy đủ ✓","Kept on your device, and not removed when a chat is deleted.":"Được lưu trên thiết bị của bạn và không bị xóa khi xóa cuộc trò chuyện.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Cần internet một lần để lấy thư viện 3D. Sau đó nó chạy từ bộ đệm.","No conversation":"Không có cuộc trò chuyện","No projects yet":"Chưa có dự án nào","No saved attachments yet":"Chưa có tệp đính kèm nào được lưu","No saved code yet. In any reply with code, tap “Save code”.":"Chưa có mã nào được lưu. Trong bất kỳ câu trả lời nào có mã, hãy nhấn vào “Lưu mã”.","Not a valid backup":"Không phải là bản sao lưu hợp lệ","Nothing to read":"Không có gì để đọc","Popup blocked":"Cửa sổ bật lên bị chặn","Preparing…":"Chuẩn bị…","Project name":"Tên dự án","Projects group chats. Deleting a project only removes its name; the chats stay.":"Trò chuyện nhóm dự án. Việc xóa một dự án chỉ xóa tên của nó; các cuộc trò chuyện ở lại.","Removed; chats kept":"LOẠI BỎ; cuộc trò chuyện được lưu giữ","Restored — reloading":"Đã khôi phục - đang tải lại","Save audio":"Lưu âm thanh","Saved to codes":"Đã lưu vào mã","code":"mã số"};

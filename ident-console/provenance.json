@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "7cea5549972f1e7b6bde896322130fde842eef32f4959f531ec97c4c61f2911a",
-  "bytes": 1269320,
-  "fetched_at": "2026-12-09T06:10:51Z",
-  "fetched_by": "measured here, not transcribed: ident-console-deploy.yml run 48238497927 (started 2026-12-09T05:45:54Z, commit bcd35139) rebuilt this tree and printed 1262858 bytes / 7208b4f8 before it deployed, and the script that run uploaded is in its artifact ident-console-build.zip - downloaded and hashed here, worker.mjs is 1262858 bytes with sha256 7208b4f8f..., and the run's own build.sha256 agrees. The worker URL serves the console page, not the script, so the page is recorded separately below rather than passed off as the script.",
+  "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
+  "bytes": 1409619,
+  "fetched_at": "2026-12-14T08:56:32Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49248932378; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -15,7 +15,8 @@
    "build": "ident-console/e79cb6a/c466cf19116a",
    "fetched_at": "2026-12-09T06:10:51Z",
    "note": "the page the worker answers with, fetched anonymously here: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. This is the served page, not the script, and it is recorded so the two are never confused again."
-  }
+  },
+  "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of that tree was 1,284,109 / 2ce891e6). This record held the bundle figure 1,284,109 / 2ce891e6 until 2026-12-12 while production served 1,213,903 / ac9f5a22; the two are different artifacts and the record named the wrong one."
  },
  "history": [
   {
@@ -87,6 +88,144 @@
    "at": "2026-12-10T23:28:16Z",
    "bytes": 1269320,
    "note": "recorded by deploy run 48672540774 after it deployed these bytes; the dispatch carried expect_sha=7cea5549972f1e7b6bde896322130fde842eef32f4959f531ec97c4c61f2911a"
+  },
+  {
+   "at": "2026-12-11T10:22:48Z",
+   "bytes": 1276873,
+   "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
+   "note": "recorded from the live script after deploy run 48760708554"
+  },
+  {
+   "at": "2026-12-11T14:11:57Z",
+   "bytes": 1284109,
+   "sha256": "2ce891e637df25b6094d5d3c9ae0db52efbea9b76090c9a8ac4a31bde8dfc9c9",
+   "note": "recorded from the live script after deploy run 48794864324"
+  },
+  {
+   "at": "2026-12-12T12:36:03Z",
+   "bytes": 1213903,
+   "sha256": "ac9f5a22cb4f548ff755e5d1fd0917e151bbb2bc265a5150c9da3c540c6aada4",
+   "note": "corrected from the provider, not from a run: Cloudflare holds 30 versions of this script from 2026-12-10T10:35:16Z to 2026-12-11T15:16:36Z and every one of them is these bytes, with the same six bindings. The value replaced here (1284109 / 2ce891e6) is the repo join at HEAD, so the record had been describing a file that production never served. Deploy run 48801342248 re-uploaded these same bytes at 14:22:28, and the 15:16:36 wrangler deploy carried identical content and identical bindings, so nothing unidentified has ever been running."
+  },
+  {
+   "at": "2026-12-12T12:39:16Z",
+   "bytes": 1284478,
+   "sha256": "acf7b87211fb6388a905f5a9a46a2759a9ae9aee6e58b0b2a3a994b311ae8e20",
+   "note": "recorded from the live script after deploy run 48974957409"
+  },
+  {
+   "at": "2026-12-12T17:57:40Z",
+   "bytes": 1290901,
+   "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
+   "note": "corrected from the provider: deploy run 48985375998 succeeded at 14:26 and the record lane did not run after it, so the record lagged one deploy behind. The served script carries none of the aurora change (no look-aurora, no theme cycle, no shortened placeholder), which is how it was told apart from tonight's failed runs."
+  },
+  {
+   "at": "2026-12-12T17:59:01Z",
+   "bytes": 1290901,
+   "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
+   "note": "run 49006971755 deployed 1374008 / 85c33b47 then rolled back on the 429; production serves this build again. The lane now re-records after a rollback."
+  },
+  {
+   "at": "2026-12-12T18:00:10Z",
+   "bytes": 1297460,
+   "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
+   "note": "production after the 17:58 rollback. Measured three times tonight: 1290901 / e3e59e37 before, 1374008 / 85c33b47 uploaded by run 49006971755, 1297460 / d3082643 after the rollback re-bundled the previous script."
+  },
+  {
+   "at": "2026-12-12T22:36:22Z",
+   "bytes": 1372505,
+   "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
+   "note": "recorded at upload time by deploy run 49035220405"
+  },
+  {
+   "at": "2026-12-13T00:06:48Z",
+   "bytes": 1419886,
+   "sha256": "65f8cfcd3bcb95cdd13ea2d8a352eb3087762db1c3a127cf1cc8a6b41e44c3f8",
+   "note": "production after the 22:36 rollback; the rollback re-record step was fixed in this commit"
+  },
+  {
+   "at": "2026-12-13T00:07:35Z",
+   "bytes": 1372505,
+   "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
+   "note": "recorded at upload time by deploy run 49043859283"
+  },
+  {
+   "at": "2026-12-13T01:06:46Z",
+   "bytes": 397116,
+   "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
+   "note": "the aurora cleanup: the duplicate 120s/150s drift declarations and the 132-302-132 keyframe removed, leaving one 240s/240s/300s drift. Deployed as version 08b6a4bf from the cleaned worker; main still does not build this page."
+  },
+  {
+   "at": "2026-12-13T01:54:40Z",
+   "bytes": 1426021,
+   "sha256": "7400540ab09f80b099747b0f73edf2c3132e259b39055374843589f3c2ea55b9",
+   "note": "the deployed script after the 03:06 aurora cleanup. The page digest did not move; only the bundle did, because the cleanup was deployed as a file rather than through the lane."
+  },
+  {
+   "at": "2026-12-13T01:55:14Z",
+   "bytes": 1406344,
+   "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
+   "note": "recorded at upload time by deploy run 49053568503"
+  },
+  {
+   "at": "2026-12-14T08:05:23Z",
+   "bytes": 399757,
+   "sha256": "1cc07674b5749d383aa96c34e63d66abf441b3c3df2a5c390b3cec9154852c67",
+   "note": "the page this tree builds after the language change: the picker offers all 96 packs from the engine's generated index, the offered set is data rather than a five-item literal, and a language with no pack falls back to English with one visible line. Corrected in the same commit as the page change, deliberately, because the page legitimately changed."
+  },
+  {
+   "at": "2026-12-14T08:27:03Z",
+   "bytes": 400267,
+   "sha256": "ac40260441615c4911c175be58ccc5c1bda2404b3741d60c68e7e6818ceb6f8b",
+   "note": "the console states which directory its language list came from (window.__SX_I18N_FROM + one console line), so an unavailable asset host cannot wear the words of a language that is not offered. Corrected in the same commit as the page change."
+  },
+  {
+   "at": "2026-12-14T08:28:24Z",
+   "bytes": 1409443,
+   "sha256": "0e09278e5d1b3af36141960bbcfb0466cb9913f1f3820ba32e5535357f0f161a",
+   "note": "recorded at upload time by deploy run 49244341588"
+  },
+  {
+   "at": "2026-12-14T08:36:31Z",
+   "bytes": 400268,
+   "sha256": "ab8911d6a31e2fc9c5d23a50258e2764b28f4a17dc2dee0d8616ff10dfaf1256",
+   "note": "SX_OFFERED declared before its first reader; the console list renders again (Workflows body text 981 -> 1425 chars at 1440), and the phone tab strip is 31px like the desktop's."
+  },
+  {
+   "at": "2026-12-14T08:37:07Z",
+   "bytes": 1409444,
+   "sha256": "ca4c334ddd28051dec58925182f1ffa3cd2ccfc0d5f22266986e25ff9592a8d5",
+   "note": "recorded at upload time by deploy run 49245752183"
+  },
+  {
+   "at": "2026-12-14T08:49:03Z",
+   "bytes": 400391,
+   "sha256": "d397a5ae68b18e1b15d03055adf9436ae3f132bef28577e597def75f28d7b41e",
+   "note": "session persists across a relaunch: sx-key and sx-ws move from sessionStorage to localStorage, logout clears both. Measured: sign in, quit, relaunch - console comes up signed in with 12 tabs and no login form."
+  },
+  {
+   "at": "2026-12-14T08:49:37Z",
+   "bytes": 1409567,
+   "sha256": "b8655e06f4d3783e728f50bf6047583a9e9edc784372d28f16f0eb44ee6bbd89",
+   "note": "recorded at upload time by deploy run 49247789880"
+  },
+  {
+   "at": "2026-12-14T08:55:57Z",
+   "bytes": 400443,
+   "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
+   "note": "the workspace select shows the account's workspace instead of an empty box (measured: value main, selectedIndex 0, options Main and + New workspace)."
+  },
+  {
+   "at": "2026-12-14T08:56:32Z",
+   "bytes": 1409619,
+   "sha256": "cf99104a9463f8f307f2ebcede65ea0c60d2467297f0b301cc921623051c9a1f",
+   "note": "recorded at upload time by deploy run 49248932378"
   }
- ]
+ ],
+ "page": {
+  "bytes": 400443,
+  "sha256": "eba8a97f8cbf8371e659cf95de83121f6ac43d8e9db552ac494febf0b55f882b",
+  "fetched_at": "2026-12-14T08:56:44Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
+ }
 }

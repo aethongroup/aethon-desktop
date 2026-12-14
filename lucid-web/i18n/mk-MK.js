@@ -244,18 +244,18 @@ window.LUCIDTR["mk-MK"] = {
  "/undo — take the last change back": "/undo — врати ја последната промена",
  "/save — save to this device": "/save — зачувај на овој уред",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Сè друго е упатство: се враќа како цела датотека, со разлики и Врати.",
- "No project open. Start one in Code Canvas.": "Нема отворен проект. Започни еден на Платното за код.",
+ "No project open. Start one in Code Canvas.": "Нема отворен проект. Започни еден на Code Canvas.",
  "lines": "редови",
  "Name a file: /open index.html": "Именувај датотека: /open index.html",
  "cut here, the file is longer": "отсечено овде, датотеката е подолга",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Песочник. Ги чита и уредува само проектот на Платното за код на овој уред, ништо друго.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Песочник. Ги чита и уредува само проектот на Code Canvas на овој уред, ништо друго.",
  "Cancel": "Откажи",
  "ran": "извршено",
  "Already running. Stop it first.": "Веќе се извршува. Прво запре го.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Да се изврши овој проект во песочник? Не може да ги чита твоите датотеки ниту да стигне до мрежата.",
  "Cancelled. Nothing ran.": "Откажано. Ништо не се изврши.",
  "Could not read the project.": "Проектот не можеше да се прочита.",
- "The project is empty. Open Code Canvas and write something first.": "Проектот е празен. Отвори го Платното за код и прво напиши нешто.",
+ "The project is empty. Open Code Canvas and write something first.": "Проектот е празен. Отвори го Code Canvas и прво напиши нешто.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Се извршува во песочникот. Излезот се појавува подолу; Запри е до полето за внес.",
  "Stopped.": "Запрено.",
  "Undo": "Врати",
@@ -310,4 +310,4 @@ window.LUCIDTR["mk-MK"] = {
  "Mini games": "Мини игри",
  "Small offline games that run inside the app.": "Мали офлајн игри што работат во апликацијата.",
  "The preview did not open. Try again.": "Прегледот не се отвори. Обидете се повторно."
-};
+,"Follow the phone":"Следете го телефонот","Could not check for updates.":"Не може да се провери дали има ажурирања.","{n} chats":"{n} разговори","Attachments not ready":"Прилозите не се подготвени","Audio saved ✓":"Аудиото е зачувано ✓","Could not add the photo":"Не може да се додаде фотографијата","Full backup exported ✓":"Целосна резервна копија е извезена ✓","Kept on your device, and not removed when a chat is deleted.":"Се чува на вашиот уред и не се отстранува кога ќе се избрише разговорот.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Потребен е интернет еднаш за да ја преземе 3D библиотеката. После тоа работи од кешот.","No conversation":"Нема разговор","No projects yet":"Сè уште нема проекти","No saved attachments yet":"Сè уште нема зачувани прилози","No saved code yet. In any reply with code, tap “Save code”.":"Сè уште нема зачуван код. Во секој одговор со код, допрете „Зачувај код“.","Not a valid backup":"Не е валидна резервна копија","Nothing to read":"Нема што да се чита","Popup blocked":"Скокачкиот прозорец е блокиран","Preparing…":"Се подготвува…","Project name":"Име на проектот","Projects group chats. Deleting a project only removes its name; the chats stay.":"Проекти групни разговори. Бришењето проект само го отстранува неговото име; муабетите остануваат.","Removed; chats kept":"Отстранет; разговори се чуваат","Restored — reloading":"Обновен - повторно вчитување","Save audio":"Зачувај аудио","Saved to codes":"Зачувано во кодови","code":"код"};

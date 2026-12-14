@@ -1,0 +1,2 @@
+Signer #1 certificate DN: CN=fixture, O=DATUM, C=EG
+Signer #1 certificate SHA-256 digest: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2

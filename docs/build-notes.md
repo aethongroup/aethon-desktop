@@ -891,3 +891,16 @@ The format itself is additive: the base key stays the `other` form, so an unfill
 today's behaviour rather than to a blank, and nothing already translated is orphaned. That is the reason it
 beat an ICU template in the source, which changes the key and throws away 388 PRISM cells, 300 LUCID cells and
 582 ORION cells to buy the same thing.
+
+## The macOS bundle identifier stays `group.aethon.sentrix` (decided 2026-12-11)
+
+The app people see is IDENT: the bundle is `IDENT.app`, `CFBundleName` is IDENT, the release tag is
+`ident-mac-v<version>`. The bundle identifier underneath stays `group.aethon.sentrix`, and that is deliberate.
+
+A bundle identifier is what macOS uses to decide whether two builds are the same app. Changing it turns every
+existing install into a different app: no update path, a second copy in Applications, and the old one left
+behind with the user's data in it. That is a worse outcome than a string nobody sees.
+
+So: the id is an identifier, not a brand. If someone later wants it to read `group.aethon.ident`, that is a
+migration with its own plan - a transition build, a data move and a documented removal of the old bundle - and
+not a rename in `build.appId`. The mac lane asserts the name fields, not the identifier, for this reason.

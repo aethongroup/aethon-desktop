@@ -1,5 +1,6 @@
 import { t, currentLang } from '../i18n.js';
 import { store } from '../store.js';
+import { launchUpdateMarkup, wireLaunchUpdate } from '../update-launch.js';
 import { recentWorlds, searchAll, worldName } from '../registry.js';
 import { openApp, closeAllWindows } from '../windows.js';
 import { renderTvHome } from './tvhome.js';
@@ -74,6 +75,7 @@ export function renderHome(screen, keep) {
       <div id="hs-results" hidden></div>
     </div>
     <div class="hs-account-row"><span class="hs-account" data-datum-account></span></div>` : ''}
+    ${launchUpdateMarkup()}
     <div class="app-grid os-grid">
       ${grid.map(id => `<button class="app-icon" data-app="${id}">
         ${iconTile(id)}${isNewApp(id) ? '<i class="ai-new" aria-hidden="true"></i>' : ''}<span class="ai-name">${(() => { const sk = APPS[id].shortKey; if (!sk) return t(APPS[id].nameKey); const short = t(sk);
@@ -163,6 +165,9 @@ export function renderHome(screen, keep) {
     setTimeout(ownControl, 1200);
     setTimeout(ownControl, 3500);
   }
+  // The opening screen's update card, when a launch check found one: wired here so a re-render of the
+  // home keeps its buttons working rather than leaving a dead card behind.
+  wireLaunchUpdate(screen);
   // The placeholder has to fit the box in every language: Arabic needs 416px for the full sentence
   // and a phone gives the field 110-162px, which cut it to "البحث في التطبيقات أو ال...". Measure the
   // real text in the field's own font and step down to the short word when it will not fit.

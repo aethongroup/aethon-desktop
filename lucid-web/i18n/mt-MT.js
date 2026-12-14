@@ -244,18 +244,18 @@ window.LUCIDTR["mt-MT"] = {
  "/undo — take the last change back": "/undo — ġib lura l-aħħar bidla",
  "/save — save to this device": "/save — salva fuq dan it-tagħmir",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Kull ħaġa oħra hija struzzjoni: tiġi lura bħala fajl sħiħ, bid-diff u Undo.",
- "No project open. Start one in Code Canvas.": "L-ebda proġett miftuħ. Ibda wieħed fil-Kanvas tal-kodiċi.",
+ "No project open. Start one in Code Canvas.": "L-ebda proġett miftuħ. Ibda wieħed fil- Code Canvas.",
  "lines": "linji",
  "Name a file: /open index.html": "Semmi fajl: /open index.html",
  "cut here, the file is longer": "maqtugħa hawn, il-fajl huwa itwal",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Kaxxa tar-ramel. Taqra u teditja biss il-proġett tal-Kanvas tal-kodiċi fuq dan it-tagħmir, xejn aktar.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Kaxxa tar-ramel. Taqra u teditja biss il-proġett tal- Code Canvas fuq dan it-tagħmir, xejn aktar.",
  "Cancel": "Ikkanċella",
  "ran": "mexa",
  "Already running. Stop it first.": "Diġà miexi. Waqqfu l-ewwel.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Tmexxi dan il-proġett f'kaxxa tar-ramel? Ma jistax jaqra l-fajls tiegħek jew jasal għan-netwerk.",
  "Cancelled. Nothing ran.": "Ikkanċellat. Ma mexa xejn.",
  "Could not read the project.": "Ma setax jaqra l-proġett.",
- "The project is empty. Open Code Canvas and write something first.": "Il-proġett huwa vojt. Iftaħ il-Kanvas tal-kodiċi u ikteb xi ħaġa l-ewwel.",
+ "The project is empty. Open Code Canvas and write something first.": "Il-proġett huwa vojt. Iftaħ il- Code Canvas u ikteb xi ħaġa l-ewwel.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Qed imexxi fil-kaxxa tar-ramel. Ir-riżultat jidher hawn taħt; Waqqaf hija ħdejn l-input.",
  "Stopped.": "Waqqaf.",
  "Undo": "Ġib lura",
@@ -310,4 +310,4 @@ window.LUCIDTR["mt-MT"] = {
  "Mini games": "Mini logħob",
  "Small offline games that run inside the app.": "Logħob offline żgħir li jaħdem ġewwa l-app.",
  "The preview did not open. Try again.": "Il-preview ma fetħitx. Erġa' pprova."
-};
+,"Follow the phone":"Segwi t-telefon","Could not check for updates.":"Ma setgħetx tiċċekkja għal aġġornamenti.","Attachments not ready":"L-annessi mhux lesti","Audio saved ✓":"Awdjo salvat ✓","Could not add the photo":"Ma setgħetx iżżid ir-ritratt","Full backup exported ✓":"Backup sħiħ esportat ✓","Kept on your device, and not removed when a chat is deleted.":"Inżamm fuq it-tagħmir tiegħek, u mhux imneħħi meta titħassar chat.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Jeħtieġ l-internet darba biex iġib il-librerija 3D. Wara dan jibda mill-cache.","No conversation":"Ebda konversazzjoni","No projects yet":"Għadu l-ebda proġett","No saved attachments yet":"Għadu l-ebda attachments salvati","No saved code yet. In any reply with code, tap “Save code”.":"Għadu l-ebda kodiċi salvat. Fi kwalunkwe tweġiba bil-kodiċi, tektek \"Save code\".","Not a valid backup":"Mhux backup validu","Nothing to read":"Xejn x'jaqra","Popup blocked":"Popup imblukkat","Preparing…":"Tħejjija...","Project name":"Isem tal-proġett","Projects group chats. Deleting a project only removes its name; the chats stay.":"Chats tal-grupp tal-proġetti. It-tħassir ta' proġett ineħħi biss ismu; iċ-chats jibqgħu.","Removed; chats kept":"Imneħħija; chats miżmuma","Restored — reloading":"Irrestawrat - tagħbija mill-ġdid","Save audio":"Issejvja l-awdjo","Saved to codes":"Issejvjat fil-kodiċi","code":"kodiċi"};

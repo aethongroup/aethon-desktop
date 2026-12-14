@@ -55,12 +55,176 @@ function draw(){
   applyDir();
   const head=$('headbox');if(head&&!$('langsel'))head.append(langPicker());
   const tag=$('tagline');if(tag)tag.textContent=T('Automation, on your device');
-  const nav=$('nav');nav.replaceChildren();
-  for(const t of ['Workflows','Runs','Approvals','Sync','Backup'])nav.append(btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':''));
+  const nav=$('nav');nav.replaceChildren();if(!tab)tab='Workflows';
+  for(const t of ['Workflows','Templates','Nodes','Runs','Approvals','Dashboard','Audit','Data','Settings','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
   if(!tab)tab='Workflows';
   const v=$('view');v.replaceChildren();
   notice(navigator.onLine?T('Local data ready. Server sync is optional.'):T('Offline · Workflows, runs and approvals stay on this device.'));
-  if(tab==='Workflows')workflows(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
+  if(tab==='Workflows')workflows(v);if(tab==='Templates')templates(v);if(tab==='Nodes')nodesView(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Dashboard')dashboard(v);if(tab==='Audit')auditView(v);if(tab==='Data')dataView(v);if(tab==='Settings')settings(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
+}
+/* The two reference screens the console had and the app did not: the template library and the node
+   reference. Both read window.SXCATALOG, which is bundled in the package (catalog.js) - until today
+   that file shipped and nothing loaded it, so the data was on the phone and unreachable. Every string
+   here goes through T() like the rest of the app, and the node descriptions are the catalog's own,
+   which carry a hand-written Arabic line per node rather than a translation made at runtime. */
+function catalog(){const c=window.SXCATALOG;return c&&Array.isArray(c.templates)&&Array.isArray(c.nodes)?c:null;}
+function templates(v){
+  const cat=catalog();
+  v.append(node('h2',T('Template library')));
+  if(!cat){v.append(node('p',T('The template library is not in this package.')));return;}
+  const search=node('input');search.type='search';search.placeholder=T('Search templates');search.setAttribute('aria-label',T('Search templates'));
+  const list=node('div');
+  const render=()=>{
+    const q=String(search.value||'').trim().toLowerCase();
+    list.replaceChildren();
+    const rows=cat.templates.filter(t=>!q||[t.name,t.category,t.description].some(x=>String(x||'').toLowerCase().includes(q)));
+    if(!rows.length){list.append(node('p',T('No templates match.')));return;}
+    for(const t of rows){
+      const c=card(),r=node('div',undefined,'row');
+      r.append(node('strong',T(t.name)),node('span',T(t.category),'badge'));
+      c.append(r,node('p',T(t.description)));
+      if(t.needs&&t.needs.length)c.append(node('p',T('Needs: {x}',{x:t.needs.join(', ')})));
+      // Derived, never written down: a template runs here when every node it is built from is a
+      // type this engine can finish. The catalogue used to carry a hand-kept flag and three
+      // templates promised the device could run them when one could.
+      const here=(t.graph&&t.graph.nodes||[]).every(n=>engine.supports(n.type));
+      const missing=(t.graph&&t.graph.nodes||[]).filter(n=>!engine.supports(n.type)).map(n=>n.type);
+      c.append(node('p',here?T('Runs on this device'):T('Needs the server')));
+      if(!here&&missing.length)c.append(node('p',T('Needs the server for: {x}',{x:[...new Set(missing)].join(', ')}),'muted'));
+      c.append(btn(T('Use this template'),()=>{
+        const g=JSON.parse(JSON.stringify(t.graph||{nodes:[],edges:[]}));
+        engine.put({name:T(t.name),graph:g});tab='Workflows';editId=null;draw();
+        notice(T('Added from the template library: {x}',{x:T(t.name)}));
+      }));
+      list.append(c);
+    }
+  };
+  search.oninput=render;
+  v.append(search,list);
+  render();
+  v.append(node('footer',T('Templates are bundled with the app, so this screen works with no connection. A template that needs the server can be saved here and run once the server is connected.')));
+}
+function nodesView(v){
+  const cat=catalog();
+  v.append(node('h2',T('Node reference')));
+  if(!cat){v.append(node('p',T('The node reference is not in this package.')));return;}
+  const search=node('input');search.type='search';search.placeholder=T('Search nodes');search.setAttribute('aria-label',T('Search nodes'));
+  const list=node('div');
+  const render=()=>{
+    const q=String(search.value||'').trim().toLowerCase();
+    list.replaceChildren();
+    const rows=cat.nodes.filter(n=>!q||String(n.type||'').toLowerCase().includes(q)||String(n.en||'').toLowerCase().includes(q)||String(n.ar||'').includes(q));
+    if(!rows.length){list.append(node('p',T('No nodes match.')));return;}
+    for(const n of rows){
+      const c=card();
+      c.append(node('strong',n.type),node('p',LANG==='ar'&&n.ar?n.ar:(n.en||'')));
+      if(n.out)c.append(node('p',T('Gives the next node: ')+n.out));
+      list.append(c);
+    }
+  };
+  search.oninput=render;
+  v.append(search,list);
+  render();
+  v.append(node('footer',T('{n} node types, read from the app itself with no connection.',{n:cat.nodes.length})));
+}
+function dashboard(v){
+  const d=engine.data||{};
+  const runs=d.runs||[],wfs=d.workflows||[],ap=d.approvals||[],ob=d.outbox||[];
+  const ok=runs.filter(r=>r&&(r.status==='ok'||r.status==='success')).length;
+  const bad=runs.filter(r=>r&&r.status==='error').length;
+  const waiting=ap.filter(a=>a&&(a.status==='pending'||!a.status)).length;
+  const grid=node('div',undefined,'stats');
+  const stat=(label,val)=>{const c=card();c.append(node('div',String(val),'stat-n'),node('div',T(label),'stat-l'));grid.append(c);};
+  stat('Workflows',wfs.length);stat('Runs',runs.length);stat('Succeeded',ok);
+  stat('Failed',bad);stat('Waiting for approval',waiting);stat('Outbox',ob.length);
+  v.append(node('h2',T('Dashboard')),grid);
+  const sec=card();sec.append(node('h3',T('Recent runs')));
+  if(!runs.length)sec.append(node('p',T('No runs yet.')));
+  else{
+    const list=node('div',undefined,'list');
+    runs.slice().reverse().slice(0,6).forEach(r=>{
+      const row=node('div',undefined,'row');
+      const good=(r.status==='ok'||r.status==='success');
+      const when=r.at||r.started||r.time||'';
+      let stamp='';try{stamp=when?new Date(when).toLocaleString(LANG==='ar'?'ar-EG':undefined):'';}catch(e){stamp=String(when);}
+      row.append(node('strong',(r.workflowName||r.wf||r.name||T('Run'))+' · '+T(good?'Succeeded':(r.status==='error'?'Failed':'Running'))),node('span',stamp));
+      list.append(row);
+    });
+    sec.append(list);
+  }
+  v.append(sec);
+}
+function settings(v){
+  v.append(node('h2',T('Settings')));
+  const lang=card();lang.append(node('h3',T('Language')));
+  const s=node('select');
+  for(const c of CODES){const o=node('option',langName(c));o.value=c;if(c===LANG)o.selected=true;s.append(o);}
+  s.onchange=()=>{try{localStorage.setItem('sx-app-lang',s.value);}catch(e){}location.reload();};
+  lang.append(s);v.append(lang);
+  const look=card();look.append(node('h3',T('Appearance')));
+  const cur=document.documentElement.getAttribute('data-theme')==='light'?'light':'dark';
+  const pair=node('div',undefined,'pair');
+  [['light','Light'],['dark','Dark']].forEach(([k,label])=>{
+    const b=btn(T(label),()=>{document.documentElement.setAttribute('data-theme',k);
+      try{localStorage.setItem('sx-app-theme',k);}catch(e){}
+      try{const tb=document.getElementById('theme');if(tb)tb.textContent=(k==='light'?'\u25D1':'\u25D0');}catch(e){}
+      draw();},k===cur?'on':'');
+    pair.append(b);
+  });
+  look.append(pair);v.append(look);
+  const acc=card();acc.append(node('h3',T('Account')));
+  const r=(engine.data&&engine.data.remote)||{};
+  acc.append(node('p',T(r.token?'Connected':'Not connected')));
+  acc.append(node('p',T('Manage in Sync'),'muted'));
+  v.append(acc);
+  const about=card();about.append(node('h3',T('About')));
+  const ver=window.SX_VERSION||document.documentElement.getAttribute('data-version')||'';
+  if(ver)about.append(node('p',T('Version')+': '+ver));
+  about.append(node('p','IDENT by DATUM','muted'));
+  v.append(about);
+}
+function auditView(v){
+  const log=(engine.data&&engine.data.audit)||[];
+  v.append(node('h2',T('Audit')));
+  const head=card();
+  head.append(node('p',T('What this device did, in order. Runs started and finished, and every approval taken - kept here even when the run is gone.'),'muted'));
+  if(log.length){
+    const b=btn(T('Clear the log'),()=>{if(!confirm(T('Delete the local log? This cannot be undone.')))return;engine.data.audit=[];engine.save();draw();});
+    head.append(b);
+  }
+  v.append(head);
+  if(!log.length){const c=card();c.append(node('p',T('Nothing has happened on this device yet.')));v.append(c);return;}
+  const list=node('div',undefined,'list');
+  const label=k=>({'run.started':'Run started','run.finished':'Run finished','run.failed':'Run failed','approval.approved':'Approval approved','approval.rejected':'Approval rejected'}[k]||k);
+  log.slice(0,200).forEach(a=>{
+    const row=node('div',undefined,'row');
+    let when='';try{when=a.at?new Date(a.at).toLocaleString(LANG==='ar'?'ar-EG':undefined):'';}catch(e){when=String(a.at||'');}
+    let extra='';
+    if(a.kind==='run.failed'&&a.message)extra=' · '+a.message;
+    else if(a.kind==='run.finished'&&a.steps!=null)extra=' · '+T('{n} steps').replace('{n}',a.steps);
+    else if(a.title)extra=' · '+a.title;
+    row.append(node('strong',T(label(a.kind))+(a.workflow?' · '+a.workflow:'')+extra),node('span',when));
+    list.append(row);
+  });
+  v.append(list);
+}
+function dataView(v){
+  v.append(node('h2',T('Data')));
+  const d=engine.data||{};
+  const sets=[['Workflows','workflows'],['Runs','runs'],['Approvals','approvals'],['Outbox','outbox'],['Audit','audit']];
+  sets.forEach(([label,key])=>{
+    const c=card();
+    const n=(d[key]||[]).length;
+    c.append(node('h3',T(label)),node('p',T('{n} stored on this device').replace('{n}',n)));
+    if(n){
+      const b=btn(T('Clear'),()=>{if(!confirm(T('Delete these from this device? This cannot be undone.')))return;engine.data[key]=[];engine.save();draw();});
+      c.append(b);
+    }
+    v.append(c);
+  });
+  const acc=card();
+  acc.append(node('h3',T('Remote')),node('p',((d.remote&&d.remote.token)?T('Connected'):T('Not connected'))));
+  v.append(acc);
 }
 function workflows(v){
   v.append(node('h2',T('Your workflows')),btn(T('Create workflow'),()=>editor(v,null)));

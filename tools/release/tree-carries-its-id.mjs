@@ -28,6 +28,22 @@ const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'u
 
 const rows = [];
 let failed = 0;
+let unmeasured = 0;
+
+/* A product whose web tree lives in another repository is only checkable when that repository is checked
+   out here, and until 14 December this script printed "the web tree web/public is not in this checkout" for
+   EON and then PASS - a skip that reads exactly like a result. It is the same defect the fleet check had,
+   one line lower in the same run (49163633364 fixed the fleet check and left this one), so it gets the same
+   treatment: --tree product=dir supplies the checkout, and a content-addressed tree that is neither here nor
+   supplied exits 3 naming the product rather than passing. */
+const supplied = new Map();
+for (let i = 0; i < process.argv.length; i++) {
+  if (process.argv[i] !== '--tree') continue;
+  const v = process.argv[i + 1] || '';
+  const eq = v.indexOf('=');
+  if (eq < 1 || eq === v.length - 1) { console.error(`COULD-NOT-RUN: --tree wants product=dir, got '${v}'`); process.exit(3); }
+  supplied.set(v.slice(0, eq), path.resolve(v.slice(eq + 1)));
+}
 
 for (const [name, spec] of Object.entries(products)) {
   if (name.startsWith('_') || !spec || typeof spec !== 'object') continue;
@@ -46,25 +62,31 @@ for (const [name, spec] of Object.entries(products)) {
     rows.push(`${name}: not checked - products.json says this tree is stamped at pack time, not in the tree`);
     continue;
   }
-  if (!fs.existsSync(dir)) {
-    rows.push(`${name}: skipped, the web tree ${dir} is not in this checkout`);
+  /* The tree this product's id is derived over: its own checkout when one was supplied, this repository
+     otherwise. EON's web/public lives in aethongroup/eon, so its descriptor's dir is relative to that. */
+  const tree = supplied.get(name) || dir;
+  if (!fs.existsSync(tree)) {
+    unmeasured++;
+    rows.push(`${name}: COULD-NOT-MEASURE - the web tree ${dir} is not in this checkout and no --tree ${name}=<dir> was given, so whether it carries its own id was not measured. A skip is not a pass: a tree nothing checks passes forever.`);
     continue;
   }
-  const idFile = path.join(dir, build.file || 'sw.js');
+  const idFile = path.join(tree, build.file || 'sw.js');
   if (!fs.existsSync(idFile)) {
     rows.push(`${name}: skipped, no ${build.file || 'sw.js'} in ${dir} to carry an id`);
     continue;
   }
   let derived;
   try {
-    derived = execFileSync('python3', [path.join(here, 'build-id.py'), name, '--from-tree', dir], { encoding: 'utf8' }).trim();
+    derived = execFileSync('python3', [path.join(here, 'build-id.py'), name, '--from-tree', tree], { encoding: 'utf8' }).trim();
   } catch (e) {
     console.log(`${name}: FAIL - the derivation could not run: ${(e.stderr || e.message || '').toString().trim().split('\n').slice(-1)[0]}`);
     failed++;
     continue;
   }
-  if (!/^v[0-9a-f]{7}$/.test(derived)) {
-    console.log(`${name}: FAIL - the derivation gave ${JSON.stringify(derived)}, which is not a content id`);
+  /* The shape is the product's own declaration, defaulting to the fleet's 7 hex. eon publishes 8. */
+  const idPattern = new RegExp((build && ((build.fingerprint && build.fingerprint.id_pattern) || build.id_pattern)) || '^v[0-9a-f]{7}$');
+  if (!idPattern.test(derived)) {
+    console.log(`${name}: FAIL - the derivation gave ${JSON.stringify(derived)}, which is not a content id (expected ${idPattern})`);
     failed++;
     continue;
   }
@@ -80,7 +102,7 @@ for (const [name, spec] of Object.entries(products)) {
   if (carried !== derived) {
     console.log(`${name}: FAIL - ${idFile} carries ${carried}, but the tree's own bytes derive ${derived}.`);
     console.log(`       ${name}: the tree was changed and never restamped, so a deploy refuses at step 1 and a payload refuses to pack.`);
-    console.log(`       ${name}: fix with  node tools/release/stamp-build.mjs --src ${dir}  and commit the stamp.`);
+    console.log(`       ${name}: fix with  node tools/release/stamp-build.mjs --src ${dir} --version-from <the package.json that owns its number>  (or --version-authority-is-this-tree when the tree is the only place the number lives) and commit the stamp.`);
     failed++;
     continue;
   }
@@ -93,4 +115,11 @@ if (failed) {
   console.log(`\nFAIL: ${failed} web tree(s) do not carry the id their own bytes derive.`);
   process.exit(1);
 }
-console.log('\nPASS: every content-addressed web tree carries the id its own bytes derive.');
+if (unmeasured) {
+  console.log(`\nCOULD-NOT-RUN: ${unmeasured} content-addressed web tree(s) were not measured. Supply the tree with --tree <product>=<dir> (the workflow checks the owning repository out).`);
+  process.exit(3);
+}
+/* The count, because "every tree carries its id" is a sentence a reader cannot check. A pass over two
+ * trees and a pass over six read the same, and the difference is the whole question. */
+console.log(`\nPASS: all ${rows.length} content-addressed web tree(s) this run was given carry the id their own bytes derive.`);
+console.log(`      measured: ${rows.length}, unmeasured: ${unmeasured}, failed: ${failed}. A tree this run was not given is named above as COULD-NOT-RUN, not counted here.`);

@@ -15,9 +15,12 @@ releases `setup-kit-v2` … `setup-kit-v9` in this repository. A separate, **dra
 `kit-v`, `setup-kit`, `KIT-NOTES`, `SetupHost` and `aethon-setup-kit` returns nothing, so this is not a
 shared library across products: it is one repository's build input.
 
-- **49** fetch by release asset id written into the URL: 41 on `setup-kit-v2`'s `kit.tgz`
-  (839052604), 6 on the draft `build-sources`' `aethon-setup-kit-v3.tgz` (824802027), 1 on `kit-v4`
-  (855070575, `kit-check.yml`), 1 on `kit-v6` (855079840, `ident-desktop-release.yml`).
+- **48** fetch by release asset id written into the URL: 41 on `setup-kit-v2`'s `kit.tgz`
+  (839052604), 6 on the draft `build-sources`' `aethon-setup-kit-v3.tgz` (824802027), 1 on `kit-v6`
+  (855079840, `ident-desktop-release.yml`). `kit-check.yml` used to be the 49th, pinned to `kit-v4`
+  (855070575) - a kit that belongs to no release and is older than the one that ships. On 2026-12-14 it was
+  moved to `tools/release/setup-kit-shipped.json`, which names `setup-kit-v9` / `kit-v9.tgz` and its sha256,
+  and fetches from the public release download instead of `api.github.com`.
 - **2** pin the asset id in a workflow env rather than a URL: `kit-v9` (863448804) in
   `sentrix-desk-2216.yml` (IDENT's current builder) and `cortex-desk-584.yml`.
 - **32** fetch from Google Drive, across 22 distinct file ids, unversioned.

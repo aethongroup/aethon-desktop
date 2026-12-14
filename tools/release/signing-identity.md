@@ -33,8 +33,9 @@ Measured the same day, the rest of the products:
 
 Two products ship under a key named for another: NUR under the Mishkat key, and the six above under the
 Sentrix key. `ident` and `sentrix` serve byte-identical files (sha256 522d9dab9c468da3b931...), so
-`/dl/ident/android` is a second download path for the SENTRIX app rather than a separate product -
-worth knowing before anyone treats them as two. 
+`/dl/ident/android` is a second download path for the SENTRIX app rather than a separate product. That
+is the correct state during a rename - IDENT is the new name and old links have to keep working
+indefinitely - so both paths stay, and nobody should "fix" it by giving them separate keys. 
 
 So the products really do ship under one key, and that key's certificate names a fourth product:
 it is the Sentrix key, stored in this repository as `FORGE_KEYSTORE_B64` / `FORGE_KEYSTORE_PASSWORD` /
@@ -52,6 +53,12 @@ the phone. The fallback order is deliberate and the gate above proves which key 
 
 ## What follows from it
 
+- **The certificate subject says Sentrix, and it stays that way.** Six products carry
+  `CN=Sentrix, O=Aethon Group, C=EG`, CORTEX among them (CORTEX's signer row printed it on 12 Dec when it
+  ran for the first time: "signer: CN=Sentrix, O=Aethon Group, C=EG"). The CN names the certificate that
+  the installed apps already trust, not the company as it is filed today. Changing it to match a newer
+  company name would give every app in the field a different key, and Android installs an update only when
+  the key matches: the update would be refused and the installed app would stay. Leave the subject alone.
 - **The blast radius of `FORGE_KEYSTORE_B64` is six products, not one** (EON, PRISM, FORGE, CORTEX, SENTRIX, IDENT - measured, not inferred). It is the most valuable
   secret in the organisation: the one with the shortest rotation window, and the one whose loss has to
   be written down before it happens rather than discovered afterwards.

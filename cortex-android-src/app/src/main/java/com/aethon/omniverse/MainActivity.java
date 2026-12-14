@@ -88,6 +88,11 @@ public class MainActivity extends Activity {
     View cover;
     boolean pageShown;          // the platform splash has been released: our own opening is on screen
     boolean webDrawn;           // the WebView has drawn a frame of its own at least once
+    /* A frame drawn is not the same fact as a frame drawn after the page painted. The WebView draws
+       while it is still empty - that is the draw the 5.16.22 device gate caught - so the reveal asks
+       for a draw that is newer than the page's own signal, by counting them. */
+    int drawCount;              // every onDraw of the WebView, including the empty ones
+    int drawsAtPageReady = -1;  // drawCount when pageReady() arrived; a reveal needs a draw after it
     boolean coverGone;          // and the WebView has a frame, so our opening has come away
     /* Which signal lifted the opening. The 700 ms backstop exists so a cover can never stick, but a
        backstop that fires is not a pass: it is the same defect with a longer timer. So the reveal line
@@ -111,6 +116,21 @@ public class MainActivity extends Activity {
     boolean immersive = true;
     boolean torch = false;
     String pendingShare = null;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Updater.onResume();
+        /* A yes that was interrupted by the "install unknown apps" screen is finished here: the
+           downloaded APK is kept and handed to the installer the moment the person comes back. */
+        Updater.resumePending(this);
+    }
+
+    @Override
+    protected void onPause() {
+        Updater.onPause();
+        super.onPause();
+    }
 
     /* loaded from: classes.dex */
     /**
@@ -165,15 +185,25 @@ public class MainActivity extends Activity {
         }
         this.pageShown = true;
         android.util.Log.i("CORTEX", "splash released, the app's own opening is up");
-        /* The WebView may already have a frame: it draws as soon as it has content, which is before
-           the page calls pageReady(). Then there is nothing to wait for and our opening has done its
-           job, so it comes away at once. */
-        if (this.webDrawn) {
-            this.revealPath = "drawn-before-release";
-            removeCover();
-            return;
-        }
+        /* The page's signal releases the platform splash. It does not lift our opening.
+           5.16.23's device gate (run 48925508027) is the measurement: the page signalled its paint at
+           6291 ms, the cover came away in the same call because a draw had happened after the signal,
+           and the glass was one flat colour for 8396 ms afterwards - six samples of it - before
+           content arrived at sample seven. A draw is not a presented frame. The opening comes away on
+           the compositor's word for a draw newer than the page's paint, or on the ceiling below,
+           which names itself so a run can tell "presented" from "gave up". */
         revealWhenDrawn();
+        this.web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (MainActivity.this.coverGone) {
+                    return;
+                }
+                android.util.Log.i("CORTEX", "ceiling: no presented frame 20 s after the page's paint");
+                MainActivity.this.revealPath = "ceiling-timeout";
+                MainActivity.this.removeCover();
+            }
+        }, 20000);
     }
 
     private void revealWhenDrawn() {
@@ -185,12 +215,23 @@ public class MainActivity extends Activity {
                it is, which is the only moment the compositor can answer. */
             return;
         }
+        /* Ask for a frame, so the callback below has one to complete on rather than completing on a
+           state the WebView already committed while it was empty. */
+        this.web.invalidate();
         if (Build.VERSION.SDK_INT >= 23) {
             try {
                 this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long requestId) {
-                        onWebDrawn("drawn");
+                        /* One rule decides this, and it is this one. The callback is posted after the
+                           page's paint signal, and it completes only for a frame the compositor
+                           committed after that post - so every completion is a presented frame newer
+                           than the paint. The draw counter is a second way of saying the same thing,
+                           and the CORTEX lane's counter is now logged here and decides nothing: two
+                           rules on one reveal is a build where the counter says presented and the
+                           callback says not yet, and the verdict depends on which line runs last. */
+                        android.util.Log.i("CORTEX", "the compositor presented a frame (draws=" + MainActivity.this.drawCount + ", at the page's paint=" + MainActivity.this.drawsAtPageReady + ")");
+                        onWebDrawn("presented");
                     }
                 });
             } catch (Throwable t) {
@@ -204,9 +245,33 @@ public class MainActivity extends Activity {
            in the log so a run that needed it cannot read as a pass. */
     }
 
+    /** Ask the compositor again, a little later. One callback speaks for the state at the moment it was
+        posted, and the page paints after that, so the first answer is often about a frame that predates
+        the paint. Bounded by the ceiling in revealPage(), which is the only other way out. */
+    private void askAgain() {
+        if (this.coverGone || !this.pageShown || this.web == null) {
+            return;
+        }
+        this.web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!MainActivity.this.coverGone && MainActivity.this.pageShown) {
+                    MainActivity.this.revealWhenDrawn();
+                }
+            }
+        }, 1500);
+    }
+
     /** The WebView has drawn a frame of its own: take our opening away, once, and say which signal. */
     private void onWebDrawn(String path) {
         this.webDrawn = true;
+        if (!"presented".equals(path)) {
+            /* A draw of the view, not the compositor's word that it is on the glass. Counted and
+               logged, never used as the reveal: this is the path that lifted the cover on 5.16.23 and
+               left the glass flat for 8396 ms. */
+            android.util.Log.i("CORTEX", "a draw is not the reveal (" + path + "); waiting for the compositor");
+            return;
+        }
         if (this.coverGone) {
             /* Late: the cover is already gone. Worth a line, because it says how late the compositor
                was, and a late signal is how the next run can tell a slow frame from a missing one. */
@@ -216,6 +281,12 @@ public class MainActivity extends Activity {
         if (!this.pageShown) {
             /* Drawn before the splash was released: remember it, and let revealPage() decide. */
             android.util.Log.i("CORTEX", "webview drew a frame before the splash was released (" + path + ")");
+            return;
+        }
+        if (this.drawsAtPageReady >= 0 && this.drawCount <= this.drawsAtPageReady) {
+            /* A draw from before the page's paint. Remembered, not used: lifting the opening here is
+               what put a black glass on screen for three seconds on the 5.16.22 gate. */
+            android.util.Log.i("CORTEX", "webview drew before the page signalled a paint, not the reveal (" + path + ")");
             return;
         }
         this.revealPath = path;
@@ -276,43 +347,33 @@ public class MainActivity extends Activity {
     /* ---- notifications --------------------------------------------------------------------------- */
     static final String CHANNEL = "cortex";
 
-    void ensureNotifyChannel() {
-        if (Build.VERSION.SDK_INT < 26) {
-            return;
-        }
-        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(new android.app.NotificationChannel(CHANNEL, "CORTEX", android.app.NotificationManager.IMPORTANCE_DEFAULT));
-        }
-    }
-
     /* Posts one notification, asking for POST_NOTIFICATIONS first on API 33+ where Android requires it. */
     boolean postNotification(String title, String body) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            android.util.Log.i("CORTEX", "perm ask: notifications (POST_NOTIFICATIONS) at first use");
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, PERM);
-            return false;
-        }
-        try {
-            ensureNotifyChannel();
-            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                    ? new android.app.Notification.Builder(this, CHANNEL)
-                    : new android.app.Notification.Builder(this);
-            b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(body).setAutoCancel(true);
-            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) {
-                return false;
-            }
-            nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
-            return true;
-        } catch (Exception e) {
-            android.util.Log.w("CORTEX", "notification failed: " + e);
-            return false;
-        }
+        /* Off by the owner's rule of 2026-12-11: no program of ours appears in the notification shade.
+           The bridge stays, because the page calls it, and it posts nothing - a page that asks for a
+           notification gets a false and carries on. */
+        android.util.Log.i("CORTEX", "notification suppressed: " + title);
+        return false;
     }
 
     /* The page's own Notification API, mapped onto the shell. A WebView has no Notification object at all,
        so without this shim every notification the app asks for is an undefined function. */
+    /* The page's update panel asks window.aethonDesktop for three things and awaits two of them:
+       updateCheck() and updateApply() are Promises, and onUpdateProgress(cb) takes a callback. That name
+       belongs to the desktop shell's preload bridge, which an APK does not have - so until now the panel's
+       own code path never ran and "Check for updates" did nothing at all. This shim gives the page the
+       shape it already expects and leaves the page untouched: the resolvers are stored on window, and the
+       Java bridge (AethonUpdater) answers them with one JSON object when it has one. */
+    static final String UPDATER_SHIM = "(function(){"
+            + "if(!window.AethonUpdater)return;"
+            + "window.aethonDesktop={"
+            + "updateCheck:function(){return new Promise(function(res){window.__updCheckRes=res;"
+            + "try{window.AethonUpdater.check();}catch(e){res({offline:true});}});},"
+            + "updateApply:function(){return new Promise(function(res){window.__updApplyRes=res;"
+            + "try{window.AethonUpdater.apply();}catch(e){res({ok:false,reason:'bridge'});}});},"
+            + "onUpdateProgress:function(cb){window.__updProgressCb=cb;}"
+            + "};})();";
+
     static final String NOTIFY_HOOK = "(function(){if(window.__omniNotify)return;window.__omniNotify=1;"
             + "function has(){try{return OmniNative.permState('notifications')!=='denied'}catch(e){return true}}"
             + "function N(t,o){this.title=t||'';this.body=(o&&o.body)||'';this.tag=(o&&o.tag)||'';"
@@ -566,6 +627,7 @@ public class MainActivity extends Activity {
                        our own opening is on screen, and the cover itself comes away on the WebView's
                        drawn callback. Calling revealWhenDrawn() here skipped the splash release
                        entirely, which would have held the platform splash for the 8 s backstop. */
+                    MainActivity.this.drawsAtPageReady = MainActivity.this.drawCount;
                     MainActivity.this.revealPage();
                 }
             });
@@ -1157,6 +1219,7 @@ public class MainActivity extends Activity {
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
+                MainActivity.this.drawCount++;
                 if (!MainActivity.this.webDrawn) {
                     MainActivity.this.onWebDrawn("view-drawn");
                 }
@@ -1251,6 +1314,7 @@ public class MainActivity extends Activity {
         Native r0 = "full".equals(BuildConfig.FLAVOR) ? new NativeFull() : new Native();
         this.nativeRef = r0;
         this.web.addJavascriptInterface(r0, "OmniNative");
+        this.web.addJavascriptInterface(new UpdateBridge(this), "AethonUpdater");
         /* A download the page offers is a file the user asked for. Before this, the shell had no download
            listener at all, so an http(s) download was a silent no-op; the blob/data path below already
            saves through OmniApp. This one hands the URL to Android's DownloadManager, which writes into
@@ -1262,7 +1326,6 @@ public class MainActivity extends Activity {
                 MainActivity.this.enqueueDownload(url, userAgent, contentDisposition, mimeType);
             }
         });
-        ensureNotifyChannel();
         this.web.setWebViewClient(new WebViewClient() { // from class: com.aethon.omniverse.MainActivity.3
             @Override // android.webkit.WebViewClient
             public void onPageCommitVisible(WebView webView, String url) {
@@ -1319,6 +1382,7 @@ public class MainActivity extends Activity {
                 /* Also not a paint, and it fires before the page's own first frame: the opening waits
                    for pageReady() from the page itself. */
                 webView.evaluateJavascript(MainActivity.HOOK, null);
+                webView.evaluateJavascript(MainActivity.UPDATER_SHIM, null);
                 webView.evaluateJavascript(MainActivity.NOTIFY_HOOK, null);
                 MainActivity mainActivity = MainActivity.this;
                 String shareJs = mainActivity.shareJs(mainActivity.getIntent());

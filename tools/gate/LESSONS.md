@@ -1,0 +1,111 @@
+# Gate lessons
+
+Things that have made a check lie, in this repository, with the evidence. Read this before writing one.
+
+## A counting grep is a failing command, not a query
+
+`grep -c` exits 1 when the count is zero. Under `set -e` bash stops on that line, and pwsh 7 turns a native
+command's non-zero exit into a terminating error, so the step dies **before it can reach its own verdict** -
+and the run then reports the exit code of the count as if it were the verdict.
+
+Seen on 12 December: `windows-self-update-proof.yml` printed `COULD-NOT-RUN: this product's shell does not
+write update.log` and then `Process completed with exit code 1`. Three dispatches read as a failed update
+because of it.
+
+Consume the status: `if grep -q PATTERN file; then ...; fi`, `grep -c PATTERN file || true`, or
+`N=$(grep -c PATTERN file || true)`.
+
+## A gate that cannot measure must not borrow the words of a fact it never established
+
+"Release not found", "HTTP 403", "cancelled", "no log file" are all voices saying *I was not allowed to
+look*. Report that, and decide from what **could** be measured. Exit 3 exists for this: nothing failed, but
+nothing was measured either.
+
+Seen 12 December: `version-has-release.sh` exited 3 while thirteen legacy payload records named no version,
+and every web deploy was blocked by a gap in the record rather than by a fact about the release.
+
+## A gate that cannot measure must not report as a failure either
+
+The other direction of the same rule. A missing instrument is not a failed update. Record it, carry it
+forward, and end the run green with a warning that says no measurement was taken - the exit code is what
+people read, and a step that dies before its verdict will always look like the verdict was bad.
+
+## Compare against something derived, never against a copy
+
+Seen 12 December: the site guard compared the live site against the `const C` checked into `sw.js`, which the
+deploy overwrites with the id the tree hashes to. It could not pass on any commit. A hand-held expected value
+goes stale silently and then either fails forever or gets relaxed to match whatever is there.
+
+## Two gates each waiting on the other is a deadlock by construction
+
+Seen 12 December, twice in one night: the payload refused to pack until the site served its tree, while the
+site could only be deployed from that payload; then the web deploy refused a version with no desktop release
+while the desktop cut refused until the site served that version. One failed run anywhere left both sides
+waiting, and a person had to break it by hand.
+
+Each gate should compare against a fact that does not depend on the other gate's success: the payload records
+the commit it was packed from, and the deploy reads that back after the upload.
+
+## A failed run must leave the tree as it found it
+
+A release chain that moves a version label before the artifact exists leaves a label nothing can satisfy when
+the pack fails. Write the file, pack, publish, read the assets back, and only then commit the label.
+
+## A rule with no fixture that makes it fail has never been seen working
+
+Every refusal needs a case that fires it, and at least one control that shows the check can also pass - a
+case that fails on everything is a wall, not a comparison.
+
+## A grep's exit status is a command, not a query (2026-12-12)
+
+A counting grep kills the step before the step reaches its verdict: `n=$(grep -c x f)` under `set -e`,
+or `grep -q x f` in a pipeline under `set -o pipefail`, exits with grep's status (1 when it matched
+nothing). The count is never printed. What people read is a red step, and the words of the failure
+belong to grep, not to the thing being checked.
+
+`node tools/gate/grep-status.mjs .github/workflows/*.yml` reads every `run:` block per step and puts
+each grep in one class: `branch` (the status is a condition - `if`, `while`, `!`, `&&`, or an explicit
+`|| { echo FAIL; exit 1; }`), `discarded` (`|| true`, `|| :`), `substituted` (the output is used and the
+status is not the step's), `captured` (an assignment carries grep's status), `piped` (fatal only under
+pipefail), `bare` (nothing consumes it). It exits 3 when it cannot read a step, 1 when a candidate can
+end its step early, 0 when nothing here can.
+
+**The finding, stated as a number I can stand behind and no more.** On the tree of 2026-12-12 it read
+652 grep calls in 428 steps: 284 branch, 93 discarded, 84 substituted, 138 piped, 53 bare, and 51 rows
+where the parser says the status could end the step before any comparison. Those 51 are *candidates*,
+not defects: each one needs its step read to know whether a zero-match is a real failure or the
+intended refusal. `done < <(grep -v '^#' "$MANIFEST")` is flagged and is harmless; a bare
+`grep -E "versionCode $VCODE|..." "$G"` used as a stamp check is the real shape of the bug.
+
+Why there is no single total: the first pass of this parser said 357 of 653, and every one of those
+extra rows was the parser's own blindness - a `|| true` on the continuation line, `|| { echo FAIL; exit
+1; }` read as a leak, `echo "$(grep -vc ...)"` read as a bare command. A count from a reader that
+cannot see those three shapes is worth less than no count. Add a class before you add a number.
+
+Most of the remaining rows sit outside this lane's tree (cortex, eon, forge, prism, orion, almahdy,
+appgallery). Report them; do not edit another lane's workflow to change its outcome.
+
+## A shell exit code is not a verdict (2026-12-12)
+
+The rule was already written here when I broke it: a check that cannot measure must not borrow the words
+of a fact it never established. The LUCID device gate gained a guard that samples the pixels under the
+point it is about to tap, to prove the recorded send-button rect is still the send button. It called
+python with PIL. The runner has no PIL. The python died, the shell saw a non-zero exit, and the guard
+reported "the send button is not under the recorded point" - a fact about the app, produced by a
+measurement that never ran.
+
+Two lessons, and the second is the one that outlives the bug:
+
+1. A guard has three endings, not two: passed, refused, and could not look. They are different words and
+   different exits. `if [ $? -ne 0 ]` collapses all three into one, and the one it picks is always the
+   loudest.
+2. The rule was in this file and still got broken within a commit, by the person who had just quoted it.
+   A rule that lives in a document is a rule for whoever remembers it. A rule that lives in the tool - a
+   helper that returns 3 for could-not-measure and refuses to be read as 1 - is a rule for everyone. Put
+   the distinction in the code that runs, not in the note beside it.
+
+The same night produced the threshold version: the guard's 0.30 accent share passed both the send button
+and the voice button, because the composer carries a violet focus ring and the voice button sits inside
+it. A threshold that passes both points is not a threshold. The real values, measured on the frame the
+gate had just taken: 0.92 for the send control, 0.68 for the voice button. Pick the number from two
+measured points, and write both beside it.

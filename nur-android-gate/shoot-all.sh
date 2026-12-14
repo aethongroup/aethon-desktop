@@ -86,24 +86,10 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   echo "================ $app"
   SEEN=$((SEEN+1))
   walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app.walk" || FAILED=$((FAILED+1))
-  # IDENT's listing screens are the signed-in console, and an account created seconds ago is empty: the
-  # capture that ran on 10 Dec failed its own assertion for exactly that reason (4 of 4 apps reached, one
-  # pass with no set). The account is still made by the app's own Create account flow; it is then given
-  # content through the console's own API, which is the same path its client takes.
-  if [ "$app" = "ident" ]; then
-    if [ -z "$SEED_BASE" ] || [ -z "$SCREENS_EMAIL" ] || [ -z "$SCREENS_NAME" ]; then
-      echo "COULD-NOT-RUN: the ident seed needs SEED_BASE (the host its APK talks to), SCREENS_NAME, and SCREENS_EMAIL or GITHUB_RUN_ID to name the account it creates, and this run is missing one of them. The signed-in screens were not shot."
-      FAILED=$((FAILED+1))
-    else
-      echo "=== the account this run made gets real content, through the console's own API"
-      if BASE="$SEED_BASE" EMAIL="$SCREENS_EMAIL" PW="$SCREENS_PW" NAME="$SCREENS_NAME" bash nur-android-gate/ident-seed.sh; then
-        walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/ident-content.walk" || FAILED=$((FAILED+1))
-      else
-        echo "  the seed failed, so the signed-in screens have nothing real to show and are not shot"
-        FAILED=$((FAILED+1))
-      fi
-    fi
-  fi
+  # IDENT 2.2.31 has no account form: it is local-first, and its home says so ("Local data ready. Server
+  # sync is optional."). The seed wrote three automations to the console's API, which this build never shows
+  # without a sign-in screen that no longer exists, so the seed and the second walk are not run for it. The
+  # starter workflow the app builds itself is what puts real steps on the canvas.
   adb uninstall "$pkg" >/dev/null 2>&1 || true
 done 3< "$MANIFEST"
 

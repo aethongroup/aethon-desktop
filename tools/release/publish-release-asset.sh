@@ -319,8 +319,12 @@ STUB
   PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 \
     case_run perm-403 "$st/rel-draft-sidecar.json" 1 "A permission 403 is permanent" \
       "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256"
+  # The status is kept and asserted: this case exists to prove a permanent 403 is not retried, and a run
+  # that threw the exit away would pass on a script that retried and then failed for another reason.
+  PERM_RC=0
   PERM_OUT=$(PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 RELJSON="$st/rel-draft-sidecar.json" \
-    UPLOADS="$st/perm-403/uploads2" bash "$0" v9 "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256" 2>&1 || true)
+    UPLOADS="$st/perm-403/uploads2" bash "$0" v9 "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256" 2>&1) || PERM_RC=$?
+  if [ "$PERM_RC" = 0 ]; then echo "SELF-TEST FAIL perm-403: the run exited 0 on a permanent permission error"; exit 1; fi
   case "$PERM_OUT" in
     *retrying*) bad=$((bad+1)); echo "SELF-TEST FAIL perm-403: it retried a permanent permission error" ;;
     *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;
@@ -420,7 +424,12 @@ sole=$(printf '%s' "$one" | sed -n 's/^one-release: \([0-9][0-9]*\) is the only 
   echo "FAIL [publish-asset]: $repo resolved $tag to release $relid, but the only release carrying that tag is ${sole:-<not said>}, so nothing was uploaded onto either"; exit 1; }
 
 for f in "$@"; do
-  [ -f "$f" ] || { echo "FAIL [publish-asset]: $f does not exist"; exit 1; }
+  # A directory here is not a missing file, and saying it does not exist sends the reader looking for the wrong
+  # thing: on 2026-12-13 a collect step with no pattern merged another step's frame uploads into the assets
+  # directory, `set -- *` picked up deb/ and appimage/, and this line reported "appimage does not exist" about a
+  # directory that was right there. The message now says what it found.
+  if [ ! -e "$f" ]; then echo "FAIL [publish-asset]: $f does not exist"; exit 1; fi
+  if [ ! -f "$f" ]; then echo "FAIL [publish-asset]: $f is not a regular file - it is a $(if [ -d "$f" ]; then echo directory; else echo special file; fi), so it cannot be uploaded as an asset. Something merged a directory into the assets path; check the collect step's pattern"; exit 1; fi
   name=$(basename "$f")
   mine=$(sha256sum "$f" | cut -d' ' -f1)
   there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)

@@ -1,0 +1,18 @@
+{
+  "apk": "CORTEX-5.16.24-proof.apk",
+  "product": "cortex",
+  "version": "5.16.24",
+  "versionCode": 51624,
+  "size": 5629458,
+  "sha256": "64abb19ff06b2b68a599d2ef8927310e000db7549a78ac247fb2cdecd22aaa31",
+  "feed_base": "http://10.0.2.2:8799",
+  "feed_path": "version/cortex/android",
+  "built_from": "c63d88aca0bdfffd56ad5376fa6f6f13f0649354",
+  "built_by": "cortex-android-build.yml run 48946795799, dispatched with publish=false and feed_base=http://10.0.2.2:8799",
+  "updater_sources": {
+    "cortex-android-src/app/src/main/java/com/aethon/omniverse/Updater.java": "8b25ae1a5492212e371310716e44713268679093b21457488ca0d23b17479bcb",
+    "cortex-android-src/app/src/main/java/com/aethon/omniverse/UpdateBridge.java": "861e471723885957bc0e5d9a82aa88f5e0efe6cf0a55185fa72b8dca2023aa81",
+    "cortex-android-src/app/src/main/java/com/aethon/omniverse/WebViewScript.java": "e277b5fb81725a1a8e87f859e76c7c0d228bc67f599c366f5ba7f10a1d37b9a1"
+  },
+  "note": "A proof build: its updater asks 10.0.2.2, which is the only host tools/android/self-update-proof.sh will serve. The publish step refuses any APK whose classes.dex names a local host, so this file cannot become a release. The hashes above are the updater sources it was built from; the proof refuses as COULD-NOT-RUN when they no longer match the tree, because a fixture that has fallen behind proves something about code that no longer exists."
+}

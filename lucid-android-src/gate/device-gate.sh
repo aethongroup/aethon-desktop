@@ -57,6 +57,17 @@ ime_shown() { adb_t shell dumpsys input_method 2>/dev/null | grep -m1 -o "mInput
 # is this gate's own force-stop from the step before.
 last_kill() { adb_t logcat -d 2>/dev/null | grep "Killing .*$PKG" | tail -1 | sed 's/.*Killing/Killing/' | cut -c1-170; }
 
+# No tap is dispatched without the app owning the foreground at that instant. A blind tap is how a gate
+# walks out of the app and then measures the browser: on 2026-12-12 a composer tap landed on the Privacy link
+# under the bar, opened Chrome, and the next eight taps measured Chrome. Everything that taps goes through
+# this, so the rule lives in the tool rather than in each caller's memory.
+tap_in_app() {
+  local x=$1 y=$2 what=$3
+  assert_ours "before tapping ${what}" || return 1
+  adb_t shell input tap "$x" "$y"
+  return 0
+}
+
 assert_ours() {
   local fg
   fg=$(focused)
@@ -211,16 +222,52 @@ focus_composer() {
     fail "no composer rect is recorded for ${CSSW} CSS px, so the gate does not know where the composer is on this layout; measure it with the QA probe (document.getElementById('composer').getBoundingClientRect()) and add it to composer-rect.json"
     return 1
   fi
+  # The composer has to be on screen before a tap can mean anything. At 411 CSS px on 2026-12-12 the tap
+  # went in while the opening screen was still up, the input method never opened, and the gate reported
+  # "the composer did not take focus" - which reads as a stale rect and was probably just a first paint
+  # that had not finished. So it waits for the composer to be lit first, and says so when it had to.
+  local waited=0
+  while [ "$(composer_lit "$OUT/_paint.raw" 2>/dev/null || echo 0)" != "1" ] && [ "$waited" -lt 20 ]; do
+    sleep 1; waited=$((waited+1))
+    adb_t exec-out screencap > "$OUT/_paint.raw" 2>/dev/null
+  done
+  [ "$waited" -gt 0 ] && note "waited ${waited}s for the composer to be on screen before tapping"
   # Every number this gate prints carries its unit and the space it is in. A tap in device pixels and a
   # rect in CSS pixels read the same in a log line, and on 10 Dec the 411 leg printed "539 1668" beside
   # "180 703" for the 360 leg with nothing to say whether those were the same kind of number. They were -
   # both device pixels, because the 360 leg sets density 160 so dpr is 1 - but the reader had to derive
   # that from two other lines. Now the line says it.
+  # The frame BEFORE the first tap. On run 48925940008 the recorded composer centre at 411 CSS px landed on
+  # the Privacy link under the bar and opened Chrome, so the frame saved afterwards showed a browser welcome
+  # page and proved nothing about where the composer was. Evidence has to be taken before the thing that
+  # changes the screen.
+  adb_t exec-out screencap -p > "$OUT/05-composer-before-tap-${CSSW}.png" 2>/dev/null
   note "tapping the composer at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
-  adb_t shell input tap $xy
+  tap_in_app $xy "the composer" || return 1
   sleep 2
   if [ "$(ime_shown)" = "mInputShown=true" ]; then note "the composer took focus ($(ime_shown))"; return 0; fi
-  fail "the composer did not take focus at $xy, the centre of its own rect at ${CSSW} CSS px (the input method says '$(ime_shown)')"
+  # It did not take focus. Before calling the rect stale, look for the composer instead of asserting where
+  # it is: sweep a few offsets, and if one of them focuses, that is a measurement of where the composer
+  # actually sits at this width, not a guess - and it says which number to write down.
+  shot "05-composer-no-focus-${CSSW}"
+  local cx cy off
+  read -r cx cy <<< "$xy"
+  for off in -20 20 -40 40 -60 60 -80 80; do
+    # A sweep is a set of blind taps, and blind taps leave the app: on run 48925940008 one of them landed on
+    # the Privacy link under the composer and opened Chrome, so the frame saved as evidence showed a browser
+    # welcome page and every later offset measured the browser instead of LUCID. So each offset re-checks that
+    # the app is in front before tapping, and the sweep stops the moment it is not.
+    if ! assert_ours "before the ${off}px offset tap"; then
+      fail "the app left the front during the composer sweep (offset ${off}px); the frame saved as 05-composer-no-focus-${CSSW}.png is from after that, and a tap on the Privacy link under the composer is what leaves it"
+      return 1
+    fi
+    tap_in_app $cx $((cy + off)) "the ${off}px offset" || return 1; sleep 1
+    if [ "$(ime_shown)" = "mInputShown=true" ]; then
+      note "the composer is ${off} device px from where composer-rect.json records it at ${CSSW} CSS px: the recorded centre ${xy} does not focus it, $cx $((cy + off)) does. Re-measure it with the QA probe and update composer-rect.json."
+      return 0
+    fi
+  done
+  fail "the composer did not take focus at $xy or at any of 8 offsets up to 80 device px from it at ${CSSW} CSS px (the input method says '$(ime_shown)'), and the frame is saved as 05-composer-no-focus-${CSSW}.png"
   return 1
 }
 
@@ -245,8 +292,45 @@ send_message() {
     return 1
   fi
   note "tapping the send button at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
+  # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
+  # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
+  # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
+  # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what
+  # is actually under the point: the send control is the only accent-filled thing in the composer row.
+  adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
+  # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
+  # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
+  # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
+  # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what is
+  # actually under the point: the send control is the only accent-filled thing in the composer row.
+  #
+  # The first version of this check used PIL, which is not on the runner, and then treated the python
+  # failure as "the rect is stale" - a could-not-measure reported as a fact, which is the defect this whole
+  # gate exists to catch. It uses ImageMagick (already installed for the splash cut) and keeps the two
+  # endings apart: 3 when it cannot look, 1 only when it looked and the send control is not there.
+  MAGICK=$(command -v magick || command -v convert || true)
+  if [ -z "$MAGICK" ]; then
+    note "COULD NOT MEASURE: no ImageMagick on this runner, so what is under the send point was not sampled; the tap goes ahead and the focus assertion after it is what protects the run"
+  else
+    read -r SX SY <<< "$xy"
+    BOX=$(( 24 * ${DENS:-160} / 160 ))
+    SHARE=$("$MAGICK" "$OUT/_send-point.png" -crop "${BOX}x${BOX}+$(( SX - BOX/2 ))+$(( SY - BOX/2 ))" +repage -alpha off txt:- 2>/dev/null \
+      | awk -F'[(),]' 'NR>1 { r=$3+0; g=$4+0; b=$5+0; n++; if (b-r>25 && b>60 && b>g+25) a++ } END { if (n) printf "%.2f", a/n; else print "" }')
+    if [ -z "$SHARE" ]; then
+      note "COULD NOT MEASURE: the frame at $OUT/_send-point.png could not be sampled, so what is under the send point is unknown; the focus assertion after the tap is what protects the run"
+    else
+      note "the point $xy is $(awk -v s="$SHARE" 'BEGIN{printf "%.0f", s*100}')% accent fill in a ${BOX}px box"
+      # 0.80, not 0.30: the composer bar carries a violet focus ring and the voice button sits inside it,
+      # so a loose threshold passed both. Measured on the frame from run 48922895001: the send button's box
+      # is 92% accent, the voice button's is 68%. A filled circle is what separates them.
+      if awk -v s="$SHARE" 'BEGIN{exit !(s < 0.80)}'; then
+        fail "the send button is not where composer-rect.json records it at this width: only $(awk -v s="$SHARE" 'BEGIN{printf "%.0f", s*100}')% of the ${BOX}px box around $xy is the accent-filled send control, so this tap would hit whatever is there instead. Re-measure it with the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and update composer-rect.json."
+        return 1
+      fi
+    fi
+  fi
   adb_t exec-out screencap > "$before" 2>/dev/null
-  adb_t shell input tap $xy
+  tap_in_app $xy "the send button" || return 1
   sleep 6
   adb_t exec-out screencap > "$after" 2>/dev/null
   d=$(frame_diff "$before" "$after")

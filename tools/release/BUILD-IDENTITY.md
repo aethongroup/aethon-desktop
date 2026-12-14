@@ -90,3 +90,62 @@ The rules:
 - After packaging, read the artefact back out of its packaged bytes and compare every one of them to
   the identity, plus the identity's version to the version this run was asked to build. Disagreement
   fails the build. Reading the staged files is not enough: the question is what is inside the artefact.
+
+## Commit first, then build - never the other way round
+
+Decided 2026-12-12, after CORTEX site deploy run 48948658905 refused a tree that had been rebuilt
+after it was stamped:
+
+```
+build stamp: page v9336244 | cache v9336244 | version.json v9336244 | manifest v9336244 - all four agree
+build stamp: FAIL - the build id is not this tree: the page says v9336244, the bytes derive v744c18e
+```
+
+Every carrier agreed with every other carrier and none of them agreed with the bytes. That is what a
+stamp written before the last edit looks like, and it is worse than no stamp: four files agreeing is
+exactly the shape a reader takes as proof.
+
+The order that cannot drift:
+
+1. Commit the change to the sources. A tree that is not its commit cannot carry that commit's id, and
+   the build refuses rather than guessing - `cortex/site-src/build.mjs` prints `this tree is not its
+   commit` and stops.
+2. Run the build **in the same working tree, on that commit**. The id is derived from the bytes that
+   are about to ship, and all four carriers - page meta, service-worker cache name, `version.json`,
+   the manifest - are written from that one derivation in one step.
+3. Commit the carriers, or let the deploy run stamp its own copy. Either way the stamp is part of the
+   build step, not a thing someone remembers to run afterwards.
+
+The failure mode this prevents is not "someone forgot". It is "someone did it in the other order and
+everything looked consistent": rebuilding `public/app.js` after the stamp leaves the carriers
+internally consistent and externally wrong, and only a check that derives the id from the bytes - not
+from the other carriers - can see it.
+
+## What may be attached to a message
+
+Decided 2026-12-12, after two packages turned up on his phone that no pipeline could account for: REDLINE
+0.8.30, sent as `REDLINE-0.8.30.apk.txt` on 7 December, and FERRY, sent as `FERRY.apk.txt` on 12 December.
+Neither was a release asset. Neither has a workflow run behind it. The REDLINE one cannot even be identified
+now - the file exists only on his phone, so its certificate cannot be read and "does it install over what he
+has" is unanswerable.
+
+He asked to be sent the real app every update, renamed so the chat will carry it. That keeps working. The rule
+is narrower than "never attach an APK", because that would take away the only way he installs anything on a
+phone with no computer:
+
+- **An attached APK is a published release asset, byte for byte.** The file you attach is the file the release
+  serves, and its sha256 is the release's sha256. Not a rebuild of it, not a copy from a build directory.
+- **The delivery names the release tag.** A message that carries a package says which release it is.
+- **Nothing built in a sandbox is sent.** If it is not published, it is not sent. A package that cannot be
+  pointed at a release is a package with no gates behind it, and the gates are the only reason any of these
+  builds is worth trusting.
+- The `.txt` rename is a transport detail, not a provenance one. It stays exactly as it is.
+
+**A handover of an APK for delivery carries its release tag and its sha256, and a handover without them is
+refused rather than sent.** The lane that built the file is the last place the check can happen mechanically:
+by the time the file reaches whoever writes the message, the message is already being composed and a filename
+with a hash fragment in it looks exactly like provenance. So the handover is the gate - a file offered for
+delivery with no tag and no digest goes back to the lane, not into a chat.
+
+The point is not ceremony. Every gate we own assumes the release is the only door to his phone; two packages
+this week came through a different one, and one of them is now unidentifiable.

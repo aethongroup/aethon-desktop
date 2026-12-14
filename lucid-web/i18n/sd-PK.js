@@ -242,18 +242,18 @@ window.LUCIDTR['sd-PK'] = {
   "/undo — take the last change back": "/undo - آخري تبديلي واپس وٺو",
   "/save — save to this device": "/ محفوظ ڪريو - هن ڊوائيس تي محفوظ ڪريو",
   "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
-  "No project open. Start one in Code Canvas.": "ڪوبه پروجيڪٽ کليل ناهي. ڪوڊ ڪنوس ۾ ھڪڙو شروع ڪريو.",
+  "No project open. Start one in Code Canvas.": "ڪوبه پروجيڪٽ کليل ناهي. Code Canvas ۾ ھڪڙو شروع ڪريو.",
   "lines": "لائينون",
   "Name a file: /open index.html": "ھڪڙي فائل جو نالو ڏيو: /open index.html",
   "cut here, the file is longer": "هتي ڪٽيو، فائل ڊگهي آهي",
-  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "سينڊ باڪس. اهو هن ڊوائيس تي ڪوڊ ڪئنوس پروجيڪٽ کي پڙهي ۽ ايڊٽ ڪري ٿو، ٻيو ڪجهه به ناهي.",
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "سينڊ باڪس. اهو هن ڊوائيس تي Code Canvas پروجيڪٽ کي پڙهي ۽ ايڊٽ ڪري ٿو، ٻيو ڪجهه به ناهي.",
   "Cancel": "منسوخ ڪريو",
   "ran": "ڊوڙيو",
   "Already running. Stop it first.": "اڳ ۾ ئي هلندڙ. ان کي پهرين روڪيو.",
   "Run this project in a sandbox? It cannot read your files or reach the network.": "هن پروجيڪٽ کي سينڊ باڪس ۾ هلايو؟ اهو توهان جي فائلن کي پڙهي يا نيٽ ورڪ تائين پهچي نه ٿو سگهي.",
   "Cancelled. Nothing ran.": "منسوخ ٿيل. ڪجھ به نه هليو.",
   "Could not read the project.": "پروجيڪٽ پڙهي نه سگهيو.",
-  "The project is empty. Open Code Canvas and write something first.": "پروجيڪٽ خالي آهي. ڪوڊ ڪئنوس کوليو ۽ پهرين ڪجهه لکو.",
+  "The project is empty. Open Code Canvas and write something first.": "پروجيڪٽ خالي آهي. Code Canvas کوليو ۽ پهرين ڪجهه لکو.",
   "Running in the sandbox. Output appears below; Stop is next to the input.": "سينڊ باڪس ۾ هلندڙ. ٻاھر نڪرندو ھيٺ؛ اسٽاپ ان پٽ جي اڳيان آهي.",
   "Stopped.": "روڪيو.",
   "Undo": "اڻڄاتل",
@@ -308,4 +308,4 @@ window.LUCIDTR['sd-PK'] = {
  "Mini games": "ننڍيون رانديون",
  "Small offline games that run inside the app.": "ننڍيون آف لائن رانديون جيڪي ايپ اندر هلن ٿيون.",
  "The preview did not open. Try again.": "ڏيکاءُ نه کوليو. ٻيهر ڪوشش ڪريو."
-};
+,"Follow the phone":"فون جي تابعداري ڪريو","Could not check for updates.":"تازه ڪاري لاءِ چيڪ نه ٿي سگهيو.","{n} chats":"{n} چيٽ","Attachments not ready":"منسلڪ تيار نه آهن","Audio saved ✓":"آڊيو محفوظ ٿيل ✓","Could not add the photo":"فوٽو شامل نه ٿي سگهيو","Full backup exported ✓":"مڪمل بيڪ اپ برآمد ڪيو ويو ✓","Kept on your device, and not removed when a chat is deleted.":"توهان جي ڊوائيس تي رکيل، ۽ نه هٽايو ويو جڏهن هڪ چيٽ ختم ٿي وئي آهي.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D لائبريري آڻڻ لاءِ هڪ ڀيرو انٽرنيٽ جي ضرورت آهي. ان کان پوء اهو ڪيش مان هلندو آهي.","No conversation":"ڪابه ڳالهه ٻولهه ناهي","No projects yet":"اڃان تائين ڪو منصوبو ناهي","No saved attachments yet":"اڃان تائين ڪو به محفوظ ٿيل منسلڪ نه آهي","No saved code yet. In any reply with code, tap “Save code”.":"اڃان تائين ڪو به محفوظ ٿيل ڪوڊ ناهي. ڪوڊ سان گڏ ڪنهن به جواب ۾، \"ڪوڊ محفوظ ڪريو\" تي ٽيپ ڪريو.","Not a valid backup":"صحيح بيڪ اپ ناهي","Nothing to read":"پڙهڻ لاءِ ڪجهه به ناهي","Popup blocked":"پاپ اپ بند ٿيل","Preparing…":"تيار ٿي رهيو آهي…","Project name":"پروجيڪٽ جو نالو","Projects group chats. Deleting a project only removes its name; the chats stay.":"پروجيڪٽ گروپ چيٽ. ھڪڙي منصوبي کي ختم ڪرڻ صرف ان جو نالو ختم ڪري ٿو. گپ شپ رهنديون.","Removed; chats kept":"هٽايو ويو؛ چيٽ رکيل آهي","Restored — reloading":"بحال ٿيل- ٻيهر لوڊ ڪرڻ","Save audio":"آڊيو محفوظ ڪريو","Saved to codes":"ڪوڊز ۾ محفوظ ڪيو ويو","code":"ڪوڊ"};

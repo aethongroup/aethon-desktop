@@ -27,6 +27,17 @@ shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.p
 GATE_DIR=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=theme-row.sh
 . "$GATE_DIR/theme-row.sh"
+echo "=== the safe-area row's own self-test, on planted lines"
+# The rule lives in tools/release/android_insets_assert.py and is shared with every other wrapper, so
+# its planted cases run here too: the row that judges the app must be able to go red on the line Nur
+# and Al-Mahdy actually shipped (statusTop=63, padTop=0) before any device work starts.
+if python3 tools/release/android_insets_assert.py --self-test > /tmp/nur-insets-selftest.log 2>&1; then
+  note "PASS: the safe-area rule reads the planted lines as it must, including the statusTop=63 padTop=0 line"
+else
+  fail "the safe-area rule's self-test did not hold (log /tmp/nur-insets-selftest.log), so its verdict on this device would not be trustworthy"
+  sed 's/^/    /' /tmp/nur-insets-selftest.log | tail -20
+fi
+
 echo "=== the theme row's own self-test, on planted disagreements"
 if bash "$GATE_DIR/theme-row-selftest.sh" > /tmp/nur-theme-selftest.log 2>&1; then
   note "PASS: the theme row refuses the planted disagreements and passes the agreeing cases, both directions"
@@ -276,6 +287,43 @@ else
     adb logcat -d -b crash 2>/dev/null | grep "$PKG" | head -10 | sed 's/^/    /'
   else
     note "PASS: the crash buffer does not name $PKG"
+  fi
+fi
+
+# ---- 1c. the safe-area line: does the page clear the status bar and the nav strip --------------
+echo "=== 1c. the safe-area line from one clean launch"
+# The wrapper logs a safe-area line on every insets callback, so one launch can print several. The row
+# judges the last one - the state the app settled in - and prints how many it saw, because a wrapper
+# that logs two different paddings is a finding even when the last one is right. The rule itself is
+# tools/release/android_insets_assert.py, shared with the other wrappers; Nur is dense (a mushaf page,
+# 42 adhkar counters), and a page drawn under the status bar cuts the first line of a surah.
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+sleep 9
+adb logcat -d -s "$TAG" > ev/insets-raw.txt 2>/dev/null || true
+NINS=$(grep -c "insets status=" ev/insets-raw.txt 2>/dev/null); NINS=${NINS:-0}
+note "safe-area lines in one clean launch: $NINS"
+grep "insets status=" ev/insets-raw.txt 2>/dev/null | tail -1 > ev/insets.txt || true
+if [ ! -s ev/insets.txt ]; then
+  unmeasured "the app logged no safe-area line in a clean launch, so whether the page clears the bars was not measured"
+else
+  adb shell wm density > ev/density.txt 2>&1 || true
+  DPI=$(sed -n 's/.*[Pp]hysical density: *\([0-9]*\).*/\1/p' ev/density.txt | head -1)
+  if [ -n "$DPI" ]; then
+    python3 tools/release/android_insets_assert.py ev/insets.txt "$DPI" > /tmp/nur-insets.log 2>&1; IRC=$?
+  else
+    note "the device did not report a physical density, so the insets are read in px only"
+    python3 tools/release/android_insets_assert.py ev/insets.txt > /tmp/nur-insets.log 2>&1; IRC=$?
+  fi
+  sed 's/^/    /' /tmp/nur-insets.log
+  if [ "$IRC" -eq 0 ]; then
+    note "PASS: the app pads the page clear of the bars it logs, and says which numbers it used"
+  elif [ "$IRC" -eq 2 ]; then
+    unmeasured "the safe-area row could not be judged (assert exit 2): the line was missing a field, or the launch printed none"
+  else
+    fail "the page does not clear the system bars (assert exit $IRC): the numbers are above"
   fi
 fi
 

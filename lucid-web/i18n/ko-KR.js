@@ -246,18 +246,18 @@ window.LUCIDTR["ko-KR"] = {
  "/undo — take the last change back": "/undo — 마지막 변경 되돌리기",
  "/save — save to this device": "/save — 이 기기에 저장",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "그 밖의 모든 것은 지시입니다: 파일 전체로 돌아오고, 차이와 되돌리기가 함께 옵니다.",
- "No project open. Start one in Code Canvas.": "열린 프로젝트가 없습니다. 코드 캔버스에서 시작하세요.",
+ "No project open. Start one in Code Canvas.": "열린 프로젝트가 없습니다. Code Canvas에서 시작하세요.",
  "lines": "줄",
  "Name a file: /open index.html": "파일 이름을 말하세요: /open index.html",
  "cut here, the file is longer": "여기서 잘림, 파일이 더 깁니다",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "샌드박스입니다. 이 기기의 코드 캔버스 프로젝트만 읽고 고치며, 그 밖에는 아무것도 하지 않습니다.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "샌드박스입니다. 이 기기의 Code Canvas 프로젝트만 읽고 고치며, 그 밖에는 아무것도 하지 않습니다.",
  "Cancel": "취소",
  "ran": "실행됨",
  "Already running. Stop it first.": "이미 실행 중입니다. 먼저 멈추세요.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "이 프로젝트를 샌드박스에서 실행할까요? 파일을 읽을 수 없고 네트워크에도 나갈 수 없습니다.",
  "Cancelled. Nothing ran.": "취소되었습니다. 아무것도 실행되지 않았습니다.",
  "Could not read the project.": "프로젝트를 읽지 못했습니다.",
- "The project is empty. Open Code Canvas and write something first.": "프로젝트가 비어 있습니다. 코드 캔버스를 열고 먼저 무엇인가 쓰세요.",
+ "The project is empty. Open Code Canvas and write something first.": "프로젝트가 비어 있습니다. Code Canvas를 열고 먼저 무엇인가 쓰세요.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "샌드박스에서 실행 중입니다. 출력은 아래에 나옵니다. 중지는 입력창 옆에 있습니다.",
  "Stopped.": "멈췄습니다.",
  "Undo": "되돌리기",
@@ -312,4 +312,4 @@ window.LUCIDTR["ko-KR"] = {
  "Mini games": "미니 게임",
  "Small offline games that run inside the app.": "앱 내에서 실행되는 소규모 오프라인 게임입니다.",
  "The preview did not open. Try again.": "미리보기가 열리지 않았습니다. 다시 시도해 보세요."
-};
+,"Follow the phone":"전화를 따라가세요","Could not check for updates.":"업데이트를 확인할 수 없습니다.","{n} chats":"{n}개의 채팅","Attachments not ready":"첨부파일이 준비되지 않았습니다.","Audio saved ✓":"오디오가 저장됨 ✓","Could not add the photo":"사진을 추가할 수 없습니다.","Full backup exported ✓":"전체 백업 내보내기 ✓","Kept on your device, and not removed when a chat is deleted.":"기기에 보관되며 채팅이 삭제되어도 제거되지 않습니다.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D 라이브러리를 가져오려면 인터넷이 한 번 필요합니다. 그 후에는 캐시에서 실행됩니다.","No conversation":"대화 없음","No projects yet":"아직 프로젝트가 없습니다.","No saved attachments yet":"아직 저장된 첨부파일이 없습니다.","No saved code yet. In any reply with code, tap “Save code”.":"아직 저장된 코드가 없습니다. 코드가 포함된 답장에서 '코드 저장'을 탭하세요.","Not a valid backup":"유효한 백업이 아닙니다.","Nothing to read":"읽을 내용 없음","Popup blocked":"팝업이 차단되었습니다.","Preparing…":"준비 중…","Project name":"프로젝트 이름","Projects group chats. Deleting a project only removes its name; the chats stay.":"프로젝트 그룹 채팅. 프로젝트를 삭제하면 해당 이름만 제거됩니다. 채팅은 그대로 유지됩니다.","Removed; chats kept":"제거됨; 보관된 채팅","Restored — reloading":"복원됨 - 다시 로드 중","Save audio":"오디오 저장","Saved to codes":"코드에 저장됨","code":"암호"};

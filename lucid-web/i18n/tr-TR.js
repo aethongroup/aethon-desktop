@@ -246,18 +246,18 @@ window.LUCIDTR["tr-TR"] = {
  "/undo — take the last change back": "/undo — son değişikliği geri al",
  "/save — save to this device": "/save — bu cihaza kaydet",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Bunların dışındaki her şey bir komuttur: tam bir dosya olarak, fark ve Geri al ile döner.",
- "No project open. Start one in Code Canvas.": "Açık proje yok. Kod Tuvali'nde bir tane başlat.",
+ "No project open. Start one in Code Canvas.": "Açık proje yok. Code Canvas bir tane başlat.",
  "lines": "satır",
  "Name a file: /open index.html": "Bir dosya adı ver: /open index.html",
  "cut here, the file is longer": "burada kesildi, dosya daha uzun",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Korumalı alan. Yalnızca bu cihazdaki Kod Tuvali projesini okur ve düzenler, başka hiçbir şeyi.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Korumalı alan. Yalnızca bu cihazdaki Code Canvas projesini okur ve düzenler, başka hiçbir şeyi.",
  "Cancel": "İptal",
  "ran": "çalıştı",
  "Already running. Stop it first.": "Zaten çalışıyor. Önce durdur.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Bu proje korumalı alanda çalışsın mı? Dosyalarını okuyamaz ve ağa çıkamaz.",
  "Cancelled. Nothing ran.": "İptal edildi. Hiçbir şey çalışmadı.",
  "Could not read the project.": "Proje okunamadı.",
- "The project is empty. Open Code Canvas and write something first.": "Proje boş. Kod Tuvali'ni aç ve önce bir şeyler yaz.",
+ "The project is empty. Open Code Canvas and write something first.": "Proje boş. Code Canvas aç ve önce bir şeyler yaz.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Korumalı alanda çalışıyor. Çıktı aşağıda görünür; Durdur giriş alanının yanındadır.",
  "Stopped.": "Durduruldu.",
  "Undo": "Geri al",
@@ -312,4 +312,4 @@ window.LUCIDTR["tr-TR"] = {
  "Mini games": "Mini oyunlar",
  "Small offline games that run inside the app.": "Uygulamanın içinde çalışan küçük çevrimdışı oyunlar.",
  "The preview did not open. Try again.": "Önizleme açılmadı. Tekrar deneyin."
-};
+,"Follow the phone":"Telefonu takip et","Could not check for updates.":"Güncellemeler kontrol edilemedi.","{n} chats":"{n} sohbet","Attachments not ready":"Ekler hazır değil","Audio saved ✓":"Ses kaydedildi ✓","Could not add the photo":"Fotoğraf eklenemedi","Full backup exported ✓":"Tam yedekleme dışa aktarıldı ✓","Kept on your device, and not removed when a chat is deleted.":"Cihazınızda tutulur ve sohbet silindiğinde kaldırılmaz.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D kütüphaneyi getirmek için bir kez internete ihtiyaç var. Bundan sonra önbellekten çalışır.","No conversation":"Konuşma yok","No projects yet":"Henüz proje yok","No saved attachments yet":"Henüz kayıtlı ek yok","No saved code yet. In any reply with code, tap “Save code”.":"Henüz kayıtlı kod yok. Kod içeren herhangi bir yanıtta \"Kodu kaydet\"e dokunun.","Not a valid backup":"Geçerli bir yedekleme değil","Nothing to read":"Okunacak bir şey yok","Popup blocked":"Pop-up engellendi","Preparing…":"Hazırlanıyor…","Project name":"Proje adı","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projeler grup sohbetleri. Bir projeyi silmek yalnızca adının silinmesine neden olur; sohbetler kalıyor.","Removed; chats kept":"Kaldırıldı; sohbetler tutuldu","Restored — reloading":"Geri yüklendi — yeniden yükleniyor","Save audio":"Sesi kaydet","Saved to codes":"Kodlara kaydedildi","code":"kod"};

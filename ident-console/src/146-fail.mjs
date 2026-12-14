@@ -1,0 +1,1 @@
+var fail = /* @__PURE__ */ __name22222222222((status, message) => Object.assign(new Error(message), { status }), "fail");

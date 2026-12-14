@@ -16,6 +16,12 @@
     "sw.js",
     "_worker.js"
    ],
+   "published_pointer": {
+    "derived": [
+     {"file": "sw.js", "regex": "\\bconst\\s+C\\s*=\\s*['\"]([^'\"]+)['\"]"},
+     {"file": "index.html", "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"}
+    ]
+   },
    "build": {
     "file": "sw.js",
     "regex": "const C = \"([^\"]+)\"",
@@ -35,7 +41,11 @@
      "_*"
     ],
     "meta": "lucid-build",
-    "id_def": 2,
+    "id_def": 3,
+    "stamp_manifest": "tools/release/stamp-identity.mjs",
+    "stamped_in_tree": true,
+    "stamp_manifest": "tools/release/stamp-identity.mjs",
+    "stamped_in_tree": true,
     "owner": "aethon-desktop"
    },
    "min_files": 50,
@@ -47,7 +57,8 @@
     "main.js",
     "preload.js",
     "package.json",
-    "agent-client.js"
+    "agent-client.js",
+    "updatelog.cjs"
    ],
    "web_dir": "www",
    "must_contain": {
@@ -86,7 +97,7 @@
  },
  "prism": {
   "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
-  "owner": "aethongroup/prism",
+  "owner": "aethongroup/aethon-desktop",
   "manifest": "prism-payload-manifest.json",
   "web": {
    "required": [
@@ -190,7 +201,7 @@
      "i18n/*.js",
      "_*"
     ],
-    "id_def": 2,
+    "id_def": 3,
     "owner": "aethon-desktop"
    },
    "published_pointer": {
@@ -381,7 +392,11 @@
    "min_files": 16,
    "_note_emit_pack_scripts": "False because FORGE's page never loads a pack script: it fetches i18n/<code>.json, the Android shell serves that over appassets.androidplatform.net and the desktop shell intercepts /i18n/ from disk, so no file:// origin needs the generated .js form. Emitting it anyway put a second copy of all 98 packs in every payload - 3,615,776 bytes of .js against 3,614,011 of .json - and the APK grew from 1,984,205 to 4,625,045 bytes the day it started building from the payload. Measured on forge-payload-v1.0.28 on 11 Dec. A product whose page loads the .js form leaves this absent, which is the default and today's behaviour.",
    "emit_pack_scripts": false,
-   "dir": "forge-payload-src/app"
+   "from": {
+    "repo": "aethongroup/forge",
+    "ref": "main",
+    "path": "public"
+   }
   },
   "desktop": {
    "dir": "forge-desk-src",
@@ -433,16 +448,29 @@
    ],
    "build": {
     "file": "sw.js",
-    "regex": "var CACHE = 'eon-([^']+)'",
+    "regex": "var CACHE = 'eon-v([^']+)'",
     "content_addressed": true,
     "stamped_in_tree": true,
+    "fingerprint": {
+     "_note": "EON derived its own build id before this tool did: aethongroup/eon tools/derive-build.mjs calls contentFingerprint in tools/sync-builds.mjs, which hashes the served bytes with the id literals blanked and publishes 8 hex. Two derivations of one id is the defect this tool exists to remove, and the two could never agree - ours excluded i18n/* (96 packs of served content, so a pack-only fix did not move our id at all) and _-prefixed files, and included sw.js and index.html, which eon's rule skips because they are carriers. This block is eon's rule, declared here beside every other product's regex and exclusions, so there is one derivation and it names the same bytes eon's own deploy names. Recorded on 13 December 2026 with the owner's decision: adopt eon's rule rather than move a live id (450380cd) to settle an argument about hashing. Where this block is present it is the authority for the tree id and the excluded list below no longer applies to it.",
+     "_differs": "The file list comes from git in that tree, not from a directory walk as eon's own tool does. On a clean tree the two are identical; with junk present ours is the answer that describes the build, which is the rule the rest of this fleet is on.",
+     "algorithm": "sha256 over, in sorted path order: rel, NUL, the file's bytes with the id literals blanked",
+     "_note_roundtrip_removed": "Until 14 December 2026 this block carried text_roundtrip: utf8-replace, reproducing eon's own blankedForHash, which decoded every file as UTF-8 with replacement before hashing it. That made two different binaries hash the same - 481,310 bytes of PNG and MP4 on eon's tree - so the id stopped naming those bytes. eon fixed its own tool first (aethongroup/eon 069f2bc, with tools/ci/fingerprint-fixture.mjs failing on the old rule and passing on the new one), the site was redeployed and the APK rebuilt, and this block stopped reproducing the defect in the same window. EON's id moved once, deliberately: fa4cc7f8 -> e0c941ba.",
+     "skip": ["sw.js", "index.html", "version.json"],
+     "blank": [{"file": "eon.js", "regex": "\\bvar VER='[^']*'", "replace": "var VER='vID'"}],
+     "prefix": "",
+     "hex": 8,
+     "id_pattern": "^[0-9a-f]{8}$",
+     "_note_id_pattern": "The shape a reader of this id may assume, declared here rather than written into each reader. Four checks had ^v[0-9a-f]{7}$ typed into them, which was true of every product until eon - whose published ids are 8 hex - and would have refused a correct id as 'not a content id'. A reader that does not find this field uses the fleet default of 7, so nothing else moves.",
+     "mirrors": "aethongroup/eon tools/sync-builds.mjs contentFingerprint"
+    },
     "excluded": [
      "version.json",
      "i18n/*",
      "_*"
     ],
     "meta": "build",
-    "id_def": 2,
+    "id_def": 4,
     "served": [
      "web/public"
     ],
@@ -456,5 +484,93 @@
     "_note_file": "The id-bearing field is the service worker's cache name, not version.json's fingerprint: the cache name is derived from that fingerprint and stamped into the tree, and version.json is excluded from the hash on the same grounds as everywhere else. The regex names EON's own prefix so the blanking pass in build-id.py cannot reach another product's sw.js and move an id that is already published under a tag."
    }
   }
+ },
+ "ident": {
+  "_note_owner": "IDENT's desktop and console trees live in this repository (sentrix-desk-src, ident-console); its Android tree does not, so no android.dir is declared and the parity check will not pretend to read one. The product was called SENTRIX, and the old name survives in tag prefixes and in some file names - both are listed below rather than silently renamed, because a tag family is what the download worker and the updater feed already serve.",
+  "_note_version": "One number for the product, read from sentrix-desk-src/package.json. On 11 December the three lanes carried 2.2.24 (windows and linux), 2.2.16 (macOS) and 2.2.31 (android) at once, because each lane typed its own: the desktop lane pinned a per-version workflow file, the macOS lane wrote the number into package.json instead of checking the tree carried it, and the Android lane took versionName as a dispatch default. A lane that types the number can disagree with the others and nothing notices until someone installs one version and is told they have another.",
+  "desktop": {
+   "dir": "sentrix-desk-src",
+   "files": [
+    "main.js",
+    "preload.js",
+    "package.json",
+    "src/index.js",
+    "src/tenants.js"
+   ],
+   "must_contain": {
+    "src/tenants.js": [
+     "autoResume: false"
+    ]
+   }
+  },
+  "version_from": "sentrix-desk-src/package.json",
+  "tags": {
+   "desktop": [
+    "ident-v",
+    "sentrix-v"
+   ],
+   "mac": [
+    "ident-mac-v",
+    "sentrix-mac-v"
+   ],
+   "android": [
+    "ident-android-v",
+    "sentrix-android-v"
+   ],
+   "web": [
+    "ident-web-v",
+    "sentrix-web-v"
+   ]
+  },
+  "_note_mac_prefix": "The macOS lane still publishes sentrix-mac-v*, the old product name. version-parity.mjs already accepts both prefixes, so the check passes; a person looking for an IDENT release on the releases page will not find one under sentrix-mac, and the next macOS cut should take ident-mac-v. Changing the prefix means the download worker's family map has to learn it in the same release, or the mac route goes dark.",
+  "_note_android": "The Android lane takes versionName and versionCode as dispatch defaults (ident-android.yml:26). Until it reads the product's number instead, its default is a hand-typed value that no other lane agrees with, and that is the counter most likely to be ahead of the others - 2.2.31 against the desktop's 2.2.24 on 11 December.",
+  "web": {
+   "dir": "ident-web",
+   "required": [
+    "index.html",
+    "sw.js",
+    "version.json",
+    "manifest.webmanifest",
+    "_worker.js"
+   ],
+   "min_files": 10,
+   "emit_pack_scripts": false,
+   "_note_excluded": "version.json is the stamp and is written by the stamp; build.mjs and README.md are the tree's own tooling and documentation, served to nobody who loads the app, and hashing them would mean an edit to a sentence in the README moved the build id and forced a new web release. The _-prefixed files are the host config, which the server id covers instead.",
+   "published_pointer": {
+    "derived": [
+     {"file": "sw.js", "regex": "\\bconst\\s+C\\s*=\\s*['\"]([^'\"]+)['\"]"},
+     {"file": "index.html", "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"}
+    ]
+   },
+   "build": {
+    "file": "sw.js",
+    "regex": "const C = \"([^\"]+)\"",
+    "content_addressed": true,
+    "served": [
+     "ident-web"
+    ],
+    "worker": [
+     "ident-web"
+    ],
+    "worker_include": [
+     "_*"
+    ],
+    "excluded": [
+     "version.json",
+     "build.mjs",
+     "README.md",
+     "_*"
+    ],
+    "meta": "build",
+    "id_def": 3,
+    "stamp_manifest": "tools/release/stamp-identity.mjs",
+    "stamped_in_tree": true,
+    "stamp_manifest": "tools/release/stamp-identity.mjs",
+    "stamped_in_tree": true,
+    "owner": "aethon-desktop"
+   }
+  },
+  "_note_web": "A web build now exists: ident-web/ is the console as a static tree, generated from ident-console/src/063-console_default.mjs by ident-web/build.mjs so the page cannot drift from the one the Worker serves, carrying version.json, a service worker whose cache name is the build id, and _worker.js - the same-origin proxy without which the tree would load and could not sign in. Published as ident-web-v<build>-s<server>, which is the release the router resolves /version/ident/web from. History, kept because it is the finding this entry recorded on 2026-12-11: before the tree existed there was no zip web tree, no version.json in any IDENT tree, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answered 404 - so the downloads page was right to show no web row for it.",
+  "_note_web_history": "No web build, so no web row - and that is a fact about the artifact, not a missing field. IDENT's web surface is the console Worker at sentrix.aethongroup.workers.dev, served from the script itself; there is no zip web tree, no version.json anywhere in the repo's IDENT trees, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answers 404. Checked 2026-12-11 after another lane reported the stamp carried no version field: there is no stamp to carry one. If IDENT should have a web row, it needs a published web tree with a version.json in it first; until then the downloads page is right to show no web row for it."
  }
 }

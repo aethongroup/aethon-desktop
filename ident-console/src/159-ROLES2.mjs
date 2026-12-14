@@ -1,0 +1,1 @@
+var ROLES2 = ["viewer", "editor", "admin"];

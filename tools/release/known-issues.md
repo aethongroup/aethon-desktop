@@ -3,6 +3,270 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+
+## Code search returns zero for strings that are in main (measured 2026-12-13)
+
+`sx-app-lang` appears three times in `android/sentrix/assets/app.js` on main - read through the contents API,
+not through search. The same string through `search/code?q=sx-app-lang+repo:aethongroup/aethon-desktop` returns
+`total_count: 0`, twice, and a second string returned 0 as well.
+
+So a zero from code search is not evidence that a file or a string is absent, for this account, in these
+repositories. Any conclusion drawn tonight from "code search found nothing" is unproven until the tree has been
+re-read through the contents API. This is the same class of defect as a gate that reads a missing value as a
+pass: the instrument answered, and its answer was not a measurement.
+
+## 313 of 769 jobs declare no timeout, and 36 declare one too long to catch a hang (measured 2026-12-13)
+
+Two runs hung for two hours on the morning of 13 December - `feed-on-release` on "Ask the feed workflow to run
+now", and the downloads-page `page` job on "Ask datumhq to move the pins this generation changed" - and nothing
+alerted. A hung run is `in_progress`, not `failed`, so every alarm that watches conclusions stayed quiet while
+the feed sat a release behind and looked scheduled.
+
+Measured on the tree at `01160912d`:
+
+- **769 jobs in 434 workflows. 313 declare no `timeout-minutes`, across 190 workflows.** All 313 are recorded
+  in `tools/ci/job-timeouts-baseline.json`; the rule (`tools/ci/lint-job-timeouts.py`, wired into
+  `hygiene-checks.yml` with its own fixture) reds on a new job without one and on a recorded job that has since
+  gained one, so the baseline can only shrink.
+- **59 of the 313 poll, dispatch or wait** - `gh run view`, `gh run list`, `gh workflow run`, `sleep`, a retry
+  loop, a bounded `curl`. Those are the ones that can hang, and they are the order to pay the 313 down in. A job
+  that runs a script and exits needs a timeout to catch a runaway, which is a different defect.
+- **34 jobs declare more than 60 minutes** (36 at the time of writing; the two measured below are now 45 and
+  40), which is longer than a hang check can catch anything. Two measured:
+  `windows-installer-first-install-sweep.yml::sweep` declared 180 minutes against 14 completed runs whose
+  maximum was 35 and whose median was 4 - lowered to **45**; `ident-desktop-release.yml::build` declared 150
+  against 20 runs, maximum 26, median 6 - lowered to **40**. Both are the polling shape, so they were the two
+  most likely to hang, and both numbers now sit a little above the worst run ever observed rather than far
+  above it. A timeout is satisfied by writing 360, and at that point every job has one and none of
+  them catches a hang.
+
+**A third state, and its first real firing.** A run that ends `cancelled` is not a run that passed, and
+nothing in the repo treated it as a finding: a job cancelled by its own timeout, or by a concurrency group,
+left no trace beyond the word. The feed/CI watch now checks three states - failed, still in progress past 90
+minutes, and cancelled - and asks of a cancellation whether a later run of the same workflow concluded success
+for the same commit. Its first real firing was on 13 December at 06:50:43Z, on the workflow built to say which
+run covered a cancelled commit: `A cancelled run says which run covered its commit` concluded **cancelled**
+itself. The instrument's first catch was itself.
+
+**What was fixed, and what is only recorded.** `feed-on-release` now has a 15-minute job timeout and `timeout 30`
+on each `gh` call in its dispatch step; downloads-page's `page` job has 25 minutes and the same bound on its
+pins step. The other 311 gaps and the 36 long timeouts are recorded, not fixed.
+
+## Two products' signing keys are repo-scoped on a public repository (recorded 2026-12-13)
+
+Not a defect that broke anything. A known limitation with a named fix, recorded here so the next person does not
+have to rediscover the shape of it.
+
+**What it is.** Five repository secrets have no twin in the `signing` environment: `FERRY_KEYSTORE_B64`,
+`FERRY_KS_PASS`, `REDLINE_KEYSTORE_B64`, `REDLINE_KEYSTORE_PASSWORD`, `REDLINE_KEY_ALIAS`. On 12 December the
+keystore surface was cut from "any workflow on any branch, no approval" to "main only" by deleting 21 repo-scope
+duplicates whose same-name twin was already in the environment; these five were left because they had no twin.
+Measured 2026-12-13: the environment holds 24 secrets covering AH, ALMAHDY, FORGE, LUCID, MISHKAT, ORION, SENTRIX
+and STASH, and no FERRY or REDLINE entry of any name. The five are still repo-scoped, last written 2026-12-11 and
+2026-12-12.
+
+**What it costs.** The repository is public, so any job running on `main` - a push, a pull request from a branch
+that has landed, a workflow a contributor adds and a maintainer merges - can read FERRY's and REDLINE's signing
+key and the password that unlocks it. Nothing has gone wrong; the exposure is the shape of the repository, and it
+is the same exposure every other product had until 12 December.
+
+**What closes it.** Moving those five into the `signing` environment, which is what was done for the other eight
+products. That needs the keystore files themselves, and they are not in our storage - so the work is "find or
+regenerate the FERRY and REDLINE keystores", not "move five secrets". Regenerating one means re-signing that
+product's released APKs, which is a release decision rather than a five-minute migration. Anyone who reads this as
+a copy-paste job will find out at the wrong moment.
+
+**What is not done.** The two proof runs that would confirm the environment can sign for a product without a
+repo-scope copy - a keystore check reading FORGE from the environment, and the IDENT lane signing from it - have
+never started. Neither has a verdict, so the environment path is proven for the eight products only by the fact
+that their duplicates were deleted.
+
+## A version document can be answered a generation old, and the `.json` form for a day (measured 2026-12-13)
+
+Measured on `datum-dl.pages.dev` at 02:08Z on 13 December, with the feed at generation
+2026-12-13T01:52:01.539Z:
+
+- `/version/<product>/<os>` answered `cache-control: public, max-age=60`.
+- `/versions.json` answered `public, max-age=60`.
+- The `_headers` rule for `/version/*/*.json` sets `max-age=300, stale-while-revalidate=86400`, so the
+  `.json` form of the same document may be answered from a copy up to a day old while the client
+  revalidates behind the user's back. That rule sits directly under a comment saying stale-while-revalidate
+  is deliberately not used on a version row, because a stale row reads as "no update available". The
+  comment and the rule disagree, and the rule is what ships.
+
+**FIXED IN THE GENERATOR, 13 December 2026 - not yet observable.** The owner is the site lane
+(agent-01M8C8YCMMQVS87D72D79BXS6G, "AETHON site continue"): it owns `tools/release/derive-downloads.mjs`, it
+made the alias rule a note rather than a failure, it added the shrink guard, and it regenerates the page.
+Main routed this to it on 13 December 2026 at 04:12Z with the measurements below.
+
+Fixed in aethon-desktop `8b5081bdc`: the `/version/*/*.json` block now reads
+`Cache-Control: public, max-age=60` with no `stale-while-revalidate`, the extensionless `/version/*` stays at
+60, and the comment above the rules now names this rule instead of describing a policy it did not follow.
+The guard is `tests/dl-version-headers.mjs`, and it is written against the generator's own rule text rather
+than a committed `_headers`, because a test of the generated file would pass while the generator wrote
+something else. It asserts the block carries no `stale-while-revalidate` and a max-age of 120 or less, keeps
+`/version/*` at 60, and reads the row twice at 0s and 180s with a new generation published at 120s, requiring
+the second read to carry the new generation; run against the old rule it fails at "a version row must not
+carry stale-while-revalidate (found 86400s)".
+
+It is fixed in the generator and NOT yet on the wire: `_headers` is written at publish time, so the rule
+reaches the site on the next generation of the feed. Until then a client asking for the `.json` form can
+still be told it is up to date for a day after a release lands - the same shape as Al-Hayat's pointer saying
+16 while 2.7.4 was published, with a longer fuse, and worse than a plain stale cache because
+stale-while-revalidate answers the client while the refresh happens out of sight. Verify against the
+generation stamp on the deployment address, not against the clock.
+
+**Do not verify this a minute after the merge.** The `_headers` are generated, so the rule only reaches the
+site on the next generation of the feed. Until that generation lands the `.json` form keeps answering from
+a copy up to a day old, and a measurement taken in between finds the old header and looks like a fix that
+did not work. Verify against the generation stamp on the deployment address, not against the clock.
+
+What the fix has to satisfy, so it cannot be closed with a shorter number and no fixture:
+
+- no `stale-while-revalidate` on the `/version/*/*.json` rule, and a max-age short enough that an update
+  is offered within a minute or two rather than five;
+- a fixture that reads the `.json` form twice across the old window and requires the second read to be the
+  new generation - a fixture that only ever reads once proves nothing about a cache;
+- a check that the rule text for that path no longer carries `stale-while-revalidate`;
+- the extensionless `/version/<product>/<os>` max-age=60 stays as it is: the link gate settles 65 seconds
+  against it, and that number is measured and proved. Changing it breaks the gate silently.
+
+What that means for anything that reads `/version` and acts on it: the answer may be one generation
+behind, and on the `.json` form it may be a day behind. Ask the deployment address when the question is
+"did this deploy land" - it is uncached by construction and answers this run's own generation stamp. Ask
+the alias when the question is "what does a client see", and say which of the two you asked.
+
+The lag is real and was measured the same night: run 49053256118 deployed at 01:54:08Z and its own
+address `a6eb7997.datum-dl.pages.dev` answered this run's stamp at 01:54:08Z, while the alias still
+served the previous generation at 01:54:58Z. The link gate read the alias in that window and redded a
+deploy that had landed. It now reads the version document from the deployment address, the link from the
+alias, and holds until the alias reports this run's generation - and a wait that times out is
+could-not-run, not a failure.
+
+## A lane pinning an older setup kit than the one already shipped (recorded 2026-12-12)
+
+The Windows lane in `ident-desktop-release.yml` embedded **kit-v6** while the lane that published `ident-v2.2.24`
+(`sentrix-desk-2216.yml`) embedded **kit-v9**. The difference is not cosmetic: v6's `host/SetupForm.cs` builds the
+payload argument as `"/S /D=\"<dir>\""` for every payload, and v9 reads the payload's own `aethon-dform=` version
+key and passes the form that payload parses (`/S /D=<dir>` unquoted and last for `raw`). A 26.18.0 payload parses
+`/D` itself and keeps the quote marks, so under v6 the folder it was given was one that cannot be created and every
+install was refused with 3 - all four odd-path folders, plain ASCII with a space included.
+
+What that cost, and what it did not:
+
+- 2.2.24, the build a person can install today, was made with v9 and installs correctly. Nothing shipped was broken.
+- the next Windows release would have shipped a host that cannot install anything. It was caught by the odd-path
+  gate on run 48960445413 and cleared on 48960542209 after the pin moved to v9: all four installs exit 0 with the
+  app in the folder they were given.
+- the drive colon in the payload's own marker line (`[D\a\_temp\...]`) was the console encoding mangling the
+  record, not the path. The instrument was wrong; the source (`SetupForm.cs` in both kits) and the run under v9 are
+  what settled it. The command-line poll added to catch the host's argument named the host's own process line, not
+  the payload's, so it proved nothing either - a capture that misses its subject is not evidence of absence.
+
+The lesson: a build detail that decides what a person downloads is part of the release, so a lane has to pin it the
+same way it pins a builder, and the release note now names the kit and its sha256 so the next reader can see which
+host built the file without opening the workflow.
+
+## A gate that dies before it reaches its subject reads as the subject failing (recorded 2026-12-12)
+
+Three instances of one class, and the class is the finding: a check whose failure happens before it
+measures anything still shows up in a run list as the thing it was checking failing.
+
+1. **The odd-path installs in ident-desktop-release.yml, 2026-12-09 to 2026-12-12.** The step "A folder
+   with a space and a folder with an Arabic letter" failed in runs 48352947274, 48425426738 and
+   48426090511, and every one of them failed as a PowerShell parser error before a single install ran:
+   `ParserError ... Missing closing '}' in statement block`, from a `foreach` over the Add/Remove entries
+   that was opened and never closed (line 52 of the step). For four days "the Windows lane is red" meant
+   nothing about Windows. Closed in 8af393621, which makes the next run the first one whose answer to
+   that question is evidence.
+2. **A SIGPIPE in the ORION gate.** The producer exited on a closed pipe and the gate reported the check
+   as failed rather than as unread.
+3. **A frames glob that read a name the gate never wrote.** The glob matched nothing because the earlier
+   step wrote a different name, and an empty match was scored as a bad frame.
+
+What separates this class from a real failure is a measurement line. A gate that can fail before it
+measures must print what it measured and with what input, so the log says "4 installs attempted, 4
+landed in the folder they were given" and not only a verdict. A red whose log carries no measurement of
+its own subject is NOT MEASURED, whatever the step is called.
+
+Two cheap rules that would have caught instance 1 on the first push:
+
+- a workflow step in a scripting language is parsed before it is trusted: one run of that step's body, or
+  a syntax check of the extracted block, is cheaper than four days of a red that means nothing;
+- braces and quotes in a long PowerShell step are a balance, not a style: the count of `{` and `}` in the
+  extracted `run:` block is a one-line check and it was 26 against 25 for four days.
+
+## The public app catalogue we measured on 9 December cannot be located (recorded 2026-12-11)
+
+On 9 December a public catalogue was read at `/apps` on the console host: 524 apps and 61,823 operations
+(62,094 the next day), 107 apps naming a licence and 417 naming none, exclusions answered at
+`/api/apps/why?q=`, and a "Show more apps (40 / 524)" button that took 13 clicks to reach the end. On
+11 December `/apps` answers 404 on that host.
+
+What was checked, and what each check rules out:
+
+- the live console script (1,284,109 bytes, byte-identical to production) contains no `/apps`, no
+  `api/apps`, no `Show more apps`, no `operations`
+- the artefact of the 9 December deploy itself - run 48295782788, 2026-12-09T11:52:21Z, `ident-console-build`,
+  still unexpired, a 1,266,514-byte `worker.mjs` - contains none of them either, so the console worker did not
+  serve the catalogue on the day it was measured
+- Cloudflare holds one version and one deployment of the `sentrix` worker, so there is no dated route history
+  to reconstruct the page from
+- the Android app's offline `catalog.js` is the template library and node reference (33,540 bytes), not 524 apps
+- `datumhq.pages.dev` and `aethonforge.pages.dev` answer 404 for `/apps`, `/apps.html`, `/app`, `/catalog` and
+  `/integrations`
+- no workflow in this repository asserts "Show more apps" or `/api/apps/why`, and memory holds no record of
+  the reading
+
+So the surface was either outside this repository or was not the host that got recorded, and **nothing we
+ship today regressed because of it: there is nothing to restore.** The 9 December numbers are not evidence
+about what we ship and should not be cited as such until the surface is identified.
+
+`console-versions.yml` (read-only) lists every version of the worker with its script bytes and sha, and says
+`NOT DISTINGUISHED` when a preview probe cannot tell a route from a missing path - it is kept as the way to
+ask that question about any worker, not as evidence about this one.
+
+## A correct classifier existed, with a test, and nothing ran either (2026-12-12)
+
+`tools/release/sentrix-site/console_checks.py` decides which inline scripts a page ships and which the page's
+own CSP blocks, and it already knew that `<script type="application/json">` is a data block rather than a
+script - the rule the live check got wrong and stayed red on for two days. Its test,
+`tools/release/sentrix-site/test_console_checks.py`, proves exactly that case.
+
+Nothing imported the module and nothing ran the test. So `tools/sentrix-console-verify.py` grew a second copy
+of the rule, that copy hashed data blocks, and the console's CSP check reported a defect that did not exist
+while the test that would have caught it sat unexecuted in the tree.
+
+**The lesson is not "write tests". It is "wire them to something that runs".** A test nobody executes is a
+comment with a file extension, and it is the same disease as the alarms that were failing unread for two days -
+one level down, because the thing that would have caught the failure was itself never run.
+
+Fixed on 2026-12-12: the live check imports the shared classifier, and the console-verify workflow runs that
+module's test as well as the check's own self-test.
+
+## The SENTRIX src gate could not test its own update path (2026-12-10 to 2026-12-11)
+
+`tools/device/sentrix_src_gate_run.sh` proves the in-app update by building a fixture build, installing it,
+and then installing the artifact over it. From `d8f3af65` (2026-12-10, when the device run became a script)
+the fixture was pinned at `VC=20 VN=2.2.12`, while the artifact is whatever the dispatch asked for (default
+vc=17; vc=18 in the run that found this). Installing the artifact over that fixture is a **downgrade**, and
+Android refused it:
+
+    adb: failed to install apk/sentrix.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected: Update version code 18 is older than current 20]
+
+Run 48798041942 (2026-12-11T14:02Z) is the only run that executed this gate in that window. It went red at
+step 9, so steps 10-16 - the paint check, the inset check, the keyboard and landscape shots, the opening
+sequence, the signing check and the update path itself - never ran.
+
+**Anything citing this gate's update-path results between `d8f3af65` and `b8a7cfb5` is citing a gate that
+could not test, not a product that could not update.** The red row means the fixture was the wrong way
+round.
+
+Fixed in `b8a7cfb5`: the fixture is built at `versionCode VC-1`, so fixture to artifact is a real upgrade
+for any vc the lane is dispatched with, and a vc with no lower number is NOT MEASURED with both numbers
+named rather than a downgrade attempt. The downgrade refusal stays as the backstop for the case where two
+builds of the lane genuinely disagree.
+
 ## Release numbers that are checked against nothing (opened 2026-12-11)
 
 `tools/release/tree-version.sh` compares a release's dispatched version with the version in the product's
@@ -144,6 +408,65 @@ is still what its published installer does.
 What a gate now requires: the Windows leg puts that probe log on the release as
 `<PRODUCT>-<VERSION>-windows-probe.log`, and the job that makes a release public downloads it and refuses
 in three named ways without it (8f532fa3). A missing probe is exit 3, not a pass.
+
+## Where proof lives: a release asset is durable, an artifact is not
+
+The probe log above is a release asset for a reason that is easy to get backwards: it is the only place it
+outlives the run. Measured on 2026-12-13 - `GET /repos/aethongroup/aethon-desktop/actions/permissions/artifact-and-log-retention`
+answers `{"days":3,"maximum_allowed_days":90}`, and the Windows leg's own artifact (`lucid-198-win`) expired
+three days after the run that made it. A release asset does not expire.
+
+The rule, so it is not decided again per product: evidence that a person or a later audit may need - the
+probe log, a readback, a proof picture - lives somewhere durable, which in practice is the release asset. An
+artifact is for the gate's own use inside the run, where the publish job reads it minutes later. Three days,
+or ninety at most, is not the life of a release people download for months, so moving proof into an artifact
+is moving it to where it will expire.
+
+And a `.log` beside a release is not clutter when the body says what it is. The Windows leg writes
+`First-install probe for these bytes: attempts 20, crashed 0, did not install 0` into the body, read from the
+log it just wrote, so the file reads as evidence instead of as something that leaked. A log with no attempts
+line gets no claim: the body stays silent rather than asserting a result nobody measured.
+
+FORGE is the open case in the other direction - its probe log is an artifact the publish job reads minutes
+later and it is never put on the release, so its proof stops existing three days after each run.
+
+## Where the SENTRIX update-check source actually is: one file, and three copies of deployed artifacts
+
+The update check reads `/releases/latest`, which is whatever landed last in the repository, and it stripped
+only a leading `v` from the tag. SENTRIX's tags are `sentrix-v2.2.13`, so the check answered "the update
+feed has no version" about the product's own newest release. Fixed on 11 December in four places, and the
+four are not the same kind of thing:
+
+| file | what it is | what a future rebuild does to a fix made there |
+|---|---|---|
+| `sentrix-desk-src/src/release.js` | real source | keeps it |
+| `ident-console/src/012-enc2.mjs` | the deployed console script, split at top-level boundaries | `ident-console/build.mjs` refuses: `FAIL: the rebuild is 1270534 bytes, the deployed script is 1269320` (sha 86d090a4 vs 7cea5549). It unblocks when the console is deployed and `provenance.json` is re-recorded - not before. |
+| `sentrix-engine/port/worker.ported.mjs` | generated by `sentrix-engine/port/build-port.py` | overwritten. That script reads `BASE='/tmp/sentrix-live-worker.mjs'` and `SRC='/home/sandbox/work/desk/sentrix-desk-src'` - a snapshot and a path that exist in nobody's checkout, so the copy cannot be rebuilt from this repo at all. |
+| `sentrix-engine/deployed/worker.mjs` | the deployed Worker script (see `sentrix-engine/deployed/PROVENANCE.md`) | nothing in this repo writes it; no workflow deploys it either |
+
+So the fix is committed in four places and **live for nobody** until the Worker and the console are
+deployed. The console's build refusing is the intended state: a green build would claim the deployed script
+carries a fix it does not. Whether the Worker's source comes into this repo is an open decision elsewhere;
+this entry only records what the repo is today.
+
+## A reusable workflow does not inherit secrets, and an empty one answers 401
+
+`desktop-release.yml` is called with `uses:` from four workflows (Al-Hayat, EON, Nur, ORION). It reads
+`secrets.RELEASE_TOKEN` to write the release tag. A reusable workflow receives **no secrets unless the
+caller passes them**, so inside it that value is empty, and an empty `Authorization: Bearer` is a 401.
+
+Symptom, 11 December, EON run 48746212096, linux leg, step "Publish the Linux assets":
+`COULD-NOT-RUN: reading tag eon-desktop-v1.12.17 was refused with 401, so whether it exists was not
+measured and nothing is created`.
+
+Why it matters more than the fix: before the tag step named its status, the same condition read as "the tag
+does not exist", and the step would have gone on to create one - or died in the create with its stderr
+discarded, which is exactly the exit-4-with-no-message that EON's earlier run 783fff27 produced and that
+nobody could explain. The same trap is in every reusable workflow in this fleet that reads a secret, and
+none of them would have said 401 out loud.
+
+Fix (`4cf8adb0`): `secrets: inherit` on the `uses:` call in each caller. The callee needs no declaration
+when the caller inherits.
 
 ## The installation token may only write a ref at the current tip of a branch
 
@@ -669,25 +992,293 @@ So: a push into a repository that is not this one has to come from a full clone 
 The rule is about the clone, not the token. The permissions API answered `push: true` throughout,
 and it was telling the truth.
 
-## electron-builder names the executable after the npm package, not the product
+## A publish into a spent installation budget fails as if the product were broken
 
-2026-12-11, FERRY. The Linux build came out with a binary called `ferry-desktop` inside
-`linux-unpacked` and in the AppImage, because electron-builder takes the executable name from
-`name` in package.json, which is the npm package id rather than the product. Nothing failed: the
-build succeeded, the artifact was named correctly from `artifactName`, and the only way it showed
-up was running the packaged tree and finding the binary was not where the product name said.
+2026-12-11. Four FORGE desktop runs in a row (05161a6, 1ea0923, 096c641, e4eef22, 08:27-08:42Z) went red
+at the publish, and none of them was a defect in FORGE. The build was fine and the probe held -
+"attempts 20, crashed 0, did not install 0", "probe result held: every one of the attempts installed and
+none crashed" - and all three installers were on disk. The step that died was the release call:
 
-Any desktop lane using electron-builder should set `build.executableName` explicitly (FERRY now
-sets `"executableName": "ferry"`), and check the name of the binary in `linux-unpacked` rather
-than trusting the artifact filename.
+    error checking for existing release: HTTP 403 (https://api.github.com/.../releases/tags/forge-desktop-v1.0.30)
 
-## A WebView paints its page over its own padding
+That is the installation's hourly API budget, spent. The distinguishing symptom is exactly that shape: a
+403 on a *read* of the release, a green probe and working installers behind it, and the same job passing
+once the quota resets. A red in that shape is a quota, not a product - check the reset time before
+bisecting anything.
 
-2026-12-11, FERRY. The Android app was inset from the status and navigation bars with
-`setPadding` on the WebView. The build succeeded, the padding was applied, and the screen still
-showed the brand sitting on the status bar clock and the footer cut by the navigation bar, because
-a WebView draws the page across its whole view and the padding only shrinks the view's content
-area for ordinary children. Nothing errors; it is visible only by looking at a frame of the app.
+The first fix is not a guard: a publish path should not be spending the installation budget at all, and
+the shared publish steps in desktop-release.yml now use RELEASE_TOKEN for gh writes for that reason. The
+reset-time refusal belongs behind it, for the case where even the user token is spent - it is the second
+line, not the fix.
 
-Inset a WebView with **margins** on its layout params, not padding, and look at a screenshot at both
-ends of the screen. Any of our WebView products can have this and none of them would say so.
+## The deployed download router can be read, and this is how (opened 2026-12-11)
+
+For most of 2026-12-11 the download router was treated as unreadable from inside the fleet: the Cloudflare
+Worker's script was assumed to be visible only in the dashboard. It is not. `sentrix-live-snapshot.yml`
+dispatches `dl-worker-readback`, which fetches the live script and uploads it as an artifact, and it prints
+whether the deployed bytes carry the repo copy's string literals in the same order. Read the artifact, not the
+green tick.
+
+Use it for any question of the form "is the deployed thing the repo thing". What it proves: the deployed
+script is the same program as the repo copy at that revision. What it does not prove: that a prefix present in
+the router's family list actually resolves, because a prefix with no matching tag resolves to nothing and looks
+exactly like a prefix that is not in the list. A prefix change needs one tag cut with the new prefix and a read
+of `/version/ident/<os>` afterwards.
+
+## IDENT's window title does not follow the window-title rule (opened 2026-12-11)
+
+Measured on the 2.2.31 mac build, on the CI runner, from the DOM the launch gate reads:
+
+- the content window's `document.title` is `IDENT console`;
+- the title-bar label element (`#tt`) reads `IDENT`.
+
+The rule for a product window is `<PRODUCT> by DATUM`, so both of those are the wrong shape: one adds a word
+the rule does not have, the other leaves out the attribution.
+
+Deferred out of the 2.2.31 mac cut on purpose - that cut already carries an architecture fix and an
+evidence-path fix, and one change per cut is the rule where it can be kept. It belongs in the pass that
+normalises window titles across the products, so that every product changes together and the diff says what
+it did.
+
+The mac lane asserts the title starts with `IDENT`, so a title of `IDENT by DATUM` passes it and the gate does
+not need to change when this is fixed. It is not asserted to be exactly `IDENT console`, so fixing it does not
+turn the lane red.
+
+## IDENT: pressing Run works, but the Recent runs list does not refresh (opened 2026-12-11)
+
+Measured on the deployed console (sentrix.aethongroup.workers.dev), signed in as the review account, on the
+demo workflow "Demo Co - weekly order summary", 2026-12-11:
+
+- pressing **Run** executed the workflow: `Run 505ca382 succeeded`, four nodes green, with real outputs
+  (`total` returned 300, `label` returned "DEMO CO WEEKLY TOTAL READY");
+- the **Recent runs** list did not change: one entry before (`12/10/2026, 11:06:38 AM`), the same one entry
+  after. `#runs` innerText was identical before and after, and the row count stayed 1. On a workflow with no
+  history the list keeps saying "No runs yet.".
+
+Cause, from `ident-console/src/006-visualEditor.mjs`: `open(id)` fetches `/api/runs?workflowId=…` once and
+renders `#runs`; the Run handler posts the run and calls `showRun(r,out,…)`, which renders into `out` - the
+last element of the card, below Recent runs, Version history and Failure alert. Nothing re-fetches the list.
+
+What a person experiences: they press Run, one small green line appears, the list above their eyes does not
+change, and the evidence is a scroll away. It reads as a dead button, and it has already been reported as one.
+
+The fix is a console change (edit, rebuild, deploy, record provenance), not a desktop cut. Order it as:
+re-fetch the runs after a run and prepend the new one, and put the run result above the list or scroll it
+into view.
+
+## A shared NSIS include that does not compile breaks every product's installer, not just the one that changed it
+
+2026-12-11. A marker was added to tools/desktop/shell/nsis/installer-check.nsh on main (46781d0) that
+interpolated `${Silent}` into a FileWrite string. `${Silent}` is a LogicLib compile-time test and cannot
+appear inside a string, so makensis refused the whole script - "Error in macro customInit on macroline
+7" - for every product that builds from the shared shell. It was fixed 12 minutes later (312e3fb).
+
+The audit of that window, because "did anything publish from a broken shell" is the question that
+matters and not "did the file look wrong":
+
+- runs on main between 46781d0 and 312e3fb: 12 hygiene/gate, 12 LUCID web deploy, 6 of the
+  desktop-assemble-smoke workflow file (its own parse bug at that sha, fixed separately at 4351884),
+  3 Desktop assemble smoke, 2 Desktop opening screen, 2 CORTEX Android, 1 Windows self-update.
+- no Desktop release and no product desktop build ran inside the window, so no installer was built
+  from the broken include and nothing published from one.
+- the two runs pinned to 46781d0 that would have built it (Desktop assemble smoke 48791754474,
+  Desktop opening screen 48791754581) were still queued and were cancelled rather than left to go red
+  on a commit already superseded.
+- the one failure in the window, Windows self-update 48791923313, failed in LUCID's own update path:
+  "no update.log ... the app never reached the update code". It installed the previously published
+  LUCID, so it did not build from the broken include either.
+
+The lesson is about the marker's shape, not about NSIS: a change to a shared build script needs a
+compile of one product before it is pushed, because the blast radius is every product and the failure
+shows up in lanes that never touched the file. A cheap local `makensis` compile of one product's script
+would have caught this before the push.
+
+## A silent install that cannot write its folder exits 0, removes the existing install, and leaves nothing
+
+2026-12-11, FERRY, run 48795164857 on windows-2022. Measured with the app already installed:
+
+- `/S` alone: exit 0, installed to %LOCALAPPDATA%\Programs\FERRY, ferry.exe present, page hash identical
+  to the repo, app launched, window title "FERRY by DATUM", engine listening, /api/info answering.
+- `/S /D=<writable temp folder>`: exit 0, ferry.exe there.
+- `/S /D=C:\Program Files\FERRY-silent-check` passed **unquoted**: **exit 0**, and ferry.exe at none of
+  the five locations checked. Corrected on the next run: the installer had not failed - it had used
+  `C:\Program`, the path cut at the first space, and installed there. electron-builder 25.x reads /D
+  with StdUtils.GetParameter, which strips quotes and cuts an unquoted path at the first space; the
+  26.12.0+ templates parse /D themselves and want it unquoted. This repo already records that rule in
+  sentrix-desk-src/build/installer.nsh.
+- `/S /D="C:\Program Files\FERRY-silent-check"` passed **quoted**: the installer used exactly the folder
+  the caller named and exited 0, because the runner account is an administrator and can write Program
+  Files. So that shape does not test an unwritable folder on this machine; it tests the /D form.
+
+The defect is therefore narrower and more specific than "installs nowhere": a caller that passes /D the
+way the NSIS documentation describes, unquoted and last, gets an install into a truncated path and an
+exit code of 0. The include cannot catch it by parsing the command line - measured: `$CMDLINE` inside
+customInit is `"...\FERRY-v23db69f-win-x64.exe" /S`, with the /D already consumed.
+
+So an unattended install that cannot write the folder it was given reports success, and the machine is
+left with no app at all. A deployment tool reads exit 0 as success. This is the failure the shared
+installer-check.nsh exists to prevent, and it did not prevent it.
+
+Two rules that follow, and they belong in the include rather than in each product:
+
+1. **Never remove before you have proved you can write.** If the target cannot be created or written,
+   the installer must exit non-zero and leave the existing installation exactly as it was. An upgrade
+   that fails is a no-op, not an uninstall.
+2. **Exit 0 means installed and launchable.** A post-install check that cannot find the executable is a
+   failure with a code, never a silent success.
+
+What is known about why the include did not stop it: NSIS consumes `/D` itself before any script code
+runs, so a customInit that parses "/D=" out of the command line finds nothing - the branch written for
+exactly this case could never fire. Whether $INSTDIR already holds the requested folder at customInit is
+the open measurement; the include now writes a marker with mode and INSTDIR at customInit, and the
+shapes step prints it for this run, which answers it.
+
+## FERRY is not in the download router, so its only person-facing link is github.com
+
+2026-12-11. `https://datum-dl.pages.dev/dl/ferry/android` and
+`https://aethon-dl.aethongroup.workers.dev/dl/ferry/android` both answer 404, while every other product
+answers there. That is a gap in the router's product list rather than a decision: the router route and
+the site listing are two different things, and FERRY stays off the site until the owner says otherwise.
+
+The consequence for a person: the only route that resolves for FERRY's APK is the GitHub release asset,
+so a message to somebody has to carry the file or a github.com link. Worth closing when FERRY is
+allowed to be public, and worth knowing before the next "send him the build" happens.
+
+## A /version read can exhaust the Worker's subrequest budget, and nothing counted that route
+
+2026-12-12. `GET https://aethon-dl.aethongroup.workers.dev/version/cortex/mac` answered
+`{"error":"lookup_failed"}` with Cloudflare's own message, "Too many subrequests by single Worker
+invocation", at 12:41:55Z. The invocation was the per-answer walk for one product and platform with no
+cached release list: the release feed pages, matching-refs per tag prefix, and a release read per
+candidate tag. Five reads of the same route two minutes later all answered 5.87.1, which is a fresh
+budget rather than the fault going away.
+
+The ceiling is fifty subrequests per invocation and the count grows with the release feed, which is past a
+thousand releases. `tests/dl-subrequest-budget.mjs` counted `/dl/versions` only - today 17 against a
+budget of 30 - so the route that actually died had no number anywhere. It now drives
+`/version/cortex/mac` with cold caches as well, and asserts both the answer and the count.
+
+Why it matters more than a retry: a person cannot tell a route that ran out of budget from a route that
+does not exist. Both are an error from the router at the moment they ask, and both send them to support
+instead of to a download.
+
+## An app already on a -rNN rebuild is not offered a reinstall of the same build
+
+2026-12-12. The router and the feed now state `5.87.1` for `cortex-desktop-v5.87.1-r35` rather than
+`5.87.1-r35`, because the suffix says which build of that version and not a different version. One line
+belongs in the next CORTEX release note: a build already on 5.87.1-r35 is not offered the same build
+again, and its next update is a real version bump.
+
+## A release made with GITHUB_TOKEN is a different release from one made with the PAT
+
+2026-12-12. Two tokens can publish in this repository and they do not behave the same, and nothing in
+the log says which one ran:
+
+- `secrets.GITHUB_TOKEN` is the workflow's installation token. A release it creates is authored by
+  `github-actions[bot]`, and a commit or tag it pushes does **not** trigger other workflows, because
+  GitHub suppresses runs caused by that token. Its write scope comes from the `permissions:` block in
+  the workflow file, not from the repository default.
+- `secrets.RELEASE_TOKEN` is a PAT owned by the `aethongroup` account. A release it creates is authored
+  by that account, and a push it makes **does** trigger the workflows watching that branch.
+
+Both are visible after the fact and neither is visible at the time: read the release's author
+(`gh api repos/<repo>/releases/tags/<tag> --jq .author.login`) - a User means the PAT, `github-actions[bot]`
+means the installation token. On 12 December, `alhayat-android-v2.7.5` was authored by `aethongroup`
+and `orion-android-v0.5.2` by the bot, from two workflows that both looked correct.
+
+Why it bites: `GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}` is a silent downgrade.
+While the secret exists it is the PAT; the day it is missing or rotated the step quietly becomes the
+bot, which for a push means the downstream workflow never runs and for a release means the release is
+authored by a bot - and nothing anywhere says so. `tools/ci/lint-step-token.py` names every step in
+that shape and reports it as UNMEASURED rather than passing it. Prefer the PAT alone, with a guard
+that names the secret and the consequence:
+
+    if [ -z "${GH_TOKEN:-}" ]; then
+      echo "FAIL: RELEASE_TOKEN is not set; this job publishes as github-actions[bot] and will not trigger downstream workflows"
+      exit 1
+    fi
+
+And a safety step that demotes a bad release must never end in `|| true`: a demote that cannot run
+leaves the release published, which is the outcome the step exists to prevent. Say the tag and say it
+is still public, and exit non-zero.
+
+## Porting a change from a packaged app: two anchors that look right and do nothing
+
+2026-12-12, landing the "aurora" look from a lane that had built it inside the published 2.2.32 package.
+
+The patch named `p.workspace` for the current workspace. This server's principal carries `p.ws`, so the API
+would have returned a field that is always `undefined` - and the picker it was meant to fill would have stayed
+blank while the diff looked applied.
+
+The patch also edited `src/server-multi.js`. The engine starts from `server.js`, which has its own copy of the
+same handler and never loads the other file. Measured with the field added to `server-multi.js` only:
+`GET /api/workspaces` still answered without it. Both carry it now.
+
+The rule this leaves: a port from a packaged tree has to prove the field and the file are the ones the running
+program uses. `rg -c <anchor> <file>` in each candidate, then start the engine and read the endpoint, is the
+cheap version of that check. An anchor that appears once in the wrong file is the failure mode.
+
+## A deploy whose upload matches what is already live has not proved anything
+
+2026-12-12. The console deploy's gate printed three numbers that were supposed to disagree:
+`record 1284478 / acf7b872`, `served 1284478 / acf7b872`, `this run 1284478 / acf7b872`. It read as green and
+was the opposite: the run was about to upload the bytes production already served, because the change it was
+supposed to carry was not in the tree. Both commits had been pushed minutes earlier and neither was an ancestor
+of main by the time the lane checked out.
+
+The rule: when the "this run" number equals the "served" number, the deploy proves nothing about a change. It
+either has nothing to deploy or it is missing the change entirely, and the gate cannot tell those apart. A
+change worth deploying is one whose bundle differs from what is live, so read that number before reading the
+green.
+
+The companion check, because the same failure produced it: `git merge-base --is-ancestor <commit> origin/main`
+immediately before dispatching a lane, not after. A push that reports success is not evidence the commit is on
+the branch - main moves under it, and a lane dispatched from main builds whatever main is.
+
+## A rollback does not put the previous bytes back
+
+2026-12-12. Three readings of the live console script inside twenty minutes: `1290901 / e3e59e37` before,
+`1374008 / 85c33b47` uploaded by deploy run 49006971755, and `1297460 / d3082643` after that run's page check
+hit the Workers plan limit and the lane rolled back. The rollback deploys the saved copy through wrangler
+again, and wrangler re-bundles it, so what production serves afterwards is a new script: the same behaviour,
+different bytes, different sha.
+
+The rule: "rolled back" is not "the previous bytes are live". Anything that compares a stored id against
+production has to re-read production after a rollback instead of assuming the pre-deploy value, and a record
+written at upload time has to be corrected on the way out or it becomes the next stale number. The console
+lane now re-reads and re-records in its rollback branch. The drift gate was right to go red the moment the
+bytes changed, which is how the difference was found.
+
+## A version bump cannot ship: two guards, one invariant, enforced at both ends
+
+2026-12-12. LUCID's 1.10.25 could not be cut, and the cause is structural rather than a defect in any
+one guard. A wrapper-only change (the Capacitor hostname) touched no web content and still could not
+reach an APK:
+
+1. the site may not deploy a label ahead of a published release (`version-has-release.sh`);
+2. a payload must pack what the site serves, file for file;
+3. an APK's payload must be the build the site serves, by identity (`stamp-fresh.mjs`);
+4. an APK's payload must be the tree it is cut from (ancestry + web build id);
+5. a version bump moves the build id, because definition 3 in `build-id.py` hashes the version in - added
+   on 2026-12-11 because one id was serving two versions.
+
+So a bump forces a site deploy, the site deploy is refused before a release exists, and a release needs
+the APK. That is true for every product and every version bump with a wrapper-only change, not just for
+LUCID on this night.
+
+Both guards enforce the same invariant - a label a site advertises always has a published, installable
+build behind it - and the deploy guard enforces it at the one moment when it is guaranteed to be false.
+The design for enforcing it once, at the end, with the label rollback inside the same run, is in
+`tools/release/label-release-invariant.md`. Read it before changing either guard.
+
+## The join inserts a newline the page may already end with
+
+2026-12-13. The console HTML lives in one template literal split across the joined sources, and the join is
+`files.map(read).join('\n')` - one newline between every file. Replacing 46 chunks with the served page in
+one file made the built page 47 bytes longer than the page it was copied from: 46 newlines from the emptied
+chunks and one from the join before the closing backtick.
+
+The shape that works: 063 carries the page without its final newline, the chunks that used to hold the tail
+are deleted rather than emptied, and 110 keeps the closing backtick. Then the resolved bytes are identical,
+which is what the page-digest guard proves - and it proves it in one line, so the next person does not have
+to count newlines to find out whether a port is right.

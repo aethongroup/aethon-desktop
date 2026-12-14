@@ -244,18 +244,18 @@ window.LUCIDTR["ku-TR"] = {
  "/undo — take the last change back": "/undo — guhertina dawî vegerîne",
  "/save — save to this device": "/save — li ser vê amûrê tomar bike",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Yên din hemû rêwerz in: wek pela temam vedigere, bi guhertinan û Vegerandinê re.",
- "No project open. Start one in Code Canvas.": "Projeyek vekirî tune. Yekê di Tabloya kodê de dest pê bike.",
+ "No project open. Start one in Code Canvas.": "Projeyek vekirî tune. Yekê di Code Canvas de dest pê bike.",
  "lines": "rêz",
  "Name a file: /open index.html": "Navê pelê bêje: /open index.html",
  "cut here, the file is longer": "li vir hat birrîn, pel dirêjtir e",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Qutiya xîzê. Tenê projeya Tabloya kodê li ser vê amûrê dixwîne û diguhere, tiştek din na.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Qutiya xîzê. Tenê projeya Code Canvas li ser vê amûrê dixwîne û diguhere, tiştek din na.",
  "Cancel": "Betal bike",
  "ran": "hat meşandin",
  "Already running. Stop it first.": "Jixwe dimeşe. Pêşî rawestîne.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Vê projeyê di qutiya xîzê de bimeşîne? Ew nikare pelên te bixwîne û nikare derkeve torê.",
  "Cancelled. Nothing ran.": "Nehat meşandin. Tiştek nemeşiya.",
  "Could not read the project.": "Proje nehat xwendin.",
- "The project is empty. Open Code Canvas and write something first.": "Proje vala ye. Tabloya kodê veke û pêşî tiştek binivîse.",
+ "The project is empty. Open Code Canvas and write something first.": "Proje vala ye. Code Canvas veke û pêşî tiştek binivîse.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Di qutiya xîzê de dimeşe. Encam li jêr xuya dike; Rawestîne li tenişta qada têxistinê ye.",
  "Stopped.": "Hat rawestandin.",
  "Undo": "Vegerîne",
@@ -310,4 +310,4 @@ window.LUCIDTR["ku-TR"] = {
  "Mini games": "Mini games",
  "Small offline games that run inside the app.": "Lîstikên piçûk ên negirêdayî yên ku di hundurê sepanê de dixebitin.",
  "The preview did not open. Try again.": "Pêşdîtin venebû. Dubare bixebitin."
-};
+,"Follow the phone":"Telefonê bişopînin","Could not check for updates.":"Nekarî nûvekirinan kontrol bike.","{n} chats":"{n} sohbet","Attachments not ready":"Attachments ne amade ne","Audio saved ✓":"Deng hat tomarkirin ✓","Could not add the photo":"Nekarî wêne lê zêde bike","Full backup exported ✓":"Piştgiriya tevahî hate hinardekirin ✓","Kept on your device, and not removed when a chat is deleted.":"Li ser cîhaza we tê girtin, û dema ku sohbetek jêbirin nayê rakirin.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Ji bo ku pirtûkxaneya 3D bîne yek carek înternetê hewce dike. Piştî ku ew ji cache direve.","No conversation":"Ne axaftin","No projects yet":"Hîn proje nînin","No saved attachments yet":"Hê pêvekên tomarkirî nînin","No saved code yet. In any reply with code, tap “Save code”.":"Hê koda tomarkirî tune. Di her bersivek bi kodê de, \"Kodê tomar bike\" bikirtînin.","Not a valid backup":"Ne hilanînê derbasdar","Nothing to read":"Tiştek ji bo xwendinê tune","Popup blocked":"Popup hate asteng kirin","Preparing…":"Amadekirin…","Project name":"Navê projeyê","Projects group chats. Deleting a project only removes its name; the chats stay.":"Sohbetên komê yên projeyên. Jêbirina projeyekê tenê navê wê jê dike; sohbet dimînin.","Removed; chats kept":"Rakirin; sohbet girtin","Restored — reloading":"Vegerandin - ji nû ve barkirin","Save audio":"Deng tomar bike","Saved to codes":"Li kodan hatine tomarkirin","code":"navê dizî"};

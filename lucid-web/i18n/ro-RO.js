@@ -244,18 +244,18 @@ window.LUCIDTR["ro-RO"] = {
  "/undo — take the last change back": "/undo — anulează ultima modificare",
  "/save — save to this device": "/save — salvează pe acest dispozitiv",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Orice altceva este o instrucțiune: revine ca fișier întreg, cu diferențe și Anulează.",
- "No project open. Start one in Code Canvas.": "Niciun proiect deschis. Începe unul în Pânza de cod.",
+ "No project open. Start one in Code Canvas.": "Niciun proiect deschis. Începe unul în Code Canvas.",
  "lines": "linii",
  "Name a file: /open index.html": "Spune un fișier: /open index.html",
  "cut here, the file is longer": "tăiat aici, fișierul este mai lung",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Citește și editează doar proiectul Pânzei de cod de pe acest dispozitiv, nimic altceva.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Citește și editează doar proiectul Code Canvas de pe acest dispozitiv, nimic altceva.",
  "Cancel": "Anulează",
  "ran": "rulat",
  "Already running. Stop it first.": "Rulează deja. Oprește-l mai întâi.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Rulezi proiectul într-un sandbox? Nu poate citi fișierele tale și nu ajunge la rețea.",
  "Cancelled. Nothing ran.": "Anulat. Nu a rulat nimic.",
  "Could not read the project.": "Proiectul nu a putut fi citit.",
- "The project is empty. Open Code Canvas and write something first.": "Proiectul este gol. Deschide Pânza de cod și scrie mai întâi ceva.",
+ "The project is empty. Open Code Canvas and write something first.": "Proiectul este gol. Deschide Code Canvas și scrie mai întâi ceva.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Rulează în sandbox. Rezultatul apare mai jos; Oprește este lângă câmpul de introducere.",
  "Stopped.": "Oprit.",
  "Undo": "Anulează",
@@ -309,5 +309,6 @@ window.LUCIDTR["ro-RO"] = {
  "The preview did not open.": "Previzualizarea nu s-a deschis.",
  "Mini games": "Mini-jocuri",
  "Small offline games that run inside the app.": "Jocuri mici offline care rulează în interiorul aplicației.",
- "The preview did not open. Try again.": "Previzualizarea nu s-a deschis. Încearcă din nou."
-};
+ "The preview did not open. Try again.": "Previzualizarea nu s-a deschis. Încearcă din nou.",
+ "Could not check for updates.": "Nu am putut verifica pentru actualizări."
+,"Follow the phone":"Urmăriți telefonul","{n} chats":"{n} discuții","Attachments not ready":"Atașamentele nu sunt gata","Audio saved ✓":"Audio salvat ✓","Could not add the photo":"Nu s-a putut adăuga fotografia","Full backup exported ✓":"Backup complet exportat ✓","Kept on your device, and not removed when a chat is deleted.":"Păstrat pe dispozitiv și nu eliminat atunci când un chat este șters.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Are nevoie de internet o dată pentru a prelua biblioteca 3D. După aceea, rulează din cache.","No conversation":"Nicio conversație","No projects yet":"Niciun proiect încă","No saved attachments yet":"Niciun atașament salvat încă","No saved code yet. In any reply with code, tap “Save code”.":"Niciun cod salvat încă. În orice răspuns cu cod, atingeți „Salvați codul”.","Not a valid backup":"Nu este o copie de rezervă validă","Nothing to read":"Nimic de citit","Popup blocked":"Popup blocat","Preparing…":"Se pregătesc…","Project name":"Numele proiectului","Projects group chats. Deleting a project only removes its name; the chats stay.":"Proiecte chaturi de grup. Ștergerea unui proiect elimină doar numele acestuia; chaturile rămân.","Removed; chats kept":"Îndepărtat; chat-urile păstrate","Restored — reloading":"Restaurat — reîncărcare","Save audio":"Salvați audio","Saved to codes":"Salvat în coduri","code":"cod"};

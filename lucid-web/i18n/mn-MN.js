@@ -244,18 +244,18 @@ window.LUCIDTR["mn-MN"] = {
  "/undo — take the last change back": "/undo — сүүлийн өөрчлөлтийг буцаах",
  "/save — save to this device": "/save — энэ төхөөрөмжид хадгалах",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
- "No project open. Start one in Code Canvas.": "Төсөл нээгдээгүй. Код канвас дээр нэгийг эхлүүл.",
+ "No project open. Start one in Code Canvas.": "Төсөл нээгдээгүй. Code Canvas дээр нэгийг эхлүүл.",
  "lines": "мөр",
  "Name a file: /open index.html": "Файлын нэр: /open index.html",
  "cut here, the file is longer": "Энд таслав, файл урт байна",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Сэндбокс. Энэ нь зөвхөн энэ төхөөрөмж дээрх Код канвас төслийг уншиж, засварлана, өөр юу ч биш.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Сэндбокс. Энэ нь зөвхөн энэ төхөөрөмж дээрх Code Canvas төслийг уншиж, засварлана, өөр юу ч биш.",
  "Cancel": "Цуцлах",
  "ran": "ажилласан",
  "Already running. Stop it first.": "Аль хэдийн ажиллаж байна. Эхлээд зогсоо.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Энэ төслийг сэндбокс дотор ажиллуулах уу? Энэ нь таны файлуудыг унших, сүлжээнд гарах боломжгүй.",
  "Cancelled. Nothing ran.": "Цуцлагдсан. Юу ч ажиллаагүй.",
  "Could not read the project.": "Төслийг уншиж чадсангүй.",
- "The project is empty. Open Code Canvas and write something first.": "Төсөл хоосон байна. Код канвасыг нээж эхлээд ямар нэг зүйл бич.",
+ "The project is empty. Open Code Canvas and write something first.": "Төсөл хоосон байна. Code Canvasыг нээж эхлээд ямар нэг зүйл бич.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Сэндбокс дотор ажиллаж байна. Үр дүн доор гарна; Зогсоох товч оролтын дэргэд байна.",
  "Stopped.": "Зогссон.",
  "Undo": "Буцаах",
@@ -310,4 +310,4 @@ window.LUCIDTR["mn-MN"] = {
  "Mini games": "Мини тоглоомууд",
  "Small offline games that run inside the app.": "Апп дотор ажилладаг жижиг офлайн тоглоомууд.",
  "The preview did not open. Try again.": "Урьдчилан үзэх хэсэг нээгдээгүй. Дахин оролдоно уу."
-};
+,"Follow the phone":"Утсаа дага","Could not check for updates.":"Шинэчлэлтүүдийг шалгаж чадсангүй.","{n} chats":"{n} чат","Attachments not ready":"Хавсралт бэлэн биш байна","Audio saved ✓":"Аудиог хадгалсан ✓","Could not add the photo":"Зургийг нэмж чадсангүй","Full backup exported ✓":"Бүрэн нөөцлөлтийг экспорт хийсэн ✓","Kept on your device, and not removed when a chat is deleted.":"Таны төхөөрөмж дээр хадгалагдсан бөгөөд чатыг устгах үед устгагдахгүй.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D номын санг татахын тулд нэг удаа интернэт хэрэгтэй. Үүний дараа кэшээс ажиллана.","No conversation":"Ярилцлага байхгүй","No projects yet":"Одоогоор төсөл байхгүй","No saved attachments yet":"Одоогоор хадгалсан хавсралт байхгүй байна","No saved code yet. In any reply with code, tap “Save code”.":"Одоогоор хадгалсан код алга. Кодтой хариу бичихдээ \"Код хадгалах\" дээр товшино уу.","Not a valid backup":"Хүчингүй нөөцлөлт биш","Nothing to read":"Унших юм алга","Popup blocked":"Попапыг блоклосон","Preparing…":"Бэлтгэж байна…","Project name":"Төслийн нэр","Projects group chats. Deleting a project only removes its name; the chats stay.":"Төслийн бүлгийн чатууд. Төслийг устгаснаар зөвхөн нэрийг нь хасна; чатууд үлдэнэ.","Removed; chats kept":"Устгасан; чатууд хадгалагдсан","Restored — reloading":"Сэргээгдсэн - дахин ачаалж байна","Save audio":"Аудио хадгалах","Saved to codes":"Кодод хадгалсан","code":"код"};

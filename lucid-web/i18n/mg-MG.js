@@ -244,18 +244,18 @@ window.LUCIDTR["mg-MG"] = {
  "/undo — take the last change back": "/undo — esory ny fanovana farany",
  "/save — save to this device": "/save — tahiry ao amin'ity fitaovana ity",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Ny hafa rehetra dia baiko: miverina amin'ny endrika rakitra feno izy, miaraka amin'ny diff sy Undo.",
- "No project open. Start one in Code Canvas.": "Tsy misy tetikasa misokatra. Atombohy ao amin'ny Lamba kaody.",
+ "No project open. Start one in Code Canvas.": "Tsy misy tetikasa misokatra. Atombohy ao amin'ny Code Canvas.",
  "lines": "andalana",
  "Name a file: /open index.html": "Lazao ny anaran'ny rakitra: /open index.html",
  "cut here, the file is longer": "notapahana eto, lava kokoa ny rakitra",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Boaty fasika. Mamaky sy manova ny tetikasa Lamba kaody amin'ity fitaovana ity ihany izy, tsy misy hafa.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Boaty fasika. Mamaky sy manova ny tetikasa Code Canvas amin'ity fitaovana ity ihany izy, tsy misy hafa.",
  "Cancel": "Foano",
  "ran": "nandeha",
  "Already running. Stop it first.": "Mandeha sahady. Ajanony aloha.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Alefa ao anaty boaty fasika ity tetikasa ity? Tsy afaka mamaky ny rakitrao izy na mifandray amin'ny tambajotra.",
  "Cancelled. Nothing ran.": "Nofoanana. Tsy nisy nandeha.",
  "Could not read the project.": "Tsy afaka namaky ny tetikasa.",
- "The project is empty. Open Code Canvas and write something first.": "Foana ny tetikasa. Sokafy ny Lamba kaody ary manorata zavatra aloha.",
+ "The project is empty. Open Code Canvas and write something first.": "Foana ny tetikasa. Sokafy ny Code Canvas ary manorata zavatra aloha.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Mandeha ao anaty boaty fasika. Hita etsy ambany ny vokatra; eo akaikin'ny faritra fampidirana ny Ajanony.",
  "Stopped.": "Najanona.",
  "Undo": "Esory",
@@ -310,4 +310,4 @@ window.LUCIDTR["mg-MG"] = {
  "Mini games": "Lalao Mini",
  "Small offline games that run inside the app.": "Lalao kely an-tserasera izay mandeha ao anatin'ny fampiharana.",
  "The preview did not open. Try again.": "Tsy nisokatra ny tohiny. Andramo indray mandeha."
-};
+,"Follow the phone":"Araho ny finday","Could not check for updates.":"Tsy afaka nanamarina ny fanavaozana.","{n} chats":"{n} resaka","Attachments not ready":"Tsy vonona ny attachments","Audio saved ✓":"Audio voatahiry ✓","Could not add the photo":"Tsy afaka nanampy ny sary","Full backup exported ✓":"Ny backup feno dia naondrana ✓","Kept on your device, and not removed when a chat is deleted.":"Tazomina ao amin'ny fitaovanao, ary tsy esorina rehefa voafafa ny chat.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Mila Internet indray mandeha mba haka ny tranomboky 3D. Avy eo dia mandehana avy amin'ny cache.","No conversation":"Tsy misy resaka","No projects yet":"Tsy mbola misy tetikasa","No saved attachments yet":"Tsy mbola misy attachement voatahiry","No saved code yet. In any reply with code, tap “Save code”.":"Tsy mbola misy kaody voatahiry. Raha misy valiny misy kaody dia tsindrio ny \"Save code\".","Not a valid backup":"Tsy backup manankery","Nothing to read":"Tsy misy hovakiana","Popup blocked":"Voasakana ny popup","Preparing…":"Manomana…","Project name":"Anaran'ny tetikasa","Projects group chats. Deleting a project only removes its name; the chats stay.":"Miresaka vondrona tetikasa. Ny famafana tetikasa iray dia manala ny anarany fotsiny; mijanona ny chat.","Removed; chats kept":"nesorina; chats notanana","Restored — reloading":"Naverina - reloading","Save audio":"Tehirizo feo","Saved to codes":"Voatahiry ao amin'ny code","code":"fehezan-dalàna"};

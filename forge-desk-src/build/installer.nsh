@@ -13,3 +13,5 @@
 !macro customUnInstall
   !insertmacro datumUninstallCleanup "${DATUM_UNINST_LOG}"
 !macroend
+
+!include "installer-check.nsh"

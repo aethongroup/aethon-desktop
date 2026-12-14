@@ -1,0 +1,1 @@
+var SETTINGS_DEFAULT = { signupOpen: false, maxUsers: 100 };

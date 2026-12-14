@@ -241,7 +241,7 @@ window.LUCIDTR["ug-CN"] = {
  "/undo — take the last change back": "/ ئەمەلدىن قالدۇرۇش - ئاخىرقى ئۆزگەرتىشنى قايتۇرۇڭ",
  "/save — save to this device": "/ ساقلاش - بۇ ئۈسكۈنىگە ساقلاڭ",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "باشقا ھەر قانداق بىر كۆرسەتمە: ئۇ بىر پۈتۈن ھۆججەت سۈپىتىدە قايتىپ كېلىدۇ ، پەرقلىق ۋە ئەمەلدىن قالدۇرىدۇ.",
- "No project open. Start one in Code Canvas.": "ھېچقانداق تۈر ئېچىلمىدى. كود Canvas دىن باشلاڭ.",
+ "No project open. Start one in Code Canvas.": "ھېچقانداق تۈر ئېچىلمىدى. Code Canvas دىن باشلاڭ.",
  "lines": "قۇر",
  "Name a file: /open index.html": "ھۆججەتنىڭ ئىسمى: / open index.html",
  "cut here, the file is longer": "بۇ يەردە كېسىڭ ، ھۆججەت ئۇزۇنراق",
@@ -252,7 +252,7 @@ window.LUCIDTR["ug-CN"] = {
  "Run this project in a sandbox? It cannot read your files or reach the network.": "بۇ تۈرنى قۇم ساندۇقىدا ئىجرا قىلامسىز؟ ئۇ ھۆججەتلىرىڭىزنى ئوقۇيالمايدۇ ياكى تورغا يېتەلمەيدۇ.",
  "Cancelled. Nothing ran.": "ئەمەلدىن قالدۇرۇلدى. ھېچنېمە ئىجرا بولمىدى.",
  "Could not read the project.": "بۇ تۈرنى ئوقۇيالمىدى.",
- "The project is empty. Open Code Canvas and write something first.": "بۇ تۈر قۇرۇق. كود Canvas نى ئېچىپ ئاۋۋال بىر نەرسە يېزىڭ.",
+ "The project is empty. Open Code Canvas and write something first.": "بۇ تۈر قۇرۇق. Code Canvas نى ئېچىپ ئاۋۋال بىر نەرسە يېزىڭ.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "قۇم ساندۇقىدا يۈگۈرۈش. چىقىرىش نەتىجىسى تۆۋەندە كۆرۈنىدۇ. توختىتىش كىرگۈزۈشنىڭ يېنىدا.",
  "Stopped.": "توختىدى.",
  "Undo": "ئەمەلدىن قالدۇرۇش",
@@ -307,4 +307,4 @@ window.LUCIDTR["ug-CN"] = {
  "Mini games": "كىچىك ئويۇنلار",
  "Small offline games that run inside the app.": "ئەپنىڭ ئىچىدە ئىجرا بولىدىغان كىچىك تورسىز ئويۇنلار.",
  "The preview did not open. Try again.": "ئالدىن كۆرۈش ئېچىلمىدى. قايتا سىناڭ."
-};
+,"Follow the phone":"تېلېفونغا ئەگىشىڭ","Could not check for updates.":"يېڭىلانمىلارنى تەكشۈرەلمىدى.","{n} chats":"{n} پاراڭ","Attachments not ready":"قوشۇمچە ھۆججەتلەر تەييار ئەمەس","Audio saved ✓":"Audio saved","Could not add the photo":"رەسىمنى قوشالمىدى","Full backup exported ✓":"تولۇق زاپاسلانغان ئېكسپورت ✓","Kept on your device, and not removed when a chat is deleted.":"ئۈسكۈنىڭىزدە ساقلاڭ ، پاراڭ ئۆچۈرۈلگەندە ئۆچۈرۈلمەيدۇ.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D كۈتۈپخانىنى ئېلىش ئۈچۈن بىر قېتىم تورغا ئېھتىياجلىق. ئۇنىڭدىن كېيىن ئۇ غەملەكتىن ئىجرا بولىدۇ.","No conversation":"سۆھبەت يوق","No projects yet":"تېخى تۈر يوق","No saved attachments yet":"ھازىرچە ساقلانما يوق","No saved code yet. In any reply with code, tap “Save code”.":"ھازىرچە ساقلانغان كود يوق. كود بىلەن بولغان ھەر قانداق جاۋابتا «كودنى ساقلاش» نى چېكىڭ.","Not a valid backup":"ئىناۋەتلىك زاپاسلاش ئەمەس","Nothing to read":"ئوقۇغۇدەك ھېچ نەرسە يوق","Popup blocked":"قاڭقىش توسۇلۇپ قالدى","Preparing…":"تەييارلاش…","Project name":"تۈر ئىسمى","Projects group chats. Deleting a project only removes its name; the chats stay.":"تۈرلەر گۇرۇپپا پاراڭلىرى. بىر تۈرنى ئۆچۈرۈش پەقەت ئۇنىڭ نامىنى ئۆچۈرۈۋېتىدۇ. پاراڭلار توختاپ قالىدۇ.","Removed; chats kept":"چىقىرىۋېتىلدى پاراڭلار ساقلاندى","Restored — reloading":"ئەسلىگە كەلتۈرۈلدى - قايتا يۈكلەندى","Save audio":"ئاۋازنى ساقلاڭ","Saved to codes":"كودلارغا ساقلاندى","code":"كود"};

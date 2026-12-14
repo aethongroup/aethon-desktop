@@ -1,0 +1,404 @@
+{
+ "id": "i18n-key-parity-debt",
+ "what": "The known shortfall between the declared key space and the packs, counted per key. The parity gate reads this file on every run and compares it with what it measures: the run passes only when the two agree exactly. A key that goes missing by accident, or one that goes missing in more packs than this record says, fails the run. A number that gets better also fails the run, with the instruction to rebuild this record in the same commit - so a fix cannot be quietly absorbed by a stale count.",
+ "measured": "2026-12-13",
+ "packs_measured": 104,
+ "declared_keys": 329,
+ "classes": {
+  "decision": "Strings that exist in the interface and have not been translated. They need a person, not a pass, so this part of the count moves when that decision lands and not before.",
+  "keyset_drift": "Strings that most packs carry and older packs never received, because those packs were written against an earlier declared keyset. Mechanical: a pack that predates the current key list can be topped up without asking anyone."
+ },
+ "totals": {
+  "cells": 491,
+  "keys": 96,
+  "decision_cells": 1,
+  "keyset_drift_cells": 490
+ },
+ "reason": "Two strings were added to the declared space after most packs were cut (2026-12-10, the union bundle, 22 strings and nothing failed), and the packs written before that carry neither them nor the other newest feature strings. The machine fill is exhausted at 32 of 104 packs for \"Could not check for updates.\" and at 4 of 104 for \"Follow the phone\"; the read-back route refuses short labels, so the remainder is hand work, and the drift is a mechanical top-up. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand.",
+ "entries": {
+  "Could not check for updates.": {
+   "packs": 1,
+   "class": "decision"
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "{n} chats": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "code": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Auto": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Changes Lucid's replies only. The interface stays in the language above.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Pulse": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Unlimited": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Study": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Install app": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Memory": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "by DATUM": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Version": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Search the web": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "No provider connected": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Offline": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Terminal": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Paste two versions to compare.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/help — what exists": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/ls — list the files in this project": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/open index.html — print a whole file": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/run — run this project in a sandbox": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/diff — show the last change": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/undo — take the last change back": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "/save — save to this device": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "lines": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Name a file: /open index.html": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "cut here, the file is longer": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Cancel": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "ran": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Already running. Stop it first.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Run this project in a sandbox? It cannot read your files or reach the network.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Cancelled. Nothing ran.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Could not read the project.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Running in the sandbox. Output appears below; Stop is next to the input.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Stopped.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Undo": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "undone": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "The reply did not contain a whole file, so nothing was applied.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Stopped before the file came back.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Nothing to undo.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "No edit yet. Type an instruction in plain language.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Saved to this device.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "No file called {name}. Try /ls.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "{file} is empty.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "No command called {cmd}. Type /help.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "{n} more changed lines": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "{name}: {a} added, {b} removed": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Could not get the edit: {error}": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Undid the last change to {name}.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Could not save: {error}": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Live preview": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Full screen": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Download HTML": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Download ZIP": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Get link": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Downloaded": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Share": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Link copied": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Could not make the link": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Hi {name}": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Listening in Arabic": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Listening in English": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Warning: {n} file(s) could not be cached for offline use.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Sorry, I could not find a clear answer to that. What would you like me to clarify?": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "This file type cannot be read in the browser. Send it as text or CSV.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Delete {name}?": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "That language is not translated yet - the interface stays English until it is": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Canvas {n}": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "The reply came back in the wrong script for that language. Ask again, or pick another language.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Saved to Downloads": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "The answer stopped arriving. What is above is what came through - send again to continue.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "The answer stopped arriving before any text came through. Check your connection and send again.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Clear all": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Nothing saved yet.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Remove everything LUCID remembers here?": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Written by hand": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Machine translation": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "The preview did not open. Try again.": {
+   "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Audio saved ✓": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Bouncing dots": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Attach file": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Your key from perplexity.ai. Answers with sources.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Free + Gemini/Groq": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Voice + calls": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Needs a key from Settings": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Paste key here": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Building your site…": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Restore backup": {
+   "packs": 1,
+   "class": "keyset_drift"
+  }
+ }
+}

@@ -24,6 +24,227 @@
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v34";
 
+/* The generated download document. The router answers a version question from this document instead of
+   enumerating releases and tags on every request: that walk grew with the release feed until one read of
+   /version/cortex/mac spent the invocation's whole subrequest budget and answered lookup_failed with
+   Cloudflare's "Too many subrequests by single Worker invocation" (2026-12-12, 12:41:55Z, against a feed
+   past a thousand releases). The same releases were also being resolved twice - once when the feed was
+   generated, once per request - and two readers of one fact can disagree. One document, one answer, one
+   subrequest. */
+var DOC_ORIGIN = "https://datum-dl.pages.dev";
+
+/* The read reports why it failed, and that is not tidiness. Until 2026-12-12 this returned null for a
+   failed fetch and for a document that simply does not carry the product, so a document outage was
+   indistinguishable from a gap in the document: the route fell through to the walk, the walk was
+   rate-limited, and the last-good answered an update check with an older row. A caller cannot reason
+   about a null that means two things. */
+function documentRows(env, refresh) {
+  var key = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.json";
+  return cachedJson(key, refresh, function () {
+    return fetch(DOC_ORIGIN + "/versions.json", { headers: { "user-agent": "datum-dl-router" } }).then(function (r) {
+      if (!r.ok) throw new Error("the download document answered " + r.status + " from " + DOC_ORIGIN);
+      return r.json();
+    });
+  }).then(function (doc) {
+    return { ok: true, doc: doc };
+  }).catch(function (e) {
+    return { ok: false, error: String((e && e.message) || e), origin: DOC_ORIGIN };
+  });
+}
+
+/* The row this document states for one product and platform, in the shape this worker already answers.
+   The link is rebuilt from the tag and the file rather than taken from the document: the document's url
+   is the door's own address, and this route has always handed clients GitHub's release path so a download
+   does not stream through our Worker. The facts come from the document; the address stays the same. */
+/* The newest tag this family has, from one matching-refs read per prefix. This is the cheap second
+   opinion that keeps the document honest: on 2026-12-12 versions.json said ORION's Windows build was
+   0.5.3 while orion-desktop-v0.5.4 was published, and a route that trusted the document alone would have
+   told every ORION install it was up to date. One call, no pagination - the walk it replaces reads every
+   feed page and every candidate tag. */
+/* Is the tag's version strictly newer than the other's? A rebuild suffix is not a version difference:
+   cortex-desktop-v5.87.1-r35 and cortex-desktop-v5.87.1 are the same 5.87.1, and the rebuild carries no
+   mac asset, so treating "the family's newest tag" as the truth for every platform sent every CORTEX mac
+   read down the walk on 2026-12-12 - which then answered last-good while GitHub was rate-limiting. Only a
+   strictly greater version means the document is behind. */
+function versionIsNewer(a, b, pre) {
+  var x = semverParts(a, pre), y = semverParts(b, pre);
+  if (!x || !y) return false;
+  var n = Math.max(x.length, y.length);
+  for (var i = 0; i < n; i++) {
+    var p = x[i] || 0, q = y[i] || 0;
+    if (p !== q) return p > q;
+  }
+  return false;
+}
+
+/* The newest tag across EVERY family the route accepts, not the first family that happens to have tags.
+   A route accepts two families when a product moved from a per-platform tag to the shared desktop one:
+   `prefixesFor` returns both, newest release first. This used to stop at the first family with any tags
+   ("if (best) return best"), which for a product that ever shipped a -mac- family is the RETIRED one -
+   so the "is the document behind" test compared the document's desk tag against the retired family's
+   newest tag, could not parse one with the other's prefix, and answered "not behind" for good.
+
+   Measured 2026-12-12: lucid has 34 lucid-mac-v tags, newest lucid-mac-v1.9.97, while its dmgs publish
+   on lucid-desktop-v. /version/lucid/mac therefore answered source "document" and served the 1.10.21
+   row from a document generated at 13:39:53Z, while linux, windows and android on the same document
+   answered "document_behind" and walked to 1.10.22. The platform with a retired family is the one that
+   silently serves a stale build, and every product that ever shipped one inherits that.
+
+   Two tags from different families cannot be compared with one prefix, so each is parsed with the
+   prefix it actually carries. A tag that does not parse loses to one that does. */
+function newestTagFor(env, repo, prefixes, refresh) {
+  var chain = Promise.resolve(null);
+  prefixes.forEach(function (pre) {
+    chain = chain.then(function (best) {
+      return tagsFor(env, repo, pre, refresh).then(function (t) {
+        if (!t || !t.ok || !t.tags || !t.tags.length) return best;
+        var sorted = t.tags.slice().sort(function (a, b) { return cmpTagsDesc(a, b, pre); });
+        var candidate = sorted[0];
+        if (!candidate) return best;
+        if (!best) return candidate;
+        var bestPre = prefixes.filter(function (x) { return familyMatch(best, x); })[0] || pre;
+        return newerAcross(candidate, pre, best, bestPre) ? candidate : best;
+      }).catch(function () { return best; });
+    });
+  });
+  return chain;
+}
+
+/* Is the row the document carries behind the newest tag this route has? Both tags are parsed with the
+   prefix each one carries, because a document row can come from the retired family while the newest tag
+   comes from the live one, and comparing that pair with one prefix made both unparsable and the answer
+   "not behind" - the same fault as newestTagFor's, from the other side. Named so the test can call the
+   thing that runs, not a copy of it. */
+function documentIsBehind(newest, rowTag, prefixes) {
+  if (!newest || !rowTag || newest === rowTag) return false;
+  var newPre = prefixes.filter(function (x) { return familyMatch(newest, x); })[0] || prefixes[0];
+  var rowPre = prefixes.filter(function (x) { return familyMatch(rowTag, x); })[0] || newPre;
+  return newerAcross(newest, newPre, rowTag, rowPre);
+}
+
+/* Is tag a newer than tag b, when each carries its own family prefix? versionIsNewer takes one prefix
+   for both, which is right inside a family and wrong across two. A tag that does not parse under its own
+   prefix is not evidence of anything, so it never wins; if only one side parses, that side is the answer. */
+function newerAcross(a, aPre, b, bPre) {
+  var x = semverParts(a, aPre), y = semverParts(b, bPre);
+  if (!x) return false;
+  if (!y) return true;
+  var n = Math.max(x.length, y.length);
+  for (var i = 0; i < n; i++) {
+    var p = x[i] || 0, q = y[i] || 0;
+    if (p !== q) return p > q;
+  }
+  return false;
+}
+
+/* The row the document states for one platform, exactly as written, before this worker's own rules are
+   applied. Kept apart from rowFromDocument so a refusal can quote the state the document gave rather
+   than only saying that nothing was handed out. */
+function rawRowFromDocument(doc, key, os) {
+  var p = doc && doc.products && doc.products[key];
+  return (p && p.platforms && p.platforms[os]) || null;
+}
+
+/* The state the document records for a cell it deliberately does not offer. Every product the generator
+   serves has one of these for every platform it has no build for - a withheld row, a prerelease-only
+   family, a platform the product left - so a route with no build row is not the same thing as a product
+   that is gone. The refusal quotes what the document says instead of inventing a reason. */
+function unavailableFromDocument(doc, key, os) {
+  var p = doc && doc.products && doc.products[key];
+  if (!p) return null;
+  if (p.unavailable && p.unavailable[os]) return p.unavailable[os];
+  var empty = !p.platforms || !Object.keys(p.platforms).length;
+  if (p.no_builds && empty) {
+    return { state: "withheld", status: "not_available", code: "no_builds", reason: p.no_builds.reason };
+  }
+  return null;
+}
+
+function rowFromDocument(doc, key, os, repo) {
+  var row = rawRowFromDocument(doc, key, os);
+  if (!row || !row.tag || !row.file) return null;
+  /* A row the generator marked as anything but a build is a platform it is deliberately not offering -
+     a held macOS build, a route it withdrew - and this worker has its own rules for those. Those answers
+     come from the walk, which applies them; the document is only trusted for a build it states. */
+  if (row.state && row.state !== "build") return null;
+  var url = githubAssetUrl(repo, row.tag, row.file);
+  if (!url) return null;
+  return {
+    product: key,
+    os: os,
+    version: row.version,
+    tag: row.tag,
+    file: row.file,
+    url: url,
+    size: row.size,
+    sha256: row.sha256,
+    published: row.published,
+    source: "document"
+  };
+}
+
+/* What /latest answers, decided from the generated document and from nothing else.
+
+   Returns {status: 200, row} when the document states a build for this route, and otherwise a refusal
+   whose body says which of the three cases it is: the document could not be read, the document states
+   the row as something other than a build, or the document has no row for the route at all. There is
+   deliberately no fourth branch: no releases walk and no last-complete-answer replay, because both of
+   those put a live GitHub call in the path of a download link and let an exhausted token hand a person
+   an older build with a 302 that reads like success. The generation verifies and writes the row; this
+   route reads it. */
+function latestFromDocument(docRead, key, os, repo) {
+  if (!docRead || !docRead.ok) {
+    return {
+      status: 503,
+      body: {
+        error: "document_unreadable",
+        product: key,
+        os: os,
+        message: "The download document could not be read (" + ((docRead && docRead.error) || "no answer") + "), so /latest has no row to hand out. This route reads the row the generation wrote and makes no GitHub call of its own, so there is no older build to offer in its place."
+      }
+    };
+  }
+  var row = rowFromDocument(docRead.doc, key, os, repo);
+  if (row) return { status: 200, row: row };
+  var raw = rawRowFromDocument(docRead.doc, key, os);
+  if (raw && raw.state && raw.state !== "build") {
+    return {
+      status: 404,
+      body: {
+        error: "row_withheld",
+        product: key,
+        os: os,
+        state: raw.state,
+        message: "The download document states " + key + "/" + os + " as '" + raw.state + "', not a build, so /latest has no file to hand out. The generation withheld the row on purpose and an older build is not offered in its place."
+      }
+    };
+  }
+  var un = unavailableFromDocument(docRead.doc, key, os);
+  if (un) {
+    return {
+      status: 404,
+      body: {
+        error: un.status || "not_available",
+        product: key,
+        os: os,
+        state: un.state,
+        code: un.code,
+        kind: un.kind,
+        message: un.reason || ("The download document records " + key + "/" + os + " as not offered.")
+      }
+    };
+  }
+  return {
+    status: 404,
+    body: {
+      error: "no_document_row",
+      product: key,
+      os: os,
+      message: "The download document carries no build row for " + key + "/" + os + ", so /latest has no file to hand out. The row is written by the next generation; this route does not go looking at GitHub at request time and does not offer an older build in its place."
+    }
+  };
+}
+
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
   forge: { desk: ["forge-desktop-v"], mac: ["forge-mac-v"], android: ["forge-android-v", "forge-v"], web: ["forge-web-v"] },
@@ -84,6 +305,23 @@ var PRODUCTS = {
   // FERRY-<hash>-linux-x86_64.AppImage beside their APK. The desk route is therefore real, and the
   // table used to say it was not. Nothing else is published: no Windows, no .deb, no macOS, no web.
   ferry: { desk: ["ferry-v"], mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
+};
+
+// THE RETIRED TAG PREFIXES, as data. Nothing in this file reads it: no route is built from it, and no
+// prefix in it is added to PRODUCTS above, so /version and /dl answer exactly what they answered
+// before it existed. It exists so the two tables that have to agree about retired names - this router
+// and tools/release/version-parity.mjs - read ONE declaration instead of each carrying its own opinion.
+// Measured cost of the split on 2026-12-14: parity gained omniverse-desktop-v and the router's family
+// list did not, the two tables then disagreed, and the change was reverted. A cut under a retired
+// prefix that no list carries is invisible: it reads as a lag that never heals, forever.
+//
+// shape: { product: { plat: ["retired-prefix", ...] } }
+// cortex was omniverse until the rename; omniverse-desktop-v carries its real desktop releases
+// (v3.1.1, 30 November). ident was sentrix, and its three retired families are still what installs
+// in the wild ask for.
+var RETIRED_PREFIXES = {
+  cortex: { desk: ["omniverse-desktop-v"], mac: ["omniverse-desktop-v"] },
+  ident: { desk: ["sentrix-v"], mac: ["sentrix-mac-v"], android: ["sentrix-android-v"] }
 };
 
 // The product is IDENT, and that is the name every list shows: its releases already say so
@@ -237,11 +475,25 @@ function scoreAsset(name, os) {
   return 0;
 }
 
+/* Does the name carry its own version? A published desktop name that says 1.0.54 cannot be mistaken for
+   last week's file; one that says only "Setup" can. The desktop lanes started publishing the versioned
+   shape on 2026-12-12 and the older releases keep the old shape, so one release can carry both - a lane
+   that re-uploads to its own tag lands the new name beside the old one. Both score the same, and this
+   pick used to keep whichever the API listed first, which is upload order deciding what a person
+   downloads. */
+function carriesVersion(name) {
+  return /\d+\.\d+(\.\d+)*/.test(String(name || ""));
+}
+
 function bestAsset(assets, os) {
-  var best = null, bestScore = 0;
+  var best = null, bestScore = 0, bestVersioned = false;
   for (var i = 0; i < assets.length; i++) {
     var s = scoreAsset(assets[i], os);
-    if (s > bestScore) { bestScore = s; best = assets[i]; }
+    if (!s) continue;
+    var v = carriesVersion(assets[i]);
+    /* The version is a tie-break, not a score. Adding it to the score would let a versioned x64 build
+       tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. */
+    if (s > bestScore || (s === bestScore && v && !bestVersioned)) { bestScore = s; best = assets[i]; bestVersioned = v; }
   }
   return best;
 }
@@ -350,6 +602,16 @@ function ownRepo(repo) {
 // the byte it stopped at instead of starting again. No Authorization header goes to GitHub: the asset
 // path ends at a signed S3 URL, and an Authorization header on that hop is an error. The repos this
 // route carries are public, which is what makes that safe.
+//
+// IF ONE OF THESE REPOS EVER GOES PRIVATE, the fix is not an Authorization header on the hop above.
+// The asset path ends at a signed S3 URL and an Authorization header on that hop is an error, which is
+// exactly why there is none - adding one turns a working download into a broken one. The route that
+// works is the API's own asset endpoint: /repos/<owner>/<repo>/releases/assets/<id> with
+// Accept: application/octet-stream and the token, which answers bytes to a caller the token vouches
+// for. Until that exists, a private repo takes every link behind this door with it - the proxy fetch
+// fails, and the fallback 302 names the same URL, which fails the same way. Masking a URL we cannot
+// serve is a promise we do not keep; the honest state is that this door survives GitHub being slow,
+// not GitHub being private.
 async function streamAsset(request, repo, tag, asset) {
   var headers = { "user-agent": "datum-dl-stream" };
   var range = request.headers.get("range");
@@ -416,14 +678,24 @@ function statedVersion(body) {
    web build the tag carries a content id, and the release's own stated version answers it instead. When
    neither does, the tag's remainder is returned unchanged - the content id is the honest answer, and the
    site's reader refuses a row whose route states no dotted version rather than trusting a label. */
+/* A rebuild suffix says which build of a version, not a different version: cortex-desktop-v5.87.1-r35 is
+   5.87.1 built again. Returning "5.87.1-r35" as the version hands every caller a string that will never
+   equal the 5.87.1 it is already running, and the site's reader compares these. */
 function versionOf(rel, prefix) {
   var fromTag = String(rel.tag || "").slice(String(prefix || "").length);
-  if (/\d+\.\d+/.test(fromTag)) return fromTag;
+  var plain = fromTag.replace(/-r\d+$/, "");
+  if (/\d+\.\d+/.test(plain)) return plain;
   if (rel.v && /\d+\.\d+/.test(rel.v)) return rel.v;
   return fromTag;
 }
 
-function releases(env, repo, refresh) {
+/* Which build of that version, for ordering only. Absent is 0, so the plain build sorts below a rebuild. */
+function rebuildOf(tag) {
+  var m = /-r(\d+)$/.exec(String(tag || ""));
+  return m ? Number(m[1]) : 0;
+}
+
+function releases(env, repo, refresh, maxPages) {
   var key = "https://dl.edge-cache/" + CACHE_VERSION + "/" + repo + "/releases";
   var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
   return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
@@ -443,7 +715,7 @@ function releases(env, repo, refresh) {
           // lookup and a release lookup of its own, and /dl/versions asks about every product at
           // once: three pages meant roughly forty-eight upstream calls for one request, against
           // Cloudflare's fifty-subrequest ceiling, which is why that route answered 500.
-          if (batch.length === 100 && n < 10) return page(n + 1);
+          if (batch.length === 100 && n < (maxPages || 10)) return page(n + 1);
           return null;
         });
     }
@@ -498,7 +770,9 @@ function cmpTagsDesc(a, b, prefix) {
       var p1 = x[i] || 0, q1 = y[i] || 0;
       if (p1 !== q1) return q1 - p1;
     }
-    return 0;
+    /* Same version: the rebuild is that version built again, so it is the newer of the two. Without this
+       the two tags compared equal and the winner was whichever the release list happened to list first. */
+    return rebuildOf(b) - rebuildOf(a);
   }
   return a < b ? 1 : a > b ? -1 : 0;
 }
@@ -672,20 +946,100 @@ function candidateList(env, repo, prefixes, refresh, memo, want) {
 }
 
 // Newest published release whose tag carries one of the prefixes AND really contains an asset for this OS.
-function resolve(list, prefixes, os) {
-  var firstPrefixed = null;
-  for (var i = 0; i < list.length; i++) {
-    var rel = list[i];
-    var prefix = null;
-    for (var j = 0; j < prefixes.length; j++) {
-      if (familyMatch(rel.tag, prefixes[j])) { prefix = prefixes[j]; break; }
-    }
-    if (!prefix) continue;
-    if (!firstPrefixed) firstPrefixed = { rel: rel, prefix: prefix };
-    var asset = bestAsset(rel.assets, os);
-    if (asset) return { rel: rel, prefix: prefix, asset: asset };
+/* The newest release of the family decides, and the only look-back allowed is the one the generated
+   document asks for.
+
+   This used to return the newest release that happened to CARRY the platform's asset, which meant paging
+   back through history on every request. Measured on 2026-12-13: /version/cortex/<os> cost 52 upstream
+   calls because 5.87.2 carries none of the Linux or macOS assets and the walk went looking for a release
+   that did. Paging back is also how a missing asset becomes an old download instead of a visible gap: a
+   person asking "is there a newer build for me" is told about a build that is not the newest one.
+
+   So: the newest release of the family is the answer if it carries the asset. If it does not, the only
+   other release this route will look at is the tag the document names for this row - the generation
+   already walked back when it resolved that row, and a per-request search is not how that is repeated.
+   Anything else is a gap, reported as a gap with the version that was checked. */
+/* The newest release of a family, from the FIRST page of the feed and nothing more.
+
+   /version used to enumerate candidates across up to ten pages because the answer could be any release
+   that carried the platform's asset. Now the newest release decides and the only look-back is the tag
+   the document names, so ten pages of history answer a question nobody asked: measured on 2026-12-13,
+   one /version/cortex/mac request made 52 upstream calls, half of them reading the feed twice to the
+   bottom. This reads one page, once per request (memo), and says what it found. */
+function newestRelease(env, repo, prefixes, refresh, memo) {
+  var feedP;
+  if (memo && memo[repo]) feedP = memo[repo];
+  else {
+    feedP = releases(env, repo, refresh, 1).then(
+      function (l) { return { ok: true, list: l }; },
+      function (e) { return { ok: false, message: String((e && e.message) || e) }; }
+    );
+    if (memo) memo[repo] = feedP;
   }
-  return { rel: null, prefix: null, asset: null, sawTag: firstPrefixed };
+  return feedP.then(function (feed) {
+    var list = feed.ok ? feed.list : [];
+    var failures = feed.ok ? [] : [{ prefix: (prefixes || []).join(","), message: feed.message }];
+    var counts = {};
+    (prefixes || []).forEach(function (pre) {
+      counts[pre] = list.filter(function (r) { return familyMatch(r.tag, pre); }).length;
+    });
+    var onPage = Object.keys(counts).some(function (k) { return counts[k] > 0; });
+    if (!feed.ok || onPage) {
+      return { ok: feed.ok, list: list, failures: failures, unpublished: [], counts: counts,
+        tagCount: Object.keys(counts).reduce(function (n, k) { return n + counts[k]; }, 0),
+        feedError: feed.ok ? null : feed.message };
+    }
+    /* The family is not on the first page. That is not the same as "no release exists": its newest
+       release may be older than the hundred the page carries. So the tags are asked, cheaply, and what
+       they say decides - a refusal stays a refusal, and a family with tags answers as a gap rather than
+       as a product that was never published. This is the one place the route reads past the page, and it
+       reads tag names, not release bodies. */
+    return Promise.all((prefixes || []).map(function (pre) {
+      return tagsFor(env, repo, pre, refresh).then(function (r) { return { prefix: pre, r: r }; });
+    })).then(function (refs) {
+      var bad = [];
+      var tags = 0;
+      refs.forEach(function (x) {
+        if (!x.r || !x.r.ok) { bad.push({ prefix: x.prefix, message: (x.r && x.r.message) || "lookup failed" }); return; }
+        counts[x.prefix] = x.r.tags.length;
+        tags += x.r.tags.length;
+      });
+      var withTags = refs.filter(function (x) { return x.r && x.r.ok && x.r.tags.length; })[0];
+      var newest = withTags ? withTags.r.tags[0] : null;
+      /* One tag body, when the family has tags but no published release on the page: that is how a
+         prerelease-only family is told apart from a family with nothing at all, and the answer quotes the
+         tag and its kind rather than saying "no release" about a tag that exists. */
+      return (newest ? releaseByTag(env, repo, newest, refresh) : Promise.resolve(null)).then(function (got) {
+        var unpublished = got && got.ok && got.rel && got.rel.unpublished ? [{ tag: got.rel.tag, kind: got.rel.unpublished }] : [];
+        return { ok: true, list: list, failures: bad, unpublished: unpublished, counts: counts, tagCount: tags,
+          feedError: null };
+      });
+    });
+  });
+}
+
+function resolve(list, prefixes, os, lookBackTag) {
+  var newest = null, newestPrefix = null;
+  for (var i = 0; i < list.length && !newest; i++) {
+    for (var j = 0; j < prefixes.length; j++) {
+      if (familyMatch(list[i].tag, prefixes[j])) { newest = list[i]; newestPrefix = prefixes[j]; break; }
+    }
+  }
+  if (!newest) return { rel: null, prefix: null, asset: null, sawTag: null };
+  var asset = bestAsset(newest.assets, os);
+  if (asset) return { rel: newest, prefix: newestPrefix, asset: asset };
+  if (lookBackTag && lookBackTag !== newest.tag) {
+    for (var k = 0; k < list.length; k++) {
+      if (list[k].tag !== lookBackTag) continue;
+      var back = bestAsset(list[k].assets, os);
+      if (back) {
+        var backPrefix = prefixes.filter(function (p) { return familyMatch(list[k].tag, p); })[0] || newestPrefix;
+        return { rel: list[k], prefix: backPrefix, asset: back, lookedBack: true };
+      }
+      break;
+    }
+  }
+  return { rel: null, prefix: null, asset: null, sawTag: { rel: newest, prefix: newestPrefix } };
 }
 
 // Which file in the release carries the hash for this asset, and in what shape.
@@ -861,7 +1215,15 @@ function missingOut(product, os, repo, prefixes, c, r) {
     return jsonOut({ error: "no_release", product: product, os: os, repo: repo, prefixes: prefixes, message: "no tag with these prefixes exists in " + repo }, 404);
   }
   if (r && r.sawTag) {
-    return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: r.sawTag.rel.tag, assets: r.sawTag.rel.assets }, 404);
+    /* The newest release is the one that was checked, and it has no file for this platform. That is a
+       gap to report, with the version it was checked at - not a reason to go looking through older
+       releases for something to hand out, which is what this route used to do at 52 upstream calls a
+       request. */
+    var checked = r.sawTag.rel;
+    var checkedVersion = versionOf(checked, r.sawTag.prefix) || checked.tag;
+    return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: checked.tag, version: checkedVersion,
+      assets: checked.assets,
+      message: product + " " + checkedVersion + " carries no " + os + " asset: the newest release of the family (" + checked.tag + ") has none, and this route does not page back through older releases to find one. A release that carries it fills this row." }, 404);
   }
   return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures, feed_error: c.feedError }, 502);
 }
@@ -975,9 +1337,67 @@ function describe(product, os, env, origin, refresh, memo, light) {
   var repo = repoFor(key);
   // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
   // feed. The aggregate route asks about seven platforms in one request and the walk is what pushed
-  // it past the subrequest ceiling; /version/<product>/<os> still does the thorough walk for one answer.
-  return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(async function (c) {
-    var r = resolve(c.list, prefixes, os);
+  // it past the subrequest ceiling.
+  /* The document first, and an answer that cannot disagree with /versions.json because it is the same
+     data. Measured 2026-12-12: the document carries all fifteen products it lists, including every one
+     this worker knows, so the walk below is not covering a gap today - it covers a product the document
+     stops listing, and a row the document is behind on.
+
+     Why the guard below is not redundant: this route is an update check, and a stale answer here is the
+     one kind of lag that does real damage, because it is silent and the person acts on it. Anywhere else
+     ninety minutes behind is ninety minutes behind; here it tells someone they are current while a newer
+     build is published, and nothing about the answer looks wrong. That is why the document is trusted
+     only while it names the newest tag the family has, and why a fallback that reads the tags themselves
+     is kept rather than deleted as an optimisation nobody needed. */
+  if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
+  return documentRows(env, refresh).then(function (read) {
+    var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
+    if (!row) {
+      /* Which of the two happened is in the answer, because they are different problems: a document that
+         cannot be read is an outage to fix, and a document that does not carry the product is a gap to
+         fill. Both used to look like the same silence. */
+      var why = read.ok ? "walk_document_missing" : "walk_document_unreadable";
+      return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, why);
+    }
+    /* The document answers only while it names the newest tag this family has. When it names an older
+       one the document is behind, and an update check answered from it tells a person they are current
+       when they are not - so that answer comes from the walk, which reads the tags themselves. */
+    return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
+      var behind = !!(newest && newest !== row.tag && documentIsBehind(newest, row.tag, prefixes));
+      if (!behind) return jsonOut(row, 200);
+      /* The document is behind the release list. This route answers the document anyway, and names the
+         newer tag as OBSERVED rather than serving it.
+
+         It used to walk the release list and answer the newer tag, on the argument that an update check
+         must never tell someone they are current when they are not. That argument is right about the
+         danger and wrong about the cure: an updater told about a tag the feed does not serve yet is being
+         pointed at a build whose download link does not exist, or at one the door will refuse. Measured
+         2026-12-13: the document said 5.87.1 for four CORTEX rows for ten minutes after 5.87.2 published,
+         and /version answered 5.87.2 while /latest - which reads the document - answered 5.87.1. Two
+         endpoints, two answers, and the router's own readback refused the deploy for it.
+
+         So there is one surface of truth: the row the feed serves. The lag is a fact ON the answer
+         (document_behind, observed_tag, observed_version) instead of a disagreement between endpoints, and
+         the generator's disagreement machinery is what closes it - the next generation serves the newer
+         row and this field disappears. */
+      var observedPrefix = prefixes.filter(function (pre) { return familyMatch(newest, pre); })[0] || prefixes[0];
+      var out = Object.assign({}, row, {
+        document_behind: true,
+        observed_tag: newest,
+        observed_version: versionOf({ tag: newest }, observedPrefix) || null,
+        observed_note: "the release list carries " + newest + ", which this feed does not serve yet. An updater is only told about builds it can download, so this answer is the row the feed serves; the newer tag is named as observed, not served."
+      });
+      return jsonOut(out, 200);
+    });
+  });
+}
+
+/* The walk: enumerate the release feed and follow a tag until the platform has an asset. It costs one
+   subrequest per page and per tag, so it grows with the feed, and it is now the fallback for a product
+   the generated document does not carry rather than the way every answer is computed. */
+function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, origin, why, lookBackTag) {
+  return newestRelease(env, repo, prefixes, refresh, memo || null).then(async function (c) {
+    var r = resolve(c.list, prefixes, os, lookBackTag || null);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
     var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
@@ -1002,7 +1422,8 @@ function describe(product, os, env, origin, refresh, memo, light) {
       sha256_source: hs ? hs.kind : "none",
       sha256_asset: hs ? hs.name : null,
       published_at: new Date(r.rel.at).toISOString(),
-      assets: r.rel.assets
+      assets: r.rel.assets,
+      source: why || "walk"
     }, 200);
   }).catch(function (e) {
     return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, message: String((e && e.message) || e) }, 502);
@@ -1135,45 +1556,72 @@ async function handle(request, env) {
       if (!os) {
         var p = PRODUCTS[product];
         if (!p) return jsonOut({ error: "unknown_product", product, products: productNames() }, 404);
-        var out = {};
-        // One feed read for all seven platforms. Each describe used to read the feed on its own, so
-        // with ?refresh=1 this route made seven feed walks of up to ten pages each and blew the
-        // subrequest ceiling: the later platforms came back lookup_failed and the route answered 200
-        // with a hole in it, which reads to one caller as "no build" and to another as "not asked".
-        var memo = {};
-        var jobs = PLATFORMS.map(function (pl) {
-          return describe(product, pl, env, origin, refresh, memo, true).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
-        });
-        await Promise.all(jobs);
-        // A platform whose lookup failed is not an answer about the release, so it may not be folded
-        // into a 200. Say 503 and name what could not be read; a caller that retries then gets the
-        // whole set or an error, never half a set that looks complete.
-        var unread = [];
-        PLATFORMS.forEach(function (pl) {
-          if (out[pl] && out[pl].error === "lookup_failed") unread.push(pl);
-        });
-        if (unread.length) {
-          var aggLast = await readLastGood("product", product);
-          if (aggLast) return staleJson(aggLast, "the release feed could not be read for " + unread.join(", ") + ", so this is the last complete answer for " + product);
+        /* Answer from the same document the per-platform route answers from.
+
+           The aggregate used to walk the release feed with light=true, which reads the FIRST page and
+           nothing else, so any product whose newest release had fallen off that page came back
+           lookup_failed - and lookup_failed says the feed could not be read, which was false. Measured
+           2026-12-13: /version/forge listed all seven platforms as failed while /version/forge/<os>
+           answered 200 with the right version for every one of them, and the 503 made a healthy fleet
+           look like an outage to anyone reading it.
+
+           One document read, one answer, and the answer cannot disagree with the site because the
+           document is what the site shows. `generated` travels with it so a caller can see how old the
+           answer is; `absent` names the platforms this product does not offer, which is a fact about the
+           product rather than a failure; and past the document's own staleAfter this refuses instead of
+           answering, because an update check told it is current on a document the generator says is too
+           old is the one lie this route must never tell. */
+        var read = await documentRows(env, refresh);
+        if (!read.ok) {
           return jsonOut({
-            error: "incomplete",
+            error: "document_unreadable",
             product: product,
             repo: repoFor(product),
-            failed: unread,
-            platforms: out,
-            message: "the release feed could not be read for " + unread.join(", ") + ", and no earlier complete answer is cached. This is not an answer about what " + product + " has on those platforms."
+            message: "the download document could not be read (" + read.error + "), so this is not an answer about what " + product + " has. Retry."
           }, 503);
         }
-        await writeLastGood(env, "product", product, { product: product, repo: repoFor(product), platforms: out });
-        return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
+        var docOut = {}, absent = [];
+        PLATFORMS.forEach(function (pl) {
+          var row = rowFromDocument(read.doc, product, pl, repoFor(product));
+          if (row) docOut[pl] = row; else absent.push(pl);
+        });
+        var staleAt = Date.parse(String(read.doc.staleAfter || ""));
+        if (Number.isFinite(staleAt) && Date.now() > staleAt) {
+          return jsonOut({
+            error: "document_stale",
+            product: product,
+            repo: repoFor(product),
+            generated: read.doc.generated || null,
+            staleAfter: read.doc.staleAfter || null,
+            platforms: docOut,
+            message: "the download document was generated at " + (read.doc.generated || "an unknown time") + " and is past its own staleAfter, so it is not an answer about the newest build. Retry."
+          }, 503);
+        }
+        var docBody = {
+          product: product,
+          repo: repoFor(product),
+          generated: read.doc.generated || null,
+          platforms: docOut,
+          absent: absent,
+          source: "versions.json"
+        };
+        await writeLastGood(env, "product", product, docBody);
+        return jsonOut(docBody, 200);
       }
       var one = await describe(product, os, env, origin, refresh);
       var oneJson = null;
       try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
       if (oneJson && oneJson.error === "lookup_failed") {
-        var oneLast = await readLastGood("os", product + "/" + os);
-        if (oneLast) return staleJson(oneLast, "the release feed could not be read just now, so this is the last complete answer for " + product + " " + os);
-        return one;
+        /* Same rule as the aggregate route above: this answer is read by an update check, so an older
+           cached row is a lie rather than a degradation. The byte routes keep their last-good. */
+        return jsonOut({
+          error: "could_not_check",
+          product: product,
+          os: os,
+          repo: repoFor(product),
+          message: "the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry.",
+          detail: oneJson
+        }, 503);
       }
       if (one.ok && oneJson && oneJson.version) await writeLastGood(env, "os", product + "/" + os, oneJson);
       return one;
@@ -1344,8 +1792,66 @@ async function handle(request, env) {
       if (PLATFORMS.indexOf(os2) === -1) {
         return jsonOut({ error: "unknown_os", product: product2, os: os2, platforms: PLATFORMS }, 404);
       }
-      var resolved = await describe(product2, os2, env, origin, refresh);
-      if (resolved.status !== 200) {
+      /* /latest is the route a person taps, so it resolves the way /version does - from the router's own
+         walk - and only falls back to the generated document when that walk cannot answer. The document
+         is a snapshot: on 2026-12-12 /latest/ferry/linux handed out ferry-va456465 from it while
+         /version/ferry/linux and /dl/ferry/linux both resolved ferry-v0.1.1 live, so one surface of
+         three was reading a different source and nobody could see which. The answer now says which
+         reader it used, in x-dl-source, so a disagreement is a header rather than an investigation.
+
+         The fallback stays, and it is why this is not simply the walk: /latest is a download button, and
+         a person should get the newest file we can establish - and when we cannot establish it, the
+         newest one we know, rather than an error page. /version is the opposite by design: an app gets an
+         honest failure rather than a wrong answer. */
+      var isLatest = /^\/latest\//.test(path);
+      /* WHICH WRITER CHANGES THIS ANSWER, because it is not the one everybody assumes. The document names
+         the file; the walk below is a second guess. So /latest moves when the PAGE deploy publishes
+         versions.json, not when the router deploy lands a new table - a router deploy can go green with
+         this route unchanged, and a router deploy can fail with this route already correct. A stale
+         document looks exactly like a broken router: on 2026-12-13 /latest/prism/android answered
+         prism-android-v1.0.122 for 47 minutes after v1.0.124 was published, because the document row was
+         withheld, not because this code was wrong - and every guard that assumed a deploy is what changes
+         the answer was watching the wrong writer. If a route here disagrees with a release, read the
+         document first, then this file. */
+      /* /latest answers from the download document's own row, because that row names the exact file.
+
+         It used to resolve through the walk, which matches an asset by its NAME PATTERN. That works only
+         while a product never renames its assets, and on 2026-12-13 IDENT did exactly that: 2.2.33
+         published IDENT-Linux-x64-2.2.33.AppImage and IDENT-Setup-2.2.33.exe where 2.2.32's were
+         IDENT-Linux-x64.AppImage and IDENT-Setup.exe. The walk found no matching name in 2.2.33, fell
+         back to the newest release that had one, and handed out 2.2.32 for linux, linux-deb and windows
+         while /version and the document both said 2.2.33 - a person downloading got the previous build.
+
+         Renaming an asset to carry its version is what a release should do; a router that breaks on it
+         is the thing that is wrong. The document already states the file, so the pattern was a second
+         guess at something already written down. The walk stays for the routes the document does not
+         carry, and when it answers, x-dl-source says which of the two happened - never a silent
+         fallback, because "no row" and "could not read the rows" are different problems. */
+      var reader = 'router';
+      var resolved;
+      if (isLatest) {
+        /* /latest answers from the generated document and from nothing else.
+
+           It used to resolve through the releases walk and to replay its last complete answer when that
+           walk failed. Both of those made a download link's correctness depend on a live GitHub call at
+           the moment a stranger tapped it: on 2026-12-13 the token's hourly allowance ran out, the walk
+           answered 403, and /latest/prism/android handed out prism-android-v1.0.124 while /version and
+           the document both said 1.0.125 - a 302 naming the wrong file, which reads as success and is
+           worse than a 503 that tells the reader to come back.
+
+           The generation reads the releases, validates them and writes the row, so verification happens
+           once, where a failure is a red run rather than a wrong file. This route only reads that row. */
+        var latest = latestFromDocument(await documentRows(env, refresh), canonical(product2), os2, repoFor(product2));
+        if (latest.row) {
+          resolved = jsonOut(latest.row, 200);
+          reader = 'document';
+        } else {
+          return jsonOut(latest.body, latest.status);
+        }
+      } else {
+        resolved = await describe(product2, os2, env, origin, refresh);
+      }
+      if (!isLatest && resolved.status !== 200) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.
         //
         // A route that answered "nothing is published" is not a failed lookup, and replaying the last
@@ -1423,7 +1929,19 @@ async function handle(request, env) {
         var fromRow = resolved.headers.get("cache-control");
         if (fromRow) rowCache = fromRow;
       } catch (e) { /* a response without headers keeps the row's default */ }
-      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache };
+      /* Freshness is explicit on every /latest answer, and it differs by host on purpose.
+
+         The Pages host is the one a person taps a link on, and it carries a short max-age taken from the
+         row's own header, so a newer build is at most that far behind.
+
+         The router hostname is what API clients address. It answers no-store: a redirect that names a
+         versioned file is heuristically cacheable when no policy arrives, and a cached one keeps pointing
+         at that build after the next release. Written here on 2026-12-13 even though it is not yet
+         observable - that hostname currently returns 3xx with no headers at all, while the Pages host
+         returns the same answer with cache-control and CORS intact, so the loss is in front of the script.
+         The day that is found, this line is already right. */
+      var routerHost = /\.workers\.dev$/.test(url.hostname);
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": (refresh || routerHost) ? "no-store" : rowCache, "x-dl-source": reader };
       return new Response(null, { status: 302, headers: headers });
     }
 
@@ -1548,10 +2066,42 @@ function countRequest(env, request, res, started) {
   });
 }
 
+/* THE EDGE IS WHERE THE ALLOWANCE IS SPENT, and until 2026-12-13 nothing told it to hold anything.
+   Measured that morning: /version and /versions.json answered `cache-control: public, max-age=60`, and
+   a second request three seconds later came back with no cf-cache-status header at all - the response
+   never entered the cache layer. max-age is an instruction to browsers; the CDN layer reads
+   Cloudflare-CDN-Cache-Control. The bill for the gap is in the same morning's numbers: 45,736 Function
+   invocations on this project in nine hours, about 1.33 a second, from route walks and update checks
+   asking the same questions over and over.
+
+   s-maxage here is deliberately the same 60 seconds the browser was already told: it buys roughly 60x
+   fewer invocations on a polled route without making a release any slower to appear than it already is.
+   Three answers are never cached: ?refresh=1 (no-store, by design), a stale answer (x-dl-stale), and
+   anything that is not a 200. A release landing inside the 60 seconds is served one generation late at
+   worst, which is the same window the header has claimed since the route was written.
+*/
+var CDN_CACHE_ROUTES = /^\/(?:dl\/)?(?:version|sha256)\//;
+var CDN_CACHE_DOC = /^\/(?:dl\/)?versions(?:\.json)?$/;
+function cdnCache(path, res, method) {
+  try {
+    if (!res || (method !== "GET" && method !== "HEAD")) return res;
+    if (res.status !== 200) return res;
+    if (!CDN_CACHE_ROUTES.test(path) && !CDN_CACHE_DOC.test(path)) return res;
+    if (res.headers.get("x-dl-stale")) return res;
+    if (/no-store/.test(res.headers.get("cache-control") || "")) return res;
+    var h = new Headers(res.headers);
+    h.set("Cloudflare-CDN-Cache-Control", "public, s-maxage=60");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) {
+    return res;
+  }
+}
+
 export default {
   async fetch(request, env) {
     var started = Date.now();
     var res = await handle(request, env);
+    try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     return res;
   }
@@ -1560,4 +2110,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache };

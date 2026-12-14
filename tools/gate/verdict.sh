@@ -17,6 +17,11 @@
 # rows under a green tick is the shape this convention exists to stop, because the run measured
 # nothing and a 0 would say it did.
 #
+# Four exit codes: 0 pass, 1 a measured failure, 3 could not measure, 4 not applicable. 3 and 4 are the
+# pair that gets conflated - 3 is "we could not look", 4 is "there is nothing here to look at, and the
+# artifact says so" - so a gate that cannot quote the artifact's declaration has not earned a 4 and calls
+# gate_could_not_run instead.
+#
 # Why this file exists: on 10 Dec ORION's gate returned 2 for a row it had not measured, its caller
 # turned that into a red, and the same gate set NM=1 and never read it - so a gate that measured
 # nothing could exit 0 and call itself green. Each gate picking its own number is how that happens.
@@ -52,8 +57,9 @@ fi
 GATE_PASS=$(_gate_read pass)
 GATE_FAIL=$(_gate_read fail)
 GATE_COULD_NOT_RUN=$(_gate_read could_not_run)
+GATE_NOT_APPLICABLE=$(_gate_read not_applicable)
 
-for _v in GATE_PASS GATE_FAIL GATE_COULD_NOT_RUN; do
+for _v in GATE_PASS GATE_FAIL GATE_COULD_NOT_RUN GATE_NOT_APPLICABLE; do
   case "${!_v}" in
     ''|*[!0-9]*)
       echo "FAIL: $_v could not be read from $_gate_codes (got '${!_v}'), so this gate does not know what to exit with. A gate with no code is not a gate."
@@ -62,8 +68,9 @@ for _v in GATE_PASS GATE_FAIL GATE_COULD_NOT_RUN; do
   esac
 done
 
-if [ "$GATE_FAIL" = "$GATE_COULD_NOT_RUN" ] || [ "$GATE_PASS" = "$GATE_COULD_NOT_RUN" ] || [ "$GATE_PASS" = "$GATE_FAIL" ]; then
-  echo "FAIL: $_gate_codes gives two verdicts the same code (pass $GATE_PASS, fail $GATE_FAIL, could-not-run $GATE_COULD_NOT_RUN), so a reader cannot tell them apart."
+if [ "$GATE_FAIL" = "$GATE_COULD_NOT_RUN" ] || [ "$GATE_PASS" = "$GATE_COULD_NOT_RUN" ] || [ "$GATE_PASS" = "$GATE_FAIL" ] \
+   || [ "$GATE_NOT_APPLICABLE" = "$GATE_COULD_NOT_RUN" ] || [ "$GATE_NOT_APPLICABLE" = "$GATE_PASS" ] || [ "$GATE_NOT_APPLICABLE" = "$GATE_FAIL" ]; then
+  echo "FAIL: $_gate_codes gives two verdicts the same code (pass $GATE_PASS, fail $GATE_FAIL, could-not-run $GATE_COULD_NOT_RUN, not-applicable $GATE_NOT_APPLICABLE), so a reader cannot tell them apart. 3 and 4 especially: we could not look and there is nothing to look at are the two a person conflates when they share a number."
   exit 1
 fi
 
@@ -83,6 +90,19 @@ done
 
 gate_fail() { echo "FAIL: $*"; exit "$GATE_FAIL"; }
 gate_could_not_run() { echo "COULD-NOT-RUN: $*"; exit "$GATE_COULD_NOT_RUN"; }
+# 4 is not a softer 3. A gate says this only when the thing being measured declares that there is nothing
+# here to measure - a product that states it has no web build - and the message carries that declaration,
+# because a not-applicable verdict with no artifact behind it is the checker's guess wearing a verdict's
+# clothes. A gate that cannot quote the declaration did not read one: that is gate_could_not_run, not this.
+gate_not_applicable() {
+  local why=${1:-}
+  if [ -z "$why" ]; then
+    echo "FAIL: gate_not_applicable needs the artifact's own words for why there is nothing to measure here; without them this is a guess, not a declaration."
+    exit "$GATE_FAIL"
+  fi
+  echo "NOT APPLICABLE: $why"
+  exit "$GATE_NOT_APPLICABLE"
+}
 
 # The rows this run has, one line each: "<state>\t<message>". Kept in a file so a gate that prints its
 # rows as it goes still decides the run from all of them at the end.

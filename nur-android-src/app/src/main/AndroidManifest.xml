@@ -12,14 +12,16 @@
          and Android answers a request for an undeclared permission with a refusal
          that never shows a dialog. That is a permission the app asked for and
          could never be granted. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Coarse only, asked at the moment the prayer screen needs it and the device's timezone names no city. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- The adhan has to arrive at the minute it is due, from a device that may be asleep, and
-         survive a reboot. Exact alarms and a foreground service are what that takes; both are
-         requested when the user turns the adhan on, never on first launch. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Playback, and only playback. The page owns the sound; the app owns the right to keep the
+         process alive while the screen is locked, which a page cannot. These three are the one
+         exception to "nothing of ours idles in the background": the service is started by the
+         person pressing play, it exists only while audio is playing, and it stops when playback
+         stops or the sleep timer fires. There is no boot receiver and no alarm, so nothing of
+         ours starts itself. POST_NOTIFICATIONS is deliberately absent: the media session's
+         notification is exempt from it on Android 13+, and a plain foreground-service
+         notification would not be. See .github/android-permissions/nur.txt for the six decisions. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -61,6 +63,13 @@
             </intent-filter>
         </activity>
 
+        <!-- mediaPlayback is the type whose runtime prerequisites are none. Android 14+ refuses a
+             foreground service with no type, and this is the only service this app has. -->
+        <service
+            android:name=".PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -71,16 +80,5 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <receiver android:name=".PrayerAlarmReceiver" android:exported="false" />
-        <receiver android:name=".PrayerBootReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-            </intent-filter>
-        </receiver>
-        <service
-            android:name=".AdhanService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

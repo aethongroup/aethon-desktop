@@ -233,7 +233,7 @@ jobs:
           # on this run, by dropping a name from the tree's own list and requiring the comparison to see
           # it. The check itself reads the script Cloudflare is serving, because /health answers ok:true
           # and nothing more, and the model's own answer is not a count of what it was told.
-          node tools/translation-worker/assert-deployed-names.mjs --selftest
+          node tools/translation-worker/assert-deployed-names.mjs --selftest --source pinned/tools/translation-worker/worker.js
 
           curl -sS -f -D /tmp/hdr.txt -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" \

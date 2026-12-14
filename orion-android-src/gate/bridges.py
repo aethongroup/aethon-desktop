@@ -310,6 +310,16 @@ JS = {
             "return {present:true,visible:vis,rect:[Math.round(r3.left),Math.round(r3.top),Math.round(r3.width),Math.round(r3.height)],"
             "bitmap:[cv.width,cv.height],luma:lum,samples:n,why:why};})();"
             "out.chip=chipNote;"
+            # #homegrid is the DESKTOP ICON GRID - the pinned set, four tiles on a phone and five at
+            # desktop width, because pins() drops System Monitor below 430 px. The launcher, the full app
+            # list, is a different element (#shelf .lgrid2 .lapp) that only exists while the shelf is
+            # open, so it is counted LAST, after every other reading, and the shelf is closed again.
+            # Without this the probe called the desktop icon grid "the launcher" and judged a correct
+            # desktop by a launcher's floor: 5 tiles against a floor of 8, on a page with 39 apps.
+            "try{if(typeof openShelf==='function'){openShelf();await frame();await frame();"
+            "out.launcherTiles=document.querySelectorAll('#shelf .lgrid2 .lapp').length;"
+            "if(typeof closeShelf==='function')closeShelf();}else{out.launcherTiles=-1;}}"
+            "catch(e){out.launcherTiles=-1;out.launcherWhy=''+e;}"
             "return JSON.stringify(out);})()"),
     # A cheap count, for watching the launcher appear without scrolling anything: the fit
     # probe scrolls the grid to its bottom and back, which is not what a timing sample wants.
@@ -331,6 +341,60 @@ JS = {
                       "document.head.appendChild(s);}'hidden';})()"),
     'show-chevron': ("(function(){var s=document.getElementById('gate-hide-chevron');"
                       "if(s)s.remove();return 'shown';})()"),
+    # The chevron control needs a grid that really scrolls, and it used to borrow the build's own overflow:
+    # at 1280x740 this build puts five tiles in a grid that fits, so on 12 December the control reported
+    # GATE BROKEN and exited 1 on every run - a red nobody could act on, which is the same failure as a green
+    # nobody should trust. A planted control has to plant its premise too, so this clones the grid's own tiles
+    # until the box overflows and reports what it did. It adds nothing to the page the product ships: the
+    # clones are marked, removed again by clear-overflow, and the app is restarted before anything below runs.
+    'force-overflow': ("(function(){var g=document.getElementById('homegrid');"
+                       "if(!g)return JSON.stringify({err:'no homegrid'});"
+                       "var t=[].slice.call(g.querySelectorAll('button,.lapp'));"
+                       "if(!t.length)return JSON.stringify({err:'no tiles'});"
+                       "var made=0,rounds=0;"
+                       "while(g.scrollHeight<=g.clientHeight+1&&rounds<200){"
+                       "for(var i=0;i<t.length&&g.scrollHeight<=g.clientHeight+1;i++){"
+                       "var c=t[i].cloneNode(true);c.setAttribute('data-gate-clone','1');"
+                       "g.appendChild(c);made++;}rounds++;}"
+                       "return JSON.stringify({made:made,sh:g.scrollHeight,ch:g.clientHeight,scrolls:g.scrollHeight>g.clientHeight+1});})()"),
+    'clear-overflow': ("(function(){var n=0;"
+                       "[].slice.call(document.querySelectorAll('[data-gate-clone]')).forEach(function(e){e.remove();n++;});"
+                       "return 'removed '+n;})()"),
+    # A launcher a person has filled. buildHomeGrid() draws pins() and nothing else, so the default five
+    # apps fit at every size this gate tests and the chevron rule has no scrolling grid to judge. On 12
+    # December the shell lane found the chevron's real defect by pinning the whole catalogue, which this
+    # gate could not have done: it measured a launcher with five apps on it. These plant the premise in the
+    # app's own settings and save it through the page's own save(), so a restart builds the grid from
+    # stored pins exactly the way a person's filled launcher would be built.
+    'pin-all': ("(function(){try{var ids=(typeof appIds==='function')?appIds():Object.keys(APPDEF);"
+                "if(!ids||!ids.length)return JSON.stringify({err:'the page offers no app ids'});"
+                "if(!S.settings)S.settings={};if(!S.settings.mx)S.settings.mx={};"
+                "S.settings.mx.pins=ids.slice();"
+                "try{save(true)}catch(e){}"
+                "try{buildHomeGrid()}catch(e){}"
+                "var g=document.getElementById('homegrid');"
+                "var n=g?g.querySelectorAll('button,.lapp').length:0;"
+                "return JSON.stringify({pinned:ids.length,tiles:n,sh:g?g.scrollHeight:0,"
+                "ch:g?g.clientHeight:0,scrolls:g?g.scrollHeight>g.clientHeight+1:false});"
+                "}catch(e){return JSON.stringify({err:''+e})}})()"),
+    'restore-pins': ("(function(){try{if(S.settings&&S.settings.mx){delete S.settings.mx.pins;"
+                     "try{save(true)}catch(e){}try{buildHomeGrid()}catch(e){}}"
+                     "return 'pins restored to the app defaults';}catch(e){return 'err '+e}})()"),
+    # The Performance panel's own state, read from the page rather than from a line a probe invents. The shell
+    # keeps PERF{data,loaded,why,waiting,since} and fills it through hostCall('perfJson'), retrying on its own
+    # clock; that state is what a person sees in the panel, so it is the row's subject. The "[perf] host=" line
+    # in logcat comes from the wrapper's own gate probe (MainActivity.java:660), which is a different subject:
+    # judging it judges the wrapper's interface lifecycle and calls the answer the page's.
+    'perf-panel': ("(function(){try{"
+                   "if(typeof perfLoad==='function'){try{perfLoad(0)}catch(e){}}"
+                   "var P=(typeof PERF!=='undefined')?PERF:null;"
+                   "if(!P)return JSON.stringify({err:'the page keeps no PERF state'});"
+                   "var d=P.data||null;"
+                   "return JSON.stringify({loaded:!!P.loaded,waiting:!!P.waiting,why:P.why||'',"
+                   "data:d?{cpu:d.cpu||null,policies:(d.cpufreq&&d.cpufreq.policies)?d.cpufreq.policies.length:0,"
+                   "turbo:(d.cpufreq&&typeof d.cpufreq.turbo!=='undefined')?d.cpufreq.turbo:null,"
+                   "thermal:(d.thermal||[]).length}:null});"
+                   "}catch(e){return JSON.stringify({err:''+e})}})()"),
     'open-window': "window.open('https://example.com/','_blank');'opened'",
 }
 

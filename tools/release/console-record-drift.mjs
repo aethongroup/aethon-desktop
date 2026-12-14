@@ -19,8 +19,23 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
-const PAGE_URL = process.env.PAGE_URL || 'https://sentrix.aethongroup.workers.dev/';
+/* defaulted-input-ok: this tool records one specific console - IDENT's - and compares it against
+ * IDENT's provenance file below. The URL is not a caller's choice of subject, it IS the subject,
+ * and the pair has to name the same product or the comparison means nothing. */
 const PROV_FILE = process.env.PROVENANCE_FILE || 'ident-console/provenance.json';
+
+// The self-test is about the comparison and needs no console, so it runs before the subject is
+// required: the run that proves the rule must not be the run the rule refuses. It was the other way
+// round for one push - the requirement landed above this dispatch and the self-test step, which sets
+// no PAGE_URL, went red with exit 3, a correct rule failing on the one caller that has no subject to
+// name (run 49230283793).
+if (process.argv.includes('--self-test')) process.exit(selfTest());
+
+if (!process.env.PAGE_URL) {
+  console.error('COULD-NOT-RUN: PAGE_URL names no console, so which console this record describes was not established');
+  process.exit(3);
+}
+const PAGE_URL = process.env.PAGE_URL;
 
 export function digest(buf) {
   return { bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
@@ -63,8 +78,6 @@ function selfTest() {
   console.log(bad === 0 ? `SELFTEST PASS (${cases.length + 1} cases)` : `SELFTEST FAIL (${bad} of ${cases.length + 1})`);
   return bad === 0 ? 0 : 1;
 }
-
-if (process.argv.includes('--self-test')) process.exit(selfTest());
 
 let body;
 try {

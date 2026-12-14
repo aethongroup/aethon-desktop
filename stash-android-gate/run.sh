@@ -605,6 +605,23 @@ else
   else
     unmeasured "a file could not be put in the app's download folder before the over-install, so whether the upgrade keeps an existing file was not measured: $(tail -2 ev/upgrade-push.txt | tr '\n' ' ')"
   fi
+  # A preference value is XML with JSON inside it: the queue's URL is stored as
+  # https:\/\/test-videos.co.uk\/... (the JSON escapes its slashes) and the JSON's own quotes are
+  # &quot;. So a plain grep for the URL never matches the queue that holds it - which is exactly what
+  # run 49032057558 reported: the prefs named the queue key, the queue value carried the item, and the
+  # row said "none of them the item" and then scanned the whole private directory looking for a file
+  # that was never the store. Unescape first, then look.
+  prefs_text() { # <file> -> the same text with \/ turned back into / and the XML entities resolved
+    python3 - "$1" <<'PY' 2>/dev/null || cat "$1" 2>/dev/null
+import html, sys
+try:
+    s = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    sys.exit(1)
+sys.stdout.write(html.unescape(s).replace('\\/', '/'))
+PY
+  }
+
   # ---- the queue the published build itself fills ---------------------------------------------
   # The seeded file above tests the update path. It does not test the app's own bookkeeping, and the
   # bookkeeping is what a person actually has: a queue of things they asked for. So the published
@@ -619,16 +636,34 @@ else
   # pass: a queue nobody could read is not a queue that survived.
   V4_URL='https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'
   V4_PREFS_MODE=unread
-  prefsread() { # $1 = label -> ev/prefs-$1.txt; echoes root or noroot
-    adb root >/dev/null 2>&1 || true
-    sleep 2
-    adb wait-for-device >/dev/null 2>&1 || true
-    if adb shell id 2>/dev/null | grep -q 'uid=0'; then
-      adb shell "cat /data/data/$PKG/shared_prefs/*.xml 2>&1" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1
+  prefsread() { # $1 = label -> ev/prefs-$1.txt; echoes root (preferences were read) or noroot
+    # On 10 Dec (run 48603317156) this answered noroot and the row that needed it was NOT MEASURED with
+    # nothing in the log to say why: adb root's own answer went to /dev/null and one sleep(2) was the
+    # whole wait, so "adbd is still restarting" and "this image refuses root" read alike. Two routes are
+    # tried now and both are kept in ev/prefs-$1-route.log: root, which reads any app's preferences, and
+    # run-as, which reads a debuggable app's without root and so can read the test build on an image that
+    # will not give the guest root. Whichever answered is named in that file, so the row says which route
+    # measured it - and a noroot verdict now carries the reason instead of an absence.
+    : > "ev/prefs-$1-route.log"
+    for attempt in 1 2 3 4 5; do
+      adb root >>"ev/prefs-$1-route.log" 2>&1 || true
+      adb wait-for-device >/dev/null 2>&1 || true
+      echo "--- attempt $attempt: adb shell id says $(adb shell id 2>&1 | tr -d '\r')" >>"ev/prefs-$1-route.log"
+      if adb shell id 2>/dev/null | grep -q 'uid=0'; then
+        adb shell "cat /data/data/$PKG/shared_prefs/*.xml 2>&1" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1
+        echo "--- read by root" >>"ev/prefs-$1-route.log"
+        printf 'root'
+        return 0
+      fi
+      sleep 2
+    done
+    if adb shell "run-as $PKG cat /data/data/$PKG/shared_prefs/*.xml 2>&1" 2>>"ev/prefs-$1-route.log" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1 && grep -q '<map' "ev/prefs-$1.txt" 2>/dev/null; then
+      echo "--- read by run-as (no root on this image; the app is debuggable)" >>"ev/prefs-$1-route.log"
       printf 'root'
-    else
-      printf 'noroot'
+      return 0
     fi
+    echo "--- neither root nor run-as could read $PKG's preferences" >>"ev/prefs-$1-route.log"
+    printf 'noroot'
   }
   adb shell am start -W -n "$PKG/$ACT" > ev/v4-start.txt 2>&1 || true
   sleep 6
@@ -650,9 +685,39 @@ else
       # result instead of swallowing it. Gate #35 left it as "|| true" with no diagnostic, which made a
       # tap that never landed indistinguishable from a build that keeps no queue - the same shape as
       # every other fault this gate has had, and the reason that row could not be read either way.
+      V4_FMT_TAPPED=no
       if tap_text ev/ui-upgrade-v4-url.xml "$V4_BTN" >/dev/null 2>&1; then
         V4_TAPPED=yes
         note "tapped the download control on the published build to start a download its queue would have to record"
+        # On the published build that control asks the engine for formats and opens the sheet; it does not
+        # start a download. Run 49024492096 photographed exactly that: 04-after-tap.png shows "Choose a
+        # format / MP4" over the home screen with nothing downloading. So until this line the row below
+        # was measuring a tap that never asked for a file, and "nothing in preferences named it" was the
+        # sheet, not the queue. The format row is tapped here, the way the main flow taps it, and the
+        # queue is read only after that.
+        # The sheet opens with "Reading the link..." and the rows arrive when the engine has resolved them:
+        # run 49028353050 dumped it once at 3 s, read "Choose a format / Reading the link...", and reported
+        # that no format row existed. The main flow waits up to 60 s for a row; this waits 45 s, and says
+        # which reading it settled on.
+        V4_FMT=""
+        for attempt in 1 2 3 4 5 6 7 8 9; do
+          sleep 5
+          ui upgrade-v4-sheet
+          V4_FMT=$(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'mp4|best|m4a|mp3' | head -1)
+          [ -n "$V4_FMT" ] && { note "the published build's sheet named a format row on reading $attempt: $V4_FMT"; break; }
+        done
+        if [ -z "$V4_FMT" ]; then
+          note "the sheet on the published build named no format row this script can tap (texts: $(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | tr '\n' ' ' | cut -c1-180)), so no download was asked for"
+        elif tap_text ev/ui-upgrade-v4-sheet.xml "$V4_FMT" >/dev/null 2>&1; then
+          V4_FMT_TAPPED=yes
+          note "tapped the format row \"$V4_FMT\" on the published build, which is the tap that asks for a file"
+          # What the folder holds at the moment the item is queued. A queue item that finishes leaves the
+          # queue by itself, so after the update "not in the queue" has two possible causes and this is
+          # what tells them apart: the file the item produced.
+          adb shell ls -1 /sdcard/Download/STASH 2>/dev/null | tr -d '\r' | grep -v '^$' | sort > ev/v4-folder-before.txt || true
+        else
+          note "the format row \"$V4_FMT\" was found on the published build and could not be tapped: $TAP_DIAG"
+        fi
       else
         V4_TAPPED=no
         note "the download button was never tapped: $TAP_DIAG"
@@ -661,7 +726,7 @@ else
         sleep 5
         V4_PREFS_MODE=$(prefsread "v4-$i")
         [ "$V4_PREFS_MODE" = root ] || break
-        grep -qF "$V4_URL" "ev/prefs-v4-$i.txt" 2>/dev/null && break
+        prefs_text "ev/prefs-v4-$i.txt" | grep -qF "$V4_URL" && break
       done
       if [ "$V4_PREFS_MODE" != root ]; then
         unmeasured "the app's stored preferences could not be read (root is not available on this emulator, adb shell id did not report uid=0), so the queue the published build wrote was not read and its survival was not measured"
@@ -670,16 +735,56 @@ else
         # after the over-install must not be gated on the queue being filled, because gate #32 measured
         # that version 4 keeps no queue at all - so a gate on the queue made its own row unreachable.
         cp "$(ls -1 ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
-        if grep -lqF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null; then
-          cp "$(grep -lF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
+        V4_HIT=""
+        for f in ev/prefs-v4-*.txt; do
+          [ -s "$f" ] || continue
+          if prefs_text "$f" | grep -qF "$V4_URL"; then V4_HIT=$f; fi
+        done
+        if [ -n "$V4_HIT" ]; then
+          cp "$V4_HIT" ev/prefs-v4-before.txt 2>/dev/null || true
           V4_QUEUE_BEFORE=yes
           note "the published build wrote the item into its stored queue: $(grep -o 'name="queue"[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
         else
           V4_QUEUE_BEFORE=no
           note "the published build's stored preferences name these keys: $(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u | tr '\n' ' ')"
           note "and the queue value it holds reads: $(grep -o 'name="queue">[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
+          # The queue is looked for in the whole private directory, not only in preferences: a build that
+          # keeps it in a file or a database would be invisible to a search of shared_prefs, and "not in
+          # shared_prefs" is not "no queue". This is the reading that lets the row say the build keeps none
+          # rather than that the gate looked in one place.
+          # Root if the guest gives it, run-as otherwise. Run 49030440732 tried run-as only, and the published
+          # build is not debuggable - so it reported that the directory could not be listed while root, the
+          # route that had just read that same build's preferences, was available. Whichever route answered is
+          # named in the note, because a scan that read nothing is not a build that keeps nothing.
+          V4_SCAN_ROUTE=run-as
+          if adb shell id 2>/dev/null | grep -q 'uid=0'; then
+            V4_SCAN_ROUTE=root
+            adb shell "find /data/data/$PKG -type f 2>/dev/null" 2>/dev/null | tr -d '\r' | grep -vE '/(lib|cache)/' > ev/v4-private-files.txt
+          else
+            adb shell "run-as $PKG find . -type f -not -path './lib/*' -not -path './cache/*' 2>/dev/null" 2>/dev/null | tr -d '\r' > ev/v4-private-files.txt
+          fi
+          V4_FILE_COUNT=$(grep -c . ev/v4-private-files.txt 2>/dev/null | head -1)
+          [ -n "${V4_FILE_COUNT:-}" ] || V4_FILE_COUNT=0
+          V4_SCAN_HITS=""
+          while read -r f; do
+            [ -n "$f" ] || continue
+            if [ "$V4_SCAN_ROUTE" = root ]; then
+              if adb shell "cat '$f'" 2>/dev/null | tr -d '\r' | python3 -c 'import html,sys;sys.stdout.write(html.unescape(sys.stdin.read()).replace("\\/","/"))' 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+            else
+              if adb shell "run-as $PKG cat '$f'" 2>/dev/null | tr -d '\r' | python3 -c 'import html,sys;sys.stdout.write(html.unescape(sys.stdin.read()).replace("\\/","/"))' 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+            fi
+          done < ev/v4-private-files.txt
+          note "the published build's private directory holds $V4_FILE_COUNT file(s) outside lib/ and cache/, read by $V4_SCAN_ROUTE, ($(tr '\n' ' ' < ev/v4-private-files.txt | cut -c1-180)); the ones naming the item are: ${V4_SCAN_HITS:-none}"
           if [ "$V4_TAPPED" = yes ]; then
-            unmeasured "the published build was tapped to download $V4_URL and 40 s later nothing in its stored preferences named it, so whether this build keeps a queue in preferences is not established - it may keep none, or keep it only once a download finishes. The keys it does keep are above, and those are compared across the over-install below"
+            if [ "$V4_FMT_TAPPED" != yes ]; then
+              unmeasured "the published build's sheet never handed the gate a format row it could tap, so no download was asked for and whether this build keeps a queue was not measured"
+            elif [ "${V4_FILE_COUNT:-0}" -eq 0 ]; then
+              unmeasured "the published build's private directory could not be listed (run-as refused or it holds no files outside lib/ and cache/), so whether a queue is kept in a file was not measured"
+            elif [ -n "$V4_SCAN_HITS" ]; then
+              unmeasured "the published build was asked for a file and keeps the item in$V4_SCAN_HITS, which is not shared_prefs, so the queue this row compares across an update is in that file and the comparison below did not read it"
+            else
+              unmeasured "the published build was asked for a file, and 40 s later nothing in its private directory named it - $V4_FILE_COUNT file(s) outside lib/ and cache/, none of them the item - so this build keeps no queue on disk that the gate can find. That is a finding about the build, not a measurement of the queue: the row cannot be measured on a build that keeps none"
+            fi
           else
             unmeasured "the download was never started on the published build: $TAP_DIAG - so nothing was asked of its queue and whether a queue survives the update was not measured"
           fi
@@ -721,7 +826,20 @@ else
         if grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
           pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
         else
-          fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install, so this upgrade loses the queue a person had"
+          # Gone from the queue is not gone. The item may have finished: a completed download leaves the
+          # queue on its own, and that is the app working. So the row asks the folder before it calls the
+          # upgrade a loss - a file that was not there when the item was queued, and is there now, is the
+          # item's own product, and then the queue left because the work was done.
+          adb shell ls -1 /sdcard/Download/STASH 2>/dev/null | tr -d '\r' | grep -v '^$' | sort > ev/v4-folder-after.txt || true
+          V4_NEW_FILES=""
+          if [ -s ev/v4-folder-before.txt ]; then
+            V4_NEW_FILES=$(comm -13 ev/v4-folder-before.txt ev/v4-folder-after.txt 2>/dev/null | tr '\n' ' ')
+          fi
+          if [ -n "${V4_NEW_FILES// /}" ]; then
+            pass "the item left the queue because it finished: $V4_NEW_FILES is in the download folder and was not there when it was queued, so the queue was not lost by the upgrade - the work it described was done"
+          else
+            fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install and nothing in the download folder is new, so this upgrade loses the queue a person had"
+          fi
         fi
       fi
       V4_KEYS_BEFORE=$(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u)

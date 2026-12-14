@@ -97,7 +97,9 @@ for (const [name, p] of Object.entries(products)) {
       rows.push(`${name}: TREE UNDERIVABLE ${dir} (${e.message})`); bad++;
       record(name, 'broken', `the tree's own id could not be derived from ${dir}: ${e.message}`); continue;
     }
-    if (!/^v[0-9a-f]{7}$/.test(derivedNow)) {
+    /* The shape is the product's own declaration, defaulting to the fleet's 7 hex; eon publishes 8. */
+    const idPattern = new RegExp(((p.web && p.web.build && p.web.build.fingerprint && p.web.build.fingerprint.id_pattern) || (p.web && p.web.build && p.web.build.id_pattern)) || '^v[0-9a-f]{7}$');
+    if (!idPattern.test(derivedNow)) {
       rows.push(`${name}: NO DERIVED ID ${dir} (${JSON.stringify(derivedNow)})`); bad++;
       record(name, 'broken', `the derivation of ${dir} returned ${JSON.stringify(derivedNow)}, which is not an id`); continue;
     }
@@ -197,4 +199,6 @@ if (unreadable) {
 /* Both unmeasured cases are the same verdict - COULD-NOT-RUN, exit 3 - and both say which product and
    why before the exit, so a reader never sees one of them and infers the other did not happen. */
 if (incomparable || unreadable) process.exit(3);
-console.log('\nok: every product with a web tree serves the build its own tree names');
+/* The count, because "every product" without one is a sentence a reader cannot check: a pass over two
+ * products and a pass over six read identically. counts is what this run actually recorded, per state. */
+console.log(`\nok: every product with a web tree serves the build its own tree names - counts ${JSON.stringify(counts)}`);

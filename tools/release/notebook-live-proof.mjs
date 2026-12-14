@@ -10,7 +10,13 @@ import { writeFileSync, readFileSync } from 'node:fs';
 
 const PORT = process.env.CDP_PORT || 9222;
 const APP = process.env.APP_URL || 'http://127.0.0.1:8123/index.html';
-const API_BASE = process.env.API_BASE || 'https://lucid-aethon.pages.dev';
+/* defaulted-input-ok: this proof is about LUCID's notebook on LUCID's own site - the API base is
+ * the subject, not a parameter of the run, and a proof pointed anywhere else proves something else. */
+if (!process.env.API_BASE) {
+  console.error('COULD-NOT-RUN: API_BASE names no site, so which site this proof is about was not established');
+  process.exit(3);
+}
+const API_BASE = process.env.API_BASE;
 const QUESTION = process.argv[2];
 const OUT = process.argv[3];
 const MODE = process.argv[4] || '--expect-answer';

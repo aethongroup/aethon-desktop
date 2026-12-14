@@ -244,18 +244,18 @@ window.LUCIDTR["lb-LU"] = {
  "/undo — take the last change back": "/undo — déi lescht Ännerung zrécksetzen",
  "/save — save to this device": "/save — op dësem Apparat späicheren",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "All anert ass eng Instruktioun: et kënnt als ganz Datei zréck, mat den Ännerungen an Zrécksetzen.",
- "No project open. Start one in Code Canvas.": "Kee Projet op. Fänk een an der Code-Fläch un.",
+ "No project open. Start one in Code Canvas.": "Kee Projet op. Fänk een an der Code Canvas un.",
  "lines": "Linn",
  "Name a file: /open index.html": "So den Numm vun der Datei: /open index.html",
  "cut here, the file is longer": "hei ofgeschnidden, d'Datei ass méi laang",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandkëscht. Liest a ännert nëmmen de Projet vun der Code-Fläch op dësem Apparat, soss näischt.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandkëscht. Liest a ännert nëmmen de Projet vun der Code Canvas op dësem Apparat, soss näischt.",
  "Cancel": "Ofbriechen",
  "ran": "ausgeféiert",
  "Already running. Stop it first.": "Et leeft schonn. Stopp et d'éischt.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Dëse Projet an der Sandkëscht ausféieren? Et kann deng Dateien net liesen an net an d'Netz goen.",
  "Cancelled. Nothing ran.": "Konnt net ausféieren. Et ass näischt gelaf.",
  "Could not read the project.": "De Projet konnt net gelies ginn.",
- "The project is empty. Open Code Canvas and write something first.": "De Projet ass eidel. Maach d'Code-Fläch op a schreif d'éischt eppes.",
+ "The project is empty. Open Code Canvas and write something first.": "De Projet ass eidel. Maach d' Code Canvas op a schreif d'éischt eppes.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Et leeft an der Sandkëscht. D'Ausgab erschéngt hei drënner; Stoppen ass niewent dem Input-Feld.",
  "Stopped.": "Gestoppt.",
  "Undo": "Zrécksetzen",
@@ -310,4 +310,4 @@ window.LUCIDTR["lb-LU"] = {
  "Mini games": "Mini Spiller",
  "Small offline games that run inside the app.": "Kleng offline Spiller déi an der App lafen.",
  "The preview did not open. Try again.": "D'Virschau ass net opgemaach. Probéiert nach eng Kéier."
-};
+,"Follow the phone":"Follegt den Telefon","Could not check for updates.":"Konnt net no Updates kucken.","{n} chats":"{n} chatten","Attachments not ready":"Uschlëss net prett","Audio saved ✓":"Audio gespäichert ✓","Could not add the photo":"Konnt d'Foto net derbäisetzen","Full backup exported ✓":"Voll Backupsatellit exportéiert ✓","Kept on your device, and not removed when a chat is deleted.":"Gehalen op Ärem Apparat, an net geläscht wann e Chat geläscht ass.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Braucht eemol Internet fir d'3D Bibliothéik ze sichen. Duerno leeft et vum Cache.","No conversation":"Kee Gespréich","No projects yet":"Nach keng Projeten","No saved attachments yet":"Keng gespäichert Uschlëss nach","No saved code yet. In any reply with code, tap “Save code”.":"Kee gespäichert Code nach. An all Äntwert mam Code, tippt op \"Code späicheren\".","Not a valid backup":"Net eng valabel Backupsatellit","Nothing to read":"Näischt ze liesen","Popup blocked":"Popup blockéiert","Preparing…":"Preparéieren…","Project name":"Projet Numm","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projeten Grupp Chat. E Projet läschen läscht nëmmen säin Numm; d'Chats bleiwen.","Removed; chats kept":"Geläscht; chats gehalen","Restored — reloading":"Restauréiert - nei lueden","Save audio":"Audio späicheren","Saved to codes":"Op Coden gespäichert","code":"Code"};

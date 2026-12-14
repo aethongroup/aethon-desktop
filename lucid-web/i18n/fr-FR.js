@@ -332,4 +332,4 @@ window.LUCIDTR["fr-FR"] = {
  "Saved to codes": "Enregistré dans les codes",
  "No saved code yet. In any reply with code, tap “Save code”.": "Pas encore de code enregistré. Dans toute réponse contenant du code, appuyez sur « Enregistrer le code ».",
  "code": "code"
-};
+,"Follow the phone":"Suivez le téléphone"};

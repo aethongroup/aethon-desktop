@@ -90,7 +90,7 @@ if (fails.length) {
   // a red that does not say how to clear it leaves the reader to edit the number the gate complained
   // about instead of re-stamping from the build. --served-version is required: without it the stamper
   // will not compare the version it writes against what the site serves.
-  console.log('FIX: node tools/release/stamp-build.mjs --src lucid-web --served-version <the version the site serves>   (re-stamps every build meta from the tree), then re-run this gate');
+  console.log('FIX: node tools/release/stamp-build.mjs --src lucid-web --version-authority-is-this-tree --served-version <the version the site serves>   (re-stamps every build meta from the tree; lucid-web is the only place its number lives, which the stamper now has to be told), then re-run this gate');
   process.exit(1);
 }
 console.log(`PASS: ${label} reports ${r.reported}, its app build is ${r.appBuild}, its service worker cache is ${r.cache}, and /version.json says the same - one build, four agreeing numbers`);

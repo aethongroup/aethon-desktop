@@ -1,0 +1,1 @@
+var __hasOwnProp = Object.prototype.hasOwnProperty;

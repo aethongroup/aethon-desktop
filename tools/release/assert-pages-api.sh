@@ -83,8 +83,19 @@ PY
     *"CANNOT MEASURE"*"content-type"*"bytes"*) echo "PASS self-test: the could-not-measure names its measurements" ;;
     *) echo "FAIL self-test: the could-not-measure sentence does not print what it measured"; printf '%s\n' "$out" | sed 's/^/    /'; fails=$((fails+1)) ;;
   esac
+  # The refusal has to fire, or the requirement is a sentence. Unset here on purpose: a runner that
+  # happened to export the variable would otherwise make this case pass without the code that matters.
+  got=0; out=$(env -u ASSERT_PAGES_API_CONTROL bash "$0" "http://127.0.0.1:$DATA" /probe 2>&1) || got=$?
+  if [ "$got" = 3 ]; then
+    case "$out" in
+      *ASSERT_PAGES_API_CONTROL*) echo "PASS self-test: no control declared is a COULD NOT RUN that names the variable (exit 3)" ;;
+      *) echo "FAIL self-test: the refusal did not name ASSERT_PAGES_API_CONTROL, so the reader cannot act on it"; printf '%s\n' "$out" | sed 's/^/    /'; fails=$((fails+1)) ;;
+    esac
+  else echo "FAIL self-test: no control declared exited $got, expected 3"; printf '%s\n' "$out" | sed 's/^/    /'; fails=$((fails+1)); fi
+  # and the explicit opt-out still grades the path, so a lane with no second route is not blocked
+  check "--no-control grades the path alone instead of refusing" 0 "http://127.0.0.1:$DATA" /probe --no-control
   if [ "$fails" -gt 0 ]; then echo "SELFTEST FAIL: $fails case(s)"; exit 1; fi
-  echo "self-test: 7 cases, each state told apart from the others"
+  echo "self-test: 9 cases, each state told apart from the others"
   exit 0
 }
 
@@ -100,18 +111,31 @@ APIPATH=${2:?usage: assert-pages-api.sh <base-url> <api-path> [--expect-json] [-
 shift 2
 EXPECT_JSON=""
 # An independent route on the same account: if this one cannot answer as data, no Function on the
-# account can, and the target's HTML says nothing about the deployment. Overridable per call and by
-# environment, so a lane whose account control lives elsewhere can point it at its own.
-CONTROL="${ASSERT_PAGES_API_CONTROL:-https://cortex-datum.pages.dev/api/health}"
+# account can, and the target's HTML says nothing about the deployment. The route is a fact about the
+# account, so it is declared once as the repository variable ASSERT_PAGES_API_CONTROL and each caller
+# passes that reference; a literal here was the same address in seven workflows, and seven copies of a
+# literal is what goes stale when an account moves. No default: a plausible route nobody named would
+# be reported as a measurement of the account, which is the fault this gate exists to catch. A caller
+# that genuinely has no independent route says so out loud with --no-control and loses the distinction.
+CONTROL="${ASSERT_PAGES_API_CONTROL:-}"
+NO_CONTROL=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --expect-json) EXPECT_JSON="--expect-json" ;;
     --control) CONTROL=${2:?--control needs a URL}; shift ;;
-    --no-control) CONTROL="" ;;
+    --no-control) CONTROL=""; NO_CONTROL=1 ;;
     *) echo "usage: assert-pages-api.sh <base-url> <api-path> [--expect-json] [--control <url>] [--no-control]" >&2; exit 3 ;;
   esac
   shift
 done
+# The control is not optional machinery: without it a 404 or an HTML page from the target cannot be
+# told apart from the same bytes served by an account-wide outage, and this gate would grade the first
+# as a red on the deployment. Refuse instead of guessing, and name the variable so the reader knows
+# what to set.
+if [ -z "$CONTROL" ] && [ "$NO_CONTROL" = 0 ]; then
+  echo "COULD-NOT-RUN: ASSERT_PAGES_API_CONTROL is not set, and without an independent route on the same account this gate cannot tell an account-wide outage from a missing Functions bundle - the target's 404 or HTML page is the same bytes either way. Set ASSERT_PAGES_API_CONTROL (repository variable) to a route on that account that answers as data, or pass --control <url>, or pass --no-control to grade the path alone and accept that it cannot make that distinction." >&2
+  exit 3
+fi
 URL="${BASE%/}/${APIPATH#/}"
 hdr=$(mktemp); body=$(mktemp)
 trap 'rm -f "$hdr" "$body"' EXIT

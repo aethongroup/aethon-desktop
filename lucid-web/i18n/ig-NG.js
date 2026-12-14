@@ -244,18 +244,18 @@ window.LUCIDTR["ig-NG"] = {
  "/undo — take the last change back": "/undo — weghachi mgbanwe ikpeazụ",
  "/save — save to this device": "/save — chekwaa na ngwaọrụ a",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Ndị ọzọ niile bụ ntụziaka: ọ na-alọta dịka faịlụ zuru oke, ya na mgbanwe na Weghachi.",
- "No project open. Start one in Code Canvas.": "Enweghị projektị mepere emepe. Malite otu na Kanvas koodu.",
+ "No project open. Start one in Code Canvas.": "Enweghị projektị mepere emepe. Malite otu na Code Canvas.",
  "lines": "ahịrị",
  "Name a file: /open index.html": "Kpọọ aha faịlụ: /open index.html",
  "cut here, the file is longer": "ebibiri ebe a, faịlụ dị ogologo",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Igbe ájá. Ọ na-agụ ma na-edozi naanị projektị Kanvas koodu na ngwaọrụ a, ihe ọzọ adịghị.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Igbe ájá. Ọ na-agụ ma na-edozi naanị projektị Code Canvas na ngwaọrụ a, ihe ọzọ adịghị.",
  "Cancel": "Kagbuo",
  "ran": "agbaala",
  "Already running. Stop it first.": "Ọ na-agba ugbua. Buru ụzọ kwụsị.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Gbaa projektị a n'igbe ájá? Ọ nweghị ike ịgụ faịlụ gị ma ọ nweghị ike ịga na netwọk.",
  "Cancelled. Nothing ran.": "Enweghị ike ịgba. Ọ dịghị ihe gbara.",
  "Could not read the project.": "Enweghị ike ịgụ projektị.",
- "The project is empty. Open Code Canvas and write something first.": "Projektị tọgbọrọ chakoo. Mepee Kanvas koodu wee dee ihe buru ụzọ.",
+ "The project is empty. Open Code Canvas and write something first.": "Projektị tọgbọrọ chakoo. Mepee Code Canvas wee dee ihe buru ụzọ.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Ọ na-agba n'igbe ájá. Nsonaazụ na-apụta n'okpuru; Kwụsị dị n'akụkụ oghere ntinye.",
  "Stopped.": "Kwụsịrị.",
  "Undo": "Weghachi",
@@ -310,4 +310,4 @@ window.LUCIDTR["ig-NG"] = {
  "Mini games": "Obere egwuregwu",
  "Small offline games that run inside the app.": "Obere egwuregwu anọghị n'ịntanetị na-agba n'ime ngwa.",
  "The preview did not open. Try again.": "Nhụchalụ emegheghị. Nwaa ọzọ."
-};
+,"Follow the phone":"Soro ekwentị","Could not check for updates.":"Enweghị ike ịlele maka mmelite.","{n} chats":"nkata {n}","Attachments not ready":"Mgbakwụnye adịghị njikere","Audio saved ✓":"echekwara ọdịyo ✓","Could not add the photo":"Enweghị ike itinye foto a","Full backup exported ✓":"Ebupula ndabere zuru oke ✓","Kept on your device, and not removed when a chat is deleted.":"Debere na ngwaọrụ gị, anaghị ewepụ ya mgbe ehichapụrụ nkata.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Ọ chọrọ ịntanetị otu ugboro iji weta ọbá akwụkwọ 3D. Mgbe nke ahụ gasịrị, ọ na-agba ọsọ na cache.","No conversation":"Enweghị mkparịta ụka","No projects yet":"Enweghị oru ngo","No saved attachments yet":"Enweghị mgbakwunye echekwara","No saved code yet. In any reply with code, tap “Save code”.":"Enweghị koodu echekwara. Na nzaghachi ọ bụla nwere koodu, kpatụ \"Chekwa koodu\".","Not a valid backup":"Ọ bụghị nkwado ndabere na mpaghara","Nothing to read":"Ọ nweghị ihe ịgụ","Popup blocked":"Akpọchiela mpụtapụta","Preparing…":"Na-akwado…","Project name":"Aha oru ngo","Projects group chats. Deleting a project only removes its name; the chats stay.":"Mkparịta ụka otu Projects. Ihichapụ oru ngo na-ewepụ aha ya naanị; nkata na-anọ.","Removed; chats kept":"Wepụrụ; edobere nkata","Restored — reloading":"Eweghachitere - ibugharị","Save audio":"Chekwa ọdịyo","Saved to codes":"Echekwara na koodu","code":"koodu"};

@@ -46,17 +46,17 @@
     d.style.cssText = [
       'position:fixed', 'bottom:18px', AR ? 'left:18px' : 'right:18px', 'z-index:2147483000',
       'width:min(340px,calc(100vw - 36px))', 'box-sizing:border-box',
-      'background:linear-gradient(180deg,#12101f,#08060f)', 'color:#eeeaff',
+      'background:linear-gradient(180deg,var(--ota-surface),var(--ota-bg))', 'color:var(--ota-text)',
       'border:1px solid rgba(140,110,255,.42)', 'border-radius:14px', 'padding:16px 16px 14px',
       'box-shadow:0 18px 50px rgba(0,0,0,.62)', 'font:400 13px/1.45 "Helvetica Neue","Segoe UI",system-ui,sans-serif',
       'display:none'
     ].join(';');
     d.innerHTML = '<div style="font:600 14px/1.3 inherit;letter-spacing:.02em;margin:0 0 6px">' + T.title + '</div>' +
-      '<div data-msg style="color:#a79ec9;margin:0 0 12px"></div>' +
-      '<div data-bar style="height:4px;border-radius:4px;background:rgba(140,110,255,.2);overflow:hidden;margin:0 0 12px;display:none"><i style="display:block;height:100%;width:0%;background:#8c6eff;transition:width .25s"></i></div>' +
+      '<div data-msg style="color:var(--ota-muted);margin:0 0 12px"></div>' +
+      '<div data-bar style="height:4px;border-radius:4px;background:rgba(140,110,255,.2);overflow:hidden;margin:0 0 12px;display:none"><i style="display:block;height:100%;width:0%;background:var(--ota-accent);transition:width .25s"></i></div>' +
       '<div style="display:flex;gap:8px;justify-content:' + (AR ? 'flex-start' : 'flex-end') + '">' +
-      '<button data-later style="background:transparent;color:#a79ec9;border:1px solid rgba(140,110,255,.3);border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer">' + T.later + '</button>' +
-      '<button data-now style="background:#8c6eff;color:#0a0714;border:0;border-radius:9px;padding:8px 14px;font:600 13px/1 inherit;cursor:pointer">' + T.now + '</button>' +
+      '<button data-later style="background:transparent;color:var(--ota-muted);border:1px solid rgba(140,110,255,.3);border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer">' + T.later + '</button>' +
+      '<button data-now style="background:var(--ota-accent);color:var(--ota-ink);border:0;border-radius:9px;padding:8px 14px;font:600 13px/1 inherit;cursor:pointer">' + T.now + '</button>' +
       '</div>';
     document.body.appendChild(d);
     d.querySelector('[data-later]').onclick = function () { hide(); };

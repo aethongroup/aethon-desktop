@@ -244,18 +244,18 @@ window.LUCIDTR["nb-NO"] = {
  "/undo — take the last change back": "/undo — angre den siste endringen",
  "/save — save to this device": "/save — lagre på denne enheten",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Alt annet er en instruksjon: det kommer tilbake som en hel fil, med diff og Angre.",
- "No project open. Start one in Code Canvas.": "Ingen prosjekt åpne. Start ett i Kodelerret.",
+ "No project open. Start one in Code Canvas.": "Ingen prosjekt åpne. Start ett i Code Canvas.",
  "lines": "linjer",
  "Name a file: /open index.html": "Oppgi en fil: /open index.html",
  "cut here, the file is longer": "kuttet her, filen er lengre",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandkasse. Den leser og redigerer bare Kodelerret-prosjektet på denne enheten, ingenting annet.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandkasse. Den leser og redigerer bare Code Canvas-prosjektet på denne enheten, ingenting annet.",
  "Cancel": "Avbryt",
  "ran": "kjørt",
  "Already running. Stop it first.": "Kjører allerede. Stopp det først.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Kjøre prosjektet i en sandkasse? Den kan ikke lese filene dine eller nå nettverket.",
  "Cancelled. Nothing ran.": "Avbrutt. Ingenting ble kjørt.",
  "Could not read the project.": "Kunne ikke lese prosjektet.",
- "The project is empty. Open Code Canvas and write something first.": "Prosjektet er tomt. Åpne Kodelerret og skriv noe først.",
+ "The project is empty. Open Code Canvas and write something first.": "Prosjektet er tomt. Åpne Code Canvas og skriv noe først.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Kjører i sandkassen. Utdata vises nedenfor; Stopp er ved siden av inndatafeltet.",
  "Stopped.": "Stoppet.",
  "Undo": "Angre",
@@ -310,4 +310,4 @@ window.LUCIDTR["nb-NO"] = {
  "Mini games": "Minispill",
  "Small offline games that run inside the app.": "Små offline spill som kjører inne i appen.",
  "The preview did not open. Try again.": "Forhåndsvisningen åpnet ikke. Prøv igjen."
-};
+,"Follow the phone":"Følg telefonen","Could not check for updates.":"Kunne ikke se etter oppdateringer.","{n} chats":"{n} chatter","Attachments not ready":"Vedlegg er ikke klare","Audio saved ✓":"Lyden er lagret ✓","Could not add the photo":"Kunne ikke legge til bildet","Full backup exported ✓":"Full sikkerhetskopi eksportert ✓","Kept on your device, and not removed when a chat is deleted.":"Oppbevares på enheten din og ikke fjernes når en chat slettes.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Trenger internett én gang for å hente 3D-biblioteket. Etter det kjører den fra cachen.","No conversation":"Ingen samtale","No projects yet":"Ingen prosjekter ennå","No saved attachments yet":"Ingen lagrede vedlegg ennå","No saved code yet. In any reply with code, tap “Save code”.":"Ingen lagret kode ennå. I ethvert svar med kode, trykk på \"Lagre kode\".","Not a valid backup":"Ikke en gyldig sikkerhetskopi","Nothing to read":"Ingenting å lese","Popup blocked":"Popup blokkert","Preparing…":"Forbereder …","Project name":"Prosjektnavn","Projects group chats. Deleting a project only removes its name; the chats stay.":"Prosjekter gruppechatter. Sletting av et prosjekt fjerner bare navnet. chattene forblir.","Removed; chats kept":"Fjernet; chatter holdt","Restored — reloading":"Gjenopprettet — laster på nytt","Save audio":"Lagre lyd","Saved to codes":"Lagret i koder","code":"kode"};

@@ -1,5 +1,5 @@
 {
- "note": "The invariant unit is the proper noun, not the sentence. A locale may translate every word of a string as long as each name below appears in it unchanged. This is what the sweep asserts: a name present and unaltered, not a whole string identical. That works for strings nobody has listed yet, which a whole-string allowlist never could. The list grew on 2026-12-11 to the seventeen names the product ruling covers: the same names now also gate the fleet packs in orion-web (tools/brand-terms.json, check-tree gate 32), and these two files are the same list in two repos. NUR, KELMO, MAVIX, BENCH, ROOMS, Al-Mahdi and Al-Hayat are new here and no pack in this tree carries them yet, which is a zero with a denominator rather than a clean result: the other fifteen tokens match thousands of cells in the same run.",
+ "note": "The invariant unit is the proper noun, not the sentence. A locale may translate every word of a string as long as each name below appears in it unchanged. This is what the sweep asserts: a name present and unaltered, not a whole string identical. That works for strings nobody has listed yet, which a whole-string allowlist never could. The list grew on 2026-12-11 to the seventeen names the product ruling covers: the same names now also gate the fleet packs in orion-web (tools/brand-terms.json, check-tree gate 32), and these two files are the same list in two repos. NUR, KELMO, MAVIX, BENCH, ROOMS, Al-Mahdi and Al-Hayat are new here and no pack in this tree carries them yet, which is a zero with a denominator rather than a clean result: the other fifteen tokens match thousands of cells in the same run. AETHON and OMNIVERSE were added on 2026-12-11 because the worker's translation prompt had been protecting them while this file did not: AETHON is the company's former name and OMNIVERSE is CORTEX's former name, both still present in shipped strings. Inlining this list into that prompt without them would have stopped protecting two names while starting to protect fourteen, which is the same defect in the other direction. tools/translation-worker/test-invariant-names.mjs holds the prompt and this file to the same list, in both directions, so the two can no longer drift apart either way.",
  "ruled_at": "2026-12-10",
  "tokens": [
   "DATUM TECHNOLOGY GROUP",
@@ -23,7 +23,9 @@
   "ROOMS",
   "APK",
   "EON",
-  "NUR"
+  "NUR",
+  "AETHON",
+  "OMNIVERSE"
  ],
  "excluded": [
   {

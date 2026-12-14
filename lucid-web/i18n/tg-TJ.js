@@ -253,7 +253,7 @@ window.LUCIDTR['tg-TJ'] = {
   "Run this project in a sandbox? It cannot read your files or reach the network.": "Ин лоиҳаро дар қуттии қум иҷро кунед? Он файлҳои шуморо хонда наметавонад ё ба шабака дастрасӣ пайдо карда наметавонад.",
   "Cancelled. Nothing ran.": "Бекор карда шуд. Ҳеҷ чиз давида нашуд.",
   "Could not read the project.": "Лоиҳаро хонда натавонистам.",
-  "The project is empty. Open Code Canvas and write something first.": "Лоиҳа холӣ аст. Canva Code-ро кушоед ва аввал чизе нависед.",
+  "The project is empty. Open Code Canvas and write something first.": "Лоиҳа холӣ аст. Code Canvas-ро кушоед ва аввал чизе нависед.",
   "Running in the sandbox. Output appears below; Stop is next to the input.": "Давидан дар қуттии қум. Натиҷа дар зер пайдо мешавад; Истгоҳ дар паҳлӯи вуруд аст.",
   "Stopped.": "Истед.",
   "Undo": "Бекор кардан",
@@ -308,4 +308,4 @@ window.LUCIDTR['tg-TJ'] = {
  "Mini games": "Бозиҳои хурд",
  "Small offline games that run inside the app.": "Бозиҳои хурди офлайнӣ, ки дар дохили барнома кор мекунанд.",
  "The preview did not open. Try again.": "Пешнамоиш кушода нашуд. Як бори дигар санҷед."
-};
+,"Follow the phone":"Телефонро пайгирӣ кунед","Could not check for updates.":"Навсозиро тафтиш карда натавонист.","{n} chats":"{n} чатҳо","Attachments not ready":"Замимаҳо омода нестанд","Audio saved ✓":"Аудио захира карда шуд ✓","Could not add the photo":"Аксро илова кардан мумкин нест","Full backup exported ✓":"Нусхаи пурраи захиравӣ содир карда шуд ✓","Kept on your device, and not removed when a chat is deleted.":"Дар дастгоҳи шумо нигоҳ дошта мешавад ва ҳангоми нест кардани чат хориҷ карда намешавад.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Барои гирифтани китобхонаи 3D як маротиба интернет лозим аст. Баъд аз ин, он аз кэш кор мекунад.","No conversation":"Сӯҳбат нест","No projects yet":"Ҳоло ягон лоиҳа нест","No saved attachments yet":"Ҳанӯз замимаҳои захирашуда нест","No saved code yet. In any reply with code, tap “Save code”.":"Ҳанӯз ягон рамзи захирашуда нест. Дар ҳама гуна ҷавоб бо код, \"Захира кардани код\" -ро клик кунед.","Not a valid backup":"Нусхаи эҳтиётӣ нест","Nothing to read":"Ҳеҷ чиз барои хондан нест","Popup blocked":"Поп-ап блок баста шуд","Preparing…":"Омода мешавад…","Project name":"Номи лоиҳа","Projects group chats. Deleting a project only removes its name; the chats stay.":"Чатҳои гурӯҳи лоиҳаҳо. Нобуд кардани лоиҳа танҳо номи онро нест мекунад; чатхо мемонанд.","Removed; chats kept":"Хориҷ карда шуд; чатхо нигох дошта мешаванд","Restored — reloading":"Барқароршуда - аз нав бор кардан","Save audio":"Аудио захира кунед","Saved to codes":"Дар кодҳо захира карда шудааст","code":"код"};

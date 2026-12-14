@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The direct flavour may install a package: it is the build a person downloads from us, and its updater
+  hands a verified APK to the system installer. The store flavour deliberately does not carry this
+  permission - a store build that asks to install packages is asking for something its store forbids, and
+  the permission in a manifest is the part a reviewer sees. The gate checks both APKs for exactly this.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

@@ -30,8 +30,6 @@ const arg = (name, dflt) => {
   return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : dflt;
 };
 
-/* Test-only: point the API at a local fixture server. Nothing in a workflow sets this. */
-const API = process.env.GATE_STREAK_API || 'https://api.github.com';
 const LOOK_BACK = Number(arg('look-back', '5'));
 
 async function api(path) {
@@ -116,6 +114,17 @@ if (args.includes('--self-test')) {
   console.log('selftest passed: 4 cases, none of them needing the network');
   process.exit(0);
 }
+
+// The API this reads is named by the caller, and this sits below the self-test on purpose: the
+// self-test spawns its own fixture servers and needs no repository, so a requirement above it would
+// make the proof of the rule a caller the rule refuses (that is what 8973212ca shipped, and the
+// self-test refused to start). A caller with no GATE_STREAK_API is a caller that did not say which
+// repository the streak was read from, and that is COULD-NOT-RUN, not a default.
+if (!process.env.GATE_STREAK_API) {
+  console.error('COULD-NOT-RUN: GATE_STREAK_API names no API, so which repository the streak was read from was not established');
+  process.exit(3);
+}
+const API = process.env.GATE_STREAK_API;
 
 const label = arg('label');
 const code = arg('code');

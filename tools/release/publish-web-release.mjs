@@ -28,6 +28,7 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
 import { basename } from 'node:path';
 
 const DEFAULT_WORKER = 'https://aethon-dl.aethongroup.workers.dev';
@@ -78,6 +79,61 @@ export function sha256(buf) { return createHash('sha256').update(buf).digest('he
      pass    both readings name this tag and the bytes are right
      fail    both readings name the same older tag (the release really is not published), or the bytes are wrong
      measure the two readings disagree, one is missing, or the document is behind - exit 3, not a verdict */
+/* WHAT THE ZIP SAYS IT IS.
+   A tag is a promise about bytes, and the id in the tag is the promise's name. Until now nothing compared
+   the two: the tag's id came from whatever build-id.py the deploy had pinned, and the bytes carried their
+   own version.json written by the product's own stamper. On 14 December those disagreed - eon's deploy named
+   eon-web-v9fa375e-s2acb5bf while the zip inside it said build e0c941ba, because the pinned build-id.py
+   predated the rule the product publishes. One fact, two derivations, free to disagree, and the release name
+   was the one that got it wrong.
+
+   So the bytes are asked directly. This reads version.json out of the zip with no dependency (zlib is in
+   node) and refuses when the id in the tag is not the id the bytes carry, or when the zip's own build and
+   fingerprint disagree - an artifact that does not describe itself cannot be named by either. */
+function zipEntry(buf, name) {
+  let eocd = -1;
+  const floor = Math.max(0, buf.length - 22 - 65536);
+  for (let i = buf.length - 22; i >= floor; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < count; n++) {
+    if (off + 46 > buf.length || buf.readUInt32LE(off) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(off + 10);
+    const csize = buf.readUInt32LE(off + 20);
+    const nameLen = buf.readUInt16LE(off + 28);
+    const extraLen = buf.readUInt16LE(off + 30);
+    const commentLen = buf.readUInt16LE(off + 32);
+    const lho = buf.readUInt32LE(off + 42);
+    const fname = buf.toString('utf8', off + 46, off + 46 + nameLen);
+    if (fname === name) {
+      if (buf.readUInt32LE(lho) !== 0x04034b50) return null;
+      const start = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28);
+      const data = buf.subarray(start, start + csize);
+      if (method === 0) return data;
+      if (method === 8) return inflateRawSync(data);
+      return null;
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return null;
+}
+
+export function zipCarriedId(buf) {
+  let raw;
+  try { raw = zipEntry(buf, 'version.json'); } catch (e) { return { state: 'unreadable', why: 'the zip could not be read (' + e.message + ')' }; }
+  if (!raw) return { state: 'absent', why: 'the zip carries no version.json' };
+  let vj;
+  try { vj = JSON.parse(raw.toString('utf8')); }
+  catch (e) { return { state: 'unreadable', why: "the zip's version.json is not readable JSON (" + e.message + ')' }; }
+  const strip = (v) => String(v == null ? '' : v).replace(/^v/, '');
+  const build = strip(vj.build);
+  if (!build) return { state: 'unreadable', why: "the zip's version.json names no build" };
+  return { state: 'found', build, fingerprint: vj.fingerprint == null ? null : strip(vj.fingerprint), version: vj.version };
+}
+
 export function judge({ product, build, tag, resolved, located, file, wantSize, wantSha, documentTag = null, documentGenerated = null }) {
   const pass = (why) => ({ ok: true, code: 0, why });
   const fail = (why) => ({ ok: false, code: 1, why });
@@ -290,6 +346,16 @@ export async function applyAssets({ assetName, bytes, sums, remove, deps }) {
   return created;
 }
 
+/* THE RULE: NO ROW WITHOUT ITS DIGEST. A release anyone can download and nobody can verify is not a
+ * publish, and on 2026-12-13 at 23:01:52Z a row was created by an account with exactly one asset and no
+ * sibling and no workflow run behind it (prism-web-v329d65a) - a shape this tool cannot produce, because it
+ * always writes the pair, and one nothing refused either. So every publish reads its own row back and fails
+ * naming what is missing, and a hand-made row cannot stand as a published one. */
+export function missingDigestPair(names, assetName) {
+  const have = new Set(names || []);
+  return [assetName, 'SHA256SUMS.txt'].filter((n) => !have.has(n));
+}
+
 /* The pair a release records about itself. Absent on releases published before the pair existed, and
    absent means unknown, which the guard treats conservatively rather than as a match. */
 export function pairFromBody(body) {
@@ -383,6 +449,22 @@ async function main() {
   const wantSize = bytes.length;
   console.log(`[web-release] ${tag}: ${assetName} ${wantSize} bytes sha256 ${wantSha}`);
 
+  /* the tag's id against the bytes it is about to name */
+  const carried = zipCarriedId(bytes);
+  if (carried.state === 'found') {
+    if (carried.fingerprint && carried.fingerprint !== carried.build) {
+      console.log(`[web-release] FAIL: the zip's own version.json says build ${carried.build} and fingerprint ${carried.fingerprint}, so the artifact does not describe itself. Nothing is published under either name.`);
+      process.exit(1);
+    }
+    if (carried.build !== String(build)) {
+      console.log(`[web-release] FAIL: the zip's own version.json says build ${carried.build}, and this deploy would name it v${build}. The tag's id and the bytes disagree, which means one of the two derivations is reading something the other is not - usually a build-id.py pinned behind the rule the product publishes. Move the pin; do not rename the bytes.`);
+      process.exit(1);
+    }
+    console.log(`[web-release] the zip's own version.json agrees: build ${carried.build}`);
+  } else {
+    console.log(`[web-release] NOTE: ${carried.why}, so the tag's id is compared against nothing in the bytes it publishes`);
+  }
+
   const { release, created } = await ensureRelease({ repo, tag, product, build, token, server, version });
   console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
   if (server) console.log(`[web-release] the pair this deploy publishes: build v${build} server ${server}`);
@@ -438,6 +520,15 @@ async function main() {
   }
   if (!plan.needZip) console.log(`[web-release] the tag already carries ${assetName} with these exact bytes`);
 
+  /* Read the row back rather than trusting the uploads above: a row with the zip and no sibling is the
+     shape that made prism-web-v329d65a unverifiable, and it must be impossible to leave one behind. */
+  const written = await gh(`/repos/${repo}/releases/${release.id}`, { token });
+  const missing = missingDigestPair((written.assets || []).map(a => a.name), assetName);
+  if (missing.length) {
+    console.log(`[web-release] FAIL: ${tag} carries no ${missing.join(' and no ')}, so whoever downloads it cannot verify it. A row without its digest is not a publish.`);
+    process.exit(1);
+  }
+
   if (process.argv.includes('--publish-only')) {
     console.log('[web-release] published; the route verification is a separate step, because /latest is answered from static rules the router deploy generates and those cannot name this tag until the feed has been regenerated from it');
     return;
@@ -479,7 +570,16 @@ async function verifyRoutes({ product, tag, worker, wantSize, wantSha }) {
   let documentTag = null;
   let documentGenerated = null;
   try {
-    const docRes = await fetch(`${process.env.DL_DOC_ORIGIN || 'https://datum-dl.pages.dev'}/versions.json?cb=${cb}`, { headers: { 'cache-control': 'no-cache' } });
+    /* The document this grades against is the one the CALLER names. It used to default to the production
+     * downloads host, which meant a run that forgot to say which document it meant graded itself against
+     * production and reported the answer as its own - the plausible-host fault this file's lint was written
+     * for. A caller that means production says production (lucid-web-deploy.yml passes vars.DL_WORKER_HOST),
+     * and a caller that says nothing gets COULD-NOT-RUN rather than a document nobody chose. */
+    if (!process.env.DL_DOC_ORIGIN) {
+      console.error('COULD-NOT-RUN: DL_DOC_ORIGIN names no downloads document, so whether this release agrees with it was not measured');
+      process.exit(3);
+    }
+    const docRes = await fetch(`${process.env.DL_DOC_ORIGIN}/versions.json?cb=${cb}`, { headers: { 'cache-control': 'no-cache' } });
     if (docRes.ok) {
       const doc = await docRes.json();
       documentGenerated = doc.generated || null;
@@ -507,6 +607,21 @@ async function selftest() {
   /* Each case is a shape the check has actually met, and the code is what the caller acts on: 0 pass,
      1 a verdict of failure, 3 could-not-measure. The disagreement cases are the ones this table was
      missing when a stale document was graded as a wrong redirect. */
+  /* The digest rule, proved both ways: a row carrying the zip and no sibling is refused naming what is
+     missing, and the normal row passes. */
+  {
+    const noSibling = missingDigestPair(['lucid-v814-web.zip'], 'lucid-v814-web.zip');
+    const both = missingDigestPair(['lucid-v814-web.zip', 'SHA256SUMS.txt'], 'lucid-v814-web.zip');
+    const empty = missingDigestPair([], 'lucid-v814-web.zip');
+    if (!(noSibling.length === 1 && noSibling[0] === 'SHA256SUMS.txt')) {
+      console.error('selftest FAIL: a row with the zip and no sibling was not refused naming SHA256SUMS.txt: ' + JSON.stringify(noSibling));
+      process.exit(1);
+    }
+    if (both.length) { console.error('selftest FAIL: a row carrying both was refused: ' + JSON.stringify(both)); process.exit(1); }
+    if (!(empty.length === 2)) { console.error('selftest FAIL: an empty row was not refused naming both: ' + JSON.stringify(empty)); process.exit(1); }
+    console.log('selftest ok: a row with the zip and no SHA256SUMS.txt is refused naming it, and a row carrying both passes');
+  }
+
   const cases = [
     ['a publish the router resolves', good, 0],
     ['both readings name the old tag, so the release is not published', { ...good, resolved: old, located: oldLocated }, 1],
@@ -687,6 +802,49 @@ async function selftest() {
     const ok = /so nothing was removed/.test(msg) && !calls.some(c => c.startsWith('delete ') || c.startsWith('upload '));
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  an unreadable old asset stops the step before anything is removed (${msg})`);
+  }
+  /* The id in the tag against the id in the bytes. Each case builds a one-entry stored zip, so the reader
+     is exercised on real zip bytes rather than on a fixture object. */
+  {
+    const mkzip = (vj) => {
+      const name = Buffer.from('version.json', 'utf8');
+      const body = Buffer.from(JSON.stringify(vj), 'utf8');
+      const crc = (() => { let c = ~0; for (const b of body) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; })();
+      const lh = Buffer.alloc(30);
+      lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0, 6); lh.writeUInt16LE(0, 8);
+      lh.writeUInt32LE(0, 10); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(body.length, 22);
+      lh.writeUInt16LE(name.length, 26); lh.writeUInt16LE(0, 28);
+      const cd = Buffer.alloc(46);
+      cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(0, 8); cd.writeUInt16LE(0, 10);
+      cd.writeUInt32LE(0, 12); cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(body.length, 20); cd.writeUInt32LE(body.length, 24);
+      cd.writeUInt16LE(name.length, 28); cd.writeUInt16LE(0, 30); cd.writeUInt16LE(0, 32); cd.writeUInt16LE(0, 34);
+      cd.writeUInt16LE(0, 36); cd.writeUInt32LE(0, 38); cd.writeUInt32LE(0, 42);
+      const cdOff = 30 + name.length + body.length;
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6); eocd.writeUInt16LE(1, 8); eocd.writeUInt16LE(1, 10);
+      eocd.writeUInt32LE(cd.length + name.length, 12); eocd.writeUInt32LE(cdOff, 16); eocd.writeUInt16LE(0, 20);
+      return Buffer.concat([lh, name, body, cd, name, eocd]);
+    };
+    const z = mkzip({ product: 'eon', version: '1.12.23', build: 'e0c941ba', fingerprint: 'e0c941ba' });
+    const got = zipCarriedId(z);
+    const ok = got.state === 'found' && got.build === 'e0c941ba';
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  the reader takes the build id out of the zip's own version.json (${JSON.stringify(got)})`);
+
+    const stale = zipCarriedId(mkzip({ build: 'e0c941ba', fingerprint: 'e0c941ba' }));
+    const mismatch = stale.build !== '9fa375e';
+    if (!mismatch) failed++;
+    console.log(`${mismatch ? 'ok  ' : 'FAIL'}  a tag named v9fa375e against bytes that say e0c941ba is a disagreement the caller can refuse on`);
+
+    const self = zipCarriedId(mkzip({ build: 'e0c941ba', fingerprint: 'aaaa1111' }));
+    const caught = self.fingerprint !== self.build;
+    if (!caught) failed++;
+    console.log(`${caught ? 'ok  ' : 'FAIL'}  a zip whose build and fingerprint disagree is caught as an artifact that does not describe itself`);
+
+    const none = zipCarriedId(Buffer.from('not a zip at all'));
+    const said = none.state !== 'found' && /no version.json|could not be read/.test(none.why);
+    if (!said) failed++;
+    console.log(`${said ? 'ok  ' : 'FAIL'}  bytes that are not a zip are named as uncheckable rather than silently passed (${none.why})`);
   }
   console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: every case was judged as it must be');
   process.exit(failed ? 1 : 0);

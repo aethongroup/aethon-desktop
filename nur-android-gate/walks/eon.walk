@@ -1,12 +1,26 @@
-# EON: the notification dialog was still on the glass in both frames of the 10 Dec run, so the walk answers
-# it twice with a wait between, which is harmless if the first press landed. The entity templates sit below
-# the fold, hence the swipe.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
-tap Allow
-sleep 4
-tap Allow
-sleep 3
-shot eon-01|NO ENTITIES|The entity list on first launch, no dialog over it
+# EON's home on first launch is four zeroes and "No entities yet", which is not a store frame: it says the
+# product has never been used. This walk keeps only screens that show the product working - the starter
+# gallery EON ships with, and the create form with an entity named in it.
 swipe up 400
 sleep 2
-shot eon-02|EON|EON's ready-made entity templates, reached by scrolling
+shot eon-01|STARTER EONS|EON's ready-made entities, the content it ships with
+# tapexact, not tap: "Create" also appears in the sentence "No entities yet. Create the first one.", and
+# a substring tap found that sentence first and left the form unopened. The nav item's own label is exactly
+# "Create".
+tapexact Create
+sleep 4
+tap Name
+sleep 1
+type Northwind
+sleep 2
+key BACK
+sleep 2
+shot eon-02|Northwind|EON's create form with the entity named in it
+# The submit button sits below the form's fields, so the form is scrolled before it is pressed; and it is
+# tapped by substring because the exact-label match did not find it, which means the label node carries more
+# than the words.
+swipe up 600
+sleep 2
+tap CREATE AND VALIDATE
+sleep 10
+shot eon-03|Genome|The entity EON created from this form, with its genome and identity

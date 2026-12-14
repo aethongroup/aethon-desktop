@@ -244,18 +244,18 @@ window.LUCIDTR["cy-GB"] = {
  "/undo — take the last change back": "/undo — dad-wneud y newid diwethaf",
  "/save — save to this device": "/save — cadw i'r ddyfais hon",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Unrhyw beth arall yw cyfarwyddyd: mae'n dod yn ôl fel ffeil gyfan, gyda gwahaniaeth a Dad-wneud.",
- "No project open. Start one in Code Canvas.": "Nid oes prosiect ar agor. Dechreua un yn y Gynfas cod.",
+ "No project open. Start one in Code Canvas.": "Nid oes prosiect ar agor. Dechreua un yn y Code Canvas.",
  "lines": "llinell",
  "Name a file: /open index.html": "Enwa ffeil: /open index.html",
  "cut here, the file is longer": "wedi'i dorri yma, mae'r ffeil yn hirach",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Blwch tywod. Dim ond prosiect Cynfas cod y ddyfais hon y mae'n ei ddarllen a'i olygu, dim arall.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Blwch tywod. Dim ond prosiect Code Canvas y ddyfais hon y mae'n ei ddarllen a'i olygu, dim arall.",
  "Cancel": "Canslo",
  "ran": "wedi rhedeg",
  "Already running. Stop it first.": "Eisoes yn rhedeg. Stopia ef yn gyntaf.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Rhedeg y prosiect hwn mewn blwch tywod? Ni all ddarllen dy ffeiliau na chyrraedd y rhwydwaith.",
  "Cancelled. Nothing ran.": "Wedi'i ganslo. Ni redodd dim.",
  "Could not read the project.": "Methu darllen y prosiect.",
- "The project is empty. Open Code Canvas and write something first.": "Mae'r prosiect yn wag. Agora'r Gynfas cod ac ysgrifenna rywbeth yn gyntaf.",
+ "The project is empty. Open Code Canvas and write something first.": "Mae'r prosiect yn wag. Agora'r Code Canvas ac ysgrifenna rywbeth yn gyntaf.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Yn rhedeg yn y blwch tywod. Mae'r allbwn yn ymddangos isod; mae Stopio wrth ymyl y mewnbwn.",
  "Stopped.": "Wedi stopio.",
  "Undo": "Dad-wneud",
@@ -310,4 +310,4 @@ window.LUCIDTR["cy-GB"] = {
  "Mini games": "Gemau mini",
  "Small offline games that run inside the app.": "Gemau all-lein bach sy'n rhedeg y tu mewn i'r app.",
  "The preview did not open. Try again.": "Ni agorodd y rhagolwg. Ceisiwch eto."
-};
+,"Follow the phone":"Dilynwch y ffôn","{n} chats":"{n} sgwrs","Attachments not ready":"Atodiadau ddim yn barod","Audio saved ✓":"Sain wedi'i gadw ✓","Could not add the photo":"Methu ychwanegu'r llun","Full backup exported ✓":"Copi wrth gefn llawn wedi'i allforio ✓","Kept on your device, and not removed when a chat is deleted.":"Wedi'i gadw ar eich dyfais, a heb ei dynnu pan fydd sgwrs yn cael ei dileu.","No conversation":"Dim sgwrs","No projects yet":"Dim prosiectau eto","No saved attachments yet":"Dim atodiadau wedi'u cadw eto","Not a valid backup":"Ddim yn gopi wrth gefn dilys","Nothing to read":"Dim byd i'w ddarllen","Popup blocked":"Popup wedi'i rwystro","Preparing…":"Wrthi'n paratoi…","Project name":"Enw'r prosiect","Projects group chats. Deleting a project only removes its name; the chats stay.":"Sgyrsiau grŵp prosiectau. Mae dileu prosiect yn dileu ei enw yn unig; mae'r sgyrsiau yn aros.","Removed; chats kept":"Wedi'i ddileu; sgyrsiau a gedwir","Restored — reloading":"Wedi'i adfer - ail-lwytho","Save audio":"Arbed sain","Saved to codes":"Wedi'i gadw i godau","code":"cod"};

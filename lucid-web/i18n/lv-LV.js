@@ -244,18 +244,18 @@ window.LUCIDTR["lv-LV"] = {
  "/undo — take the last change back": "/undo — atcel pēdējo izmaiņu",
  "/save — save to this device": "/save — saglabā šajā ierīcē",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Viss cits ir norādījums: tas atgriežas kā vesels fails ar atšķirībām un Atsaukt.",
- "No project open. Start one in Code Canvas.": "Nav atvērta projekta. Sāc vienu Koda audeklā.",
+ "No project open. Start one in Code Canvas.": "Nav atvērta projekta. Sāc vienu Code Canvas.",
  "lines": "rindas",
  "Name a file: /open index.html": "Nosauc failu: /open index.html",
  "cut here, the file is longer": "nogriezts šeit, fails ir garāks",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Smilškaste. Tā lasa un rediģē tikai Koda audekla projektu šajā ierīcē, neko citu.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Smilškaste. Tā lasa un rediģē tikai Code Canvas projektu šajā ierīcē, neko citu.",
  "Cancel": "Atcelt",
  "ran": "palaists",
  "Already running. Stop it first.": "Jau darbojas. Vispirms apturēt.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Palaist šo projektu smilškastē? Tā nevar lasīt tavus failus vai piekļūt tīklam.",
  "Cancelled. Nothing ran.": "Atcelts. Nekas netika palaists.",
  "Could not read the project.": "Neizdevās nolasīt projektu.",
- "The project is empty. Open Code Canvas and write something first.": "Projekts ir tukšs. Atver Koda audeklu un vispirms kaut ko ieraksti.",
+ "The project is empty. Open Code Canvas and write something first.": "Projekts ir tukšs. Atver Code Canvas un vispirms kaut ko ieraksti.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Darbojas smilškastē. Izvade parādās zemāk; Apturēt ir blakus ievades laukam.",
  "Stopped.": "Apturēts.",
  "Undo": "Atsaukt",
@@ -310,4 +310,4 @@ window.LUCIDTR["lv-LV"] = {
  "Mini games": "Mini spēles",
  "Small offline games that run inside the app.": "Mazas bezsaistes spēles, kas darbojas lietotnē.",
  "The preview did not open. Try again.": "Priekšskatījums netika atvērts. Mēģiniet vēlreiz."
-};
+,"Follow the phone":"Sekojiet telefonam","Could not check for updates.":"Nevarēja pārbaudīt, vai nav atjauninājumu.","{n} chats":"{n} tērzēšana","Attachments not ready":"Pielikumi nav gatavi","Audio saved ✓":"Audio saglabāts ✓","Could not add the photo":"Nevarēja pievienot fotoattēlu","Full backup exported ✓":"Pilns dublējums eksportēts ✓","Kept on your device, and not removed when a chat is deleted.":"Tiek saglabāts jūsu ierīcē un netiek noņemts, kad tērzēšana tiek dzēsta.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Lai ielādētu 3D bibliotēku, vienreiz ir nepieciešams internets. Pēc tam tas darbojas no kešatmiņas.","No conversation":"Nav sarunas","No projects yet":"Vēl nav projektu","No saved attachments yet":"Vēl nav saglabātu pielikumu","No saved code yet. In any reply with code, tap “Save code”.":"Vēl nav saglabāta koda. Jebkurā atbildē ar kodu pieskarieties “Saglabāt kodu”.","Not a valid backup":"Nav derīgs dublējums","Nothing to read":"Nav ko lasīt","Popup blocked":"Uznirstošais logs ir bloķēts","Preparing…":"Notiek sagatavošana…","Project name":"Projekta nosaukums","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projektu grupu tērzēšana. Dzēšot projektu, tiek noņemts tikai tā nosaukums; tērzēšana paliek.","Removed; chats kept":"Noņemts; tērzēšana saglabāta","Restored — reloading":"Atjaunots — pārlādē","Save audio":"Saglabājiet audio","Saved to codes":"Saglabāts kodos","code":"kodu"};

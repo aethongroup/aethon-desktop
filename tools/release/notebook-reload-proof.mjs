@@ -12,7 +12,13 @@ import { fileURLToPath } from 'node:url';
 
 const PORT = process.env.CDP_PORT || 9222;
 const APP = process.env.APP_URL || 'http://127.0.0.1:8123/index.html';
-const API_BASE = process.env.API_BASE || 'https://lucid-aethon.pages.dev';
+/* defaulted-input-ok: this proof is about LUCID's notebook on LUCID's own site - the API base is
+ * the subject, not a parameter of the run, and a proof pointed anywhere else proves something else. */
+if (!process.env.API_BASE) {
+  console.error('COULD-NOT-RUN: API_BASE names no site, so which site this proof is about was not established');
+  process.exit(3);
+}
+const API_BASE = process.env.API_BASE;
 const OUT = process.argv[2] || '/tmp/nblive/reload.png';
 const DOC = process.env.DOC || join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/notebook/photosynthesis-en.txt');
 const QUESTION = process.env.QUESTION || 'What does the light-dependent reaction produce?';

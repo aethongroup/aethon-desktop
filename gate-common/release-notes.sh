@@ -47,7 +47,21 @@ sevenzip() {
 recorded_address() { # <site as the fetcher reported it> -> the string the payload must carry
   case "${1:-}" in
     committed:*) printf '%s' "$1" ;;
-    *) printf '%s' "$1" | sed 's#^[a-z]*://##;s#/.*$##' ;;
+    *)
+      # The value is not always a bare address. desktop-release.yml passes a provenance sentence -
+      # "https://aethon-eon.pages.dev; built by windows <sha>" - and the payload records the HOST, not the
+      # sentence. Stripping only the scheme and the path left "aethon-eon.pages.dev; built by windows <sha>"
+      # as the string to look for, which no payload can contain, so EON's 1.12.23 release failed with "does
+      # not record aethon-eon.pages.dev; built by windows ..." about a package that records the host four
+      # times. Take the first address in the string and keep its host; anything without an address keeps the
+      # old behaviour, so a committed: path or an unexpected shape still names something instead of nothing.
+      addr=$(printf '%s' "$1" | sed -n 's#.*\(https\?://[^ ;]*\).*#\1#p')
+      if [ -n "$addr" ]; then
+        printf '%s' "$addr" | sed 's#^[a-z]*://##;s#/.*$##'
+      else
+        printf '%s' "$1" | sed 's#^[a-z]*://##;s#/.*$##'
+      fi
+      ;;
   esac
 }
 

@@ -37,13 +37,20 @@ else
   echo "FAIL: the block did not deliver its three values"; exit 1
 fi
 
-cat > "$TMP/broken.sh" <<'BROKEN'
-set +e
-FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
-FRAME_CAP_ENDED=1 SPLASH_RELEASE_MS=2247 \
-  # a comment between the assignments and the command
-  python3 tool.py
-BROKEN
+# The broken shape is written with printf rather than a heredoc on purpose. The shape under test IS a
+# comment sitting inside a line continuation, and a heredoc holding it puts that shape in this file's
+# own bytes - where tools/ci/lint-continuation-comments.py reads it as code and fails the whole hygiene
+# workflow on a fixture. The lint cannot tell a heredoc body from a command, and it is right about the
+# shape it looks for; the fix is to keep the shape out of the file's physical lines, not to weaken the
+# test. printf emits the identical bytes, and the check below proves the broken shape still delivers
+# nothing.
+{
+  printf 'set +e\n'
+  printf 'FRAME_LAUNCH_LABEL="%s" \\\n' "the second launch (warm, the first launch already ran)"
+  printf 'FRAME_CAP_ENDED=1 SPLASH_RELEASE_MS=2247 \\\n'
+  printf '  # a comment between the assignments and the command\n'
+  printf '  python3 tool.py\n'
+} > "$TMP/broken.sh"
 OUT2=$(PATH="$TMP:$PATH" bash "$TMP/broken.sh" 2>&1)
 printf '%s\n' "$OUT2" | sed 's/^/  broken shape: /'
 if printf '%s' "$OUT2" | grep -q 'LABEL=|CAP=|RELEASE='; then

@@ -5,10 +5,10 @@ The mark must already be transparent (no plate). The mark is trimmed, scaled to 
 fixed share of the canvas and centred, so every app's icon reads at the same weight
 and nothing depends on the artwork's own padding.
 
-Usage: make-icons.py <mark.png> <out-dir> [--fill 0.72] [--colour RRGGBB]
+Usage: make-icons.py <mark.png> <out-dir> [--fill 0.72] [--maskable-fill 0.60] [--colour RRGGBB]
 
 Emits: icon-512.png, icon-192.png, icon-144.png, icon-96.png, icon-72.png,
-       icon-48.png, icon-maskable-512.png (mark at 60% for the adaptive safe zone),
+       icon-48.png, icon-maskable-512.png (mark at --maskable-fill, 60% by default),
        icon-monochrome-512.png (single-colour silhouette for Android themed icons),
        icon.svg (the mark as a centred SVG).
 """
@@ -49,6 +49,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('mark'); ap.add_argument('outdir')
     ap.add_argument('--fill', type=float, default=0.72)
+    # maskable fill is separate from --fill: a wide or flat-topped mark needs a lower
+    # value so its furthest ink stays inside the 40% radius a maskable icon must keep.
+    ap.add_argument('--maskable-fill', type=float, default=0.60)
     ap.add_argument('--colour', default='FFFFFF')
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
@@ -56,7 +59,7 @@ def main():
     icon = place(mark, 512, a.fill)
     for s in SIZES:
         icon.resize((s, s), Image.LANCZOS).save(os.path.join(a.outdir, f'icon-{s}.png'))
-    place(mark, 512, 0.60).save(os.path.join(a.outdir, 'icon-maskable-512.png'))
+    place(mark, 512, a.maskable_fill).save(os.path.join(a.outdir, 'icon-maskable-512.png'))
     col = tuple(int(a.colour[i:i + 2], 16) for i in (0, 2, 4))
     silhouette(icon, col).save(os.path.join(a.outdir, 'icon-monochrome-512.png'))
     print('wrote', a.outdir, 'from', a.mark, 'mark', mark.size, 'fill', a.fill)

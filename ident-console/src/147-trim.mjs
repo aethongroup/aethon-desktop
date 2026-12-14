@@ -1,0 +1,1 @@
+var trim = /* @__PURE__ */ __name22222222222((s) => String(s).replace(/\/+$/, ""), "trim");

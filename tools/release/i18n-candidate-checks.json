@@ -1,0 +1,64 @@
+{
+ "id": "i18n-candidate-checks",
+ "measured": "2026-12-13",
+ "what": "The two checks that look for a word the route wrote that no structural check can see: an animal word standing where a product term belongs, and a word the language does not have. Neither is a gate. Both are candidate lists with a measured rate, because a check that fails known-right values is broken and a list that is mostly non-errors stops being read.",
+ "animal_word_scan": {
+  "method": "for each locale, a word list of that language's word for 'cat', matched on word boundaries against every product value",
+  "values_scanned": 29269,
+  "packs_judged": 95,
+  "hits": 0,
+  "not_judged": {
+   "count": 9,
+   "reasons": {
+    "the script does not space its words, so a word match inside a longer word cannot be ruled out": [
+     "ja-JP",
+     "zh-CN",
+     "zh-TW",
+     "th-TH",
+     "my-MM",
+     "km-KH",
+     "lo-LA"
+    ],
+    "the product word and the animal word are the same word": [
+     "fr-FR",
+     "ht-HT"
+    ]
+   }
+  },
+  "known_false_positive": "my-MM matched on 'Auto routing' before the unspaced scripts were excluded: Burmese writes without spaces and the cat word sits inside the word for routing"
+ },
+ "dictionary_check": {
+  "method": "spylls (a hunspell implementation) with LibreOffice dictionaries, so inflections are handled; product names and technical terms excluded by list",
+  "control": {
+   "'Iniane una.'": "flagged",
+   "'Iniziane una.'": "clean"
+  },
+  "rates": {
+   "it-IT": {
+    "values": 328,
+    "flagged": 26,
+    "rate": "8%"
+   },
+   "pt-BR": {
+    "values": 313,
+    "flagged": 17,
+    "rate": "5%"
+   },
+   "nl-NL": {
+    "values": 306,
+    "flagged": 23,
+    "rate": "8%"
+   }
+  },
+  "false_positive_profile": "brand and provider names, command names, English tech words the locale keeps, Italian elisions, Dutch compounds the dictionary lacks, abbreviations, Czech case forms, and hyphen artifacts",
+  "real_candidates_found": [
+   "it-IT 'Auto routing' -> 'Indizzamento automatico', where the word is 'Indirizzamento'"
+  ],
+  "instrument_defects_found_and_fixed": [
+   "a failed download left an HTML error page where four dictionaries should be, spylls loaded it, and every word came back unknown: it reported 304 flags for ur-PK, a language it had not read a word of. The check now refuses a dictionary whose file does not look like one.",
+   "the check lowercased a word before looking it up, so a capitalised language name ('Luistert in het Arabisch') was reported as a word Dutch does not have. It now looks the word up as written first. This is why nl-NL was briefly reported as having five defects; it has none."
+  ],
+  "coverage": "17 of 104 packs (it, pt-BR, pt-PT, fr, nl, sv, cs, da, pl, ru, uk, he, hu, tr, el, fa, ko). No dictionary could be fetched for 83 packs, including fi, hi, bn, ur and every African and Central Asian locale."
+ },
+ "what_neither_check_can_do": "Neither reads register. The prover allowed 'Kept on your device' to become an instruction in Portuguese, and neither of these would call that wrong. The honest bound on all three instruments: the script check covers 37 packs, the dictionary check 17, and the animal-word check 95 for one class only. None covers more than a third of the languages, which is the argument for the native pass rather than against it."
+}

@@ -53,6 +53,26 @@ def read_expected(path):
     return perms, source, notes
 
 
+def removed_reasons(notes):
+    """The baseline's record of a permission that left on purpose.
+
+    A line of the form `# note: removed <permission> <commit> <why>` in the expected list. A
+    permission leaving the manifest is only not a failure if somebody wrote down why; without this
+    the note below says a permission disappeared and the drift row in the workflow refuses it, which
+    is two answers to one fact. Here the reason travels with the list it explains.
+    """
+    out = {}
+    for n in notes:
+        body = n[len('note:'):].strip() if n.lower().startswith('note:') else n
+        if not body.lower().startswith('removed '):
+            continue
+        parts = body.split(None, 3)
+        if len(parts) < 3:
+            continue
+        out[parts[1]] = {'commit': parts[2], 'why': parts[3] if len(parts) > 3 else ''}
+    return out
+
+
 def read_apk_perms(path):
     mod = load_reader()
     import zipfile
@@ -138,12 +158,25 @@ def main():
     gone = [p for p in expected if p not in declared]
 
     if gone:
+        why = removed_reasons(headnotes)
         print('NOTE: %d permission(s) in the expected list are not in this APK. That is not a failure -'
               % len(gone))
         print('      losing a permission does not put a new capability in front of the user - but the')
         print('      expected list is now describing something this build does not ship:')
+        unrecorded = []
         for p in gone:
-            print('    %s' % short(p))
+            rec = why.get(p)
+            if rec:
+                print('    %s - removed on purpose in %s: %s' % (short(p), rec['commit'], rec['why']))
+            else:
+                unrecorded.append(p)
+                print('    %s - NO REASON RECORDED in the expected list. A permission that left without'
+                      % short(p))
+                print('      a reason is a defect, not a note: say which commit removed it and why, in a')
+                print('      `# note: removed <permission> <commit> <why>` line.')
+        if unrecorded:
+            print('NOTE: %d of those have no recorded reason; the same fact is what the drift row refuses.'
+                  % len(unrecorded))
     # One line, always, whatever the verdict. A build whose log lacks it is a build where this guard
     # did not run, which is the one failure the other eight builds cannot catch for each other.
     if extra:

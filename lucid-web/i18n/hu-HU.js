@@ -244,18 +244,17 @@ window.LUCIDTR["hu-HU"] = {
  "/undo — take the last change back": "/undo — az utolsó változás visszavonása",
  "/save — save to this device": "/save — mentés erre az eszközre",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Minden más utasítás: egész fájlként jön vissza, különbségekkel és Visszavonással.",
- "No project open. Start one in Code Canvas.": "Nincs megnyitott projekt. Indíts egyet a Kódvásznon.",
  "lines": "sor",
  "Name a file: /open index.html": "Nevezz meg egy fájlt: /open index.html",
  "cut here, the file is longer": "itt elvágva, a fájl hosszabb",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Homokozó. Csak a Kódvászon projektjét olvassa és szerkeszti ezen az eszközön, semmi mást.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Homokozó. Csak a Code Canvas projektjét olvassa és szerkeszti ezen az eszközön, semmi mást.",
  "Cancel": "Mégse",
  "ran": "lefutott",
  "Already running. Stop it first.": "Már fut. Előbb állítsd le.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Futtatod a projektet homokozóban? Nem tudja olvasni a fájljaidat és nem ér el hálózatot.",
  "Cancelled. Nothing ran.": "Megszakítva. Semmi nem futott.",
  "Could not read the project.": "A projektet nem sikerült beolvasni.",
- "The project is empty. Open Code Canvas and write something first.": "A projekt üres. Nyisd meg a Kódvásznat, és előbb írj valamit.",
+ "The project is empty. Open Code Canvas and write something first.": "A projekt üres. Nyisd meg a Code Canvas, és előbb írj valamit.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Homokozóban fut. A kimenet alul jelenik meg; a Leállítás a beviteli mező mellett van.",
  "Stopped.": "Leállítva.",
  "Undo": "Visszavonás",
@@ -309,5 +308,7 @@ window.LUCIDTR["hu-HU"] = {
  "The preview did not open.": "Az előnézet nem nyílt meg.",
  "Mini games": "Mini játékok",
  "Small offline games that run inside the app.": "Kis offline játékok, amelyek az alkalmazáson belül futnak.",
- "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra."
-};
+ "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra.",
+ "Could not check for updates.": "Nem tudtam ellenőrizni a frissítéseket.",
+ "No project open. Start one in Code Canvas.": "Nincs megnyitott projekt. Indítson el egyet a Code Canvas-ban."
+,"Follow the phone":"Kövesd a telefont","{n} chats":"{n} csevegés","Attachments not ready":"A mellékletek nincsenek készen","Audio saved ✓":"Hang mentve ✓","Could not add the photo":"Nem sikerült hozzáadni a fényképet","Full backup exported ✓":"Teljes biztonsági másolat exportálva ✓","Kept on your device, and not removed when a chat is deleted.":"Az eszközön marad, és nem távolítja el a csevegés törlésekor.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Egyszer internetre van szüksége a 3D könyvtár letöltéséhez. Ezt követően a gyorsítótárból fut.","No conversation":"Nincs beszélgetés","No projects yet":"Még nincsenek projektek","No saved attachments yet":"Még nincsenek mentett mellékletek","No saved code yet. In any reply with code, tap “Save code”.":"Még nincs mentett kód. Bármilyen kódot tartalmazó válaszban érintse meg a „Kód mentése” lehetőséget.","Not a valid backup":"Nem érvényes biztonsági másolat","Nothing to read":"Nincs mit olvasni","Popup blocked":"Felugró ablak blokkolva","Preparing…":"Felkészülés…","Project name":"Projekt neve","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projektek csoportos csevegések. A projekt törlése csak a nevét távolítja el; a csevegés marad.","Removed; chats kept":"Eltávolítva; chat megtartva","Restored — reloading":"Visszaállítva — újratöltés","Save audio":"Hang mentése","Saved to codes":"Kódokba mentve","code":"kód"};

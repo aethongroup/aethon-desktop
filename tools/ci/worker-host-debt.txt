@@ -1,0 +1,17 @@
+# Debt for .github/scripts/no-literal-worker-host.mjs, and it only shrinks.
+#
+# A finding listed here is named on every run and does not fail it; a finding that is NOT here fails
+# the run, by name. An entry whose finding is gone is an error, so the file cannot rot: the commit that
+# fixes a finding takes its line out. Same rule as tools/ci/gates-without-adapter.txt.
+#
+# One entry per line: the check letter, a space, and the identity that check prints.
+# Measured on main at 2026-12-14T07:12Z. The A entry for eon-android-build.yml:819 came out at 07:25Z, in the
+# commit that found it gone: the download lane fixed the literal and the list refused to keep an entry for a
+# finding that no longer exists, which is the property that keeps this file from becoming a graveyard.
+#
+# Empty on 2026-12-14: check C could not see the guard five workflows already had. Each assigned
+# vars.DL_WORKER_HOST to a step env name and tested that name with -z, then exited 3 - the value the
+# script uses, which is the value that matters. The check now reads that shape as a guard, so the five
+# are not findings and their entries come out in the commit that fixed the check.
+#
+# A new entry still needs a reason and an owner, or the run is red for it.

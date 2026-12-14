@@ -246,18 +246,18 @@ window.LUCIDTR["uk-UA"] = {
  "/undo — take the last change back": "/undo — скасувати останню зміну",
  "/save — save to this device": "/save — зберегти на цьому пристрої",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Усе інше є інструкцією: воно повертається цілим файлом, з різницею й Скасувати.",
- "No project open. Start one in Code Canvas.": "Немає відкритого проєкту. Створіть його в Полотні коду.",
+ "No project open. Start one in Code Canvas.": "Немає відкритого проєкту. Створіть його в Code Canvas.",
  "lines": "рядки",
  "Name a file: /open index.html": "Назвіть файл: /open index.html",
  "cut here, the file is longer": "обрізано тут, файл довший",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Пісочниця. Вона читає й редагує лише проєкт Полотна коду на цьому пристрої, більше нічого.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Пісочниця. Вона читає й редагує лише проєкт Code Canvas на цьому пристрої, більше нічого.",
  "Cancel": "Скасувати",
  "ran": "запущено",
  "Already running. Stop it first.": "Уже працює. Спершу зупиніть.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Запустити цей проєкт у пісочниці? Вона не може читати ваші файли чи виходити в мережу.",
  "Cancelled. Nothing ran.": "Скасовано. Нічого не запущено.",
  "Could not read the project.": "Не вдалося прочитати проєкт.",
- "The project is empty. Open Code Canvas and write something first.": "Проєкт порожній. Відкрийте Полотно коду й спершу щось напишіть.",
+ "The project is empty. Open Code Canvas and write something first.": "Проєкт порожній. Відкрийте Code Canvas й спершу щось напишіть.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Працює в пісочниці. Вивід з'явиться нижче; Зупинити є біля поля введення.",
  "Stopped.": "Зупинено.",
  "Undo": "Скасувати",
@@ -311,5 +311,6 @@ window.LUCIDTR["uk-UA"] = {
  "The preview did not open.": "Попередній перегляд не відкрився.",
  "Mini games": "Міні ігри",
  "Small offline games that run inside the app.": "Невеликі офлайн-ігри, які запускаються всередині програми.",
- "The preview did not open. Try again.": "Попередній перегляд не відкрився. Спробуйте знову."
-};
+ "The preview did not open. Try again.": "Попередній перегляд не відкрився. Спробуйте знову.",
+ "Could not check for updates.": "Неможливо перевірити оновлення."
+,"Follow the phone":"Слідкуйте за телефоном","{n} chats":"{n} чатів","Attachments not ready":"Додатки не готові","Audio saved ✓":"Аудіо збережено ✓","Could not add the photo":"Не вдалося додати фото","Full backup exported ✓":"Повну резервну копію експортовано ✓","Kept on your device, and not removed when a chat is deleted.":"Зберігається на вашому пристрої та не видаляється після видалення чату.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Для отримання 3D-бібліотеки потрібен доступ до Інтернету. Після цього він запускається з кешу.","No conversation":"Без розмови","No projects yet":"Проектів ще немає","No saved attachments yet":"Ще немає збережених вкладень","No saved code yet. In any reply with code, tap “Save code”.":"Ще немає збереженого коду. У будь-якій відповіді з кодом натисніть «Зберегти код».","Not a valid backup":"Недійсна резервна копія","Nothing to read":"Нічого читати","Popup blocked":"Спливаюче вікно заблоковано","Preparing…":"Підготовка…","Project name":"Назва проекту","Projects group chats. Deleting a project only removes its name; the chats stay.":"Групові чати проектів. Видалення проекту видаляє лише його назву; чати залишаються.","Removed; chats kept":"Вилучено; збережені чати","Restored — reloading":"Відновлено — перезавантаження","Save audio":"Зберегти аудіо","Saved to codes":"Збережено в кодах","code":"код"};

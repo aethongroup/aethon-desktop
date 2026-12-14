@@ -17,6 +17,24 @@ import sys
 import urllib.parse
 import urllib.request
 
+# What a bundle leaves out of the site it fetches lives in one place - tools/release/fetch_rules.py -
+# so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
+# this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _fetch_rules():
+    import sys as _s
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'fetch_rules.py').exists():
+            _s.path.insert(0, str(cand))
+            from fetch_rules import excluded, report_exclusions
+            return excluded, report_exclusions
+    raise SystemExit('FAIL: tools/release/fetch_rules.py was not found above %s, so the fetch rules '
+                     'cannot be applied and this fetcher would ship whatever it was handed' % __file__)
+
+
+excluded, report_exclusions = _fetch_rules()
+
 SITE = sys.argv[1].rstrip('/')
 DEST = sys.argv[2]
 
@@ -171,11 +189,13 @@ def main():
     if mismatch:
         raise SystemExit(mismatch)
 
-    pending = [n for n in names_in(page.decode('utf-8', 'replace')) if n not in got]
+    named = names_in(page.decode('utf-8', 'replace'))
+    report_exclusions(named)
+    pending = [n for n in named if n not in got and not excluded(n)]
     seen = set(pending) | set(got)
     while pending:
         name = pending.pop(0)
-        if name in ANDROID_ONLY:
+        if name in ANDROID_ONLY or excluded(name):
             continue
         try:
             body = fetch(name)

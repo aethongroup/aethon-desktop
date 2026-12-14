@@ -151,15 +151,63 @@ def halo_probe(ev):
         out(ok=True, probe="halo-theme-switch", to=switched, now=ev("document.documentElement.dataset.theme || 'none'"))
         time.sleep(0.8)
 
+REFUSAL = "cannot sign in"
+
+def auth_probe(ev):
+    """The sign-in sheet, opened from the page's own control, and the sentence that must not be there.
+
+    The defect was a sheet that refused before anything was typed: "This address cannot sign in. Open the
+    app on its main address". So the row opens the sheet, reads its text, and reports both the sentence's
+    presence and the origin that produced it. A control that cannot be found is a could-not-run, never a
+    pass - the sheet not opening is not the same as the sheet being clean.
+    """
+    before = ev("document.body.innerText.length")
+    found = ev("""(function(){
+      var b=[].slice.call(document.querySelectorAll('button,a,[role=button],div[onclick]'));
+      var want=b.filter(function(e){var t=((e.textContent||'')+' '+(e.getAttribute('aria-label')||'')).toLowerCase();
+        return /sign in|sign-in|log in|login|تسجيل الدخول|دخول/.test(t);});
+      if(!want.length) return 'none';
+      var e=want[0]; e.click(); return (e.textContent||'').trim().slice(0,40) || (e.getAttribute('aria-label')||'').slice(0,40);
+    })()""")
+    if found == "none":
+        fail("no sign-in control on the page, so the sheet was not opened and the refusal line was not tested",
+             probe="auth", origin=ev("location.origin"))
+    time.sleep(2.5)
+    text = ev("(function(){var d=document.querySelector('[role=dialog],dialog,.sheet,.modal')||document.body;return d.innerText||'';})()")
+    lowered = (text or "").lower()
+    hit = REFUSAL in lowered
+    around = ""
+    if hit:
+        i = lowered.index(REFUSAL)
+        around = (text[max(0, i - 120):i + 160]).replace("\n", " | ")
+    out(ok=not hit, probe="auth", control=found, refusal_present=hit, refusal_text=around,
+        origin=ev("location.origin"), sheet_chars=len(text or ""), body_grew=len(text or "") > before)
+    if hit:
+        fail("the sign-in sheet refuses before anything is typed: %r, on origin %s" % (around, ev("location.origin")),
+             probe="auth", origin=ev("location.origin"))
+
+
 def main():
     mode = os.environ.get("MODE", "full")
     ws, ev = connect()
+    # The origin the WebView actually presents, read from the page. capacitor.config.json says
+    # lucid-aethon.pages.dev but that is what the Bridge reads, not what the page reported, and the whole
+    # defect this gate is chasing is the gap between those two - so both are printed, side by side.
+    out(ok=True, probe="origin", origin=ev("location.origin"), href=ev("location.href"),
+        bridge_hostname=ev("(function(){try{return (window.Capacitor&&Capacitor.config&&Capacitor.config.server&&Capacitor.config.server.hostname)||'none';}catch(e){return 'threw';}})()"),
+        api_base=ev("(function(){try{return window.API_BASE||(window.LUCID_SRC&&window.LUCID_SRC.apiBase)||'none';}catch(e){return 'threw';}})()"))
     out(ok=True, probe="page", href=ev("location.href"), ready=ev("document.readyState"),
         has_bundle=ev("typeof window.LUCID_SRC"), keys=ev("window.LUCID_SRC ? window.LUCID_SRC.length : -1"),
         lang=ev("document.documentElement.lang || ''"),
         css_width=ev("document.documentElement.clientWidth"),
         dpr=ev("window.devicePixelRatio"),
         inner=ev("window.innerWidth + 'x' + window.innerHeight"))
+
+    if mode == "auth":
+        auth_probe(ev)
+        ws.close()
+        out(ok=True, probe="done", mode=mode)
+        return
 
     if mode == "halo":
         halo_probe(ev)

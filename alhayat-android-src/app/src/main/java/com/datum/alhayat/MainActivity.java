@@ -1,10 +1,6 @@
 package com.datum.alhayat;
 
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.Context;
 import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -39,12 +35,14 @@ import java.net.Socket;
 /* Al-Hayat on the phone. The whole app is one HTML file inside the package, served to the
    WebView from a socket bound to 127.0.0.1, because a page opened as file:// is not a secure
    context and the room's encryption needs one. A room link opens the app straight into that
-   room, and a tapped notification does the same.
+   room.
 
-   Notifications: the page keeps the room's socket, so the page is what knows a message arrived.
-   When the app is in the background the page hands the room name and the text to AlHayatNative
-   below, and this side posts it as a real Android notification. KeepAlive holds the process up
-   so that socket is not frozen while the person is in a room. */
+   No background running and no notifications. His rule, given more than once: no program of ours
+   stays running in the background or shows up in the notifications. There is no foreground
+   service here, and nothing posts a notification for a chat message or for somebody joining. The
+   one notification this app can produce is the screen-share one, which Android requires while the
+   person is sharing their screen and which stops when they stop. A socket frozen in a pocket
+   drops; the page reconnects when it comes back. */
 public class MainActivity extends Activity {
     private WebView web;
     private ServerSocket server;
@@ -70,14 +68,28 @@ public class MainActivity extends Activity {
             room = it.getStringExtra("room");
             if (room.length() >= 4) path = "/r/" + room;
         }
-        KeepAlive.channels(this);
         /* no permission is asked here on purpose: each one is asked at the moment it is used, with
-           the app's own reason first. The notification permission is asked when a room is joined,
-           because that is the moment a notification can actually happen. */
+           the app's own reason first. Nothing asks for the notification permission at launch,
+           because the only notification this app can post is the screen-share one, and that asks
+           at the moment the person starts sharing. */
         try {
             startServer();
         } catch (IOException e) {
             /* nothing to serve: the WebView below will show its own error page */
+        }
+        /* The device probe's gate. Everything worth asserting in this app is page content - does
+           opening it put you in the shared document, is there a code field, does a second device
+           see the edit - and a release WebView with no devtools socket leaves a harness with one
+           blank node and nothing to attach to. `am start ... --ez webdebug true` opens the socket;
+           a launch from the icon never carries the extra, so a release build in a classroom is
+           closed exactly as it was. The same shape Nur and Sentrix proved: an intent extra, not a
+           build flag, because the artifact that needs proving is the release artifact. */
+        if (it != null && it.getBooleanExtra("webdebug", false)) {
+            try {
+                WebView.setWebContentsDebuggingEnabled(true);
+            } catch (Throwable t) {
+                /* an old WebView that refuses the call must not stop the app */
+            }
         }
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -200,7 +212,18 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) goImmersive();
+        if (hasFocus) {
+            goImmersive();
+            // Back in front, so the page gets to look again at whatever it was waiting for. The one that
+            // matters is the update: the person tapped "Download and install", Android sent them to the
+            // unknown-sources screen, they allowed it, and they came back. Without this they land on the
+            // app exactly as they left it and have to find the row and press it a second time, which is
+            // the moment people decide the update did not work. The page decides - it is the only side
+            // that knows the feed - and this only tells it that the window is the person's again.
+            if (web != null) {
+                try { web.evaluateJavascript("window.__updResumed&&window.__updResumed()", null); } catch (Throwable ignored) {}
+            }
+        }
     }
 
     private void pushInsets(int t, int r, int b, int l) {
@@ -213,29 +236,6 @@ public class MainActivity extends Activity {
     /* ---- the bridge the page talks to ------------------------------------- */
     public class Bridge {
         @JavascriptInterface
-        public void keepAlive(String roomName, String roomId) {
-            room = roomId == null ? "" : roomId;
-            /* No notification request here. Starting a room is not a moment the person can see a
-               reason for: the dialog used to land in front of a teacher who had just typed their
-               name. The page asks through requestPermission("notify") when somebody else joins the
-               room, and the room works with the answer "no". */
-            Intent svc = new Intent(MainActivity.this, KeepAlive.class);
-            svc.putExtra("roomName", roomName == null ? "" : roomName);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc);
-            else startService(svc);
-        }
-
-        @JavascriptInterface
-        public void sleep() {
-            stopService(new Intent(MainActivity.this, KeepAlive.class));
-        }
-
-        @JavascriptInterface
-        public void notify(String title, String body) {
-            post(title, body);
-        }
-
-        @JavascriptInterface
         public String permissionState(String kind) { return stateOf(kind); }
 
         @JavascriptInterface
@@ -245,7 +245,7 @@ public class MainActivity extends Activity {
             MainActivity.this.runOnUiThread(new Runnable() {
                 @Override public void run() {
                     askedBefore(kind);
-                    requestPermissions(new String[]{perm}, "mic".equals(kind) ? REQ_MIC : REQ_NOTIFY);
+                    requestPermissions(new String[]{perm}, REQ_MIC);
                 }
             });
         }
@@ -272,7 +272,9 @@ public class MainActivity extends Activity {
             MainActivity.this.runOnUiThread(new Runnable() {
                 @Override public void run() {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                        askedBefore("notify");
+                        /* the permission Android needs before a foreground service may show its
+                           own notification - the screen-share one, asked here because this is the
+                           moment the person pressed share */
                         requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
                     }
                     MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
@@ -342,16 +344,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface
-        public String token() {
-            try {
-                Class<?> c = Class.forName("com.datum.alhayat.Push");
-                Object v = c.getMethod("token", Context.class).invoke(null, MainActivity.this);
-                return v == null ? "" : (String) v;
-            } catch (Throwable e) {
-                return "";
-            }
-        }
     }
 
     /* ---- permissions, one at a time, at the moment of use -------------------- */
@@ -363,7 +355,6 @@ public class MainActivity extends Activity {
 
     private String androidPermission(String kind) {
         if ("mic".equals(kind)) return Manifest.permission.RECORD_AUDIO;
-        if ("notify".equals(kind)) return "android.permission.POST_NOTIFICATIONS";
         return null;
     }
 
@@ -380,7 +371,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
-        String kind = code == REQ_MIC ? "mic" : code == REQ_NOTIFY ? "notify" : null;
+        String kind = code == REQ_MIC ? "mic" : null;
         if (kind == null) return;
         String state = (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) ? "granted" : stateOf(kind);
         pushPerm(kind, state);
@@ -416,26 +407,6 @@ public class MainActivity extends Activity {
                     : "window.__screenStopped&&window.__screenStopped('',0,'" + error.replace("'", " ") + "')";
             live.web.evaluateJavascript(js, null);
         }
-    }
-
-    private void post(String title, String body) {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        Intent open = new Intent(this, MainActivity.class);
-        open.putExtra("room", room);
-        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0;
-        PendingIntent pi = PendingIntent.getActivity(this, (int) System.currentTimeMillis(), open, flags);
-        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? new Notification.Builder(this, KeepAlive.CHANNEL_CHAT)
-                : new Notification.Builder(this);
-        b.setContentTitle(title == null || title.isEmpty() ? "الحياة" : title)
-                .setContentText(body == null ? "" : body)
-                .setStyle(new Notification.BigTextStyle().bigText(body == null ? "" : body))
-                .setSmallIcon(R.mipmap.ic_launcher_monochrome)
-                .setAutoCancel(true)
-                .setContentIntent(pi);
-        nm.notify((int) (System.currentTimeMillis() & 0xffff), b.build());
     }
 
     private void startServer() throws IOException {

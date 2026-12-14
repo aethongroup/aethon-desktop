@@ -241,18 +241,18 @@ window.LUCIDTR["ta-IN"] = {
  "/undo — take the last change back": "/ செயல்தவிர் - கடைசி மாற்றத்தை திரும்பப் பெறவும்",
  "/save — save to this device": "/சேமி — இந்த சாதனத்தில் சேமிக்கவும்",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "வேறெதுவும் ஒரு அறிவுறுத்தலாகும்: இது ஒரு முழு கோப்பாக, ஒரு வித்தியாசம் மற்றும் செயல்தவிர்வுடன் வரும்.",
- "No project open. Start one in Code Canvas.": "எந்த திட்டமும் திறக்கப்படவில்லை. கோட் கேன்வாஸில் ஒன்றைத் தொடங்கவும்.",
+ "No project open. Start one in Code Canvas.": "எந்த திட்டமும் திறக்கப்படவில்லை. Code Canvas ஒன்றைத் தொடங்கவும்.",
  "lines": "வரிகள்",
  "Name a file: /open index.html": "ஒரு கோப்பிற்கு பெயரிடவும்: /open index.html",
  "cut here, the file is longer": "இங்கே வெட்டு, கோப்பு நீளமாக உள்ளது",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "சாண்ட்பாக்ஸ். இது இந்தச் சாதனத்தில் உள்ள கோட் கேன்வாஸ் திட்டத்தைப் படித்து திருத்துகிறது, வேறொன்றுமில்லை.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "சாண்ட்பாக்ஸ். இது இந்தச் சாதனத்தில் உள்ள Code Canvas திட்டத்தைப் படித்து திருத்துகிறது, வேறொன்றுமில்லை.",
  "Cancel": "ரத்து செய்",
  "ran": "ஓடினார்",
  "Already running. Stop it first.": "ஏற்கனவே இயங்குகிறது. முதலில் அதை நிறுத்து.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "இந்த திட்டத்தை சாண்ட்பாக்ஸில் இயக்கவா? இது உங்கள் கோப்புகளைப் படிக்கவோ அல்லது பிணையத்தை அடையவோ முடியாது.",
  "Cancelled. Nothing ran.": "ரத்து செய்யப்பட்டது. எதுவும் ஓடவில்லை.",
  "Could not read the project.": "திட்டத்தைப் படிக்க முடியவில்லை.",
- "The project is empty. Open Code Canvas and write something first.": "திட்டம் காலியாக உள்ளது. கோட் கேன்வாஸைத் திறந்து முதலில் ஏதாவது எழுதவும்.",
+ "The project is empty. Open Code Canvas and write something first.": "திட்டம் காலியாக உள்ளது. Code Canvas திறந்து முதலில் ஏதாவது எழுதவும்.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "சாண்ட்பாக்ஸில் இயங்குகிறது. வெளியீடு கீழே தோன்றும்; ஸ்டாப் என்பது உள்ளீட்டிற்கு அடுத்ததாக உள்ளது.",
  "Stopped.": "நிறுத்தப்பட்டது.",
  "Undo": "செயல்தவிர்",
@@ -307,4 +307,4 @@ window.LUCIDTR["ta-IN"] = {
  "Mini games": "மினி கேம்கள்",
  "Small offline games that run inside the app.": "பயன்பாட்டின் உள்ளே இயங்கும் சிறிய ஆஃப்லைன் கேம்கள்.",
  "The preview did not open. Try again.": "முன்னோட்டம் திறக்கப்படவில்லை. மீண்டும் முயற்சிக்கவும்."
-};
+,"Follow the phone":"தொலைபேசியைப் பின்தொடரவும்","Could not check for updates.":"புதுப்பிப்புகளைச் சரிபார்க்க முடியவில்லை.","{n} chats":"{n} அரட்டைகள்","Attachments not ready":"இணைப்புகள் தயாராக இல்லை","Audio saved ✓":"ஆடியோ சேமிக்கப்பட்டது ✓","Could not add the photo":"படத்தைச் சேர்க்க முடியவில்லை","Full backup exported ✓":"முழு காப்புப்பிரதி ஏற்றுமதி செய்யப்பட்டது ✓","Kept on your device, and not removed when a chat is deleted.":"உங்கள் சாதனத்தில் வைத்து, அரட்டை நீக்கப்படும்போது அகற்றப்படாது.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D நூலகத்தைப் பெற ஒருமுறை இணையம் தேவை. அதன் பிறகு அது தற்காலிக சேமிப்பில் இருந்து இயங்கும்.","No conversation":"உரையாடல் இல்லை","No projects yet":"இதுவரை திட்டங்கள் எதுவும் இல்லை","No saved attachments yet":"இதுவரை சேமிக்கப்பட்ட இணைப்புகள் எதுவும் இல்லை","No saved code yet. In any reply with code, tap “Save code”.":"இதுவரை சேமிக்கப்பட்ட குறியீடு இல்லை. குறியீட்டுடன் கூடிய எந்தப் பதிலிலும், \"குறியீட்டைச் சேமி\" என்பதைத் தட்டவும்.","Not a valid backup":"சரியான காப்புப்பிரதி இல்லை","Nothing to read":"படிக்க எதுவும் இல்லை","Popup blocked":"பாப்அப் தடுக்கப்பட்டது","Preparing…":"தயாராகிறது…","Project name":"திட்டத்தின் பெயர்","Projects group chats. Deleting a project only removes its name; the chats stay.":"திட்டக்குழு அரட்டைகள். ஒரு திட்டத்தை நீக்குவது அதன் பெயரை மட்டுமே நீக்குகிறது; அரட்டைகள் இருக்கும்.","Removed; chats kept":"அகற்றப்பட்டது; அரட்டைகள் வைக்கப்பட்டன","Restored — reloading":"மீட்டெடுக்கப்பட்டது - மீண்டும் ஏற்றுகிறது","Save audio":"ஆடியோவைச் சேமிக்கவும்","Saved to codes":"குறியீடுகளில் சேமிக்கப்பட்டது","code":"குறியீடு"};

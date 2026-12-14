@@ -244,18 +244,18 @@ window.LUCIDTR["ml-IN"] = {
  "/undo — take the last change back": "/undo — അവസാന മാറ്റം പിൻവലിക്കുക",
  "/save — save to this device": "/save — ഈ ഉപകരണത്തിൽ സേവ് ചെയ്യുക",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
- "No project open. Start one in Code Canvas.": "പ്രോജക്റ്റ് തുറന്നിട്ടില്ല. കോഡ് ക്യാൻവാസിൽ ഒന്ന് തുടങ്ങുക.",
+ "No project open. Start one in Code Canvas.": "പ്രോജക്റ്റ് തുറന്നിട്ടില്ല. Code Canvas ഒന്ന് തുടങ്ങുക.",
  "lines": "വരികൾ",
  "Name a file: /open index.html": "ഒരു ഫയലിന്റെ പേര്: /open index.html",
  "cut here, the file is longer": "ഇവിടെ മുറിച്ചു, ഫയൽ നീളമുള്ളതാണ്",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "സാൻഡ്‌ബോക്സ്. ഈ ഉപകരണത്തിലെ കോഡ് ക്യാൻവാസ് പ്രോജക്റ്റ് മാത്രം ഇത് വായിക്കുകയും തിരുത്തുകയും ചെയ്യുന്നു, മറ്റൊന്നുമില്ല.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "സാൻഡ്‌ബോക്സ്. ഈ ഉപകരണത്തിലെ Code Canvas പ്രോജക്റ്റ് മാത്രം ഇത് വായിക്കുകയും തിരുത്തുകയും ചെയ്യുന്നു, മറ്റൊന്നുമില്ല.",
  "Cancel": "റദ്ദാക്കുക",
  "ran": "പ്രവർത്തിച്ചു",
  "Already running. Stop it first.": "ഇതിനകം പ്രവർത്തിക്കുന്നു. ആദ്യം നിർത്തുക.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "ഈ പ്രോജക്റ്റ് സാൻഡ്‌ബോക്സിൽ പ്രവർത്തിപ്പിക്കണോ? ഇതിന് നിങ്ങളുടെ ഫയലുകൾ വായിക്കാനോ നെറ്റ്‌വർക്കിൽ എത്താനോ കഴിയില്ല.",
  "Cancelled. Nothing ran.": "റദ്ദാക്കി. ഒന്നും പ്രവർത്തിച്ചില്ല.",
  "Could not read the project.": "പ്രോജക്റ്റ് വായിക്കാനായില്ല.",
- "The project is empty. Open Code Canvas and write something first.": "പ്രോജക്റ്റ് ശൂന്യമാണ്. കോഡ് ക്യാൻവാസ് തുറന്ന് ആദ്യം എന്തെങ്കിലും എഴുതുക.",
+ "The project is empty. Open Code Canvas and write something first.": "പ്രോജക്റ്റ് ശൂന്യമാണ്. Code Canvas തുറന്ന് ആദ്യം എന്തെങ്കിലും എഴുതുക.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "സാൻഡ്‌ബോക്സിൽ പ്രവർത്തിക്കുന്നു. ഫലം താഴെ കാണാം; നിർത്തുക എന്നത് ഇൻപുട്ടിന് അടുത്താണ്.",
  "Stopped.": "നിർത്തി.",
  "Undo": "പിൻവലിക്കുക",
@@ -310,4 +310,4 @@ window.LUCIDTR["ml-IN"] = {
  "Mini games": "മിനി ഗെയിമുകൾ",
  "Small offline games that run inside the app.": "ആപ്പിനുള്ളിൽ പ്രവർത്തിക്കുന്ന ചെറിയ ഓഫ്‌ലൈൻ ഗെയിമുകൾ.",
  "The preview did not open. Try again.": "പ്രിവ്യൂ തുറന്നില്ല. വീണ്ടും ശ്രമിക്കുക."
-};
+,"Follow the phone":"ഫോൺ പിന്തുടരുക","Could not check for updates.":"അപ്‌ഡേറ്റുകൾക്കായി പരിശോധിക്കാനായില്ല.","{n} chats":"{n} ചാറ്റുകൾ","Attachments not ready":"അറ്റാച്ചുമെൻ്റുകൾ തയ്യാറായിട്ടില്ല","Audio saved ✓":"ഓഡിയോ സംരക്ഷിച്ചു ✓","Could not add the photo":"ഫോട്ടോ ചേർക്കാൻ കഴിഞ്ഞില്ല","Full backup exported ✓":"പൂർണ്ണ ബാക്കപ്പ് കയറ്റുമതി ചെയ്തു ✓","Kept on your device, and not removed when a chat is deleted.":"നിങ്ങളുടെ ഉപകരണത്തിൽ സൂക്ഷിച്ചിരിക്കുന്നു, ഒരു ചാറ്റ് ഇല്ലാതാക്കുമ്പോൾ നീക്കം ചെയ്യില്ല.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D ലൈബ്രറി ലഭ്യമാക്കാൻ ഒരിക്കൽ ഇൻ്റർനെറ്റ് ആവശ്യമാണ്. അതിനുശേഷം അത് കാഷെയിൽ നിന്ന് പ്രവർത്തിക്കുന്നു.","No conversation":"സംഭാഷണമില്ല","No projects yet":"ഇതുവരെ പദ്ധതികളൊന്നുമില്ല","No saved attachments yet":"ഇതുവരെ സംരക്ഷിച്ച അറ്റാച്ച്‌മെൻ്റുകളൊന്നുമില്ല","No saved code yet. In any reply with code, tap “Save code”.":"ഇതുവരെ സംരക്ഷിച്ച കോഡ് ഒന്നുമില്ല. കോഡ് ഉള്ള ഏത് മറുപടിയിലും, \"കോഡ് സംരക്ഷിക്കുക\" ടാപ്പ് ചെയ്യുക.","Not a valid backup":"സാധുവായ ബാക്കപ്പ് അല്ല","Nothing to read":"ഒന്നും വായിക്കാനില്ല","Popup blocked":"പോപ്പ്അപ്പ് തടഞ്ഞു","Preparing…":"തയ്യാറെടുക്കുന്നു...","Project name":"പദ്ധതിയുടെ പേര്","Projects group chats. Deleting a project only removes its name; the chats stay.":"പ്രോജക്ടുകൾ ഗ്രൂപ്പ് ചാറ്റുകൾ. ഒരു പ്രോജക്‌റ്റ് ഇല്ലാതാക്കുന്നത് അതിൻ്റെ പേര് മാത്രമേ നീക്കംചെയ്യൂ; ചാറ്റുകൾ നിലനിൽക്കും.","Removed; chats kept":"നീക്കം ചെയ്തു; ചാറ്റുകൾ സൂക്ഷിച്ചു","Restored — reloading":"പുനഃസ്ഥാപിച്ചു - വീണ്ടും ലോഡുചെയ്യുന്നു","Save audio":"ഓഡിയോ സംരക്ഷിക്കുക","Saved to codes":"കോഡുകളിലേക്ക് സംരക്ഷിച്ചു","code":"കോഡ്"};

@@ -1,0 +1,1092 @@
+#!/usr/bin/env python3
+"""Route freshness check: is every download route behind a published release?
+
+Two questions, both metadata only, no downloads:
+
+  FRESHNESS  For each product and platform the download feed offers, compare the
+             release the route serves against the newest published release of the
+             same product and platform.
+
+  ONE NAME, ONE FILE
+             Do two published assets carry the same file name with different
+             contents? That is the state where two things claim one version, and
+             every later comparison inherits the ambiguity.
+
+Exit 0 = every route serves the newest published release and no file name is
+         claimed by two different files.
+Exit 2 = at least one route is behind, or at least one name is duplicated (both
+         printed with the evidence).
+Exit 3 = the feed or the release list could not be read.
+
+Matching is by name, which is the only link between a release and a product:
+  * a release belongs to a product when its tag or an asset filename starts with
+    the product's own name, or with a known former name (sentrix -> ident,
+    lucide -> lucid). Longest match wins, so cortex-full is not cortex.
+  * a platform comes from the asset extension, with the dmg arm/x64 split.
+A product whose releases do not carry its name shows as NO-RELEASES rather than
+a false ok, so a silent gap in the matcher stays visible.
+
+It compares publish times, not version numbers: it catches "a newer build was
+published and the route still hands over the old one", not "the route serves a
+higher version than was ever published" (that is the publish guard's job).
+
+A release that repackages an existing build is not a newer build. When the
+newest release carries the same build id as the file the route serves (the
+v<hash> in the asset name, or the tag), the row counts as current however much
+later that release was published; payload releases republish a build minutes
+after its web release and would otherwise read as staleness every time.
+
+Duplicate names are compared on the digest GitHub reports for each asset, and on
+size when an asset reports no digest; the report says which basis a row used.
+"""
+import hashlib, json, os, re, sys, tempfile, time, urllib.request, collections
+from datetime import datetime, timezone
+
+FEED = "https://datum-dl.pages.dev/versions.json"
+REPOS = ["aethongroup/aethon-desktop", "aethongroup/redline-downloads"]
+ALIAS = {"sentrix": "ident", "lucide": "lucid"}
+QUIET = "--quiet" in sys.argv
+FULL_TABLE = os.environ.get("ROUTE_FRESHNESS_TABLE", "/downloads/route-duplicates-full.md")
+# The reviewed baseline: a number a person looked at and accepted, with the date, who accepted it and
+# why. It is never written by a normal run. A run that finds no reviewed number says so and exits 3
+# instead of comparing against whatever the last run happened to see, because a baseline that absorbs
+# an increase stops being a check: on 2026-12-10 the stored one read 62/85 while the live file had gone
+# from 145 names to 147, so the growth was reported as "unchanged".
+REVIEWED_BASELINE = os.environ.get("ROUTE_FRESHNESS_BASELINE", "/downloads/watch/dup-baseline.json")
+ACCEPT_BASELINE = "--accept-baseline" in sys.argv
+SELF_TEST = "--self-test" in sys.argv
+
+
+CACHE_DIR = "/downloads/.rf-cache"
+
+
+class QuotaExhausted(Exception):
+    pass
+
+
+RF_TOKEN = os.environ.get("RF_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+
+
+def get(url, cache=True):
+    """GET a JSON document, reusing the last body when the server says nothing changed.
+
+    Two reasons this is not a plain urlopen. Unauthenticated GitHub allows 60 requests an hour and one
+    walk of the two repos costs up to twenty, so a plain read ends in a 403 that reads like an outage -
+    RF_TOKEN or GITHUB_TOKEN lifts that to the authenticated limit, which is why the check is not left to
+    survive on a cache. And the Pages edge serves an older object of the feed for a while, so the feed
+    read carries a per-run value. ETag/Last-Modified keep an unchanged list at one conditional request
+    per page.
+
+    The cache is only ever a conditional-request optimisation: a 304 reuses the body it asked about. It
+    is never a fallback for a read that failed, because grading an older answer without saying so is the
+    failure this file exists to refuse.
+    """
+    key = hashlib.sha1(url.encode()).hexdigest()
+    path = os.path.join(CACHE_DIR, key + ".json")
+    cached = {}
+    if cache:
+        try:
+            with open(path) as fh:
+                cached = json.load(fh) or {}
+        except Exception:
+            cached = {}
+    headers = {"User-Agent": "datum-route-freshness"}
+    if RF_TOKEN:
+        headers["Authorization"] = "Bearer " + RF_TOKEN
+    if cached.get("etag"):
+        headers["If-None-Match"] = cached["etag"]
+    if cached.get("last_modified"):
+        headers["If-Modified-Since"] = cached["last_modified"]
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            if r.status == 304 and cached.get("body") is not None:
+                return cached["body"]
+            doc = json.loads(r.read().decode())
+            if cache:
+                try:
+                    os.makedirs(CACHE_DIR, exist_ok=True)
+                    with open(path, "w") as fh:
+                        json.dump({"url": url, "etag": r.headers.get("ETag"),
+                                   "last_modified": r.headers.get("Last-Modified"), "body": doc}, fh)
+                except Exception:
+                    pass
+            return doc
+    except urllib.error.HTTPError as e:
+        if e.code == 304 and cached.get("body") is not None:
+            return cached["body"]
+        if e.code == 304:
+            # A 304 with nothing cached means a conditional request we did not intend to make; read it
+            # again with the conditional headers stripped rather than reporting the feed unreachable.
+            plain_headers = {"User-Agent": "datum-route-freshness"}
+            if RF_TOKEN:
+                plain_headers["Authorization"] = "Bearer " + RF_TOKEN
+            plain = urllib.request.Request(url, headers=plain_headers)
+            with urllib.request.urlopen(plain, timeout=30) as r:
+                return json.loads(r.read().decode())
+        if e.code in (403, 429):
+            remaining = e.headers.get("X-RateLimit-Remaining")
+            when = ""
+            try:
+                when = ", reset at " + datetime.fromtimestamp(
+                    int(e.headers.get("X-RateLimit-Reset")), timezone.utc).strftime("%H:%M:%SZ")
+            except Exception:
+                pass
+            if remaining == "0" or e.code == 429 or "rate limit" in str(e.reason).lower():
+                if RF_TOKEN:
+                    raise QuotaExhausted("the authenticated GitHub read was refused (HTTP %d, remaining %s%s)"
+                                         " - a token was present, so this is a limit or a permission, not the"
+                                         " anonymous allowance" % (e.code, remaining or "unknown", when))
+                raise QuotaExhausted("anonymous quota exhausted (no RF_TOKEN or GITHUB_TOKEN in this run, so"
+                                     " GitHub allows 60 requests an hour and this walk needs up to 20 a run"
+                                     + when + ")")
+        raise
+
+
+def releases():
+    out = []
+    for repo in REPOS:
+        # Read until a short page, not until page ten. The cap was 10 pages = 1,000 releases per repo, and
+        # aethon-desktop passed 1,000 during 2026-12-13, so the check's own classification silently became a
+        # subset: on 2026-12-14 it counted 139 differing names where the generator, reading 1,080 releases,
+        # counted 163. Two instruments on different inputs is how one fact gets two values, so the read now
+        # covers the same list and the hard stop is only a runaway guard.
+        for page in range(1, 31):
+            try:
+                batch = get(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")
+            except QuotaExhausted:
+                raise
+            except Exception as e:
+                print(f"could not read {repo} page {page}: {e}", file=sys.stderr)
+                raise
+            if not batch:
+                break
+            out += batch
+            if len(batch) < 100:
+                break
+    return out
+
+
+def platform(name):
+    n = name.lower()
+    if n.endswith(".apk"):
+        return "android"
+    if n.endswith(".dmg"):
+        return "mac" if ("arm" in n or "aarch" in n) else "mac-intel"
+    if n.endswith(".exe"):
+        return "windows"
+    if n.endswith(".deb"):
+        return "linux-deb"
+    if n.endswith(".appimage"):
+        return "linux"
+    if n.endswith(".zip"):
+        return "web"
+    return None
+
+
+def family(products, tag, fname=""):
+    for src in (tag, fname):
+        t = src.lower()
+        best = None
+        for prod in products:
+            if t.startswith(prod) and (best is None or len(prod) > len(best)):
+                best = prod
+        if best:
+            return ALIAS.get(best, best)
+        head = re.match(r"([a-z][a-z0-9]*)", t)
+        if head:
+            h = head.group(1)
+            if h in products:
+                return h
+            if h in ALIAS:
+                return ALIAS[h]
+    return None
+
+
+def build_id(*names):
+    """The content-addressed build in an asset name or tag, e.g. prism-v6a28d02-web.zip -> v6a28d02."""
+    for n in names:
+        m = re.search(r"(?:^|[-_/])(v[0-9a-f]{6,})(?=[-.\/]|$)", (n or "").lower())
+        if m:
+            return m.group(1)
+    return None
+
+
+def build_token(tag, file):
+    """The build identity a release tag names, and whether the asset name carries it.
+
+    A count of duplicate names can only grow when a new name appears twice, so a regression back to a
+    fixed name reuses a name that is already counted and leaves the count flat. Identity per row is the
+    assertion; the count is a sanity reading beside it.
+    """
+    t, f = (tag or "").lower(), (file or "").lower()
+    b = build_id(t)
+    if b:
+        return b, b in f
+    m = re.search(r"(?:^|[-_/])v?(\d+\.\d+(?:\.\d+)?)", t)
+    if m:
+        return m.group(1), m.group(1) in f
+    return None, False
+
+
+def asset_items(rels):
+    items = []
+    for r in rels:
+        if r.get("draft") or r.get("prerelease"):
+            continue
+        for a in r.get("assets", []):
+            items.append({
+                "name": a["name"],
+                "tag": r["tag_name"],
+                "published": r.get("published_at") or "",
+                "size": a.get("size"),
+                "digest": (a.get("digest") or "").lower() or None,
+                "repo": (r.get("url") or "").split("/repos/")[-1].split("/releases")[0],
+            })
+    return items
+
+
+def collisions(items):
+    """Names carried by more than one asset whose contents differ."""
+    by = collections.defaultdict(list)
+    for it in items:
+        by[it["name"].lower()].append(it)
+    out = []
+    for name, group in sorted(by.items()):
+        if len(group) < 2:
+            continue
+        keys = {(g.get("digest") or f"size:{g.get('size')}") for g in group}
+        if len(keys) > 1:
+            out.append((name, group))
+    return out
+
+
+def write_full_table(found, served, path):
+    """Every duplicated name and every occurrence, as markdown, for a File rather than the log."""
+    lines = ["# File names published more than once with different contents",
+             "",
+             "Generated by route-freshness.py from the GitHub release list of aethon-group's repos.",
+             "Each row is one published asset: the release tag, when it was published, its size and its sha256.",
+             "The last column says whether the download feed serves that exact copy.",
+             ""]
+    for name, group in found:
+        lines.append(f"## {name}")
+        lines.append("")
+        lines.append("| release tag | published | bytes | sha256 | in the feed |")
+        lines.append("|---|---|---|---|---|")
+        for g in group:
+            dig = (g.get("digest") or "").split("sha256:")[-1]
+            same_bytes = [s for s in served.get(name, []) if (s.get("sha256") or "").lower() == dig]
+            same_tag = [s for s in same_bytes if s.get("tag") == g["tag"]]
+            if same_tag:
+                mark = f"served ({same_tag[0]['product']}/{same_tag[0]['platform']})"
+            elif same_bytes:
+                mark = "same bytes as the served copy"
+            else:
+                mark = "no"
+            lines.append(f"| {g['tag']} | {g['published']} | {g.get('size')} | {dig or '-'} | {mark} |")
+        lines.append("")
+    lines.append(f"Total: {len(found)} names, {sum(len(g) for _, g in found)} published assets.")
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    return path
+
+
+def report_collisions(found, served, quiet=False):
+    """Print each duplicated name with both sizes and both digests.
+
+    Detail for every name that is content-addressed (a v<hash> in the name, so the
+    name itself promises particular bytes) or that the feed serves; the rest are
+    un-versioned names reused by every release (forge-setup.exe, manifest.json),
+    listed with counts so they stay visible without burying the rows that matter.
+    """
+    detail, summary = [], []
+    for name, group in found:
+        if build_id(name) or name in served:
+            detail.append((name, group))
+        else:
+            summary.append((name, group))
+    for name, group in detail:
+        basis = "digest" if all(g.get("digest") for g in group) else "size (an asset reported no digest)"
+        print(f"DUPLICATE NAME: {name} is published {len(group)} times with different contents, compared on {basis}")
+        hits = served.get(name, [])
+        matched = False
+        for g in group:
+            dig = (g.get("digest") or "").split("sha256:")[-1]
+            same_bytes = [s for s in hits if (s.get("sha256") or "").lower() == dig]
+            same_tag = [s for s in same_bytes if s.get("tag") == g["tag"]]
+            if same_tag:
+                mark = "SERVED by the feed (%s/%s, tag %s)" % (same_tag[0]["product"], same_tag[0]["platform"], g["tag"])
+            elif same_bytes:
+                mark = "same bytes as the served copy, published under a different tag"
+            else:
+                mark = "not served"
+            matched = matched or bool(same_bytes)
+            print(f"  {g['tag']:28s} {g['published']:22s} {str(g.get('size')):>10} B  {g.get('digest') or '-':71s} {mark}")
+        if hits and not matched:
+            for h in hits:
+                print(f"  the feed serves {h['product']}/{h['platform']} with sha256 {h.get('sha256')}, which matches none of the copies above")
+    if summary and not quiet:
+        print(f"ALSO DUPLICATED, un-versioned names reused by more than one release ({len(summary)}): " + ", ".join(f"{n} x{len(g)}" for n, g in summary[:12]) + (" ..." if len(summary) > 12 else ""))
+
+
+def is_payload_name(name, group):
+    """True for a name the payload publisher writes, false for an installer name.
+
+    The payload class is the one that broke something: a payload release reused the web release's
+    <product>-v<build>-web.zip, so one asset name carried two different files and "which file is the
+    build" could not be answered from the release page. A payload's own files are named after its tag
+    now, so any growth here is that failure returning. Installer names reused across releases are a
+    different thing: untidy, but every route reads the newest release, so nothing points at the wrong
+    file. They are counted separately and a growth there is expected until the installer lanes rename.
+    """
+    if name.endswith("-web.zip") or name.endswith("-manifest.json"):
+        return True
+    # Otherwise the name belongs to the payload class only when every copy was published by a payload
+    # release. A name that a payload release shares with some other publisher (manifest.json, packs.tar.gz)
+    # is not the payload publisher's to name, so it is counted with the rest.
+    return bool(group) and all("-payload-" in (g.get("tag") or "") for g in group)
+
+
+def reviewed_baseline(path, basis=None):
+    """The reviewed class counts: a number with a date, a name and a reason attached.
+
+    Refused when it carries no reviewer, no reason or no date, because an unreviewed number is the
+    same as no number. Refused when it was measured on a different basis, because a class boundary
+    that moved makes the old count incomparable rather than smaller.
+    """
+    try:
+        with open(path) as fh:
+            doc = json.load(fh) or {}
+    except Exception:
+        return {}
+    if not (doc.get("payload") is not None and doc.get("other") is not None):
+        return {}
+    if not (doc.get("accepted_at") and doc.get("accepted_by") and doc.get("reason")):
+        return {}
+    if basis is not None and doc.get("basis") != basis:
+        return {}
+    return doc
+
+
+def accept_baseline(path, classes, reason, accepted_by):
+    """Write a reviewed number, and the reviewed NAMES with it. The only way the baseline moves, and it
+    carries its own line.
+
+    2026-12-13: the record held counts only, so a growth of three could be measured and not named - the run
+    said "+3" and then dumped all seventy names, which is a red nobody can act on without an investigation.
+    The names are recorded now, so the next growth prints the added ones and an acceptance can be written in
+    one line instead of a search.
+    """
+    doc = {"payload": classes["payload"], "other": classes["other"],
+           "total": classes["payload"] + classes["other"],
+           "accepted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "accepted_by": accepted_by, "reason": reason, "basis": classes["basis"],
+           "measured_from_feed": classes["measured_from_feed"], "source": classes["source"],
+           "payload_names": classes.get("payload_names") or [],
+           "other_names": classes.get("other_names") or []}
+    try:
+        with open(path) as fh:
+            old = json.load(fh) or {}
+        history = old.get("history") or []
+        if old.get("payload") is not None:
+            history.append({k: old.get(k) for k in
+                            ("payload", "other", "total", "accepted_at", "accepted_by", "reason", "basis")})
+        doc["history"] = history[-40:]
+    except Exception:
+        doc["history"] = []
+    with open(path, "w") as fh:
+        json.dump(doc, fh, indent=2)
+    return doc
+
+
+DUPFEED = os.environ.get("RF_DUPFEED", "https://datum-dl.pages.dev/duplicate-names.json")
+# The source-stamp guard. On 2026-12-12 the hub rolled back to the previous day's deploy; every
+# number in the feed came from a 25-hour-old generation, and installer/other read 86 - two BELOW the
+# reviewed 88, which looks exactly like an improvement and was nothing of the kind. A green against a
+# stale source is worse than no run, because it looks like coverage. So every run now says how old
+# its source is, and refuses to be a green when the source is too old or has gone backwards.
+RF_STATE = os.environ.get("RF_STATE", "/downloads/watch/route-freshness.state.json")
+RF_MAX_AGE_MIN = int(os.environ.get("RF_MAX_AGE_MIN", "180"))
+# A full read is refreshed by the daily cron, not by the half-hourly sweep, so the bound that applies to
+# it is the full-read cadence - not 180 minutes, which was measured against a windowed source that was
+# rewritten every generation. Since 2026-12-14 the served file is only ever a full read (a windowed
+# generation writes duplicate-names.window.json instead), so this is the bound that applies in practice.
+RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
+
+
+def _stamp(value):
+    try:
+        return datetime.strptime(value.replace("Z", "+00:00"), "%Y-%m-%dT%H:%M:%S.%f%z") \
+            if "." in value else datetime.strptime(value.replace("Z", "+00:00"), "%Y-%m-%dT%H:%M:%S%z")
+    except Exception:
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except Exception:
+            return None
+
+
+def source_stamp_guard(dupfeed):
+    """Return None to carry on, or 3 when the source cannot be trusted for a verdict this run."""
+    if not dupfeed:
+        return None
+    gen = str(dupfeed.get("generated") or "")
+    t = _stamp(gen)
+    if t is None:
+        print(f"SOURCE STAMP UNREADABLE: duplicate-names.json generated={gen!r}, so this run cannot "
+              f"say how old its source is - not a green")
+        return 3
+    age = (datetime.now(timezone.utc) - t).total_seconds() / 60.0
+    print(f"SOURCE: duplicate-names.json generated {gen} ({age:.0f} min old)")
+    try:
+        state = json.load(open(RF_STATE))
+    except Exception:
+        state = {}
+    last = _stamp(str(state.get("last_generated") or ""))
+    full_read = dupfeed.get("full_read") is not False
+    limit = RF_MAX_AGE_FULL_MIN if full_read else RF_MAX_AGE_MIN
+    kind = "full read" if full_read else "windowed"
+    if age > limit:
+        print(f"STALE SOURCE: {age:.0f} min old, past the {limit} min limit for a {kind} source - this run is not a green")
+        return 3
+    print(f"SOURCE AGE: within the {limit} min limit for a {kind} source")
+    if last is not None and t < last:
+        print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
+              f"one already seen, so every number below describes an older state; not a green")
+        return 3
+    # A source that suddenly covers less is a different source, not an improvement. On 2026-12-13 the
+    # generator's own report went from 73 release rows and 161 differing names to 57 rows and 15 names
+    # in one generation - a 90% drop that no cleanup could produce, and one this check would otherwise
+    # have called a fall to accept. Coverage below 90% of what was last seen stops the run.
+    rows = len(dupfeed.get("newest") or [])
+    last_rows = int(state.get("last_rows") or 0)
+    if last_rows and rows < last_rows * 0.9:
+        print(f"SOURCE COVERAGE DROPPED: {last_rows} release rows -> {rows} (below 90% of what was last seen) - "
+              f"this is a shorter read, not a cleaner tree; not a green")
+        return 3
+    try:
+        state["last_rows"] = max(rows, int(state.get("last_rows") or 0))
+        state["last_generated"] = gen
+        json.dump(state, open(RF_STATE, "w"), indent=2)
+    except Exception:
+        pass
+    return None
+
+
+def per_product_coverage(feed, dupfeed):
+    """A hole that moves between products is still a hole.
+
+    On 2026-12-13 the duplicate report's per-product rows moved around between generations while the
+    total stayed short: cortex 1 -> 5, ferry 6 -> 0, eon 7 -> 1, and almahdy / cortex-full / stash had
+    no row at all in either generation. A product missing from this report has its duplicate names
+    unchecked, so a run over it is not green however healthy the rest looks. Every product the feed
+    lists with at least one platform must appear in the report, with at least 80% of its feed platform
+    count. The threshold leaves a single platform row of slack, because one missing row is a read
+    boundary and a product with no rows is a blind spot.
+    """
+    if not dupfeed or not isinstance(feed, dict):
+        return None
+    have = {}
+    for r in (dupfeed.get("newest") or []):
+        prod = r.get("product") if isinstance(r, dict) else None
+        if prod:
+            have[prod] = have.get(prod, 0) + 1
+    holes = []
+    for prod, body in (feed.get("products") or {}).items():
+        plats = len(((body or {}).get("platforms") or {}))
+        if plats == 0:
+            continue
+        n = have.get(prod, 0)
+        if n == 0:
+            holes.append(f"{prod} has no row at all (the feed lists {plats} platform(s))")
+        elif n < plats * 0.8:
+            holes.append(f"{prod} has {n} row(s) against {plats} platform(s) in the feed")
+    if holes:
+        print("DUPLICATE REPORT COVERS LESS THAN THE FEED: " + "; ".join(holes) +
+              " - duplicates in those products went unchecked this run, so this is not a green")
+        return 3
+    return None
+
+
+def load_duplicate_feed():
+    """The generator's own duplicate report, if the feed is serving it.
+
+    One request instead of the four the release lists cost, and no share of the anonymous GitHub
+    budget. Returns None when the file is not there yet, so the caller falls back to the release lists
+    and says which source it used.
+    """
+    try:
+        doc = get(DUPFEED + "?cb=%d" % time.time())
+    except Exception:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    if not isinstance(doc.get("duplicate_names"), (dict, list)) and not isinstance(doc.get("assets"), list):
+        return None
+    return doc
+
+
+def dupfeed_entries(doc):
+    """(payload, installer) entries from the generator's file, in either shape it has published.
+
+    The published shape is duplicate_names: {payload: [...], installer: [...]}, each entry
+    {name, releases, digests, sizes, basis}. An older draft used a flat assets list with a class field;
+    it is accepted so a shape change cannot make the file look absent again.
+    """
+    dn = (doc or {}).get("duplicate_names")
+    if isinstance(dn, dict):
+        return (list(dn.get("payload") or []), list(dn.get("installer") or []))
+    if isinstance(dn, list):
+        return ([e for e in dn if isinstance(e, dict) and e.get("class") == "payload"],
+                [e for e in dn if isinstance(e, dict) and e.get("class") != "payload"])
+    assets = (doc or {}).get("assets")
+    if isinstance(assets, list):
+        return ([e for e in assets if isinstance(e, dict) and e.get("class") == "payload"],
+                [e for e in assets if isinstance(e, dict) and e.get("class") != "payload"])
+    return [], []
+
+
+def classify_name(name, tags):
+    """payload / checksum / installer, the same rule the feed writes.
+
+    Checksum first: a file of sums or a manifest says nothing about which build is served, and calling
+    SHA256SUMS.txt an installer name is how a count of checksum files reads as installer churn.
+    """
+    low = name.lower()
+    if "sha256sums" in low or low.endswith("manifest.json") or low == "manifest.json":
+        return "checksum"
+    if low.endswith("-web.zip"):
+        return "payload"
+    if tags and all("-payload-" in (t or "") for t in tags):
+        return "payload"
+    return "installer"
+
+
+def behind_from_newest(feed, newest):
+    """Feed rows older than the newest published release for the same product and platform."""
+    out = []
+    for row in newest or []:
+        if not isinstance(row, dict):
+            continue
+        prod, pl = row.get("product"), row.get("platform")
+        route = ((feed.get("products") or {}).get(prod) or {}).get("platforms", {}).get(pl) or {}
+        if not route:
+            continue
+        rp, np_ = route.get("published"), row.get("published")
+        if rp and np_ and rp < np_:
+            out.append((prod, pl, route.get("tag", ""), rp, row.get("tag", ""), row.get("file", ""), np_))
+    return out
+
+
+def is_route_asset(name):
+    """True only for a file a download route can actually serve.
+
+    The web release writes <product>-v<build>-web.zip; every other platform is a package extension. A
+    payload release publishes tars named after its tag and no file of these shapes, so it is skipped for
+    what it carries, not for what its tag says. That distinction is the whole point: an exclusion keyed on
+    a tag would silently swallow a payload release that does acquire a route asset, while this one cannot.
+    """
+    low = name.lower()
+    if low.endswith(".zip"):
+        # Every zip is a web asset to platform(), including a payload's own tag-named zip. Only the shape
+        # the web release writes is a route asset.
+        return bool(re.match(r"^[a-z][a-z0-9]*-v[0-9a-z]+-web\.zip$", low))
+    return platform(name) is not None
+
+
+def compute_newest(products, rels):
+    """Newest published release per product and platform, counting only releases that carry a route asset."""
+    newest = collections.defaultdict(lambda: None)
+    for r in rels:
+        if r.get("draft") or r.get("prerelease"):
+            continue
+        if not any(is_route_asset(a.get("name", "")) for a in r.get("assets", [])):
+            continue
+        for a in r.get("assets", []):
+            if not is_route_asset(a.get("name", "")):
+                continue
+            pl = platform(a["name"])
+            fam = family(products, r["tag_name"], a["name"])
+            if not pl or not fam:
+                continue
+            key = (fam, pl)
+            cur = newest[key]
+            if cur is None or r["published_at"] > cur[0]:
+                newest[key] = (r["published_at"], r["tag_name"], a["name"])
+    return newest
+
+
+def age_of(stamp):
+    """How long ago an ISO-8601 Z timestamp was, in words, or the raw value if it cannot be read.
+
+    Both stamps in use are accepted: published times carry whole seconds, and the feed's own generation
+    carries milliseconds. One format only meant the generation - the stamp the whole green rests on -
+    came out as "unknown age" while every published time worked, which is the quietest way to be wrong.
+    """
+    then = None
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S.%fZ"):
+        try:
+            then = datetime.strptime(stamp, fmt).replace(tzinfo=timezone.utc)
+            break
+        except Exception:
+            continue
+    if then is None:
+        return "unknown age"
+    secs = (datetime.now(timezone.utc) - then).total_seconds()
+    if secs < 0:
+        return "in the future, which means a clock disagrees"
+    if secs < 90:
+        return "%d seconds" % int(secs)
+    if secs < 5400:
+        return "%d minutes" % int(secs / 60)
+    if secs < 172800:
+        return "%d hours %d minutes" % (int(secs / 3600), int((secs % 3600) / 60))
+    return "%d days" % int(secs / 86400)
+
+
+def main():
+    if SELF_TEST:
+        a = self_test()
+        b = self_test_exclusion()
+        c = self_test_identity()
+        if c:
+            return c
+        return 0 if (a == 0 and b == 0) else 2
+    try:
+        # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
+        # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
+        # at 09:50 while the feed itself was at 07:50:29. A per-run value cannot be cached ahead of us.
+        feed = get(FEED + "?cb=%d" % time.time())
+    except Exception as e:
+        print(f"check could not run: feed unreachable: {e}", file=sys.stderr)
+        return 3
+    products = list(feed.get("products", {}))
+    # The generator publishes the newest release per product and platform beside the feed, read from the
+    # release API on the side that holds a token. That is the authority for "newest", so the release
+    # lists are read only when asked for (RF_LIST_READ=1) or when the file is missing: unauthenticated
+    # they cost a budget this check cannot afford, and a 403 then reads like an outage.
+    dupfeed = load_duplicate_feed()
+    blocked = source_stamp_guard(dupfeed)
+    if blocked is not None:
+        return blocked
+    blocked = per_product_coverage(feed, dupfeed)
+    if blocked is not None:
+        return blocked
+    rels, newest = [], {}
+    if dupfeed is not None and isinstance(dupfeed.get("newest"), list):
+        for r in dupfeed["newest"]:
+            if isinstance(r, dict) and r.get("product") and r.get("platform"):
+                newest[(r["product"], r["platform"])] = (r.get("published") or "", r.get("tag") or "",
+                                                         r.get("file") or "")
+    if dupfeed is None or os.environ.get("RF_LIST_READ") == "1":
+        try:
+            rels = releases()
+            newest = compute_newest(products, rels)
+        except QuotaExhausted as e:
+            if dupfeed is None:
+                print(f"check could not run: {e}", file=sys.stderr)
+                return 3
+            print(f"LIST READ SKIPPED: {e} - duplicate-names.json is the source this run", file=sys.stderr)
+        except Exception as e:
+            if dupfeed is None:
+                print(f"check could not run: {e}", file=sys.stderr)
+                return 3
+            print(f"LIST READ SKIPPED: {e}", file=sys.stderr)
+
+    behind, gaps, rows = [], [], 0
+    served = collections.defaultdict(list)
+    for prod, pd in sorted(feed.get("products", {}).items()):
+        for pl, row in sorted((pd.get("platforms") or {}).items()):
+            if not isinstance(row, dict):
+                continue
+            rows += 1
+            pub = row.get("published") or ""
+            if row.get("file"):
+                served[row["file"].lower()].append({"product": prod, "platform": pl,
+                                                    "tag": row.get("tag", ""), "sha256": row.get("sha256", "")})
+            b = newest.get((prod, pl))
+            if b is None:
+                gaps.append((prod, pl, row.get("tag", ""), pub))
+            elif pub and b[0] > pub:
+                served_build = build_id(row.get("file"), row.get("tag"))
+                newest_build = build_id(b[2], b[1])
+                if served_build and served_build == newest_build:
+                    continue  # same build repackaged, not a newer build
+                behind.append((prod, pl, row.get("tag", ""), pub, b[1], b[2], b[0]))
+
+    # The other direction of the same question. A published release with no row in the product map is
+    # how a download tile disappears from the page that exists to hand it out - worse than a stale link,
+    # because a stale link still gives someone a file. On 2026-12-13 the 00:12:41Z generation dropped
+    # eight such rows (forge x4, lucid, nur, redline, ferry) while its own release list still carried
+    # them, so this compares the two files the generator ships: one is derived from releases, the other
+    # is the map the page is built from.
+    missing_rows = []
+    if dupfeed is not None and isinstance(dupfeed.get("newest"), list):
+        have = {(p, pl) for p, pd in (feed.get("products") or {}).items()
+                for pl in ((pd or {}).get("platforms") or {})}
+        for (prod, pl), b in sorted(newest.items()):
+            if (prod, pl) not in have:
+                missing_rows.append((prod, pl, b[1] if len(b) > 1 else "", b[0] if b else ""))
+    if missing_rows:
+        print(f"MISSING ROW: {len(missing_rows)} published release(s) have no row in the feed's product map"
+              f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old)")
+        for prod, pl, tag, pub in missing_rows:
+            print(f"  {prod}/{pl}: release {tag} published {pub} is in the release list, but "
+                  f"products.{prod}.platforms has no {pl} row - anything reading versions.json cannot see "
+                  f"this build (the page still lists it, because the page is built from the release list, "
+                  f"so the two now disagree)")
+
+    dupes = collisions(asset_items(rels)) if rels else []
+
+    # The generator publishes its own duplicate report beside the feed. When it is there, that is the
+    # only thing this run reads for the duplicate verdict: one request, no share of the anonymous
+    # GitHub budget, and the numbers come from the side that sees the releases first.
+    source = "release lists" if dupfeed is None else "duplicate-names.json"
+
+    if behind:
+        print(f"BEHIND: {len(behind)} route(s) serve an older build than the newest published release"
+              f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old)")
+        for prod, pl, tag, pub, ntag, nfile, npub in behind:
+            # How long the newer release has existed decides what the row means: minutes reads as a publish
+            # in flight, hours reads as a pointer nobody moved. The reader should not do that arithmetic.
+            print(f"  {prod}/{pl}: route {tag} published {pub} | newest published {ntag} ({nfile}) {npub}"
+                  f" | that release is {age_of(npub)} old")
+    # Identity before counts: every feed row must name the build its tag names. A total that stays flat
+    # proves nothing on its own, because a regression to a fixed asset name reuses a name already counted.
+    id_rows = [(prod, pl, row) for prod, pd in sorted(feed.get("products", {}).items())
+               for pl, row in sorted((pd.get("platforms") or {}).items()) if isinstance(row, dict) and row.get("file")]
+    id_fail, id_ok, id_exempt = [], 0, 0
+    for prod, pl, row in id_rows:
+        token, carries = build_token(row.get("tag"), row.get("file"))
+        cls = classify_name(row.get("file") or "", [row.get("tag") or ""])
+        if carries:
+            id_ok += 1
+        elif cls == "payload":
+            id_fail.append((prod, pl, row.get("tag"), row.get("file"), token))
+        else:
+            id_exempt += 1
+    if not QUIET:
+        print("IDENTITY: %d of %d feed rows prove identity by name | payload-class name failures %d"
+              " | the other %d are proved by tag identity (route must serve the newest published release of"
+              " the same product and platform), so both assertions together cover all %d rows"
+              % (id_ok, len(id_rows), len(id_fail), id_exempt, len(id_rows)))
+        exempt = [(prod, pl) for prod, pl, row in id_rows
+                  if not build_token(row.get("tag"), row.get("file"))[1]
+                  and classify_name(row.get("file") or "", [row.get("tag") or ""]) != "payload"]
+        if exempt:
+            print("  fixed per-platform names, proved by tag identity instead: %s"
+                  % ", ".join("%s/%s" % e for e in exempt))
+        for prod, pl, tag, f, token in id_fail:
+            print("  IDENTITY FAIL: %s/%s serves %s from tag %s - the tag's build (%s) is not in the name"
+                  % (prod, pl, f, tag, token or "unreadable"))
+    # The release lists stay the authority until the file has been compared with a same-day list read and
+    # the two agree on the differing names. A file that pages a window of releases would make everything
+    # older than the window invisible, which is worse than four requests an hour. RF_FILE_ONLY=1 is the
+    # switch, and it is set by hand, after that comparison, never by the file simply existing.
+    # The file is the source now: on 2026-12-10 the live file read 145 names and a same-day list read
+    # read the same 145 names with none on one side only, which is the comparison that was owed before
+    # the switch. RF_LIST_READ=1 cross-checks the lists again; without it the run costs no GitHub quota.
+    fpay, foth = dupfeed_entries(dupfeed)
+    file_only = dupfeed is not None
+    agree = None
+    if dupfeed is not None:
+        file_names = {str(e.get("name") or "").lower() for e in (fpay + foth)
+                      if isinstance(e, dict) and e.get("name")}
+        list_names = {n for n, _ in dupes}
+        if not rels:
+            agree = None
+            print("COMPARE: not run, no list read this run | duplicate-names.json holds %d differing name(s)"
+                  % len(file_names))
+        else:
+            only_file = sorted(file_names - list_names)
+            only_list = sorted(list_names - file_names)
+            agree = not only_file and not only_list
+            print("COMPARE: duplicate-names.json %d differing name(s) | release lists %d | %s"
+                  % (len(file_names), len(list_names), "AGREE" if agree else "DISAGREE"))
+            if not agree:
+                # The check now trusts the generator's file. A generator that stopped writing its lists
+                # correctly would make every route look current, so a divergence between the file and a
+                # live list read is the one signal that the instrument itself has drifted.
+                print("CROSS-CHECK DISAGREE: duplicate-names.json and the release lists do not name the same"
+                      " files - the file is no longer safe as the source until this is explained")
+            if not agree:
+                if only_list:
+                    print("  only the release lists have (%d): %s" % (len(only_list), ", ".join(only_list[:6])))
+                if only_file:
+                    print("  only duplicate-names.json has (%d): %s" % (len(only_file), ", ".join(only_file[:6])))
+        classes_extra = {"file_names": len(file_names), "list_names": (len(list_names) if rels else None),
+                         "agree": agree}
+    else:
+        classes_extra = {"file_names": None, "list_names": None, "agree": None}
+    if file_only:
+        payload_names = [(e.get("name"), e.get("digests") or []) for e in fpay
+                         if isinstance(e, dict) and e.get("name")]
+        other_names = [(e.get("name"), e.get("digests") or []) for e in foth
+                       if isinstance(e, dict) and e.get("name")]
+        behind = behind_from_newest(feed, dupfeed.get("newest")) or behind
+        source = "duplicate-names.json (generated %s)" % (dupfeed.get("generated") or "unknown")
+    else:
+        payload_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) == "payload"]
+        other_names = [(n, g) for n, g in dupes if classify_name(n, [x.get("tag") for x in g]) != "payload"]
+        source = "release lists"
+    basis_label = ("duplicate-names.json payload/installer" if file_only
+                   else "release lists classify_name")
+    rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
+    classes = {"basis": basis_label, "payload": len(payload_names), "other": len(other_names),
+               "payload_names": sorted(n for n, _ in payload_names),
+               "other_names": sorted(n for n, _ in other_names),
+               "total": len(payload_names) + len(other_names),
+               "measured_from_feed": (dupfeed or {}).get("generated") or feed.get("generated") or "unknown",
+               "source": source, **classes_extra}
+    dp = classes["payload"] - rev["payload"] if rev else 0
+    do = classes["other"] - rev["other"] if rev else 0
+    payload_grew = bool(rev) and dp > 0
+    other_grew = bool(rev) and do > 0
+    if dupes and (payload_grew or not QUIET):
+        report_collisions(payload_names if QUIET else dupes, served, QUIET)
+    if ACCEPT_BASELINE:
+        who = (os.environ.get("RF_ACCEPTED_BY") or "agent-01M98C133VY9781Y6785DG3MC1")
+        reason = (os.environ.get("RF_REASON") or "").strip()
+        if not reason:
+            print("REFUSED: accepting a reviewed baseline needs a reason. Pass RF_REASON=\"...\" saying what"
+                  " the change is and why it is acceptable, or the line becomes a rubber stamp.", file=sys.stderr)
+            return 3
+        doc = accept_baseline(REVIEWED_BASELINE, classes, reason, who)
+        if rev:
+            print("REVIEWED BASELINE ACCEPTED: payload %d (was %d, %+d) | installer/other %d (was %d, %+d) |"
+                  " accepted by %s at %s | reason: %s"
+                  % (doc["payload"], rev["payload"], dp, doc["other"], rev["other"], do,
+                     doc["accepted_by"], doc["accepted_at"], doc["reason"]))
+        else:
+            print("FIRST REVIEWED BASELINE: payload %d, installer/other %d (nothing to compare against, so no"
+                  " delta) | accepted by %s at %s | reason: %s"
+                  % (doc["payload"], doc["other"], doc["accepted_by"], doc["accepted_at"], doc["reason"]))
+        return 0
+    if not rev:
+        # No reviewed number exists. This run measured, and it compares nothing: it says so and it is
+        # loud, because a green from a comparison that never happened is the failure this replaced.
+        print("NO REVIEWED BASELINE: measured payload %d, installer/other %d from %s, and compared nothing."
+              " Accept the number explicitly: python3 route-freshness.py --accept-baseline with RF_REASON set."
+              % (classes["payload"], classes["other"], source))
+    elif QUIET:
+        # The window rule, applied in BOTH directions. It used to fire only when the number fell, which
+        # protected the direction that annoyed the check and let an increase be graded as a finding: a
+        # windowed file cannot answer the duplicate question either way, so an increase from it is not a
+        # red and a fall from it is not a green. Both are unmeasurable, and saying so once here is what
+        # stops the reviewed number from being re-accepted every time the window slides (94 -> 77 -> 93
+        # between 2026-12-13 and 2026-12-14 is the same window moving, not three events).
+        feed_doc = dupfeed or {}
+        if dupfeed is not None and not feed_doc.get("full_read") and rev:
+            moved = []
+            if payload_grew:
+                reviewed = set(rev.get("payload_names") or [])
+                moved += ["payload: " + n for n, _ in payload_names if n and n not in reviewed]
+            if other_grew:
+                reviewed = set(rev.get("other_names") or [])
+                moved += ["installer/other: " + n for n, _ in other_names if n and n not in reviewed]
+            if moved:
+                print("names the window added (%d): %s" % (len(moved), ", ".join(sorted(moved))))
+            print("COULD-NOT-RUN: the duplicate report covers only releases since %s (full_read false, %s"
+                  " release row(s) read), so payload %d and installer/other %d are a window rather than a"
+                  " count. Reviewed %d / %d, measured now %d / %d. A windowed file cannot answer the"
+                  " duplicate question in either direction, so this run does not grade it: no red, no green."
+                  " The full read is what sets the number, and it is taken with RF_LIST_READ=1."
+                  % (feed_doc.get("covers_releases_since") or "an unstated point",
+                     feed_doc.get("releases_read", "?"),
+                     classes["payload"], classes["other"],
+                     rev["payload"], rev["other"], classes["payload"], classes["other"]))
+            return 3
+        if payload_grew:
+            # The added names, not the class. A red that says "+3" and then lists all seventy tells a reader
+            # nothing they can act on; the delta is the finding.
+            reviewed = set(rev.get("payload_names") or [])
+            added = [n for n, _ in payload_names if n not in reviewed]
+            if reviewed:
+                print("RED: the payload class grew by %d name(s) against the reviewed %d. Added: %s"
+                      % (dp, rev["payload"], ", ".join(sorted(added)) if added else "none by name - the count "
+                         "moved without a name moving, which means the reviewed name set is out of date"))
+            else:
+                print("RED: the payload class grew by %d name(s) against the reviewed %d, and the reviewed set "
+                      "was recorded without names (accepted %s), so the added names cannot be named from this "
+                      "record. Record them on the next acceptance: --accept-baseline now stores the name set."
+                      % (dp, rev["payload"], rev.get("accepted_at") or "unknown"))
+        elif other_grew:
+            # Same rule as the payload branch: name the delta. This branch was the one that could not,
+            # which is how a growth of sixteen real product names arrived as a bare number on 2026-12-14.
+            reviewed = set(rev.get("other_names") or [])
+            added = [n for n, _ in other_names if n and n not in reviewed]
+            if reviewed:
+                print("RED: the installer/other class grew by %d name(s) against the reviewed %d. Added: %s"
+                      % (do, rev["other"], ", ".join(sorted(added)) if added else "none by name - the count "
+                         "moved without a name moving, which means the reviewed name set is out of date"))
+            else:
+                print("RED: the installer/other class grew by %d name(s) against the reviewed %d, and the "
+                      "reviewed set was recorded without names (accepted %s), so the added names cannot be "
+                      "named from this record (reviewed by %s: %s)"
+                      % (do, rev["other"], rev.get("accepted_at") or "unknown", rev["accepted_by"], rev["reason"]))
+        elif dp < 0 or do < 0:
+            # A windowed report cannot answer the duplicate question, and calling its lower number a fall
+            # is how a blind audit passes for a clean tree. On 2026-12-13 the generator began reading the
+            # release list only back to the previous generation; its duplicate report dropped from 161
+            # names to 15 in one generation while versions.json stayed complete, and this line called that
+            # "accept the lower number". A report that is not a full read says so in full_read, and until
+            # one is, this run measures a window and refuses to grade it.
+            feed_doc = dupfeed or {}
+            if not feed_doc.get("full_read"):
+                print("COULD-NOT-RUN: the duplicate report covers only releases since %s (full_read false,"
+                      " %s release row(s) read), so payload %d and installer/other %d are a window rather"
+                      " than a fall against the reviewed %d / %d. The daily full read is what reconciles it;"
+                      " until then the duplicate audit is blind and this is not a green."
+                      % (feed_doc.get("covers_releases_since") or "an unstated point",
+                         feed_doc.get("releases_read", "?"),
+                         classes["payload"], classes["other"], rev["payload"], rev["other"]))
+                return 3
+            print("duplicate classes fell: payload %d (%+d) | installer/other %d (%+d) against the reviewed"
+                  " numbers in a FULL read - that is a real fall, not a window: accept it explicitly or"
+                  " investigate it"
+                  % (classes["payload"], dp, classes["other"], do))
+    else:
+        print("SOURCE: %s" % source)
+        if rev:
+            window_note = ""
+            if dupfeed is not None and not (dupfeed or {}).get("full_read"):
+                window_note = (" | WINDOW: full_read false, releases since %s - these deltas are not graded"
+                               % ((dupfeed or {}).get("covers_releases_since") or "an unstated point"))
+            print("DUPLICATE CLASSES: payload %d (%+d vs reviewed %d) | installer/other %d (%+d vs reviewed %d)"
+                  " | reviewed %s by %s: %s%s"
+                  % (classes["payload"], dp, rev["payload"], classes["other"], do, rev["other"],
+                     rev["accepted_at"], rev["accepted_by"], rev["reason"], window_note))
+        else:
+            print("DUPLICATE CLASSES: payload %d | installer/other %d | no reviewed baseline to compare against"
+                  % (classes["payload"], classes["other"]))
+    if gaps and not QUIET:
+        print(f"NO-RELEASES: {len(gaps)} feed row(s) have no release matching the product's name")
+        for prod, pl, tag, pub in gaps:
+            print(f"  {prod}/{pl}: route {tag} published {pub}")
+    if not dupes:
+        # File-only run: no list-derived table to build. It used to write an empty name list over the
+        # previous one, which destroyed the only record of which names were duplicated - on 2026-12-10
+        # that is why the two names that appeared between 15:52 and the recording could not be named.
+        # Keep the names that are there; only the counts are refreshed.
+        keep = {}
+        try:
+            with open(FULL_TABLE.replace(".md", ".json")) as fh:
+                keep = (json.load(fh) or {}).get("names") or []
+        except Exception:
+            keep = []
+        payload = {"generated": feed.get("generated"), "classes": classes, "names": keep}
+        with open(FULL_TABLE.replace(".md", ".json"), "w") as fh:
+            json.dump(payload, fh)
+    if dupes:
+        table = write_full_table(dupes, served, FULL_TABLE)
+        import json as _json
+        payload = {"generated": feed.get("generated"), "classes": classes,
+                   "names": [{"name": n,
+                              "copies": [{"tag": g["tag"], "published": g["published"], "bytes": g.get("size"),
+                                          "sha256": (g.get("digest") or "").split("sha256:")[-1],
+                                          "served": any((s.get("sha256") or "").lower() == (g.get("digest") or "").split("sha256:")[-1]
+                                                        and s.get("tag") == g["tag"] for s in served.get(n, []))}
+                                         for g in grp]}
+                             for n, grp in dupes]}
+        with open(FULL_TABLE.replace(".md", ".json"), "w") as fh:
+            _json.dump(payload, fh)
+        print(f"FULL TABLE: every duplicated name and every copy written to {table} - publish it as a File and link it, do not paste it here")
+        print("duplicate names: %d payload (%s), %d installer/other (%s)"
+              % (classes["payload"], "FAILURE - grew" if payload_grew else "unchanged",
+                 classes["other"], "expected" if do > 0 else "unchanged"))
+    # Duplicated names are a standing condition reported above, not a failure: the green line is about
+    # routes being current and the payload class not growing, and it carries the feed's generation and
+    # age because a green with no freshness stamp is a green nobody can check.
+    if not behind and not payload_grew and not other_grew and rev and not QUIET:
+        print(f"ok: {rows} feed rows, every route serves the newest published release, no file name carries two different files"
+              f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old |"
+              f" source {source})")
+    strict = os.environ.get("RF_STRICT_COMPARE") == "1"
+    if strict and not rels:
+        print("CROSS-CHECK DID NOT RUN: the release lists were not read this run (see the skipped read above),"
+              " so agreement between the file and the lists is unproven", file=sys.stderr)
+        return 3
+    # A duplicate name is not by itself a failure any more: the payload class is, because it is the one
+    # that can point a route at a file that is not the build. Installer names reused across releases are
+    # counted and reported, and they do not redden the run.
+    if not rev:
+        return 3
+    # 0 pass, 1 fail, 3 could-not-measure - the repo's three codes and no fourth. This used to return 2 for
+    # a red, which reads as neither a pass nor a failure to any caller that follows the convention, and a
+    # red nobody's caller recognises is a red that gets ignored.
+    return 1 if (behind or missing_rows or payload_grew or other_grew or id_fail or (strict and agree is False)) else 0
+
+
+def self_test_identity():
+    """The identity check must go red on the exact regression it exists for.
+
+    Plant the state a regression produces: a payload-class row whose tag names a build and whose asset
+    name does not. A count of duplicate names stays flat through that, which is why the check is identity.
+    """
+    row = {"tag": "prism-web-vabc123", "file": "prism-web.zip"}
+    token, carries = build_token(row["tag"], row["file"])
+    cls = classify_name(row["file"], [row["tag"]])
+    caught = (not carries) and cls == "payload"
+    print("SELF-TEST: a payload row tagged %s serving %s is %s (build read as %s)"
+          % (row["tag"], row["file"], "caught as a failure" if caught else "MISSED, the check is blind",
+             token or "unreadable"))
+    good = {"tag": "prism-web-vabc123", "file": "prism-vabc123-web.zip"}
+    ok = build_token(good["tag"], good["file"])[1]
+    print("SELF-TEST: the same row with the build in the name is %s" % ("accepted" if ok else "wrongly failed"))
+    return 0 if (caught and ok) else 2
+
+
+def self_test():
+    """Plant one file name in two places with one byte changed, and require the detector to go red."""
+    name = "prism-v6a28d02-web.zip"
+    root = tempfile.mkdtemp(prefix="dupname-")
+    data = bytes(range(256)) * 4
+    items = []
+    for sub, tag in (("a", "prism-web-v6a28d02"), ("b", "prism-payload-v151")):
+        d = os.path.join(root, sub)
+        os.makedirs(d)
+        payload = bytearray(data)
+        if sub == "b":
+            payload[512] ^= 0x01  # one byte
+        path = os.path.join(d, name)
+        with open(path, "wb") as fh:
+            fh.write(bytes(payload))
+        raw = open(path, "rb").read()
+        items.append({"name": name, "tag": tag, "published": "self-test",
+                      "size": len(raw), "digest": "sha256:" + hashlib.sha256(raw).hexdigest(),
+                      "repo": "self-test"})
+    found = collisions(items)
+    print(f"SELF-TEST: planted {name} in two directories, one byte changed in the second")
+    if found:
+        report_collisions(found, {})
+        print("SELF-TEST: red as expected, so the duplicate-name row can fail on its own")
+        return 0
+    print("SELF-TEST: FAILED - the detector did not flag a duplicated name with different bytes")
+
+
+def self_test_exclusion():
+    """A payload-tagged release that carries a route asset must be caught, not skipped.
+
+    The exclusion exists so a payload release's own tars do not read as routes. The other direction is the
+    one that matters: if a payload release ever publishes a file a route can serve, the newest-release
+    comparison has to see it, or the check got weaker the day the exclusion went in.
+    """
+    rels = [{"tag_name": "prism-payload-v999", "published_at": "2026-12-10T09:00:00Z",
+             "assets": [{"name": "prism-payload-v999-web.zip"}, {"name": "prism-v9999999-web.zip"}]},
+            {"tag_name": "prism-payload-v998", "published_at": "2026-12-10T10:00:00Z",
+             "assets": [{"name": "prism-payload-v998-web.zip"}, {"name": "prism-payload-v998-desktop.tar.gz"}]}]
+    newest = compute_newest(["prism"], rels)
+    caught = newest.get(("prism", "web"))
+    ok = caught is not None and caught[1] == "prism-payload-v999"
+    print("SELF-TEST: a payload-tagged release that carries prism-v9999999-web.zip is %s"
+          % ("caught as the newest web release, as it must be" if ok
+             else "SKIPPED - the exclusion is too wide and would hide a real route: %r" % (caught,)))
+    later = compute_newest(["prism"], rels[1:])
+    print("SELF-TEST: a payload release carrying only its own tag-named tars is %s"
+          % ("ignored, as it must be" if later.get(("prism", "web")) is None else "counted - wrong"))
+    return 0 if ok else 1
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -129,14 +129,21 @@ async function cdp(wsUrl) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  if (!fs.existsSync(path.join(root, 'index.html'))) { measure('no tree at ' + root); return finish(); }
-  const server = await serve();
-  const url = 'http://127.0.0.1:' + port + '/';
+  /* --url tests a tree that is already served somewhere (the Pages deployment), which is the only way to
+   * prove the thing a person actually opens: the local harness proves the tree, the served URL proves the
+   * deployment, and they are not the same claim. */
+  const remote = opt('--url');
+  let server = null;
+  if (!remote) {
+    if (!fs.existsSync(path.join(root, 'index.html'))) { measure('no tree at ' + root); return finish(); }
+    server = await serve();
+  }
+  const url = remote || ('http://127.0.0.1:' + port + '/');
   fs.mkdirSync(shots, { recursive: true });
 
   let browser;
-  try { browser = await chrome(); } catch (e) { measure('no browser: ' + e.message); server.close(); return finish(); }
-  if (!browser) { measure('no chrome binary on this machine'); server.close(); return finish(); }
+  try { browser = await chrome(); } catch (e) { measure('no browser: ' + e.message); if (server) server.close(); return finish(); }
+  if (!browser) { measure('no chrome binary on this machine'); if (server) server.close(); return finish(); }
 
   const page = await cdp(browser.ws);
   const evaluate = async (expression) => {
@@ -172,6 +179,19 @@ async function main() {
     /* What a person actually sees, as opposed to what is in the DOM. The console shows a splash while it
      * boots; a DOM that holds an auth box behind a splash is a page that loads, not a console someone can
      * use, and the difference is the whole point of this file. */
+    /* The splash is up while the app boots, so the visibility question is asked of the app, not of the
+     * instant: this waits for the cover to clear (or for the auth box to be visible through it) before it
+     * grades anything. Measured 2026-12-14: asked immediately, the served tree read "in the DOM but not on
+     * screen" and then signed in perfectly - a timing artefact dressed as a verdict. */
+    await waitFor(`(function(){
+      var box=document.getElementById('authbox');
+      if (box && box.offsetParent!==null && getComputedStyle(box).display!=='none') return true;
+      var cover=[...document.body.querySelectorAll('div,section')].filter(function(e){
+        var r=e.getBoundingClientRect(), s=getComputedStyle(e);
+        return r.width>=innerWidth*0.9 && r.height>=innerHeight*0.9 && s.position==='fixed' && s.display!=='none' && Number(s.opacity)!==0;
+      });
+      return cover.length===0;
+    })()`, 20000);
     const visible = await evaluate(`(function(){
       var box=document.getElementById('authbox');
       var shown=!!box && box.offsetParent!==null && getComputedStyle(box).display!=='none';
@@ -212,11 +232,54 @@ async function main() {
 
     if (has('--sign-out-first')) {
       await evaluate("fetch('/logout',{method:'POST'}).catch(()=>{})");
+      await evaluate("try{sessionStorage.removeItem('sx-key')}catch(e){}");
       await page.send('Page.navigate', { url });
-      await waitFor("!!document.getElementById('authbox')");
+      /* Wait for the form itself, not for the box that holds it: the box exists before the app has drawn
+       * the inputs into it, and a test that types into a box with no inputs fails for a reason that is not
+       * the tree's. */
+      const formBack = await waitFor("!!document.querySelector('#authbox input[type=password]')", 25000);
+      if (!formBack) measure('after signing out the sign-in form did not come back within 25s');
     }
 
-    if (email && password) {
+    if (has('--signup')) {
+      /* A throwaway account, created through the console's own form, because a sign-in proven with a
+       * credential nobody can obtain proves nothing. The email and the password are the caller's, never
+       * printed: a password in a log is a password. */
+      const opened = await evaluate(`(function(){
+        var box=document.getElementById('authbox'); if(!box) return 'no auth box';
+        var b=[...box.querySelectorAll('button')].find(x=>/create account|sign up/i.test(x.textContent));
+        if(!b) return 'the sign-up button is not on screen: '+box.textContent.slice(0,90);
+        b.click(); return 'clicked '+b.textContent.trim();
+      })()`);
+      console.log('note: sign-up: ' + opened);
+      const filled = await waitFor("!!document.querySelector('#authbox input[type=password]')", 10000)
+        && await evaluate(`(function(){
+          var box=document.getElementById('authbox');
+          var inputs=[...box.querySelectorAll('input')];
+          var em=inputs.find(i=>i.autocomplete==='username'||/email/i.test(i.placeholder));
+          var pw=inputs.find(i=>i.type==='password');
+          var nm=inputs.find(i=>/name/i.test(i.placeholder||''));
+          if(!em||!pw||!nm) return 'the sign-up form is not on screen';
+          nm.value=${JSON.stringify(opt('--name', 'IDENT web QA'))}; nm.dispatchEvent(new Event('input',{bubbles:true}));
+          em.value=${JSON.stringify(email)}; em.dispatchEvent(new Event('input',{bubbles:true}));
+          pw.value=${JSON.stringify(password)}; pw.dispatchEvent(new Event('input',{bubbles:true}));
+          var go=[...box.querySelectorAll('button')].find(b=>/^sign up$/i.test(b.textContent.trim()));
+          if(!go) return 'no Sign up button';
+          go.click(); return 'submitted';
+        })()`);
+      if (filled !== 'submitted') fail('sign-up: ' + filled);
+      else {
+        const created = await waitFor("!!sessionStorage.getItem('sx-key')", 25000);
+        if (created) pass('created a throwaway account through the console form and it came back signed in');
+        else {
+          const body = await evaluate("(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,200)");
+          fail('sign-up did not complete; the page says ' + JSON.stringify(body));
+        }
+        await shot('0-signed-up');
+      }
+    }
+
+    if (email && password && !has('--signup-only')) {
       const typed = await evaluate(`(function(){
         var box=document.getElementById('authbox'); if(!box) return 'no auth box';
         var em=[...box.querySelectorAll('input')].find(i=>i.autocomplete==='username'||/email/i.test(i.placeholder));
@@ -234,6 +297,19 @@ async function main() {
         const who = await evaluate("(document.getElementById('authbox')||{}).textContent||''");
         if (signedIn) pass('signed in with email and password: a session token is held and the console rendered its tabs (' + who.trim().slice(0, 60) + ')');
         else fail('sign-in did not complete: auth box reads ' + JSON.stringify(who.trim().slice(0, 120)));
+        /* The app reloads after a sign-in and shows its splash while it boots, so a screenshot taken at the
+         * instant the token appears is a picture of the logo. Wait for the splash to clear before claiming
+         * what a person sees: a screenshot of a splash proves the page loads, which is the thing this test
+         * exists to distinguish from a console someone can use. */
+        const booted = await waitFor(`(function(){
+          var cover=[...document.body.querySelectorAll('div,section')].filter(function(e){
+            var r=e.getBoundingClientRect(), s=getComputedStyle(e);
+            return r.width>=innerWidth*0.9 && r.height>=innerHeight*0.9 && s.position==='fixed' && s.display!=='none' && Number(s.opacity)!==0;
+          });
+          return cover.length===0 && document.body.innerText.trim().length>0;
+        })()`, 25000);
+        if (booted) pass('the console came up after sign-in: the splash cleared and the app is on screen');
+        else measure('the splash did not clear within 25s of signing in, so what a person sees after signing in is the IDENT mark and nothing else');
         await shot('2-signed-in');
       }
     }
@@ -258,7 +334,7 @@ async function main() {
   } finally {
     page.close();
     browser.child.kill('SIGKILL');
-    server.close();
+    if (server) server.close();
   }
   return finish();
 }

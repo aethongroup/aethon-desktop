@@ -241,18 +241,18 @@ window.LUCIDTR["xh-ZA"] = {
  "/undo — take the last change back": "/hlehlisa — buyisela utshintsho lokugqibela",
  "/save — save to this device": "/gcina — gcina kwesi sixhobo",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Nantoni na eyenye ngumyalelo: ibuya iyonke ifayile, nge diff kunye Hlehlisa.",
- "No project open. Start one in Code Canvas.": "Akukho projekthi ivuliweyo. Qala enye kwiKhowudi yeCanvas.",
+ "No project open. Start one in Code Canvas.": "Akukho projekthi ivuliweyo. Qala enye kwCode Canvas.",
  "lines": "imigca",
  "Name a file: /open index.html": "Xela ifayile: /vula index.html",
  "cut here, the file is longer": "sika apha, ifayile inde",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Ibhokisi yesanti. Ifunda kwaye ihlele iprojekthi yeKhowudi yeCanvas kwesi sixhobo, akukho nto iyenye.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Ibhokisi yesanti. Ifunda kwaye ihlele iprojekthi Code Canvas kwesi sixhobo, akukho nto iyenye.",
  "Cancel": "Rhoxisa",
  "ran": "baleka",
  "Already running. Stop it first.": "Sele ibaleka. Yiyeke kuqala.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Qhuba le projekthi kwibhokisi yesanti? Ayinakufunda iifayile zakho okanye ifikelele kwinethiwekhi.",
  "Cancelled. Nothing ran.": "Irhoxisiwe. Akukho nto ibalekayo.",
  "Could not read the project.": "Ayikwazanga ukufunda iprojekthi.",
- "The project is empty. Open Code Canvas and write something first.": "Iprojekthi ayinanto. Vula iKhowudi yeCanvas kwaye ubhale into kuqala.",
+ "The project is empty. Open Code Canvas and write something first.": "Iprojekthi ayinanto. Vula Code Canvas kwaye ubhale into kuqala.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Ukubaleka kwibhokisi yesanti. Isiphumo sibonakala ngezantsi; Ukuma kusecaleni kwegalelo.",
  "Stopped.": "Kumisiwe.",
  "Undo": "qhaqha",
@@ -307,4 +307,4 @@ window.LUCIDTR["xh-ZA"] = {
  "Mini games": "Imidlalo encinci",
  "Small offline games that run inside the app.": "Imidlalo emincinci engaxhunyiwe kwi-intanethi eqhuba ngaphakathi kwi-app.",
  "The preview did not open. Try again.": "Umboniso awuvulekanga. Zama kwakhona."
-};
+,"Follow the phone":"Landela ifowuni","Could not check for updates.":"Ayikwazanga ukujonga uhlaziyo.","{n} chats":"{n} iincoko","Attachments not ready":"Iziqhoboshelo azikalungi","Audio saved ✓":"Isandi sigciniwe ✓","Could not add the photo":"Ayikwazanga ukongeza ifoto","Full backup exported ✓":"Ugcino olupheleleyo luthunyelwe ngaphandle ✓","Kept on your device, and not removed when a chat is deleted.":"Igcinwe kwisixhobo sakho, kwaye ayisuswanga xa incoko icinyiwe.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Ifuna i-intanethi kube kanye ukulanda ithala leencwadi le-3D. Emva koko ibaleka kwi-cache.","No conversation":"Akukho ncoko","No projects yet":"Akukho projekthi okwangoku","No saved attachments yet":"Akukho ziqhoboshelo zigciniweyo okwangoku","No saved code yet. In any reply with code, tap “Save code”.":"Akukho khowudi egciniweyo okwangoku. Kuyo nayiphi na impendulo enekhowudi, cofa \"Gcina ikhowudi\".","Not a valid backup":"Ayilulo ugcino olusebenzayo","Nothing to read":"Akukho nto yokufunda","Popup blocked":"I-popup ivaliwe","Preparing…":"Iyalungiselela...","Project name":"Igama leprojekthi","Projects group chats. Deleting a project only removes its name; the chats stay.":"Iiprojekthi zengxoxo zeqela. Ukucima iprojekthi kususa igama layo kuphela; izingxoxo zihlala.","Removed; chats kept":"Isusiwe; iincoko zigciniwe","Restored — reloading":"Ibuyiselwe — iyalayisha kwakhona","Save audio":"Gcina isandi","Saved to codes":"Igcinwe kwiikhowudi","code":"ikhowudi"};

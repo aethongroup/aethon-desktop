@@ -5,12 +5,13 @@ The icon is a vector on the adaptive canvas and the only thing that proves it is
 A preview drawn from the same numbers is not that, and a photograph carried out of the runner is not a
 verdict. So this reads the screenshot where it was taken and says what it measured:
 
-  * the accent #148F59 is present, and the ring it forms has a centre and a radius;
-  * the ring covers the arc the design covers (-90 to 220 degrees) and not the gap (220 to 270);
-  * the gap carries the faint tail: its mean colour is the plate's own colour at 85%, which is what
-    "15% black over #FAFCFB" is. Opaque black, a missing tail and a wash of the wrong strength are three
-    different failures with three different numbers;
-  * the arrow fills a share of the inner disc, so the mark is this product's and not some other ring.
+  * the accent #148F59 is present, and it forms one solid mass whose bounding box is the mark's own;
+  * the mouth: the column through the middle of that box is clear of the accent from the top edge down at
+    least MOUTH_DEPTH of the mark's height, and the accent is there again below it - a notch cut into the
+    top with a floor under it, which is the vessel's defining feature;
+  * the lips: at the top edge the accent stands on both sides of the mouth and not across it, so the mouth
+    is open at the top rather than a hole punched in the middle;
+  * the foot: the mark is narrower near its bottom than at its top edge, which is the taper.
 
 Nothing here needs anything but the standard library: a PNG decoder is forty lines, and the alternative is a
 dependency the runner may not have. Exit 0 all four hold, 1 one of them does not, 3 the screenshot could not
@@ -22,13 +23,10 @@ import sys
 import zlib
 
 ACCENT = (0x14, 0x8F, 0x59)
-RING_ARC = (-90.0, 220.0)      # the arc the design draws
-GAP_ARC = (220.0, 270.0)       # the arc it leaves for the tail
-TAIL_SECTOR = (226.0, 264.0)   # where the tail is measured, inside the gap so the ends do not count
-# The design's own proportions, from the vector: circle radius 146 units, stroke 26, arrow inside.
-RING_INNER_RATIO = (146 - 13) / 159.0
-PLATE_PROBE_RATIO = 1.30       # outside the ring, still on the plate
-ARROW_RATIO = 0.70             # the arrow lives well inside the ring's inner edge
+MOUTH_DEPTH = 0.30      # the mouth reaches at least this share of the mark's height below its top edge
+MOUTH_TOP = 0.08        # the row the lips are measured on, as a share of the mark's height below the top
+LIP_SHARE = 0.10        # each lip is at least this share of the mark's width on that row
+FOOT_SHARE = 0.80       # the mark near its foot is at most this share of its top-edge width
 
 
 def unreadable(msg):
@@ -107,9 +105,9 @@ def main():
     w, h, ch, rows = read_png(path)
     print("  icon: screenshot %dx%d, %s" % (w, h, path))
 
-    # 1. the accent, and the ring it forms. A phone screenshot is two and a half million pixels and this runs
-    # in plain Python on a runner, so a large screen is sampled every other pixel: the icon is over a hundred
-    # pixels across, and a halved grid still has thousands of pixels on the ring.
+    # 1. the accent, and the box it draws. A phone screenshot is two and a half million pixels and this
+    # runs in plain Python on a runner, so a large screen is sampled every other pixel: the icon is over a
+    # hundred pixels across, and a halved grid still has thousands of pixels on the mark.
     step = 2 if max(w, h) > 1400 else 1
     if step != 1:
         print("  icon: sampling every %dnd pixel of a %dx%d screen" % (step, w, h))
@@ -119,137 +117,76 @@ def main():
             if near(px(rows, ch, x, y), ACCENT):
                 pts.append((x, y))
     if len(pts) < 120:
-        unreadable("only %d pixels of the accent #148F59 anywhere on this screen, so there is no ring of "
+        unreadable("only %d pixels of the accent #148F59 anywhere on this screen, so there is no mark of "
                    "ours on it to judge" % len(pts))
-    # The centre is the accent's bounding box, not the centroid of its pixels: the arrow sits inside the ring
-    # and pulls a centroid towards itself, which shifts the centre and smears every radius measured from it.
-    # The ring is the outermost thing in the mark, so its box is the circle's box.
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
-    cx = (min(xs) + max(xs)) / 2.0
-    cy = (min(ys) + max(ys)) / 2.0
-    r_out = max(max(xs) - min(xs), max(ys) - min(ys)) / 2.0
-    if r_out < 12:
-        unreadable("the accent pixels are all within %0.1f px of their own centre, which is too small to be "
-                   "the icon's ring" % r_out)
-    r_in = r_out * RING_INNER_RATIO
-    print("  icon: %d accent pixels, centre (%0.1f, %0.1f), ring outer radius %0.1f px, inner %0.1f px"
-          % (len(pts), cx, cy, r_out, r_in))
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    mw, mh = x1 - x0 + step, y1 - y0 + step
+    cx = (x0 + x1) / 2.0
+    if mw < 12 or mh < 12:
+        unreadable("the accent's box is %d by %d px, which is too small to read a mark out of" % (mw, mh))
+    print("  icon: %d accent pixels, box x %d..%d y %d..%d (%d by %d px)" % (len(pts), x0, x1, y0, y1, mw, mh))
 
-    # 2. the ring covers its arc and not the gap
-    band = (r_in * 0.92, r_out * 1.04)
-    # The bins have to be as wide as the sampling can resolve. A ring 6 px thick sampled every other pixel
-    # has one sample every ~3 degrees at this radius, so one-degree bins would report a ring drawn all the
-    # way round as 53% covered - a number about the grid, not about the icon. One bin per sample the circle
-    # can hold, and no finer.
-    r_mid = (band[0] + band[1]) / 2.0
-    bin_deg = max(1.0, 360.0 / max(8.0, 2.0 * math.pi * r_mid / step))
-    def covered(lo, hi):
-        # atan2 answers in (-180, 180], and this arc runs from -90 to 220, so the angles above 180 arrive as
-        # negative ones. Without turning them round into the arc's own frame the last 40 degrees can never be
-        # hit, and a ring drawn all the way round reports 87% - the first version of this did exactly that.
-        seen = total = 0
-        a = lo
-        while a < hi:
-            total += 1
-            for (x, y) in pts:
-                d = math.hypot(x - cx, y - cy)
-                if band[0] <= d <= band[1]:
-                    ang = math.degrees(math.atan2(y - cy, x - cx))
-                    while ang < lo:
-                        ang += 360.0
-                    while ang >= lo + 360.0:
-                        ang -= 360.0
-                    if a <= ang < a + bin_deg:
-                        seen += 1
-                        break
-            a += bin_deg
-        return seen, total
-    cov, tot = covered(*RING_ARC)
-    gap, gtot = covered(*GAP_ARC)
-    cov_pct = 100.0 * cov / tot
-    gap_pct = 100.0 * gap / gtot
-    print("  icon: the ring covers %0.0f%% of the %d bins of %0.1f deg over %0.0f..%0.0f deg, and %0.0f%% of "
-          "the %d bins over the gap %0.0f..%0.0f deg" % (cov_pct, tot, bin_deg, RING_ARC[0], RING_ARC[1],
-                                                          gap_pct, gtot, GAP_ARC[0], GAP_ARC[1]))
+    def is_accent(x, y):
+        if not (0 <= x < w and 0 <= y < h):
+            return False
+        return near(px(rows, ch, int(x), int(y)), ACCENT)
 
-    # 3. the tail in the gap, against the plate it sits on
-    tail, plate = [], []
-    for y in range(0, h, step):
-        for x in range(0, w, step):
-            dx, dy = x - cx, y - cy
-            d = math.hypot(dx, dy)
-            ang = math.degrees(math.atan2(dy, dx))
-            if ang < 0:
-                ang += 360
-            if not (TAIL_SECTOR[0] <= ang <= TAIL_SECTOR[1]):
-                continue
-            if band[0] <= d <= band[1]:
-                tail.append(px(rows, ch, x, y))
-            elif r_out * PLATE_PROBE_RATIO - 3 <= d <= r_out * PLATE_PROBE_RATIO + 3:
-                plate.append(px(rows, ch, x, y))
-    if len(tail) < 12 or len(plate) < 12:
-        unreadable("the gap's band carried %d pixels and the plate probe %d, too few to measure a wash"
-                   % (len(tail), len(plate)))
-    tm = tuple(sum(c[i] for c in tail) / float(len(tail)) for i in range(3))
-    pm = tuple(sum(c[i] for c in plate) / float(len(plate)) for i in range(3))
-    ratio = (sum(tm) / 3.0) / max(1.0, sum(pm) / 3.0)
-    # The mean is what a wide band reads, and it is the wrong number to judge a narrow one by: on a small
-    # icon the tail is two or three pixels wide, so every pixel in the band is partly plate and the mean
-    # drifts towards the plate until a tail that is there reads as one that is missing. Antialiasing only
-    # ever lightens, so the dark end of the band is the honest estimator of the fill: the tenth percentile
-    # of the band's brightness, against the plate beside it.
-    bright = sorted((c[0] + c[1] + c[2]) / 3.0 for c in tail)
-    p10 = bright[max(0, int(round(0.10 * (len(bright) - 1))))]
-    p_plate = (sum(pm)) / 3.0
-    ratio_p10 = p10 / max(1.0, p_plate)
-    dark = sum(1 for c in tail if max(c) < 90)
-    dark_pct = 100.0 * dark / len(tail)
-    print("  icon: the tail over %d px reads (%0.0f,%0.0f,%0.0f) mean and %0.0f at its tenth percentile; the "
-          "plate beside it reads (%0.0f,%0.0f,%0.0f); so the tail is %0.0f%% of the plate by the mean and "
-          "%0.0f%% at the dark end, and %0.1f%% of it is below 90 on every channel"
-          % (len(tail), tm[0], tm[1], tm[2], p10, pm[0], pm[1], pm[2], 100.0 * ratio, 100.0 * ratio_p10, dark_pct))
+    # 2. the mouth: the middle column is clear from the top edge down, then has the floor under it
+    clear_run = 0
+    y = y0
+    while y <= y1 and not is_accent(cx, y):
+        clear_run += 1
+        y += 1
+    floor = y
+    depth_share = clear_run / float(mh)
+    print("  icon: the middle column is clear for %d px from the top edge (%.0f%% of the mark's height) and "
+          "the accent starts again at y=%d" % (clear_run, 100.0 * depth_share, floor))
 
-    # 4. the arrow inside the ring
-    # The accent pixels were counted on a grid of every step-th pixel, so each one stands for step squared
-    # of area; without that the arrow reads a quarter of its true share on a halved grid.
-    arrow = sum(1 for (x, y) in pts if math.hypot(x - cx, y - cy) < r_out * ARROW_RATIO)
-    disc = math.pi * (r_out * ARROW_RATIO) ** 2 / float(step * step)
-    arrow_pct = 100.0 * arrow / disc
-    print("  icon: the arrow covers %0.1f%% of the disc inside the ring (%d accent pixels within %0.0f%% of "
-          "the outer radius)" % (arrow_pct, arrow, ARROW_RATIO * 100))
+    # 3. the lips: at the top edge the accent stands on both sides of the mouth, not across it
+    top = y0 + max(1, int(round(MOUTH_TOP * mh)))
+    left = sum(1 for x in range(x0, int(cx - mw * 0.10), step) if is_accent(x, top))
+    right = sum(1 for x in range(int(cx + mw * 0.10), x1 + 1, step) if is_accent(x, top))
+    middle = sum(1 for x in range(int(cx - mw * 0.08), int(cx + mw * 0.08), step) if is_accent(x, top))
+    left_share, right_share = left * step / float(mw), right * step / float(mw)
+    print("  icon: at y=%d the accent covers %.0f%% of the width left of the mouth, %.0f%% right of it, and "
+          "%d sampled pixels across the mouth itself" % (top, 100.0 * left_share, 100.0 * right_share, middle))
+
+    # 4. the foot: the mark is narrower near its bottom than at its top edge
+    def width_at(yy):
+        row = [x for x in range(x0, x1 + 1, step) if is_accent(x, yy)]
+        return (max(row) - min(row) + step) if row else 0
+    top_w = width_at(top)
+    bottom_w = width_at(y1 - max(1, int(round(0.05 * mh))))
+    foot_share = (bottom_w / float(top_w)) if top_w else 0.0
+    print("  icon: the mark is %d px wide at the top edge and %d px wide near its foot (%.0f%%)"
+          % (top_w, bottom_w, 100.0 * foot_share))
 
     # 5. the verdict
     bad = []
-    if cov_pct < 90:
-        bad.append("the ring covers only %0.0f%% of its own arc" % cov_pct)
-    # A generous line on purpose: this check exists to catch a ring drawn all the way round, which reads
-    # near 100%, and on a small icon the accent bleeds a few degrees into the gap at both ends of the arc
-    # (12% at a 72 px icon). What the tail actually is, is the next check's job, not this one's.
-    if gap_pct > 50:
-        bad.append("%0.0f%% of the gap carries the accent, so the ring is drawn all the way round and the "
-                   "tail is not the design's" % gap_pct)
-    if ratio_p10 < 0.60:
-        bad.append("the tail's dark end is %0.0f%% of the plate's brightness, which is an opaque wedge and not "
-                   "a 15%% wash" % (100.0 * ratio_p10))
-    elif ratio_p10 > 0.97:
-        bad.append("the tail's dark end is %0.0f%% of the plate's brightness, so the tail is not drawn at all"
-                   % (100.0 * ratio_p10))
-    elif not (0.68 <= ratio_p10 <= 0.94):
-        bad.append("the tail's dark end is %0.0f%% of the plate's brightness, which is a wash of the wrong "
-                   "strength" % (100.0 * ratio_p10))
-    if dark_pct > 5:
-        bad.append("%0.1f%% of the tail is below 90 on every channel" % dark_pct)
-    if arrow_pct < 8:
-        bad.append("the arrow covers only %0.1f%% of the inner disc" % arrow_pct)
+    if depth_share < MOUTH_DEPTH:
+        bad.append("the mouth is only %.0f%% of the mark's height deep, so the top is closed"
+                   % (100.0 * depth_share))
+    if floor > y1:
+        bad.append("the middle column carries no accent below the mouth, so the body has no floor")
+    if left_share < LIP_SHARE or right_share < LIP_SHARE:
+        bad.append("the lips cover %.0f%% and %.0f%% of the width either side of the mouth, so the mouth is "
+                   "not open at the top" % (100.0 * left_share, 100.0 * right_share))
+    if middle > 0:
+        bad.append("%d sampled pixels of the accent sit across the mouth at the top edge, so the mouth is a "
+                   "hole and not an opening" % middle)
+    if foot_share > FOOT_SHARE:
+        bad.append("the mark is %.0f%% as wide at its foot as at its top edge, so it does not taper"
+                   % (100.0 * foot_share))
     if bad:
-        for b in bad:
-            print("  icon: FAILED - " + b)
+        for problem in bad:
+            print("  icon: FAILED - " + problem)
         print("  icon: VERDICT fail")
         sys.exit(1)
-    print("  icon: VERDICT pass - the mark on the launcher is this product's own: accent ring %0.0f%% of its "
-          "arc, tail at %0.0f%% of the plate at its dark end, arrow over %0.1f%% of the inner disc"
-          % (cov_pct, 100.0 * ratio_p10, arrow_pct))
+    print("  icon: VERDICT pass - the mark on the launcher is this product's own: a vessel, mouth %.0f%% of "
+          "the height deep, lips at %.0f%% and %.0f%% of the width, foot at %.0f%% of the top edge"
+          % (100.0 * depth_share, 100.0 * left_share, 100.0 * right_share, 100.0 * foot_share))
     sys.exit(0)
 
 

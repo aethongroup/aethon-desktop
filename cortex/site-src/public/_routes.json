@@ -16,6 +16,7 @@
   "/auth.html",
   "/brand/*",
   "/cortex-mark.png",
+  "/cortex-mix.css",
   "/cortex-open.js",
   "/favicon-16.png",
   "/favicon-32.png",
@@ -23,6 +24,7 @@
   "/fonts/*",
   "/hls.min.js",
   "/i18n/*",
+  "/i18n-src.json",
   "/icon-192.png",
   "/icon-512.png",
   "/icon-splash.png",
@@ -34,6 +36,7 @@
   "/playlists/*",
   "/robots.txt",
   "/sw.js",
+  "/theme/*",
   "/version.json",
   "/wall-blur.png"
  ]

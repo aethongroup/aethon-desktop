@@ -1,0 +1,29 @@
+# The names CORTEX's own catalogue draws, and the page's own chrome. A tile outside this list is a label
+# the page did not have of its own, so on a launcher shell it came from the device.
+About CORTEX
+App Runtime
+Browser
+Calculator
+Cloud Identity
+Contacts
+Converter
+CORTEX
+CORTEX Market
+Creator
+Developer Accounts
+Developer Studio
+Files
+Identity
+Network Manager
+Notes
+Search
+Settings
+Sign in
+Store
+System Control
+Tasks
+Timer
+TV
+Update Manager
+World
+World Clock

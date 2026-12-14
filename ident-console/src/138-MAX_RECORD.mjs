@@ -1,0 +1,1 @@
+var MAX_RECORD = 16 * 1024;

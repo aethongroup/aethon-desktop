@@ -169,8 +169,28 @@ const windowPng = (() => { const i = args.indexOf('--window'); return i >= 0 ? a
 const appStartArg = (() => { const i = args.indexOf('--app-start'); return i >= 0 ? Number(args[i + 1]) : 0; })();
 const capStartArg = (() => { const i = args.indexOf('--cap-start'); return i >= 0 ? Number(args[i + 1]) : 0; })();
 const fpsArg = (() => { const i = args.indexOf('--fps'); return i >= 0 ? Number(args[i + 1]) : 20; })();
-const bgArg = (args[args.indexOf('--bg') + 1] || '#05070f');
-const bg = [parseInt(bgArg.slice(1, 3), 16), parseInt(bgArg.slice(3, 5), 16), parseInt(bgArg.slice(5, 7), 16)];
+// The background to measure against, and the reason this is not a one-liner. It was:
+//   const bgArg = (args[args.indexOf('--bg') + 1] || '#05070f');
+// which reads args[0] when --bg is absent, because indexOf answers -1 and -1 + 1 is 0. So
+// `--self-test` with no arguments - the way any runner calls a script - measured every frame against
+// "--self-test" parsed as a colour: bg came out [NaN, 14, 15]. A NaN channel makes every comparison
+// false, so the product's own background stopped being recognised, and the self-test's opening-screen
+// case came back splash-wrong while the reader itself was correct. The workflow that runs this always
+// passed --bg, so the self-test passed there and the default path was never exercised. A value that is
+// not a colour must not become NaN and then classify everything: it is a could-not-run.
+const BG_DEFAULT = '#05070f';
+const bgFlag = args.indexOf('--bg');
+const bgArg = bgFlag >= 0 ? args[bgFlag + 1] : '';
+if (bgFlag >= 0 && !bgArg) {
+  console.error('COULD-NOT-RUN: --bg was given with no value, so which background to measure against is unknown and no frame was classified');
+  process.exit(3);
+}
+const bgHex = bgArg || BG_DEFAULT;
+if (!/^#[0-9a-fA-F]{6}$/.test(bgHex)) {
+  console.error(`COULD-NOT-RUN: --bg was given as ${JSON.stringify(bgHex)}, which is not a #rrggbb colour, so no frame was classified`);
+  process.exit(3);
+}
+const bg = [parseInt(bgHex.slice(1, 3), 16), parseInt(bgHex.slice(3, 5), 16), parseInt(bgHex.slice(5, 7), 16)];
 
 // A reader that cannot separate the states it exists to separate is worse than no reader, because it
 // reports one of them with confidence. This was learned twice in one afternoon: the blank floor called a
@@ -226,7 +246,15 @@ if (args.includes('--self-test')) {
       }) }
   ];
   let bad = 0;
-  console.log('self-test: can this reader tell the states apart?');
+  // The background is printed because it is the input every case is judged against: on 2026-12-13 this
+  // line said #05070f while the parse above had produced NaN, and the case that failed was blamed on the
+  // reader rather than on the colour it was handed.
+  const bgIsColour = bg.length === 3 && bg.every((v) => Number.isInteger(v) && v >= 0 && v <= 255);
+  if (!bgIsColour) {
+    console.error(`SELF-TEST FAIL: the background these cases are judged against is ${JSON.stringify(bg)}, which is not a colour - so every case below is measuring against nothing`);
+    process.exit(1);
+  }
+  console.log(`self-test: can this reader tell the states apart? (background ${bgHex} = ${bg.join(',')})`);
   for (const c of cases) {
     const got = classify(c.img, bg);
     const okKind = got.kind === c.want;

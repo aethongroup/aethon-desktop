@@ -94,7 +94,12 @@ Not 0, not 2. Exit 2 is not a could-not-measure code anywhere in these trees, an
 introduced for it: a caller cannot tell a 2 with a new meaning from a 2 it already reads as something
 else. Converge on 3 in one commit with the consumer.
 
-**Earned by:** PRISM's visual check (before 2026-12-10), which timed a SurfaceFlinger layer that never
+And the exit has to be reachable: under `set -e`, `out=$(cmd)` ends the script the moment `cmd` exits 3,
+before `$?` is read, so a check written that way dies in exactly the case it exists for. Capture with
+`out=$(cmd) || rc=$?` and branch on `rc`.
+
+**Earned by:** the ORION subject rule (960243012, 2026-12-12), whose own wiring read a 3 through
+`out=$(cmd)` and would have lost the verdict in the one case that produces it. Also PRISM's visual check (before 2026-12-10), which timed a SurfaceFlinger layer that never
 presented a frame, so every timestamp came back none, the comparison had nothing to compare, and the
 verdict walked through as a pass; the same gate's pixel check never ran because Pillow was missing on
 the runner, and that was reported as a pass too. Two passes on nothing.

@@ -231,20 +231,41 @@ if [ -n "$WANT" ]; then
   # healthy deploy broken, which is the same defect as every other one today - an instrument that cannot tell
   # "not yet" from "not there". The bound is 120 seconds in 15-second steps: the 56 seconds measured, doubled
   # for margin, rather than whatever number would have made that run pass.
-  # Default ONE read, not eight. Cloudflare quota emergency, 13 December: the account was at 91,080 of
-  # 100,000 free requests and about to cap, and the rule from main is one fetch per URL immediately after a
-  # deploy. The measurement above (56s of Function lag behind static assets) is why polling exists and what
-  # its bound should be when the emergency lifts - set READBACK_ATTEMPTS=8 READBACK_STEP=15 then. Until then
-  # a silent endpoint is a could-not-measure after one read rather than after eight requests.
-  ATTEMPTS=${READBACK_ATTEMPTS:-1}
+  # Default EIGHT reads over 120 seconds, restored on 14 December when the Cloudflare allowance reset.
+  # Through 13 December this defaulted to one read: the account was at 91,080 of 100,000 free requests and
+  # about to cap, so the rule was one fetch per URL immediately after a deploy. One read inside a window
+  # where a Pages Function is known to go live behind its static assets does not measure the deployment - it
+  # measures the lag. Measured on the CORTEX deploy that day: no stamp 14 seconds after the upload, the
+  # correct stamp 56 seconds after it. Every CORTEX deploy after that read CANNOT MEASURE at 15 seconds and
+  # went red over a deployment that had uploaded correctly and was serving by the next minute.
+  # 8 x 15s is the 56 seconds doubled, not a number chosen to make a run pass.
+  ATTEMPTS=${READBACK_ATTEMPTS:-8}
   STEP=${READBACK_STEP:-15}
   GOT=""; LAST=""; i=0
+  # WHERE THE STAMP IS READ FROM, and why it is build.json first.
+  #
+  # The generation stamp is written by deploy-cortex.sh into the deployed tree as build.json, so the
+  # deployment serves it at /build.json. The probe endpoint is a different document: CORTEX's /api/health
+  # answers {ok, service, build, checked} - the BUILD id and when it was checked - and it has no
+  # `generated` field at all. Reading the stamp out of the probe therefore found nothing on a healthy
+  # deployment and reported CANNOT MEASURE: on 2026-12-14 the CORTEX deploy at 00:33 uploaded, answered
+  # /api/health 200 application/json and /build.json with this run's own generated value, and the read-back
+  # called it unmeasurable for 120 seconds because it was asking the wrong document.
+  #
+  # So: ask the document that carries the stamp, then fall back to the probe for any product whose probe
+  # does carry one. A deployment that serves neither is still a could-not-measure, not a pass.
   while [ "$i" -lt "$ATTEMPTS" ]; do
     i=$((i+1))
-    BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null || true)
+    BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR/build.json" 2>/dev/null || true)
     GOT=$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
+    SRC="build.json"
+    if [ -z "$GOT" ]; then
+      BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null || true)
+      GOT=$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
+      SRC="the probe"
+    fi
     LAST=$(printf '%s' "$BODY" | head -c 140 | tr '\n' ' ')
-    echo "   stamp attempt $i/$ATTEMPTS: this run generated $WANT, the deployment answered ${GOT:-nothing}"
+    echo "   stamp attempt $i/$ATTEMPTS ($SRC): this run generated $WANT, the deployment answered ${GOT:-nothing}"
     [ -n "$GOT" ] && break
     [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
   done
@@ -253,7 +274,7 @@ if [ -n "$WANT" ]; then
     exit 3
   fi
   if [ "$GOT" != "$WANT" ]; then
-    echo "FAIL: the deployment's own Function answered stamp '$GOT' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
+    echo "FAIL: the deployment's own record answered stamp '$GOT' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
     exit 1
   fi
   if [ "$MISSED" != "0" ]; then

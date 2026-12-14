@@ -1,0 +1,1 @@
+var pub = /* @__PURE__ */ __name22222222222((u, role) => ({ id: u.id, name: u.name, email: u.email, role, disabled: !!u.disabled, verified: u.verified === void 0 ? true : !!u.verified, createdAt: u.created_at }), "pub");

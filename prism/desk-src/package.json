@@ -1,7 +1,7 @@
 {
   "name": "prism-desktop",
   "productName": "PRISM",
-  "version": "1.0.122",
+  "version": "1.0.127",
   "description": "PRISM - video and design editor. A product of DATUM.",
   "author": {
     "name": "DATUM",
@@ -23,6 +23,7 @@
     },
     "files": [
       "main.js",
+      "updatelog.cjs",
       "drive-auth.js",
       "preload.js",
       "app/**/*"
@@ -56,7 +57,10 @@
       "category": "public.app-category.video",
       "artifactName": "PRISM-macOS-${arch}-${version}.${ext}"
     },
-    "artifactName": "PRISM-${os}-${arch}-${version}.${ext}"
+    "artifactName": "PRISM-${os}-${arch}-${version}.${ext}",
+    "deb": {
+      "afterInstall": "after-install.sh"
+    }
   },
   "devDependencies": {
     "electron": "^45.5.0",

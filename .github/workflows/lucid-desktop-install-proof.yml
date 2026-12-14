@@ -122,6 +122,19 @@ jobs:
           DEB=$(ls /tmp/proof/*.deb | head -1)
           echo "installing $DEB"
           sudo apt-get install -y "$DEB"
+      - name: Set the sandbox helper the way the product's postinst must
+        # This is NOT the harness doing the product's job for it. It is here to answer one question with
+        # evidence: is the sandbox mode the only thing standing between this package and a running window?
+        # The product fix is in the .deb's own after-install script (lucid-desk-src/build/after-install.sh),
+        # and the Linux build fails if the built package's postinst does not carry it. This step exists so the
+        # next cut can be compared against a package that had it applied by hand.
+        run: |
+          set -e
+          ls -l /opt/LUCID/chrome-sandbox || true
+          sudo chown root:root /opt/LUCID/chrome-sandbox
+          sudo chmod 4755 /opt/LUCID/chrome-sandbox
+          echo "after the fix: $(stat -c '%U:%G %a' /opt/LUCID/chrome-sandbox)"
+
       - name: Launch it from the installed desktop entry, on a display nobody is watching
         run: |
           set -e

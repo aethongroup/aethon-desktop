@@ -20,6 +20,7 @@ import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
+import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -59,6 +60,12 @@ public class MainActivity extends Activity {
     static final String SITE = "https://almahdy-store.pages.dev/";
 
     private static final int REQ_PAGE_PERMISSIONS = 4001;
+    // The page's own question is what brings up Android's location dialog, exactly like the camera
+    // and the microphone. A refusal is an answer the page can live with: a sale is saved without a
+    // position rather than blocked on one.
+    private static final int REQ_GEO = 4005;
+    private GeolocationPermissions.Callback pendingGeoCallback;
+    private String pendingGeoOrigin;
     private static final int REQ_FILE_CHOOSER = 4002;
     private static final int REQ_CAMERA = 4003;
     private static final int REQ_FIRST_RUN = 4004;
@@ -500,7 +507,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " Almahdy-Android/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(s.getUserAgentString() + " Almahdy-Android/" + BuildConfig.VERSION_NAME
+                + "+page/" + BuildConfig.PAGE_STAMP);
 
         web.addJavascriptInterface(new Probe(), "AlmahdyProbe");
         web.setWebChromeClient(new Chrome());
@@ -720,6 +728,37 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onGeolocationPermissionsShowPrompt(final String origin,
+                                                       final GeolocationPermissions.Callback callback) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        boolean held =
+                                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                             || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                        Log.i(TAG, "page asked for position, held=" + held);
+                        if (held) {
+                            callback.invoke(origin, true, false);
+                            return;
+                        }
+                        if (pendingGeoCallback != null) {
+                            try { pendingGeoCallback.invoke(pendingGeoOrigin, false, false); } catch (Throwable ignored) {}
+                        }
+                        pendingGeoCallback = callback;
+                        pendingGeoOrigin = origin;
+                        requestPermissions(new String[]{
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_GEO);
+                    } catch (Throwable t) {
+                        Log.i(TAG, "position prompt failed: " + t);
+                        try { callback.invoke(origin, false, false); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+        }
+
+        @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                          FileChooserParams params) {
             if (pendingFileCallback != null) {
@@ -932,6 +971,21 @@ public class MainActivity extends Activity {
             // camera app whatever this app was granted. Nothing to resume here.
             return;
         }
+        if (requestCode == REQ_GEO) {
+            boolean ok = false;
+            for (int i = 0; i < permissions.length; i++) {
+                ok = ok || (i < results.length && results[i] == PackageManager.PERMISSION_GRANTED);
+            }
+            Log.i(TAG, "position permission granted=" + ok);
+            GeolocationPermissions.Callback cb = pendingGeoCallback;
+            String origin = pendingGeoOrigin;
+            pendingGeoCallback = null;
+            pendingGeoOrigin = null;
+            if (cb != null) {
+                try { cb.invoke(origin, ok, false); } catch (Throwable ignored) {}
+            }
+            return;
+        }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
             return;
         }
@@ -1051,8 +1105,24 @@ public class MainActivity extends Activity {
                     // The page's own capture sheet and its own camera button:
                     // the gate taps the real button, so the chooser it opens
                     // is the one the store asks for.
+                    //
+                    // Where that tap lands was assumed before it was measured.
+                    // The page reports a device pixel inside the WebView, and the
+                    // WebView itself can start below a reserved inset (the gate
+                    // emulates a 126px notch). Run 48773937545 tapped 541,1284 and
+                    // the wrapper's onShowFileChooser never ran, so the origin is
+                    // logged here and the gate adds it before it taps.
+                    int[] loc = new int[2];
+                    try { web.getLocationOnScreen(loc); } catch (Throwable ignored) {}
+                    Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
                     web.evaluateJavascript(
                             "(function(){try{"
+                          // Every click the page receives, so a tap that lands on
+                          // nothing and a handler that opens nothing stop looking
+                          // like the same red row.
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
                           + "if(typeof capPick==='function'){capPick('pf','auto','');}"
                           + "var b=document.querySelector('.capb.cam');"
                           + "if(!b){AlmahdyProbe.report('capbtn=none');return 'none';}"
@@ -1060,7 +1130,126 @@ public class MainActivity extends Activity {
                           + "AlmahdyProbe.report('capbtn=x='+Math.round((r.left+r.width/2)*d)"
                           + "+' y='+Math.round((r.top+r.height/2)*d)+' dpr='+d"
                           + "+' text='+(b.textContent||'').trim());"
+                          // What the DOM holds at that point: the capture input,
+                          // whether it carries capture, and how many file inputs
+                          // the page has at all.
+                          + "var f=document.getElementById('pfC');"
+                          + "AlmahdyProbe.report('dom input='+(f?1:0)"
+                          + "+' capture='+(f?(f.getAttribute('capture')||'none'):'-')"
+                          + "+' count='+document.querySelectorAll('input[type=file]').length);"
                           + "return 'ok';}catch(e){AlmahdyProbe.report('capbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
+        final boolean loginProbe = intent.getBooleanExtra("almahdy_login_probe", false);
+        if (loginProbe) {
+            // The gate has been running signed out, which is why the back-button row has never seen a
+            // second history entry and the nav button has never existed to tap. The session is the
+            // page's own: the same two fields a person types, and the page's own submit. The PIN is
+            // never logged - the row reports only whether a token came back.
+            final String ln = intent.getStringExtra("almahdy_login_name");
+            final String lp = intent.getStringExtra("almahdy_login_pin");
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (ln == null || ln.isEmpty() || lp == null || lp.isEmpty()) {
+                        Log.i(TAG, "probe=login=fail reason=no-credentials");
+                        return;
+                    }
+                    String n = ln.replace("\\", "\\\\").replace("'", "\\'");
+                    String k = lp.replace("\\", "\\\\").replace("'", "\\'");
+                    web.evaluateJavascript(
+                            "(function(){try{var a=document.getElementById('ln'),b=document.getElementById('lp');"
+                          + "if(!a||!b){AlmahdyProbe.report('login=fail reason=no-form');return 'no-form';}"
+                          + "a.value='" + n + "';b.value='" + k + "';"
+                          + "try{doLogin2()}catch(e){AlmahdyProbe.report('login=fail reason=submit-threw');return 'threw';}"
+                          + "setTimeout(function(){try{AlmahdyProbe.report('login='+(localStorage.getItem('mh_tok')?'ok':'fail'));}catch(e){}},5000);"
+                          + "return 'submitted';}catch(e){AlmahdyProbe.report('login=fail reason=outer');return 'err';}})()",
+                            null);
+                }
+            }, 3000);
+        }
+        final boolean navProbe = intent.getBooleanExtra("almahdy_navprobe", false);
+        if (navProbe) {
+            // The control: does a synthetic tap reach this WebView at all? It asks the same question
+            // the camera asks, on a control that is known to work, before anything else is judged.
+            // Run 48791917049 proved the camera button sits exactly at the tap point and still logged
+            // no click, so the remaining candidate is that no synthetic tap arrives - and that is a
+            // fact about this box, not about the app.
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    int[] loc = new int[2];
+                    try { web.getLocationOnScreen(loc); } catch (Throwable ignored) {}
+                    Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
+                          + "var b=document.querySelector('#nav button');"
+                          + "if(!b){AlmahdyProbe.report('navbtn=none');return 'none';}"
+                          + "var r=b.getBoundingClientRect(),d=window.devicePixelRatio||1;"
+                          + "AlmahdyProbe.report('navbtn=x='+Math.round((r.left+r.width/2)*d)"
+                          + "+' y='+Math.round((r.top+r.height/2)*d)+' text='+(b.textContent||'').trim());"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('navbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
+        final boolean hitProbe = intent.getBooleanExtra("almahdy_hit_probe", false);
+        if (hitProbe) {
+            // What is actually at the point the gate is about to tap. Two failures look identical
+            // from a missing click: the tap landed somewhere else, or it landed right and the event
+            // was eaten. elementFromPoint at that exact point tells them apart, and when it names
+            // something other than the button it names what moved into the way.
+            final int hx = intent.getIntExtra("almahdy_hit_x", -1);
+            final int hy = intent.getIntExtra("almahdy_hit_y", -1);
+            // Said out loud before anything is asked of the page, so the gate can tell three states
+            // apart: an app that never armed this (an old wrapper ignoring the intent), an app that
+            // armed it and got no answer from the page, and an answer. Without this line the first
+            // and second look identical, and the first is a fact about the instrument.
+            Log.i(TAG, "probe=hitprobe armed x=" + hx + " y=" + hy);
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          // Re-install the click listener right before the tap, and say so. It is
+                          // installed once at launch by the capture probe, and a page reload in
+                          // between wipes it - so a tap that arrived would log nothing and read as a
+                          // tap that never arrived. Armed here, the row below can tell the difference.
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
+                          + "AlmahdyProbe.report('clicklistener armed=2');"
+                          + "var d=window.devicePixelRatio||1;"
+                          + "var x=Math.round(" + hx + "/d),y=Math.round(" + hy + "/d);"
+                          + "var e=document.elementFromPoint(x,y);"
+                          + "if(!e){AlmahdyProbe.report('hit none at='+x+','+y);return 'none';}"
+                          + "AlmahdyProbe.report('hit tag='+e.tagName+' cls='+(e.className||'')"
+                          + "+' text='+((e.textContent||'').trim().slice(0,40))+' at='+x+','+y);"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('hit err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 1500);
+        }
+        final boolean directClick = intent.getBooleanExtra("almahdy_directclick_probe", false);
+        if (directClick) {
+            // The third instrument: press the capture input from the app side, with
+            // no tap in the way. A chooser here and not from the tap means the page's
+            // own handler is what is missing; a chooser from neither means the input
+            // or the WebView is.
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                            "(function(){try{var f=document.getElementById('pfC');"
+                          + "if(!f){AlmahdyProbe.report('directclick input=none');return 'none';}"
+                          + "AlmahdyProbe.report('directclick input=pfC capture='+(f.getAttribute('capture')||'none'));"
+                          + "f.click();return 'clicked';}catch(e){"
+                          + "AlmahdyProbe.report('directclick err='+e);return 'err';}})()",
                             null);
                 }
             }, 4000);
@@ -1215,6 +1404,13 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("almahdy_back_probe", false) && web != null) {
             backProbePushed = false;
             runBackProbe(web.getUrl());
+        }
+        // The hit test asks the page what is at a point without disturbing it, so it arrives as a
+        // second intent on the running instance rather than as a new launch.
+        if (intent != null && (intent.getBooleanExtra("almahdy_hit_probe", false)
+                || intent.getBooleanExtra("almahdy_navprobe", false)
+                || intent.getBooleanExtra("almahdy_login_probe", false)) && web != null) {
+            runGateProbe();
         }
     }
 

@@ -241,18 +241,18 @@ window.LUCIDTR["si-LK"] = {
  "/undo — take the last change back": "/අන්ඩෝ — අවසාන වෙනස ආපසු ගන්න",
  "/save — save to this device": "/ save — මෙම උපාංගයට සුරකින්න",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "වෙනත් ඕනෑම දෙයක් උපදෙස් වේ: එය සම්පූර්ණ ගොනුවක් ලෙස, වෙනස සහ අහෝසි කිරීම සමඟ නැවත පැමිණේ.",
- "No project open. Start one in Code Canvas.": "විවෘත ව්‍යාපෘතියක් නැත. කේත කැන්වස් වලින් එකක් ආරම්භ කරන්න.",
+ "No project open. Start one in Code Canvas.": "විවෘත ව්‍යාපෘතියක් නැත. Code Canvas වලින් එකක් ආරම්භ කරන්න.",
  "lines": "රේඛා",
  "Name a file: /open index.html": "ගොනුවක් නම් කරන්න: /open index.html",
  "cut here, the file is longer": "මෙහි කපා, ගොනුව දිගු වේ",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "වැලි පෙට්ටිය. එය මෙම උපාංගයේ කේත කැන්වස් ව්‍යාපෘතිය කියවා සංස්කරණය කරයි, වෙන කිසිවක් නැත.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "වැලි පෙට්ටිය. එය මෙම උපාංගයේ Code Canvas ව්‍යාපෘතිය කියවා සංස්කරණය කරයි, වෙන කිසිවක් නැත.",
  "Cancel": "අවලංගු කරන්න",
  "ran": "දිව්වා",
  "Already running. Stop it first.": "දැනටමත් ධාවනය වේ. ඉස්සෙල්ල ඒක නවත්තන්න.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "මෙම ව්‍යාපෘතිය වැලිපිල්ලක ධාවනය කරන්නද? එයට ඔබගේ ගොනු කියවීමට හෝ ජාලයට ළඟා විය නොහැක.",
  "Cancelled. Nothing ran.": "අවලංගු කළා. කිසිවක් දිව ගියේ නැත.",
  "Could not read the project.": "ව්‍යාපෘතිය කියවිය නොහැකි විය.",
- "The project is empty. Open Code Canvas and write something first.": "ව්‍යාපෘතිය හිස් ය. කේත කැන්වස් විවෘත කර පළමුව යමක් ලියන්න.",
+ "The project is empty. Open Code Canvas and write something first.": "ව්‍යාපෘතිය හිස් ය. Code Canvas විවෘත කර පළමුව යමක් ලියන්න.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "වැලිපිල්ල තුළ ධාවනය. ප්‍රතිදානය පහතින් දිස්වේ; නැවතුම ආදානයට යාබදව ඇත.",
  "Stopped.": "නැවැත්තුවා.",
  "Undo": "අහෝසි කරන්න",
@@ -307,4 +307,4 @@ window.LUCIDTR["si-LK"] = {
  "Mini games": "කුඩා ක්රීඩා",
  "Small offline games that run inside the app.": "යෙදුම තුළ ධාවනය වන කුඩා නොබැඳි ක්‍රීඩා.",
  "The preview did not open. Try again.": "පෙරදසුන විවෘත නොවීය. නැවත උත්සාහ කරන්න."
-};
+,"Follow the phone":"දුරකථනය අනුගමනය කරන්න","Could not check for updates.":"යාවත්කාලීන සඳහා පරීක්ෂා කළ නොහැකි විය.","{n} chats":"{n} කතාබස්","Attachments not ready":"ඇමුණුම් සූදානම් නැත","Audio saved ✓":"ශ්‍රව්‍ය සුරකින ලදී ✓","Could not add the photo":"ඡායාරූපය එක් කිරීමට නොහැකි විය","Full backup exported ✓":"සම්පූර්ණ උපස්ථ නිර්යාත ✓","Kept on your device, and not removed when a chat is deleted.":"ඔබගේ උපාංගයේ තබා ඇති අතර, කතාබහක් මකා දැමූ විට ඉවත් නොකෙරේ.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D පුස්තකාලය ලබා ගැනීමට වරක් අන්තර්ජාලය අවශ්‍ය වේ. ඊට පස්සේ හැඹිලියෙන් දුවනවා.","No conversation":"සංවාදයක් නැත","No projects yet":"තවම ව්‍යාපෘති නැත","No saved attachments yet":"තවමත් සුරැකි ඇමුණුම් නැත","No saved code yet. In any reply with code, tap “Save code”.":"තවමත් සුරැකි කේතයක් නොමැත. කේතය සහිත ඕනෑම පිළිතුරක, \"කේතය සුරකින්න\" තට්ටු කරන්න.","Not a valid backup":"වලංගු උපස්ථයක් නොවේ","Nothing to read":"කියවන්න දෙයක් නෑ","Popup blocked":"උත්පතන අවහිර කරන ලදී","Preparing…":"සූදානම් කරමින්...","Project name":"ව්යාපෘතියේ නම","Projects group chats. Deleting a project only removes its name; the chats stay.":"ව්‍යාපෘති කණ්ඩායම් කතාබස්. ව්‍යාපෘතියක් මකා දැමීමෙන් එහි නම පමණක් ඉවත් වේ; කතාබස් පවතිනවා.","Removed; chats kept":"ඉවත් කරන ලදී; කතාබස් තබා ඇත","Restored — reloading":"ප්‍රතිසාධනය - නැවත පූරණය කිරීම","Save audio":"ශ්රව්ය උපකරණ සුරකින්න","Saved to codes":"කේත වලට සුරකින ලදී","code":"කේතය"};

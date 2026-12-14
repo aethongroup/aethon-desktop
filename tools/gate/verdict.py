@@ -51,6 +51,10 @@ def _code(key):
 PASS = _code('pass')
 FAIL = _code('fail')
 COULD_NOT_RUN = _code('could_not_run')
+# The exit code, not the row state below: NOT_APPLICABLE is the row vocabulary, this is the verdict a
+# whole gate gives when the artifact declares there is nothing here to measure. Two names because they
+# are two things, and the row state's name was already taken when the fourth code arrived.
+GATE_NOT_APPLICABLE = _code('not_applicable')
 
 def _state(key):
     st = (_d.get('row_states') or {}).get(key)
@@ -66,6 +70,13 @@ ROW_PASS = _state('pass')
 ROW_FAIL = _state('fail')
 ROW_COULD_NOT_RUN = _state('could_not_run')
 NOT_APPLICABLE = _state('not_applicable')
+
+if len({PASS, FAIL, COULD_NOT_RUN, GATE_NOT_APPLICABLE}) != 4:
+    raise SystemExit(
+        'FAIL: codes.json gives two verdicts the same number (pass %r, fail %r, could-not-run %r, '
+        'not-applicable %r), so a reader cannot tell them apart - 3 and 4 especially, because we could '
+        'not look and there is nothing to look at are the two a person conflates when they share a number.'
+        % (PASS, FAIL, COULD_NOT_RUN, GATE_NOT_APPLICABLE))
 
 if len({ROW_PASS, ROW_FAIL, ROW_COULD_NOT_RUN, NOT_APPLICABLE}) != 4:
     raise SystemExit(

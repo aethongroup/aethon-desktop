@@ -6,6 +6,7 @@
 //     is up with nothing on it - a blank dark window, worse than the platform splash it replaces;
 //  2. an embed edited by hand or never regenerated after the source mark changed.
 import { readFileSync, existsSync } from 'node:fs';
+import { whyFailed } from '../../../tools/ci/child-failure.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -124,7 +125,9 @@ if (existsSync(htmlPath)) {
 try {
   execFileSync('python3', [path.join(ROOT, 'tools/make-open-mark.py'), '--check'], { stdio: 'pipe' });
 } catch (e) {
-  fails.push('tools/make-open-mark.py --check failed: ' + String(e.stdout || e.message).trim().split('\n').slice(0, 3).join(' | '));
+  // Through the shared wrapper: stdout, stderr and the exit status, or a plain sentence when all three are
+  // empty. Reading one stream is how this check spent a whole deploy run saying "failed: " and nothing else.
+  fails.push('tools/make-open-mark.py --check failed - ' + whyFailed(e));
 }
 
 // The opening screen's motions move the mark's own blades, so the blade geometry is a copy of

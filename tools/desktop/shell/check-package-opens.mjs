@@ -85,7 +85,12 @@ function pageRefs(html) {
   for (const m of html.matchAll(PAGE_REF)) {
     const v = m[1];
     if (!v || /^[a-z]+:|^\/\//i.test(v)) continue; // a URL is not a file in the box
-    refs.push(v.replace(/^\.\//, ''));
+    /* The page names its own scripts with a cache-busting query - eon.js?v=daa601a6 - and the file beside it
+       is eon.js. Comparing the whole string asked the package for a file called "eon.js?v=daa601a6", so every
+       asset on every product whose page is stamped this way was reported missing while it sat right there:
+       EON's 1.12.23 Windows build failed on all five of its shell files for this reason alone, and the
+       packaging was correct. The query and the fragment are not part of a filename. */
+    refs.push(v.replace(/^\.\//, '').split(/[?#]/)[0]);
   }
   return refs;
 }
@@ -147,8 +152,11 @@ if (process.argv.includes('--selftest')) {
   // The page's own scripts: dial.js and phases.js are the case that arrived with the phase/Radar look.
   for (const d of [good, bad]) {
     fs.mkdirSync(path.join(d, 'page'), { recursive: true });
+    /* Written the way the stamped products write theirs: every asset carries ?v=<hash>, and the files beside it
+       are plain-named. This fixture is the shape that red the EON 1.12.23 build, so it cannot pass again by the
+       query being ignored. */
     fs.writeFileSync(path.join(d, 'page', 'index.html'),
-      '<link rel="stylesheet" href="ferry.css"><script src="dial.js"></script><script src="phases.js"></script>');
+      '<link rel="stylesheet" href="ferry.css?v=83d49240"><script src="dial.js?v=d1fe4772"></script><script src="phases.js?v=5d49fc55"></script>');
     fs.writeFileSync(path.join(d, 'page', 'ferry.css'), '');
     fs.writeFileSync(path.join(d, 'page', 'dial.js'), '');
   }
@@ -165,7 +173,11 @@ if (process.argv.includes('--selftest')) {
   else { bad_cases++; console.log(`FAIL self-test: expected exactly phases.js missing from the page, got ${JSON.stringify(b.page.missing)}`); }
   if (g.page.missing.length === 0) { console.log('PASS self-test: a page carrying every file it loads is accepted'); }
   else { bad_cases++; console.log(`FAIL self-test: a page carrying every file it loads was refused for ${g.page.missing.join(', ')}`); }
-  console.log(bad_cases === 0 ? 'self-test: 5/5' : `self-test: ${5 - bad_cases}/5`);
+  /* A name with a query in it is not a file, and the failure has to print the file: 'phases.js', never
+     'phases.js?v=5d49fc55', because the second sends someone looking for a file that cannot exist. */
+  if (!b.page.missing.some((m) => m.includes('?'))) { console.log('PASS self-test: a name the page loads with a cache-busting query is reported as the file, not the URL'); }
+  else { bad_cases++; console.log(`FAIL self-test: the missing name carries a query: ${JSON.stringify(b.page.missing)}`); }
+  console.log(bad_cases === 0 ? 'self-test: 6/6' : `self-test: ${6 - bad_cases}/6`);
   process.exit(bad_cases === 0 ? 0 : 1);
 }
 

@@ -1,6 +1,13 @@
-# LUCID opens on its own chat screen, signed out, with five suggestion chips and an Online badge.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
-shot lucid-01|Ask me anything|LUCID's chat screen with its suggestion chips
+# LUCID opens on an empty chat with suggestion chips, and an empty chat is the worst frame a store can show
+# for an AI app: it says the product has never been used. So this walk keeps ONE screen, the conversation,
+# and only when it is there: the chip is tapped, the keyboard dismissed by tapping the message area, the send
+# button pressed where it sits with the keyboard away, and the frame kept only if the empty state's line is
+# gone and no system dialog is on the glass. If the send does not take, LUCID has no frame and the run says so
+# rather than keeping the empty screen.
 tap Explain a hard idea
-sleep 25
-shot lucid-02|Explain a hard idea|A conversation with a real answer to the question it was asked
+sleep 3
+tapxy 225 250
+sleep 2
+tapxy 410 745
+sleep 30
+shot lucid-01|!Ask me anything|A conversation with a real answer to the question it was asked

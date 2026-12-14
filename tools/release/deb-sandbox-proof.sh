@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Does the .deb this leg built actually start, for a person, on a machine that is not root?
+#
+# The package can install perfectly and still not run: chrome-sandbox at 0755 makes Electron refuse to
+# start with "The SUID sandbox helper binary was found, but is not configured correctly". Every check this
+# lane had launched the app with --no-sandbox, which is precisely the flag that hides this, so four
+# published products passed every gate and none of them opened on a current Ubuntu.
+#
+# So this launches the way a person does - the command from the desktop entry the package installed, no
+# --no-sandbox - under a display that exists, and photographs the window. Then it plants the defect on
+# purpose: chmod 0755 on the installed helper, launch again, and require that launch to fail. If the second
+# launch works, this machine cannot see the defect and the pass above means nothing, so it says so instead.
+#
+#   deb-sandbox-proof.sh --deb FILE --ev DIR --product NAME
+#   exit 0 proved, 1 failed, 3 could not measure
+set -uo pipefail
+
+DEB= ; EV= ; PRODUCT=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --deb) DEB="$2"; shift 2 ;;
+    --ev) EV="$2"; shift 2 ;;
+    --product) PRODUCT="$2"; shift 2 ;;
+    *) echo "unknown argument: $1"; exit 2 ;;
+  esac
+done
+[ -n "$DEB" ] && [ -n "$EV" ] && [ -n "$PRODUCT" ] || { echo "usage: deb-sandbox-proof.sh --deb FILE --ev DIR --product NAME"; exit 2; }
+[ -f "$DEB" ] || { echo "FAIL: no package at $DEB"; exit 1; }
+mkdir -p "$EV"
+
+SUDO=
+[ "$(id -u)" = 0 ] || SUDO=sudo
+
+# 1. install it the way a person does
+if ! $SUDO apt-get update -qq; then echo "COULD-NOT-RUN: apt-get update failed, so the install was not measured"; exit 3; fi
+if ! $SUDO apt-get install -y -qq "$DEB" > "$EV/install.log" 2>&1; then
+  echo "FAIL: the package did not install; see $EV/install.log"
+  tail -20 "$EV/install.log" | sed 's/^/  /'
+  exit 1
+fi
+echo "installed $(basename "$DEB")"
+
+# 2. the mode the postinst left behind, read off the installed tree
+SB=$(ls /opt/*/chrome-sandbox 2>/dev/null | head -1)
+[ -n "$SB" ] || { echo "FAIL: no chrome-sandbox under /opt after the install"; exit 1; }
+MODE=$(stat -c %a "$SB")
+OWNER=$(stat -c '%U:%G' "$SB")
+echo "installed helper: $SB owner $OWNER mode $MODE"
+[ "$MODE" = 4755 ] || { echo "FAIL: $SB is $MODE after a real install, so the app it belongs to cannot start"; exit 1; }
+# 4755 owned by anyone but root is worse than 0755: it makes a SUID binary out of a file an ordinary user can
+# replace. The package archive records the file as 0/0 and dpkg extracts it that way, so this is expected to
+# hold without the after-install script saying so - the point of reading it here is that the day it stops
+# holding, the proof says so instead of a note somewhere claiming it was fine.
+[ "$OWNER" = root:root ] || { echo "FAIL: $SB is owned by $OWNER, so a 4755 helper is a SUID binary an ordinary user can replace - worse than the 0755 this fix was written for"; exit 1; }
+
+DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
+BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true)
+[ -n "$BIN" ] && command -v "$BIN" >/dev/null 2>&1 || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none})"; exit 1; }
+echo "launching $BIN from $DESK, with no --no-sandbox"
+
+DISPNUM=${DISPNUM:-97}
+Xvfb ":$DISPNUM" -screen 0 1280x800x24 > "$EV/xvfb.log" 2>&1 &
+XVFBJOB=$!
+export DISPLAY=":$DISPNUM"
+for i in $(seq 1 20); do [ -e "/tmp/.X11-unix/X$DISPNUM" ] && break; sleep 0.5; done
+
+shoot() { # <png> -> 0 if a frame was written
+  local out="$1"
+  if command -v import >/dev/null 2>&1; then import -window root "$out" 2>/dev/null && [ -s "$out" ] && return 0; fi
+  if command -v scrot >/dev/null 2>&1; then scrot -o "$out" 2>/dev/null && [ -s "$out" ] && return 0; fi
+  if command -v xwd >/dev/null 2>&1 && command -v convert >/dev/null 2>&1; then
+    xwd -root -silent 2>/dev/null | convert xwd:- "$out" 2>/dev/null && [ -s "$out" ] && return 0
+  fi
+  return 1
+}
+
+launch() { # <tag> -> starts the app, waits for a window, photographs it; sets WINDOW and SHOT
+  # Split, not one `local` line: bash expands every word of the local command before it assigns any of them,
+  # so `local tag="$1" log="$EV/app-$tag.log"` read an unset global $tag under set -u and died at that line
+  # (run 49248057577, "line 72: tag: unbound variable") before the app was ever started.
+  local tag
+  local log
+  local png
+  tag="$1"
+  log="$EV/app-$tag.log"
+  png="$EV/frame-$tag.png"
+  WINDOW=no; SHOT=no
+  ( setsid dbus-run-session -- "$BIN" > "$log" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
+  local job=$!
+  for i in $(seq 1 40); do
+    # The window the app sets its own product name on, the way the lane's other check finds it.
+    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
+    if grep -q 'SUID sandbox helper' "$log" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  sleep 2
+  if shoot "$png"; then SHOT=yes; fi
+  # The full path, not the basename: 'eon' appears in the runner's own paths, and a pkill on the bare name is
+  # how the other check killed the shell that was running it.
+  pkill -f "$BIN" 2>/dev/null || true
+  kill "$job" 2>/dev/null || true
+  # Wait for the window to actually go before the next launch looks for one. In run 49248740510 the first
+  # app was stopped with SIGTERM and its window was still on the display when the control launch searched,
+  # so the control row read "window=yes" about a window that belonged to the fixed launch. The control's
+  # decisive signal is the error line, but a field that reports the previous launch's window is a fact
+  # nobody can use, so this clears it and says so when it cannot.
+  local gone=no
+  for i in $(seq 1 20); do
+    if ! command -v xdotool >/dev/null 2>&1 || [ -z "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then gone=yes; break; fi
+    sleep 0.5
+  done
+  [ "$gone" = yes ] || echo "note: $PRODUCT's window was still on the display 10s after the launch was stopped, so the next launch's window field may describe this one"
+  LAST_LOG="$log"
+}
+
+launch first
+SANDBOX_ERR=no
+grep -q 'SUID sandbox helper' "$LAST_LOG" && SANDBOX_ERR=yes
+echo "first launch: window=$WINDOW frame=$SHOT sandbox-error=$SANDBOX_ERR log=$LAST_LOG"
+if [ "$SANDBOX_ERR" = yes ]; then
+  echo "FAIL: the installed package cannot start:"
+  grep -m2 'SUID sandbox helper' "$LAST_LOG" | sed 's/^/  /'
+  exit 1
+fi
+[ "$WINDOW" = yes ] || { echo "FAIL: nothing drew a window in 20s; the app may have exited. Last lines of $LAST_LOG:"; tail -20 "$LAST_LOG" | sed 's/^/  /'; exit 1; }
+[ "$SHOT" = yes ] || { echo "COULD-NOT-RUN: a window appeared but no screenshot tool could write a frame (import, scrot, xwd+convert all unavailable)"; exit 3; }
+SIZE=$(stat -c %s "$EV/frame-first.png")
+# A frame that exists is not a frame that shows anything: an all-black 1280x800 PNG is a few hundred bytes and
+# would pass a size test. The lane's own content checker judges it.
+if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" > "$EV/frame-content.txt" 2>&1; then
+  echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"
+  tail -5 "$EV/frame-content.txt" | sed 's/^/  /'
+  exit 1
+fi
+echo "PASS: the installed package opened a window and the frame carries content: $EV/frame-first.png ($SIZE bytes)"
+tail -3 "$EV/frame-content.txt" | sed 's/^/  frame: /'
+
+# 3. the planted control: the same launch, with the defect put back on purpose
+echo "planting the defect: chmod 0755 $SB"
+$SUDO chmod 0755 "$SB" || { echo "COULD-NOT-RUN: could not change the installed helper's mode, so the control was not run"; exit 3; }
+launch control
+CTRL_ERR=no
+grep -q 'SUID sandbox helper' "$LAST_LOG" && CTRL_ERR=yes
+echo "control launch: window=$WINDOW sandbox-error=$CTRL_ERR"
+$SUDO chmod 4755 "$SB" || true
+if [ "$CTRL_ERR" = yes ]; then
+  echo "PASS: with chrome-sandbox at 0755 the same launch fails with the SUID sandbox error, so this proof can see the defect"
+  kill "$XVFBJOB" 2>/dev/null || true
+  exit 0
+fi
+echo "COULD-NOT-RUN: with chrome-sandbox at 0755 the app still opened (window=$WINDOW), so this machine cannot tell the two states apart and the pass above proves nothing"
+kill "$XVFBJOB" 2>/dev/null || true
+exit 3

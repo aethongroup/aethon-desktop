@@ -373,6 +373,16 @@ html[data-theme="light"] .code-block{background:rgba(0,0,0,.045)}
 
 /* Toasts */
 .toasts{position:fixed;bottom:calc(18px + var(--sab));inset-inline:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:90;pointer-events:none}
+.folder-save{display:flex;justify-content:flex-start}
+/* The field's own word, at a contrast that reads as a field waiting for input rather than one that failed
+   to load: the default placeholder sat a shade above the sheet. */
+.sheet-card input::placeholder,.modal-card input::placeholder{color:var(--doc-muted);opacity:.85}
+.folder-edit{display:inline-flex;align-items:center;gap:2px}
+.icon-btn.xs{width:26px;height:26px;min-width:26px;padding:0;font-size:12px;line-height:1;opacity:.75}
+.icon-btn.xs:hover{opacity:1}
+.folder-chip.folder-add{font-weight:700;letter-spacing:.02em}
+.toast-act{display:flex;align-items:center;gap:12px}
+.toast-btn{background:transparent;border:0;color:var(--btn1);font-weight:700;font-size:13px;padding:2px 4px;cursor:pointer}
 .toast{background:color-mix(in srgb,var(--bg2) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:12.5px;box-shadow:var(--shadow);animation:rise .2s ease both}
 
 [hidden]{display:none !important}
@@ -406,8 +416,16 @@ textarea,input,select{font-size:16px}
 .call-btn{width:42px;height:42px;border-radius:50%;border:0;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 2px 12px rgba(34,197,94,.45);cursor:pointer}
 .call-btn:active{transform:scale(.94)}
 .call-btn.live{background:var(--danger)}
-.composer.has-text .call-btn{display:none}
-.composer:not(.has-text):not(.gen) .send-btn{display:none}
+/* Both controls are in the row from the moment it opens, empty box and all, and neither takes the other's
+   turn. His words: «عايز مكان الارسال قبل ما اكتب حاجة» - he wants to see where send is before he types.
+   So the two old rules that swapped them are gone: .composer.has-text .call-btn{display:none} hid the call
+   control once there was text, and .composer:not(.has-text):not(.gen) .send-btn{display:none} hid send while
+   the box was empty. The call control comes first in the DOM, so it sits immediately before send - to its
+   right in Arabic, since the row is RTL.
+   Send on an empty box is inert rather than dead: submit() returns unless there is text or an attachment,
+   so a tap does nothing and nothing is sent. */
+.composer .call-btn{display:grid}
+.composer .send-btn{display:grid}
 
 /* ================= DESIGN v2: orb palette, glass, depth ================= */
 :root{
@@ -562,6 +580,10 @@ svg.ic{stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #appbar b{font-weight:800}#appbar i{font-style:normal;color:var(--muted);font-size:11px}
 #appbar .ab-orb{width:18px;height:18px;border-radius:50%;background:center/cover url(icon-96.png);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 50%,transparent)}
 .plat-darwin #appbar{padding-left:84px}
+#appbar .ab-title{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
+  pointer-events:none;white-space:nowrap}
+/* Centred, not beside the traffic lights (his rule, 11 Dec). Nothing else about the bar moves: the dots
+   keep their place, their colours and their size, and the bar keeps its height. */
 #appbar .ab-sp{flex:1}
 #appbar .ab-dots{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;gap:8px;direction:ltr;-webkit-app-region:no-drag}
 #appbar .ab-dot{flex:0 0 12px;width:12px;height:12px;min-width:12px;max-width:12px;align-self:center;border-radius:50%;border:0;padding:0;cursor:pointer;-webkit-app-region:no-drag;transition:filter .15s,transform .1s}
@@ -1011,3 +1033,60 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
+
+/* ---------------- where an answer came from ----------------
+   Quiet, one line per source, under the reply and above the meta row. The title is what a person reads and
+   the domain is what tells them whether to trust it, so both are shown; the whole line is the tap target.
+   dir=auto on the container, because an Arabic question can return English titles and an English question
+   Arabic ones, and each line must lay itself out by its own first strong character. */
+.srcs{display:flex;flex-direction:column;gap:2px;margin:10px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
+.srcs .src{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;text-decoration:none;color:var(--muted);
+  font-size:12.5px;line-height:1.35;padding:3px 0;border-radius:8px}
+.srcs .src:hover{color:var(--txt)}
+.srcs .src-t{color:var(--link,var(--accent2));overflow:hidden;text-overflow:ellipsis;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical}
+.srcs .src-d{font-size:11px;opacity:.72;white-space:nowrap}
+.srcs .src-d::before{content:"·";margin-inline-end:6px;opacity:.6}
+html[dir="rtl"] .srcs .src{flex-direction:row-reverse;justify-content:flex-end}
+
+/* ---------- notebook ---------- */
+.nb-panel{position:fixed;inset:auto 0 0 0;z-index:100002;max-height:82vh;display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));background:rgba(16,14,26,.97);color:var(--txt,#ECECF1);border-top:1px solid rgba(124,92,255,.28);border-radius:18px 18px 0 0;box-shadow:0 -18px 46px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'Tajawal','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;overflow:auto}
+.nb-panel[hidden]{display:none}
+html[data-theme="light"] .nb-panel{background:rgba(252,251,255,.98);border-top-color:rgba(124,92,255,.26);box-shadow:0 -16px 40px rgba(30,26,60,.16)}
+.nb-head{display:flex;align-items:center;justify-content:space-between}
+.nb-title{font-size:14px;letter-spacing:.04em}
+.nb-x{border:0;background:transparent;color:var(--muted,#9AA0AE);font-size:22px;line-height:1;padding:2px 6px;cursor:pointer}
+.nb-docs{display:flex;flex-direction:column;gap:6px}
+.nb-empty{font-size:12.5px;color:var(--muted,#9AA0AE)}
+.nb-doc{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:7px 10px;border-radius:11px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.20)}
+.nb-docname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-docmeta{color:var(--muted,#9AA0AE);flex:none}
+.nb-docx{flex:none;background:none;border:0;color:var(--muted,#9AA0AE);font:inherit;font-size:16px;line-height:1;padding:0 2px;cursor:pointer;border-radius:6px}
+.nb-docx:hover,.nb-docx:focus-visible{color:var(--fg,#EDEFF5);background:rgba(124,92,255,.18)}
+.nb-refused{display:flex;flex-direction:column;gap:5px}
+.nb-refused:empty{display:none}
+.nb-refused-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 10px;border-radius:10px;background:rgba(255,120,120,.10);border:1px solid rgba(255,120,120,.28);color:#FFC9C9}
+.nb-refused-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-refused-why{flex:none;color:#FFB4B4}
+.nb-add{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#CDBFFF;cursor:pointer}
+.nb-add input{position:absolute;width:1px;height:1px;opacity:0}
+.nb-addlabel{border:1px dashed rgba(124,92,255,.45);border-radius:11px;padding:7px 12px}
+.nb-askrow{display:flex;gap:8px}
+.nb-q{flex:1;min-width:0;border:1px solid rgba(124,92,255,.28);background:rgba(255,255,255,.04);color:inherit;border-radius:12px;padding:9px 12px;font:inherit;font-size:13.5px}
+.nb-ask{flex:none;border:1px solid rgba(124,92,255,.42);background:rgba(124,92,255,.18);color:#CDBFFF;font:inherit;font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:11px;cursor:pointer}
+.nb-tasks{display:flex;flex-wrap:wrap;gap:8px}
+.nb-task{border:1px solid rgba(124,92,255,.26);background:transparent;color:var(--txt,#ECECF1);font:inherit;font-size:12px;padding:6px 11px;border-radius:10px;cursor:pointer}
+.nb-out{display:flex;flex-direction:column;gap:12px}
+.nb-answer,.nb-point{display:flex;flex-direction:column;gap:7px}
+.nb-sentence{font-size:13.5px;line-height:1.6}
+.nb-cites{display:flex;flex-direction:column;gap:6px}
+.nb-cite{border-inline-start:2px solid rgba(124,92,255,.55);padding:4px 0 4px 10px}
+html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
+.nb-citedoc{font-size:11px;letter-spacing:.04em;color:#B9A6FF;text-transform:none}
+.nb-citetext{font-size:12.5px;line-height:1.55;color:var(--muted,#C7CBd6)}
+.nb-section{display:flex;flex-direction:column;gap:9px}
+.nb-heading{font-size:13px;margin:2px 0 0;color:#B9A6FF;font-weight:700}
+.nb-refusal{font-size:13px;line-height:1.6;color:#FFB0B0;border:1px solid rgba(255,120,120,.28);border-radius:12px;padding:10px 12px;background:rgba(255,120,120,.07)}
+.nb-dropped{font-size:11.5px;color:var(--muted,#9AA0AE)}
+.nb-status{font-size:11.5px;color:var(--muted,#9AA0AE);min-height:14px}
+.nb-open{flex:none}

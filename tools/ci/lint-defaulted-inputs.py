@@ -236,6 +236,16 @@ def judge_tree(sha, tree, index, walked, walked_paths=None):
 
 def host_of(default):
     """The host a default points at, or None. A loopback default is a dev target, not production."""
+    # A host built out of other variables names no address of its own: 'https://$dep.$PROJECT.pages.dev'
+    # and wrangler's 'https://0badc0de.$sub' are shapes, and the address they produce belongs to whoever
+    # supplies the parts. This check is about a BAKED address - a literal standing in for a value nobody
+    # supplied - so a default that interpolates is not one, however much it looks like a host read as
+    # text. Without this rule the check called a fixture of wrangler's own output and a URL derived from
+    # the Pages API's fields "live host - not exemptable" (2026-12-14), and a finding a reader cannot act
+    # on is how a reader learns to skip the check. A literal host, or one whose parts are literals, is
+    # still a live host and still not exemptable.
+    if '$' in default:
+        return None
     for m in HOST.finditer(default):
         if m.group(1):
             host = m.group(1)
@@ -729,6 +739,12 @@ EXTRA=$(comm -23 <(printf '%s\\n' "$ACTUAL") <(printf '%s\\n' "$ALLOWED") | grep
         ('a harness that defaults to the live site', """const BASE = process.env.BASE || 'https://aethon-eon.pages.dev/';
 await fetch(BASE + 'version.json');
 """, True),
+        # A host the default builds out of other variables is a shape, not a baked address: the value it
+        # produces belongs to whoever supplies the parts. deploy-prism's probe line and dl-pages-tail's
+        # alias are both this, and both were reported as "live host - not exemptable" before 2026-12-14.
+        ('a host derived from other variables is a shape, not a baked address', '''line=${PRISM_PROBE_LINE:-Deployment complete! Take a peek over at https://0badc0de.$sub}
+probe=$(printf '%s\\n' "$line" | grep -oE "https://[a-z0-9]+\\.${sub//./\\\\.}" | head -1 || true)
+''', False),
         ('no APK reaches adb install', '''APK=${APK:-$(ls ./*.apk 2>/dev/null | head -1)}
 adb install "$APK" || fail "the APK did not install"
 ''', True),

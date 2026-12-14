@@ -2,13 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
-/* Firebase is wired but not switched on: google-services.json is not in the repo yet, and a
-   build that needs a file nobody has is a build that goes red for everyone else. The moment the
-   real file lands next to this one, the plugin applies, the push classes are compiled in and the
-   dependency resolves. Nothing else has to change. */
-def firebaseConfig = file('google-services.json')
-def hasFirebase = firebaseConfig.exists()
-if (hasFirebase) { apply plugin: 'com.google.gms.google-services' }
+/* There is no push path and no Firebase here. Push existed to wake a phone with a notification for
+   a message that arrived while the app was closed, and his rule is that no program of ours appears
+   in the notifications: the socket is open while the app is open, and closed when it is not. The
+   firebase source set and its dependency went with the class that used them. */
 
 android {
     namespace 'com.datum.alhayat'
@@ -18,11 +15,18 @@ android {
         applicationId 'com.datum.alhayat'
         minSdk 21
         targetSdk 33
-        // Stamped by the publish run, with the values the last published build carried as the
-        // fallback so a local build still produces something a phone will take. The run refuses
-        // to publish unless the APK's own identity names the same version it asked for.
-        versionCode (System.getenv('AH_VERSION_CODE') ?: '16').toInteger()
-        versionName (System.getenv('AH_VERSION_NAME') ?: '2.5')
+        // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
+        // There is no default on purpose: a gradle project that quietly falls back to a version is
+        // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
+        // stops here instead of producing something that looks fine.
+        def ahCode = (project.findProperty('ahVersionCode') ?: System.getenv('AH_VERSION_CODE') ?: '').toString().trim()
+        def ahName = (project.findProperty('ahVersionName') ?: System.getenv('AH_VERSION_NAME') ?: '').toString().trim()
+        if (!ahCode || !ahName) {
+            throw new GradleException('refusing to build: ahVersionCode and ahVersionName were not passed. ' +
+                'build-apk.sh derives them from the page stamp and passes them with -P; nothing here defaults.')
+        }
+        versionCode ahCode.toInteger()
+        versionName ahName
     }
 
     // The signing identity is for life: Android only installs an update over itself with the same
@@ -56,15 +60,7 @@ android {
         noCompress 'html'
     }
 
-    sourceSets {
-        main {
-            if (hasFirebase) java.srcDirs += 'src/firebase/java'
-        }
-    }
 }
 
 dependencies {
-    if (hasFirebase) {
-        implementation 'com.google.firebase:firebase-messaging:24.1.2'
-    }
 }

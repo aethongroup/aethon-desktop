@@ -92,7 +92,10 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   'html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:var(--fg)}' +
   '#appbar{height:36px;display:flex;align-items:stretch;-webkit-app-region:drag;position:relative;direction:ltr}' +
   '#appbar::after{content:"";position:absolute;inset-inline:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--bd) 18%,var(--bd) 82%,transparent)}' +
-  '#t{display:flex;align-items:center;gap:9px;padding-inline-start:13px;min-width:0;flex:1;letter-spacing:.3px}' +
+  // The name and the company belong away from the window controls, not beside them: the dots stay at
+  // the inline start and the title is centred in the bar, with the whole width between them. Absolute,
+  // not flex, because flex would centre it in the space the dots leave and put it back beside them.
+  '#t{position:absolute;inset-inline:0;top:0;height:100%;display:flex;align-items:center;justify-content:center;gap:9px;pointer-events:none;letter-spacing:.3px;padding-inline:64px}' +
   '#t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent)}' +
   '#t b{font-weight:700;letter-spacing:.14em;color:var(--fg);white-space:nowrap}' +
   '#t span{opacity:.6;font-weight:400;letter-spacing:.04em;white-space:nowrap}' +
@@ -104,7 +107,7 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
   '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +
   '</style><div id="appbar"><div id="wc"><button id="x" aria-label="Close"></button><button id="mn" aria-label="Minimize"></button><button id="mx" aria-label="Maximize"></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
-  '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("t").ondblclick=()=>b("max");</script>';
+  '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("appbar").ondblclick=(e)=>{if(!e.target.closest("#wc"))b("max")};</script>';
 function layout() {
   if (!win) return;
   const b = win.getContentBounds();
@@ -141,6 +144,15 @@ ipcMain.on('forge:bar', (e, what) => {
 // ---- in-app updates (AETHON): check the shared version endpoint, download, verify, install over ----
 const UPDATE_BASE = 'https://datum-dl.pages.dev';
 const UPDATE_PRODUCT = 'forge';
+
+/* The updater's own record, the same file the shared shell writes. A packaged Windows app has no stdout
+   anyone can read, and "it did not update" with no reason is the state this path exists to end. Added
+   2026-12-12 with PRISM's: the self-update proof could not measure a product whose shell keeps no log.
+   Press route for this product: in-app card, so the proof must drive the renderer and click the control
+   by its label - there is no native dialog to press ENTER on. */
+const { createUpdateLog } = require('./updatelog.cjs');
+const forgeLog = createUpdateLog({ app, product: 'FORGE' });
+function forgeUpdateLog(m) { forgeLog.write(m); }
 
 function updateOs() {
   if (process.platform === 'win32') return 'windows';
@@ -180,8 +192,12 @@ function getText(url, depth) {
 async function updateCheck() {
   try {
     const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
+    forgeUpdateLog('feed ' + UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
     if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
-    if (cmpVer(j.version, app.getVersion()) > 0) return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
+    if (cmpVer(j.version, app.getVersion()) > 0) {
+      forgeUpdateLog('offering ' + j.version + ' (Update now / Later, in the app); this build is ' + app.getVersion());
+      return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
+    }
     return {available: false, current: app.getVersion(), latest: j.version};
   } catch (e) {
     const msg = String(e && e.message);
@@ -232,16 +248,26 @@ ipcMain.handle('update:apply', async () => {
   const send = pct => { try { if (win && !win.isDestroyed() && win.view) win.view.webContents.send('update:progress', {pct}); } catch (e) {} };
   try {
     send(0);
+    forgeUpdateLog('downloading ' + info.url);
     await downloadFile(info.url, dest, send);
     send(100);
     if (info.sha256) {
       let want = '';
       try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
       const got = sha256File(dest);
-      if (want && want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
+      if (want && want !== got) {
+        forgeUpdateLog('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
+        try { fs.unlinkSync(dest); } catch (e) {}
+        return {ok: false, reason: 'checksum'};
+      }
+      if (want) forgeUpdateLog('sha256 matches ' + want + ' (' + name + ', ' + fs.statSync(dest).size + ' bytes)');
+      else forgeUpdateLog('the feed named a sha256 url but it could not be read, so the bytes were not checked');
+    } else {
+      forgeUpdateLog('the feed row carries no sha256, so the bytes were not checked');
     }
     if (process.platform === 'win32') {
       spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
+      forgeUpdateLog('verified; handing the install to a detached command and quitting');
       setTimeout(() => app.quit(), 1200);
       return {ok: true, restarting: true};
     }
@@ -263,6 +289,9 @@ ipcMain.handle('update:apply', async () => {
 });
 
 app.whenReady().then(() => {
+  // The startup line: every product says what it is, in a file, from the moment it runs. Required of
+  // every cut, so proving an update is one comparison rather than a per-product probe.
+  forgeUpdateLog('start FORGE ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + process.platform + '-' + process.arch);
   // Publish server answers other origins only; let the app's own origin call it (Publish / Unpublish).
   session.defaultSession.webRequest.onBeforeSendHeaders({urls: ['https://*/*']}, (d, cb) => {
     let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}

@@ -1,7 +1,7 @@
 {
   "name": "lucid-desktop",
   "productName": "LUCID",
-  "version": "1.10.15",
+  "version": "1.10.36",
   "description": "LUCID by DATUM - desktop app (bundled UI, offline-first)",
   "author": "DATUM <aethontechgroup@gmail.com>",
   "main": "main.js",
@@ -21,6 +21,7 @@
     "productName": "LUCID",
     "files": [
       "main.js",
+      "updatelog.cjs",
       "preload.js",
       "www/**/*",
       "package.json",
@@ -87,7 +88,10 @@
           "!**/*.md"
         ]
       }
-    ]
+    ],
+    "deb": {
+      "afterInstall": "after-install.sh"
+    }
   },
   "homepage": "https://lucid-aethon.pages.dev",
   "repository": {

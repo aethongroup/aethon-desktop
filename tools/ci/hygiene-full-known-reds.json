@@ -1,0 +1,51 @@
+{
+  "why": "The full run's known reds, as declared debt. Before this record the hourly run wrote a red status on main's head for every red it found, and there were ten of them that had been red for a day with nobody reading: an alarm that is always red is an alarm nobody reads, which is the state this whole lane exists to end. So the measured red set is compared against this record on every run. Measured equal to the record: green with the count in the description, so green never reads as all clear. Something measured that is not here: red, naming it. Something here the run no longer shows: red, because a fix has to move the number rather than be absorbed by it. The identity is the job name as the caller run names it, with the calling job's prefix dropped - the same job keeps the same identity whether it runs inside the sweep or inside the full run.",
+  "measured_at": "2026-12-13",
+  "measured_from": "run 49069286555 on 04c43c7, the first completed full run",
+  "not_counted": {
+    "Publish a red receipt (files an issue)": "The reporter, not a gate. It fails when the run is red because that is its job, so counting it would make the record self-referential: every red run would add a red that the next run has to match. A broken reporter shows up as a missing receipt instead.",
+    "Publish a cancelled receipt (files an issue)": "Same job by another name, same reason."
+  },
+  "reds": {
+    "commit-lands": {
+      "owner": "AlMahdy lane",
+      "reason": "alhayat-android-publish.yml:499 stages evidence and never asserts it exists, so the commit can go green without the commit landing."
+    },
+    "pipefail-pipes": {
+      "owner": "console, downloads/router, IDENT, Nour and PRISM lanes",
+      "reason": "Eleven pipes into grep -q or head that fail on success under pipefail, in console-preserve-live.yml:60, dl-pages-functions-probe.yml:98, ident-android.yml:351/353/355/357, nur-publish-from-build.yml:80, nur-verse-continuity.yml:44 and prism-build-mac.yml:113."
+    },
+    "pipefail-empty": {
+      "owner": "this lane, to name the file and route it",
+      "reason": "The gate reports two piped assignments introduced since the last full run that would kill the run on the empty case. Its finding lines name no file in the job log, so the first job is to make the gate name one - a finding a reader cannot attribute is a red that stays red."
+    },
+    "lost-reason": {
+      "owner": "this lane, to diagnose before it is routed anywhere",
+      "reason": "The gate claims 196 findings across 28 files introduced since base 777c15ef8, and the only commit between that base and the head touched two workflow files. A claim that large from a diff that small is the instrument, not the tree: this is the base comparison, and it is read before anything is routed on it."
+    },
+    "Every APK publish installs what it publishes, or says plainly that it did not": {
+      "owner": "ferry, Nour and Redline lanes",
+      "reason": "Three publishers silent today and not in the baseline: ferry-android-release.yml:release, nur-publish-from-build.yml:publish, redline-android-release.yml:release. Each needs an install measurement or a plain statement that it was not measured."
+    },
+    "A generated file matches the sources it is generated from": {
+      "owner": "EON lane",
+      "reason": "eon-android-src/www/eon-open.js differs from what tools/make-open-mark.py --only eon produces from its own PNG: 176 bytes, first difference at byte 1087. A regenerate-and-commit, not a mark bump."
+    },
+    "A release guard can tell absent from unreadable": {
+      "owner": "every lane that creates a release, and this lane for the self-test",
+      "reason": "About a hundred create sites still write a release with a token that cannot tell absent from unreadable, and redline-android-release.yml:245 is the one that started it. The gate's own self-test also reported a non-hermetic case tonight - two legs each said they created the release - which is this lane's to fix first, because a suite that fails when two runs share a repo cannot be trusted to judge anyone else."
+    },
+    "A job that only looks cannot change things": {
+      "owner": "LUCID lane",
+      "reason": "lucid-build-linux.yml linux-feed, lucid-build-mac.yml mac-feed and lucid-build-win.yml win-feed hold actions: write and contents: write under names that do not say they write."
+    },
+    "Every scheduled alarm nobody reads has run lately, and passed": {
+      "owner": "console lane and downloads/router lane",
+      "reason": "console-drift.yml's newest verdict is a failure from earlier today against a 24h cadence, so a red alarm is being ignored; dl-worker-deploy.yml's newest verdict is older than the 1.5h its hourly cron allows."
+    },
+    "A build pins the tree it builds": {
+      "owner": "AlMahdy, CORTEX and Nour lanes",
+      "reason": "alhayat-android-publish.yml:257, nsis-include-compiles.yml:40 and nur-apk-behind.yml:55 take a same-repo checkout with no ref in a workflow that builds or ships."
+    }
+  }
+}

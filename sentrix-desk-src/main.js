@@ -23,9 +23,9 @@ try {
 // IDENT Desktop: runs the full IDENT engine locally (own database, webhooks, cron) and opens the console.
 const { app, dialog } = require('electron');
 const { createShell } = require('./shell');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const path = require('path'), http = require('http'), net = require('net'), fs = require('fs');
-let child = null, win = null, port = 0;
+let child = null, win = null, port = 0, engineStopped = false;
 const dataDir = () => { const d = path.join(app.getPath('userData'), 'data'); fs.mkdirSync(d, { recursive: true }); return d; };
 function freePort(pref) {
   return new Promise((res) => { const s = net.createServer(); s.once('error', () => { const t = net.createServer(); t.listen(0, '127.0.0.1', () => { const p = t.address().port; t.close(() => res(p)); }); }); s.listen(pref, '127.0.0.1', () => s.close(() => res(pref))); });
@@ -33,7 +33,52 @@ function freePort(pref) {
 function waitHealth(p, tries = 80) {
   return new Promise((res, rej) => { const go = (n) => { http.get({ host: '127.0.0.1', port: p, path: '/health', timeout: 1500 }, (r) => { r.resume(); r.statusCode === 200 ? res() : retry(n); }).on('error', () => retry(n)); }; const retry = (n) => n <= 0 ? rej(new Error('engine did not start')) : setTimeout(() => go(n - 1), 250); go(tries); });
 }
+function healthJson(p, ms = 1200) {
+  return new Promise((res) => {
+    const req = http.get({ host: '127.0.0.1', port: p, path: '/health', timeout: ms }, (r) => {
+      let b = ''; r.setEncoding('utf8'); r.on('data', (d) => { b += d; }); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } });
+    });
+    req.on('timeout', () => { req.destroy(); res(null); });
+    req.on('error', () => res(null));
+  });
+}
+function parentOfPid(pid) {
+  try {
+    const out = process.platform === 'win32'
+      ? execFileSync('powershell', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Process -Filter "ProcessId=' + pid + '").ParentProcessId'], { timeout: 5000, encoding: 'utf8' })
+      : execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], { timeout: 3000, encoding: 'utf8' });
+    const n = parseInt(String(out).trim(), 10);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  } catch (e) { return null; }
+}
+function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === 'EPERM'; } }
+/* An engine left behind by an app that was killed outright still holds 3737 and serves this product's
+   console. The next launch used to step around it with a free port, which works but leaves a process
+   nobody owns running for ever. Two conditions before anything is stopped, because this is the one place
+   the app kills a process it did not start:
+     1. the port must be answering as THIS product - /health names the product and its own pid, so a
+        different program that happens to hold 3737 is left alone;
+     2. only an engine whose parent is gone counts. If the parent is alive, another instance of the app
+        owns it: leave it running and take another port, which is what a second launch does today. */
+async function stopOrphanEngine(pref) {
+  const h = await healthJson(pref);
+  if (!h || h.product !== 'ident' || !Number.isInteger(h.pid)) {
+    if (h) console.log('[engine] ' + pref + ' answers with something that is not this product; leaving it alone and using another port');
+    return false;
+  }
+  if (h.pid === process.pid) return false;
+  const ppid = parentOfPid(h.pid);
+  /* pid 1 means the original parent has already exited and the system re-parented it (POSIX). A parent of
+     1 is therefore the same finding as a dead parent id, which is what a Windows orphan reports. */
+  if (ppid && ppid > 1 && pidAlive(ppid)) {
+    console.log('[engine] ' + pref + ' is held by engine pid ' + h.pid + ', whose owner ' + ppid + ' is still running; using another port');
+    return false;
+  }
+  try { process.kill(h.pid); console.log('[engine] stopped engine pid ' + h.pid + ' on ' + pref + ': its owner ' + (ppid === null ? 'is gone' : ppid + ' is gone')); return true; }
+  catch (e) { console.log('[engine] could not stop engine pid ' + h.pid + ': ' + (e && e.message)); return false; }
+}
 async function start() {
+  await stopOrphanEngine(3737).catch(() => {});
   port = await freePort(3737);
   const dir = dataDir();
   child = spawn(process.execPath, [path.join(__dirname, 'src', 'server-multi.js')], {
@@ -74,7 +119,25 @@ async function shot(sh) {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit(); else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(async () => { try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
-  app.on('before-quit', () => { app.isQuitting = true; if (child) child.kill(); });
+  app.whenReady().then(async () => {
+    // The startup line: every product says what it is, in a file, from the moment it runs.
+    try { require('./updater').logStartup(app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
+    try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
+  app.on('before-quit', (e) => {
+    app.isQuitting = true;
+    /* The engine is a child process, and it holds the port the window talks to. Quitting used to send it a
+       signal and exit straight away, which on a slow machine - or on any machine when the child is busy -
+       leaves it running with 3737 bound and nothing on screen that owns it. Measured on 14 December: after
+       the parent was killed, the engine still answered /health on 3737 and 25 electron processes were
+       alive. So the parent now waits for the child to actually exit before it leaves, with a bounded wait
+       so a wedged child cannot hold the app open for ever. */
+    if (engineStopped || !child || child.exitCode !== null) return;
+    e.preventDefault();
+    engineStopped = true;
+    const leave = () => { try { app.exit(0); } catch (x) {} };
+    child.once('exit', leave);
+    try { child.kill(); } catch (x) { leave(); }
+    setTimeout(leave, 3000).unref();
+  });
   app.on('window-all-closed', () => app.quit());
 }

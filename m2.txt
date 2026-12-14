@@ -1,0 +1,669 @@
+﻿2026-12-12T12:23:39.6240880Z Current runner version: '2.338.2'
+2026-12-12T12:23:39.6288070Z ##[group]Runner Image Provisioner
+2026-12-12T12:23:39.6290570Z Hosted Compute Agent
+2026-12-12T12:23:39.6291630Z Version: 20261207.648
+2026-12-12T12:23:39.6292560Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-12T12:23:39.6294180Z Build Date: 2026-12-07T12:11:09Z
+2026-12-12T12:23:39.6295440Z Worker ID: {e1eba136-12fa-4233-a9fb-31caeeba4d09}
+2026-12-12T12:23:39.6297270Z Region: westus
+2026-12-12T12:23:39.6298330Z Cloud: MacCloud
+2026-12-12T12:23:39.6299310Z ##[endgroup]
+2026-12-12T12:23:39.6304580Z ##[group]Operating System
+2026-12-12T12:23:39.6305900Z macOS
+2026-12-12T12:23:39.6306760Z 15.8.3
+2026-12-12T12:23:39.6307690Z 24H241
+2026-12-12T12:23:39.6308590Z ##[endgroup]
+2026-12-12T12:23:39.6309500Z ##[group]Runner Image
+2026-12-12T12:23:39.6310570Z Image: macos-15
+2026-12-12T12:23:39.6311460Z Version: 20261207.0896.2
+2026-12-12T12:23:39.6313860Z Included Software: https://github.com/actions/runner-images/blob/macos-15/20261207.0896/images/macos/macos-15-Readme.md
+2026-12-12T12:23:39.6317030Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-15%2F20261207.0896
+2026-12-12T12:23:39.6319060Z ##[endgroup]
+2026-12-12T12:23:39.6321770Z ##[group]GITHUB_TOKEN Permissions
+2026-12-12T12:23:39.6326640Z Contents: write
+2026-12-12T12:23:39.6327750Z Metadata: read
+2026-12-12T12:23:39.6328730Z ##[endgroup]
+2026-12-12T12:23:39.6334720Z Secret source: Actions
+2026-12-12T12:23:39.6336580Z Cache mode: write
+2026-12-12T12:23:39.6337960Z Prepare workflow directory
+2026-12-12T12:23:39.7389300Z Prepare all required actions
+2026-12-12T12:23:39.7490620Z Getting action download info
+2026-12-12T12:23:40.2782590Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-12T12:23:40.6722510Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-12T12:23:41.1530250Z Complete job name: mac
+2026-12-12T12:23:41.3128370Z ##[group]Run actions/checkout@v4
+2026-12-12T12:23:41.3130250Z with:
+2026-12-12T12:23:41.3131080Z   ref: c586414c7409b0ac7af610e53f3535bfb0a661ea
+2026-12-12T12:23:41.3132150Z   repository: aethongroup/aethon-desktop
+2026-12-12T12:23:41.3139360Z   token: ***
+2026-12-12T12:23:41.3140140Z   ssh-strict: true
+2026-12-12T12:23:41.3141150Z   ssh-user: git
+2026-12-12T12:23:41.3142300Z   persist-credentials: true
+2026-12-12T12:23:41.3143640Z   clean: true
+2026-12-12T12:23:41.3144950Z   sparse-checkout-cone-mode: true
+2026-12-12T12:23:41.3145950Z   fetch-depth: 1
+2026-12-12T12:23:41.3146690Z   fetch-tags: false
+2026-12-12T12:23:41.3147520Z   show-progress: true
+2026-12-12T12:23:41.3148460Z   lfs: false
+2026-12-12T12:23:41.3149350Z   submodules: false
+2026-12-12T12:23:41.3150720Z   set-safe-directory: true
+2026-12-12T12:23:41.3151930Z   allow-unsafe-pr-checkout: false
+2026-12-12T12:23:41.3154330Z env:
+2026-12-12T12:23:41.3155060Z   PRODUCT: ORION
+2026-12-12T12:23:41.3155800Z   SLUG: orion
+2026-12-12T12:23:41.3156580Z   CREDIT: DATUM
+2026-12-12T12:23:41.3157330Z   APP_ID: com.aethon.orion
+2026-12-12T12:23:41.3158210Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:23:41.3159160Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:23:41.3159990Z   VERSION: 0.5.4
+2026-12-12T12:23:41.3160740Z   EXPECTED_SHELL: 
+2026-12-12T12:23:41.3161540Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:23:41.3162500Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:23:41.3163610Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:23:41.3165200Z   BACKGROUND: #04050A
+2026-12-12T12:23:41.3166660Z   SERVE_SCHEME: 
+2026-12-12T12:23:41.3167970Z   ALLOW_MISSING: 
+2026-12-12T12:23:41.3169250Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:23:41.3170960Z   OTHERS_PHRASE: 
+2026-12-12T12:23:41.3172220Z   VERSION_ORDER_FILE: 
+2026-12-12T12:23:41.3173560Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:23:41.3174830Z ##[endgroup]
+2026-12-12T12:23:41.9965560Z Syncing repository: aethongroup/aethon-desktop
+2026-12-12T12:23:41.9969840Z ##[group]Getting Git version info
+2026-12-12T12:23:41.9971630Z Working directory is '/Users/runner/work/aethon-desktop/aethon-desktop'
+2026-12-12T12:23:41.9975690Z [command]/usr/local/bin/git version
+2026-12-12T12:23:42.0196810Z git version 2.55.0
+2026-12-12T12:23:42.0248930Z ##[endgroup]
+2026-12-12T12:23:42.0268040Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/fc403c80-5d37-4be8-8347-0265fd1ac4d1/.gitconfig'
+2026-12-12T12:23:42.0291940Z Temporarily overriding HOME='/Users/runner/work/_temp/fc403c80-5d37-4be8-8347-0265fd1ac4d1' before making global git config changes
+2026-12-12T12:23:42.0298660Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-12T12:23:42.0305590Z [command]/usr/local/bin/git config --global --add safe.directory /Users/runner/work/aethon-desktop/aethon-desktop
+2026-12-12T12:23:42.0506810Z Deleting the contents of '/Users/runner/work/aethon-desktop/aethon-desktop'
+2026-12-12T12:23:42.0515930Z ##[group]Initializing the repository
+2026-12-12T12:23:42.0526070Z [command]/usr/local/bin/git init /Users/runner/work/aethon-desktop/aethon-desktop
+2026-12-12T12:23:42.1017950Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-12T12:23:42.1021020Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-12T12:23:42.1023690Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-12T12:23:42.1026030Z hint: call:
+2026-12-12T12:23:42.1027290Z hint:
+2026-12-12T12:23:42.1028870Z hint: 	git config --global init.defaultBranch <name>
+2026-12-12T12:23:42.1030840Z hint:
+2026-12-12T12:23:42.1032710Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-12T12:23:42.1035390Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-12T12:23:42.1037580Z hint:
+2026-12-12T12:23:42.1038930Z hint: 	git branch -m <name>
+2026-12-12T12:23:42.1040360Z hint:
+2026-12-12T12:23:42.1045340Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-12T12:23:42.1049050Z Initialized empty Git repository in /Users/runner/work/aethon-desktop/aethon-desktop/.git/
+2026-12-12T12:23:42.1054430Z [command]/usr/local/bin/git remote add origin https://github.com/aethongroup/aethon-desktop
+2026-12-12T12:23:42.1196260Z ##[endgroup]
+2026-12-12T12:23:42.1198510Z ##[group]Disabling automatic garbage collection
+2026-12-12T12:23:42.1200650Z [command]/usr/local/bin/git config --local gc.auto 0
+2026-12-12T12:23:42.1355050Z ##[endgroup]
+2026-12-12T12:23:42.1356450Z ##[group]Setting up auth
+2026-12-12T12:23:42.1368400Z [command]/usr/local/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-12T12:23:42.1493090Z [command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-12T12:23:42.3297470Z [command]/usr/local/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-12T12:23:42.3437260Z [command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-12T12:23:42.5980990Z [command]/usr/local/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-12T12:23:42.6037270Z [command]/usr/local/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-12T12:23:42.7620690Z [command]/usr/local/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-12T12:23:42.7725250Z ##[endgroup]
+2026-12-12T12:23:42.7728300Z ##[group]Fetching the repository
+2026-12-12T12:23:42.7740730Z [command]/usr/local/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin c586414c7409b0ac7af610e53f3535bfb0a661ea
+2026-12-12T12:23:47.8492290Z From https://github.com/aethongroup/aethon-desktop
+2026-12-12T12:23:47.8497240Z  * branch            c586414c7409b0ac7af610e53f3535bfb0a661ea -> FETCH_HEAD
+2026-12-12T12:23:47.8505300Z ##[endgroup]
+2026-12-12T12:23:47.8509640Z ##[group]Determining the checkout info
+2026-12-12T12:23:47.8511920Z ##[endgroup]
+2026-12-12T12:23:47.8517190Z [command]/usr/local/bin/git sparse-checkout disable
+2026-12-12T12:23:47.8711150Z [command]/usr/local/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-12T12:23:47.8836430Z ##[group]Checking out the ref
+2026-12-12T12:23:47.8846050Z [command]/usr/local/bin/git checkout --progress --force c586414c7409b0ac7af610e53f3535bfb0a661ea
+2026-12-12T12:23:49.0593280Z Updating files:  27% (1436/5243)
+2026-12-12T12:23:49.1744430Z Updating files:  28% (1469/5243)
+2026-12-12T12:23:49.3769040Z Updating files:  29% (1521/5243)
+2026-12-12T12:23:49.4770180Z Updating files:  30% (1573/5243)
+2026-12-12T12:23:49.5047020Z Updating files:  31% (1626/5243)
+2026-12-12T12:23:49.5145950Z Updating files:  32% (1678/5243)
+2026-12-12T12:23:49.5215370Z Updating files:  33% (1731/5243)
+2026-12-12T12:23:49.5277420Z Updating files:  34% (1783/5243)
+2026-12-12T12:23:49.5807790Z Updating files:  35% (1836/5243)
+2026-12-12T12:23:49.6059650Z Updating files:  36% (1888/5243)
+2026-12-12T12:23:49.6252160Z Updating files:  37% (1940/5243)
+2026-12-12T12:23:49.6510090Z Updating files:  38% (1993/5243)
+2026-12-12T12:23:49.6787920Z Updating files:  39% (2045/5243)
+2026-12-12T12:23:49.6976560Z Updating files:  40% (2098/5243)
+2026-12-12T12:23:49.7212850Z Updating files:  41% (2150/5243)
+2026-12-12T12:23:49.7524390Z Updating files:  42% (2203/5243)
+2026-12-12T12:23:49.8829810Z Updating files:  43% (2255/5243)
+2026-12-12T12:23:49.9101390Z Updating files:  44% (2307/5243)
+2026-12-12T12:23:49.9113140Z Updating files:  44% (2358/5243)
+2026-12-12T12:23:49.9365560Z Updating files:  45% (2360/5243)
+2026-12-12T12:23:49.9601720Z Updating files:  46% (2412/5243)
+2026-12-12T12:23:49.9825480Z Updating files:  47% (2465/5243)
+2026-12-12T12:23:50.0004130Z Updating files:  48% (2517/5243)
+2026-12-12T12:23:50.0219810Z Updating files:  49% (2570/5243)
+2026-12-12T12:23:50.0475430Z Updating files:  50% (2622/5243)
+2026-12-12T12:23:50.0803590Z Updating files:  51% (2674/5243)
+2026-12-12T12:23:50.9717890Z Updating files:  52% (2727/5243)
+2026-12-12T12:23:51.2027520Z Updating files:  52% (2740/5243)
+2026-12-12T12:23:51.2255080Z Updating files:  53% (2779/5243)
+2026-12-12T12:23:51.2503860Z Updating files:  54% (2832/5243)
+2026-12-12T12:23:51.2811020Z Updating files:  55% (2884/5243)
+2026-12-12T12:23:51.3030580Z Updating files:  56% (2937/5243)
+2026-12-12T12:23:51.3234270Z Updating files:  57% (2989/5243)
+2026-12-12T12:23:51.3584050Z Updating files:  58% (3041/5243)
+2026-12-12T12:23:51.3859490Z Updating files:  59% (3094/5243)
+2026-12-12T12:23:51.4116110Z Updating files:  60% (3146/5243)
+2026-12-12T12:23:51.4370060Z Updating files:  61% (3199/5243)
+2026-12-12T12:23:51.4838680Z Updating files:  62% (3251/5243)
+2026-12-12T12:23:51.5265380Z Updating files:  63% (3304/5243)
+2026-12-12T12:23:51.8019080Z Updating files:  64% (3356/5243)
+2026-12-12T12:23:51.8027040Z Updating files:  65% (3408/5243)
+2026-12-12T12:23:51.8028740Z Updating files:  66% (3461/5243)
+2026-12-12T12:23:51.8203860Z Updating files:  67% (3513/5243)
+2026-12-12T12:23:51.8414630Z Updating files:  68% (3566/5243)
+2026-12-12T12:23:51.8610520Z Updating files:  69% (3618/5243)
+2026-12-12T12:23:51.8804000Z Updating files:  70% (3671/5243)
+2026-12-12T12:23:51.9067470Z Updating files:  71% (3723/5243)
+2026-12-12T12:23:51.9109510Z Updating files:  72% (3775/5243)
+2026-12-12T12:23:51.9274410Z Updating files:  72% (3783/5243)
+2026-12-12T12:23:51.9525580Z Updating files:  73% (3828/5243)
+2026-12-12T12:23:51.9749610Z Updating files:  74% (3880/5243)
+2026-12-12T12:23:52.0397730Z Updating files:  75% (3933/5243)
+2026-12-12T12:23:52.0646280Z Updating files:  76% (3985/5243)
+2026-12-12T12:23:52.0886440Z Updating files:  77% (4038/5243)
+2026-12-12T12:23:52.1102530Z Updating files:  78% (4090/5243)
+2026-12-12T12:23:52.1325180Z Updating files:  79% (4142/5243)
+2026-12-12T12:23:52.1713020Z Updating files:  80% (4195/5243)
+2026-12-12T12:23:52.2059930Z Updating files:  81% (4247/5243)
+2026-12-12T12:23:52.2239790Z Updating files:  82% (4300/5243)
+2026-12-12T12:23:52.2580580Z Updating files:  83% (4352/5243)
+2026-12-12T12:23:52.2760540Z Updating files:  84% (4405/5243)
+2026-12-12T12:23:52.2933750Z Updating files:  85% (4457/5243)
+2026-12-12T12:23:52.3234090Z Updating files:  86% (4509/5243)
+2026-12-12T12:23:52.3444680Z Updating files:  87% (4562/5243)
+2026-12-12T12:23:52.3703520Z Updating files:  88% (4614/5243)
+2026-12-12T12:23:52.3928470Z Updating files:  89% (4667/5243)
+2026-12-12T12:23:52.4180390Z Updating files:  90% (4719/5243)
+2026-12-12T12:23:52.4560150Z Updating files:  91% (4772/5243)
+2026-12-12T12:23:52.5105730Z Updating files:  92% (4824/5243)
+2026-12-12T12:23:52.6140220Z Updating files:  93% (4876/5243)
+2026-12-12T12:23:52.6727800Z Updating files:  94% (4929/5243)
+2026-12-12T12:23:52.6891300Z Updating files:  95% (4981/5243)
+2026-12-12T12:23:52.6898250Z Updating files:  96% (5034/5243)
+2026-12-12T12:23:52.6901430Z Updating files:  97% (5086/5243)
+2026-12-12T12:23:52.6907960Z Updating files:  98% (5139/5243)
+2026-12-12T12:23:52.7625480Z Updating files:  99% (5191/5243)
+2026-12-12T12:23:52.7681570Z Updating files: 100% (5243/5243)
+2026-12-12T12:23:52.7743420Z Updating files: 100% (5243/5243), done.
+2026-12-12T12:23:52.7787260Z HEAD is now at c586414 mirror worker: /versions answers with a redirect, because a Pages Worker bypasses _redirects
+2026-12-12T12:23:52.7863390Z ##[endgroup]
+2026-12-12T12:23:52.8043590Z [command]/usr/local/bin/git log -1 --format=%H
+2026-12-12T12:23:52.8190590Z c586414c7409b0ac7af610e53f3535bfb0a661ea
+2026-12-12T12:23:52.8655810Z ##[group]Run set -euo pipefail
+2026-12-12T12:23:52.8656840Z [36;1mset -euo pipefail[0m
+2026-12-12T12:23:52.8657490Z [36;1mif [ -z "${VERSION_ORDER_FILE:-}" ]; then[0m
+2026-12-12T12:23:52.8659030Z [36;1m  echo "this product declares no VERSION-ORDER: publishing under ${TAG} / ${VERSION} as given"[0m
+2026-12-12T12:23:52.8660530Z [36;1m  exit 0[0m
+2026-12-12T12:23:52.8661050Z [36;1mfi[0m
+2026-12-12T12:23:52.8662640Z [36;1mtest -n "${VERSION_ORDER_FAMILY:-}" || { echo "FAIL: version_order_file is set without version_order_family, so the tag has no shape"; exit 1; }[0m
+2026-12-12T12:23:52.8665290Z [36;1mOUT=$(node tools/release/resolve-version.mjs --product "$SLUG" --family "$VERSION_ORDER_FAMILY" --file "$VERSION_ORDER_FILE")[0m
+2026-12-12T12:23:52.8666610Z [36;1mecho "$OUT"[0m
+2026-12-12T12:23:52.8667090Z [36;1mTAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')[0m
+2026-12-12T12:23:52.8667810Z [36;1mVERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')[0m
+2026-12-12T12:23:52.8668570Z [36;1mecho "TAG=$TAG" >> "$GITHUB_ENV"[0m
+2026-12-12T12:23:52.8669130Z [36;1mecho "VERSION=$VERSION" >> "$GITHUB_ENV"[0m
+2026-12-12T12:23:52.8669990Z [36;1mecho "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"[0m
+2026-12-12T12:23:52.8775930Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-12T12:23:52.8776550Z env:
+2026-12-12T12:23:52.8776890Z   PRODUCT: ORION
+2026-12-12T12:23:52.8777940Z   SLUG: orion
+2026-12-12T12:23:52.8778280Z   CREDIT: DATUM
+2026-12-12T12:23:52.8778890Z   APP_ID: com.aethon.orion
+2026-12-12T12:23:52.8779570Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:23:52.8780220Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:23:52.8780800Z   VERSION: 0.5.4
+2026-12-12T12:23:52.8781270Z   EXPECTED_SHELL: 
+2026-12-12T12:23:52.8781800Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:23:52.8782490Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:23:52.8783290Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:23:52.8784090Z   BACKGROUND: #04050A
+2026-12-12T12:23:52.8784630Z   SERVE_SCHEME: 
+2026-12-12T12:23:52.8785120Z   ALLOW_MISSING: 
+2026-12-12T12:23:52.8785620Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:23:52.8786120Z   OTHERS_PHRASE: 
+2026-12-12T12:23:52.8786620Z   VERSION_ORDER_FILE: 
+2026-12-12T12:23:52.8787170Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:23:52.8788930Z ##[endgroup]
+2026-12-12T12:23:52.9113200Z this product declares no VERSION-ORDER: publishing under orion-desktop-v0.5.4 / 0.5.4 as given
+2026-12-12T12:23:52.9221120Z ##[group]Run HEAD_SHA=$(git rev-parse HEAD)
+2026-12-12T12:23:52.9222280Z [36;1mHEAD_SHA=$(git rev-parse HEAD)[0m
+2026-12-12T12:23:52.9223190Z [36;1mif [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then[0m
+2026-12-12T12:23:52.9224120Z [36;1m  echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"[0m
+2026-12-12T12:23:52.9224990Z [36;1m  exit 1[0m
+2026-12-12T12:23:52.9225430Z [36;1mfi[0m
+2026-12-12T12:23:52.9226310Z [36;1mecho "building $GITHUB_SHA, which is what the run record says"[0m
+2026-12-12T12:23:52.9311810Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-12T12:23:52.9312570Z env:
+2026-12-12T12:23:52.9313010Z   PRODUCT: ORION
+2026-12-12T12:23:52.9313490Z   SLUG: orion
+2026-12-12T12:23:52.9313880Z   CREDIT: DATUM
+2026-12-12T12:23:52.9314350Z   APP_ID: com.aethon.orion
+2026-12-12T12:23:52.9314940Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:23:52.9315760Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:23:52.9316330Z   VERSION: 0.5.4
+2026-12-12T12:23:52.9316950Z   EXPECTED_SHELL: 
+2026-12-12T12:23:52.9317480Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:23:52.9318140Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:23:52.9318990Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:23:52.9319670Z   BACKGROUND: #04050A
+2026-12-12T12:23:52.9320150Z   SERVE_SCHEME: 
+2026-12-12T12:23:52.9320570Z   ALLOW_MISSING: 
+2026-12-12T12:23:52.9321020Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:23:52.9321470Z   OTHERS_PHRASE: 
+2026-12-12T12:23:52.9321940Z   VERSION_ORDER_FILE: 
+2026-12-12T12:23:52.9322440Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:23:52.9322950Z ##[endgroup]
+2026-12-12T12:23:52.9695980Z building c586414c7409b0ac7af610e53f3535bfb0a661ea, which is what the run record says
+2026-12-12T12:23:52.9969350Z ##[group]Run actions/setup-node@v4
+2026-12-12T12:23:52.9970280Z with:
+2026-12-12T12:23:52.9970960Z   node-version: 22
+2026-12-12T12:23:52.9971610Z   always-auth: false
+2026-12-12T12:23:52.9972260Z   check-latest: false
+2026-12-12T12:23:52.9982110Z   token: ***
+2026-12-12T12:23:52.9982760Z env:
+2026-12-12T12:23:52.9983370Z   PRODUCT: ORION
+2026-12-12T12:23:52.9983980Z   SLUG: orion
+2026-12-12T12:23:52.9984530Z   CREDIT: DATUM
+2026-12-12T12:23:52.9985140Z   APP_ID: com.aethon.orion
+2026-12-12T12:23:52.9985880Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:23:52.9986640Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:23:52.9987320Z   VERSION: 0.5.4
+2026-12-12T12:23:52.9987870Z   EXPECTED_SHELL: 
+2026-12-12T12:23:52.9988410Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:23:52.9989130Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:23:52.9989960Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:23:52.9990820Z   BACKGROUND: #04050A
+2026-12-12T12:23:52.9991650Z   SERVE_SCHEME: 
+2026-12-12T12:23:52.9992260Z   ALLOW_MISSING: 
+2026-12-12T12:23:52.9992820Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:23:52.9993380Z   OTHERS_PHRASE: 
+2026-12-12T12:23:52.9993920Z   VERSION_ORDER_FILE: 
+2026-12-12T12:23:52.9994480Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:23:52.9995060Z ##[endgroup]
+2026-12-12T12:23:53.4325360Z (node:4126) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-12T12:23:53.4931040Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-12T12:23:53.5040810Z Found in cache @ /Users/runner/hostedtoolcache/node/22.23.5/x64
+2026-12-12T12:23:53.5072500Z ##[group]Environment details
+2026-12-12T12:23:54.3161920Z node: v22.23.5
+2026-12-12T12:23:54.3286190Z npm: 10.9.9
+2026-12-12T12:23:54.3288770Z yarn: 1.22.22
+2026-12-12T12:23:54.3291600Z ##[endgroup]
+2026-12-12T12:23:54.3467110Z ##[group]Run set -e
+2026-12-12T12:23:54.3468040Z [36;1mset -e[0m
+2026-12-12T12:23:54.3468690Z [36;1mmkdir -p work/renderer[0m
+2026-12-12T12:23:54.3469530Z [36;1mFETCH_LOG=$(mktemp)[0m
+2026-12-12T12:23:54.3470510Z [36;1mif ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then[0m
+2026-12-12T12:23:54.3473130Z [36;1m  # The old wording said the fetch "did not complete", which read as a network failure every time[0m
+2026-12-12T12:23:54.3475220Z [36;1m  # the fetcher finished its work and refused one file for differing from the manifest. The[0m
+2026-12-12T12:23:54.3476840Z [36;1m  # fetcher's own lines say which happened, so this line no longer guesses.[0m
+2026-12-12T12:23:54.3478480Z [36;1m  if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then[0m
+2026-12-12T12:23:54.3481360Z [36;1m    echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"[0m
+2026-12-12T12:23:54.3483680Z [36;1m  elif grep -q 'request failed' "$FETCH_LOG"; then[0m
+2026-12-12T12:23:54.3485370Z [36;1m    echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"[0m
+2026-12-12T12:23:54.3486920Z [36;1m  else[0m
+2026-12-12T12:23:54.3488700Z [36;1m    echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"[0m
+2026-12-12T12:23:54.3490840Z [36;1m  fi[0m
+2026-12-12T12:23:54.3491400Z [36;1m  tail -30 "$FETCH_LOG"[0m
+2026-12-12T12:23:54.3492630Z [36;1m  # Which of the three it was, from this machine: the site answered an error, answered nothing, or[0m
+2026-12-12T12:23:54.3494340Z [36;1m  # this runner could not reach it. A later attempt succeeding is itself the finding.[0m
+2026-12-12T12:23:54.3495870Z [36;1m  bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true[0m
+2026-12-12T12:23:54.3496970Z [36;1m  exit 1[0m
+2026-12-12T12:23:54.3497530Z [36;1mfi[0m
+2026-12-12T12:23:54.3498110Z [36;1mcat "$FETCH_LOG"[0m
+2026-12-12T12:23:54.3499300Z [36;1m# The package's version is its own number; the thing inside it is whatever the live[0m
+2026-12-12T12:23:54.3501060Z [36;1m# shell was at fetch time. Record which shell went in, so a regression in three[0m
+2026-12-12T12:23:54.3503010Z [36;1m# weeks can be traced to the shell that shipped with the package that shows it.[0m
+2026-12-12T12:23:54.3505200Z [36;1mSHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')[0m
+2026-12-12T12:23:54.3507980Z [36;1mtest -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }[0m
+2026-12-12T12:23:54.3510010Z [36;1mecho "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"[0m
+2026-12-12T12:23:54.3511060Z [36;1mecho "shell fetched: $SHELL_BUILD"[0m
+2026-12-12T12:23:54.3512370Z [36;1m# The tree moves under a build: 0.1.3 fetched v87 and v89 went live four minutes later,[0m
+2026-12-12T12:23:54.3514040Z [36;1m# and a package fetched before a deploy and built after it looked exactly like one fetched[0m
+2026-12-12T12:23:54.3515860Z [36;1m# after. The linux job has printed this since 16e89807; this copy was missed, which is a[0m
+2026-12-12T12:23:54.3517600Z [36;1m# second list beside the first and the same defect. Read the address the fetcher actually[0m
+2026-12-12T12:23:54.3519310Z [36;1m# used out of its own output, never the argument, and print the time this job fetched[0m
+2026-12-12T12:23:54.3520700Z [36;1m# beside the deployed_at of the tree it got.[0m
+2026-12-12T12:23:54.3521920Z [36;1mFETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)[0m
+2026-12-12T12:23:54.3523440Z [36;1m# The note is written in a later step, and a variable set in this one does not cross that[0m
+2026-12-12T12:23:54.3526670Z [36;1m# boundary: every note so far fell back to $SITE, the alias, while the package records the[0m
+2026-12-12T12:23:54.3528580Z [36;1m# address the fetcher actually read. The check that refuses a note naming an address the[0m
+2026-12-12T12:23:54.3530180Z [36;1m# payload does not record is what caught it, on Windows, on 0.1.5.[0m
+2026-12-12T12:23:54.3532970Z [36;1mif [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi[0m
+2026-12-12T12:23:54.3534310Z [36;1mFETCH_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)[0m
+2026-12-12T12:23:54.3535340Z [36;1mDEPLOYED_AT=$(curl -sS "${FETCHED_FROM:-$SITE}/build.json" 2>/dev/null \[0m
+2026-12-12T12:23:54.3537110Z [36;1m  | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \[0m
+2026-12-12T12:23:54.3538640Z [36;1m  || DEPLOYED_AT=unknown[0m
+2026-12-12T12:23:54.3540270Z [36;1mecho "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"[0m
+2026-12-12T12:23:54.3642370Z [36;1mecho "package records its origin as ${FETCHED_FROM:-$SITE}"[0m
+2026-12-12T12:23:54.3651320Z [36;1m# The macOS leg needs a PNG at 512 or larger, and the input icon is copied byte for byte into[0m
+2026-12-12T12:23:54.3658940Z [36;1m# build/icon.png: an .ico there is refused by electron-builder with "must be at least 512x512".[0m
+2026-12-12T12:23:54.3661880Z [36;1m# Refuse it here, at the top of the leg, naming the input that carries it.[0m
+2026-12-12T12:23:54.3663690Z [36;1mpython3 tools/release/mac-icon-check.py "${ICON_MAC:-$ICON}"[0m
+2026-12-12T12:23:54.3665440Z [36;1mnode tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \[0m
+2026-12-12T12:23:54.3667090Z [36;1m  --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \[0m
+2026-12-12T12:23:54.3669430Z [36;1m  --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "${ICON_MAC:-$ICON}" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"[0m
+2026-12-12T12:23:54.3782190Z shell: /bin/bash -e {0}
+2026-12-12T12:23:54.3782870Z env:
+2026-12-12T12:23:54.3783370Z   PRODUCT: ORION
+2026-12-12T12:23:54.3783860Z   SLUG: orion
+2026-12-12T12:23:54.3784380Z   CREDIT: DATUM
+2026-12-12T12:23:54.3784880Z   APP_ID: com.aethon.orion
+2026-12-12T12:23:54.3785640Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:23:54.3786420Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:23:54.3787110Z   VERSION: 0.5.4
+2026-12-12T12:23:54.3787710Z   EXPECTED_SHELL: 
+2026-12-12T12:23:54.3788340Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:23:54.3789140Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:23:54.3790070Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:23:54.3790900Z   BACKGROUND: #04050A
+2026-12-12T12:23:54.3791530Z   SERVE_SCHEME: 
+2026-12-12T12:23:54.3792110Z   ALLOW_MISSING: 
+2026-12-12T12:23:54.3792680Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:23:54.3793250Z   OTHERS_PHRASE: 
+2026-12-12T12:23:54.3793840Z   VERSION_ORDER_FILE: 
+2026-12-12T12:23:54.3794520Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:23:54.3795160Z ##[endgroup]
+2026-12-12T12:24:06.3522350Z the site publishes 965 files, build f74c6e0ac03b
+2026-12-12T12:24:06.3524860Z packaged 955 of 965 files the manifest names (955 matched their published sha256, 0 are newer than their pin, 0 are served at a clean-URL redirect)
+2026-12-12T12:24:06.3526930Z   404.html (762 bytes)
+2026-12-12T12:24:06.3527590Z   BUILD-NOTES.md (34857 bytes)
+2026-12-12T12:24:06.3528290Z   LUCID-ASSISTANT.md (4683 bytes)
+2026-12-12T12:24:06.3529110Z   OPENING-SCREEN.md (4627 bytes)
+2026-12-12T12:24:06.3529850Z   README.md (899 bytes)
+2026-12-12T12:24:06.3530510Z   apple-touch-icon.png (36125 bytes)
+2026-12-12T12:24:06.3531370Z   apps.d/registry.json (2254 bytes)
+2026-12-12T12:24:06.3534270Z   assets/1/about-d.svg (420 bytes)
+2026-12-12T12:24:06.3535120Z   assets/1/about-l.svg (420 bytes)
+2026-12-12T12:24:06.3536050Z   assets/1/arc-d.svg (478 bytes)
+2026-12-12T12:24:06.3536930Z   assets/1/arc-l.svg (478 bytes)
+2026-12-12T12:24:06.3539530Z   assets/1/browse-d.svg (495 bytes)
+2026-12-12T12:24:06.3540750Z   ... and 943 more
+2026-12-12T12:24:06.3545310Z left out on purpose: tests/ (build-time test pages, not app assets), _headers (Cloudflare Pages configuration, not a client file - the site answers 404 for it), _redirects (Cloudflare Pages configuration, not a client file - the site answers 404 for it)
+2026-12-12T12:24:06.3550310Z the page names 0 more files; packed 0 of them:
+2026-12-12T12:24:06.3552940Z page matches version.json: measured: indexSha256 409a66565921293343178c2174425f2c464f2bcf098623ac10249f4d714442f1, 1484962 bytes, build f74c6e0ac03b
+2026-12-12T12:24:06.3555880Z the pack list is the manifest: 965 paths, of which 99 are language tables
+2026-12-12T12:24:06.3557630Z 99 language tables ship as files; the page fetches the one it needs
+2026-12-12T12:24:06.3559060Z from the file list: packed 0 paths, 0 were not served
+2026-12-12T12:24:06.3560600Z icon families: 13 families x 28 ids x 2 themes = 728 files, 869352 bytes
+2026-12-12T12:24:06.3562660Z language tables: 99 packs in the bundle as files, 5184824 bytes total, none inlined into a blocking script
+2026-12-12T12:24:06.3564810Z the page loads its packs on demand through langLoad(); no language bundle is injected
+2026-12-12T12:24:06.3566620Z fetch record: 956 file(s) from https://orion-2t5.pages.dev/ -> work/renderer/build-identity.json
+2026-12-12T12:24:06.3716060Z shell fetched: f74c6e0ac03b
+2026-12-12T12:24:06.5405550Z fetch timing: packed f74c6e0ac03b at 2026-12-12T12:24:06Z; that deployment's build.json says deployed_at unknown
+2026-12-12T12:24:06.5407840Z package records its origin as https://orion-2t5.pages.dev
+2026-12-12T12:24:06.5983000Z mac icon: orion-mark/orion-mark-1024.png is a PNG at 1024x1024
+2026-12-12T12:24:07.5017460Z assembled ORION 0.5.4 from https://orion-2t5.pages.dev
+2026-12-12T12:24:07.5021070Z   homepage    https://orion-2t5.pages.dev
+2026-12-12T12:24:07.5024540Z   app id      com.aethon.orion
+2026-12-12T12:24:07.5032040Z   icon        orion-mark/orion-mark-1024.png
+2026-12-12T12:24:07.5034160Z   shell build f74c6e0ac03b
+2026-12-12T12:24:07.5039010Z   renderer    work/renderer
+2026-12-12T12:24:07.5225360Z ##[group]Run set -e
+2026-12-12T12:24:07.5226050Z [36;1mset -e[0m
+2026-12-12T12:24:07.5226510Z [36;1mcd work/app[0m
+2026-12-12T12:24:07.5227010Z [36;1mnpm install --no-audit --no-fund[0m
+2026-12-12T12:24:07.5228030Z [36;1m# One invocation, and the volume name carries ${arch}. Two things had to be read out of the[0m
+2026-12-12T12:24:07.5229430Z [36;1m# 9 Dec logs before this could be right, and the first attempt got both wrong:[0m
+2026-12-12T12:24:07.5230330Z [36;1m#[0m
+2026-12-12T12:24:07.5231110Z [36;1m# 1. The shell template declares "mac": {"target": [{"target": "dmg", "arch": ["arm64","x64"]}]},[0m
+2026-12-12T12:24:07.5232440Z [36;1m#    and the config's arch list wins over the command line. So "--mac --x64" does not build[0m
+2026-12-12T12:24:07.5233800Z [36;1m#    one arch: the run at 393d1ebe printed ONE electron-builder banner and then packaged x64[0m
+2026-12-12T12:24:07.5235450Z [36;1m#    and arm64 in the same process, concurrently. Two invocations were two full double[0m
+2026-12-12T12:24:07.5236480Z [36;1m#    builds, not one arch each.[0m
+2026-12-12T12:24:07.5237390Z [36;1m# 2. --config.dmg.title was a fixed string, "Nur 0.1.3 x64", so both of those concurrent[0m
+2026-12-12T12:24:07.5238730Z [36;1m#    images were given the same volume name. The arm64 build mounted over the x64 volume and[0m
+2026-12-12T12:24:07.5240070Z [36;1m#    every hdiutil detach of that name failed, six retries, three times over - which is the[0m
+2026-12-12T12:24:07.5241420Z [36;1m#    0.1.2 failure repeating with a new number in it. The arch was in the name; it was just[0m
+2026-12-12T12:24:07.5242410Z [36;1m#    the same arch in both.[0m
+2026-12-12T12:24:07.5242930Z [36;1m#[0m
+2026-12-12T12:24:07.5243800Z [36;1m# dmg.title is macro-expanded - the template's own default is "${productName} ${version}" and[0m
+2026-12-12T12:24:07.5245150Z [36;1m# the 0.1.2 run mounted a volume called "Nur 0.1.2" - so ${arch} expands here too and each[0m
+2026-12-12T12:24:07.5246160Z [36;1m# image gets its own volume.[0m
+2026-12-12T12:24:07.5247090Z [36;1m# No space before ${arch}: the macro brings its own separator, so "Nur 0.1.3 ${arch}" came out[0m
+2026-12-12T12:24:07.5249210Z [36;1m# as the volume "Nur 0.1.3 -arm64" - a name a person sees in Finder and reads as something[0m
+2026-12-12T12:24:07.5250390Z [36;1m# having gone wrong. "$PRODUCT $VERSION${arch}" gives "Nur 0.1.3-arm64".[0m
+2026-12-12T12:24:07.5251680Z [36;1mnpx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION\${arch}"[0m
+2026-12-12T12:24:07.5253950Z [36;1m# The name to look for is the one electron-builder actually created. On 9 Dec the title[0m
+2026-12-12T12:24:07.5255820Z [36;1m# "$PRODUCT $VERSION ${arch}" produced the volumes "Nur 0.1.3 -x64" and "Nur 0.1.3 -arm64" -[0m
+2026-12-12T12:24:07.5257160Z [36;1m# the macro expands with a leading hyphen - so the detach below searched for a name nothing[0m
+2026-12-12T12:24:07.5258550Z [36;1m# had and printed "not mounted, which is the normal case" over a volume that had in fact been[0m
+2026-12-12T12:24:07.5259950Z [36;1m# mounted and detached by electron-builder itself. A note that is right for the wrong reason[0m
+2026-12-12T12:24:07.5261350Z [36;1m# is the thing this run is trying to stop doing, so the note now says which name it looked for[0m
+2026-12-12T12:24:07.5262650Z [36;1m# and the /Volumes listing below is the check that does not depend on my guess.[0m
+2026-12-12T12:24:07.5263540Z [36;1mfor a in x64 arm64; do[0m
+2026-12-12T12:24:07.5264260Z [36;1m  hdiutil detach "/Volumes/$PRODUCT $VERSION -$a" 2>/dev/null \[0m
+2026-12-12T12:24:07.5266020Z [36;1m    || echo "note: no volume named '$PRODUCT $VERSION -$a' was mounted after the build, which is the normal case: electron-builder detaches its own image when the build finishes"[0m
+2026-12-12T12:24:07.5267640Z [36;1mdone[0m
+2026-12-12T12:24:07.5268050Z [36;1mls -l dist/*.dmg[0m
+2026-12-12T12:24:07.5269850Z [36;1m# The volume name is the thing that broke this three times, and a passing build prints nothing[0m
+2026-12-12T12:24:07.5271290Z [36;1m# about it: the only place it ever appeared was in the failure text. So mount both images and[0m
+2026-12-12T12:24:07.5272830Z [36;1m# list /Volumes - the two names the person will see in Finder, read off the artifacts rather[0m
+2026-12-12T12:24:07.5274200Z [36;1m# than inferred from a build that did not fail. A macro that did not expand would show up here[0m
+2026-12-12T12:24:07.5275330Z [36;1m# as the literal "${arch}" in the mounted name.[0m
+2026-12-12T12:24:07.5275980Z [36;1mfor f in dist/*.dmg; do[0m
+2026-12-12T12:24:07.5277400Z [36;1m  hdiutil attach -nobrowse -readonly "$f" >/dev/null 2>&1 \[0m
+2026-12-12T12:24:07.5279130Z [36;1m    || echo "note: could not attach $f to read its volume name"[0m
+2026-12-12T12:24:07.5280320Z [36;1mdone[0m
+2026-12-12T12:24:07.5281030Z [36;1mecho "== mounted volumes after attaching both images:"[0m
+2026-12-12T12:24:07.5281960Z [36;1mls -1 /Volumes[0m
+2026-12-12T12:24:07.5282500Z [36;1mfor v in /Volumes/*; do[0m
+2026-12-12T12:24:07.5283210Z [36;1m  case "$v" in "/Volumes/Macintosh HD") continue;; esac[0m
+2026-12-12T12:24:07.5284310Z [36;1m  hdiutil detach "$v" >/dev/null 2>&1 || true[0m
+2026-12-12T12:24:07.5285110Z [36;1mdone[0m
+2026-12-12T12:24:07.5285650Z [36;1mls -la dist[0m
+2026-12-12T12:24:07.5286600Z [36;1mls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }[0m
+2026-12-12T12:24:07.5376820Z shell: /bin/bash -e {0}
+2026-12-12T12:24:07.5377520Z env:
+2026-12-12T12:24:07.5378000Z   PRODUCT: ORION
+2026-12-12T12:24:07.5378500Z   SLUG: orion
+2026-12-12T12:24:07.5379040Z   CREDIT: DATUM
+2026-12-12T12:24:07.5379670Z   APP_ID: com.aethon.orion
+2026-12-12T12:24:07.5380310Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:24:07.5381440Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:24:07.5381930Z   VERSION: 0.5.4
+2026-12-12T12:24:07.5382340Z   EXPECTED_SHELL: 
+2026-12-12T12:24:07.5382770Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:24:07.5383350Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:24:07.5383970Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:24:07.5384650Z   BACKGROUND: #04050A
+2026-12-12T12:24:07.5386080Z   SERVE_SCHEME: 
+2026-12-12T12:24:07.5386630Z   ALLOW_MISSING: 
+2026-12-12T12:24:07.5387180Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:24:07.5388080Z   OTHERS_PHRASE: 
+2026-12-12T12:24:07.5388710Z   VERSION_ORDER_FILE: 
+2026-12-12T12:24:07.5389440Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:24:07.5390300Z   SHELL_BUILD: f74c6e0ac03b
+2026-12-12T12:24:07.5390910Z ##[endgroup]
+2026-12-12T12:24:19.0461160Z npm warn deprecated @npmcli/move-file@2.0.1: This functionality has been moved to @npmcli/fs
+2026-12-12T12:24:19.3000830Z npm warn deprecated rimraf@3.0.2: Rimraf versions prior to v4 are no longer supported
+2026-12-12T12:24:19.5166270Z npm warn deprecated npmlog@6.0.2: This package is no longer supported.
+2026-12-12T12:24:19.5447030Z npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+2026-12-12T12:24:20.2603030Z npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-12T12:24:20.4914280Z npm warn deprecated are-we-there-yet@3.0.1: This package is no longer supported.
+2026-12-12T12:24:20.5001400Z npm warn deprecated glob@8.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-12T12:24:21.6700320Z npm warn deprecated gauge@4.0.4: This package is no longer supported.
+2026-12-12T12:24:21.7247040Z npm warn deprecated boolean@3.2.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+2026-12-12T12:24:22.6361840Z npm warn deprecated tar@6.2.1: Old versions of tar are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-12T12:24:23.7280760Z npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-12T12:24:38.4658860Z 
+2026-12-12T12:24:38.5051980Z added 417 packages in 31s
+2026-12-12T12:24:41.2358760Z   • electron-builder  version=25.1.8 os=24.6.0
+2026-12-12T12:24:41.2433310Z   • loaded configuration  file=package.json ("build" field)
+2026-12-12T12:24:41.5880090Z   • executing @electron/rebuild  electronVersion=33.4.11 arch=arm64 buildFromSource=false appDir=./
+2026-12-12T12:24:41.5902960Z   • installing native dependencies  arch=arm64
+2026-12-12T12:24:42.6624940Z   • completed installing native dependencies
+2026-12-12T12:24:42.6694160Z   • packaging       platform=darwin arch=arm64 electron=33.4.11 appOutDir=dist/mac-arm64
+2026-12-12T12:24:42.9280890Z   • downloading     url=https://github.com/electron/electron/releases/download/v33.4.11/electron-v33.4.11-darwin-arm64.zip size=100 MB parts=8
+2026-12-12T12:24:43.6550160Z   • downloaded      url=https://github.com/electron/electron/releases/download/v33.4.11/electron-v33.4.11-darwin-arm64.zip duration=961ms
+2026-12-12T12:24:48.4919040Z   • skipped macOS code signing  reason=identity explicitly is set to null
+2026-12-12T12:24:48.4989760Z   • building        target=DMG arch=arm64 file=dist/ORION-0.5.4-arm64.dmg
+2026-12-12T12:24:48.5357860Z   • executing @electron/rebuild  electronVersion=33.4.11 arch=x64 buildFromSource=false appDir=./
+2026-12-12T12:24:48.5377170Z   • installing native dependencies  arch=x64
+2026-12-12T12:24:49.9786460Z   • completed installing native dependencies
+2026-12-12T12:24:49.9825770Z   • packaging       platform=darwin arch=x64 electron=33.4.11 appOutDir=dist/mac
+2026-12-12T12:24:50.0864790Z   • downloading     url=https://github.com/electron/electron/releases/download/v33.4.11/electron-v33.4.11-darwin-x64.zip size=104 MB parts=8
+2026-12-12T12:24:52.0691070Z   • downloaded      url=https://github.com/electron/electron/releases/download/v33.4.11/electron-v33.4.11-darwin-x64.zip duration=2.046s
+2026-12-12T12:25:02.7675260Z   • skipped macOS code signing  reason=identity explicitly is set to null
+2026-12-12T12:25:02.7683480Z   • building        target=DMG arch=x64 file=dist/ORION-0.5.4-x64.dmg
+2026-12-12T12:25:25.1123910Z   • building block map  blockMapFile=dist/ORION-0.5.4-arm64.dmg.blockmap
+2026-12-12T12:25:29.1609540Z   • building block map  blockMapFile=dist/ORION-0.5.4-x64.dmg.blockmap
+2026-12-12T12:25:30.4299820Z note: no volume named 'ORION 0.5.4 -x64' was mounted after the build, which is the normal case: electron-builder detaches its own image when the build finishes
+2026-12-12T12:25:30.4647480Z note: no volume named 'ORION 0.5.4 -arm64' was mounted after the build, which is the normal case: electron-builder detaches its own image when the build finishes
+2026-12-12T12:25:30.4740940Z -rw-r--r--@ 1 runner  staff  114669360 Dec 12 12:25 dist/ORION-0.5.4-arm64.dmg
+2026-12-12T12:25:30.4745520Z -rw-r--r--@ 1 runner  staff  119300416 Dec 12 12:25 dist/ORION-0.5.4-x64.dmg
+2026-12-12T12:25:38.3679990Z == mounted volumes after attaching both images:
+2026-12-12T12:25:38.3924020Z Macintosh HD
+2026-12-12T12:25:38.3947960Z ORION 0.5.4
+2026-12-12T12:25:38.3960700Z ORION 0.5.4-arm64
+2026-12-12T12:25:38.5993870Z total 462896
+2026-12-12T12:25:38.5998020Z drwxr-xr-x  10 runner  staff        320 Dec 12 12:25 .
+2026-12-12T12:25:38.6003030Z drwxr-xr-x  13 runner  staff        416 Dec 12 12:24 ..
+2026-12-12T12:25:38.6005550Z drwxr-xr-x   3 runner  staff         96 Dec 12 12:24 .icon-icns
+2026-12-12T12:25:38.6006820Z -rw-r--r--   1 runner  staff       1848 Dec 12 12:25 builder-debug.yml
+2026-12-12T12:25:38.6008270Z drwxr-xr-x   3 runner  staff         96 Dec 12 12:25 mac
+2026-12-12T12:25:38.6009550Z drwxr-xr-x   3 runner  staff         96 Dec 12 12:24 mac-arm64
+2026-12-12T12:25:38.6012110Z -rw-r--r--@  1 runner  staff  114669360 Dec 12 12:25 ORION-0.5.4-arm64.dmg
+2026-12-12T12:25:38.6013960Z -rw-r--r--   1 runner  staff     120182 Dec 12 12:25 ORION-0.5.4-arm64.dmg.blockmap
+2026-12-12T12:25:38.6016210Z -rw-r--r--@  1 runner  staff  119300416 Dec 12 12:25 ORION-0.5.4-x64.dmg
+2026-12-12T12:25:38.6018400Z -rw-r--r--   1 runner  staff     125394 Dec 12 12:25 ORION-0.5.4-x64.dmg.blockmap
+2026-12-12T12:25:38.6202810Z ##[group]Run set -e
+2026-12-12T12:25:38.6203790Z [36;1mset -e[0m
+2026-12-12T12:25:38.6204660Z [36;1mcd work/app[0m
+2026-12-12T12:25:38.6205700Z [36;1m# [^/] can never match in a path segment - bash splits the pattern on / before it[0m
+2026-12-12T12:25:38.6206980Z [36;1m# matches, so the first run's glob was unmatchable and this step died on an empty[0m
+2026-12-12T12:25:38.6208390Z [36;1m# path while both dmgs had in fact been built. One wildcard per segment.[0m
+2026-12-12T12:25:38.6210370Z [36;1mASAR=$(ls -d dist/mac*/*.app/Contents/Resources/app.asar 2>/dev/null | head -1)[0m
+2026-12-12T12:25:38.6212960Z [36;1mtest -n "$ASAR" || { echo "FAIL: no app.asar under dist/mac*"; ls -la dist; exit 1; }[0m
+2026-12-12T12:25:38.6214910Z [36;1mecho "reading back $ASAR"[0m
+2026-12-12T12:25:38.6217970Z [36;1mnpx --yes @electron/asar@3 extract "$ASAR" rb[0m
+2026-12-12T12:25:38.6220230Z [36;1mAPPV=$(node -p "require('./rb/package.json').version")[0m
+2026-12-12T12:25:38.6222800Z [36;1mtest "$APPV" = "$VERSION" || { echo "FAIL: the package says $APPV, the release is $VERSION"; exit 1; }[0m
+2026-12-12T12:25:38.6224330Z [36;1mVJ=$(cat rb/renderer/version.json)[0m
+2026-12-12T12:25:38.6225780Z [36;1mecho "$VJ" | grep -q "\"product\": \"$PRODUCT\"" || { echo "FAIL: version.json does not name $PRODUCT: $VJ"; exit 1; }[0m
+2026-12-12T12:25:38.6227680Z [36;1mtest -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }[0m
+2026-12-12T12:25:38.6231200Z [36;1mPKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' rb/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')[0m
+2026-12-12T12:25:38.6233140Z [36;1m[ "$PKG_SHELL" = "$SHELL_BUILD" ] || {[0m
+2026-12-12T12:25:38.6234910Z [36;1m  echo "FAIL: the packaged page carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE served when this package fetched it"; exit 1; }[0m
+2026-12-12T12:25:38.6237140Z [36;1mecho "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"[0m
+2026-12-12T12:25:38.6239570Z [36;1mgrep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }[0m
+2026-12-12T12:25:38.6241360Z [36;1mecho "READBACK mac app=$APPV"[0m
+2026-12-12T12:25:38.6356830Z shell: /bin/bash -e {0}
+2026-12-12T12:25:38.6358340Z env:
+2026-12-12T12:25:38.6360210Z   PRODUCT: ORION
+2026-12-12T12:25:38.6360830Z   SLUG: orion
+2026-12-12T12:25:38.6361520Z   CREDIT: DATUM
+2026-12-12T12:25:38.6362170Z   APP_ID: com.aethon.orion
+2026-12-12T12:25:38.6363070Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:25:38.6363900Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:25:38.6364590Z   VERSION: 0.5.4
+2026-12-12T12:25:38.6365150Z   EXPECTED_SHELL: 
+2026-12-12T12:25:38.6365750Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:25:38.6367000Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:25:38.6368130Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:25:38.6369340Z   BACKGROUND: #04050A
+2026-12-12T12:25:38.6371390Z   SERVE_SCHEME: 
+2026-12-12T12:25:38.6372670Z   ALLOW_MISSING: 
+2026-12-12T12:25:38.6373570Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:25:38.6374710Z   OTHERS_PHRASE: 
+2026-12-12T12:25:38.6375320Z   VERSION_ORDER_FILE: 
+2026-12-12T12:25:38.6376060Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:25:38.6376740Z   SHELL_BUILD: f74c6e0ac03b
+2026-12-12T12:25:38.6377920Z ##[endgroup]
+2026-12-12T12:25:38.6803200Z reading back dist/mac-arm64/ORION.app/Contents/Resources/app.asar
+2026-12-12T12:25:40.2342510Z shell in the package: f74c6e0ac03b, which is what https://orion-2t5.pages.dev served at fetch time
+2026-12-12T12:25:40.2390910Z READBACK mac app=0.5.4
+2026-12-12T12:25:40.2506020Z ##[group]Run set -e
+2026-12-12T12:25:40.2507170Z [36;1mset -e[0m
+2026-12-12T12:25:40.2508240Z [36;1mcd work/app/dist[0m
+2026-12-12T12:25:40.2509100Z [36;1msha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"[0m
+2026-12-12T12:25:40.2510080Z [36;1mcat "$PRODUCT-$VERSION-mac.sha256"[0m
+2026-12-12T12:25:40.2511890Z [36;1mif ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then[0m
+2026-12-12T12:25:40.2513600Z [36;1m  # The tag has to exist before the draft does. GitHub records a draft release created for a[0m
+2026-12-12T12:25:40.2516060Z [36;1m  # tag that does not exist yet under untagged-<sha>, and then every later step - the other[0m
+2026-12-12T12:25:40.2518170Z [36;1m  # legs and finalize - cannot find the release by tag, which is how desktop releases have[0m
+2026-12-12T12:25:40.2520040Z [36;1m  # ended up never finishing while each leg reported success.[0m
+2026-12-12T12:25:40.2521310Z [36;1m  git tag "$TAG" >/dev/null 2>&1 || true[0m
+2026-12-12T12:25:40.2523460Z [36;1m  git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \[0m
+2026-12-12T12:25:40.2526600Z [36;1m    || echo "note: the tag push said no - it may already exist, which is the case this is for"[0m
+2026-12-12T12:25:40.2529110Z [36;1m  gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$PRODUCT Desktop $VERSION"[0m
+2026-12-12T12:25:40.2530220Z [36;1mfi[0m
+2026-12-12T12:25:40.2531620Z [36;1m# And prove the draft is findable by its tag before anything is uploaded to it, so a release[0m
+2026-12-12T12:25:40.2533590Z [36;1m# recorded under a placeholder name fails here, at the leg that made it, instead of at finalize.[0m
+2026-12-12T12:25:40.2535330Z [36;1mgh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {[0m
+2026-12-12T12:25:40.2538570Z [36;1m  echo "FAIL: the draft is not recorded under $TAG. GitHub records a draft created for a tag that does not exist as untagged-<sha>, and nothing downstream can find it by tag."[0m
+2026-12-12T12:25:40.2540640Z [36;1m  exit 1; }[0m
+2026-12-12T12:25:40.2541580Z [36;1m# Through the shared publisher: a published release's assets are immutable, so a file whose[0m
+2026-12-12T12:25:40.2543050Z [36;1m# bytes changed is a new version, not a replacement under an existing tag.[0m
+2026-12-12T12:25:40.2544820Z [36;1mbash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256"[0m
+2026-12-12T12:25:40.2546780Z [36;1m# The note is written now, from the payload that is on the release, not at create time from the[0m
+2026-12-12T12:25:40.2548330Z [36;1m# number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that[0m
+2026-12-12T12:25:40.2549940Z [36;1m# said nur-web-v87, because the note was written once by the first attempt and every later run[0m
+2026-12-12T12:25:40.2551640Z [36;1m# uploaded with --clobber and never touched it. There is no other number available to write.[0m
+2026-12-12T12:25:40.2553510Z [36;1mbash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" '*.dmg'[0m
+2026-12-12T12:25:40.2645400Z shell: /bin/bash -e {0}
+2026-12-12T12:25:40.2645960Z env:
+2026-12-12T12:25:40.2646350Z   PRODUCT: ORION
+2026-12-12T12:25:40.2646910Z   SLUG: orion
+2026-12-12T12:25:40.2647300Z   CREDIT: DATUM
+2026-12-12T12:25:40.2647710Z   APP_ID: com.aethon.orion
+2026-12-12T12:25:40.2648330Z   SITE: https://orion-2t5.pages.dev
+2026-12-12T12:25:40.2649100Z   TAG: orion-desktop-v0.5.4
+2026-12-12T12:25:40.2649730Z   VERSION: 0.5.4
+2026-12-12T12:25:40.2650180Z   EXPECTED_SHELL: 
+2026-12-12T12:25:40.2650760Z   ICON: orion-mark/orion-mark.ico
+2026-12-12T12:25:40.2651450Z   ICON_MAC: orion-mark/orion-mark-1024.png
+2026-12-12T12:25:40.2652110Z   FETCHER: orion-android-src/gate/fetch-web.py
+2026-12-12T12:25:40.2652800Z   BACKGROUND: #04050A
+2026-12-12T12:25:40.2653270Z   SERVE_SCHEME: 
+2026-12-12T12:25:40.2654720Z   ALLOW_MISSING: 
+2026-12-12T12:25:40.2655240Z   MAC_UNRUN_NOTE: 
+2026-12-12T12:25:40.2655790Z   OTHERS_PHRASE: 
+2026-12-12T12:25:40.2656320Z   VERSION_ORDER_FILE: 
+2026-12-12T12:25:40.2656840Z   VERSION_ORDER_FAMILY: 
+2026-12-12T12:25:40.2657380Z   SHELL_BUILD: f74c6e0ac03b
+2026-12-12T12:25:40.2665980Z   GH_TOKEN: ***
+2026-12-12T12:25:40.2666710Z ##[endgroup]
+2026-12-12T12:25:41.1802000Z c0a7c4cc78b70c76421d4a2cfb1c6311cdce6ea45e83f606c386acdca6b00936  ORION-0.5.4-arm64.dmg
+2026-12-12T12:25:41.1804320Z 00b809262a58453cb80970560d1aa65bab06d84617a609b11d06d2d1465cbc53  ORION-0.5.4-x64.dmg
+2026-12-12T12:25:51.4179420Z one-release: 479444416 is the only release tagged orion-desktop-v0.5.4 (draft, 0 asset(s))
+2026-12-12T12:25:53.1130040Z publish-asset: ORION-0.5.4-mac.sha256 is new on orion-desktop-v0.5.4 and agrees with every file it names in this upload, so it goes up with them
+2026-12-12T12:26:01.0735690Z 
+2026-12-12T12:26:03.2373000Z release orion-desktop-v0.5.4 exists in aethongroup/aethon-desktop
+2026-12-12T12:26:08.0426400Z reading a stamp out of /var/folders/kv/x00mssp103lc4kl5y1j8gn_h0000gn/T/tmp.J4wr2hBUaN/ORION-0.5.4-arm64.dmg (scratch /var/folders/kv/x00mssp103lc4kl5y1j8gn_h0000gn/T//stamp.QI1zpp)
+2026-12-12T12:26:16.6280720Z unpacked /var/folders/kv/x00mssp103lc4kl5y1j8gn_h0000gn/T/tmp.J4wr2hBUaN/ORION-0.5.4-arm64.dmg into /var/folders/kv/x00mssp103lc4kl5y1j8gn_h0000gn/T//stamp.QI1zpp: 2 top-level entries
+2026-12-12T12:26:16.6284550Z app.asar at /var/folders/kv/x00mssp103lc4kl5y1j8gn_h0000gn/T//stamp.QI1zpp/ORION.app/Contents/Resources/app.asar
+2026-12-12T12:26:17.8175680Z /var/folders/kv/x00mssp103lc4kl5y1j8gn_h0000gn/T/tmp.J4wr2hBUaN/ORION-0.5.4-arm64.dmg carries more than one build stamp:
+2026-12-12T12:26:17.8177530Z ...
+2026-12-12T12:26:17.8178110Z f74c6e0ac03b
+2026-12-12T12:26:17.8945800Z FAIL: could not read the stamp out of ORION-0.5.4-arm64.dmg
+2026-12-12T12:26:17.8974010Z ##[error]Process completed with exit code 1.
+2026-12-12T12:26:18.1513780Z Post job cleanup.
+2026-12-12T12:26:18.5633760Z [command]/usr/local/bin/git version
+2026-12-12T12:26:18.6289780Z git version 2.55.0
+2026-12-12T12:26:18.6341900Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/15b3783a-9c27-4e34-884d-84e8c18487ca/.gitconfig'
+2026-12-12T12:26:18.6347280Z Temporarily overriding HOME='/Users/runner/work/_temp/15b3783a-9c27-4e34-884d-84e8c18487ca' before making global git config changes
+2026-12-12T12:26:18.6351940Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-12T12:26:18.6355530Z [command]/usr/local/bin/git config --global --add safe.directory /Users/runner/work/aethon-desktop/aethon-desktop
+2026-12-12T12:26:18.6512280Z [command]/usr/local/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-12T12:26:18.6663340Z [command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-12T12:26:18.8664640Z [command]/usr/local/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-12T12:26:18.8802700Z http.https://github.com/.extraheader
+2026-12-12T12:26:18.8828390Z [command]/usr/local/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-12T12:26:18.9028870Z [command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-12T12:26:19.1392110Z [command]/usr/local/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-12T12:26:19.1536080Z [command]/usr/local/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-12T12:26:19.4628090Z Cleaning up orphan processes
+2026-12-12T12:26:20.0701570Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

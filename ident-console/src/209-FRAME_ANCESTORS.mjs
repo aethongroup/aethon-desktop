@@ -1,0 +1,1 @@
+var FRAME_ANCESTORS = "frame-ancestors https://orion-2t5.pages.dev https://*.orion-2t5.pages.dev";

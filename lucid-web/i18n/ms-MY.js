@@ -244,18 +244,18 @@ window.LUCIDTR["ms-MY"] = {
  "/undo — take the last change back": "/undo — tarik balik perubahan terakhir",
  "/save — save to this device": "/save — simpan pada peranti ini",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Selebihnya ialah arahan: ia kembali sebagai fail penuh, dengan diff dan Undo.",
- "No project open. Start one in Code Canvas.": "Tiada projek dibuka. Mulakan satu dalam Kanvas kod.",
+ "No project open. Start one in Code Canvas.": "Tiada projek dibuka. Mulakan satu dalam Code Canvas.",
  "lines": "baris",
  "Name a file: /open index.html": "Namakan fail: /open index.html",
  "cut here, the file is longer": "dipotong di sini, fail lebih panjang",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Kotak pasir. Ia hanya membaca dan menyunting projek Kanvas kod pada peranti ini, tiada yang lain.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Kotak pasir. Ia hanya membaca dan menyunting projek Code Canvas pada peranti ini, tiada yang lain.",
  "Cancel": "Batal",
  "ran": "dijalankan",
  "Already running. Stop it first.": "Sudah berjalan. Hentikannya dahulu.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Jalankan projek ini dalam kotak pasir? Ia tidak boleh membaca fail anda atau mencapai rangkaian.",
  "Cancelled. Nothing ran.": "Dibatalkan. Tiada yang dijalankan.",
  "Could not read the project.": "Tidak dapat membaca projek.",
- "The project is empty. Open Code Canvas and write something first.": "Projek kosong. Buka Kanvas kod dan tulis sesuatu dahulu.",
+ "The project is empty. Open Code Canvas and write something first.": "Projek kosong. Buka Code Canvas dan tulis sesuatu dahulu.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Berjalan dalam kotak pasir. Output muncul di bawah; Henti ada di sebelah input.",
  "Stopped.": "Dihentikan.",
  "Undo": "Tarik balik",
@@ -310,4 +310,4 @@ window.LUCIDTR["ms-MY"] = {
  "Mini games": "Permainan mini",
  "Small offline games that run inside the app.": "Permainan luar talian kecil yang berjalan di dalam apl.",
  "The preview did not open. Try again.": "Pratonton tidak dibuka. Cuba lagi."
-};
+,"Follow the phone":"Ikut telefon","Could not check for updates.":"Tidak dapat menyemak kemas kini.","{n} chats":"{n} sembang","Attachments not ready":"Lampiran tidak sedia","Audio saved ✓":"Audio disimpan ✓","Could not add the photo":"Tidak dapat menambah foto","Full backup exported ✓":"Sandaran penuh dieksport ✓","Kept on your device, and not removed when a chat is deleted.":"Disimpan pada peranti anda dan tidak dialih keluar apabila sembang dipadamkan.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Memerlukan internet sekali untuk mengambil perpustakaan 3D. Selepas itu ia berjalan dari cache.","No conversation":"Tiada perbualan","No projects yet":"Tiada projek lagi","No saved attachments yet":"Tiada lampiran disimpan lagi","No saved code yet. In any reply with code, tap “Save code”.":"Tiada kod disimpan lagi. Dalam sebarang balasan dengan kod, ketik \"Simpan kod\".","Not a valid backup":"Bukan sandaran yang sah","Nothing to read":"Tiada apa-apa untuk dibaca","Popup blocked":"Pop timbul disekat","Preparing…":"Menyediakan…","Project name":"Nama projek","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projek sembang kumpulan. Memadam projek hanya mengalih keluar namanya; sembang kekal.","Removed; chats kept":"Dialih keluar; sembang disimpan","Restored — reloading":"Dipulihkan — memuat semula","Save audio":"Simpan audio","Saved to codes":"Disimpan ke kod","code":"kod"};

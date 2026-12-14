@@ -52,6 +52,12 @@ globalThis.fetch = async (input) => {
     }
     return new Response(BYTES[tag], { status: 200, headers: { 'content-type': 'application/octet-stream' } });
   }
+  /* The generated document. /latest reads this and nothing else now, so the fixture has to carry the row:
+     without it the route answers document_unreadable and every /latest case here would be measuring the
+     stub rather than the rule. It states the newer stash build, which is what the three surfaces agree on. */
+  if (u.pathname.endsWith('/versions.json')) {
+    return json({ generated: '2026-12-13T00:00:00Z', products: { stash: { platforms: { android: { state: 'build', version: '1.0.13', tag: 'stash-android-v1.0.13', file: 'stash.apk', size: 1, sha256: B, published: '2026-12-10T23:00:00Z' } } } } });
+  }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (FEED_DOWN) return json({ message: 'upstream is having a moment' }, 500);
   if (u.pathname.endsWith('/releases')) {
@@ -134,7 +140,11 @@ ok(latest.status === 302 && /stash-android-v1\.0\.13/.test(latest.location), '/l
 ok(/\/stash\.apk$/.test(latest.location), '/latest names the file inside the tag it chose', latest.location);
 const version = await ask('/version/stash/android');
 ok(version.status === 200 && version.json && version.json.tag === 'stash-android-v1.0.13', '/version/stash/android answers v1.0.13', version.status + ' ' + version.body.slice(0, 200));
-ok(version.json && version.json.url === ORIGIN + '/gh/' + REPO + '/stash-android-v1.0.13/stash.apk', '/version publishes the bound URL, not a bare name', (version.json && version.json.url) || '');
+/* The row names the GitHub release asset itself, not our /gh path. /gh streams the file through the
+   Worker, so an in-app update of a desktop build was 87 MB of Worker traffic on the path nobody is
+   watching; the asset URL redirects to GitHub's asset host and supports ranges there. This test
+   asserted the /gh shape until 11 December 2026. */
+ok(version.json && version.json.url === 'https://github.com/' + REPO + '/releases/download/stash-android-v1.0.13/stash.apk', '/version names the release asset, not a proxied path', (version.json && version.json.url) || '');
 const sha = await ask('/sha256/stash/android');
 ok(sha.body.includes(B), '/sha256/stash/android answers the v1.0.13 digest', sha.status + ' ' + sha.body.slice(0, 200));
 ok(!sha.body.includes(A), '/sha256/stash/android never answers the v1.0.12 digest', sha.body.slice(0, 200));
@@ -144,19 +154,25 @@ FEED_DOWN = true;
 CACHED = {
   '/lastgood/os/stash': { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash.apk' },
 };
-const cachedUnbound = await ask('/version/stash/android');
-ok(cachedUnbound.status === 409, 'a cached answer naming a file without its release answers 409', cachedUnbound.status + ' ' + cachedUnbound.body.slice(0, 200));
-ok(cachedUnbound.json && cachedUnbound.json.error === 'ambiguous_asset_name', 'and says the name is ambiguous', cachedUnbound.body.slice(0, 200));
-ok(!cachedUnbound.stale, 'and is not served as a stale answer', cachedUnbound.stale);
-ok(!cachedUnbound.location, 'and redirects nowhere', cachedUnbound.location);
+/* Asked of the function every byte route calls, not through a route. Two reasons, and the second is the
+   one that matters: /version stopped serving a cached answer on 2026-12-12 by decision (its caller is an
+   update check, and an older row reads to a machine as "you are current"), and the harness cannot drive
+   the remaining byte routes into their stale path deterministically - they resolve from the cached feed
+   even with the upstream failing, so a route-level assertion here would be testing the harness.
+   staleJson is the guard itself, and it is what /latest and /dl hand a cached answer to. */
+const unboundBody = { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash.apk' };
+const cachedUnbound = mod.staleJson(unboundBody, 'the feed could not be read just now');
+const unboundText = await cachedUnbound.text();
+ok(cachedUnbound.status === 409, 'a cached answer naming a file without its release answers 409', cachedUnbound.status + ' ' + unboundText.slice(0, 200));
+ok(unboundText.includes('ambiguous_asset_name'), 'and says the name is ambiguous', unboundText.slice(0, 200));
+ok(!cachedUnbound.headers.get('x-dl-stale'), 'and is not served as a stale answer');
+ok(!cachedUnbound.headers.get('location'), 'and redirects nowhere');
 
 // The control: the same cache, with the tag in the URL, is still served - so the guard refuses the
 // unbound answer and not every answer.
-CACHED = {
-  '/lastgood/os/stash': { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash-android-v1.0.13/stash.apk' },
-};
-const cachedBound = await ask('/version/stash/android');
-ok(cachedBound.status === 200 && cachedBound.stale === '1', 'a bound cached answer is still served stale, so the guard is not refusing everything', cachedBound.status + ' stale=' + cachedBound.stale);
+const boundBody = { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash-android-v1.0.13/stash.apk' };
+const cachedBound = mod.staleJson(boundBody, 'the feed could not be read just now');
+ok(cachedBound.status === 200 && cachedBound.headers.get('x-dl-stale') === '1', 'a bound cached answer is still served stale, so the guard is not refusing everything', cachedBound.status + ' stale=' + cachedBound.headers.get('x-dl-stale'));
 FEED_DOWN = false;
 CACHED = {};
 

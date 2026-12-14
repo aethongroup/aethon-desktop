@@ -246,18 +246,18 @@ window.LUCIDTR["pl-PL"] = {
  "/undo — take the last change back": "/undo — cofnij ostatnią zmianę",
  "/save — save to this device": "/save — zapisz na tym urządzeniu",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Wszystko inne jest poleceniem: wraca jako cały plik, z różnicami i Cofnij.",
- "No project open. Start one in Code Canvas.": "Brak otwartego projektu. Zacznij jeden w Płótnie kodu.",
+ "No project open. Start one in Code Canvas.": "Brak otwartego projektu. Zacznij jeden w Code Canvas.",
  "lines": "wiersze",
  "Name a file: /open index.html": "Podaj nazwę pliku: /open index.html",
  "cut here, the file is longer": "ucięto tutaj, plik jest dłuższy",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Piaskownica. Czyta i edytuje tylko projekt Płótna kodu na tym urządzeniu, nic więcej.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Piaskownica. Czyta i edytuje tylko projekt Code Canvas na tym urządzeniu, nic więcej.",
  "Cancel": "Anuluj",
  "ran": "uruchomiono",
  "Already running. Stop it first.": "Już działa. Najpierw zatrzymaj.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Uruchomić ten projekt w piaskownicy? Nie może czytać twoich plików ani łączyć się z siecią.",
  "Cancelled. Nothing ran.": "Anulowano. Nic nie uruchomiono.",
  "Could not read the project.": "Nie udało się odczytać projektu.",
- "The project is empty. Open Code Canvas and write something first.": "Projekt jest pusty. Otwórz Płótno kodu i najpierw coś napisz.",
+ "The project is empty. Open Code Canvas and write something first.": "Projekt jest pusty. Otwórz Code Canvas i najpierw coś napisz.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Działa w piaskownicy. Wynik pojawia się poniżej; Zatrzymaj jest obok pola wprowadzania.",
  "Stopped.": "Zatrzymano.",
  "Undo": "Cofnij",
@@ -311,5 +311,9 @@ window.LUCIDTR["pl-PL"] = {
  "The preview did not open.": "Podgląd się nie otworzył.",
  "Mini games": "Minigry",
  "Small offline games that run inside the app.": "Małe gry offline działające w aplikacji.",
- "The preview did not open. Try again.": "Podgląd nie otworzył się. Spróbuj ponownie."
-};
+ "The preview did not open. Try again.": "Podgląd nie otworzył się. Spróbuj ponownie.",
+ "Could not check for updates.": "Nie mogę sprawdzić aktualizacji.",
+ "Could not check for updates.": "Nie mogę sprawdzić aktualizacji.",
+ "Could not add the photo": "Nie można dodać zdjęcia",
+ "Needs internet once to fetch the 3D library. After that it runs from cache.": "Potrzebuje Internetu raz, aby pobrać bibliotekę 3D. Następnie działa z pamięci podręcznej."
+,"Follow the phone":"Podążaj za telefonem","{n} chats":"{n} czatów","Attachments not ready":"Załączniki nie są gotowe","Audio saved ✓":"Dźwięk zapisany ✓","Full backup exported ✓":"Wyeksportowano pełną kopię zapasową ✓","Kept on your device, and not removed when a chat is deleted.":"Przechowywane na Twoim urządzeniu i nie usuwane po usunięciu czatu.","No conversation":"Żadnej rozmowy","No projects yet":"Nie ma jeszcze żadnych projektów","No saved attachments yet":"Nie ma jeszcze zapisanych załączników","No saved code yet. In any reply with code, tap “Save code”.":"Nie zapisano jeszcze kodu. W dowolnej odpowiedzi zawierającej kod kliknij „Zapisz kod”.","Not a valid backup":"Nieprawidłowa kopia zapasowa","Nothing to read":"Nic do czytania","Popup blocked":"Wyskakujące okienko zablokowane","Preparing…":"Przygotowanie…","Project name":"Nazwa projektu","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projekty czatów grupowych. Usunięcie projektu powoduje jedynie usunięcie jego nazwy; czaty zostają.","Removed; chats kept":"REMOVED; czaty zachowane","Restored — reloading":"Przywrócono — ładuję ponownie","Save audio":"Zapisz dźwięk","Saved to codes":"Zapisane w kodach","code":"kod"};

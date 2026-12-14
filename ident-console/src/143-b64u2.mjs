@@ -1,0 +1,1 @@
+var b64u2 = /* @__PURE__ */ __name22222222222((u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64u2");

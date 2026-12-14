@@ -88,7 +88,7 @@ public final class UI {
     }
 
     public static TextView button(Context c, String label, boolean primary) {
-        TextView b = text(c, label, 15, primary ? 0xFF06120D : Theme.text(), true);
+        TextView b = text(c, label, 15, primary ? Theme.onAccent() : Theme.text(), true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(primary ? Theme.solid(Theme.accent(), 16) : Theme.glass(16, 0.8f));
         int ph = dp(18), pv = dp(13);
@@ -98,7 +98,7 @@ public final class UI {
     }
 
     public static TextView chip(Context c, String label, boolean on) {
-        TextView b = text(c, label, 13, on ? 0xFF06120D : Theme.text(), on);
+        TextView b = text(c, label, 13, on ? Theme.onAccent() : Theme.text(), on);
         b.setGravity(Gravity.CENTER);
         b.setBackground(on ? Theme.solid(Theme.accent(), 20) : Theme.glass(20, 0.8f));
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
@@ -111,7 +111,7 @@ public final class UI {
         Drawable bg = v.getBackground();
         if (Build.VERSION.SDK_INT >= 21) {
             v.setBackground(new android.graphics.drawable.RippleDrawable(
-                    ColorStateList.valueOf(0x33FFFFFF), bg, null));
+                    ColorStateList.valueOf(Theme.ripple()), bg, null));
         }
     }
 
@@ -119,7 +119,7 @@ public final class UI {
         ProgressBar p = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         p.setMax(1000);
         p.setProgressTintList(ColorStateList.valueOf(Theme.accent()));
-        p.setProgressBackgroundTintList(ColorStateList.valueOf(Theme.dark ? 0x22FFFFFF : 0x14000000));
+        p.setProgressBackgroundTintList(ColorStateList.valueOf(Theme.track()));
         p.setLayoutParams(lpm(dp(heightDp)));
         return p;
     }

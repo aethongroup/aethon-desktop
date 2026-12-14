@@ -1,10 +1,6 @@
 /* Arabic tracking: any element whose text contains an Arabic letter gets its letter-spacing reset to
  * normal, in both directions, inline and important, and the pass re-runs whenever the DOM changes.
  *
- * What it touches, in full: it reads text and computed letter-spacing, it writes an inline style and
- * one attribute (data-ar-ls, which holds the value it replaced), and it sends nothing. There is no
- * network call in this file, no storage, no cookie, and no read of what anyone types.
- *
  * Arabic letters join. letter-spacing puts air between letters that must touch, and negative tracking
  * pulls them into each other; both are wrong, and neither looks broken enough for anyone to report.
  * The test is the Unicode block, not lang or dir: lang="ar" misses an Arabic name inside an English

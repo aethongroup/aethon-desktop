@@ -89,9 +89,45 @@ rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --
 # bytes already there. Both states are planted, with a sidecar that lies in each.
 rule "publish-release-asset.sh self-test" bash tools/release/publish-release-asset.sh --self-test
 rule "run-verdict.sh self-test" bash tools/ci/run-verdict.sh --self-test
+# The two hooks a clone installs are themselves gates, so their refusals are proved here: a refusal nobody
+# has seen fire may not work. setup-clone.sh covers not-a-clone, a missing program and a clone where git
+# runs no hooks; install-pre-push-hook.sh covers a foreign hook in the way, a missing restamp tool, that
+# same no-hooks clone, and the positive case where both hooks land.
+rule "setup-clone.sh self-test" bash tools/ci/setup-clone.sh --self-test
+rule "install-pre-push-hook.sh self-test" bash tools/ci/install-pre-push-hook.sh --self-test
 rule "workflow-readers self-test" python3 tools/ci/lint-workflow-readers.py --self-test
+# A caller that throws away a script's exit 3 turns could-not-measure into a failure one line later.
+rule "flattened-exit self-test" python3 tools/ci/lint-flattened-exit.py --self-test
+# Two checks that existed and that nothing ran until the fixture-coverage record said so. The needs lint is
+# not a duplicate of the shape lint: a broken needs: is valid YAML and the shape lint passes it.
+rule "workflow-needs" python3 tools/ci/lint-workflow-needs.py
+rule "web-deploy-order" bash tools/ci/web-deploy-order-test.sh
+# The scheduled alarms nobody reads: the self-test plants a stale run, a red run and a never-ran workflow.
+# The live check needs GitHub's run list, so it runs in the sweep and not here; without a token it would be
+# exit 3, which is honest but is not a measurement this box can make.
+rule "scheduled-freshness self-test" python3 tools/ci/check-scheduled-freshness.py --self-test
+rule "build-checkout-pin self-test" python3 tools/ci/lint-build-checkout-pin.py --self-test
+rule "release-guard self-test" bash tools/release/release-exists.sh --self-test
+rule "release-notes self-test" bash gate-common/release-notes.sh --self-test
+rule "latest-version self-test" bash tools/release/latest-version.sh --self-test
+rule "generated-files self-test" python3 tools/ci/generated-files.py --self-test
+rule "workflow-permissions self-test" python3 tools/ci/lint-workflow-permissions.py --self-test
+rule "dispatch-permission self-test" python3 tools/ci/lint-dispatch-permission.py --self-test
+rule "dispatch-permission" python3 tools/ci/lint-dispatch-permission.py
+rule "ask-router-deploy self-test" bash tools/release/ask-router-deploy.sh --self-test
+rule "workflow-permissions" python3 tools/ci/lint-workflow-permissions.py
+rule "generated-files" python3 tools/ci/generated-files.py
+rule "stamp-scan self-test" node tools/release/stamp-scan.mjs --self-test
+rule "ensure-release self-test" bash tools/release/ensure-release.sh --self-test
+rule "release-guard lint self-test" python3 tools/ci/lint-release-guard.py --self-test
 rule "android_insets_assert.py self-test" python3 tools/release/android_insets_assert.py --self-test
 rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
+# The ORION gate's orientation read. Its cases plant the declarations that decide whether the portrait row can
+# judge anything - a landscape lock, an allowing value, an absent attribute - because a rule whose only case is
+# the build in front of it has one sample, and that sample is the thing under test.
+rule "orion manifest-orientation self-test" python3 orion-android-src/gate/manifest-orientation.py --self-test
+# The reporter that makes a red legible in the run list: 1 is FAIL, 3 is COULD-NOT-RUN, and a pass writes nothing.
+rule "verdict-annotate self-test" bash tools/ci/verdict-annotate.sh --self-test
 rule "lint-pipe-status.py" python3 tools/ci/lint-pipe-status.py
 
 say ""

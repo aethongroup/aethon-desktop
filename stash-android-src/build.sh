@@ -83,7 +83,30 @@ cd "$APP"
 
 stage "resources (aapt2)"
 $BT/aapt2 compile --dir res -o "$OUT/res.zip"
-$BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest AndroidManifest.xml \
+# A test build is the only build anything can look inside: run-as needs a debuggable app to read its own
+# files, and the runtime style layer reads a token file only in a debuggable build (a release build ignores
+# the file entirely, so a stray one on a person's phone cannot move the look). So the test build carries
+# android:debuggable and the shipping build does not - written into a copy of the manifest rather than
+# relying on an aapt2 flag, and asserted from the signed APK's own badging further down.
+MANIFEST=AndroidManifest.xml
+if [ "$TESTBUILD" = 1 ]; then
+  MANIFEST="$OUT/AndroidManifest.test.xml"
+  sed 's|package="com.aethon.stash">|package="com.aethon.stash" android:debuggable="true">|' AndroidManifest.xml > "$MANIFEST"
+  grep -q 'android:debuggable="true"' "$MANIFEST" || die "the test manifest was written without android:debuggable, so the build would not be one anything can look inside"
+  echo "test manifest: android:debuggable=\"true\" (a shipping build never carries it)"
+  DEBUG_FLAG="--debug-mode"
+else
+  DEBUG_FLAG=""
+fi
+# The APK names its own build, before anything is linked into it. STASH packages no page, so the document
+# says that rather than leaving the field out: a reader that finds no stamp at all cannot tell "no web build"
+# from "the build forgot", and those are the two things the fleet check most needs to tell apart.
+python3 "$HERE/../tools/release/stash-payload-stamp.py" --assets assets \
+  --version "$VNAME" --commit "${GITHUB_SHA:-$(git -C "$HERE/.." rev-parse HEAD)}"
+python3 "$HERE/../tools/release/stash-payload-stamp.py" --assets assets --show > "$OUT/version-json.txt" \
+  || die "the APK's own identity document could not be read back after it was written"
+echo "identity: $(grep -o '\"payload\": *\"[^\"]*\"' "$OUT/version-json.txt" | head -1)"
+$BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest "$MANIFEST" $DEBUG_FLAG \
   --java "$OUT/gen" --extra-packages com.yausername.youtubedl_android \
   -A assets --min-sdk-version 26 --target-sdk-version 34 \
   --version-code "$VCODE" --version-name "$VNAME" "$OUT/res.zip"
@@ -176,6 +199,21 @@ GOTCODE=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*
 [ "$GOTNAME" = "$VNAME" ] || die "the APK says versionName '$GOTNAME' but VNAME is '$VNAME'"
 [ "$GOTCODE" = "$VCODE" ] || die "the APK says versionCode '$GOTCODE' but VCODE is '$VCODE'"
 echo "version: the APK carries versionName $GOTNAME versionCode $GOTCODE, as stated"
+# The debuggable flag is asserted in both directions from the artifact itself, not from the manifest that was
+# asked for: a test build that came out not debuggable cannot be read by run-as and cannot load a style, and a
+# shipping build that came out debuggable is a shipping build anyone can attach to.
+case "$BADGE" in
+  *application-debuggable*)
+    if [ "$TESTBUILD" != 1 ]; then die "the APK says application-debuggable and this is not a test build: a shipping build must not be debuggable"; fi
+    echo "debuggable: yes, as a test build should be";;
+  *)
+    if [ "$TESTBUILD" = 1 ]; then
+      echo "the badging this verdict was read from:"
+      echo "$BADGE" | head -20 | sed 's/^/    /'
+      die "this is a test build and the APK is not debuggable, so run-as cannot read its files and a style could not be photographed"
+    fi
+    echo "debuggable: no, as a shipping build must be";;
+esac
 
 stage "verify signature"
 $BT/apksigner verify "$OUT/stash.apk" || die "the signed APK does not verify"

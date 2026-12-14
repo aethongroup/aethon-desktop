@@ -244,18 +244,18 @@ window.LUCIDTR["km-KH"] = {
  "/undo — take the last change back": "/undo — ត្រឡប់ការផ្លាស់ប្តូរចុងក្រោយ",
  "/save — save to this device": "/save — រក្សាទុកលើឧបករណ៍នេះ",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "អ្វីផ្សេងទៀតគឺជាការណែនាំ៖ វាត្រឡប់មកជាឯកសារពេញលេញ ជាមួយការផ្លាស់ប្តូរ និង ត្រឡប់។",
- "No project open. Start one in Code Canvas.": "គ្មានគម្រោងបើកទេ។ ចាប់ផ្តើមមួយក្នុងផ្ទាំងកូដ។",
+ "No project open. Start one in Code Canvas.": "គ្មានគម្រោងបើកទេ។ ចាប់ផ្តើមមួយក្នុង Code Canvas។",
  "lines": "បន្ទាត់",
  "Name a file: /open index.html": "ប្រាប់ឈ្មោះឯកសារ៖ /open index.html",
  "cut here, the file is longer": "កាត់នៅទីនេះ ឯកសារវែងជាងនេះ",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "ប្រអប់ខ្សាច់។ វាអាន និងកែតែគម្រោងផ្ទាំងកូដលើឧបករណ៍នេះប៉ុណ្ណោះ គ្មានអ្វីផ្សេងទេ។",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "ប្រអប់ខ្សាច់។ វាអាន និងកែតែគម្រោង Code Canvasលើឧបករណ៍នេះប៉ុណ្ណោះ គ្មានអ្វីផ្សេងទេ។",
  "Cancel": "បោះបង់",
  "ran": "បានដំណើរការ",
  "Already running. Stop it first.": "វាកំពុងដំណើរការរួចហើយ។ ឈប់ជាមុន។",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "ដំណើរការគម្រោងនេះក្នុងប្រអប់ខ្សាច់? វាមិនអាចអានឯកសាររបស់អ្នក ហើយមិនអាចចូលបណ្តាញបានទេ។",
  "Cancelled. Nothing ran.": "មិនអាចដំណើរការបានទេ។ គ្មានអ្វីដំណើរការទេ។",
  "Could not read the project.": "មិនអាចអានគម្រោងបានទេ។",
- "The project is empty. Open Code Canvas and write something first.": "គម្រោងទទេ។ បើកផ្ទាំងកូដ ហើយសរសេរអ្វីមួយជាមុន។",
+ "The project is empty. Open Code Canvas and write something first.": "គម្រោងទទេ។ បើក Code Canvas ហើយសរសេរអ្វីមួយជាមុន។",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "កំពុងដំណើរការក្នុងប្រអប់ខ្សាច់។ លទ្ធផលបង្ហាញខាងក្រោម។ ឈប់នៅក្បែរប្រអប់បញ្ចូល។",
  "Stopped.": "បានឈប់។",
  "Undo": "ត្រឡប់",
@@ -310,4 +310,4 @@ window.LUCIDTR["km-KH"] = {
  "Mini games": "ហ្គេមខ្នាតតូច",
  "Small offline games that run inside the app.": "ហ្គេមក្រៅបណ្តាញខ្នាតតូចដែលដំណើរការនៅក្នុងកម្មវិធី។",
  "The preview did not open. Try again.": "ការមើលជាមុនមិនបានបើកទេ។ ព្យាយាមម្តងទៀត។"
-};
+,"Follow the phone":"តាមទូរស័ព្ទ","Could not check for updates.":"មិនអាចពិនិត្យមើលការអាប់ដេតបានទេ។","{n} chats":"{n} ជជែក","Attachments not ready":"ឯកសារភ្ជាប់មិនទាន់រួចរាល់","Audio saved ✓":"សំឡេងត្រូវបានរក្សាទុក✓","Could not add the photo":"មិនអាចបន្ថែមរូបថតបានទេ។","Full backup exported ✓":"ការបម្រុងទុកពេញលេញត្រូវបាននាំចេញ✓","Kept on your device, and not removed when a chat is deleted.":"បានរក្សាទុកនៅលើឧបករណ៍របស់អ្នក ហើយមិនត្រូវបានដកចេញទេ នៅពេលដែលការជជែកត្រូវបានលុប។","Needs internet once to fetch the 3D library. After that it runs from cache.":"ត្រូវការអ៊ីនធឺណិតម្តងដើម្បីទាញយកបណ្ណាល័យ 3D ។ បន្ទាប់ពីនោះវាដំណើរការពីឃ្លាំងសម្ងាត់។","No conversation":"គ្មានការសន្ទនាទេ។","No projects yet":"មិនទាន់មានគម្រោងនៅឡើយ","No saved attachments yet":"មិនមានឯកសារភ្ជាប់ដែលបានរក្សាទុកនៅឡើយទេ","No saved code yet. In any reply with code, tap “Save code”.":"មិនទាន់មានលេខកូដដែលបានរក្សាទុកនៅឡើយ។ នៅក្នុងការឆ្លើយតបណាមួយជាមួយនឹងលេខកូដ សូមចុច \"រក្សាទុកលេខកូដ\"។","Not a valid backup":"មិនមែនជាការបម្រុងទុកត្រឹមត្រូវទេ។","Nothing to read":"គ្មានអ្វីត្រូវអានទេ។","Popup blocked":"ការលេចឡើងត្រូវបានរារាំង","Preparing…":"កំពុងរៀបចំ…","Project name":"ឈ្មោះគម្រោង","Projects group chats. Deleting a project only removes its name; the chats stay.":"គម្រោងការជជែកជាក្រុម។ ការលុបគម្រោងគ្រាន់តែលុបឈ្មោះរបស់វាចេញ។ ជជែកកំសាន្ត។","Removed; chats kept":"បានយកចេញ; ការជជែកត្រូវបានរក្សា","Restored — reloading":"បានស្ដារឡើងវិញ - ផ្ទុកឡើងវិញ","Save audio":"រក្សាទុកសំឡេង","Saved to codes":"រក្សាទុកក្នុងលេខកូដ","code":"កូដ"};

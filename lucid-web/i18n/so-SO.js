@@ -252,7 +252,7 @@ window.LUCIDTR["so-SO"] = {
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Ku socodsii mashruucan sanduuq ciid ah? Ma akhrin karo faylashaada ama ma gaadhi karto shabakada",
  "Cancelled. Nothing ran.": "Waa la joojiyay Wax orday ma jirin.",
  "Could not read the project.": "Ma akhrin kari waayay mashruuca",
- "The project is empty. Open Code Canvas and write something first.": "Mashruucu waa faaruq. Fur Koodhka Canvas oo marka hore wax qor.",
+ "The project is empty. Open Code Canvas and write something first.": "Mashruucu waa faaruq. Fur Code Canvas oo marka hore wax qor.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Ku dhex ordaya sanduuqa ciidda. Wax soo saarka ayaa hoos ka muuqda; Joogsigu wuxuu ku xigaa gelinta",
  "Stopped.": "Joogsaday",
  "Undo": "Ka noqo",
@@ -307,4 +307,4 @@ window.LUCIDTR["so-SO"] = {
  "Mini games": "Ciyaaraha yaryar",
  "Small offline games that run inside the app.": "Ciyaaraha qadla'aanta yar ee ka dhex shaqeeya abka",
  "The preview did not open. Try again.": "Aragtidu ma furmin Isku day mar kale"
-};
+,"Follow the phone":"Lasoco taleefanka","Could not check for updates.":"Ma hubin karin wixii ku soo kordha.","{n} chats":"{n} sheekeysi","Attachments not ready":"Lifaaqadu diyaar uma aha","Audio saved ✓":"Maqalka waa la keydiyay ✓","Could not add the photo":"Waa lagu dari kari waayay sawirka","Full backup exported ✓":"Kaabta buuxa waa la dhoofiyay ✓","Kept on your device, and not removed when a chat is deleted.":"Ku kaydsan qalabkaaga, oo aan laga saarin marka wada sheekaysiga la tirtiro.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Wuxuu u baahan yahay internet hal mar si uu u soo qaato maktabadda 3D. Taas ka dib waxay ka socotaa kaydka.","No conversation":"Wada hadal ma jiro","No projects yet":"Weli mashruucyo ma jiraan","No saved attachments yet":"Wali ma jiraan lifaaqyo la kaydiyay","No saved code yet. In any reply with code, tap “Save code”.":"Weli ma jiro kood la kaydiyay Jawaab kasta oo kood ah, taabo \"Save code\".","Not a valid backup":"Ma aha kayd sax ah","Nothing to read":"Wax la akhriyo ma jiraan","Popup blocked":"Popup waa la xiray","Preparing…":"Diyaarinta…","Project name":"Magaca mashruuca","Projects group chats. Deleting a project only removes its name; the chats stay.":"Sheeko kooxeedka mashaariicda. Mashruuc tirtiriddu waxay meesha ka saaraysaa magaciisa; sheekadu waa joogaan.","Removed; chats kept":"Laga saaray; sheekeysiga lagu hayo","Restored — reloading":"Dib loo soo celiyay - dib u dejinta","Save audio":"Kaydi codka","Saved to codes":"Lagu kaydiyay koodh"};

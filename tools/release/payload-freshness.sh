@@ -60,6 +60,15 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
   tmp=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir"; return 3; }
   # 1. the id the tree would pack, and the id the deployment serves
   idt=$(id_from "$tree/$bf" "$rx")
+  # The tree's own build id is what this comparison is about. Without it there is no pair, and the run
+  # used to fall through to the version-only path and print "the tree would pack nothing" - a sentence
+  # that reads as a measured state ("nothing") when the truth is that a read failed. A tree whose id
+  # cannot be read is COULD-NOT-RUN naming the file and the pattern, and nothing is compared.
+  if [ -z "$idt" ]; then
+    rm -rf "$tmp"
+    echo "COULD-NOT-RUN: the tree at $tree carries no build id this can read from $bf with the pattern products.json gives for this product ($rx), so what the tree would pack is unknown and nothing was compared"
+    return 3
+  fi
   if ! fetch "${site%/}/$bf" "$tmp/live.$bf"; then
     rm -rf "$tmp"
     echo "COULD-NOT-RUN: the deployment's $bf could not be read at ${site%/}/$bf, so nothing was compared"
@@ -85,11 +94,11 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       vl=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/live.version" 2>/dev/null | head -1)
     fi
     if [ -z "$vt" ] || [ -z "$vl" ]; then
-      unmeasured_if_pack_ahead "the tree would pack ${idt:-nothing} and the deployment serves $idl, and the direction cannot be established (tree version ${vt:-<none>}, site version ${vl:-<none>})"; rc=$?; rm -rf "$tmp"; return $rc
+      unmeasured_if_pack_ahead "the tree would pack $idt and the deployment serves $idl, and the direction cannot be established (tree version ${vt:-<none>}, site version ${vl:-<none>})"; rc=$?; rm -rf "$tmp"; return $rc
       rm -rf "$tmp"; return 1
     fi
     if [ "$vt" = "$vl" ]; then
-      unmeasured_if_pack_ahead "the tree would pack $vt as ${idt:-nothing} and the deployment serves $vt as $idl - the same number over different bytes"; rc=$?; rm -rf "$tmp"; return $rc
+      unmeasured_if_pack_ahead "the tree would pack $vt as $idt and the deployment serves $vt as $idl - the same number over different bytes"; rc=$?; rm -rf "$tmp"; return $rc
       rm -rf "$tmp"; return 1
     fi
     # The ordering is computed first and asserted, because a comparison whose two sides are both derived
@@ -102,7 +111,7 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       echo "PRE-RELEASE: the tree packs $vt as $idt and the deployment serves $vl as $idl - a payload newer than the deployment is the window before the deploy publishes it, so it is allowed. The files were not compared: the two builds are different by definition, and the fetcher compares them after the deploy."
       rm -rf "$tmp"; return 0
     fi
-    unmeasured_if_pack_ahead "the tree would pack $vt as ${idt:-nothing} and the deployment serves $vl as $idl - the payload is OLDER than the site"; rc=$?; rm -rf "$tmp"; return $rc
+    unmeasured_if_pack_ahead "the tree would pack $vt as $idt and the deployment serves $vl as $idl - the payload is OLDER than the site"; rc=$?; rm -rf "$tmp"; return $rc
     rm -rf "$tmp"; return 1
   fi
   # 2. the same id, so compare the bytes file by file - an id can agree while files differ
@@ -224,6 +233,13 @@ self_test() {
   # A tree that carries Pages' build control files must not be refused for carrying them: the live
   # fixture has no _headers at all, so without the skip this tree fails - the skip is what makes it pass,
   # and the output has to say which file it skipped rather than passing it silently.
+  # A tree this cannot read an id from is a could-not-run that names the file, never a comparison decided
+  # by the word "nothing". Planted: the tree exists and carries the build file, with an id the pattern
+  # does not match.
+  mkdir -p "$d/tree-noid"; printf 'const C="";\n' > "$d/tree-noid/sw.js"
+  out=$(compare "$d/tree-noid" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
+  [ $rc -eq 3 ] || { echo "self-test FAILED: a tree with no readable build id was not COULD-NOT-RUN (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'COULD-NOT-RUN: the tree at .*carries no build id this can read from sw.js' || { echo "self-test FAILED: the refusal does not name the tree file and the pattern (got: $out)"; fails=$((fails+1)); }
   mkdir -p "$d/tree-ctl"; cp "$d/live/sw.js" "$d/tree-ctl/sw.js"; cp "$d/live/index.html" "$d/tree-ctl/index.html"
   printf '/*\n  X-Frame-Options: DENY\n' > "$d/tree-ctl/_headers"
   out=$(compare "$d/tree-ctl" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?

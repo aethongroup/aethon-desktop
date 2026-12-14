@@ -12,6 +12,16 @@
 #   AHEAD       the APK carries a build the site does not serve yet - printed, and not a failure
 #   BEHIND      the APK packages an older build than the site serves: a failure
 #   NOT MEASURED the family names no site, or a side could not be read - named, never silently skipped
+#   HELD        the APK is behind and that is the decision - the reason column says why. Counted apart from
+#               BEHIND and from NOT MEASURED: not a gap, and not something a dispatch should "fix".
+#   NO WEB BUILD (declared)
+#               the artifact's own identity document says web_build: "none" - it carries no web page to be
+#               behind. Counted with the not-applicable rows, never with the unmeasured ones, and never as a
+#               pass for a product that does have a page: "there is nothing to compare" and "we could not
+#               compare" are different answers and they never print the same line.
+#   NOT APPLICABLE the family publishes an APK for a product with no web to be behind, and the row says why
+#                 in a fifth column. Not a gap and not a shrug: a fact about the product, printed every run so
+#                 nobody re-measures it and nobody reads it as a hole.
 #
 # usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]
 #                             [--sites FILE] [--apk-dir DIR] [--self-test]
@@ -47,6 +57,10 @@ if [ "$SELFTEST" = 1 ]; then
   # the BEHIND refusal taken out, where the behind case must go red.
   ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
   mkdir -p "$ST/apks" "$ST/run"
+  plant_bare() { # <family> - an APK that carries no identity document at all
+    mkdir -p "$ST/x/assets"; printf 'nothing to read here\n' > "$ST/x/assets/readme.txt"
+    ( cd "$ST/x" && zip -q -r "$ST/apks/$1.apk" assets ); rm -rf "$ST/x"
+  }
   plant() { # <family> <json>
     mkdir -p "$ST/x/assets"; printf '%s' "$2" > "$ST/x/assets/version.json"
     ( cd "$ST/x" && zip -q -r "$ST/apks/$1.apk" assets ); rm -rf "$ST/x"
@@ -62,7 +76,7 @@ if [ "$SELFTEST" = 1 ]; then
     if [ "$rc" = "$2" ] && printf '%s' "$out" | grep -qE "$3"; then
       PASSED=$((PASSED+1)); echo "selftest ok: $1"
     else
-      FAILED=$((FAILED+1)); echo "selftest FAIL: $1 (wanted exit $2 and /$4/, got exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+      FAILED=$((FAILED+1)); echo "selftest FAIL: $1 (wanted exit $2 and /$3/, got exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
     fi
   }
   printf 'fam-instep\thttps://example.invalid\tINSTEP\n' > "$ST/s1.tsv"
@@ -72,6 +86,10 @@ if [ "$SELFTEST" = 1 ]; then
 
   printf 'fam-behind\t%s\tBEHIND\n' "$ST/site-behind.json" > "$ST/s2.tsv"
   case_run "a family behind is a failure" 1 "BEHIND" "$ST/s2.tsv"
+
+  # A hold is only a hold while the thing it holds is behind: the same row, same fixture, plus the reason.
+  printf 'fam-behind\t%s\tBEHIND\tgate-suite\tthe site serves a shell he has not approved\n' "$ST/site-behind.json" > "$ST/s6.tsv"
+  case_run "a behind row with a recorded hold is HELD, and the run does not fail on it" 0 "HELD" "$ST/s6.tsv"
   # A red has to route itself. The owner column reaches the verdict line, and a row that carries no owner
   # says "unowned" rather than leaving the reader to work out who builds the product - which is how four
   # products sat unrouted while the check knew exactly which site each of them had to match.
@@ -85,6 +103,49 @@ if [ "$SELFTEST" = 1 ]; then
 
   printf 'fam-nosite\t-\tNOSITE\n' > "$ST/s3.tsv"
   case_run "a family with no site is NOT MEASURED, and nothing measurable is COULD-NOT-RUN" 3 "NOT MEASURED" "$ST/s3.tsv"
+
+  # A family whose row records WHY it has no site is NOT APPLICABLE: a fact about the product, not a gap in
+  # our attention. And a run made only of those still measured nothing, so it must not print PASS.
+  printf 'fam-napp\t-\tNAPPL\tLANE\tthe feed publishes no web for this product\n' > "$ST/s5.tsv"
+  case_run "a row with a recorded reason is NOT APPLICABLE, and a run of only those is COULD-NOT-RUN" 3 "NOT APPLICABLE" "$ST/s5.tsv"
+
+  # A hold covers a decision, never a blind read: an artifact with no identity document stays NOT MEASURED even
+  # when its row carries a hold, and a run made only of that is COULD-NOT-RUN rather than a quiet hold. The
+  # hold is the one line in this file that can turn a red into a green, so it is the one that most needs a case
+  # proving what it cannot do.
+  plant_bare fam-heldbare
+  printf 'fam-heldbare\t%s\tHELD\tLANE\tthe site serves a shell he has not approved\n' "$ST/site-behind.json" > "$ST/s8.tsv"
+  out=$(bash "$0" --sites "$ST/s8.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "NOT MEASURED" && ! printf '%s' "$out" | grep -q "HELD (deliberate)"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a hold cannot cover an artifact that carries no identity document"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a hold covered a blind read (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+
+  # A declaration is not a shrug. STASH writes web_build: "none" so that "there is nothing to compare" stops
+  # printing the same line as "we could not compare" - so the same artifact runs twice, once with the
+  # declaration and once without, and the two runs must not say the same thing.
+  mkdir -p "$ST/x/assets"; printf '%s' '{"product":"stash","web_build":"none","build":null,"payload":"pe3b0c44","version":"1.0.14","note":"its assets are locales only"}' > "$ST/x/assets/version.json"
+  ( cd "$ST/x" && zip -q -r "$ST/apks/fam-decl.apk" assets ); rm -rf "$ST/x"
+  mkdir -p "$ST/x/assets"; printf '%s' '{"product":"stash","build":null,"payload":"pe3b0c44","version":"1.0.14"}' > "$ST/x/assets/version.json"
+  ( cd "$ST/x" && zip -q -r "$ST/apks/fam-undecl.apk" assets ); rm -rf "$ST/x"
+  # The site document shares no key with this artifact on purpose: the point is what the artifact says about
+  # itself, not a comparison that happens to work out.
+  printf '{"build":"vAAAA"}' > "$ST/site-only-build.json"
+  printf 'fam-decl\t%s\tDECL\tLANE\n' "$ST/site-only-build.json" > "$ST/s9.tsv"
+  out=$(bash "$0" --sites "$ST/s9.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+  if printf '%s' "$out" | grep -q "NO WEB BUILD (declared)" && ! printf '%s' "$out" | grep -q "NOT MEASURED -"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: an artifact that declares it has no web build is not read as an unmeasured one"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a declared no-web-build artifact still reads as unmeasured (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+  printf 'fam-undecl\t%s\tUNDECL\tLANE\n' "$ST/site-only-build.json" > "$ST/s10.tsv"
+  out=$(bash "$0" --sites "$ST/s10.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+  if printf '%s' "$out" | grep -q "NOT MEASURED" && ! printf '%s' "$out" | grep -q "NO WEB BUILD"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: the same artifact without the declaration stays NOT MEASURED, so the branch cannot swallow one"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: an artifact with no declaration was read as a declared no-web-build (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
 
   printf 'fam-missing\t%s\tMISSING\n' "$ST/site-instep.json" > "$ST/s4.tsv"
   case_run "a family whose artifact is not there is NOT MEASURED" 3 "no artifact was planted" "$ST/s4.tsv"
@@ -126,13 +187,13 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; NOTMEASURED=0; CHECKED=0; FORCED=0; MATCHED=0
+BEHIND=0; HELD=0; HELD_NAMES=""; NOTMEASURED=0; NOTAPPLICABLE=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
 [ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
 [ -n "$TAGS" ] || { echo "COULD-NOT-RUN: no tags could be read from $REPO, so no published APK could be found"; exit 3; }
 
-while IFS=$'\t' read -r family site label owner; do
+while IFS=$'\t' read -r family site label owner reason; do
   case "$family" in ''|'#'*) continue ;; esac
   family=$(printf '%s' "$family" | tr -d ' ')
   site=$(printf '%s' "$site" | tr -d ' ')
@@ -142,11 +203,28 @@ while IFS=$'\t' read -r family site label owner; do
   # without one says so in the verdict rather than leaving the reader to guess.
   owner=$(printf '%s' "${owner:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
   [ -n "$owner" ] || owner=unowned
+  # A fifth column, read only when the site column is a dash: WHY this family has nothing to compare. It is
+  # the difference between a gap and a fact. "Not measured" is a shrug that gets re-measured every run and
+  # mistaken for a hole; a family that publishes an APK for a product with no web has nothing to be behind,
+  # and saying so once, with the reason, is a statement about the product rather than about our attention.
+  reason=$(printf '%s' "${reason:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  # The same column carries a DELIBERATE HOLD on a row that does have a site: the APK is behind and that is the
+  # decision, so the run prints it as HELD rather than BEHIND - counted apart from behind and from
+  # not-measured, so nobody reads it as a gap and nobody "fixes" it with a dispatch. Measured 2026-12-14: ORION
+  # packages orion-web-v280 while its site serves b9d5d3d88de4, and bringing the phone up to the site would put
+  # a shell on someone's phone that was not approved, which is worse than a phone that is behind. One column,
+  # read by the row's shape: a dash means "why there is nothing to compare", a site means "why this is held".
+  # (It is one column and not two because bash collapses an empty field between two IFS tabs, so a blank
+  # fifth column would shift the sixth's value into it.)
   [ -n "$ONLY" ] && [ "$family" != "$ONLY" ] && continue
   # A row the filter kept. Counted so that a filter which keeps nothing can be told apart from a filter
   # that measured nothing: the first is a caller's mistake and the second is a product's gap, and before
   # this counter both printed the same PASS over zero rows.
   MATCHED=$((MATCHED+1))
+  if [ "$site" = "-" ] && [ -n "$reason" ]; then
+    echo "NOT APPLICABLE  $label ($family): $reason [owner: $owner]"
+    NOTAPPLICABLE=$((NOTAPPLICABLE+1)); continue
+  fi
   if [ "$site" = "-" ]; then
     echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything [owner: $owner]"
     NOTMEASURED=$((NOTMEASURED+1)); continue
@@ -193,19 +271,34 @@ while IFS=$'\t' read -r family site label owner; do
   printf '%s\n' "$out" | sed 's/^/   /'
   case "$rc" in
     0) CHECKED=$((CHECKED+1)) ;;
-    1) BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]" ;;
-    *) NOTMEASURED=$((NOTMEASURED+1)) ;;
+    1)
+      if [ -n "$reason" ]; then
+        HELD=$((HELD+1)); HELD_NAMES="$HELD_NAMES${HELD_NAMES:+, }$label"
+        echo "   VERDICT $label: HELD (deliberate) - behind, and that is the decision: $reason [owner: $owner]"
+      else
+        BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]"
+      fi
+      ;;
+    4) NOTAPPLICABLE=$((NOTAPPLICABLE+1)); echo "   VERDICT $label: NO WEB BUILD (declared) - the artifact's own identity document says it has no web build, so there is nothing to be behind. Counted with the not-applicable rows, not with the unmeasured ones, and not as a pass for a product that has a page [owner: $owner]" ;;
+    *) NOTMEASURED=$((NOTMEASURED+1)); echo "   VERDICT $label: NOT MEASURED - one side could not be read, and neither a hold nor a pass may cover that [owner: $owner]" ;;
   esac
   rm -f "$apk"
 done < "$SITES"
 
 echo
-MEASURED=$((CHECKED+BEHIND))
+MEASURED=$((CHECKED+BEHIND+HELD))
 SCOPE=""
 if [ -n "$ONLY" ]; then
   SCOPE=" (--only $ONLY: this run says nothing about the other $((FAMILIES-1)) families)"
 fi
-echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured - $MEASURED of $FAMILIES families compared$SCOPE"
+# Composed as parts and joined, because the held part is conditional and a string built by hand lost a space
+# the first time it was written ("1 behind,0 not measured").
+FLEET_PARTS=("$CHECKED in step or ahead" "$BEHIND behind")
+[ "$HELD" -gt 0 ] && FLEET_PARTS+=("held (deliberate: $HELD_NAMES)")
+FLEET_PARTS+=("$NOTMEASURED not measured" "$NOTAPPLICABLE not applicable")
+FLEET_LINE=""
+for part in "${FLEET_PARTS[@]}"; do FLEET_LINE="${FLEET_LINE:+$FLEET_LINE, }$part"; done
+echo "fleet: $FLEET_LINE - $MEASURED of $FAMILIES families compared$SCOPE"
 # A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
 # measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
 # product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
@@ -219,9 +312,17 @@ if [ "$BEHIND" -gt 0 ]; then
   echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
   exit 1
 fi
-if [ "$NOTMEASURED" -gt 0 ] && [ "$CHECKED" -eq 0 ]; then
-  echo "COULD-NOT-RUN: nothing was measurable, so this run says nothing about any product"
+# Nothing measured is never a pass, whatever the mix of reasons: not-applicable rows are facts, not coverage.
+if [ "$MEASURED" -eq 0 ]; then
+  echo "COULD-NOT-RUN: no family was measurable, so this run says nothing about any product"
   exit 3
 fi
-echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
+# The held rows are NAMED in the pass line, not only counted: a green that quietly contains a thirteen-version
+# drift is the kind of green this file exists to stop, and a reader who sees only the count has to go looking
+# for which product it was.
+if [ "$HELD" -gt 0 ]; then
+  echo "PASS: every measured published APK packages the build its site serves, except the rows held deliberately - $HELD_NAMES. Each is measured and printed above with its reason and owner, and none of them is in step - $MEASURED of $FAMILIES families compared$SCOPE"
+else
+  echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
+fi
 exit 0

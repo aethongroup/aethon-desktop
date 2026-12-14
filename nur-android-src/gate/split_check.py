@@ -166,9 +166,31 @@ def page(apk, dump):
     except OSError as e:
         print('COULD NOT RUN: the screen dump could not be read (%s), so nothing was compared' % e)
         return 3
-    # In document order: a verse reference, then whatever the verse's own row draws.
     refs, tags = [], []
-    for raw in re.findall(r'\btext="([^"]*)"', xml):
+    # A page answer, not a dump: the page names each row's verse from its own index and says whether the
+    # row carries a stream tag, so nothing here is parsed out of text that could be a clock. The shape is
+    # {"rows": [{"k": 2, "a": 30, "tag": false}, ...]} in the order the rows are drawn.
+    page_rows = None
+    if dump.endswith('.json'):
+        try:
+            page_rows = json.loads(xml).get('rows')
+        except Exception as e:
+            print('COULD NOT RUN: the page answer could not be read as JSON (%s), so nothing was compared' % e)
+            return 3
+        if not isinstance(page_rows, list):
+            print('COULD NOT RUN: the page answer carries no rows, so nothing was compared')
+            return 3
+    if page_rows is not None:
+        for r in page_rows:
+            if r.get('k') is None or r.get('a') is None:
+                print('COULD NOT RUN: a row on the screen names no verse (%r), so the tags could not be '
+                      'paired with the verses they sit on' % (r.get('ref') or r))
+                return 3
+            refs.append(key(r['k'], r['a']))
+            if r.get('tag'):
+                tags.append(len(refs) - 1)
+    # In document order: a verse reference, then whatever the verse's own row draws.
+    for raw in ([] if page_rows is not None else re.findall(r'\btext="([^"]*)"', xml)):
         t = html.unescape(raw).strip()
         if not t:
             continue

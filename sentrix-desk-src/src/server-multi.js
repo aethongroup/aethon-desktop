@@ -234,7 +234,20 @@ async function api(req, res, url, seg) {
       await tenants.remove(w.id); tenants.get('main').engine.audit('workspace.deleted', w.id, { name: w.name }, p.actor);
       return send(res, 200, { ok: true });
     }
-    if (m === 'GET') return send(res, 200, { workspaces: tenants.list().filter((w) => p.admin || roleIn(p, w.id)) });
+    if (m === 'GET') {
+      /* Which workspace this caller is working in, decided the way the rest of the API decides it: the
+         token's own workspace, else the one the page asked for in x-workspace (only when the caller is a
+         member of it), else the default. It used to answer p.ws alone, which is set for API tokens and
+         never for a signed-in session - so the page was told 'no workspace' whatever it had chosen. */
+      const asked = String(req.headers['x-workspace'] || '');
+      /* A workspace the caller named and is not entitled to is refused, never quietly replaced by their own:
+         a silent fallback is indistinguishable from honouring the choice until someone's data turns up in the
+         wrong workspace, which is the failure the whole tenancy exists to prevent. */
+      if (asked && !tenants.get(asked)) return send(res, 404, { error: 'workspace not found' });
+      if (asked && !roleIn(p, asked)) return send(res, 403, { error: 'you do not have access to this workspace' });
+      const cur = p.ws || asked || (p.admin ? 'main' : accounts.defaultWorkspace(p.id) || null);
+      return send(res, 200, { workspaces: tenants.list().filter((w) => p.admin || roleIn(p, w.id)), current: cur });
+    }
     if (m === 'POST') {
       if (!(p.admin || SELF_SERVE)) return send(res, 403, { error: 'only a platform admin can create workspaces' });
       if (p.id && !p.admin && accounts.ownedCount(p.id) >= MAX_OWNED) return send(res, 403, { error: `you can own up to ${MAX_OWNED} workspaces` });
@@ -510,12 +523,20 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     const url = new URL(req.url, 'http://localhost'); const seg = url.pathname.split('/').filter(Boolean);
+    if (req.method === 'GET' && url.pathname === '/i18n/index.json') {
+      /* The list of languages the console may offer, generated from the same file the packs come from, so
+         a language added to i18n-all.json appears in the picker with nobody editing a second list. An
+         index that disagreed with the packs would offer a language with no text behind it. */
+      let all = {}; try { all = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui', 'i18n-all.json'), 'utf8')); } catch (e) {}
+      const langs = Object.keys(all).sort();
+      return send(res, langs.length ? 200 : 500, langs.length ? { languages: langs } : { error: 'the language packs could not be read' }, 'application/json; charset=utf-8');
+    }
     if (req.method === 'GET' && /^\/i18n\/[A-Za-z-]+\.json$/.test(url.pathname)) { let all = {}; try { all = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui', 'i18n-all.json'), 'utf8')); } catch (e) {} const dict = all[url.pathname.slice(6, -5)]; return send(res, dict ? 200 : 404, dict || {}, 'application/json; charset=utf-8'); }
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const nonce = crypto.randomBytes(16).toString('base64');
       return send(res, 200, page.replace(/<script>/g, `<script nonce="${nonce}">`), 'text/html; charset=utf-8', { 'content-security-policy': `default-src 'self'; script-src 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline' https://www.gstatic.com https://translate.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://translate.googleapis.com; frame-src https://translate.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` });
     }
-    if (url.pathname === '/health') return send(res, 200, { ok: true });
+    if (url.pathname === '/health') return send(res, 200, { ok: true, product: 'ident', pid: process.pid });
     if (url.pathname === '/status') return send(res, 200, { ok: true, announcement: announcement() }); // public: the console shows the banner even before login
     if (url.pathname === '/metrics') { // Prometheus; off unless SENTRIX_METRICS_TOKEN is set
       const tok = env.SENTRIX_METRICS_TOKEN; if (!tok) return send(res, 404, { error: 'not found' });

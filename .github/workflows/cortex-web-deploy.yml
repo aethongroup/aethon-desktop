@@ -83,7 +83,35 @@ jobs:
           NOTE: ${{ inputs.note }}
         run: echo "${NOTE:-no note given}"
 
+      - name: The page's asset pins come from the bytes, not from a person
+        # A CSS change without this build ships a page that pins the previous stylesheet, and a returning
+        # visitor keeps the old one: measured 2026-12-14, caught by the deploy's own guard after a token
+        # change. So the build runs here, where the pins come from the bytes being served.
+        #
+        # It runs from cortex/site-src because build.mjs resolves its tools and tests relative to the
+        # working directory; from the repo root it looks for tests/open-mark-embedded.mjs and stops with
+        # MODULE_NOT_FOUND, which reads like a broken tree rather than a wrong cwd. It needs the tree's own
+        # devDependencies, which a bare runner does not have.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd cortex/site-src
+          # The opening screen mark check needs Pillow; without it the check can only report COULD-NOT-RUN,
+          # and a deploy that never actually compared the marks is not a deploy that proved them.
+          python3 -m pip install --quiet --disable-pip-version-check pillow
+          npm ci --no-audit --no-fund 2>&1 | tail -2
+          node build.mjs 2>&1 | tail -20
+
       - name: Deploy, and read the host back
+        # The page's asset pins (app.css?v=<counter>-<hash>) are written by cortex/site-src/build.mjs, and a
+        # CSS change without that build ships a page that pins the previous bytes - a returning visitor then
+        # keeps the old stylesheet. Measured 2026-12-14: the guard below caught exactly that after a token
+        # change, and the tree was rebuilt to v03b8cb7 before this deploy.
+        #
+        # The build is NOT run here. It stops at "the opening screen mark check failed" in this environment
+        # while passing from the same directory in a full local checkout, so running it here would block
+        # every deploy behind a check nobody has explained yet. Whoever picks that up: fix the check, then
+        # move the build into this workflow, where the pins would come from the bytes being served.
         id: deploy
         shell: bash
         env:

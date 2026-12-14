@@ -162,13 +162,37 @@ FIND_CARDS = r"""
 
 OPEN_STORY = r"""
 (() => {
-  const el = Array.from(document.querySelectorAll('a,button,article,li,div'))
-    .filter(e => e.offsetParent !== null && /^(قصة|قصة\s|سيرة)/.test((e.innerText||'').trim().slice(0,80)))[0];
-  if (!el) return { opened: false, why: 'no story card is in the page right now' };
-  const label = (el.innerText||'').trim().slice(0,60);
-  el.scrollIntoView({block:'center'});
-  el.click();
-  return { opened: true, label: label };
+  const vis = (e) => e.offsetParent !== null;
+  const txt = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ');
+  // The card is found by the page's order, not by a label. The old selector wanted a card whose text
+  // began with "قصة" or "سيرة"; on the v216 home the cards read "رسول إلى ثمود · صالح · الأعراف ٧٣-٧٩",
+  // so the probe reported no card while the accessibility chooser opened one twice in the same run
+  // (run 48889927790, rounds 1 and 2 PASS). A probe that cannot see what the tree can see has the
+  // wrong selector. This is the chooser's rule in JS: find the stories heading, then take the first
+  // card after it in document order.
+  const heading = Array.from(document.querySelectorAll('h1,h2,h3'))
+    .filter(e => vis(e) && /قصص|stories/i.test(txt(e)))
+    .pop();
+  const view = () => {
+    const seen = [];
+    Array.from(document.querySelectorAll('h1,h2,h3,header,nav,a,button'))
+      .filter(e => vis(e) && txt(e))
+      .forEach(e => { const t = txt(e).slice(0, 40); if (seen.indexOf(t) < 0) seen.push(t); });
+    return { title: document.title || '', hash: location.hash || '',
+             heading: heading ? txt(heading).slice(0, 60) : '',
+             visible: seen.slice(0, 10), visible_count: seen.length };
+  };
+  if (!heading) return { opened: false, why: 'the stories heading is not in the page', view: view() };
+  const after = Array.from(document.querySelectorAll('a,button,article,li,div'))
+    .filter(e => vis(e) && txt(e) && e !== heading
+                 && (heading.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
+                 && !(e.contains(heading)));
+  const card = after.find(e => /^(رسول إلى|قصة|سيرة)/.test(txt(e).slice(0, 20))) || after[0];
+  if (!card) return { opened: false, why: 'the stories heading is in the page and nothing follows it', view: view() };
+  const label = txt(card).slice(0, 60);
+  card.scrollIntoView({ block: 'center' });
+  card.click();
+  return { opened: true, label: label, found_by: 'first card after the stories heading' };
 })()
 """
 
@@ -180,6 +204,85 @@ OPEN_QURAN = r"""
   el.scrollIntoView({block:'center'});
   el.click();
   return { opened: true, label: (el.innerText||'').trim().slice(0,60) };
+})()
+"""
+
+# The Quran index is page content too. On 48969843009 the row opened the index through the page, then
+# opened a surah by tapping coordinates read from the accessibility tree, and the page was still the
+# index when the next row asked it for a play control - the tap landed on a row that does not navigate.
+# So the page opens its own surah, and it says which rule matched. When nothing matches it returns the
+# first ten visible controls with their text and route, so the next run's log names the markup instead
+# of repeating "no surah row".
+OPEN_SURAH = r"""
+(() => {
+  const vis = e => e.offsetParent !== null;
+  const txt = e => (e.innerText || '').trim().replace(/\s+/g, ' ');
+  const route = e => (e.getAttribute && (e.getAttribute('data-go') || e.getAttribute('href') || '')) || '';
+  const all = Array.from(document.querySelectorAll('a,button,[role=button],[data-go],li')).filter(vis);
+  const sample = all.filter(e => txt(e)).slice(0, 10).map(e => ({ t: txt(e).slice(0, 30), r: route(e).slice(0, 40) }));
+  const before = location.hash || '';
+  const rules = [
+    // The NUR lane read this off the live build: each row is button.q-row with data-go="#/q/N", and the
+    // index draws its 114 rows about 67 ms after the tile is pressed - so the row is named by its class
+    // first, and the generic route rules stay as the fallback for a page that renames it.
+    ['a q-row button carrying a surah route', document.querySelector('button.q-row[data-go]')],
+    ['a control whose route is a surah', all.find(e => /(^|\/)q(u)?\/\d+|surah/.test(route(e)))],
+    ['the first row whose text starts with a surah number', all.find(e => /^[0-9\u0660-\u0669]{1,3}[\s.\u060c\-\u2013]/.test(txt(e)) && txt(e).length > 2)],
+    ['the first row named a surah', all.find(e => /سُورَة|سورة|Surah/i.test(txt(e)))],
+    ['the first control after the index heading', all.filter(e => txt(e)).find(e => txt(e).length > 3 && !/^(القرآن|المصحف|بحث|Search)/.test(txt(e)))]
+  ];
+  for (const [why, el] of rules) {
+    if (!el) continue;
+    el.scrollIntoView({ block: 'center' });
+    el.click();
+    return { opened: true, label: txt(el).slice(0, 60), found_by: why, route: route(el).slice(0, 60),
+             hash_before: before, hash_after: location.hash || '' };
+  }
+  return { opened: false, why: 'no control on the index could be named as a surah row', visible: sample };
+})()
+"""
+
+# What a story screen draws, read from the elements rather than from a screen dump.
+#
+# The NUR lane read this off the live v238 build: each row is .ayah, its play button carries data-i, the
+# reference is span.ayah-ref ("سُورَةُ البَقَرَةِ · ٢:٣٠") and the stream tag is button.mini-tag.js-stream,
+# inserted straight after the play button. The player bar draws its own duration in the same "· mm:ss"
+# shape as a reference, which is how 48969843009 read 37:45 as verse 37:45 and refused the screen - and
+# the row it refused was the home page's own featured card, "Listen · 37:45".
+#
+# So the verse comes from the page's own index: window.MK_INDEX.stories[<the story in the hash>].scenes[]
+# .ayahs[] in row order, indexed by data-i. The reference text is kept as a fallback and the answer says
+# which one named the verse, so a row can never quietly pair a tag with the wrong verse.
+STORY_SPLIT = r"""
+(() => {
+  const vis = e => e.offsetParent !== null;
+  const toAscii = s => (s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660));
+  const rows = Array.from(document.querySelectorAll('.ayah')).filter(vis);
+  const id = ((location.hash || '').match(/#\/s\/([^\/?]+)/) || [])[1] || '';
+  let ayahs = null, storyName = '';
+  try {
+    const idx = (window.MK_INDEX && window.MK_INDEX.stories) || [];
+    const st = idx.find(s => String(s.id || s.slug || '') === id);
+    if (st) {
+      storyName = st.title || st.name || id;
+      ayahs = [];
+      (st.scenes || []).forEach(sc => (sc.ayahs || []).forEach(a => ayahs.push(a)));
+    }
+  } catch (e) { ayahs = null; }
+  const out = rows.map((el, n) => {
+    const play = el.querySelector('button.js-play');
+    const i = play && play.dataset && play.dataset.i != null ? parseInt(play.dataset.i, 10) : NaN;
+    const refEl = el.querySelector('span.ayah-ref');
+    const refText = refEl ? (refEl.innerText || '').trim() : '';
+    const m = toAscii(refText).match(/([0-9]{1,3})\s*:\s*([0-9]{1,3})/);
+    let k = m ? +m[1] : null, a = m ? +m[2] : null, by = m ? 'span.ayah-ref' : null;
+    if (ayahs && !isNaN(i) && ayahs[i] && ayahs[i].k) {
+      k = +ayahs[i].k; a = +ayahs[i].a; by = 'window.MK_INDEX';
+    }
+    const tag = !!el.querySelector('button.js-stream, .js-stream, button.mini-tag');
+    return { n: n, i: isNaN(i) ? null : i, k: k, a: a, by: by, tag: tag, ref: refText.slice(0, 40) };
+  });
+  return { rows: out, count: out.length, hash: location.hash || '', story: storyName };
 })()
 """
 
@@ -197,9 +300,20 @@ READ = r"""
 # The language row's two questions, asked of the page instead of the accessibility tree. Both return the
 # same shape whatever the answer, so the caller can tell "the page says X" from "the page could not be
 # asked" (exit 3) without reading a sentence.
+# textContent, not innerText: innerText is only what is painted, so a string the page carries but has not
+# rendered - a label inside a control that has not been opened yet, a line in a list scrolled past - counted
+# as missing, and the row compared a painted count against a count of the file's own strings. That is how
+# run 48889927790 reported 122 of 214 chrome strings still Arabic. What the page contains is textContent.
+# Scripts and styles are excluded by hand: the inline boot script carries Arabic fallbacks, and counting
+# code as page text would make the row green in the wrong direction.
 LANG_COUNTS = r"""
 (() => {
-  const t = document.body.innerText || '';
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentNode.nodeName)
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  let t = '', n;
+  while ((n = walk.nextNode())) t += n.nodeValue + ' ';
   const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
   const latin = (t.match(/[A-Za-z]/g) || []).length;
   return 'arabic=' + arabic + ' latin=' + latin;
@@ -215,6 +329,167 @@ LANG_SWITCH = r"""
   if (!el) return { clicked: false, why: 'no language control in the page under its own label' };
   el.click();
   return { clicked: true, label: (el.innerText || '').trim().slice(0, 40) };
+})()
+"""
+
+# The language is not a control the page listens to: the app reads localStorage "mk-lang" in its inline
+# script before app.js runs, and honours it at load. Nothing watches the key afterwards and there is no
+# ?lang= parameter. So a row that sets the key on a running page measures nothing - which is what run
+# 48889927790 did, reporting 122 of 214 chrome strings still Arabic while the live page measured 0 of
+# 496 after its own picker was used. This sets the key and reloads, so the app boots into the language
+# the row asked for, and it says which mechanism it used.
+LANG_SET = r"""
+(() => {
+  const before = localStorage.getItem('mk-lang');
+  localStorage.setItem('mk-lang', '%s');
+  return { set: '%s', was: before };
+})()
+"""
+
+# One rule for every press in this file, and it is the whole lesson of 2026-12-13:
+#
+#   a press is only a press if the point it uses is the element it means.
+#
+# Two rows pressed something and then reported what happened as though they had pressed what they meant.
+# The play row looked for a button.js-play inside a verse row; the Quran screen draws li.q-ayah rows with
+# no button in them at all - the row is the control, and it carries is-playing while it plays - so the row
+# asked a question whose answer had moved. The download row read a rect in CSS pixels and tapped it as if
+# those were device pixels, landing 400 pixels right of a button that was there the whole time. Both were
+# then reported in the shape of a verdict about the app.
+#
+# So every press goes through this: what is drawn at the point, is it the control (or inside it), and what
+# does the control say about itself afterwards. A point that is not the control is COULD-NOT-MEASURE with
+# the element that was there instead named - never a product finding.
+GUARD_JS = r"""
+  const vis = e => !!e && e.getClientRects().length > 0;
+  const txt = e => ((e && (e.innerText || e.textContent)) || '').trim().replace(/\s+/g, ' ');
+  const cls = e => String((e && e.className && e.className.baseVal !== undefined)
+                          ? e.className.baseVal : (e && e.className) || '');
+  const box = e => { const r = e.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2),
+             w: Math.round(r.width), h: Math.round(r.height) }; };
+  const guard = (el, p) => {
+    const hit = document.elementFromPoint(p.x, p.y);
+    if (!hit) return { ok: false, why: 'nothing is drawn at that point' };
+    const ok = hit === el || el.contains(hit);
+    return { ok: ok, tag: hit.tagName, cls: cls(hit).slice(0, 60), text: txt(hit).slice(0, 30),
+             why: ok ? '' : 'what is at that point is not the control and is not inside it' };
+  };
+  const readBack = el => ({ is_playing: el.classList.contains('is-playing'),
+                            aria_pressed: el.getAttribute('aria-pressed') || '' });
+"""
+
+# A play control is page content, and uiautomator cannot see page content: on run 48893261073 the
+# story screen's dump was six nodes with no text at all, the WebView among them, and the row reported
+# "no play control" from a reader that cannot see inside a WebView. Every row about what the page
+# contains goes through the page; the tree is a named fallback and nothing more.
+#
+# The shapes are tried in the order the app actually draws them, and the answer says which one matched:
+#   1. li.q-ayah on a reading screen - the row is the control, it has no button inside it, and it carries
+#      is-playing while it plays. This is the shape that made the old probe answer "none" on a screen
+#      that plays perfectly well when a person touches a row.
+#   2. a story row with button.js-play inside it.
+#   3. a control named for playing, then a control showing a time (the home screen's featured card).
+# After the press the same element is read back, so "the press landed and it is playing" is one answer
+# from one element rather than two facts about a screen.
+PLAY = r"""
+(() => {
+""" + GUARD_JS + r"""
+  const rules = [
+    ['a q-ayah row that is its own control', () => {
+      const rows = Array.from(document.querySelectorAll('li.q-ayah[id], .q-ayah')).filter(vis);
+      const row = rows.find(e => !e.classList.contains('is-playing')) || rows[0];
+      return row ? { el: row, label: (txt(row).slice(0, 40) || row.id || '') } : null;
+    }],
+    ['a story row with a play button inside it', () => {
+      const rows = Array.from(document.querySelectorAll('.ayah')).filter(vis);
+      for (const r of rows) {
+        const b = r.querySelector('button.js-play, .js-play');
+        if (b && vis(b)) return { el: b, label: txt(b).slice(0, 40) };
+      }
+      return null;
+    }],
+    ['a control named for playing', () => {
+      const cands = Array.from(document.querySelectorAll('button,a,[role=button],span,div')).filter(vis);
+      const named = cands.find(e => /^(▶|Listen|استمع|تشغيل)/i.test(txt(e))
+                                || /play|listen|استمع|تشغيل/i.test(e.getAttribute('aria-label') || '')
+                                || /play|listen|استمع|تشغيل/i.test(e.getAttribute('title') || ''));
+      return named ? { el: named, label: txt(named).slice(0, 40) } : null;
+    }],
+    ['a control showing a time', () => {
+      const cands = Array.from(document.querySelectorAll('button,a,[role=button],span,div')).filter(vis);
+      const clock = cands.find(e => /^\d{1,2}:\d{2}$/.test(txt(e)));
+      return clock ? { el: clock, label: txt(clock).slice(0, 40) } : null;
+    }]
+  ];
+  for (const [why, find] of rules) {
+    const hit = find();
+    if (!hit) continue;
+    const el = hit.el;
+    el.scrollIntoView({ block: 'center' });
+    const p = box(el);
+    const g = guard(el, p);
+    if (!g.ok) {
+      return { clicked: false, pressed: false, found_by: why, at: p, guard: g,
+               why: 'the point this press would use is not the control, so nothing was pressed: ' + g.why };
+    }
+    const before = readBack(el);
+    el.click();
+    return new Promise(res => {
+      let n = 0;
+      const tick = () => {
+        const after = readBack(el);
+        const on = after.is_playing || after.aria_pressed === 'true';
+        if (on || ++n > 6) {
+          res({ clicked: true, pressed: true, found_by: why, label: hit.label, tag: el.tagName,
+                at: p, guard: g, before: before, after: after, playing_after: !!on });
+        } else setTimeout(tick, 300);
+      };
+      setTimeout(tick, 300);
+    });
+  }
+  const btns = Array.from(document.querySelectorAll('button')).filter(vis);
+  const seen = [];
+  btns.forEach(e => { const t = txt(e).slice(0, 30); if (t && seen.indexOf(t) < 0) seen.push(t); });
+  return { clicked: false, none: true, why: 'no play control in the page',
+           ayahRows: Array.from(document.querySelectorAll('.ayah')).filter(vis).length,
+           qAyahRows: Array.from(document.querySelectorAll('.q-ayah')).filter(vis).length,
+           buttons: btns.length, labels: seen.slice(0, 6) };
+})()
+"""
+
+# The download card's own control, for the row that drives it. This does not press: it says where the
+# press would land and what is drawn there, because the press itself is a real device tap (a person's tap,
+# not a scripted click) and the caller has to convert CSS pixels to the device's own pixels first. The
+# scale is measured, not assumed: the page reports its viewport and the device reports its screen, so the
+# ratio between them is a reading. Run 2026-12-13 read a rect at CSS (272,360) and tapped (686,344) -
+# CSS numbers handed to `input tap`, which is what a device-pixel coordinate looks like when nothing
+# converted it.
+PRESS_DOWNLOAD = r"""
+(() => {
+""" + GUARD_JS + r"""
+  const named = /offline|تنزيل|تحميل|download/i;
+  let el = document.querySelector('button.mini-btn.off-go');
+  let by = 'button.mini-btn.off-go';
+  if (!el || !vis(el)) {
+    const cands = Array.from(document.querySelectorAll('button,a,[role=button]')).filter(vis);
+    el = cands.filter(e => named.test(txt(e) + ' ' + (e.getAttribute('aria-label') || '')))[0] || null;
+    by = 'a control named for downloading';
+    if (!el) {
+      const labels = cands.map(e => txt(e).slice(0, 20)).filter(Boolean).slice(0, 8);
+      return { found: false, why: 'no download control in the page',
+               buttons: cands.length, labels: labels };
+    }
+  }
+  el.scrollIntoView({ block: 'center' });
+  const p = box(el);
+  const g = guard(el, p);
+  return { found: true, by: by, label: txt(el).slice(0, 40), tag: el.tagName,
+           cls: cls(el).slice(0, 60), at: p, guard: g,
+           dpr: window.devicePixelRatio || 1,
+           innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+           screenWidth: (window.screen && window.screen.width) || 0,
+           scrollY: Math.round(window.scrollY || 0) };
 })()
 """
 
@@ -256,7 +531,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|eval JS")
+        print("usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|press-download|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -264,7 +539,7 @@ def main():
         return COULD_NOT_ASK
     page = Page(ws)
     cmd = args[0]
-    if cmd in ("home", "open-story", "open-quran"):
+    if cmd in ("home", "open-story", "open-quran", "open-surah", "story-split"):
         line, cards = wait_for_paint()
         if not cards:
             print("COULD-NOT-ASK: the page never said it painted (no probe home-painted line with cards above zero within 90s), so asking it for a card would have produced an answer about a page that had not drawn yet")
@@ -276,6 +551,10 @@ def main():
         out = page.ev(OPEN_STORY)
     elif cmd == "open-quran":
         out = page.ev(OPEN_QURAN)
+    elif cmd == "story-split":
+        out = page.ev(STORY_SPLIT)
+    elif cmd == "open-surah":
+        out = page.ev(OPEN_SURAH)
     elif cmd == "read":
         out = page.ev(READ)
     elif cmd == "theme-switch":
@@ -284,8 +563,34 @@ def main():
         out = page.ev(LANG_COUNTS)
     elif cmd == "lang-switch":
         out = page.ev(LANG_SWITCH)
+    elif cmd == "play":
+        out = page.ev(PLAY)
+    elif cmd == "press-download":
+        out = page.ev(PRESS_DOWNLOAD)
+    elif cmd == "lang-set":
+        code = (args[1] if len(args) > 1 else "en").strip() or "en"
+        out = page.ev(LANG_SET % (code, code))
+        if isinstance(out, dict) and out.get("set"):
+            # Reload so the inline script reads the key. The reload tears down the evaluation, so its
+            # answer is expected to be lost; what matters is that the page comes back in that language,
+            # and the caller reads the counts after this returns.
+            try:
+                page.ev("(() => { location.reload(); return 'reloading'; })()")
+            except Exception:
+                pass
+            time.sleep(5)
     elif cmd == "eval":
         out = page.ev(" ".join(args[1:]))
+        # A page that returns JSON as a string used to be printed a second time, so a caller that
+        # json.loads() the output got a string instead of the object it asked for. Unwrap exactly one
+        # level when the string really is JSON; anything else is printed as it came back.
+        if isinstance(out, str):
+            try:
+                json.loads(out)
+                print(out)
+                return 0
+            except Exception:
+                pass
     else:
         print("unknown command: " + cmd)
         return 2

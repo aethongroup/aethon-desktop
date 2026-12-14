@@ -35,6 +35,7 @@ import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FETCHER = os.path.join(HERE, 'fetch-nur-web.py')
+RULES = os.path.join(HERE, '..', 'tools', 'release', 'fetch_rules.py')
 STAMP = 'nur-web-vTEST'
 INDEX = ('<!doctype html><html><head><meta name="build" content="%s">'
          '<link rel="stylesheet" href="app.css"></head><body>nur</body></html>' % STAMP).encode()
@@ -85,8 +86,19 @@ def run_case(name, site_files, man, expect_ok, want, tmp, where='override', stal
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, 'wb') as f:
             f.write(body)
+    # The copy has to sit in a tree that looks like the repository, because the fetcher finds its rules by
+    # walking up from its own file. A bare copy in a temp directory has no tools/release above it, so every
+    # case failed with "fetch_rules.py was not found" - eight refusals that said nothing about the fetcher
+    # and everything about where the harness put it. The rules are copied to the same relative place they
+    # hold in the repo, and the fetcher's own search is left exactly as it ships: the harness moves to
+    # match the product, never the other way round.
     box = tempfile.mkdtemp(dir=tmp)
-    shutil.copy(FETCHER, os.path.join(box, 'fetch-nur-web.py'))
+    rules_dir = os.path.join(box, 'tools', 'release')
+    os.makedirs(rules_dir, exist_ok=True)
+    shutil.copy(RULES, os.path.join(rules_dir, 'fetch_rules.py'))
+    fetcher_dir = os.path.join(box, 'nur-desktop')
+    os.makedirs(fetcher_dir, exist_ok=True)
+    shutil.copy(FETCHER, os.path.join(fetcher_dir, 'fetch-nur-web.py'))
     dest = tempfile.mkdtemp(dir=tmp)
     httpd, url = serve(site)
     # A manifest names the immutable deployment it describes. Here that is the little server above.
@@ -101,7 +113,7 @@ def run_case(name, site_files, man, expect_ok, want, tmp, where='override', stal
     if stale_tree is not None:
         with open(os.path.join(box, 'nur-files.json'), 'w', encoding='utf-8') as f:
             json.dump(stale_tree, f)
-    args = [sys.executable, os.path.join(box, 'fetch-nur-web.py'), url, dest]
+    args = [sys.executable, os.path.join(fetcher_dir, 'fetch-nur-web.py'), url, dest]
     if where == 'override':
         args += ['--manifest', os.path.join(box, 'nur-files.json')]
     try:

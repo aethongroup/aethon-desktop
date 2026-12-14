@@ -120,7 +120,13 @@ const HELD_DL_PATHS = new Set(HELD_DL_LIST);
 
 const EMIT_LEGACY_ALIASES = false;
 const EMIT_ROLLUPS = false;
-const EMIT_PER_PRODUCT_LATEST = true;
+/* /latest is ONE splat onto /dl, not a rule per pair. Decided 2026-12-14: /dl is the public family -
+   the eight held paths are /dl links a person was given - so one /dl rule per pair (74) plus
+   `/latest/* -> /dl/:splat` is 75 entries and fits inside the host's hundred, where 148 could not:
+   measured on run 49229413931, a 193-rule table lost 26 of its 74 /dl pairs and the deploy's own
+   probe caught /dl/orion/android answering 404. A per-product /latest line would beat the splat,
+   which is why dl-route-watch refuses to see one. */
+const EMIT_PER_PRODUCT_LATEST = false;
 
 /* The rule budget is enforced where the deployed table is written - tools/release/mirror-version-redirects.mjs
    drops the per-product /latest lines and adds the splat, so that file is the one that knows the final
@@ -148,6 +154,23 @@ const R = await import(pathToFileURL(shimPath).href);
 // of tag-families.js for what that cost).
 const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
 rmSync(shimPath, { force: true });
+
+/* The retired-prefix declaration: one list, read by the router and by parity. A generation refuses when
+   the two disagree about which names are retired, because a cut under a name neither measures is a lag
+   that never heals, and a name only one of them knows is a disagreement nobody can act on. */
+const DECLARED_RETIRED = retiredPrefixesFrom(src);
+if (!DECLARED_RETIRED) {
+  console.error('FAIL: the router carries no RETIRED_PREFIXES declaration, so the retired names the parity table measures have no second list to be checked against. It is data, not code: a cut under a retired prefix has to be a named failure rather than a lag that never heals.');
+  process.exit(1);
+}
+{
+  const retiredFindings = retiredPrefixFindings(DECLARED_RETIRED);
+  if (retiredFindings.length) {
+    for (const f of retiredFindings) console.error(f);
+    console.error('FAIL: the router and the parity table disagree about which tag prefixes are retired, so this generation stops rather than publishing a feed built on two different histories.');
+    process.exit(1);
+  }
+}
 
 // ---- publish time is not version order: the monotonic publish guard --------------------------------
 // The feed picks, for each product and platform, the release that was PUBLISHED last. That rule answers
@@ -543,9 +566,38 @@ if (process.argv.includes('--self-test')) {
       // raw family would have passed a table that reads only -mac- tags while the feed answers from the
       // desktop release, which is the fault this control exists for.
       const effective = plat === 'mac' ? [...new Set((routerFams.mac || []).concat(routerFams.desk || []))] : theirs;
-      if (prefixes.join(',') !== effective.join(',')) {
-        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${effective.join(', ')}]`);
+      // A retired prefix lives in the declaration, not in the router's family list - it must not add a
+      // family the routes are built from. So the family comparison subtracts exactly the declared
+      // retired names before comparing, and the retired-prefix comparison below owns them. Without the
+      // subtraction the two tables disagree by construction the moment a retired name is declared.
+      const retiredHere = (((DECLARED_RETIRED || {})[product] || {})[plat] || []);
+      const parityLive = prefixes.filter((pre) => !retiredHere.includes(pre));
+      // Both sides, because a retired family may legitimately stay in the router's list: ident keeps the
+      // sentrix-* families so an install from before the rename still resolves. The comparison is over
+      // the live names; the retired ones are the declaration's business.
+      const routerLive = effective.filter((pre) => !retiredHere.includes(pre));
+      if (parityLive.join(',') !== routerLive.join(',')) {
+        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${parityLive.join(', ')}] vs router [${routerLive.join(', ')}]`);
       }
+    }
+  }
+  // 3d. The retired-prefix declaration against the parity table, both directions, the second planted.
+  {
+    const routerText = 'var PRODUCTS = {};\nvar RETIRED_PREFIXES = {\n  cortex: { mac: ["omniverse-desktop-v"] }\n};\n';
+    const declared = retiredPrefixesFrom(routerText);
+    const parityCarries = { cortex: { mac: ['cortex-desktop-v', 'omniverse-desktop-v'] } };
+    const renamesCarry = [{ product: 'cortex', plat: 'mac', current: 'cortex-desktop-v', retired: 'omniverse-desktop-v', doneAt: '5.87.1' }];
+    const clean = retiredPrefixFindings(declared, parityCarries, renamesCarry);
+    if (clean.length) failures.push('a declaration the parity table carries and renames was reported as a finding: ' + clean.join(' | '));
+    // planted: the parity table loses the prefix, and the finding must name cortex/mac and the prefix.
+    const missing = retiredPrefixFindings(declared, { cortex: { mac: ['cortex-desktop-v'] } }, renamesCarry);
+    if (missing.length !== 1 || !/cortex\/mac retired omniverse-desktop-v/.test(missing[0])) {
+      failures.push('a retired prefix the parity table does not carry was not reported once, naming cortex/mac and the prefix: ' + JSON.stringify(missing));
+    }
+    // planted the other way: the router declares nothing and parity carries the prefix.
+    const reverse = retiredPrefixFindings({}, parityCarries, renamesCarry);
+    if (reverse.length !== 1 || !/the router declares no such retired family/.test(reverse[0])) {
+      failures.push('a parity retired family the router does not declare was not reported once in the second sentence: ' + JSON.stringify(reverse));
     }
   }
   // 3c-bis. Which refusal is it: the quota, a permission, or bad credentials. Injected, because GitHub
@@ -1064,6 +1116,58 @@ const githubTarget = (repo, tag, file) =>
 
 const PRODUCTS = R.PRODUCTS;
 
+/* The router's retired-prefix declaration, read out of worker.js as text the same way PRODUCTS is.
+ *
+ * WHY THIS EXISTS. Retired tag families were declared in two places - the router's family lists and
+ * version-parity's own PRODUCTS and RENAMES - and two lists that describe the same history drift. On
+ * 2026-12-14 parity gained omniverse-desktop-v while the router's list did not, so the two tables
+ * disagreed about which names are retired and the change was reverted. A cut under a retired prefix
+ * that no list carries is invisible: it reads as a lag that never heals.
+ *
+ * The comparison is over retired names only. The family comparison that already exists - parity
+ * against the routes - stays exactly as it is. */
+export function retiredPrefixesFrom(text) {
+  const m = /var RETIRED_PREFIXES = \{([\s\S]*?)\n\};/.exec(String(text));
+  if (!m) return null;
+  const out = {};
+  for (const pm of m[1].matchAll(/([A-Za-z0-9_-]+)\s*:\s*\{([^}]*)\}/g)) {
+    const product = pm[1];
+    out[product] = {};
+    for (const plm of pm[2].matchAll(/([A-Za-z0-9_-]+)\s*:\s*\[([^\]]*)\]/g)) {
+      out[product][plm[1]] = [...plm[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    }
+  }
+  return out;
+}
+
+/* Every retired name the router declares must be one parity measures, and every retired name parity
+   measures must be one the router declares. Both directions are failures with their own sentence,
+   because the person acting on the line needs to know which side is missing. */
+export function retiredPrefixFindings(declared, parityProducts = PARITY_PRODUCTS, renames = PARITY_RENAMES) {
+  const findings = [];
+  for (const [product, plats] of Object.entries(declared || {})) {
+    for (const [plat, prefixes] of Object.entries(plats || {})) {
+      for (const prefix of prefixes) {
+        const carried = ((parityProducts[product] || {})[plat] || []).includes(prefix);
+        if (!carried) {
+          findings.push(`FAIL: the router declares ${product}/${plat} retired ${prefix} and the parity table does not carry it, so a cut under that name is invisible to parity - the router knows the old name and the parity table does not, and only one of them is being measured`);
+        }
+        const renamed = (renames || []).some((r) => r.product === product && r.plat === plat && r.retired === prefix);
+        if (!renamed) {
+          findings.push(`FAIL: the router declares ${product}/${plat} retired ${prefix} and parity has no RENAMES entry for it, so nothing states which version finished the rename and the retired name can never be retired`);
+        }
+      }
+    }
+  }
+  for (const rn of renames || []) {
+    const declaredHere = (((declared || {})[rn.product] || {})[rn.plat] || []).includes(rn.retired);
+    if (!declaredHere) {
+      findings.push(`FAIL: the parity table carries ${rn.product}/${rn.plat} retired ${rn.retired} and the router declares no such retired family - the two disagree about which names are retired, so one of the two lists is stale, and a retired name that parity invents will read as a lag forever`);
+    }
+  }
+  return findings;
+}
+
 // Why a product has no build at all, in the product's own terms. Only products that genuinely have
 // nothing to download belong here; the feed writes the reason beside an empty platforms map.
 const NO_BUILD_REASON = {
@@ -1071,7 +1175,7 @@ const NO_BUILD_REASON = {
 };
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
-import { parityFromRows, PRODUCTS as PARITY_PRODUCTS } from './version-parity.mjs';
+import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES } from './version-parity.mjs';
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 
@@ -3348,8 +3452,20 @@ async function verifiedParts() {
 }
 const parts = await verifiedParts();
 const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
-writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
+// A windowed generation cannot write the served report, but the tree it deploys must still carry one:
+// the last full read travels with it, or the site answers 404 for /duplicate-names.json (measured
+// 2026-12-14 11:00, after the first version of this fix shipped the windowed-only tree).
+const servedDupBody = (previousDup && previousDup.full_read !== false)
+  ? JSON.stringify(previousDup, null, 2) + '\n'
+  : null;
+const pair = writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n', servedDupBody);
 console.log(summaryLine(dupes, carried.carried));
+if (!pair.fullRead) {
+  console.log('duplicate report: this generation is WINDOWED, so its report is written to ' + pair.duplicateFile +
+    (pair.carriedForward
+      ? ', and the served duplicate-names.json is the last full read carried into this tree (generated ' + (previousDup && previousDup.generated) + ').'
+      : ', and there was NO previous full read to carry, so the site has no duplicate-names.json this generation - the next full read restores it.'));
+}
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should
 // poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
@@ -3371,7 +3487,15 @@ for (const product of Object.keys(PRODUCTS)) {
     if (!r || !r.ok || !r.sha256) continue;
     const d = join(shaDir, product);
     mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, `${os}.txt`), r.sha256 + '\n');
+    /* The two-field sha256sum line, digest then two spaces then the file name - the same document the
+       Worker serves for this path. Two consumers asking the same path must get the same bytes: the moment
+       a comparison has to pick a field out of two differently shaped documents, it stops answering "are
+       these the same thing" and starts answering "do they agree on the part I chose to look at", which is
+       where a real difference hides. The file name is also what makes the file usable - `sha256sum -c`
+       needs it, and a .sha256 a person cannot check their download with exists to satisfy a checker
+       rather than a user. Measured 2026-12-14: the mirror served the digest alone while the Worker served
+       'b1510df9...  EON-1.12.21-x64.exe'. */
+    writeFileSync(join(d, `${os}.txt`), `${r.sha256}  ${r.file}\n`);
     shaFiles++;
   }
 }
@@ -3463,8 +3587,13 @@ export function redirectProblems(lines) {
     if (st === '404' && /\.json([?#].*)?$/i.test(target)) {
       problems.push(`${source} answers 404 with a JSON target (${target}): a 404 status wins over the body, so Pages serves 404.html and the document never arrives - redirect to the Worker, which answers the JSON itself`);
     }
+    /* /dl/versions is not a product: it is the feed under the /dl shape, and the SENTRIX site worker
+       fetches it as JSON (sentrix-engine/production-as-found, fetch('/dl/versions').then(r => r.json())),
+       so the rule below would refuse a line with a live consumer. Exempt the feed aliases by name rather
+       than by a pattern that could swallow a real product later. */
+    const FEED_ALIASES = new Set(['/dl/versions']);
     const bare = /^\/dl\/([a-z0-9-]+)$/.exec(source);
-    if (bare && (st === '200' || st === '302')) {
+    if (bare && !FEED_ALIASES.has(source) && (st === '200' || st === '302')) {
       if (/^\/latest\//.test(target)) {
         problems.push(`${source} lands on ${target}: a bare /latest/<product> answers 400 os_required and does not read the user agent, so it cannot tell a caller which platform it wants`);
       } else if (/\.json([?#].*)?$/i.test(target)) {
@@ -3488,9 +3617,13 @@ for (const product of Object.keys(PRODUCTS)) {
     const r = resolved[product][os];
     if (!r || !r.ok) continue;
     if (!boundTarget(r.url)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ': ' + r.url + ' does not name the release that carries the file');
-    if (HELD_DL_PATHS.has(`${product}/${os}`)) {
-      lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
-    }
+    /* Every resolved row gets its /dl rule, not only the held list. The held list was a rule-budget
+       workaround: the table could carry about a hundred entries, so only the products whose download link
+       mattered most got a static rule and everything else fell through to /dl/* on the Worker - which put a
+       Function in the path of a click and took the download down with the daily allowance. The budget was
+       miscounted (2,000 static redirects, 100 dynamic; the hundred was the dynamic family), so there is no
+       reason to leave a person's download to the router. */
+    lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
@@ -3786,9 +3919,17 @@ export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown
   return 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
 }
 
-const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
+/* The served tree's /latest family is ONE splat onto /dl, written by the mirror script after this
+   generator has finished, so "no per-product /latest line written here" is the expected state and
+   not an empty family. The router's own table keeps its teeth unchanged: it answers /latest itself,
+   so a rule per route is still required there and it is still refused when it would be empty. */
+const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE && EMIT_PER_PRODUCT_LATEST, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
 if (refusal) {
-  console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
+  /* The sentence names the shape that is being written. Since 2026-12-14 the served tree's /latest
+     family is one splat the mirror writes, so this refusal can only fire for a tree that writes its
+     own family - the router's table - and the old wording read as a demand for per-product lines in a
+     generation that is correct without them. */
+  console.error('FAIL: this generation writes its own /latest family and wrote no rule for it, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
   console.error('  ' + refusal);
   process.exit(1);
 }
@@ -4083,9 +4224,16 @@ console.log(`extensionless documents: ${siblings} written beside their .json and
    that must never be the ones dropped go first, and the per-product download rules follow. */
 const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions',
   '/dl/versions.json', '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product'];
+/* The eight paths a person was actually given a link to come next, ahead of every other download rule.
+   A cut takes the tail, and on 2026-12-14 a 193-rule table lost 26 of its 74 /dl pairs that way -
+   four of them held paths, so a saved link answered 404 while the deploy reported the rows it kept.
+   The held list is a promise about specific links; it cannot sit anywhere the budget can reach. */
+const sourceOf = (l) => String(l).trim().split(' ')[0];
+const isHeldDl = (l) => HELD_DL_PATHS.has(sourceOf(l).replace(/^\/dl\//, ''));
 const ordered = [
-  ...lines.filter((l) => CRITICAL_FIRST.includes(String(l).trim().split(' ')[0])),
-  ...lines.filter((l) => !CRITICAL_FIRST.includes(String(l).trim().split(' ')[0])),
+  ...lines.filter((l) => CRITICAL_FIRST.includes(sourceOf(l))),
+  ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && isHeldDl(l)),
+  ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && !isHeldDl(l)),
 ];
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
@@ -4101,6 +4249,19 @@ writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 // missing OS segment, an unknown product, an iOS ask - falls through to the Worker, so its real JSON
 // errors and status codes survive.
 if (ASSETS_OUT) {
+  /* The router's /latest rules come from the rows this run resolved, one per platform, pointing at the
+     same address the feed publishes for that row. Not at the door: the feed names the asset, and two
+     surfaces answering the same question must not disagree about where a person goes. The door stays
+     beside the row as the fallback address for when GitHub stops answering anonymously. */
+  const routerLatest = [];
+  for (const product of Object.keys(all)) {
+    const platforms = (all[product] && all[product].platforms) || {};
+    for (const os of Object.keys(platforms)) {
+      const row = platforms[os];
+      if (!row || !row.url) continue;
+      routerLatest.push(`/latest/${product}/${os} ${row.url} 302`);
+    }
+  }
   const assetLines = [
     '# Generated by tools/release/derive-downloads.mjs. Do not edit: the router deploy writes this.',
     '# One exact /latest rule per product and platform the feed resolves, cut from the same rules the',
@@ -4124,10 +4285,21 @@ if (ASSETS_OUT) {
        host with ranges, which is proven and which a Worker proxy would not be. A later tidy-up that
        routes every download through /gh would put two gigabytes through the Worker on the path that
        runs with nobody awake. They stay where they are. */
-  ].concat(latestInFeed.map(doorLine));
+  ].concat(routerLatest);
   mkdirSync(ASSETS_OUT, { recursive: true });
   writeFileSync(join(ASSETS_OUT, '_redirects'), assetLines.join('\n') + '\n');
   console.log(`static /latest rules: ${assetLines.length - 3}`);
+  /* The table cannot be empty while the feed has rows, and until 2026-12-14 nothing said so. It was
+     built from a filter over the SITE's rule lines for anything starting with /latest/, and every
+     per-product line in that list had been behind EMIT_PER_PRODUCT_LATEST = false since it was set -
+     so the filter matched nothing, the router shipped a table of three comments, and every /latest
+     request on the download host cost a Worker invocation. The deploy was red about it for a day
+     ("only 0 static /latest rules") and the message was read as a stale count rather than as an
+     empty table. A table with no rows in it, next to a feed with sixty resolved platforms, is a
+     disagreement between two things that must agree, and it stops the generation here. */
+  if (!routerLatest.length && Object.keys(all).some((p) => Object.keys((all[p] && all[p].platforms) || {}).length)) {
+    throw new Error('refusing to write an empty /latest table: the feed resolved rows for ' + Object.keys(all).join(', ') + ' and the router would answer every /latest with an invocation');
+  }
 
   // Read the rules back off the file that will be deployed, and compare each one with the /version
   // sidecar for the same product and platform. Both are written from one resolver in this run, so a

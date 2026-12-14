@@ -71,6 +71,14 @@
     return i;
   }
 
+  function themeBg() {
+    try {
+      var c = getComputedStyle(document.body).backgroundColor;
+      if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;
+    } catch (e) {}
+    return '#04100b';
+  }
+
   function hexA(hex, a) {
     var h = (hex || '#10b981').replace('#', '');
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -103,7 +111,12 @@
       /* upgrade source only: the layer is created with THUMB below, so this cannot be what the
          first frame draws, whatever a caller passes */
       var mark = o.mark || FULL_MARK;
-      var BG = o.bg || '#04100b';
+      /* The opening takes the stored theme's background. It used to hardcode the dark green, so anyone who
+         chose a light theme got a dark screen on every launch: measured 2026-12-11 on a reload with Light
+         Frost stored, 33 dark frames out of 147 (warm cache) and 36 out of 148 (cold). Read from the body,
+         which the prepaint script has already themed by the time this runs, and keep the old colour only as
+         a fallback for a page whose background is transparent or unreadable. */
+      var BG = o.bg || themeBg();
       var AC = o.accent || readAccent();
 
       var S0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);

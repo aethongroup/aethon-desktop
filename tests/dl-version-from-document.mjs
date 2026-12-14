@@ -1,0 +1,159 @@
+// /version answers from the generated document, not by walking the release feed.
+//
+// On 2026-12-12 at 12:41:55Z GET /version/cortex/mac answered lookup_failed with Cloudflare's "Too many
+// subrequests by single Worker invocation": the per-answer walk enumerates feed pages and follows tags, so
+// its cost grows with the release feed, which is past a thousand releases. The same releases were also
+// being resolved twice - once when versions.json was generated, once per request - and two readers of one
+// fact can disagree, which is the disagreement this repo has spent two days chasing.
+//
+// So the route reads the document the generator already writes. These cases hold the two properties that
+// matter: the answer costs one subrequest, and it is the document's own row rather than a second opinion.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const SRC = 'tools/release/datum-dl-worker/worker.js';
+const DOC = 'https://datum-dl.pages.dev/versions.json';
+const ROW = {
+  state: 'build',
+  version: '5.87.1',
+  tag: 'cortex-desktop-v5.87.1-r35',
+  file: 'CORTEX-Setup-5.87.1-35.exe',
+  url: 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/cortex-desktop-v5.87.1-r35/CORTEX-Setup-5.87.1-35.exe',
+  size: 105741824,
+  published: '2026-12-11T08:31:03Z',
+  sha256: '0c40182d357fe3e47cc6ff094d9d2baab367480cdb921e4196ec9065e84c1390',
+};
+const DOCUMENT = { generated: '2026-12-12T12:29:33.026Z', products: { cortex: { platforms: { mac: ROW } } } };
+const RELEASES = [
+  { tag_name: 'stash-android-v1.0.13', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-11T09:00:00Z', assets: [{ name: 'stash.apk', size: 1 }] },
+  { tag_name: 'cortex-desktop-v5.87.1-r35', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-11T08:31:03Z', assets: [{ name: 'CORTEX-Setup-5.87.1-35.exe', size: 1 }] },
+  { tag_name: 'cortex-desktop-v5.87.2', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-12T10:00:00Z', assets: [{ name: 'CORTEX-Setup-5.87.2.exe', size: 1 }, { name: 'CORTEX-macOS-arm64-5.87.2.dmg', size: 1 }] },
+];
+// Which tags the matching-refs read reports. The document's row is trusted only while it names the
+// newest of them; the "document behind" case flips this to a newer tag.
+let TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
+
+let calls = [];
+let docDown = false;
+const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
+globalThis.fetch = async (input) => {
+  const u = new URL(typeof input === 'string' ? input : input.url);
+  calls.push(u.href);
+  if (u.href === DOC) return docDown ? json({ message: 'the document is having a moment' }, 500) : json(DOCUMENT);
+  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? RELEASES : []);
+  if (u.pathname.includes('/git/matching-refs/tags/')) {
+    const p = decodeURIComponent(u.pathname.split('/git/matching-refs/tags/')[1]);
+    return json(TAGS.filter((t) => t.startsWith(p)).map((t) => ({ ref: 'refs/tags/' + t })));
+  }
+  if (u.pathname.includes('/releases/tags/')) {
+    const t = decodeURIComponent(u.pathname.split('/releases/tags/')[1]);
+    const r = RELEASES.find((x) => x.tag_name === t);
+    return r ? json(r) : json({ message: 'Not Found' }, 404);
+  }
+  return json({ message: 'not stubbed: ' + u.href }, 500);
+};
+globalThis.caches = { default: { match: async () => undefined, put: async () => undefined } };
+
+const tmp = path.join(os.tmpdir(), 'dl-version-doc-' + process.pid + '.mjs');
+fs.writeFileSync(tmp, fs.readFileSync(SRC, 'utf8'));
+const worker = (await import(pathToFileURL(tmp).href)).default;
+fs.rmSync(tmp, { force: true });
+
+let failures = 0;
+const ok = (cond, what) => { if (!cond) failures++; console.log((cond ? 'PASS: ' : 'FAIL: ') + what); };
+const ask = async (p) => {
+  calls = [];
+  const res = await worker.fetch(new Request('https://dl.example.invalid' + p), {}, { waitUntil() {} });
+  const body = await res.text();
+  let parsed = null;
+  try { parsed = JSON.parse(body); } catch { /* reported by the case that needs it */ }
+  return { status: res.status, json: parsed, calls: calls.slice() };
+};
+
+// 1. The document carries it, so the walk does not run: one subrequest, and it is the document read.
+const one = await ask('/version/cortex/mac');
+ok(one.status === 200, 'a product the document carries answers 200 (got ' + one.status + ')');
+ok(one.calls[0] === DOC, 'and the first read is the document itself (made ' + one.calls.length + ': ' + one.calls.join(', ') + ')');
+/* The property is "no walk of the release feed", and that is what is asserted. The count bound used to
+   be 3, which was right when this route read the document and one matching-refs page; it now also asks
+   newestTagFor whether the document is behind, and that is one matching-refs read per prefix per family
+   - measured on 2026-12-13: the document, then cortex-desktop-v and omniverse-v twice each, five calls
+   and no /releases. A bound that had not moved with the design turned a healthy route into a red suite
+   and blocked the router deploy, which is how a stale number hides a green. */
+ok(!one.calls.some((u) => u.includes('/releases')), 'and it never walks the release feed (made ' + one.calls.length + ' calls: ' + one.calls.join(', ') + ')');
+ok(one.calls.length <= 1 + 2 * 2, 'and it stays inside one document read plus one matching-refs read per prefix per family (made ' + one.calls.length + ')');
+ok(one.json && one.json.source === 'document', 'and says which reader answered (got ' + (one.json && one.json.source) + ')');
+
+// 2. The answer IS the document's row. This is the property that stops the feed and the route from
+//    disagreeing: not "they are usually equal" but "one is read from the other".
+ok(one.json && one.json.version === ROW.version, 'the version is the document\'s (' + (one.json && one.json.version) + ' vs ' + ROW.version + ')');
+ok(one.json && one.json.tag === ROW.tag, 'the tag is the document\'s (' + (one.json && one.json.tag) + ')');
+ok(one.json && one.json.file === ROW.file, 'the file is the document\'s (' + (one.json && one.json.file) + ')');
+
+// 3. The address is still GitHub's release path, not the document's own door link: a download must not
+//    start streaming through our Worker because the facts moved.
+ok(one.json && one.json.url === 'https://github.com/aethongroup/aethon-desktop/releases/download/' + ROW.tag + '/' + ROW.file,
+  'the link is the release asset, not the door address (got ' + (one.json && one.json.url) + ')');
+
+// 4. A product the document does not carry still answers, by the walk, so a gap in the feed is not a
+//    regression. This is the case that keeps ORION working while it is missing from versions.json.
+const other = await ask('/version/stash/android');
+ok(other.status === 200, 'a product the document does not carry still answers 200 (got ' + other.status + ')');
+ok(other.calls.length > 1, 'and that one takes the walk, because the document had nothing for it (made ' + other.calls.length + ' calls)');
+ok(other.json && other.json.source === 'walk_document_missing', 'and says why the walk answered - a gap in the document, not an outage (got ' + (other.json && other.json.source) + ')');
+
+// 5. The document naming an older tag than the family has is the failure this guard exists for:
+//    versions.json said ORION's Windows build was 0.5.3 while orion-desktop-v0.5.4 was published, and an
+//    update check answered from the document would have told every ORION install it was current.
+// A rebuild is the same version: the document's 5.87.1 row is not behind a 5.87.1-r35 tag, and the
+// rebuild carries no mac asset, so treating it as newer sent every CORTEX mac read down the walk.
+TAGS = ['cortex-desktop-v5.87.1-r35'];
+const rebuild = await ask('/version/cortex/mac');
+ok(rebuild.json && rebuild.json.source === 'document', 'a rebuild tag of the same version is not "behind" (got ' + (rebuild.json && rebuild.json.source) + ')');
+ok(rebuild.json && rebuild.json.version === '5.87.1', 'and the document still answers (got ' + (rebuild.json && rebuild.json.version) + ')');
+
+/* A document behind a published tag. Since 2026-12-13 the answer is still the document's row: an updater
+   is only ever told about a build it can download, so the newer tag is named as OBSERVED and the lag is a
+   field on the answer rather than a walk to a tag the feed does not serve. This is the CORTEX case that
+   refused a router deploy: /version answered 5.87.2 from the release list while /latest, reading the same
+   document, answered 5.87.1. */
+TAGS = ['cortex-desktop-v5.87.1-r35', 'cortex-desktop-v5.87.2', 'stash-android-v1.0.13'];
+const behind = await ask('/version/cortex/mac');
+ok(behind.json && behind.json.version === '5.87.1', 'a document behind a published tag still answers the document row (got ' + (behind.json && behind.json.version) + ')');
+ok(behind.json && behind.json.source === 'document', 'and it is the document that answered (got ' + (behind.json && behind.json.source) + ')');
+ok(behind.json && behind.json.document_behind === true, 'and the answer says the document is behind (got ' + (behind.json && behind.json.document_behind) + ')');
+ok(behind.json && behind.json.observed_tag === 'cortex-desktop-v5.87.2', 'and names the newer tag as observed, not served (got ' + (behind.json && behind.json.observed_tag) + ')');
+ok(behind.json && behind.json.observed_version === '5.87.2', 'with the version it observed (got ' + (behind.json && behind.json.observed_version) + ')');
+ok(behind.json && /observed, not served/.test(String(behind.json.observed_note)), 'and a sentence saying what observed means', String(behind.json && behind.json.observed_note).slice(0, 90));
+TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
+
+// 6. The document being down is not a dead route: the walk answers as it always did.
+docDown = true;
+const down = await ask('/version/cortex/mac');
+ok(down.status === 200 || down.status >= 500, 'an unreadable document does not crash the route (got ' + down.status + ')');
+ok(down.calls.length > 1, 'and the walk was tried (made ' + down.calls.length + ' calls)');
+docDown = false;
+
+// 7. An update check may not be answered from an older cached row. With the document behind and the
+//    walk failing, the route says it could not check - never a stale row that reads as "you are
+//    current". Last-good stays for the routes that hand a person bytes.
+TAGS = ['cortex-desktop-v5.87.2'];
+docDown = true;
+globalThis.fetch = async (input) => {
+  const u = new URL(typeof input === 'string' ? input : input.url);
+  calls.push(u.href);
+  if (u.href === DOC) return docDown ? json({ message: 'the document is having a moment' }, 500) : json(DOCUMENT);
+  return json({ message: 'upstream is having a moment' }, 500);
+};
+const cannot = await ask('/version/cortex/mac');
+ok(cannot.json && cannot.json.source === undefined, 'an unreadable document is not a row either');
+ok(cannot.status === 503, 'a document behind with a failing feed answers 503, not a row (got ' + cannot.status + ')');
+ok(cannot.json && cannot.json.error === 'could_not_check', 'and says it could not check (got ' + (cannot.json && cannot.json.error) + ')');
+ok(cannot.json && cannot.json.version === undefined, 'and carries no version at all (got ' + (cannot.json && cannot.json.version) + ')');
+docDown = false;
+
+console.log(failures ? '\n' + failures + ' FAILED' : '\n/version reads the document: one subrequest, the document\'s own row');
+process.exit(failures ? 1 : 0);

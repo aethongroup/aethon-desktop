@@ -1,0 +1,537 @@
+{
+ "why": "The two strings keeping the served gate open, filled in every pack short of them and nothing else. Arabic is hand-written; am-ET is untouched. A sample of the fills is read back by the second reader, and the record says whether that held.",
+ "measured": "2026-12-13",
+ "write": true,
+ "counts": {
+  "complete": 32,
+  "excluded": 1,
+  "held": 26
+ },
+ "sample": {
+  "checked": 0,
+  "held_up": 0,
+  "details": []
+ },
+ "coverage": {
+  "packs_filled": 0,
+  "packs_in_sample": 0,
+  "cells_sample_checked": 0,
+  "cells_machine_verified_by_one_model": 0,
+  "cells_hand_written": 0
+ },
+ "cells": [
+  {
+   "code": "af-ZA",
+   "state": "complete"
+  },
+  {
+   "code": "am-ET",
+   "state": "excluded",
+   "why": "unoffered until the user answers"
+  },
+  {
+   "code": "ar",
+   "state": "complete"
+  },
+  {
+   "code": "ar-EG",
+   "state": "complete"
+  },
+  {
+   "code": "ar-SA",
+   "state": "complete"
+  },
+  {
+   "code": "az-AZ",
+   "state": "complete"
+  },
+  {
+   "code": "bg-BG",
+   "state": "complete"
+  },
+  {
+   "code": "bs-BA",
+   "state": "complete"
+  },
+  {
+   "code": "ca-ES",
+   "state": "complete"
+  },
+  {
+   "code": "cs-CZ",
+   "state": "complete"
+  },
+  {
+   "code": "da-DK",
+   "state": "complete"
+  },
+  {
+   "code": "de-DE",
+   "state": "complete"
+  },
+  {
+   "code": "el-GR",
+   "state": "complete"
+  },
+  {
+   "code": "es-ES",
+   "state": "complete"
+  },
+  {
+   "code": "et-EE",
+   "state": "complete"
+  },
+  {
+   "code": "fi-FI",
+   "state": "complete"
+  },
+  {
+   "code": "fr-FR",
+   "state": "complete"
+  },
+  {
+   "code": "gl-ES",
+   "state": "complete"
+  },
+  {
+   "code": "he-IL",
+   "state": "complete"
+  },
+  {
+   "code": "hi-IN",
+   "state": "complete"
+  },
+  {
+   "code": "hr-HR",
+   "state": "complete"
+  },
+  {
+   "code": "hu-HU",
+   "state": "complete"
+  },
+  {
+   "code": "id-ID",
+   "state": "complete"
+  },
+  {
+   "code": "it-IT",
+   "state": "complete"
+  },
+  {
+   "code": "nl-NL",
+   "state": "complete"
+  },
+  {
+   "code": "pl-PL",
+   "state": "complete"
+  },
+  {
+   "code": "pt-BR",
+   "state": "complete"
+  },
+  {
+   "code": "ro-RO",
+   "state": "complete"
+  },
+  {
+   "code": "ru-RU",
+   "state": "complete"
+  },
+  {
+   "code": "sw-KE",
+   "state": "complete"
+  },
+  {
+   "code": "th-TH",
+   "state": "complete"
+  },
+  {
+   "code": "uk-UA",
+   "state": "complete"
+  },
+  {
+   "code": "vi-VN",
+   "state": "complete"
+  },
+  {
+   "code": "tr-TR",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ja-JP",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ko-KR",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "zh-CN",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "zh-TW",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "fa-IR",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "نمی توانم به دنبال روز رسانی باشم.",
+     "back": "I am unable to update."
+    }
+   ]
+  },
+  {
+   "code": "ur-PK",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "sv-SE",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "be-BY",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "bn-BD",
+   "state": "held",
+   "why": "read-back:back-translation lost check",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check",
+     "value": "আপডেট খুঁজে পাওয়া যায়নি।",
+     "back": "No updates found."
+    }
+   ]
+  },
+  {
+   "code": "ceb-PH",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "maayo ok ra ang update.",
+     "back": "The update is good."
+    }
+   ]
+  },
+  {
+   "code": "cy-GB",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "eo",
+   "state": "held",
+   "why": "empty-answer",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "empty-answer"
+    }
+   ]
+  },
+  {
+   "code": "eu-ES",
+   "state": "held",
+   "why": "empty-answer",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "empty-answer"
+    }
+   ]
+  },
+  {
+   "code": "fil-PH",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "Hindi ko alam kung ano ang update.",
+     "back": "I do not know what the update is."
+    }
+   ]
+  },
+  {
+   "code": "fy-NL",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ga-IE",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "gu-IN",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "કાયદાકીય સુવિધાઓ માટે કાયદાકીય સુવિધાઓ",
+     "back": "Legal Features for Legal Facilities"
+    }
+   ]
+  },
+  {
+   "code": "ha-NG",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "haw-US",
+   "state": "held",
+   "why": "empty-answer",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "empty-answer"
+    }
+   ]
+  },
+  {
+   "code": "ht-HT",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "hy-AM",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ig-NG",
+   "state": "held",
+   "why": "read-back:back-translation lost check",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check",
+     "value": "Ọ dịghị ike ịzụta maka updates.",
+     "back": "Unable to purchase for updates."
+    }
+   ]
+  },
+  {
+   "code": "is-IS",
+   "state": "held",
+   "why": "read-back:back-translation lost check",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check",
+     "value": "Getur ekki athugað uppfærslur.",
+     "back": "Unable to detect updates."
+    }
+   ]
+  },
+  {
+   "code": "jv-ID",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "Aku ora bisa nindakake update.",
+     "back": "I am unable to perform the update."
+    }
+   ]
+  },
+  {
+   "code": "ka-GE",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  }
+ ]
+}

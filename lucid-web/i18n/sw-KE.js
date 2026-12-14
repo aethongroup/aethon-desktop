@@ -241,7 +241,7 @@ window.LUCIDTR["sw-KE"] = {
  "/undo — take the last change back": "/tengua - rudisha badiliko la mwisho",
  "/save — save to this device": "/save — hifadhi kwa kifaa hiki",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Kitu kingine chochote ni maagizo: inarudi kama faili nzima, na tofauti na Tendua.",
- "No project open. Start one in Code Canvas.": "Hakuna mradi uliofunguliwa. Anzisha moja katika Turubai ya Msimbo.",
+ "No project open. Start one in Code Canvas.": "Hakuna mradi uliofunguliwa. Anzisha moja katika Code Canvas.",
  "lines": "mistari",
  "Name a file: /open index.html": "Taja faili: /open index.html",
  "cut here, the file is longer": "kata hapa, faili ni ndefu",
@@ -252,7 +252,7 @@ window.LUCIDTR["sw-KE"] = {
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Je, ungependa kutekeleza mradi huu kwenye sanduku la mchanga? Haiwezi kusoma faili zako au kufikia mtandao.",
  "Cancelled. Nothing ran.": "Imeghairiwa. Hakuna kilichokimbia.",
  "Could not read the project.": "Haikuweza kusoma mradi.",
- "The project is empty. Open Code Canvas and write something first.": "Mradi ni tupu. Fungua turubai ya Msimbo na uandike kitu kwanza.",
+ "The project is empty. Open Code Canvas and write something first.": "Mradi ni tupu. Fungua Code Canvas na uandike kitu kwanza.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Kukimbia kwenye sanduku la mchanga. Pato linaonekana hapa chini; Kuacha ni karibu na pembejeo.",
  "Stopped.": "Imesimamishwa.",
  "Undo": "Tendua",
@@ -306,5 +306,6 @@ window.LUCIDTR["sw-KE"] = {
  "The preview did not open.": "Onyesho la kuchungulia halikufunguliwa.",
  "Mini games": "Michezo ndogo",
  "Small offline games that run inside the app.": "Michezo midogo ya nje ya mtandao inayoendeshwa ndani ya programu.",
- "The preview did not open. Try again.": "Onyesho la kuchungulia halikufunguliwa. Jaribu tena."
-};
+ "The preview did not open. Try again.": "Onyesho la kuchungulia halikufunguliwa. Jaribu tena.",
+ "Could not check for updates.": "Sikuweza kuangalia kwa ajili ya updates."
+,"Follow the phone":"Fuata simu","{n} chats":"{n} gumzo","Attachments not ready":"Viambatisho haviko tayari","Audio saved ✓":"Sauti imehifadhiwa ✓","Could not add the photo":"Haikuweza kuongeza picha","Full backup exported ✓":"Nakala kamili imehamishwa ✓","Kept on your device, and not removed when a chat is deleted.":"Huwekwa kwenye kifaa chako, na haiondolewi gumzo inapofutwa.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Inahitaji intaneti mara moja ili kuleta maktaba ya 3D. Baada ya hapo inaendesha kutoka kwa kashe.","No conversation":"Hakuna mazungumzo","No projects yet":"Hakuna miradi bado","No saved attachments yet":"Bado hakuna viambatisho vilivyohifadhiwa","No saved code yet. In any reply with code, tap “Save code”.":"Bado hakuna msimbo uliohifadhiwa. Katika jibu lolote lenye msimbo, gusa \"Hifadhi msimbo\".","Not a valid backup":"Sio nakala halali","Nothing to read":"Hakuna cha kusoma","Popup blocked":"Dirisha ibukizi limezuiwa","Preparing…":"Inatayarisha...","Project name":"Jina la mradi","Projects group chats. Deleting a project only removes its name; the chats stay.":"Soga za kikundi za miradi. Kufuta mradi huondoa tu jina lake; mazungumzo yabaki.","Removed; chats kept":"Imeondolewa; mazungumzo yalihifadhiwa","Restored — reloading":"Imerejeshwa - inapakia upya","Save audio":"Hifadhi sauti","Saved to codes":"Imehifadhiwa kwenye misimbo","code":"kanuni"};

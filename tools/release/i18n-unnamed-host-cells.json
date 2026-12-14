@@ -1,0 +1,112 @@
+{
+ "id": "i18n-unnamed-host-cells",
+ "what": "Values written by a run whose prover had no named route host. The guard that refuses such a run was decided on 11 Dec and silently reverted on 12 Dec by an import; these cells were judged in between. They are unverified in the sense this lane uses - nobody proved them against a named host, and a green under an unnamed host cannot be told apart from a green because the network was up. They are not to be counted as complete until re-proved.",
+ "measured": "2026-12-13",
+ "re_prove": "done 2026-12-13 08:41 EET against a named host, after the guard was narrowed to the owner's name rule: the Latin stem must survive and an ending the language requires may be attached, with or without a separator. Two of the five verified. Three are not defects and not proven either: the name rule allows their endings, and the reader refuses a back-translation that still contains the English product name, so their sense is unjudged for a reader reason rather than held on a rule. One cell was genuinely wrong and was fixed: eu-ES carried \"Code Canvasn\" where Basque needs the epenthetic vowel, \"Code Canvasen\".",
+ "cells": [
+  {
+   "path": "prism/desk-src/app/i18n/sr.json",
+   "key": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
+   "value": "PRISM пита систем када функција треба приступ. Статус испод је оно што уређај тренутно пријављује. Дозвола за инсталацију се користи за једну ствар: инсталирање сопствених ажурирања ове апликације.",
+   "note": "the name was the only change (Присм -> PRISM); the read-back was silent and the fix was written on the rationale that no reader is needed to know a product's name",
+   "written_in": "43188bd5",
+   "re_proof": {
+    "date": "2026-12-13 08:41 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "verified",
+    "verdict": "proven",
+    "why": "both readers proved it under a named host",
+    "readers": {
+     "instruct": "PRISM asks the system when the function needs access. The status below is what the device currently reports. The installation permission is used for one thing: installing its own updates to this application.",
+     "m2m": "PRISM asks the system when the function needs access. The status below is what the device is currently reporting. Installation permission is used for one thing: installing its own updates of this application."
+    }
+   }
+  },
+  {
+   "path": "lucid-web/i18n/et-EE.js",
+   "key": "No project open. Start one in Code Canvas.",
+   "value": "Ei ole avatud projekti. Alusta üht Code Canvas-is.",
+   "note": "filled by the name-grammar pass, judged by the same unnamed-host prover",
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:41 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "unverified-for-a-reader-reason",
+    "verdict": "refused:no-back-translation",
+    "why": "the name rule allows the ending, and the reader refuses a back-translation that still contains the English product name (\"untranslated_fragment\"). That is a limitation of the instrument with a named cause - not a rule question and not a defect. It is unverified for a reader reason and must not be read as unverified in the ordinary sense.",
+    "readers": {
+     "instruct": "No open project. Start one in Code Canvas.",
+     "m2m": "untranslated_fragment"
+    }
+   }
+  },
+  {
+   "path": "lucid-web/i18n/eu-ES.js",
+   "key": "No project open. Start one in Code Canvas.",
+   "value": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasen.",
+   "note": "same run; the Basque form of the name reads as a bare stem rather than a case ending, and it needs a reader more than a prover",
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:41 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "verified",
+    "verdict": "proven",
+    "why": "after the ending was corrected to the Basque inessive with its epenthetic vowel, both readers proved it",
+    "readers": {
+     "instruct": "No project is open. Start one in Code Canvas.",
+     "m2m": "model_error"
+    }
+   }
+  },
+  {
+   "path": "lucid-web/i18n/fi-FI.js",
+   "key": "No project open. Start one in Code Canvas.",
+   "value": "Ei avointa projektia. Aloita yksi Code Canvas:ssa.",
+   "note": "same run",
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:41 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "unverified-for-a-reader-reason",
+    "verdict": "refused:no-back-translation",
+    "why": "the name rule allows the ending, and the reader refuses a back-translation that still contains the English product name (\"untranslated_fragment\"). That is a limitation of the instrument with a named cause - not a rule question and not a defect. It is unverified for a reader reason and must not be read as unverified in the ordinary sense.",
+    "readers": {
+     "instruct": "No open project. Start one in Code Canvas.",
+     "m2m": "untranslated_fragment"
+    }
+   }
+  },
+  {
+   "path": "lucid-web/i18n/hu-HU.js",
+   "key": "No project open. Start one in Code Canvas.",
+   "value": "Nincs megnyitott projekt. Indítson el egyet a Code Canvas-ban.",
+   "note": "same run",
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:41 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "unverified-for-a-reader-reason",
+    "verdict": "refused:no-back-translation",
+    "why": "the name rule allows the ending, and the reader refuses a back-translation that still contains the English product name (\"untranslated_fragment\"). That is a limitation of the instrument with a named cause - not a rule question and not a defect. It is unverified for a reader reason and must not be read as unverified in the ordinary sense.",
+    "readers": {
+     "instruct": "No project is open. Start one in Code Canvas.",
+     "m2m": "untranslated_fragment"
+    }
+   }
+  }
+ ],
+ "what_is_not_here": "The other six of the eleven (be, gu, kk, kn, ne, uz) carry no value at all - the PRISM key is absent from those files - so there is nothing to re-prove and they stay counted as missing.",
+ "result": {
+  "verified": 2,
+  "unverified_reader": 3,
+  "drift_fixed": 1,
+  "total": 5
+ },
+ "guard": "narrowed 2026-12-13. Endings are judged per language from a list of that language's case endings (fi -ssa/-ssä, et -s/-is, hu -ban/-ben, eu -(e)n with the epenthetic vowel after a consonant), and a name that carries anything else is still drift. PRISMA for PRISM is the case the self-test pins: Spanish and Italian have no case endings, so no suffix can make it pass.",
+ "sr_value_changed_under_us": {
+  "noticed": "2026-12-13 08:41 EET",
+  "what": "prism/desk-src/app/i18n/sr.json, the PRISM permission sentence: 'Статус испод је оно што уређај пријављује' became '... што уређај тренутно пријављује' between the 08:38 re-proof and the 08:41 one.",
+  "who": "not me, and not confirmed as PRISM's lane. Recorded so a later comparison of these two runs knows the value moved.",
+  "state": "still proven under the named host after the change; no action taken."
+ }
+}

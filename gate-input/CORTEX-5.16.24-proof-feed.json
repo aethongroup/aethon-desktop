@@ -1,0 +1,14 @@
+{
+  "product": "cortex",
+  "os": "android",
+  "version": "5.16.24",
+  "versionCode": 51624,
+  "size": 5629458,
+  "sha256": "64abb19ff06b2b68a599d2ef8927310e000db7549a78ac247fb2cdecd22aaa31",
+  "file": "CORTEX-5.16.24-proof.apk",
+  "url": "http://10.0.2.2:8799/CORTEX-5.16.24-proof.apk",
+  "apk": "http://10.0.2.2:8799/CORTEX-5.16.24-proof.apk",
+  "tag": "proof-fixture-not-a-release",
+  "published_at": "2026-12-12T07:27:00.000Z",
+  "note": "Served by the self-update proof on the emulator host. Not a release document."
+}

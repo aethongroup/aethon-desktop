@@ -6,7 +6,7 @@ window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["it-IT"] = {
  "New chat": "Nuova chat",
  "All": "Tutti",
- "No chats yet. Start one.": "Ancora nessuna chat. Iniane una.",
+ "No chats yet. Start one.": "Ancora nessuna chat. Iniziane una.",
  "Offline: you can read your chats, but replies need internet.": "Offline: puoi leggere le tue chat, ma le risposte richiedono internet.",
  "Hi, I'm Lucid": "Ciao, sono LUCID",
  "Ask me anything: code, writing, analysis, translation. Or start here.": "Chiedimi qualsiasi cosa: codice, scrittura, analisi, traduzione. O inizia da qui.",
@@ -46,7 +46,7 @@ window.LUCIDTR["it-IT"] = {
  "Waiting animation": "Animazione di attesa",
  "Preview": "Anteprima",
  "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.": "LUCID funziona autonomamente senza configurazione. Questa è un'opzione avanzata: se hai una chiave del provider, aggiungila qui come backup. Rimane solo sul tuo dispositivo.",
- "Auto routing": "Indizzamento automatico",
+ "Auto routing": "Indirizzamento automatico",
  "Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.": "Tutto è memorizzato sul tuo dispositivo (il tuo browser). Non esiste ancora un account cloud, quindi le chat non si sincronizzano tra i dispositivi.",
  "Backup": "Backup",
  "Export JSON": "Esporta JSON",
@@ -330,5 +330,6 @@ window.LUCIDTR["it-IT"] = {
  "Restored — reloading": "Ripristinato — ricaricamento in corso",
  "Save audio": "Salva audio",
  "Saved to codes": "Salvato nei codici",
- "code": "codice"
-};
+ "code": "codice",
+ "Could not check for updates.": "Non riesco a controllare gli aggiornamenti."
+,"Follow the phone":"Segui il telefono"};

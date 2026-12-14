@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="launch_bg">#080b10</color>
+  <!-- the launcher tile sits on the home screen, not on the app's night surface:
+       it uses the page's own paper, which is what the app looks like in daylight -->
+  <color name="icon_bg">#f7f3eb</color>
 </resources>

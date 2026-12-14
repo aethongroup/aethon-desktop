@@ -43,6 +43,37 @@ The rule:
 What is still not allowed: a staged number with no release behind it, and a platform that quietly
 stops being built while the others move on.
 
+## CORTEX: one product, one number, answered 2026-12-14
+
+`cortex-android-build.yml` left a question open on 2026-12-09: is CORTEX Android the same shell as the
+desktop product, or a genuinely different product that should be renamed instead? It is the same
+product. The answer comes from the artifacts, not the name:
+
+- **Both shells run the same page.** The desktop shell is Electron and loads `app://omniverse/index.html`
+  from `cortex/desk-src/app`. The Android wrapper is a WebView and loads
+  `https://appassets.androidplatform.net/index.html`, which is the live site pulled into `assets/` at
+  build time by `tools/pull-live-web.sh`. One `index.html`, one `app.js`, one web product.
+- **Both carry the same application id**, `com.aethon.omniverse`: `appId` in `cortex/desk-src/package.json`,
+  `applicationId` in `cortex-android-src/app/build.gradle`.
+- **CORTEX Full is not a second product.** It is the `full` flavor of that same `build.gradle`: same
+  source, same site payload, plus the notification listener and an `applicationIdSuffix`. A flavor is an
+  edition, not a product.
+
+So the Android line took the desktop number rather than a rename: **CORTEX Android 5.87.2, versionCode
+58702** (5*10000 + 87*100 + 2, above the 51625 the phone carried), cut on 2026-12-14.
+
+**One number here means one product, not one binary.** 5.87.2 names the 13 December desktop builds
+(Windows in `cortex-desktop-v5.87.2-r37`; Linux and macOS in `cortex-desktop-v5.87.2`) and the 14
+December Android APK: same product, same web layer, two build dates. A matching number on the phone and
+the laptop says the two devices are on one product; it does not say they are the same build, and nobody
+should read it that way.
+
+The rule above prefers taking the number to a new one for every platform over rebuilding the laggard at
+the leader's number, so that one number means one build. That preference was not followed here, on
+purpose: the desktop lanes were not being cut with it, and the point of this cut was that the phone and
+the laptop read the same number. **Commitment: the next cut that moves the desktop takes a new number for
+every platform, Android included.** That is what stops this from becoming the permanent arrangement.
+
 ## The release is the truth; a workflow file is a claim
 
 `.github/workflows/sentrix-desk-2213.yml` publishes tag `sentrix-v2.2.13` with assets named
@@ -281,3 +312,9 @@ that resolves its release that way cannot publish onto a draft, and the desktop 
 draft first. `tools/release/gate-lessons.md` recorded this on 2026-12-10 and `publish-release-asset.sh`
 was written ignoring it, which cost EON desktop 1.12.15 a whole run on all three platforms
 (48566933243). Resolve with `gh release view --json databaseId`, then read the release by id.
+
+The rule for every reader in this directory: a check may read the feed once per run, and may not read
+it in parallel. A parallel reader against a host that throttles is a proof that can take the product
+down while it proves the product is up - measured 2026-12-12, when a burst got the host answering 429
+and every download link in the product was dead for as long as it lasted.
+

@@ -253,4 +253,4 @@ window.LUCIDTR["haw-US"] = {
  "Save audio": "Mālama i ka leo",
  "Saved to codes": "Mālama ʻia i nā code",
  "code": "code"
-};
+,"Follow the phone":"E hahai i ke kelepona","Could not check for updates.":"ʻAʻole hiki ke nānā i nā mea hou.","Could not add the photo":"ʻAʻole hiki ke hoʻohui i ke kiʻi"};

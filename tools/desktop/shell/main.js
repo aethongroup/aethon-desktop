@@ -203,7 +203,15 @@ function showSplash() {
   // time. Baking it in leaves the splash loading the same shape as the page that never fails, and it
   // keeps this file one file.
   const safeBg = /^#[0-9a-fA-F]{6}$/.test(String(BACKGROUND)) ? BACKGROUND : '#05070f';
-  const runtimeSplash = path.join(__dirname, 'splash-runtime.html');
+  // THE RUNTIME COPY GOES WHERE THE APP MAY WRITE, NOT BESIDE ITS OWN CODE. It was
+  // path.join(__dirname, 'splash-runtime.html'), and in an installed .deb __dirname is
+  // /opt/EON/resources/app.asar - a file, so the parent of that path is not a directory and the write
+  // failed with ENOTDIR on every launch of EON 1.12.23's linux package. The packaged fallback covered it
+  // (the window came up), but a runtime copy that can never be written is not a fallback, it is a dead
+  // branch with an error line. userData is a real writable directory on every platform and in both the
+  // packaged and the unpackaged app, so the copy is made there and the fallback stays for the case where
+  // even that fails.
+  const runtimeSplash = path.join(app.getPath('userData'), 'splash-runtime.html');
   const loadSplash = (file) => splash.loadFile(file);
   let splashFile = splashPath;
   try {

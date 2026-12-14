@@ -88,12 +88,15 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   # canonical product is ident; sentrix is a legacy alias that echoes the name it was asked with.
   PRODUCT=$app
   BODY=$(curl -sS -m 15 "$FEED/version/$PRODUCT/android" 2>/dev/null)
-  if [ -z "$BODY" ] || ! printf '%s' "$BODY" | grep -q '"version"'; then
+  # The field, read as a field. This asked whether the body contained the string "version" - which a
+  # nested key, a "version": "" or a body about a different product all satisfy - so a feed serving
+  # nothing usable read as a row that was there. It now reads the value and branches on that.
+  F_VER=$(printf '%s' "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin);v=d.get("version");print(v if isinstance(v,str) else "")' 2>/dev/null)
+  if [ -z "$BODY" ] || [ -z "$F_VER" ]; then
     echo "  $app: NOT ON THE FEED - $FEED/version/$PRODUCT/android answered nothing usable (the host itself answered HTTP $PROBE), so the feed says nothing about this build"
     NOTME=$((NOTME+1))
     continue
   fi
-  F_VER=$(printf '%s' "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("version",""))' 2>/dev/null)
   F_TAG=$(printf '%s' "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("tag",""))' 2>/dev/null)
   F_FILE=$(printf '%s' "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("file",""))' 2>/dev/null)
   # The feed's "sha256" field is a URL to the .sha256 file, not the hash itself, so it is read and the

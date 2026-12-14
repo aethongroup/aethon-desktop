@@ -1,7 +1,7 @@
 {
   "name": "forge-desktop",
   "productName": "FORGE",
-  "version": "1.0.30",
+  "version": "1.0.40",
   "description": "FORGE - describe it, get a website. A product of DATUM.",
   "author": {
     "name": "DATUM",
@@ -25,10 +25,13 @@
     },
     "files": [
       "main.js",
+      "updatelog.cjs",
       "barpreload.js",
       "app/**/*",
       "icon.png",
-      "preload.js"
+      "preload.js",
+      "icon.ico",
+      "icon.icns"
     ],
     "win": {
       "target": [
@@ -39,7 +42,7 @@
           ]
         }
       ],
-      "icon": "icon.png"
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -58,7 +61,7 @@
           ]
         }
       ],
-      "icon": "icon.png",
+      "icon": "icon.icns",
       "identity": null,
       "category": "public.app-category.productivity",
       "artifactName": "FORGE-macOS-${arch}-${version}.${ext}"
@@ -73,6 +76,9 @@
       "maintainer": "DATUM <hello@datumhq.pages.dev>",
       "synopsis": "FORGE website builder",
       "artifactName": "FORGE-Linux-${arch}.${ext}"
+    },
+    "deb": {
+      "afterInstall": "after-install.sh"
     }
   },
   "homepage": "https://aethonforge.pages.dev"

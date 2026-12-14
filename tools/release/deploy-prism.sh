@@ -305,7 +305,7 @@ grep -q 'const CACHE="prism-static-vunstamped"' "$APP/sw.js" \
 
 echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
-node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
+node tools/release/stamp-build.mjs --src "$APP" --out "$OUT" --version-from prism/desk-src/package.json
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
 PV=$(jq -r .version prism/desk-src/package.json)

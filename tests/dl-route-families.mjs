@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const SRC = 'tools/release/datum-dl-worker/worker.js';
+/* --worker points these cases at another version of the file, so the rule they hold can be shown to fail
+   when it is taken away: run them against a copy with the walk fallback restored and they go red. */
+const SRC = process.argv.includes('--worker') ? process.argv[process.argv.indexOf('--worker') + 1] : 'tools/release/datum-dl-worker/worker.js';
 
 const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.invalid/' + tag, draft: false, prerelease: false, published_at: at, assets: assets.map((name) => ({ name, size: 1 })) });
 
@@ -46,6 +48,25 @@ const RELEASES = [
 globalThis.fetch = async (input) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  /* The generated document, which /latest now reads and nothing else. Its rows are the ones the routes
+     below are expected to answer, so these cases still measure the family a route follows - they measure
+     it where it is now decided (the generation) rather than at request time. The two cells the document
+     records as not offered (stash, orion-sim) are here as "unavailable", which is the state the refusal
+     quotes; a document that simply omitted them would be a document that lost the product. */
+  if (u.pathname.endsWith('/versions.json')) {
+    const row = (version, tag, file) => ({ state: 'build', version, tag, file, size: 1 });
+    const withheld = (reason, code) => ({ state: 'withheld', status: 'not_available', code, kind: 'release_policy', reason });
+    return json({
+      generated: '2026-12-13T00:00:00Z',
+      products: {
+        orion: { platforms: { windows: row('0.5.2', 'orion-desktop-v0.5.2', 'ORION-Setup-0.5.2.exe') } },
+        ident: { platforms: { windows: row('2.2.14', 'ident-v2.2.14', 'IDENT-Setup-2.2.14.exe') } },
+        lucid: { platforms: { web: row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip') } },
+        stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
+        'orion-sim': { platforms: {}, unavailable: { windows: withheld('ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
+      },
+    });
+  }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (u.pathname.endsWith('/releases')) {
     const page = Number(u.searchParams.get('page') || '1');
@@ -130,9 +151,15 @@ ok(stashStale.location === '' && stashStale.json && stashStale.json.error === 'n
 // builds keeps answering when the lookup itself fails.
 globalThis.caches = realCaches;
 
-// The Simulator keeps a route under its own name.
+/* The Simulator keeps a route under its own name, and the document records it as not offered rather than
+   leaving it out: its only release is a prerelease. Since 2026-12-13 /latest quotes that state instead of
+   walking to a build the feed refuses to publish, and the refusal names the code the document gave. A
+   bare "no row" here would say the product is gone, which is not what the document says. */
 const simWin = await ask('/latest/orion-sim/windows');
-ok(simWin.status === 302 && /orion-sim-v0\.3\.4/.test(simWin.location), '/latest/orion-sim/windows still reaches the Simulator', simWin.status + ' ' + simWin.location);
+ok(simWin.status === 404 && simWin.json && simWin.json.error === 'not_available', '/latest/orion-sim/windows answers the document\'s own not_available', simWin.status + ' ' + String(simWin.json && simWin.json.error));
+ok(simWin.json && simWin.json.code === 'prerelease_only', 'and carries the code the document gave', String(simWin.json && simWin.json.code));
+ok(/prerelease/.test(simWin.json && simWin.json.message || ''), 'and quotes the document\'s reason rather than inventing one', String(simWin.json && simWin.json.message).slice(0, 120));
+ok(!simWin.location, 'and issues no redirect to the prerelease build', simWin.location);
 
 // IDENT and sentrix are the same desktop family, and both names have to work: the tags still say
 // sentrix, the installed base asks with sentrix, and the product's name is IDENT.
@@ -147,9 +174,14 @@ const sentrixLatest = await ask('/latest/sentrix/windows');
 ok(sentrixLatest.status === 302 && /IDENT-Setup-2\.2\.14\.exe$/.test(sentrixLatest.location), '/latest/sentrix/windows ends in the same IDENT-named file', sentrixLatest.status + ' ' + sentrixLatest.location);
 ok(sentrixLatest.location === identLatest.location, 'the old name and the new name resolve to the same bytes', sentrixLatest.location + ' vs ' + identLatest.location);
 const identLinux = await ask('/version/ident/linux');
-ok(identLinux.status === 200 && /^IDENT-Linux/.test((identLinux.json && identLinux.json.file) || ''), '/version/ident/linux walks back to the release that has a Linux asset', identLinux.status + ' ' + JSON.stringify(identLinux.json && identLinux.json.file));
+/* The newest IDENT release carries no Linux asset, and since 2026-12-13 /version reports that gap with the
+   version it checked instead of paging back through history for an older build - the document's row is
+   what carries the walked-back answer, and this fixture has no ident/linux row. */
+ok(identLinux.status === 404 && identLinux.json && identLinux.json.error === 'no_asset', '/version/ident/linux reports the gap rather than walking back', identLinux.status + ' ' + JSON.stringify(identLinux.json && identLinux.json.error));
+ok(identLinux.json && /carries no linux asset/.test(String(identLinux.json.message)), 'and says the newest release carries no such asset', String(identLinux.json && identLinux.json.message).slice(0, 140));
+ok(identLinux.json && !!identLinux.json.version, 'and names the version it checked', String(identLinux.json && identLinux.json.version));
 const identMac = await ask('/version/ident/mac');
-ok(identMac.status === 200 && /^IDENT-macOS/.test((identMac.json && identMac.json.file) || ''), '/version/ident/mac answers the IDENT dmg', identMac.status + ' ' + JSON.stringify(identMac.json && identMac.json.file));
+ok(identMac.status === 404 && identMac.json && identMac.json.error === 'no_asset', '/version/ident/mac reports the same gap, in the same shape', identMac.status + ' ' + JSON.stringify(identMac.json && identMac.json.error));
 const identAndroid = await ask('/version/ident/android');
 ok(identAndroid.status === 200 && identAndroid.json && identAndroid.json.version === '2.2.23', '/version/ident/android answers 2.2.23', identAndroid.status + ' ' + JSON.stringify(identAndroid.json && identAndroid.json.version));
 

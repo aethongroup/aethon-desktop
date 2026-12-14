@@ -22,10 +22,18 @@ LOG=/tmp/nur-gate.log
 # relative to the repository root, so standing there is also what makes them resolve.
 cd "${GITHUB_WORKSPACE:-$(pwd)}" || exit 1
 mkdir -p ev
+# in_front keeps every window dump it judged, and defaults to /tmp when this is unset - which is what run
+# 48775637939 did: the row that decided "the app never came to the front" said it kept its dumps as
+# artifacts and the artifact carried none of them. Set here, once, before any read.
+EV=ev
+export EV
 echo "--- evidence directory: $(pwd)/ev"
 # Whether the app left is decided in back-row.sh, from bounded reads rather than one read at the
 # worst moment, and it is proved against a planted instrument in back-row-test.sh.
 . "$(dirname "${BASH_SOURCE[0]}")/back-row.sh"
+# Whether the sound survives a dark screen is decided in lock-screen.sh, from the page's own clock read
+# twice, and it is proved against planted cases in lock-screen-selftest.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/lock-screen.sh"
 # The emulator's own state during this run, on its way out, whatever the exit: a red gate taken on a
 # machine that was killing processes has to say so, or the red is read as the app.
 emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
@@ -46,6 +54,29 @@ fail() {
   fi
 }
 note() { echo "$*"; }
+
+waived() {  # <row> -> the waiver's date and reason on stdout, exit 0; exit 1 when there is none
+  local row=$1
+  [ -f tools/ci/gate-waivers.json ] || return 1
+  python3 - "$row" <<'PYW'
+import json, sys
+row = sys.argv[1]
+try:
+    d = json.load(open('tools/ci/gate-waivers.json', encoding='utf-8'))
+except Exception:
+    raise SystemExit(1)
+for w in d.get('waivers', []):
+    if w.get('row') == row and (w.get('reason') or '').strip() and (w.get('date') or '').strip():
+        print(w['date'] + ': ' + w['reason'].strip())
+        raise SystemExit(0)
+raise SystemExit(1)
+PYW
+}
+# Defined here, above its first use. It was defined 16 lines below the first call, and bash only knows a
+# function once it has been defined - so the call at the audio row failed with "waived: command not found"
+# on every run, the waiver could never apply, and the error sat in the block we were trusting for the
+# split (run 48775637939). A function used before it exists reads as a failing check, not as a missing one.
+
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 # A count that can tell "none" from "could not be read". grep -c prints 0 and exits 1 when it matches
 # nothing, and exits 2 when it cannot read the file - and `|| true` threw that difference away, which is
@@ -102,6 +133,19 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # row is named for; the node count answers "did anything draw", which is the failure that signature was
 # there to catch (a blank page under a correct URL).
 route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
+# A gesture written in one screen's pixels is a gesture that stops working the moment the panel
+# changes. 540,1400 was the centre of a 1080x1920 pixel_2; on the 720x1280 panel this workflow runs it
+# was already off the bottom of the screen and clamped to the edge, and on the 540x960 panel it is off
+# two edges. These read the size the guest actually has and express the same gesture as a fraction of
+# it, so a panel change is one variable and the gesture is not a second one.
+screen_size() { adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+swipe_frac() {  # <x%> <y1%> <y2%> <ms>
+  local size W H x y1 y2
+  size=$(screen_size); W=${size%x*}; H=${size#*x}
+  case "${W:-}" in ''|*[!0-9]*) echo "    no swipe: the guest did not report its size ($(screen_size))" >&2; return 1 ;; esac
+  x=$(( W * $1 / 100 )); y1=$(( H * $2 / 100 )); y2=$(( H * $3 / 100 ))
+  adb shell input swipe "$x" "$y1" "$x" "$y2" "${4:-300}" >/dev/null 2>&1 || true
+}
 nodes_of() { printf '%s' "${1:-}" | sed -n 's/.*n=\([0-9]*\).*/\1/p'; }
 # Android's own "isn't responding" dialog is not the app's page, and its "Close app" button is not a way
 # into it. On 10 Dec the audio row's card chooser tapped "Close app" as if it were a story card and killed
@@ -223,7 +267,7 @@ esac
 
 echo "--- launch, page, sound"
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true --ez webdebug true >/dev/null 2>&1 || true
 SHOWN=""
 for i in $(seq 1 40); do
   adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
@@ -280,6 +324,28 @@ if [ -z "$AUDIO" ]; then
   # card, and said so - then the same drive found the Quran card at 542,1170 by name forty seconds later.
   # So the drive looks again, with the stub-retrying dump, and prints how many text nodes each look saw:
   # "no card" from a page with 0 nodes is a stub, and from a page with 40 nodes it is a real absence.
+  # The page is asked first. v238 changed the home screen's shapes: the cards are button.story-card
+  # with data-go="#/s/<id>" and the play control on a story page is a verse row's own button.js-play,
+  # and neither is a shape the accessibility tree can name - it sees a WebView as one node. On
+  # 48969843009 every look through the tree read NOT MEASURED on a page whose own probe opens a story
+  # and presses its own control. The tree walk below stays as the named fallback for a run where the
+  # page cannot be asked at all, and it says which reader answered.
+  PAGE_STORY=0
+  PJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); PJRC=$?
+  case $PJ in
+    *'"opened": true'*)
+      PAGE_STORY=1
+      echo "    the page opened a story card itself: $(printf '%s' "$PJ" | cut -c1-160)"
+      PL=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); PLRC=$?
+      case $PL in
+        *'"clicked": true'*) echo "    the page pressed its own play control: $(printf '%s' "$PL" | cut -c1-160)" ;;
+        *) echo "    the page opened a story and named no play control (page-probe exit $PLRC: $(printf '%s' "$PL" | cut -c1-140)), so nothing was pressed" ;;
+      esac
+      ;;
+    *)
+      echo "    the page could not be asked for a story (page-probe exit $PJRC: $(printf '%s' "$PJ" | cut -c1-140)); the accessibility tree is the fallback"
+      ;;
+  esac
   CARD=""
   ANR_UNANSWERED=0
   # The stories list is below the fold on the home screen. On run 48663065620 the chooser took the
@@ -289,6 +355,7 @@ if [ -z "$AUDIO" ]; then
   # card: a tile is a region too, and the biggest region is the tile.
   SCROLLS=0
   MAX_SCROLLS=8
+  if [ "$PAGE_STORY" = 0 ]; then
   for look in 1 2 3 4 5 6 7 8 9 10; do
     anr_guard ev/anr.xml
     case $? in
@@ -324,14 +391,17 @@ if [ -z "$AUDIO" ]; then
       echo "    look $look: no story card on the glass ($N text node(s)); scrolling down to the stories list (scroll $SCROLLS of $MAX_SCROLLS)"
       # A gentler swipe than a full page: the section heading has to come into view and stay there, and
       # a fling that carries the list past the heading leaves the row looking at cards it cannot anchor.
-      adb shell input swipe 540 1400 540 800 400 >/dev/null 2>&1 || true
+      swipe_frac 50 73 42 400
       sleep 3
     else
       echo "    look $look: no story card on the glass after $SCROLLS scroll(s) ($N text node(s) on the screen)"
       sleep 3
     fi
   done
-  if [ "$ANR_UNANSWERED" = 1 ]; then
+  fi
+  if [ "$PAGE_STORY" = 1 ]; then
+    : # the page opened the story and pressed its own control; there is nothing left for the tree to press
+  elif [ "$ANR_UNANSWERED" = 1 ]; then
     echo "    NOT MEASURED: the app was showing Android's 'not responding' dialog and it has no Wait control, so the page was never reached and the audio probe was never asked"
   elif [ -n "$CARD" ]; then
     set -- $CARD
@@ -401,23 +471,6 @@ fi
 # A row this runner cannot measure has one way through, and it is a reviewed line in the repository:
 # tools/ci/gate-waivers.json names the row, why it cannot be measured here, and the date. A waiver is
 # printed beside the row so nobody reads a waivered run as green, and it never covers a red.
-waived() {  # <row> -> the waiver's date and reason on stdout, exit 0; exit 1 when there is none
-  local row=$1
-  [ -f tools/ci/gate-waivers.json ] || return 1
-  python3 - "$row" <<'PYW'
-import json, sys
-row = sys.argv[1]
-try:
-    d = json.load(open('tools/ci/gate-waivers.json', encoding='utf-8'))
-except Exception:
-    raise SystemExit(1)
-for w in d.get('waivers', []):
-    if w.get('row') == row and (w.get('reason') or '').strip() and (w.get('date') or '').strip():
-        print(w['date'] + ': ' + w['reason'].strip())
-        raise SystemExit(0)
-raise SystemExit(1)
-PYW
-}
 
 echo "--- quran: the page's own player, one ayah pressed, its clock against wall time"
 # What a green here means, and what it does not: the player's clock advanced while wall time passed, so
@@ -434,7 +487,7 @@ echo "--- quran: the page's own player, one ayah pressed, its clock against wall
 QPLAY=""
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez nur_player_probe true >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez nur_player_probe true --ez webdebug true >/dev/null 2>&1 || true
 sleep 6
 dump_ui ev/quran-home.xml
 QT=$(python3 nur-android-src/gate/screen.py --quran-tile ev/quran-home.xml 2>/dev/null)
@@ -479,28 +532,61 @@ else
 fi
 if [ "$QROUTE" = 1 ]; then
   dump_ui ev/quran-index.xml
+  # The surah rows are page content, so the page opens one. On 48969843009 this row opened the index
+  # through the page, then opened a surah by tapping coordinates read from the accessibility tree, and
+  # the page was still the index when the next row asked it for a play control - the tap landed on a row
+  # that does not navigate. The tree tap stays as the named fallback, and the page says which rule
+  # matched, so a run that cannot find the row prints the markup it did see.
+  QSU=0
+  SJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-surah 2>/dev/null); SJRC=$?
+  case $SJ in
+    *'"opened": true'*)
+      QSU=1
+      echo "    the page opened a surah itself: $(printf '%s' "$SJ" | cut -c1-200)"
+      sleep 6
+      ;;
+    *)
+      echo "    the page named no surah row (page-probe exit $SJRC: $(printf '%s' "$SJ" | cut -c1-200)); the accessibility tree is the fallback"
+      ;;
+  esac
+  if [ "$QSU" = 0 ]; then
   SR=$(python3 nur-android-src/gate/screen.py --surah-row ev/quran-index.xml 2>/dev/null)
   if [ -z "$SR" ]; then
-    echo "NOT MEASURED: the index drew no surah row with real bounds, so no surah screen was reached"
+    echo "NOT MEASURED: the page named no surah row and the index drew none with real bounds, so no surah screen was reached"
   else
     set -- $SR
     echo "    opening a surah at $1,$2 (\"${3:-no label}\")"
     adb shell input tap "$1" "$2"
     sleep 8
+    QSU=1
+  fi
+  fi
+  if [ "$QSU" = 1 ]; then
     dump_ui ev/quran-surah.xml
-    AP=$(python3 nur-android-src/gate/screen.py --ayah-play ev/quran-surah.xml 2>/dev/null)
-    if [ -z "$AP" ]; then
-      echo "NOT MEASURED: the surah screen named no ayah listen button - no control labelled mm:ss with real bounds - so nothing was pressed"
-    else
-      set -- $AP
-      echo "    pressing the ayah's listen button at $1,$2 (\"${3:-no label}\")"
-      adb shell input tap "$1" "$2"
-      for i in $(seq 1 12); do
-        adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
-        if grep -q "probe=player t1=" "$LOG"; then QPLAY=1; break; fi
-        sleep 2
-      done
-    fi
+    # The ayah's listen button is page content, and the tree sees a WebView as one node - so the page is
+    # asked first and presses its own control. On run 48893261073 this row read "no ayah listen button"
+    # from a dump that could not have carried one.
+    AQP=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); AQPRC=$?
+    case $AQP in
+      *'"clicked": true'*|*'"clicked":true'*)
+        echo "    the page pressed its own listen control: $(printf '%s' "$AQP" | cut -c1-160)" ;;
+      *)
+        AP=$(python3 nur-android-src/gate/screen.py --ayah-play ev/quran-surah.xml 2>/dev/null)
+        if [ -z "$AP" ]; then
+          echo "NOT MEASURED: neither the page (page-probe exit $AQPRC: $(printf '%s' "$AQP" | cut -c1-140)) nor the tree named an ayah listen control, so nothing was pressed"
+        else
+          set -- $AP
+          echo "    pressing the ayah's listen button at $1,$2 (\"${3:-no label}\") - the page named none, so this is the tree, which sees a WebView as one node"
+          adb shell input tap "$1" "$2"
+        fi ;;
+    esac
+    # Polled after either path pressed something: the page's own press and a tap at the tree's
+    # coordinates land in the same place, and the reading that matters is the player's clock either way.
+    for i in $(seq 1 12); do
+      adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
+      if grep -q "probe=player t1=" "$LOG"; then QPLAY=1; break; fi
+      sleep 2
+    done
   fi
 fi
 grep -E "probe=player" "$LOG" | tail -6 || true
@@ -553,7 +639,7 @@ echo "--- back: from a story, twice, and then at the root"
 # twice, because a history stack that works once is a defect a single round trip cannot see.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 # Wait for the page to have text in the tree, not for a clock: on 10 Dec a fixed ten-second sleep
 # dumped an empty page and the row reported NOT MEASURED for a wait that had simply expired.
 # The wait has to require the app AND text. The launcher's home screen is full of text, so a dump
@@ -617,16 +703,32 @@ for round in 1 2; do
     3) echo "  round $round: NOT MEASURED - Android is showing a 'not responding' dialog for the app and it has no Wait control, so nothing was tapped and back from a story was not measured"
        BACK_RC=9; break ;;
   esac
-  CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
-  if [ -z "$CARD" ]; then
-    echo "  round $round: NOT MEASURED - no story card could be found in ev/home.xml"
-    BACK_RC=3; break
-  fi
-  set -- $CARD; CX=$1; CY=$2; shift 2
-  echo "  round $round: opening the card at $CX,$CY (\"$*\")"
-  # The tap gets its own logcat window, so whatever killed the app during it is in evidence.
+  # The page is asked first, for the same reason as the audio row: a story card is a button.story-card
+  # carrying data-go, and the accessibility tree cannot name one - it sees a WebView as one node. On
+  # 48969843009 the tree tap changed the screen and logged no route, so this row read NOT MEASURED on a
+  # page whose own probe opens the same card by its class. The tree tap stays as the named fallback.
+  PAGE_OPENED=0
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell input tap "$CX" "$CY"; sleep 5
+  BJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); BJRC=$?
+  case $BJ in
+    *'"opened": true'*)
+      PAGE_OPENED=1
+      echo "  round $round: the page opened a story card itself: $(printf '%s' "$BJ" | cut -c1-160)"
+      sleep 5
+      ;;
+  esac
+  if [ "$PAGE_OPENED" = 0 ]; then
+    CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
+    if [ -z "$CARD" ]; then
+      echo "  round $round: NOT MEASURED - the page named no story card (page-probe exit $BJRC: $(printf '%s' "$BJ" | cut -c1-140)) and ev/home.xml carries no card either"
+      BACK_RC=3; break
+    fi
+    set -- $CARD; CX=$1; CY=$2; shift 2
+    echo "  round $round: opening the card at $CX,$CY (\"$*\")"
+    # The tap gets its own logcat window, so whatever killed the app during it is in evidence.
+    adb logcat -c >/dev/null 2>&1 || true
+    adb shell input tap "$CX" "$CY"; sleep 5
+  fi
   dump_ui "ev/story-$round.xml"
   # The app can be gone at the tap itself, and then a row that says "back from a story left the app"
   # is one moment too late and credits a press that never landed. 10 Dec: story-1.xml was the
@@ -655,8 +757,15 @@ for round in 1 2; do
   if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
     # One retry on a freshly read card: a tap can land before the grid is interactive, and that costs
     # a retry rather than a red or a green nobody earned.
-    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); re-reading the screen and tapping once more"
+    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); asking the page once more, and the tree after that"
     dump_ui "ev/story-$round-b.xml"
+    # The page again, before the tree: a card the page opens is the same card a person presses, and
+    # the retry is worth spending on the reader that can actually name it.
+    BJ2=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); BJ2RC=$?
+    case $BJ2 in
+      *'"opened": true'*) echo "    retry: the page opened a story card itself: $(printf '%s' "$BJ2" | cut -c1-160)"; sleep 5 ;;
+      *) echo "    retry: the page named no card (page-probe exit $BJ2RC: $(printf '%s' "$BJ2" | cut -c1-140)); the tree is the fallback" ;;
+    esac
     CARD=$(python3 nur-android-src/gate/screen.py --first-card "ev/story-$round-b.xml" 2>/dev/null)
     if [ -n "$CARD" ]; then
       set -- $CARD; CX=$1; CY=$2; shift 2
@@ -765,7 +874,7 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
     echo "    the window list right after it: $(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 | tr '\n' ' ' | cut -c1-200)"
     left_app "control-other-app-$attempt" 4; CTRL=$?
     [ "$CTRL" = 1 ] && break
-    adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+    adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true; sleep 3
   done
   if [ "$CTRL" = 1 ]; then
     echo "  control: with the launcher in front, the reads say the app left - this row can still go red"
@@ -773,7 +882,7 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
     echo "  control: FAILED - across $attempt attempt(s) the reads never said the app left, so a green here would not mean anything"
     BACK_RC=6
   fi
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true; sleep 3
 fi
 case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
@@ -810,9 +919,19 @@ echo "--- cold relaunch: the first screen the user would actually get"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+# The launch itself has to have been delivered before a missing pagepaint means anything. A device
+# that has gone offline, or an am start that errored, leaves no pagepaint for a reason that is not
+# the app - so that case is named, not scored.
+START_OUT=$(adb shell am start -n "$ACT" --ez webdebug true 2>&1 | tr -d '\r')
+echo "  am start: ${START_OUT:-no output}"
+case "$START_OUT" in
+  *Error*|*error*|*offline*|*"no devices"*) COLD_UNREACHED=1; echo "  the launch was not delivered, so this row cannot be about the app: $START_OUT";;
+esac
 COLD=""
-for i in $(seq 1 20); do
+# 90 s, not 40: the bar is that the page paints, and the window is how long the instrument waits for
+# it. A cold start on a loaded emulator can pass 40 s, and a window that closes early turns a slow
+# start into a blank screen.
+for i in $(seq 1 45); do
   adb logcat -d -s ${TAG}:I > /tmp/nur-cold.log 2>/dev/null || true
   if grep -q "pagepaint ms=" /tmp/nur-cold.log; then COLD=1; break; fi
   sleep 2
@@ -823,7 +942,15 @@ if [ -n "$COLD" ]; then
   grep -m1 -o "pagepaint ms=[0-9]* url=[^ ]*" /tmp/nur-cold.log | sed 's/^/    /' || true
 else
   adb logcat -d > /tmp/nur-cold-full.log 2>/dev/null || true
-  if grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
+  # What was on the screen when this row gave up, so the row carries its own picture instead of
+  # only a claim about one.
+  mkdir -p "$EV"
+  adb exec-out screencap -p > "$EV/cold-first-screen.png" 2>/dev/null || true
+  COLD_SHOT=$(stat -c%s "$EV/cold-first-screen.png" 2>/dev/null || echo 0)
+  echo "  the first screen at the verdict: $EV/cold-first-screen.png ($COLD_SHOT bytes)"
+  if [ "${COLD_UNREACHED:-0}" = 1 ]; then
+    echo "NOT MEASURED: the cold launch was never delivered to a device, so a missing pagepaint says nothing about the app"
+  elif grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
     NM=1
     echo "NOT MEASURED: the cold relaunch never painted, and the renderer reported tile memory limits,"
     echo "              so this is the emulator running out of room and not a blank screen on a phone"
@@ -835,7 +962,7 @@ else
     fail "the first screen after a cold relaunch was blank"
   fi
 fi
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 sleep 8
 
 echo "--- the core loop: leave it on a story, leave it mid-audio, close from recents, reopen"
@@ -854,7 +981,7 @@ core_close() {  # sets CLOSE_HOW; 0 when the app is gone, 1 when it could not be
   adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
   sleep 3
   dump_ui ev/recents.xml
-  adb shell input swipe 540 1100 540 200 300 >/dev/null 2>&1 || true
+  swipe_frac 50 57 10 300
   sleep 3
   pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   if [ -z "$pid" ]; then CLOSE_HOW="swiped out of recents; the process is gone"; return 0; fi
@@ -877,8 +1004,21 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
   echo "  $label:"
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
-  if ! in_front; then echo "    NOT MEASURED: the app never came to the front"; return; fi
+  adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true --ez webdebug true >/dev/null 2>&1 || true
+  # am start returns as soon as the launch is queued, so one read of the focused window taken right after
+  # it sees the launcher. Run 48775637939 decided "the app never came to the front" 455ms after the launch,
+  # on the story row and the audio row both, and its own dumps went to /tmp and were lost. Arrival is
+  # decided by the same bounded reads the back row uses, each one printed with the window it saw.
+  left_app "launch" 15; LAUNCH_RC=$?
+  if [ "$LAUNCH_RC" -eq 1 ] && [ -z "$(proc_pid || true)" ]; then
+    echo "    FAIL: the app's process was gone after the launch - it did not survive starting up."
+    echo "          The reads above are the evidence; this is a finding about the app, not a could-not-run."
+    fail "the app died on launch"
+  fi
+  if [ "$LAUNCH_RC" -ne 0 ]; then
+    echo "    NOT MEASURED: the app did not come to the front within the bounded reads printed above"
+    return
+  fi
   if ! dump_page "ev/core-$label-home.xml"; then
     echo "    NOT MEASURED: the home page did not draw, so there was no state to leave it in"; return
   fi
@@ -897,22 +1037,61 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
     return
   fi
   if ! printf '%s' "$pj" | grep -q '"opened": true'; then
-    echo "    the page answered, with the app in front: $(printf '%s' "$pj" | cut -c1-200)"
-    fail "the page offers no story card to open"
-    return
+    # Asked once more before refusing: this launch is a cold start and the page draws its cards after
+    # its first frame, so a single read taken at the wrong moment is not a statement about the product.
+    # The second read is only taken when the first said no, and both answers are printed.
+    sleep 3
+    pj2=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); prc2=$?
+    if [ "$prc2" = 0 ] && printf '%s' "$pj2" | grep -q '"opened": true'; then
+      pj=$pj2
+    else
+      echo "    the page answered, with the app in front, twice: $(printf '%s' "$pj" | cut -c1-400)"
+      echo "    second read: $(printf '%s' "$pj2" | cut -c1-400)"
+      # Which view is on screen, in the page's own words. The row's claim is about the stories view;
+      # if the page is somewhere else, that is what it says here, and the finding is named as the
+      # view it found rather than as a missing card.
+      VIEW=$(printf '%s' "$pj2" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin).get("view") or {}
+except Exception: d={}
+print("title=%r hash=%r heading=%r visible=%s" % (d.get("title",""), d.get("hash",""), (d.get("heading") or "")[:60], " | ".join(d.get("visible") or [])[:400]))' 2>/dev/null)
+      echo "    the view it was on: ${VIEW:-not reported by the page}"
+      fail "the stories view did not offer a card; the page reported the view above"
+      return
+    fi
   fi
   echo "    the page opened a story card itself: $(printf '%s' "$pj" | cut -c1-200)"
   sleep 4
   dump_ui "ev/core-$label-story.xml"
-  play=$(python3 nur-android-src/gate/screen.py --play-strict "ev/core-$label-story.xml" 2>/dev/null)
-  if [ -z "$play" ]; then
-    echo "    NOT MEASURED: the card opened a screen with no play control, so the app was not left where this pass needs it"
-    return
-  fi
+  # The play control is page content. The story screen's uiautomator dump on run 48893261073 was six
+  # nodes with no text at all - the WebView is one node to the tree - so asking it produced "no play
+  # control", which was a statement about the reader. The page is asked first and presses its own
+  # control; the tree is the fallback and says when it is the one answering.
+  local i
+  # The story screen's own rows, saved while the page is on it. The split row reads these instead of a
+  # screen dump: the reference is span.ayah-ref ("سُورَةُ البَقَرَةِ · ٢:٣٠") and the player bar draws its
+  # duration in the same shape, which is how 48969843009 read a home card's "Listen · 37:45" as verse
+  # 37:45. The page names each row's verse from its own index and says whether the row carries a tag.
+  local ss ssrc
+  ss=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" story-split 2>/dev/null); ssrc=$?
+  case $ss in
+    *'"rows"'*) printf '%s' "$ss" > "ev/core-$label-split.json"; echo "    the page named its verse rows: $(printf '%s' "$ss" | cut -c1-200)" ;;
+    *) echo "    the page could not name its verse rows (page-probe exit $ssrc: $(printf '%s' "$ss" | cut -c1-140))" ;;
+  esac
   if [ "$audio" = yes ]; then
-    set -- $play
-    adb shell input tap "$1" "$2"
-    local i
+    PL=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); PLRC=$?
+    case $PL in
+      *'"clicked": true'*|*'"clicked":true'*)
+        echo "    the page pressed its own play control: $(printf '%s' "$PL" | cut -c1-160)" ;;
+      *)
+        play=$(python3 nur-android-src/gate/screen.py --play-strict "ev/core-$label-story.xml" 2>/dev/null)
+        if [ -z "$play" ]; then
+          echo "    NOT MEASURED: neither the page (page-probe exit $PLRC: $(printf '%s' "$PL" | cut -c1-140)) nor the tree named a play control, so the app was not left where this pass needs it"
+          return
+        fi
+        echo "    the page named no play control (page-probe exit $PLRC), so the tap uses the tree's coordinates - the tree sees a WebView as one node"
+        set -- $play
+        adb shell input tap "$1" "$2" ;;
+    esac
     for i in $(seq 1 10); do
       adb logcat -d -s ${TAG}:I > "/tmp/nur-core-$label.log" 2>/dev/null || true
       grep -q "probe=audio t1=" "/tmp/nur-core-$label.log" && break
@@ -923,11 +1102,12 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
       return
     fi
     echo "    playing: $(grep -m1 -o 'probe=audio t1=[^ ]*' "/tmp/nur-core-$label.log")"
+    lock_screen_playback "$label"
   fi
   if ! core_close; then echo "    NOT MEASURED: $CLOSE_HOW"; return; fi
   echo "    closed: $CLOSE_HOW"
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
   local i
   for i in $(seq 1 15); do
     if in_front && dump_page "ev/core-$label-reopen.xml"; then ok=1; break; fi
@@ -957,9 +1137,16 @@ echo "--- the split on the glass: does a story screen say which of its verses st
 # verse reference above it in the dump, and the story is identified from the package's own story data, so a
 # tag on a verse the package carries and a verse it does not carry without a tag are both red.
 SPLIT_PAGE_NM=0
-for d in ev/core-story-story.xml ev/core-audio-story.xml; do
+# The page's own rows first. A screen dump cannot tell a verse reference from the player bar's duration:
+# 48969843009 read a home card's "Listen · 37:45" as verse 37:45 and refused the screen as "not the
+# opening of any story". Where the page answered, its answer is the input; the dumps stay as the fallback
+# and the row names which one it read.
+SPLIT_INPUTS=""
+for j in ev/core-story-split.json ev/core-audio-split.json; do [ -s "$j" ] && SPLIT_INPUTS="$SPLIT_INPUTS $j"; done
+if [ -n "$SPLIT_INPUTS" ]; then echo "  read from the page's own rows:$SPLIT_INPUTS"; else SPLIT_INPUTS=" ev/core-story-story.xml ev/core-audio-story.xml"; echo "  the page named no rows, so the story dumps are the input:$SPLIT_INPUTS"; fi
+for d in $SPLIT_INPUTS; do
   if [ ! -s "$d" ]; then
-    echo "  $(basename "$d"): NOT MEASURED - the core loop never wrote this dump, so no story screen was read"
+    echo "  $(basename "$d"): NOT MEASURED - the core loop never wrote this screen, so no story screen was read"
     SPLIT_PAGE_NM=$((SPLIT_PAGE_NM + 1))
     continue
   fi
@@ -1027,8 +1214,8 @@ scroll_top() {
   # line says so with the code.
   pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "window.scrollTo(0,0), (window.scrollY||0)" 2>/dev/null); STRC=$?
   if [ "$STRC" != 0 ] || [ -z "$pj" ] || [ "${pj#*__error}" != "$pj" ]; then
-    adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
-    adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
+    swipe_frac 50 21 83 200
+    swipe_frac 50 21 83 200
     echo "    scroll to top: by swipe - the page could not be asked (page-probe exit $STRC)"
   else
     echo "    scroll to top: by the page (scrollY now $(printf '%s' "$pj" | tr -d '"'))"
@@ -1042,7 +1229,7 @@ theme_button() {  # the control the page itself labels, in whichever language it
 }
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 sleep 8
 scroll_top
 if ! dump_page ev/theme-home.xml; then
@@ -1201,7 +1388,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       DARK_BEFORE=1
     fi
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-    adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+    adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
     sleep 8
     shot ev/theme-after-relaunch.png
     MR=$(mean_grey ev/theme-after-relaunch.png "$CROP")
@@ -1304,17 +1491,31 @@ if [ -n "$LANG_READER" ]; then
     echo "NOT MEASURED: the language control was not in the accessibility tree under the label the app uses for it (English), so nothing was switched"
   else
     if [ "$LANG_READER" = "the page's own text" ]; then
-      SW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-switch 2>/dev/null); SWRC=$?
-      case $SW in
-        *'"clicked": true'*|*'"clicked":true'*) echo "    switched by the page's own control: $(printf '%s' "$SW" | head -c 120)" ;;
-        *) if [ -n "$LANG_X" ]; then
-             echo "    the page named no language control (page-probe exit $SWRC), so the tap uses the tree's coordinates"
-             adb shell input tap "$LANG_X" "$LANG_Y"
-           else
-             echo "COULD-NOT-RUN: the page answered and has no language control, and the tree has none either,"
-             echo "               so the switch was not pressed. This is not a verdict about the app."
-             NM=1
-           fi ;;
+      # How the switch is made, and why: the app reads localStorage "mk-lang" in its inline script
+      # before app.js runs and honours it at load. Nothing listens for the key afterwards and there is
+      # no ?lang= parameter, so a row that only sets it on a running page measures a switch the app
+      # never received - which is what run 48889927790 did, reporting 122 of 214 chrome strings still
+      # Arabic while the live page measured 0 of 496 after its own picker was used. Writing the key and
+      # reloading is the mechanism a person's next launch uses, and it is deterministic: it does not
+      # depend on what the toggle currently says. The row prints which mechanism it used.
+      LS=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-set en 2>/dev/null); LSRC=$?
+      case $LS in
+        *'"set": "en"'*|*'"set":"en"'*)
+          echo "    switched by writing localStorage mk-lang=en and reloading (the app reads it at boot): $(printf '%s' "$LS" | head -c 120)" ;;
+        *)
+          echo "    the key could not be written (page-probe exit $LSRC: $(printf '%s' "$LS" | head -c 120)), so the row presses the page's own control instead"
+          SW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-switch 2>/dev/null); SWRC=$?
+          case $SW in
+            *'"clicked": true'*|*'"clicked":true'*) echo "    switched by the page's own control: $(printf '%s' "$SW" | head -c 120)" ;;
+            *) if [ -n "$LANG_X" ]; then
+                 echo "    the page named no language control (page-probe exit $SWRC), so the tap uses the tree's coordinates"
+                 adb shell input tap "$LANG_X" "$LANG_Y"
+               else
+                 echo "COULD-NOT-RUN: the page answered and has no language control, and the tree has none either,"
+                 echo "               so the switch was not pressed. This is not a verdict about the app."
+                 NM=1
+               fi ;;
+          esac ;;
       esac
     else
       adb shell input tap "$LANG_X" "$LANG_Y"
@@ -1327,12 +1528,21 @@ if [ -n "$LANG_READER" ]; then
     # Every count that feeds a comparison is required to exist. A missing one is not a zero and not a
     # ninety-nine: it is a read that failed, and comparing against a substitute would let a switch that
     # never happened pass as one that did.
+    # The row measures the chrome, not every Arabic node (owner's decision, 11 Dec). A Quran page in
+    # English mode still holds Arabic verses and Arabic verse labels, because that is the content; the
+    # ratio this used to demand - Arabic below a third of where it started - encoded the assumption
+    # that everything Arabic on screen is interface, and on this app that is false. It read "the switch
+    # did not change the page" on a build where the chrome had turned English (Latin 2 to 413).
+    # What must hold now is sharper: every string the app itself wrote is in the target language and
+    # none of them carries an Arabic character. Content is exempt and the row's name says so.
+    CHROME=$(python3 nur-android-src/gate/chrome-language.py --pkg "$PKG" --lang en 2>&1); CHRC=$?
+    printf '%s\n' "$CHROME" | sed 's/^/    /'
     if [ -z "$AR0" ] || [ -z "$LA0" ] || [ -z "$AR1" ] || [ -z "$LA1" ]; then
       echo "NOT MEASURED: the text counts could not all be read from the dumps (before: ${A0:-unread}; after: ${A1:-unread}), so the switch was not judged"
-    elif [ "$AR1" -lt "$((AR0 / 3))" ] && [ "$LA1" -gt "$((LA0 + 4))" ]; then
-      echo "PASS: the switch turned the page English - Arabic text nodes ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}"
+    elif [ "$CHRC" -eq 0 ]; then
+      echo "PASS: the chrome is English, with no Arabic left in it - text nodes Arabic ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}; the Arabic that remains is content, which this row exempts"
       adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-      adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+      adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
       sleep 8
       dump_page ev/lang-relaunch.xml || true
       A2=$(lang_counts ev/lang-relaunch.xml)
@@ -1345,8 +1555,18 @@ if [ -n "$LANG_READER" ]; then
         echo "    FAIL: the page was English before the relaunch and came back with ${LA2} Latin text nodes"
         fail "the language does not survive a relaunch (Latin text nodes $LA2, from $LA1 before it)"
       fi
-      adb shell input tap "$LANG_X" "$LANG_Y"
-      sleep 4
+      # The way back uses the same mechanism as the way there. Tapping coordinates captured while the
+      # page was Arabic is how this step failed on run 48893261073: after the relaunch the control reads
+      # AR and is not where the English label was, so the tap landed on nothing and the row read 0 Arabic
+      # text nodes and called the way back unreached. The key is what the app honours; the tap stays as
+      # the fallback for a page that will not take it.
+      LB2=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-set ar 2>/dev/null)
+      case $LB2 in
+        *'"set": "ar"'*|*'"set":"ar"'*) echo "    switched back by writing localStorage mk-lang=ar and reloading" ;;
+        *) echo "    the key could not be written back ($(printf '%s' "$LB2" | head -c 100)), so the tap uses the coordinates captured while the page was Arabic"
+           adb shell input tap "$LANG_X" "$LANG_Y" ;;
+      esac
+      sleep 5
       dump_page ev/lang-back.xml || true
       A3=$(lang_counts ev/lang-back.xml)
       AR3=$(printf '%s' "$A3" | sed -n 's/arabic=\([0-9]*\).*/\1/p')
@@ -1357,119 +1577,87 @@ if [ -n "$LANG_READER" ]; then
       else
         echo "    NOT MEASURED: after the second tap the page shows ${AR3} Arabic text nodes, so the way back was not reached"
       fi
+    elif [ "$CHRC" -eq 1 ]; then
+      fail "the language switch left chrome strings in Arabic (content exempt; these are strings the app wrote)"
     else
-      echo "FAIL: the switch did not change the page (Arabic ${AR0:-?} to ${AR1:-?}, Latin ${LA0:-?} to ${LA1:-?})"
-      fail "the language switch does not change the page"
+      echo "NOT MEASURED: the chrome could not be read after the switch (chrome-language exit $CHRC), so whether any chrome string is still Arabic was not judged"
+      NM=1
     fi
   fi
 fi
 
-echo "--- the adhan fires with the app closed"
-# The adhan, deterministically. Twice this phase came back NOT MEASURED because the probe depended on
-# a prayer time arriving, and NOT MEASURED is not the same as works. The app carries a test-only
-# trigger that fires the adhan path the moment it is asked - the foreground service, the audio focus,
-# the player - and the proof is the player's own clock: two position readings that moved. A service
-# that starts and plays nothing cannot pass as a played adhan.
-# 11 Dec: this row used to start the service on assets/www/audio/012004.mp3, which is surah 12 ayah 4,
-# and passed on the player's clock moving. The app had no adhan at all (audio/adhan.mp3 was a 404 and the
-# page never called the alarm bridge) and the row still said "PASS: the adhan played". A clock is not an
-# ear, and a recitation is not an adhan. So the sound under test is the one the page itself declares as
-# its default, read out of the APK, and the row fails when there is none or when it is a Quran ayah.
-ADHAN_JSON=$(unzip -p "$APK" assets/www/adhan.json 2>/dev/null)
-ADHAN_FILE=$(printf '%s' "$ADHAN_JSON" | python3 -c '
-import sys, json
-try:
-    d = json.load(sys.stdin)
-    dflt = d.get("default")
-    hit = [a for a in d.get("adhans", []) if a.get("id") == dflt]
-    print(hit[0]["file"] if hit else "")
-except Exception:
-    print("")
-' 2>/dev/null || true)
-ADHAN_OK=1
-if [ -z "$ADHAN_FILE" ]; then
-  echo "FAIL: the APK carries no default adhan (assets/www/adhan.json is missing, unreadable or names no default), so there is no adhan to play"
-  fail "the app ships no adhan"; ADHAN_OK=0
-elif printf '%s' "$ADHAN_FILE" | grep -Eq '(^|/)[0-9]{6}\.mp3$'; then
-  echo "FAIL: the default adhan is $ADHAN_FILE, which is a Quran ayah file (surah+ayah), not an adhan"
-  fail "the default adhan is a recitation"; ADHAN_OK=0
+echo "--- nothing of this app runs when the app is closed"
+# The adhan used to be proved here: an exact alarm, a boot receiver that re-armed it, and a
+# foreground service that played it and posted a notification. All of that is gone by the owner's rule
+# of 2026-12-11 - no program of ours keeps running in the background or appears in the notification
+# shade - so the row is inverted. It now proves the absence, from the device's own view rather than
+# from the manifest: a manifest can be edited and a package can still be registered somewhere.
+# Three of these came back on 2026-12-12 by the owner's decision, and this list still named all six:
+# run 48934885344 failed on "the installed package still asks for FOREGROUND_SERVICE
+# FOREGROUND_SERVICE_MEDIA_PLAYBACK WAKE_LOCK" after step 21 had already been taught that those three are
+# the product's own decision. Playback and the adhan are different features: a player needs the mediaPlayback
+# type permission, a foreground service and a wake lock or it stops when the screen locks, and carry-on
+# playback and the sleep timer are features asked for by name. The three that stay out are the three that
+# would make something of ours act while the app is closed: a boot receiver, an exact alarm, and a
+# notification that is not the media session's. See .github/android-permissions/nur.txt.
+NOTIF_PERMS="RECEIVE_BOOT_COMPLETED SCHEDULE_EXACT_ALARM POST_NOTIFICATIONS"
+DUMPS=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$DUMPS" ]; then
+  echo "COULD-NOT-RUN: the device would not dump the package, so whether it asks for background permissions was not read"
+  NM=1
 else
-  # Read the archive's own index, not a formatted listing. `unzip -l | awk '{print $4}'` produced an
-  # empty column on this runner and the row turned that into "the APK does not carry
-  # assets/www/adhan/aqib-azeez.mp3" about a file the same APK had just read with unzip -p three lines
-  # above. An index that cannot be read is COULD-NOT-RUN; only an index that was read and does not
-  # name the file is a verdict about the package.
-  ADHAN_INDEX=$(unzip -Z1 "$APK" 2>/dev/null) || ADHAN_INDEX=""
-  if [ -z "$ADHAN_INDEX" ]; then
-    echo "COULD-NOT-RUN: the APK's own file index could not be read (unzip -Z1 printed nothing), so whether the package carries assets/www/$ADHAN_FILE was not established. Nothing on this row is a verdict about the APK."
-    ADHAN_OK=0
-  elif printf '%s\n' "$ADHAN_INDEX" | grep -qx "assets/www/$ADHAN_FILE"; then
-    echo "the default adhan the page declares: $ADHAN_FILE, and the APK's own index names it ($(printf '%s\n' "$ADHAN_INDEX" | grep -c . ) entries in the index)"
-  else
-    echo "FAIL: adhan.json names $ADHAN_FILE but the APK's own index has no assets/www/$ADHAN_FILE"
-    fail "the default adhan file is not in the APK"; ADHAN_OK=0
-  fi
-fi
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-if [ "$ADHAN_OK" = 1 ]; then
-  adb shell am start -n "$ACT" --ez nur_adhan_now true --es nur_adhan_sound "assets/www/$ADHAN_FILE" >/dev/null 2>&1 || true
-fi
-PLAYED=""
-i=0
-while [ $i -lt 10 ]; do
-  sleep 2
-  i=$((i+1))
-  adb logcat -d -s ${TAG}:I > /tmp/nur-adhan.txt 2>/dev/null || true
-  if grep -q "adhan playing from" /tmp/nur-adhan.txt; then PLAYED=1; break; fi
-done
-grep -E "adhan now|adhan playing from|adhan clock position" /tmp/nur-adhan.txt | tail -6 || true
-if [ -n "$PLAYED" ]; then
-  # Two readings of the player's own clock, each with the logcat time it was written. The old check
-  # demanded a flat +1500 ms between the first and last reading, and on 9 Dec it failed a player whose
-  # position went 4204 -> 5205 in 1001 ms of wall time, because it only had two readings one second
-  # apart. A fixed threshold measures how often the app logs, not whether the audio advanced. The clock
-  # has to be compared with the time that actually passed - and on an emulator with no audio device
-  # ("Could not init `pa' audio driver", pulseaudio failing to get a context) the clock is the only
-  # proof there is, so it has to be a fair one.
-  N=0; ATTEMPT=0
-  while [ "$ATTEMPT" -lt 3 ] && [ "$N" -lt 2 ]; do
-    ATTEMPT=$((ATTEMPT+1))
-    sleep 4
-    adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
-    POS=$(awk '/adhan clock position=[0-9]+/ {
-        split($2,t,":"); ms=((t[1]*3600+t[2]*60+t[3])*1000);
-        match($0,/position=[0-9]+/); pos=substr($0,RSTART+9,RLENGTH-9);
-        if (n==0) { fpos=pos; fts=$2; fms=ms }
-        lpos=pos; lts=$2; lms=ms; n++
-      }
-      END { printf "%d %s %s %d %s %s %d\n", n+0, (n?fpos:"none"), (n?fts:"none"), (n?fms:0), (n?lpos:"none"), (n?lts:"none"), (n?lms:0) }' /tmp/nur-adhan2.txt)
-    N=$(printf '%s' "$POS" | cut -d' ' -f1); N=${N:-0}
-    FP=$(printf '%s' "$POS" | cut -d' ' -f2); FTS=$(printf '%s' "$POS" | cut -d' ' -f3); FMS=$(printf '%s' "$POS" | cut -d' ' -f4)
-    LP=$(printf '%s' "$POS" | cut -d' ' -f5); LTS=$(printf '%s' "$POS" | cut -d' ' -f6); LMS=$(printf '%s' "$POS" | cut -d' ' -f7)
-    echo "adhan clock reading $ATTEMPT: ${N} position line(s) in the buffer"
+  BG=""
+  for perm in $NOTIF_PERMS; do
+    printf '%s' "$DUMPS" | grep -q "android.permission.$perm" && BG="$BG $perm"
   done
-  if [ "$N" -ge 2 ]; then
-    WALL=$(( LMS - FMS )); MOVE=$(( LP - FP ))
-    if [ "$WALL" -gt 0 ] && [ "$MOVE" -ge $(( (WALL + 1) / 2 )) ]; then
-      echo "PASS: the declared default adhan ($ADHAN_FILE) played in the app's service - the player's clock moved ${MOVE}ms (${FP}ms at ${FTS} to ${LP}ms at ${LTS}) while ${WALL}ms of wall time passed"
-    else
-      echo "FAIL: the adhan service started but its clock did not keep up with the wall clock: ${FP}ms at ${FTS} to ${LP}ms at ${LTS}, so ${MOVE}ms of position in ${WALL}ms of time"
-      fail "the adhan did not play"
-    fi
-  elif [ "$N" -eq 1 ]; then
-    echo "NOT MEASURED: the adhan reported playing and logged exactly one clock position (${FP}ms at ${FTS}) in ${ATTEMPT} attempt(s), so movement could not be measured"
-  else
-    echo "FAIL: the app was asked to play the adhan and logged no clock position at all"
-    fail "the adhan did not play"
+  if [ -n "$BG" ]; then
+    echo "FAIL: the installed package still asks for$BG, so a background path is still declared in the bytes that shipped"
+    fail "the package still declares background permissions:$BG"
   fi
-else
-  echo "FAIL: the app was asked to play the adhan and never reported playing it"
-  fail "the adhan did not play"
+  echo "PASS: the installed package asks for none of$NOTIF_PERMS"
 fi
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
-sleep 8
+
+SVCS=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$SVCS" ]; then
+  echo "COULD-NOT-RUN: the device would not list this package's services, so 'it runs nothing' was not measured"
+  NM=1
+else
+  # Not "does any service record name this package" - every WebView app carries Chromium's sandboxed
+  # process service (org.chromium.content.app.SandboxedProcessService0) and androidx carries its own,
+  # and on run 48886920231 this row read that as Nur keeping a background service alive. The question
+  # is whether a service of Nur's own is registered: the adhan service, the alarm path. Library
+  # services are named and exempted rather than silently ignored.
+  # PlaybackService is the one service of Nur's own that is allowed: it exists only while audio is playing,
+  # it is started by the person pressing play and it stops when playback stops. Everything else of Nur's own
+  # still fails - the adhan service, the alarm path, or anything new nobody has written a reason for.
+  OURS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' | grep -v 'com\.aethon\.nur\.PlaybackService' || true)
+  THEIRS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -E 'org\.chromium|androidx\.' || true)
+  if [ -n "$THEIRS" ]; then
+    echo "NOTE: $(printf '%s\n' "$THEIRS" | grep -c . ) service record(s) belong to the WebView or androidx, not to Nur:"
+    printf '%s\n' "$THEIRS" | grep -m3 "ServiceRecord" | sed 's/^/    /'
+  fi
+  if [ -n "$OURS" ]; then
+    echo "FAIL: the device still has a service record for $PKG of Nur's own:"
+    printf '%s\n' "$OURS" | grep -m3 "ServiceRecord" | sed 's/^/    /'
+    fail "a service of Nur's own is registered on the device"
+  else
+    echo "PASS: the device holds no service record of Nur's own"
+  fi
+fi
+
+CH=$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r')
+if [ -z "$CH" ]; then
+  echo "COULD-NOT-RUN: the device would not list notification channels, so 'it posts nothing' was not measured"
+  NM=1
+elif printf '%s' "$CH" | grep -q "pkg=$PKG"; then
+  echo "FAIL: a notification channel still exists for $PKG:"
+  printf '%s\n' "$CH" | grep -m3 "pkg=$PKG" | sed 's/^/    /'
+  fail "this package still owns a notification channel"
+else
+  echo "PASS: no notification channel belongs to $PKG"
+fi
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
+sleep 5
 
 echo "--- evidence"
 EV_N=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
@@ -1488,6 +1676,17 @@ safe_area_check() { # <label>
   local label=$1 rc
   adb shell dumpsys window > "ev/dumpsys-$label.txt" 2>/dev/null || true
   adb logcat -d -s ${TAG}:I > "ev/logcat-$label.txt" 2>/dev/null || true
+  # A frame per case. The geometry below says where the page's boxes are, but FERRY's lesson is that
+  # the only thing that shows a WebView painting over its own padding is the picture - and until now
+  # this row saved no picture at all, so a safe-area finding could not be looked at by anyone.
+  # A frame that was not written is not a frame. `|| true` here used to leave a missing or empty file
+  # behind while the row still said PASS, and the upload would have carried nothing where the picture
+  # should be - the same shape as a read that cannot fail. The geometry verdict below can stand without
+  # it, but a row whose picture is missing is not a clean pass, so it says so.
+  if ! adb exec-out screencap -p > "ev/safe-$label.png" 2>/dev/null || [ ! -s "ev/safe-$label.png" ]; then
+    echo "  $label: NOT MEASURED: the frame for this case could not be captured, so there is no picture of it"
+    NM=1
+  fi
   local size dens
   size=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -E 'size:' | tail -1)
   dens=$(adb shell wm density 2>/dev/null | tr -d '\r' | grep -oE 'density: [0-9]+' | tail -1 | grep -oE '[0-9]+')
@@ -1498,16 +1697,20 @@ safe_area_check() { # <label>
   # What the window reserved is one claim; what the page's own text did with it is another, and the
   # second is what a person sees clipped. The app prints its insets, the dump's bounds are screen
   # pixels, so the two compare directly - no assumption about where the bars are.
-  local ins pt pb cl cr cb
+  local ins pt pb cl cr cb sh
   ins=$(grep -o "insets .*" "ev/logcat-$label.txt" 2>/dev/null | tail -1)
   pt=$(printf '%s' "$ins" | grep -o "padTop=[0-9]*" | cut -d= -f2)
   pb=$(printf '%s' "$ins" | grep -o "padBottom=[0-9]*" | cut -d= -f2)
   cl=$(printf '%s' "$ins" | grep -o "cutoutLeft=[0-9]*" | cut -d= -f2)
   cr=$(printf '%s' "$ins" | grep -o "cutoutRight=[0-9]*" | cut -d= -f2)
+  # The screen height, so the checker can tell a window that ends above the navigation bar from one
+  # that runs under it: the dump is in window coordinates, and on API 34 the window already stops at
+  # the bar. Passing it is what stops the bar being subtracted twice.
+  sh=$(printf '%s' "${size:-}" | grep -oE 'x[0-9]+$' | tr -d x)
   if [ -n "$pt" ] && [ -n "$pb" ]; then
     dump_ui "ev/page-$label.xml"
     cb=$(python3 nur-android-src/gate/screen.py --content-box "ev/page-$label.xml" \
-      "${pt:-0}" "${pb:-0}" "${cl:-0}" "${cr:-0}" 2>/dev/null | head -1)
+      "${pt:-0}" "${pb:-0}" "${cl:-0}" "${cr:-0}" "${sh:-0}" 2>/dev/null | head -1)
     echo "  $label: page text against the space the window reserved (padTop=$pt padBottom=$pb cutout=$cl/$cr): ${cb:-unread}"
     case "$cb" in
       violations=0) : ;;
@@ -1526,12 +1729,21 @@ safe_area_check() { # <label>
 
 SAFE_FAIL=0
 SAFE_UNMEASURED=""
+# The control case used to measure the app in whatever state the row before it left it in. On run
+# 48886920231 that state had the soft keyboard up: the app printed ime=901 padBottom=901, and this
+# case - the only one of the three that did not relaunch - went red while the tall and notch cases,
+# which both force-stop first, passed. A safe-area row measures a freshly opened app or it measures
+# the keyboard test's leftovers.
+adb shell input keyevent 111 >/dev/null 2>&1 || true   # ESC: close any IME left open by an earlier row
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
+sleep 8
 safe_area_check native || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED native"; }
 
 ORIG=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
 if adb shell wm size 1080x2340 >/dev/null 2>&1; then
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
   sleep 8
   safe_area_check tall || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED tall"; }
   [ -n "$ORIG" ] && adb shell wm size "$ORIG" >/dev/null 2>&1 || adb shell wm size reset >/dev/null 2>&1 || true
@@ -1543,7 +1755,7 @@ fi
 if adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall >/dev/null 2>&1 \
    && adb shell cmd overlay list 2>/dev/null | grep -q '\[x\].*cutout.emulation.tall'; then
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
   sleep 8
   safe_area_check notch || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED notch"; }
   adb shell cmd overlay disable com.android.internal.display.cutout.emulation.tall >/dev/null 2>&1 || true

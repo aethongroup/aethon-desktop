@@ -241,18 +241,18 @@ window.LUCIDTR["ne-NP"] = {
  "/undo — take the last change back": "/undo - पछिल्लो परिवर्तन फिर्ता लिनुहोस्",
  "/save — save to this device": "/बचत गर्नुहोस् - यो उपकरणमा बचत गर्नुहोस्",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "अरु केहि पनि एक निर्देशन हो: यो एक पूरै फाइल को रूप मा फिर्ता आउँछ, एक फरक र अनडू संग।",
- "No project open. Start one in Code Canvas.": "कुनै आयोजना खुलेको छैन । कोड क्यानभासमा एउटा सुरु गर्नुहोस्।",
+ "No project open. Start one in Code Canvas.": "कुनै आयोजना खुलेको छैन । Code Canvasमा एउटा सुरु गर्नुहोस्।",
  "lines": "रेखाहरू",
  "Name a file: /open index.html": "फाइलको नाम दिनुहोस्: /open index.html",
  "cut here, the file is longer": "यहाँ काट्नुहोस्, फाइल लामो छ",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "स्यान्डबक्स। यसले यो यन्त्रमा कोड क्यानभास प्रोजेक्ट पढ्छ र सम्पादन गर्छ, अरू केही छैन।",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "स्यान्डबक्स। यसले यो यन्त्रमा Code Canvas प्रोजेक्ट पढ्छ र सम्पादन गर्छ, अरू केही छैन।",
  "Cancel": "रद्द गर्नुहोस्",
  "ran": "दौडियो",
  "Already running. Stop it first.": "पहिले नै चलिरहेको छ। पहिले रोक्नुहोस्।",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "यस परियोजनालाई स्यान्डबक्समा चलाउने हो? यसले तपाईंको फाइलहरू पढ्न वा नेटवर्कमा पुग्न सक्दैन।",
  "Cancelled. Nothing ran.": "रद्द गरियो। केही दौडिएन ।",
  "Could not read the project.": "परियोजना पढ्न सकेन।",
- "The project is empty. Open Code Canvas and write something first.": "आयोजना खाली छ । कोड क्यानभास खोल्नुहोस् र पहिले केहि लेख्नुहोस्।",
+ "The project is empty. Open Code Canvas and write something first.": "आयोजना खाली छ । Code Canvas खोल्नुहोस् र पहिले केहि लेख्नुहोस्।",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "स्यान्डबक्समा चलिरहेको छ। आउटपुट तल देखिन्छ; स्टप इनपुटको छेउमा छ।",
  "Stopped.": "रोकियो।",
  "Undo": "पूर्ववत गर्नुहोस्",
@@ -307,4 +307,4 @@ window.LUCIDTR["ne-NP"] = {
  "Mini games": "मिनी खेलहरू",
  "Small offline games that run inside the app.": "एप भित्र चल्ने साना अफलाइन खेलहरू।",
  "The preview did not open. Try again.": "पूर्वावलोकन खोलिएको छैन। पुन: प्रयास गर्नुहोस्।"
-};
+,"Follow the phone":"फोन पछ्याउनुहोस्","Could not check for updates.":"अद्यावधिकहरूको लागि जाँच गर्न सकिएन।","{n} chats":"{n} च्याटहरू","Attachments not ready":"संलग्नहरू तयार छैनन्","Audio saved ✓":"अडियो सुरक्षित गरियो ✓","Could not add the photo":"फोटो थप्न सकेन","Full backup exported ✓":"पूर्ण ब्याकअप निर्यात गरियो ✓","Kept on your device, and not removed when a chat is deleted.":"तपाईंको यन्त्रमा राखिएको छ, र च्याट मेटाउँदा हटाइएको छैन।","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D पुस्तकालय ल्याउन एक पटक इन्टरनेट चाहिन्छ। त्यस पछि यो क्यासबाट चल्छ।","No conversation":"कुनै कुराकानी छैन","No projects yet":"अहिलेसम्म कुनै परियोजनाहरू छैनन्","No saved attachments yet":"अहिलेसम्म कुनै पनि सुरक्षित गरिएको संलग्नकहरू छैनन्","No saved code yet. In any reply with code, tap “Save code”.":"अहिलेसम्म सुरक्षित गरिएको कोड छैन। कोडको साथ कुनै पनि जवाफमा, \"कोड बचत गर्नुहोस्\" मा ट्याप गर्नुहोस्।","Not a valid backup":"मान्य ब्याकअप छैन","Nothing to read":"पढ्नको लागि केहि छैन","Popup blocked":"पपअप अवरुद्ध","Preparing…":"तयारी गर्दै...","Project name":"परियोजना नाम","Projects group chats. Deleting a project only removes its name; the chats stay.":"परियोजना समूह च्याट। परियोजना मेटाउँदा यसको नाम मात्र हट्छ; कुराकानी रहन्छ।","Removed; chats kept":"हटाइयो; च्याट राखियो","Restored — reloading":"पुनर्स्थापित - पुन: लोड गर्दै","Save audio":"अडियो बचत गर्नुहोस्","Saved to codes":"कोडहरूमा सुरक्षित गरियो","code":"कोड"};

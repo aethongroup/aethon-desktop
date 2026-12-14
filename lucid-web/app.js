@@ -318,6 +318,7 @@ const DICT = {
     you: 'You', saved: 'Saved', deleted: 'Deleted', rename: 'Rename', del: 'Delete',
     pin: 'Pin', unpin: 'Unpin', folder: 'Folder', moveTo: 'Move to',
     noFolder: 'No folder', exportChat: 'Export chat', micDenied: 'Microphone permission needed',
+    account: 'Account', signIn: 'Sign in',
     voiceUnsupported: 'Voice is not supported in this browser. Try Chrome.',
     listening: 'Listening…', speaking: 'Speaking…', waitReply: 'Thinking…'
   }
@@ -731,6 +732,61 @@ function relDay(n) {
    follows the interface language. A chip the person named carries their word and is painted as
    written. The invariant that keeps the two apart: a rename writes name and deletes seed. */
 function folderLabel(f) { return (f && f.seed) ? t(f.seed) : ((f && f.name) || ''); }
+/* A toast that carries an action. Deletion of a folder is undone here rather than behind a confirm dialog:
+   a folder is one tap to recreate, so the confirmation belongs after the fact, where the person still has
+   the thing in front of them. Eight seconds is long enough to notice, short enough not to linger. */
+function toastAction(msg, label, fn, ms) {
+  const box = $('#toasts');
+  const n = el('div', 'toast toast-act');
+  n.appendChild(el('span', '', esc(msg)));
+  const b = el('button', 'toast-btn', esc(label));
+  b.onclick = () => { try { fn(); } finally { n.remove(); } };
+  n.appendChild(b);
+  box.appendChild(n);
+  setTimeout(() => { n.style.opacity = '0'; n.style.transition = 'opacity .3s'; setTimeout(() => n.remove(), 320); }, ms || 8000);
+}
+
+/* Creating a folder: one field, one button. A folder holds chats that already exist, so there is nothing
+   else to ask for here. */
+function openFolderSheet() {
+  const sheet = el('div', 'sheet');
+  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(t('folder'))}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="row"><input id="folderName" type="text" maxlength="40" autocomplete="off" aria-label="${esc(t('folder'))}" placeholder="${esc(t('folder'))}"></label>
+    <div class="row folder-save"><button class="ghost-btn" id="folderSave">${esc(t('Save'))}</button></div></div>`;
+  const input = sheet.querySelector('#folderName');
+  const close = () => sheet.remove();
+  const commit = () => {
+    const name = (input.value || '').trim().slice(0, 40);
+    if (!name) { input.focus(); return; }
+    S.folders.push({ id: uid(), name });
+    save(); renderAll(); close();
+  };
+  sheet.querySelector('#folderSave').onclick = commit;
+  input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } };
+  sheet.querySelector('[data-x]').onclick = close;
+  sheet.onclick = (e) => { if (e.target === sheet) close(); };
+  document.body.appendChild(sheet);
+  setTimeout(() => input.focus(), 30);
+}
+
+/* Deleting a folder never deletes a chat: its chats go to All, and the whole thing comes back on Undo -
+   the folder, its name, and which chats were in it. */
+function deleteFolder(f) {
+  const idx = S.folders.findIndex(x => x.id === f.id);
+  if (idx < 0) return;
+  const snapshot = Object.assign({}, f);
+  const moved = S.chats.filter(c => c.folder === f.id).map(c => c.id);
+  const label = folderLabel(f);
+  S.folders.splice(idx, 1);
+  moved.forEach(id => { const c = S.chats.find(x => x.id === id); if (c) c.folder = null; });
+  if (filterFolder === f.id) filterFolder = null;
+  save(); renderAll();
+  toastAction(trText(t('del')) + ' · ' + label, trText(t('Undo')), () => {
+    S.folders.splice(Math.min(idx, S.folders.length), 0, snapshot);
+    moved.forEach(id => { const c = S.chats.find(x => x.id === id); if (c) c.folder = snapshot.id; });
+    save(); renderAll();
+  });
+}
 function renderChats() {
   const q = ($('#chatSearch').value || '').trim().toLowerCase();
   const list = $('#chatList'); list.innerHTML = '';
@@ -739,6 +795,15 @@ function renderChats() {
   for (const f of S.folders) {
     folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(trText(folderLabel(f)))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
+  /* The add control sits at the end of the row, as a chip, so it is found by the same look that finds the
+     folders. No long-press: a hidden gesture is a feature nobody finds. */
+  /* "+ Folder", built from two things every pack already has: a plus sign and the translated word for
+     Folder. A new string would have meant waiting on 102 packs to catch up; this reads as "new folder" in
+     any language the moment the row ships. */
+  folders.appendChild(Object.assign(el('button', 'folder-chip folder-add', '+ ' + esc(trText(t('folder')))), {
+    title: t('folder'), 'aria-label': t('folder'),
+    onclick: () => openFolderSheet()
+  }));
 
   let chats = S.chats.slice();
   if (filterFolder) chats = chats.filter(c => c.folder === filterFolder);
@@ -1034,11 +1099,19 @@ function msgNode(m, c) {
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
       <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
-      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
+      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
-  if (m.role !== 'user') { const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); } }
+  if (m.role !== 'user') {
+    /* No visible source block. He asked for it gone, twice and plainly: «مش عايز الحاجات دي تكون موجودة» -
+       neither the numbered chips inside the reply nor the list of links under it. Both are removed rather
+       than collapsed, because a tap-to-expand version is the same thing in a smaller shape and he did not
+       ask for one. What stays is the grounding itself: m.sources is still attached to the message, still
+       read by the thin-answer check below, and still available to anything internal that needs it. Only the
+       drawing is gone. */
+    const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); }
+  }
   return wrap;
 }
 
@@ -1369,9 +1442,21 @@ async function* callProvider(provider, model, messages, signal) {
 
 let currentAbort = null;
 let generating = false;
+/* Technical detail lives here, never in the conversation: the last 40 events, readable from the
+   console as __lucidDiag(). Nothing renders this. A provider's own words are for us, not for him. */
+const DIAG = [];
+function diag(kind, detail) {
+  try {
+    DIAG.push({ at: new Date().toISOString(), kind: String(kind), detail: String(detail == null ? '' : detail).slice(0, 400) });
+    if (DIAG.length > 40) DIAG.shift();
+    console.warn('[lucid]', kind, detail);
+  } catch (e) {}
+}
+try { window.__lucidDiag = () => DIAG.slice(); } catch (e) {}
 
 async function sendMessage(text, attachments) {
   if (generating) return;
+  stopWanted = false;
   const c = activeChat() || newChat();
   text = (text || '').trim();
   if (!text && (!attachments || !attachments.length)) return;
@@ -1451,9 +1536,18 @@ async function sendMessage(text, attachments) {
       if (acc.trim()) { used = step; break; }
       throw new Error('empty');
     } catch (e) {
-      if (e.name === 'AbortError') { err = 'aborted'; break; }
+      /* Three different things used to share one exit. His own stop is not a failure. An abort he did
+         not ask for is a dropped connection, and the next step in the chain may still answer it, so it
+         goes on rather than ending the turn. Anything else is a provider refusal: recorded, and the
+         chain moves on. None of the three puts a string in front of him. */
+      if (e.name === 'AbortError') {
+        if (stopWanted) { err = 'stopped'; break; }
+        diag('abort', 'abort the user did not ask for: ' + (e.message || 'aborted'));
+        err = 'abort'; continue;
+      }
       if (e.name === 'StallError') { stalled = true; err = 'stalled'; break; }
-      err = e.message || String(e);
+      diag('provider', String((e && e.message) || e));
+      err = 'failed';
     }
   }
   currentAbort = null; generating = false; setSendState(false);
@@ -1476,11 +1570,12 @@ async function sendMessage(text, attachments) {
     aiMsg.provider = (used && used.provider) || 'lucid';
     aiMsg.model = (used && used.model) || 'lucid';
   } else if (!acc.trim()) {
-    aiMsg.error = true;
+    /* What the provider actually said is in __lucidDiag, not here. He gets a sentence he can act on,
+       and the failure never tells him to go and configure a key - that is our job, not his. */
+    aiMsg.error = err !== 'stopped';
     if (stalled) { aiMsg.stalled = true; aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
-    else aiMsg.content = isAr()
-      ? t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' })
-      : t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' });
+    else if (err === 'stopped') aiMsg.content = t('Stopped.');
+    else { diag('chat-failed', err || 'unknown'); aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
   } else if (aiMsg.sources && aiMsg.sources.length && tooThin(acc.trim())) {
     /* A search turn that comes back as one vague word is not an answer: it is the model handing the
        job back. Say that plainly and ask, instead of printing the word and letting the result chips
@@ -1524,7 +1619,10 @@ function setSendState(on) {
   $('#sendIco').innerHTML = on ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>' : '<svg class=\"ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 19V6m0 0l-6 6m6-6l6 6\"/></svg>';
 }
 
-function stopGen() { if (currentAbort) currentAbort.abort(); }
+/* A stop is his action, not a fault. The flag is what lets the failure path tell the two apart, so
+   pressing the square never comes back as an error bubble with a reason string in it. */
+let stopWanted = false;
+function stopGen() { stopWanted = true; if (currentAbort) currentAbort.abort(); }
 
 async function regenerate(msgId) {
   const c = activeChat(); if (!c || generating) return;
@@ -1582,7 +1680,7 @@ function openChatMenu(id) {
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
-    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button>`)).join(' ')}</p></div>`;
+    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<span class="folder-edit"><button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button><button class="icon-btn xs" data-rn="${f.id}" title="${esc(t('rename'))}" aria-label="${esc(t('rename'))}">✎</button><button class="icon-btn xs" data-df="${f.id}" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">✕</button></span>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
@@ -1592,6 +1690,20 @@ function openChatMenu(id) {
   sheet.querySelector('[data-x]').onclick = () => sheet.remove();
   sheet.onclick = (e) => { if (e.target === sheet) sheet.remove(); };
   sheet.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { c.folder = b.dataset.f || null; save(); renderAll(); sheet.remove(); });
+  /* Renaming keeps the chip's id, so every chat already in it stays in it. A seeded chip loses its seed
+     the moment it is renamed: from then on the word is the person's, not the pack's. */
+  sheet.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => {
+    const f = S.folders.find(x => x.id === b.dataset.rn); if (!f) return;
+    const v = prompt(t('rename'), folderLabel(f));
+    if (v === null) return;
+    const name = v.trim().slice(0, 40);
+    if (!name) return;
+    f.name = name; delete f.seed; save(); renderAll(); sheet.remove();
+  });
+  sheet.querySelectorAll('[data-df]').forEach(b => b.onclick = () => {
+    const f = S.folders.find(x => x.id === b.dataset.df); if (!f) return;
+    sheet.remove(); deleteFolder(f);
+  });
   document.body.appendChild(sheet);
 }
 
@@ -1655,7 +1767,12 @@ function fillLangSelect() {
     /* The first row follows the phone, and it is inside the same build so a rebuild cannot lose it.
        A stored choice is the person overriding the device and it wins until they say otherwise; this
        row is how they say otherwise. */
-    const autoOpt = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>';
+    /* Through the packs, not through a language test in the build. The inline branch here was the only
+       place this string existed in English and Arabic and nowhere else, so a kn-IN or ha-NG reader got
+       English and the record did not know the key existed - a build carrying strings the record cannot
+       see is a build that cannot be checked. The Arabic that branch produced is in the ar packs now,
+       so nothing an Arabic reader sees changes. */
+    const autoOpt = '<option value="auto">' + t('Follow the phone') + '</option>';
   sl.innerHTML = autoOpt + html;
   /* The same list, in the sidebar footer. Built here so the two controls cannot drift: one list, one
      set of packs, one promise. */
@@ -1703,7 +1820,10 @@ function syncSettings() {
   $('#setName').value = S.name || '';
   $('#setTheme').value = S.theme;
   $('#setFont').value = S.font;
-  $$('#accents button').forEach(b => b.classList.toggle('on', b.dataset.accent === S.accent));
+  /* The colour row is its own module now (theme/accent-row.js): it owns the palettes and its own saved key,
+     so this only marks the plain swatches if a build still has them. */
+  const _acc = $('#accents');
+  if (_acc) $$('#accents button').forEach(b => b.classList.toggle('on', b.dataset.accent === S.accent));
 }
 
 /* The order and the English source only: labels are resolved with t() where they are drawn, because
@@ -2343,6 +2463,11 @@ function applyTheme() {
      document, which is where "no Arabic, direction ltr" came from. */
   document.documentElement.dir = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang) ? 'rtl' : 'ltr';
   document.querySelector('meta[name=theme-color]').setAttribute('content', th === 'light' ? '#F6F7F9' : '#07070c');
+  /* The account button is a shared component outside this tree, so its two words are handed to it here,
+     from LUCID's own dictionary, in the language the interface is in. It reads the global once, and this
+     runs on every theme and language pass, so a switch is picked up on the next paint and a fresh load is
+     right from the start. Leaving it unset keeps the component exactly as it was. */
+  try { window.DATUM_ACCOUNT_STRINGS = { account: t('account'), signIn: t('signIn') }; } catch (e) {}
   $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
   $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); });
   /* Every attribute that carries text a person can read goes through the same pass, so adding a
@@ -2460,7 +2585,7 @@ function wire() {
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
   $('#setFont').oninput = (e) => { S.font = +e.target.value; save(); applyTheme(); };
-  $('#accents').onclick = (e) => { const b = e.target.closest('[data-accent]'); if (!b) return; S.accent = b.dataset.accent; save(); applyTheme(); syncSettings(); };
+  if ($('#accents')) $('#accents').onclick = (e) => { const b = e.target.closest('[data-accent]'); if (!b) return; S.accent = b.dataset.accent; save(); applyTheme(); syncSettings(); };
 
   
 
@@ -3209,7 +3334,10 @@ async function tmEdit(instruction) {
   } catch (e) {
     tmSetBusy(false);
     block.className = 'tm-b tm-err';
-    block.textContent = (e && e.name === 'AbortError') ? t('Stopped before the file came back.') : t('Could not get the edit: {error}', { error: e.message || e });
+    /* The terminal is a surface he reads too, so the same rule holds here: the reason goes to the log
+       and he gets a sentence. */
+    if (e && e.name === 'AbortError') block.textContent = t('Stopped before the file came back.');
+    else { diag('tm-edit', String((e && e.message) || e)); block.textContent = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
   }
 }
 
@@ -3234,7 +3362,7 @@ function tmDiff() {
 
 function tmSave() {
   try { cvSave(); tmBlock('out', t('Saved to this device.')); }
-  catch (e) { tmBlock('err', t('Could not save: {error}', { error: e.message || e })); }
+  catch (e) { diag('tm-save', String((e && e.message) || e)); tmBlock('err', t('Could not save the file')); }
 }
 
 })();

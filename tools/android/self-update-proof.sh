@@ -197,7 +197,7 @@ dump_ui() {
     echo "resumed activities:"
     adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m3 'ResumedActivity' | sed 's/^/  /' 
     echo "the app's last log lines:"
-    adb logcat -d -t 80 2>/dev/null | grep -iE "${PKG:-nomatch}|chromium|AndroidRuntime" | tail -20 | sed 's/^/  /'
+    adb logcat -d -t 80 2>/dev/null | grep -iE "$PKG|chromium|AndroidRuntime" | tail -20 | sed 's/^/  /'
   } > "$EV/ui-dump-failure.txt" 2>&1 || true
   harness_missing "the UI dump is empty or is not a hierarchy after 3 tries - the harness could not see the screen it was about to tap, so nothing was tapped (ev/ui-dump-failure.txt has uiautomator's own words, what held focus, and the app's last log lines)"
 }

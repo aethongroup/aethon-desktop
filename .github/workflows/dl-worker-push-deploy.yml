@@ -20,8 +20,19 @@ on:
     # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
     # to every branch.
     branches: [main]
+    # What the deploy READS, not only what it writes. Until 2026-12-14 this list was the worker's own
+    # directory, so a change to the generator that decides the router's table landed on main and
+    # deployed nothing - the pipeline believed it had rebuilt something it had not. A build whose own
+    # inputs are not in its filter is the same defect as a check pointed at the wrong file, one level
+    # up. The generator, the modules it imports, and the table it derives from are all inputs here.
     paths:
       - 'tools/release/datum-dl-worker/**'
+      - 'tools/release/derive-downloads.mjs'
+      - 'tools/release/dl-static-rules.mjs'
+      - 'tools/release/duplicate-names.mjs'
+      - 'tools/release/held-dl-paths.mjs'
+      - 'tools/release/iso-parts.mjs'
+      - 'tools/release/tag-families.mjs'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
@@ -128,7 +139,16 @@ jobs:
           if [ "$quiet" = no ]; then
             echo "quiet did not arrive in ${DEADLINE}s; deploying ${pinned:0:9}, which is the newest and is ${age}s old"
           fi
-          echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago"
+          # The pin is a debounce, not a substitute for the push. It moves forward to the newest commit
+          # on main, so the commit this run was created for has to still be in its history; the build
+          # carries the push plus whatever landed while it waited. If that commit is NOT in the history,
+          # main was rewritten while this deploy waited and the tree about to be built is not the one the
+          # push produced. That is the only case this stops for, and it is one command to check.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "$pinned"; then
+            echo "FAIL: $GITHUB_SHA, the commit this run was created for, is not in the history of the pinned ${pinned:0:9} - main was rewritten while this deploy waited, so the tree it would build is not the one the push produced"
+            exit 1
+          fi
+          echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago, and $GITHUB_SHA is in its history"
           echo "sha=$pinned" >> "$GITHUB_OUTPUT"
           echo "age=$age" >> "$GITHUB_OUTPUT"
 
@@ -293,10 +313,18 @@ jobs:
           # with a bare location while /version, which this file answers itself, carries both. Measured
           # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
           # cache-control, which is not the response the /latest branch in worker.js builds.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
-          R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
-          test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
-          echo "$R static /latest rule(s)"
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links 2>&1 | tee /tmp/generate.log
+          # The shape is asserted by tools/release/dl-static-rules.mjs, the one place that holds it, so
+          # this step and dl-route-watch.yml cannot come to require and forbid the same thing again. That
+          # is what happened on 2026-12-14: this step demanded forty per-product /latest lines while the
+          # watch demanded zero, and the deploy could not pass while both were true. Its own reason is
+          # written to the file the rollback report reads, so a failure here names itself instead of
+          # being described later as a readback that failed without naming a route.
+          RULES=tools/release/datum-dl-worker/public/_redirects
+          FAILS="$GITHUB_WORKSPACE/deploy-failures.txt"
+          set +e
+          node tools/release/dl-static-rules.mjs --stage worker-assets --redirects "$RULES" --generator-log /tmp/generate.log 2>&1 | tee "$FAILS"
+          exit ${PIPESTATUS[0]}
 
       - name: Deploy the router to both script names it answers on
         shell: bash
@@ -499,9 +527,9 @@ jobs:
           SHORT_PREV=${PREV_AETHON:0:8}
           SERVING=${PREV_AETHON:-none recorded}
           FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
-          TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the post-deploy readback failed on $SHORT_SHA"
+          TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the deploy did not pass on $SHORT_SHA"
           {
-            echo "A push to main deployed the router and the post-deploy readback failed, so the router was put back."
+            echo "A push to main ran the router deploy and it did not pass, so the router was put back."
             echo
             echo "- When: $NOW"
             echo "- Commit: \`$PINNED\`"
@@ -516,8 +544,14 @@ jobs:
               echo '```'
               head -12 "$FAILS"
               echo '```'
+            elif [ -s "$GITHUB_WORKSPACE/deploy-failures.txt" ]; then
+              echo "What failed: the deploy stopped BEFORE the readback ran, and this is what it said:"
+              echo
+              echo '```'
+              head -12 "$GITHUB_WORKSPACE/deploy-failures.txt"
+              echo '```'
             else
-              echo "What failed: the readback step exited non-zero without naming a route; read the run above."
+              echo "What failed: a step exited non-zero without naming a route, and it was not the rule generation or the readback; read the run above."
             fi
             echo
             echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."

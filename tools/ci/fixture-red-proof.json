@@ -1,0 +1,65 @@
+{
+ "note": "One row per gate file whose rule has been seen red in CI, with the case that must fail it, the run that showed it red, and why it is expected to fail. Written so a machine can ask two questions without reworking the format: does this gate file declare a case for each of its rules, and has this named case been seen red. A case that fails for a second reason still counts as red here, which is why expected_failure says what the red must say, not only that it must be red.",
+ "proof_runs": [
+  {
+   "run_id": "48777026579",
+   "workflow": "Workflow hygiene",
+   "ref": "hyg/fixture-red-proof",
+   "date": "2026-12-11",
+   "result": "failure",
+   "note": "Branch carried one deliberately broken rule in each of five gate files and nothing else; the branch was deleted after the run. In the same job as cases 1-4, verdict-summary's six planted verdicts passed 6 of 6, so a broken rule did not skip its neighbours."
+  }
+ ],
+ "proofs": [
+  {
+   "gate": "tools/release/publish-gate-corpus.sh",
+   "case": "a reader that accepts everything",
+   "job_id": "149955448454",
+   "run_id": "48777026579",
+   "date": "2026-12-11",
+   "expected_failure": "exit 1 when the corpus reader accepts every sidecar",
+   "observed": "SELF-TEST FAIL: a reader that accepts everything -> exit 0, wanted 1",
+   "planted": "the corpus reader accepted everything instead of refusing a sidecar it could not verify"
+  },
+  {
+   "gate": "tools/release/console-gate.sh",
+   "case": "nothing arrived",
+   "job_id": "149955448454",
+   "run_id": "48777026579",
+   "date": "2026-12-11",
+   "expected_failure": "exit 1 when the log is empty",
+   "observed": "SELF-TEST FAIL: nothing arrived -> exit 2, wanted 1",
+   "planted": "an empty log returned the wrong exit code, so an empty log could have passed"
+  },
+  {
+   "gate": "tools/release/vendored-live-gate.sh",
+   "case": "one byte different",
+   "job_id": "149955448454",
+   "run_id": "48777026579",
+   "date": "2026-12-11",
+   "expected_failure": "0 missing and 1 stale when one byte differs",
+   "observed": "SELF-TEST FAIL: one byte different -> 0 missing and 0 stale, wanted 0 and 1",
+   "planted": "the comparison could see nothing, so a changed vendored copy compared equal"
+  },
+  {
+   "gate": "gate-common/probe-site.sh",
+   "case": "an HTTP 500 was reported as a runner network failure",
+   "job_id": "149955448454",
+   "run_id": "48777026579",
+   "date": "2026-12-11",
+   "expected_failure": "a site that answers an error is a site verdict, not a runner network verdict",
+   "observed": "SELF-TEST FAIL: an HTTP 500 was reported as a runner network failure",
+   "planted": "the three verdicts collapsed into two, so a site error read as this runner's egress"
+  },
+  {
+   "gate": "tools/release/ensure-release.sh",
+   "case": "concurrent",
+   "job_id": "149955448701",
+   "run_id": "48777026579",
+   "date": "2026-12-11",
+   "expected_failure": "2 legs creating at once leave 1 create and 1 winner",
+   "observed": "SELF-TEST FAIL concurrent: 2 leg(s) said they created it and 2 create(s) actually happened, wanted 1 and 1",
+   "planted": "the lock was removed, so the race twin appears"
+  }
+ ]
+}

@@ -244,18 +244,18 @@ window.LUCIDTR["sk-SK"] = {
  "/undo — take the last change back": "/undo — vziať poslednú zmenu späť",
  "/save — save to this device": "/save — uložiť do tohto zariadenia",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Všetko ostatné je inštrukcia: vráti sa ako celý súbor, s rozdielmi a Vziať späť.",
- "No project open. Start one in Code Canvas.": "Žiadny projekt nie je otvorený. Začnite jeden v Kódovom plátne.",
+ "No project open. Start one in Code Canvas.": "Žiadny projekt nie je otvorený. Začnite jeden v Code Canvas.",
  "lines": "riadky",
  "Name a file: /open index.html": "Zadajte súbor: /open index.html",
  "cut here, the file is longer": "tu skrátené, súbor je dlhší",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Číta a upravuje len projekt Kódového plátna v tomto zariadení, nič iné.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Číta a upravuje len projekt Code Canvas v tomto zariadení, nič iné.",
  "Cancel": "Zrušiť",
  "ran": "spustené",
  "Already running. Stop it first.": "Už beží. Najprv ho zastavte.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Spustiť tento projekt v sandboxe? Nemôže čítať vaše súbory ani na sieť.",
  "Cancelled. Nothing ran.": "Zrušené. Nič sa nespustilo.",
  "Could not read the project.": "Projekt sa nepodarilo prečítať.",
- "The project is empty. Open Code Canvas and write something first.": "Projekt je prázdny. Otvorte Kódové plátno a najprv niečo napíšte.",
+ "The project is empty. Open Code Canvas and write something first.": "Projekt je prázdny. Otvorte Code Canvas a najprv niečo napíšte.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Beží v sandboxe. Výstup sa objaví nižšie; Zastaviť je vedľa vstupného poľa.",
  "Stopped.": "Zastavené.",
  "Undo": "Vziať späť",
@@ -310,4 +310,4 @@ window.LUCIDTR["sk-SK"] = {
  "Mini games": "Mini hry",
  "Small offline games that run inside the app.": "Malé offline hry, ktoré sa spúšťajú v aplikácii.",
  "The preview did not open. Try again.": "Ukážka sa neotvorila. Skúste to znova."
-};
+,"Follow the phone":"Nasledujte telefón","Could not check for updates.":"Nepodarilo sa skontrolovať aktualizácie.","{n} chats":"{n} rozhovorov","Attachments not ready":"Prílohy nie sú pripravené","Audio saved ✓":"Zvuk bol uložený ✓","Could not add the photo":"Fotku sa nepodarilo pridať","Full backup exported ✓":"Úplná záloha bola exportovaná ✓","Kept on your device, and not removed when a chat is deleted.":"Uloží sa na vašom zariadení a neodstráni sa, keď sa chat odstráni.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Na načítanie 3D knižnice potrebuje internet. Potom sa spustí z vyrovnávacej pamäte.","No conversation":"Žiadna konverzácia","No projects yet":"Zatiaľ žiadne projekty","No saved attachments yet":"Zatiaľ nie sú uložené žiadne prílohy","No saved code yet. In any reply with code, tap “Save code”.":"Zatiaľ nie je uložený žiadny kód. V ľubovoľnej odpovedi s kódom klepnite na „Uložiť kód“.","Not a valid backup":"Neplatná záloha","Nothing to read":"Nič na čítanie","Popup blocked":"Vyskakovacie okno je zablokované","Preparing…":"Pripravuje sa…","Project name":"Názov projektu","Projects group chats. Deleting a project only removes its name; the chats stay.":"Skupinové rozhovory projektov. Vymazaním projektu sa odstráni iba jeho názov; chaty zostanú.","Removed; chats kept":"Odstránené; udržiavané rozhovory","Restored — reloading":"Obnovený — prebitie","Save audio":"Uložiť zvuk","Saved to codes":"Uložené do kódov","code":"kód"};

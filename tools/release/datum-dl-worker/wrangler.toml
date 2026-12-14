@@ -9,3 +9,11 @@ workers_dev = true
 [[analytics_engine_datasets]]
 binding = "DL_ANALYTICS"
 dataset = "dl_requests"
+
+# Build artifacts: one object per published build, read at /artifacts/<run_id>/<filename>.
+# NOT ENABLED YET, on purpose. A binding to a bucket that does not exist fails the deploy of this
+# worker, and this worker is the one serving /dl right now. Uncomment in the same commit that creates
+# the bucket, after the R2 scope probe below has answered 200.
+# [[r2_buckets]]
+# binding = "ARTIFACTS"
+# bucket_name = "aethon-artifacts"

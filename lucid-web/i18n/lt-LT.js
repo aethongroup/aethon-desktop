@@ -244,18 +244,18 @@ window.LUCIDTR["lt-LT"] = {
  "/undo — take the last change back": "/undo — atšauk paskutinį pakeitimą",
  "/save — save to this device": "/save — išsaugok šiame įrenginyje",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Visa kita yra nurodymas: jis grįžta kaip visas failas su skirtumais ir Atšaukti.",
- "No project open. Start one in Code Canvas.": "Nėra atidaryto projekto. Pradėkite vieną Kodo drobėje.",
+ "No project open. Start one in Code Canvas.": "Nėra atidaryto projekto. Pradėkite vieną Code Canvas.",
  "lines": "eilutės",
  "Name a file: /open index.html": "Įvardykite failą: /open index.html",
  "cut here, the file is longer": "nukirpta čia, failas ilgesnis",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Smėlio dėžė. Ji skaito ir redaguoja tik šio įrenginio Kodo drobės projektą, nieko daugiau.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Smėlio dėžė. Ji skaito ir redaguoja tik šio įrenginio Code Canvas projektą, nieko daugiau.",
  "Cancel": "Atšaukti",
  "ran": "įvykdyta",
  "Already running. Stop it first.": "Jau vykdoma. Pirmiausia sustabdykite.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Vykdyti šį projektą smėlio dėžėje? Ji negali skaityti jūsų failų ar pasiekti tinklo.",
  "Cancelled. Nothing ran.": "Atšaukta. Niekas neįvyko.",
  "Could not read the project.": "Nepavyko perskaityti projekto.",
- "The project is empty. Open Code Canvas and write something first.": "Projektas tuščias. Atidarykite Kodo drobę ir pirmiausia ką nors parašykite.",
+ "The project is empty. Open Code Canvas and write something first.": "Projektas tuščias. Atidarykite Code Canvas ir pirmiausia ką nors parašykite.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Vykdoma smėlio dėžėje. Išvestis rodoma žemiau; Stabdyti yra šalia įvesties lauko.",
  "Stopped.": "Sustabdyta.",
  "Undo": "Atšaukti",
@@ -310,4 +310,4 @@ window.LUCIDTR["lt-LT"] = {
  "Mini games": "Mini žaidimai",
  "Small offline games that run inside the app.": "Maži žaidimai neprisijungus, veikiantys programoje.",
  "The preview did not open. Try again.": "Peržiūra neatsidarė. Bandykite dar kartą."
-};
+,"Follow the phone":"Sekite telefoną","Could not check for updates.":"Nepavyko patikrinti, ar yra naujinimų.","{n} chats":"{n} pokalbių","Attachments not ready":"Priedai neparengti","Audio saved ✓":"Garsas išsaugotas ✓","Could not add the photo":"Nepavyko pridėti nuotraukos","Full backup exported ✓":"Eksportuota visa atsarginė kopija ✓","Kept on your device, and not removed when a chat is deleted.":"Saugomas įrenginyje ir nepašalinamas, kai pokalbis ištrinamas.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Norint gauti 3D biblioteką, vieną kartą reikia interneto. Po to jis veikia iš talpyklos.","No conversation":"Jokio pokalbio","No projects yet":"Dar nėra projektų","No saved attachments yet":"Išsaugotų priedų dar nėra","No saved code yet. In any reply with code, tap “Save code”.":"Dar nėra išsaugoto kodo. Bet kuriame atsakyme su kodu palieskite „Išsaugoti kodą“.","Not a valid backup":"Netinkama atsarginė kopija","Nothing to read":"Nėra ką skaityti","Popup blocked":"Iššokantis langas užblokuotas","Preparing…":"Ruošiamasi…","Project name":"Projekto pavadinimas","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projektų grupės pokalbiai. Ištrynus projektą pašalinamas tik jo pavadinimas; pokalbiai lieka.","Removed; chats kept":"Pašalintas; pokalbiai saugomi","Restored — reloading":"Atkurta — perkraunama","Save audio":"Išsaugoti garsą","Saved to codes":"Išsaugota į kodus","code":"kodas"};

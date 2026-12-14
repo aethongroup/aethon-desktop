@@ -244,18 +244,18 @@ window.LUCIDTR["ky-KG"] = {
  "/undo — take the last change back": "/undo — акыркы өзгөртүүнү кайтаруу",
  "/save — save to this device": "/save — ушул түзмөккө сактоо",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Калганынын баары нускама: ал толук файл катары кайтат, өзгөртүүлөр жана Кайтаруу менен.",
- "No project open. Start one in Code Canvas.": "Ачык долбоор жок. Код кенебинде бирөөнү баштаңыз.",
+ "No project open. Start one in Code Canvas.": "Ачык долбоор жок. Code Canvas бирөөнү баштаңыз.",
  "lines": "сап",
  "Name a file: /open index.html": "Файлдын атын айтыңыз: /open index.html",
  "cut here, the file is longer": "бул жерден кесилди, файл узунураак",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Кум кутуча. Бул түзмөктөгү Код кенебинин долбоорун гана окуп, оңдойт, башка эч нерсени.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Кум кутуча. Бул түзмөктөгү Code Canvas долбоорун гана окуп, оңдойт, башка эч нерсени.",
  "Cancel": "Жокко чыгаруу",
  "ran": "иштетилди",
  "Already running. Stop it first.": "Аллакачан иштеп жатат. Адегенде токтотуңуз.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Бул долбоорду кум кутучада иштетесизби? Ал файлдарыңызды окуй албайт жана тармакка чыга албайт.",
  "Cancelled. Nothing ran.": "Иштетүү мүмкүн болбоду. Эч нерсе иштеген жок.",
  "Could not read the project.": "Долбоорду окуу мүмкүн болбоду.",
- "The project is empty. Open Code Canvas and write something first.": "Долбоор бош. Код кенебин ачып, адегенде бир нерсе жазыңыз.",
+ "The project is empty. Open Code Canvas and write something first.": "Долбоор бош. Code Canvas ачып, адегенде бир нерсе жазыңыз.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Кум кутучада иштеп жатат. Чыгарылыш төмөндө көрүнөт; Токтотуу киргизүү талаасынын жанында.",
  "Stopped.": "Токтотулду.",
  "Undo": "Кайтар",
@@ -310,4 +310,4 @@ window.LUCIDTR["ky-KG"] = {
  "Mini games": "Мини оюндар",
  "Small offline games that run inside the app.": "Колдонмонун ичинде иштеген кичинекей оффлайн оюндары.",
  "The preview did not open. Try again.": "Алдын ала көрүү ачылган жок. Кайра аракет кыл."
-};
+,"Follow the phone":"Телефонду ээрчи","Could not check for updates.":"Жаңыртуулар текшерилген жок.","{n} chats":"{n} чаттар","Attachments not ready":"Тиркемелер даяр эмес","Audio saved ✓":"Аудио сакталды ✓","Could not add the photo":"Сүрөт кошулган жок","Full backup exported ✓":"Толук камдык көчүрмө экспорттолду ✓","Kept on your device, and not removed when a chat is deleted.":"Түзмөгүңүздө сакталат жана чат өчүрүлгөндө өчүрүлбөйт.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D китепканасын алуу үчүн бир жолу интернет керек. Андан кийин ал кэштен иштейт.","No conversation":"Сүйлөшүү жок","No projects yet":"Азырынча долбоорлор жок","No saved attachments yet":"Сакталган тиркемелер азырынча жок","No saved code yet. In any reply with code, tap “Save code”.":"Азырынча сакталган код жок. Код менен жооп берсеңиз, \"Кодду сактоо\" баскычын басыңыз.","Not a valid backup":"Жарактуу камдык эмес","Nothing to read":"Окууга эч нерсе жок","Popup blocked":"Калкыма терезе бөгөттөлдү","Preparing…":"Даярдоо…","Project name":"Долбоордун аталышы","Projects group chats. Deleting a project only removes its name; the chats stay.":"Долбоорлордун группалык чаттары. Долбоорду жок кылуу анын атын гана алып салат; чаттар калат.","Removed; chats kept":"алынып салынды; чаттар сакталган","Restored — reloading":"Калыбына келтирилген — кайра жүктөө","Save audio":"Аудио сактоо","Saved to codes":"Коддорго сакталды","code":"код"};

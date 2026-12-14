@@ -190,7 +190,7 @@
     "Scan this code with your authenticator app, or add the key by hand (choose \"enter a setup key\"). Then type the code it shows.": "Scan this code with your authenticator app, or add the key by hand (choose \"enter a setup key\"). Then type the code it shows.",
     "Search nodes": "Search nodes",
     "Search workflow name, error or run id": "Search workflow name, error or run id",
-    "Search workflows (name, tag or node type)": "Search workflows (name, tag or node type)",
+    "Search workflows": "Search workflows",
     "Secrets": "Secrets",
     "Select a node or a connection. ": "Select a node or a connection. ",
     "Send test": "Send test",

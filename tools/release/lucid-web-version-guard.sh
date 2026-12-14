@@ -44,11 +44,24 @@ print(((d or {}).get("version") or "") if isinstance(d,dict) else "")' 2>/dev/nu
 # The build id a commit's tree derives. Extracted from the commit rather than read from the working tree,
 # so the answer is about the commit this run is judging and not about whatever the checkout happens to hold.
 derive_build() { # rev -> the derived id on stdout, empty when it cannot be derived
-  local rev="$1" tmp id
+  local rev="$1" tmp id err
   tmp=$(mktemp -d) || return 1
-  if ! git archive "$rev" 2>/dev/null | tar -x -C "$tmp" 2>/dev/null; then rm -rf "$tmp"; return 1; fi
-  id=$( cd "$tmp" && python3 tools/release/build-id.py lucid --from-tree "$web" 2>/dev/null | tail -1 )
-  rm -rf "$tmp"
+  # A git work tree, not an archive extraction: the id is now the files git tracks, and an extracted archive
+  # has no repository to ask, so the derivation refuses there. Extracting was the same copy assumption that
+  # broke the stamper, and swallowing its error with 2>/dev/null made this guard answer "cannot derive" for a
+  # reason nobody could see - a guard that fails silently reads as protection and is none.
+  if ! git worktree add --detach -q "$tmp" "$rev" 2>/dev/null; then
+    rm -rf "$tmp"; echo "lucid-web-version-guard: git could not make a work tree at $rev, so the commit's id cannot be derived" >&2; return 1
+  fi
+  err=$(mktemp)
+  id=$( cd "$tmp" && python3 tools/release/build-id.py lucid --from-tree "$web" 2>"$err" | tail -1 )
+  if [ -z "$id" ]; then
+    echo "lucid-web-version-guard: the derivation for $rev answered nothing, and said:" >&2
+    tail -5 "$err" >&2
+    id=""
+  fi
+  rm -f "$err"
+  git worktree remove --force "$tmp" 2>/dev/null || rm -rf "$tmp"
   [ -n "$id" ] || return 1
   printf '%s' "$id"
 }

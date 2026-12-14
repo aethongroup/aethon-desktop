@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# The gate, then the one row that has to run in the same emulator session as it.
+#
+# Why a wrapper and not two lines in the workflow: the emulator action runs each line of its `script`
+# input as its own sh -c, so a second line starts in a fresh shell and the gate's exit code is gone.
+# Passing one file keeps "the gate ran and then this row ran" a single command with one exit status.
+#
+# verse-continuity.sh is the NUR lane's row (2026-12-13): the user asked that the recitation not break
+# between verses, the web boundary was measured at 225 and 246 ms of silence, and the packaged app takes
+# a different branch - a local file open - that nobody had measured. Its endings are its own:
+#   0  every measured boundary under 30 ms
+#   1  a boundary at or over 30 ms, or the highlight stopped following: a real defect, so it blocks
+#   3  it could not measure. Named here as NOT MEASURED and it does not block the build, because a row
+#      added tonight cannot be the reason a build that fixes something else does not go out - and a
+#      NOT MEASURED that quietly disappears is the failure this whole file exists to prevent.
+set -uo pipefail
+HERE=$(dirname "$0")
+
+RC=0
+bash "$HERE/gate.sh" || RC=$?
+
+echo
+echo "=== verse continuity: does the packaged recitation run from one verse into the next"
+# Twice, on two surahs. One measurement is a reading; two are the shape of the thing. 113 rather than 108:
+# the row needs four boundaries before it will say anything, and 108 is al-Kawthar, three verses, so it can
+# never supply more than two - on 13 Dec it measured 23 and 6 ms and was then reported NOT MEASURED for the
+# only reason that the surah is too short. 113 is five verses and gives four boundaries; 109 gives five.
+# The user's own instruction after the 108 run was to measure on 113 or 111 and never 108 again.
+VC=0
+for S in 113 109; do
+  echo "--- surah $S"
+  V=0
+  bash "$HERE/verse-continuity.sh" "$S" || V=$?
+  case "$V" in
+    0) echo "PASS [verse continuity $S] every measured verse boundary came in under the bar" ;;
+    1) echo "FAIL [verse continuity $S] a verse boundary measured at or over the bar, or the highlight stopped following - the gaps are printed above"
+       [ "$VC" = 0 ] && VC=1 ;;
+    *) echo "NOT MEASURED [verse continuity $S] the row could not measure the boundary on this run (exit $V). It is named here so it cannot be read as a pass."
+       [ "$VC" = 0 ] && VC=$V ;;
+  esac
+done
+[ "$VC" = 1 ] && [ "$RC" = 0 ] && RC=1
+
+# The offline path, in the same session: does "Available offline" mean anything in the packaged app?
+# offline.js checks window.caches and not whether a service worker controls the page, and in the package
+# the page is served through WebViewAssetLoader - so a download can store 67 MB, the card can say the
+# surah is available offline, and every verse can still go to the network. Only playing one in flight
+# mode answers it. Its endings are its own, and like the continuity row a could-not-measure is named
+# rather than allowed to disappear:
+#   0  a verse played with the phone in flight mode
+#   1  nothing played with no network - the card claims something the package cannot do
+#   3  it could not measure
+echo
+echo "=== offline path: is a downloaded surah playable with no network"
+OF=0
+bash "$HERE/offline-path.sh" || OF=$?
+case "$OF" in
+  0) echo "PASS [offline path] a downloaded surah played with the phone in flight mode" ;;
+  1) echo "FAIL [offline path] nothing played with the network off, so the download card claims what the package cannot do"
+     [ "$RC" = 0 ] && RC=1 ;;
+  *) echo "NOT MEASURED [offline path] the row could not measure it (exit $OF), named here so it cannot be read as a pass"
+     [ "$RC" = 0 ] && RC=$OF ;;
+esac
+
+exit "$RC"

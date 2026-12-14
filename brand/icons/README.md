@@ -20,6 +20,8 @@ wrong icon.
 | prism | https://prism-axd.pages.dev/icon-512.png | manifest.webmanifest icons | already a bare mark |
 | forge | https://aethonforge.pages.dev/icons/forge.svg | link rel=icon type=image/svg+xml | the hexagon is the mark itself, not a plate |
 | sentrix | https://sentrix.aethongroup.workers.dev/icon-512.png | manifest.webmanifest icons | the iridescent infinity ribbon; the page also inlines a webp favicon of the same mark |
+| ferry | the mark decided 2026-12-14, drawn for the app (hexagon with an arrow-shaped void) | android res mipmaps on the `ferry` branch, ferry/page/mark.svg, the site card, desktop build/icon.png | no plate: FERRY has no adaptive icon, so its launcher PNGs are transparent |
+| stash | the mark decided 2026-12-14, drawn for the app (a vessel, open top, tapering body) | stash-android-src/app/res/drawable/ic_launcher_fg.xml, the plated mipmaps, the monochrome set | plated, and the adaptive XML is unchanged: only the foreground moved |
 
 LUCID keeps the live icon-32/180/192/512 and maskable files unchanged and only generates the extra
 sizes and the monochrome silhouette, because its own set is already the correct artwork.

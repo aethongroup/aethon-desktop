@@ -1,0 +1,10 @@
+{
+  "name": "probe",
+  "_comment": "Not a design. This token set exists to prove the runtime style layer works and that a look can be legible: it turns the window dark in both modes and moves the text with it, so the frame cannot be mistaken for the default and nothing a person reads drops below its floor. The looks themselves come from the styles lane.",
+  "bgTop": "#FF0E1420",
+  "bgBottom": "#FF05070A",
+  "text": "#FFF1F7F4",
+  "text_light": "#FFF1F7F4",
+  "dim": "#FF9FB3AC",
+  "dim_light": "#FF9FB3AC"
+}

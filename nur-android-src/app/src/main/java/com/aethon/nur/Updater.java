@@ -38,7 +38,24 @@ import java.net.URL;
 final class Updater {
 
     private static final String TAG = "NUR";
-    private static final String VERSIONS = "https://datum-dl.pages.dev/versions.json";
+    // The router answers one row for this product and platform: product, os, version, tag, repo, file,
+    // url, sha256. Asking it for the row directly means the nesting this file used to walk is gone.
+    // 2026-12-13: this named the Worker host. Measured at 16:12 EET today: datum-dl.pages.dev/version/nur/
+    // android answered 200 application/json naming nur android 1.0.8, and the Worker answered 429 to that
+    // path - it is a routing layer that has been rate-limited and allowance-limited twice this week, and an
+    // address compiled into a shipped app is the worst thing to point at one, because the app cannot change
+    // it from the field. datum-dl.pages.dev answers the same flat row as a static route and costs no Worker
+    // requests. An installed build keeps the old address until it updates itself, so the Worker route has to
+    // keep answering until the field has moved; do not remove it early.
+    private static final String VERSIONS = "https://datum-dl.pages.dev/version/nur/android";
+    // Where a release asset is served, built from the row's tag and file instead of taken from the row's
+    // url. The row's url points at the download router, and the router is a Worker: on a day its daily
+    // allowance is spent it answers 429 to every path, so an app that trusts that url can see that an
+    // update exists and then fail to fetch it until the reset - measured on 13 Dec, 429 from the router
+    // and 200 from this address for the same file in the same minute. This address needs no credentials,
+    // costs the Worker nothing, and serves the identical bytes (checked against the row's sha256).
+    private static final String RELEASE_BASE =
+            "https://github.com/aethongroup/aethon-desktop/releases/download/";
     private static final String PRODUCT = "nur";
     private static final String PLATFORM = "android";
 
@@ -141,30 +158,26 @@ final class Updater {
         } finally {
             c.disconnect();
         }
+        // The address this app asks now answers the row itself: the router publishes one flat object per
+        // product and platform - product, os, version, tag, repo, file, url, sha256 - so there is no
+        // products.<product>.platforms.<platform> to walk. The old shape is not tried as a fallback on
+        // purpose: a reader that quietly accepts two shapes hides a shape change instead of reporting it.
         JSONObject root = new JSONObject(sb.toString());
-        JSONObject products = root.optJSONObject("products");
-        if (products == null) throw new Exception("the version list carries no products");
-        JSONObject product = products.optJSONObject(PRODUCT);
-        if (product == null) throw new Exception("the version list carries no products." + PRODUCT);
-        // The feed publishes products.<product>.platforms.<platform>. That is one shape for every
-        // product, and datum-dl, the store and the site all read it - so this app was the side that
-        // was wrong when it read products.<product>.android and found nothing there, on every check,
-        // and reported "no nur android build is listed" as if the feed were empty.
-        //
-        // No fallback to the old path on purpose: a reader that quietly tries two shapes hides a
-        // shape change instead of reporting it, which is exactly how this one stayed invisible.
-        JSONObject platforms = product.optJSONObject("platforms");
-        if (platforms == null) {
-            throw new Exception("the " + PRODUCT + " entry carries no platforms object; it has "
-                    + keys(product));
-        }
-        JSONObject entry = platforms.optJSONObject(PLATFORM);
-        if (entry == null) {
-            throw new Exception("the feed carries no products." + PRODUCT + ".platforms." + PLATFORM
-                    + "; platforms has " + keys(platforms));
+        JSONObject entry = root;
+        if (!root.has("version")) {
+            throw new Exception("the router's row for " + PRODUCT + "/" + PLATFORM
+                    + " carries no version; it has " + keys(root));
         }
         String version = entry.optString("version", "");
+        String tag = entry.optString("tag", "");
+        String file = entry.optString("file", "");
         String url = entry.optString("url", "");
+        // The release asset, not the router: see RELEASE_BASE. A row that names no tag or no file keeps the
+        // url it came with, because a fallback that guesses an address is worse than one that reports the
+        // row it cannot use.
+        if (!tag.isEmpty() && !file.isEmpty()) {
+            url = RELEASE_BASE + tag + "/" + file;
+        }
         if (version.isEmpty() || url.isEmpty()) {
             throw new Exception("products." + PRODUCT + ".platforms." + PLATFORM
                     + " carries no version or no url; it has " + keys(entry));

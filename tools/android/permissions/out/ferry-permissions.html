@@ -1,0 +1,140 @@
+<!-- rendered from ferry.json · read from ferry/android/AndroidManifest.xml @ origin/ferry 1a8155d24, runtime prompt from ferry/android/src/app/ferry/MainActivity.java:158 -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الأذونات · FERRY من DATUM</title>
+<!--
+  One permissions page, written once, filled from a per-product spec by render.mjs.
+
+  It answers three questions and nothing else: what this app can reach, what it will ask for and
+  when, and what it never asks for. It deliberately does not offer buttons that grant anything: the
+  real request is the system's own dialog, raised at the moment of use, and a button here would be a
+  second and weaker path to the same thing.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfaf7;
+    --fg: #14161a;
+    --dim: #5d6470;
+    --rule: #e2ded6;
+    --card: #ffffff;
+    --accent: #2f6b4f;
+    --warn: #8a5a12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a;
+      --fg: #eceef1;
+      --dim: #a2a9b4;
+      --rule: #2a2f36;
+      --card: #1b1f25;
+      --accent: #7fc4a2;
+      --warn: #d8a24a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    padding: 22px 20px calc(28px + env(safe-area-inset-bottom));
+    max-width: 42rem;
+    margin: 0 auto;
+    -webkit-text-size-adjust: 100%;
+  }
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 14px; margin-bottom: 22px; }
+  .mark { font-size: 15px; color: var(--dim); letter-spacing: .02em; }
+  h1 { font-size: 24px; line-height: 1.4; margin: 6px 0 0; font-weight: 700; }
+  .lead { font-size: 17px; margin: 16px 0 0; }
+  h2 {
+    font-size: 18px;
+    margin: 30px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--rule);
+    font-weight: 700;
+  }
+  p { margin: 0 0 12px; }
+  .item {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 0 0 12px;
+  }
+  .item .name { font-weight: 700; font-size: 17px; margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; margin: 0 0 6px; font-size: 15.5px; }
+  .row:last-child { margin-bottom: 0; }
+  .k { color: var(--dim); flex: 0 0 4.7em; }
+  .v { flex: 1 1 auto; }
+  ul { margin: 0; padding-inline-start: 1.15em; }
+  li { margin: 0 0 8px; }
+  li:last-child { margin-bottom: 0; }
+  .note {
+    font-size: 15px;
+    color: var(--dim);
+    margin: 10px 0 0;
+  }
+  .nothing {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 0 0 12px;
+  }
+  .nothing .name { font-weight: 700; margin: 0 0 6px; }
+  footer {
+    margin-top: 34px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    font-size: 14.5px;
+    color: var(--dim);
+  }
+  footer .build { direction: ltr; unicode-bidi: embed; }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">FERRY من DATUM</div>
+  <h1>الأذونات</h1>
+</header>
+
+<p class="lead">هذه الصفحة تقول ثلاثة أشياء فقط: ما يستطيع FERRY الوصول إليه، وما سيطلبه منك ومتى، وما لا يطلبه أبدًا. الطلب الحقيقي يأتي من نظام أندرويد نفسه في اللحظة التي تحتاجه فيها، لا من زر في هذه الصفحة.</p>
+
+<h2>ما سيطلبه منك</h2>
+<div class="item">
+  <p class="name">الإشعارات</p>
+  <div class="row"><span class="k">متى</span><span class="v">عند أول تشغيل، على أندرويد 13 وما بعده</span></div>
+  <div class="row"><span class="k">لماذا</span><span class="v">حتى يظهر شريط تقدّم النقل في شريط الإشعارات، وحتى يستمر النقل بعد أن تنطفئ الشاشة.</span></div>
+  <div class="row"><span class="k">إن رفضت</span><span class="v">يكمل النقل، لكن بلا شريط تقدّم خارج التطبيق.</span></div>
+</div>
+
+<h2>ما يصل إليه دون سؤال</h2>
+<p class="note">هذه تُمنح للتطبيق عند تثبيته، ولا يمكن رفضها واحدة واحدة. ليست اختيارات، ولذلك لا تُعرض كأزرار: هي مذكورة هنا لأنك تستحق أن تعرف ما يستطيع التطبيق الوصول إليه.</p>
+<div class="item">
+  <p class="name">الشبكة المحلية</p>
+  <div class="row"><span class="v">يشغّل خادمًا صغيرًا على جهازك نفسه، على عنوانه المحلي، ليصل إليه المتصفح. ويقرأ حالة الشبكة ليعرف عنوانه على نقطة الاتصال. لا يخرج شيء إلى الإنترنت.</span></div>
+</div>
+<div class="item">
+  <p class="name">خدمة في المقدمة</p>
+  <div class="row"><span class="v">تبقي النقل حيًّا والشاشة منطفئة. هذا سببها الوحيد، وتظهر معها إشعارًا ما دامت تعمل.</span></div>
+</div>
+
+<h2>ما لا يطلبه أبدًا</h2>
+<ul>
+  <li>لا يقرأ التخزين ولا يكتب فيه من تلقاء نفسه. الملفات تصل من منتقي النظام، الذي يمنح كل ملف على حدة.</li>
+  <li>لا يطلب الموقع.</li>
+  <li>لا يطلب الكاميرا ولا الميكروفون.</li>
+  <li>لا يطلب جهات الاتصال ولا الرسائل.</li>
+  <li>لا يطلب الاسم ولا البريد ولا حسابًا.</li>
+</ul>
+
+<footer>
+  <p>FERRY من DATUM. هذه الصفحة جزء من التطبيق نفسه، تُقدَّم من العنوان المحلي، فتعمل بلا إنترنت إطلاقًا.</p>
+  <p class="build">ferry 3ef9d64 · 261211</p>
+</footer>
+</body>
+</html>

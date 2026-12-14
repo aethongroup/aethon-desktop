@@ -37,7 +37,7 @@ public class PlayerActivity extends Activity {
         String path = getIntent().getStringExtra("path");
         File f = path == null ? null : new File(path);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF000000);
+        root.setBackgroundColor(Theme.backdrop());
         setContentView(root);
         if (f == null || !f.exists()) { finish(); return; }
 
@@ -111,8 +111,8 @@ public class PlayerActivity extends Activity {
             }, 500);
         }
 
-        ImageView close = UI.icon(this, R.drawable.ic_close, 0xFFFFFFFF, 20);
-        close.setBackground(Theme.solid(0x66000000, 18));
+        ImageView close = UI.icon(this, R.drawable.ic_close, Theme.onBackdrop(), 20);
+        close.setBackground(Theme.solid(Theme.scrim(), 18));
         close.setPadding(UI.dp(8), UI.dp(8), UI.dp(8), UI.dp(8));
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(UI.dp(36), UI.dp(36));
         clp.gravity = Gravity.TOP | Gravity.END;

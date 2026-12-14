@@ -66,7 +66,11 @@ const ORDER = arg("order", "gaps");
 // name would be sent as a bare code, and the reply would be a guess we cannot check, so
 // those locales are left untouched and reported instead of filled.
 function workerLanguages() {
-  const p = path.join(import.meta.dirname, "..", "worker.js");
+  /* The worker's source lives in aethongroup/prism from 2026-12-14, and aethon-desktop's deploy checks it
+     out at a pin into pinned/. Read that when it is there; --worker-source names it explicitly. There is
+     no copy of the worker in this repository any more, and a fallback to one would be the second copy
+     that made a stale deploy possible in the first place. */
+  const p = arg("worker-source", path.join(process.cwd(), "pinned", "tools", "translation-worker", "worker.js"));
   try {
     const src = fs.readFileSync(p, "utf8");
     const block = src.match(/const LANG_NAMES\s*=\s*\{([\s\S]*?)\};/);
@@ -78,6 +82,10 @@ function workerLanguages() {
   }
 }
 const NAMED = workerLanguages();
+if (!NAMED && !ALLOW_UNNAMED) {
+  console.error("COULD-NOT-RUN: the worker's language table could not be read, so every locale would be sent as a bare code and the reply would be a guess. Check prism out first (the deploy pins it into pinned/) or pass --worker-source <prism>/tools/translation-worker/worker.js. Pass --allow-unnamed if sending bare codes is what you mean.");
+  process.exit(3);
+}
 
 const onlyKeys = arg("keys", "") ? String(arg("keys", "")).split(",").map((s) => s.trim()).filter(Boolean) : null;
 const onlyLocales = arg("locales", "") ? String(arg("locales", "")).split(",").map((s) => s.trim()).filter(Boolean) : null;

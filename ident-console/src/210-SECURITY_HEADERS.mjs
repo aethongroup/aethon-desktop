@@ -1,0 +1,1 @@
+var SECURITY_HEADERS = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy": FRAME_ANCESTORS, "strict-transport-security": "max-age=31536000" };

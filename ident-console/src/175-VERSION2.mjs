@@ -1,0 +1,1 @@
+var VERSION2 = VERSION;

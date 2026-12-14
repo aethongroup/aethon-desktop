@@ -27,3 +27,42 @@ Mono SVG: same silhouette, fill=currentColor. It takes --ac or currentColor, no 
 Where it stops reading: 48 and 32 px read clearly. At 24 px the silhouette and colour split hold but the crossing loses its twist and it looks like a plain S. At 16 px the twist and gloss are gone. Below 24 px use the mono SVG or mono PNG.
 
 Not legal clearance: twisted ribbon loops are crowded (Meta, Copilot, VS Code).
+
+## Where these files come from
+
+`orion-mark-1024.png` and `orion-mark.ico` are **derived**, not original: they are resampled once, with LANCZOS,
+from the 1152x1152 bitmap inside the published ORION Android APK (its launcher/splash resource, the four glass
+circles in a glass tile - the mark chosen on 2026-12-05 and the one the app has shipped since).
+
+The rest of this directory is the earlier **v1 ribbon mark, dropped on 2026-12-06**. It stayed here after the
+drop, and because `orion-desktop.yml` pointed its `icon` input at `orion-mark-1024.png`, every desktop build from
+that day until 2026-12-12 embedded a mark the owner had already moved past. The artifact was never the problem;
+the input was.
+
+Two rules from that, so it does not happen again:
+- the APK's resource is the original. If the mark changes, the APK changes first and these files are derived
+  from it in the same commit, so the two cannot drift apart;
+- an icon check reads the *input* as well as the artifact. A faithful build of a stale file looks exactly like a
+  correct one from the exe's side.
+
+## The .ico, and why its two smallest entries are not the artwork
+
+`orion-mark.ico` is built by `tools/brand/make-desktop-ico.py` from `orion-mark-1024.png`, and its 16 and 32
+entries are **drawn for those sizes** rather than resized down to them. The rest - 48, 64, 128, 256 - are the
+artwork resized.
+
+Measured on 2026-12-12, from the published `ORION-0.5.4-x64.exe`: the exe carried a single 256x256 entry, and
+downscaled the way Windows does it the mark is a four-colour blob at 16 and four soft blobs at 32. Packing the
+same artwork at 16 and 32 does not help - the 16 inside a packed .ico is byte-identical to the 256 downscaled
+at 16, because the mush is the artwork at that size, not the resize. So the two smallest entries drop the outer
+glow, spread the four circles and lift their colours against the dark tile: the same mark, the same four
+circles, the same order and the same colours sampled from the artwork, drawn for a size where the artwork does
+not survive.
+
+Regenerate it, never hand-edit it:
+
+    python3 tools/brand/make-desktop-ico.py --source orion-mark/orion-mark-1024.png \
+        --out orion-mark/orion-mark.ico
+
+The script's self-test proves the one thing worth proving: the drawn 16 differs from the artwork resized to 16.
+If those two ever match, the small sizes are being resized again and nothing was gained.

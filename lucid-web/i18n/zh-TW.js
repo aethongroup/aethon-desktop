@@ -246,18 +246,18 @@ window.LUCIDTR["zh-TW"] = {
  "/undo — take the last change back": "/undo — 復原上一次變更",
  "/save — save to this device": "/save — 儲存到這台裝置",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "其他內容都當作指令：會以完整檔案的形式回傳，並附上差異和復原。",
- "No project open. Start one in Code Canvas.": "沒有開啟的專案。在程式碼畫布裡建立一個。",
+ "No project open. Start one in Code Canvas.": "沒有開啟的專案。在 Code Canvas裡建立一個。",
  "lines": "行",
  "Name a file: /open index.html": "說出檔案名稱：/open index.html",
  "cut here, the file is longer": "此處截斷，檔案更長",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "沙箱。它只讀取和修改這台裝置上的程式碼畫布專案，不碰其他內容。",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "沙箱。它只讀取和修改這台裝置上的 Code Canvas專案，不碰其他內容。",
  "Cancel": "取消",
  "ran": "已執行",
  "Already running. Stop it first.": "已經在執行了。請先停止。",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "在沙箱中執行這個專案？沙箱無法讀取你的檔案，也無法連上網路。",
  "Cancelled. Nothing ran.": "已取消，沒有執行。",
  "Could not read the project.": "無法讀取專案。",
- "The project is empty. Open Code Canvas and write something first.": "專案是空的。先開啟程式碼畫布寫點東西。",
+ "The project is empty. Open Code Canvas and write something first.": "專案是空的。先開啟 Code Canvas寫點東西。",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "正在沙箱中執行。輸出會顯示在下方；停止在輸入框旁邊。",
  "Stopped.": "已停止。",
  "Undo": "復原",
@@ -314,4 +314,4 @@ window.LUCIDTR["zh-TW"] = {
  "The preview did not open. Try again.": "预览没有打开。再试一次。",
  "Project name": "項目名稱",
  "Preparing…": "正在準備…"
-};
+,"Follow the phone":"关注电话","Could not check for updates.":"无法检查更新。","{n} chats":"{n} 条聊天记录","Attachments not ready":"附件未准备好","Audio saved ✓":"音频已保存 ✓","Could not add the photo":"无法添加照片","Full backup exported ✓":"导出完整备份 ✓","Kept on your device, and not removed when a chat is deleted.":"保留在您的设备上，并且不会在删除聊天时删除。","Needs internet once to fetch the 3D library. After that it runs from cache.":"需要一次互联网来获取 3D 库。之后它从缓存运行。","No conversation":"没有对话","No projects yet":"还没有项目","No saved attachments yet":"尚未保存附件","No saved code yet. In any reply with code, tap “Save code”.":"尚未保存代码。在任何带有代码的回复中，点击“保存代码”。","Not a valid backup":"不是有效的备份","Nothing to read":"没什么可读的","Popup blocked":"弹出窗口被阻止","Projects group chats. Deleting a project only removes its name; the chats stay.":"项目群聊。删除项目仅删除其名称；聊天内容仍然存在。","Removed; chats kept":"已删除；保留聊天记录","Restored — reloading":"已恢复——重新加载","Save audio":"保存音频","Saved to codes":"保存到代码","code":"代码"};

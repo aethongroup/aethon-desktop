@@ -59,6 +59,18 @@ This is the shape every host should have once it has a 404.html: the asset miss 
     aethon-translate, aethon-translate-lab   405 on GET
     cortex-cloud-api                         401 unauthenticated
 
+## Addresses that moved - do not re-add the old one
+
+- **CORTEX**: live at `cortex-datum.pages.dev`. `omniverse-6av.pages.dev` was its old project; it does
+  not resolve at all (checked 2026-12-12, DNS failure) and the project is deleted. It is still named in
+  `functions/api/auth/_lib.js`'s origin allowlist and in `tools/clients/verify-clients.mjs`'s header as
+  the deleted project a stale client row pointed at. Nothing on the live site links to it; the only
+  remaining references are docs. If you are about to type it, type `cortex-datum.pages.dev`.
+- **The site's legal pages**: `datumhq.pages.dev/privacy` and `/terms` serve them. The old addresses
+  `datum-legal.pages.dev/datum-site/privacy` and `/datum-site/terms` still answer, but only as a 301 to
+  the site (followed on 2026-12-12). `datum-legal.pages.dev` still serves the IDENT product's own pages
+  at `/ident/privacy` and `/ident/terms`, so the host is live - it is the `datum-site/` paths that moved.
+
 ## Notes that must survive a tidy-up
 
 **The twelve aethon-look projects are a published video's link targets.** They are not experiments
@@ -74,6 +86,16 @@ Their source is gone with that agent's working copy, and there is no reproducibl
 delete them and do not republish them.** If the video is published, those URLs are links in a public
 post; removing a project breaks a link a person may still click. No source is not the same as no
 owner, and here tidying up is the damage.
+
+**Resolved 2026-12-12: all twelve were retired to a 301.** Every one of them still answered 200 with
+the old title and between 121 and 126 visible "aethon" strings, so the choice had stopped being "keep
+the video's previews" and become "keep twelve indexable pages carrying the old company name as the
+first thing a search can find". A 301 answers the worry this note was written for - the video's links
+still resolve, to the current product instead of a stale preview - and it is not a deletion, so
+nothing a person saved answers 404. The retirement is `.github/workflows/retire-pages-host.yml`, one
+rule per project: everything answers 301 to https://datumhq.pages.dev, with an index.html saying where
+the address went for anything that does not follow a redirect. Nothing was reused from the old
+projects; their source is still gone, and this is the one change that does not need it.
 
 **astra-0705b83f.pages.dev is an orphan.** 629 bytes, the "DATUM ASTRA" wordmark, created
 2026-11-29 09:51:23 UTC (11:51 EET), 21 deployments, the last at 2026-12-06 10:33:24 UTC. Nothing links

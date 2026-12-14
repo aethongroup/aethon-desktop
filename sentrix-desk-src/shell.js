@@ -94,6 +94,14 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
       try { e.preventDefault(); } catch (x) {}
       if (!paintedAt) paintedAt = Date.now();
       fadeSplash(true);
+      /* The sentinel has done its job: the shell has seen it and the opening screen is fading. Put the
+         document's own name back. Without this the page's title stays "sx-splash-painted" for the life of
+         the window - preventDefault above keeps it off the OS window, but everything that reads
+         document.title (the desktop app tests on the Windows and macOS lanes, a screen reader, a future
+         window menu) then reads a splash sentinel instead of the product's name. Found on 14 December when
+         both catch-up cuts went red on "the app page is not the console: title sx-splash-painted" while
+         the app itself rendered the console correctly. */
+      try { content.webContents.executeJavaScript('try{document.title=' + JSON.stringify(title) + '}catch(e){}').catch(() => {}); } catch (x) {}
     });
     content.webContents.once('did-finish-load', () => { if (!paintedAt) paintedAt = Date.now(); fadeSplash(true); });
     setTimeout(() => { backstopFired = true; fadeSplash(false); }, 8000);

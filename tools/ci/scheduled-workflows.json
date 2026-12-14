@@ -1,0 +1,109 @@
+{
+  "why": "The scheduled workflows nothing else reads. Every workflow on a cron in this tree is declared here. Twelve of the 22 were named by no reader at all, and three of the twelve are alarms by name: an alarm nobody reads is worse than no alarm, because it is the reason people believe they are covered. Declaring one here is what makes it read: check-scheduled-freshness.py reads the cadence from the workflow's own cron (never from this file), and fails when the newest completed run is older than that cadence allows or concluded anything but success. A workflow that is declared here and has stopped being scheduled is a finding too, so a declaration cannot outlive the cron it was written for. Each entry also names the lane it belongs to, because a red sweep should read as a list of people to ask rather than a list of mysteries: the lane here is the one the workflow serves, taken from its own title and from the last substantive commit on the file, and a lane that disagrees should correct its line rather than let a finding point at the wrong desk.",
+  "watched": {
+    "alhayat-pointer-watch.yml": {
+      "owner": "Al-Hayat lane",
+      "why": "The site pointer against the release lane, every six hours. site/version.json named 2.7.4 while the page offered 2.7.5, so every installed build was told it was current and nobody was offered the update; the derivation lives on one road and the release publishes on another, so only a comparison of production against production sees the seam."
+    },
+    "almahdy-site-deploy.yml": {
+      "owner": "AlMahdy lane",
+      "why": "The Mahdy site is deployed from here on a six-hour cron. If it stops, the site quietly stops updating and every other gate keeps passing on the old build."
+    },
+    "apk-behind-site.yml": {
+      "owner": "CORTEX lane, for every product that packages a web build",
+      "why": "Every published APK against the site it packages, every four hours. The newest APK packaged v88298dc while the site had served vc3ab7e9 since 14:26Z, and the build-time comparison had passed when the artifact was made - a check that grades once, at the moment of writing, is a receipt. A family whose site serves no build id is printed as NOT MEASURED rather than left out."
+    },
+    "asset-immutability.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "Published assets are immutable. A published release that gains or loses an asset is the failure this looks for, and it is only visible by looking on a schedule."
+    },
+    "console-drift.yml": {
+      "owner": "the console lane",
+      "why": "The deployed console is the one in the repo, checked daily. A console that drifts from its tree keeps serving whatever was last uploaded, and nothing in a deploy fails."
+    },
+    "console-record-drift.yml": {
+      "owner": "the console lane",
+      "why": "The console record against what is actually served, hourly. ident-console/provenance.json is written by the deploy lane at upload time, so it is blind to a deploy that went another road; the record is the thing that is wrong when the two disagree, and correcting it to the served bytes is the only direction allowed."
+    },
+    "cortex-site-behind.yml": {
+      "owner": "CORTEX lane",
+      "why": "CORTEX's site is compared with its own tree every two hours. Silence here is the same reading as a clean site, which is exactly the confusion this check exists to end."
+    },
+    "datum-dl-check.yml": {
+      "owner": "DATUM lane",
+      "why": "The datum-dl route alarm. An alarm by name, daily, and nothing read it: a failing alarm looked like a quiet week."
+    },
+    "dl-route-watch.yml": {
+      "owner": "the downloads/router lane",
+      "why": "Download routes, watched when they change, daily. This is the alarm for a route that stops resolving, and a route failing is silent to everyone who already downloaded."
+    },
+    "dl-worker-deploy.yml": {
+      "owner": "the downloads/router lane",
+      "why": "The download router's own deploy and proof, hourly. If it stops running, the router quietly serves an older worker."
+    },
+    "door-reconcile.yml": {
+      "owner": "the downloads/router lane",
+      "why": "The door hands out what the router says is newest, hourly. A stale reconcile leaves people downloading an older build with no error anywhere."
+    },
+    "eon-checks.yml": {
+      "owner": "EON lane",
+      "why": "EON's only checks. They run here because that repo's own Actions never get a runner, so nothing else will ever notice EON falling behind."
+    },
+    "feed-freshness.yml": {
+      "owner": "the updater lane",
+      "why": "Update feeds stay fresh, every fifteen minutes. The update feed is the one thing every installed app reads, so a stale feed is a fleet that stops updating without a single error."
+    },
+    "gate-scripts-org.yml": {
+      "owner": "Abdelrhman Kotb",
+      "why": "The daily read of the organisation's gate scripts. It compares copies across repos, and a copy that drifts is only visible from here."
+    },
+    "hygiene-checks.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "The hygiene coverage record: it reads the runs of every other hygiene job. If this stops, the record that proves the gates ran stops with it, and nothing else reads this file."
+    },
+    "hygiene-full.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "Every gate in the tree, hourly, in a run no push can cancel, and a record on the commit it measured. The per-push verdict loses a race it cannot win - measured 2026-12-11, one push every 110 seconds against a 142-second run - and the daily sweep that did finish was red in seventeen jobs for a day with nothing on any commit saying so. If this stops running, commits stop getting a full verdict and the records stop being written."
+    },
+    "installer-sweep.yml": {
+      "owner": "the installer/release lane",
+      "why": "Every published Windows installer, swept daily. If the sweep stops, an installer that no longer installs goes unnoticed until someone tries it."
+    },
+    "lucid-precache.yml": {
+      "owner": "the LUCID lane, wired by the workflow-hygiene lane",
+      "why": "Every URL in LUCID's service worker precache, every three hours: one redirecting entry fails cache.addAll and the worker never installs, which is invisible on the server and leaves browsers on the previous cache."
+    },
+    "main-push-audit.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "The audit of what landed on main, every two hours. This is the record that answers what changed and when, and a gap in it is invisible."
+    },
+    "nur-apk-behind.yml": {
+      "owner": "Nur lane",
+      "why": "The Nur APK against the site it packages, every two hours. A package behind its site is the failure that reaches a phone."
+    },
+    "platform-freshness.yml": {
+      "owner": "LUCID lane",
+      "why": "Every platform is still publishing, daily. The whole point is the platform that stopped, which by definition produces no failure of its own."
+    },
+    "prism-console-clean.yml": {
+      "owner": "the PRISM lane, wired by the workflow-hygiene lane",
+      "why": "The live app's console, every two hours: no uncaught exception, no console error, and an empty __I18NFAIL. A deploy that ships a broken surface leaves every other gate green, and nobody sees it until a person opens the app and the console by hand."
+    },
+    "route-version-check.yml": {
+      "owner": "the downloads/router lane",
+      "why": "Download routes serve the newest tag, daily. A route pinned to an older tag hands out a build that is not the one published."
+    },
+    "sentrix-console-verify.yml": {
+      "owner": "Sentrix lane",
+      "why": "The Sentrix console deploy check, daily. A console deploy that half-landed leaves a page nobody has opened since."
+    },
+    "update-pointer-check.yml": {
+      "owner": "the updater lane",
+      "why": "The update pointer names a published build, hourly. A pointer at a build that is not published is a broken update for every installed app, and nothing in that flow fails."
+    },
+    "web-drift.yml": {
+      "owner": "LUCID lane",
+      "why": "Packaged page against live site, every three hours, for every product. Drift here is what a person is actually served, which no build-time check can see."
+    }
+  }
+}

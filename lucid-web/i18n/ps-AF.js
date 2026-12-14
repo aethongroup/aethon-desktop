@@ -242,18 +242,18 @@ window.LUCIDTR['ps-AF'] = {
   "/undo — take the last change back": "/بدل کړئ - وروستی بدلون بیرته واخلئ",
   "/save — save to this device": "/ خوندي کړئ - دې وسیله ته خوندي کړئ",
   "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "نور هرڅه یو لارښوونه ده: دا د بشپړ فایل په توګه بیرته راځي، د توپیر او بیرته راوستلو سره.",
-  "No project open. Start one in Code Canvas.": "هیڅ پروژه نه خلاصیږي. په کوډ کینوس کې یو پیل کړئ.",
+  "No project open. Start one in Code Canvas.": "هیڅ پروژه نه خلاصیږي. په Code Canvas کې یو پیل کړئ.",
   "lines": "کرښې",
   "Name a file: /open index.html": "د فایل نوم: /open index.html",
   "cut here, the file is longer": "دلته پرې کړئ، فایل اوږد دی",
-  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "سانډ بکس. دا په دې وسیله د کوډ کینوس پروژه لوستل او ایډیټ کوي، بل څه نه.",
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "سانډ بکس. دا په دې وسیله د Code Canvas پروژه لوستل او ایډیټ کوي، بل څه نه.",
   "Cancel": "لغوه کړئ",
   "ran": "منډه کړه",
   "Already running. Stop it first.": "مخکې روان دی. لومړی یې ودروئ.",
   "Run this project in a sandbox? It cannot read your files or reach the network.": "دا پروژه په شګو بکس کې پرمخ وړئ؟ دا نشي کولی ستاسو فایلونه ولولي یا شبکې ته ورسیږي.",
   "Cancelled. Nothing ran.": "لغوه شو. هیڅ هم ونه شول.",
   "Could not read the project.": "پروژه نشي لوستلی.",
-  "The project is empty. Open Code Canvas and write something first.": "پروژه خالي ده. کوډ کینوس خلاص کړئ او لومړی یو څه ولیکئ.",
+  "The project is empty. Open Code Canvas and write something first.": "پروژه خالي ده. Code Canvas خلاص کړئ او لومړی یو څه ولیکئ.",
   "Running in the sandbox. Output appears below; Stop is next to the input.": "په شګو کې چلول. محصول لاندې ښکاري؛ سټاپ د ان پټ سره نږدې دی.",
   "Stopped.": "ودرېده.",
   "Undo": "بیرته راګرځول",
@@ -308,4 +308,4 @@ window.LUCIDTR['ps-AF'] = {
  "Mini games": "مینی لوبې",
  "Small offline games that run inside the app.": "کوچني آفلاین لوبې چې د اپلیکیشن دننه چلیږي.",
  "The preview did not open. Try again.": "مخکتنه خلاص نه شوه. بیا هڅه وکړئ."
-};
+,"Follow the phone":"تلیفون تعقیب کړئ","Could not check for updates.":"د تازه معلوماتو لپاره چک نشو کولی.","{n} chats":"{n} خبرې اترې","Attachments not ready":"ضمیمې چمتو ندي","Audio saved ✓":"آډیو خوندي شوی ✓","Could not add the photo":"عکس نشي اضافه کولی","Full backup exported ✓":"بشپړ بیک اپ صادر شوی ✓","Kept on your device, and not removed when a chat is deleted.":"ستاسو په وسیله ساتل کیږي، او کله چې چیټ حذف شي نه لرې کیږي.","Needs internet once to fetch the 3D library. After that it runs from cache.":"د 3D کتابتون ترلاسه کولو لپاره یو ځل انټرنیټ ته اړتیا لري. له هغې وروسته دا د کیچ څخه تیریږي.","No conversation":"خبرې اترې نشته","No projects yet":"تراوسه کومه پروژه نشته","No saved attachments yet":"تر اوسه هیڅ خوندي شوي ضمیمې ندي","No saved code yet. In any reply with code, tap “Save code”.":"تر اوسه کوم کوډ خوندي شوی نه دی. د کوډ سره په هر ځواب کې، \"کوډ خوندي کړئ\" ټایپ کړئ.","Not a valid backup":"د اعتبار وړ بیک اپ نه دی","Nothing to read":"د لوستلو لپاره هیڅ شی نشته","Popup blocked":"پاپ اپ بلاک شوی","Preparing…":"چمتو کول…","Project name":"د پروژې نوم","Projects group chats. Deleting a project only removes its name; the chats stay.":"د پروژې ګروپ خبرې. د پروژې حذف کول یوازې د هغې نوم لرې کوي؛ خبرې اترې پاتې دي.","Removed; chats kept":"لرې شوی; چیټونه ساتل","Restored — reloading":"رغول - بیا بارول","Save audio":"آډیو خوندي کړئ","Saved to codes":"په کوډونو کې خوندي شوی","code":"کوډ"};

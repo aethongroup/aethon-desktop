@@ -244,18 +244,17 @@ window.LUCIDTR["fi-FI"] = {
  "/undo — take the last change back": "/undo — peru viimeisin muutos",
  "/save — save to this device": "/save — tallenna tälle laitteelle",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Kaikki muu on ohje: se palaa kokonaisena tiedostona, erot ja Peru mukana.",
- "No project open. Start one in Code Canvas.": "Projektia ei ole auki. Aloita sellainen Koodikankaalla.",
  "lines": "riviä",
  "Name a file: /open index.html": "Nimeä tiedosto: /open index.html",
  "cut here, the file is longer": "katkaistu tästä, tiedosto on pidempi",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Hiekkalaatikko. Se lukee ja muokkaa vain tämän laitteen Koodikangas-projektia, ei muuta.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Hiekkalaatikko. Se lukee ja muokkaa vain tämän laitteen Code Canvas-projektia, ei muuta.",
  "Cancel": "Peruuta",
  "ran": "suoritettu",
  "Already running. Stop it first.": "On jo käynnissä. Pysäytä se ensin.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Suoritetaanko projekti hiekkalaatikossa? Se ei voi lukea tiedostojasi eikä käyttää verkkoa.",
  "Cancelled. Nothing ran.": "Peruutettu. Mitään ei suoritettu.",
  "Could not read the project.": "Projektia ei voitu lukea.",
- "The project is empty. Open Code Canvas and write something first.": "Projekti on tyhjä. Avaa Koodikangas ja kirjoita ensin jotain.",
+ "The project is empty. Open Code Canvas and write something first.": "Projekti on tyhjä. Avaa Code Canvas ja kirjoita ensin jotain.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Suoritetaan hiekkalaatikossa. Tuloste näkyy alla; Pysäytä on syöttökentän vieressä.",
  "Stopped.": "Pysäytetty.",
  "Undo": "Peru",
@@ -309,5 +308,7 @@ window.LUCIDTR["fi-FI"] = {
  "The preview did not open.": "Esikatselu ei avautunut.",
  "Mini games": "Mini pelit",
  "Small offline games that run inside the app.": "Pienet offline-pelit, jotka toimivat sovelluksen sisällä.",
- "The preview did not open. Try again.": "Esikatselu ei avautunut. Yritä uudelleen."
-};
+ "The preview did not open. Try again.": "Esikatselu ei avautunut. Yritä uudelleen.",
+ "Could not check for updates.": "En pystynyt tarkistamaan päivityksiä.",
+ "No project open. Start one in Code Canvas.": "Ei avointa projektia. Aloita yksi Code Canvas:ssa."
+,"Follow the phone":"Seuraa puhelinta","{n} chats":"{n} keskustelua","Attachments not ready":"Liitteet eivät ole valmiita","Audio saved ✓":"Ääni tallennettu ✓","Could not add the photo":"Valokuvaa ei voitu lisätä","Full backup exported ✓":"Täysi varmuuskopio viety ✓","Kept on your device, and not removed when a chat is deleted.":"Säilytetään laitteellasi, eikä sitä poisteta, kun chat poistetaan.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Tarvitsee Internetin kerran hakeakseen 3D-kirjaston. Sen jälkeen se toimii välimuistista.","No conversation":"Ei keskustelua","No projects yet":"Ei vielä projekteja","No saved attachments yet":"Ei vielä tallennettuja liitteitä","No saved code yet. In any reply with code, tap “Save code”.":"Ei vielä tallennettua koodia. Jos vastaat koodilla, napauta \"Tallenna koodi\".","Not a valid backup":"Ei kelvollinen varmuuskopio","Nothing to read":"Ei mitään luettavaa","Popup blocked":"Ponnahdusikkuna estetty","Preparing…":"Valmistellaan…","Project name":"Projektin nimi","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projektien ryhmäkeskustelut. Projektin poistaminen poistaa vain sen nimen; keskustelut jäävät.","Removed; chats kept":"Poistettu; chatit pidetty","Restored — reloading":"Palautettu - uudelleenlataus","Save audio":"Tallenna ääni","Saved to codes":"Tallennettu koodeihin","code":"koodi"};

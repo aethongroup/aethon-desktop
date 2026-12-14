@@ -1,0 +1,1 @@
+var monthKey = /* @__PURE__ */ __name22222222222((ws) => "usage:" + ws + ":" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 7), "monthKey");

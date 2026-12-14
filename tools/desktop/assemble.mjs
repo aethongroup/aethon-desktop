@@ -5,7 +5,7 @@
 // shell in tools/desktop/shell carries the window, the window bar and the navigation rules,
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync, chmodSync } from 'fs';
 import { join, extname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
@@ -14,16 +14,27 @@ import { spawnSync } from 'child_process';
 // drifted the moment a file was added: updatelog.cjs went into the copy list and not into the fixture, so all
 // five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
 // broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
-const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs'];
+const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs', 'deb-after-install.sh'];
+import { declare, fired, dump } from '../ci/refusals.mjs';
 const ENGINE_DIR = arg('engine', false) || '';
 const ENGINE_ENTRY = arg('engine-entry', false) || '';
+// The first three refusals declare themselves by id, as step one of the contract that replaces counting spellings
+// in source text: declare() at the site, fired() in the case that fires it, and --refusals prints both lists so a
+// gate can compare ids instead of reading this file's prose. The other eleven follow the same way, one at a time,
+// and the gate keeps counting by spelling until the last of them is converted - a half-converted file is only
+// dangerous once the gate has switched.
+declare('engine-without-entry', 'FAIL: --engine was given without --engine-entry, so the shell would not know what to start');
+declare('engine-entry-without-engine', 'FAIL: --engine-entry was given without --engine, so there is no engine to ship');
 if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
 if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
 
 // --self-test: every refusal in this file, fired. A refusal nobody has watched fail is a refusal that
 // may never have worked, and this file had seven of them with no case at all until 12 December. Each
 // case assembles from a tree that is broken in exactly one way and requires that exact message back.
-if (process.argv.includes('--self-test')) {
+// --refusals runs the same cases as --self-test and then prints what each declared refusal is and which of them a
+// case fired: a declaration list without the run would say what the file claims, not what its cases exercise.
+const WANT_REFUSALS = process.argv.includes('--refusals');
+if (process.argv.includes('--self-test') || WANT_REFUSALS) {
   const root = mkdtempSync(join(tmpdir(), 'assemble-selftest-'));
   let fails = 0;
   let refusals = 0;
@@ -65,6 +76,26 @@ if (process.argv.includes('--self-test')) {
     const d = tree('win-icon-not-ico');
     const r = run(d, ['--win-icon', join(d, 'icon.png')]);
     expectFail('a --win-icon that is not an .ico is refused', r, 'is not an .ico');
+  }
+  // 0a-engine. The three engine refusals, each fired rather than counted. They were added to the file without
+  //     cases, which the coverage gate reported as 11 refusals against 14 - a rule nobody had watched fail.
+  {
+    const d = tree('engine-without-entry');
+    fired('engine-without-entry');
+    expectFail('--engine without --engine-entry is refused', run(d, ['--engine', join(d, 'renderer')]),
+      'FAIL: --engine was given without --engine-entry');
+  }
+  {
+    const d = tree('engine-entry-without-engine');
+    fired('engine-entry-without-engine');
+    expectFail('--engine-entry without --engine is refused', run(d, ['--engine-entry', 'engine.js']),
+      'FAIL: --engine-entry was given without --engine');
+  }
+  {
+    const d = tree('engine-data-env-shape');
+    expectFail('an --engine-data-env that is not VAR=subdir is refused',
+      run(d, ['--engine', join(d, 'renderer'), '--engine-entry', 'engine.js', '--engine-data-env', 'nope']),
+      'FAIL: --engine-data-env is');
   }
   // 0b. --win-icon given an .ico lands in build/icon.ico and is named in build.win.icon, while the
   //     PNG the app itself loads stays a PNG
@@ -134,6 +165,12 @@ if (process.argv.includes('--self-test')) {
       '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
     expectFail('a no-credit package that still names DATUM is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'still names DATUM');
   }
+  // 8. a template with no deb after-install script, which would ship an app that cannot start
+  {
+    const d = tree('no-deb-after-install');
+    rmSync(join(d, 'template', 'deb-after-install.sh'), { force: true });
+    expectFail('a template with no deb after-install script is refused by name', run(d), 'is missing');
+  }
   // and the control: a good tree assembles, so the cases above are failing for their own reasons
   {
     const d = tree('good');
@@ -143,6 +180,7 @@ if (process.argv.includes('--self-test')) {
   }
 
   rmSync(root, { recursive: true, force: true });
+  if (WANT_REFUSALS) dump();
   if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
   // Counted from the cases that ran, not typed: the number in this line was 7 while there were 9.
   console.log(`self-test: ${refusals} refusals and ${controls} controls, all as expected`);
@@ -252,6 +290,18 @@ mkdirSync(join(out, 'build'), { recursive: true });
 // (app-builder-lib 26.18.0, platformPackager.getResource), so "build/installer-check.nsh" lands on the copy
 // written here.
 copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', 'installer-check.nsh'));
+/* The deb's after-install script, copied beside the nsis include for the same reason: electron-builder
+   resolves it relative to the project, so it has to be in the directory it packages. It sets
+   chrome-sandbox to 4755, which the generated postinst does not do correctly - see the script's header. */
+// Refused by name rather than left to a stack trace: without this file the deb carries electron-builder's own
+// postinst, which always takes the 0755 branch and leaves an app that will not start. On 2026-12-14 the first
+// version of this copy threw ENOENT against a smoke fixture and the red read as "the assembly is broken".
+if (!existsSync(join(template, 'deb-after-install.sh'))) {
+  console.error(`FAIL: ${join(template, 'deb-after-install.sh')} is missing, so the deb would carry electron-builder's own postinst - the one that decides chrome-sandbox's mode by testing user namespaces as root, always takes 0755, and leaves an app that will not start. Refusing to assemble a Linux package without it.`);
+  process.exit(1);
+}
+copyFileSync(join(template, 'deb-after-install.sh'), join(out, 'build', 'after-install.sh'));
+chmodSync(join(out, 'build', 'after-install.sh'), 0o755);
 // splash.html is part of the shell, not of any product: it is the opening screen every product that
 // uses this template gets. It was left out of this list, so the splash window loaded nothing and showed
 // as a white rectangle on a dark product (run 48762711168).
@@ -311,6 +361,9 @@ try {
 // the path has no backslashes. Set as a value here, the serializer owns the escaping and there is no
 // platform on which a path can be a syntax error.
 pkgJson.build.nsis = { ...(pkgJson.build.nsis || {}), include: 'build/installer-check.nsh' };
+/* The deb's own after-install hook. Without it the package installs a chrome-sandbox the ordinary user
+   cannot use, and the app does not start at all. */
+pkgJson.build.deb = { ...(pkgJson.build.deb || {}), afterInstall: 'build/after-install.sh' };
 if (winIcon) {
   // Named relative to the project, like the nsis include above, for the same reason: an absolute path
   // spliced into JSON text is a Windows escape sequence waiting to fail.

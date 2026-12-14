@@ -367,35 +367,10 @@ public class MainActivity extends Activity {
                notification. The shell keeps its own copy either way; this is the second surface. */
             @JavascriptInterface
             public void notifyOs(String title, String body) {
-                try {
-                    if (Build.VERSION.SDK_INT >= 33
-                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                               != PackageManager.PERMISSION_GRANTED) {
-                        Log.i(TAG, "notify skipped: no notification permission");
-                        return;
-                    }
-                    ensureChannel();
-                    Intent open = new Intent(MainActivity.this, MainActivity.class);
-                    open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    int flags = PendingIntent.FLAG_UPDATE_CURRENT
-                            | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, open, flags);
-                    Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                            ? new Notification.Builder(MainActivity.this, CHANNEL_ID)
-                            : new Notification.Builder(MainActivity.this);
-                    b.setSmallIcon(R.mipmap.ic_launcher)
-                     .setContentTitle(title == null || title.isEmpty() ? "ORION" : title)
-                     .setContentText(body == null ? "" : body)
-                     .setAutoCancel(true)
-                     .setContentIntent(pi);
-                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                    if (nm != null) {
-                        nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
-                        Log.i(TAG, "notified " + title);
-                    }
-                } catch (Throwable t) {
-                    Log.i(TAG, "notify failed: " + t);
-                }
+                /* Off by the owner's rule of 2026-12-11: no program of ours appears in the notification
+                   shade. The page keeps its own copy of the notification in the shell; this method stays
+                   because the page calls it, and it posts nothing. */
+                Log.i(TAG, "notification suppressed: " + title);
             }
 
             /* A file the page saved as a blob or a data URL. The download listener cannot fetch those,
@@ -691,11 +666,9 @@ public class MainActivity extends Activity {
         }
 
 
-        ensureChannel();
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
-        }
+        /* No channel and no notification permission prompt: by the owner's rule of 2026-12-11 this app
+           puts nothing in the notification shade, and a prompt for a permission nothing uses is a prompt
+           for nothing. */
 
         goFullScreen();
         Updater.checkQuietly(this, getIntent() != null
@@ -709,18 +682,6 @@ public class MainActivity extends Activity {
      * listener and the focus change - the listener alone can go unserved on a window that is created
      * full screen.
      */
-    private void ensureChannel() {
-        if (Build.VERSION.SDK_INT < 26) return;
-        try {
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-                nm.createNotificationChannel(new NotificationChannel(CHANNEL_ID, "ORION",
-                        NotificationManager.IMPORTANCE_DEFAULT));
-            }
-        } catch (Throwable t) {
-            Log.i(TAG, "channel failed: " + t);
-        }
-    }
 
     /** Anything the page wants in a window of its own belongs to the system browser, not this shell. */
     private void openExternally(Uri uri, String why) {

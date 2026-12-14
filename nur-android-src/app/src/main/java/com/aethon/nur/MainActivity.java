@@ -57,6 +57,14 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     static final String TAG = "NUR";
+    // The one reciter whose recitations are inside the APK. The page asks the CDN for whichever
+    // reciter the person picked, and the bundled files are named only by their six-digit verse id,
+    // so a name test alone answered every reciter with this folder's verse (reported 2026-12-11:
+    // the picker changed the label and the same voice played).
+    // Which reciter the APK actually carries, read from the build's own stamp at startup. Empty when
+    // the build did not record one, and then nothing is answered from the bundle: streaming a voice is
+    // recoverable, playing the wrong voice while the person asked for another is not.
+    volatile String bundledReciter = "";
     /**
      * aapt strips a ".gz" extension from an asset and stores the decompressed bytes under the
      * stem, so the package cannot carry the eight hadith packs under their real names. It carries
@@ -216,6 +224,55 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The page's playback session. The page owns the audio; this owns the right to keep playing
+     * when the screen locks, which a page cannot ask for. The three calls are the whole contract:
+     * the page says when sound starts, when the verse or the story changes, and when it stops -
+     * including when the sleep timer stops it. Absent the page (a WebView that failed to load),
+     * nothing here runs and nothing of ours sits in the background.
+     */
+    public class Playback {
+        @JavascriptInterface
+        public void start(String title, String artist) {
+            PlaybackService.start(MainActivity.this, title, artist);
+        }
+
+        @JavascriptInterface
+        public void update(String title, String artist) {
+            PlaybackService.update(MainActivity.this, title, artist);
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            PlaybackService.stop(MainActivity.this);
+        }
+    }
+
+    /**
+     * The notification's transport buttons, carried back to the page that is actually playing.
+     * Called from the service, so it hops to the UI thread and does nothing if the page is gone.
+     */
+    void pageTransport(final String cmd) {
+        if (web == null || cmd == null) {
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) {
+                    return;
+                }
+                try {
+                    web.evaluateJavascript("(function(){try{if(window.NurPlaybackRemote)"
+                            + "window.NurPlaybackRemote('" + cmd + "')}catch(e){}})()", null);
+                    Log.i(TAG, "transport sent to the page: " + cmd);
+                } catch (Throwable t) {
+                    Log.i(TAG, "transport could not reach the page: " + t);
+                }
+            }
+        });
+    }
+
     /* What this package is, read out of the bundle it carries. The page cannot answer this: its own
        BUILD global is undefined in every build, online or packaged, so asking the page returns
        "build=none" whether the bundle is current or three deployments old - which is exactly what a
@@ -234,7 +291,9 @@ public class MainActivity extends Activity {
             org.json.JSONObject o = new org.json.JSONObject(bo.toString("UTF-8"));
             bundleStamp = o.optString("stamp", "none");
             bundleDeployment = o.optString("deployment", "none");
+            bundledReciter = o.optString("bundled_reciter", "");
             Log.i(TAG, "apk build stamp=" + bundleStamp + " deployment=" + bundleDeployment
+                    + " bundled_reciter=" + bundledReciter
                     + " apk=" + o.optString("apk_version", "none")
                     + " code=" + o.optString("version_code", "none")
                     + " bundle_build=" + o.optString("build", "none")
@@ -250,6 +309,22 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         createdMs = SystemClock.uptimeMillis();
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
+
+        // The page is the instrument for the rows that ask it what it is showing - which language its
+        // chrome is in, where the recitation is being served from - and the devtools channel those rows
+        // read exists only when the app asks for it.
+        //
+        // BuildConfig.DEBUG is part of the condition on purpose. An intent extra is set by whoever
+        // launches the activity, so an extra alone is a switch the attacker's side of the fence
+        // controls: any app on the device could start Nur with webdebug=true and hold the WebView's
+        // devtools socket open, which is read the page's contents and run script in it. A release
+        // build therefore never opens the channel, whatever it is launched with.
+        if (BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("webdebug", false)) {
+            try {
+                android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+                Log.i(TAG, "webview devtools channel open, asked for by the launching intent");
+            } catch (Throwable ignored) { }
+        }
 
         // Edge to edge for real: the window is laid out over the system bars,
         // and the store's own background runs under the status bar, the
@@ -323,10 +398,19 @@ public class MainActivity extends Activity {
                         + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
                         + " cutoutRight=" + cutoutRight + " statusTop=" + statusTop
                         + " padTop=" + top + " padBottom=" + bottom);
-                // The page is kept out of the bars and the cutout by padding the window rather
-                // than by CSS: with the viewport clear of them the WebView reports a zero safe
-                // area, so nothing is counted twice.
-                v.setPadding(cutoutLeft, top, cutoutRight, bottom);
+                // The page is kept out of the bars and the cutout by giving the WebView a viewport
+                // that begins below them - margins on the WebView, not padding on this container.
+                // Padding was the old way and it does not move a WebView's content: on run
+                // 48889927790 the shell reported padTop=126 under the cutout and the page laid out
+                // from 63, the status-bar height, because the WebView painted its page over the
+                // padding. FERRY found the same mechanism in its own footer. The numbers are kept
+                // on the fields so the WebView, which is created after the first frame, gets them
+                // too; nothing in the page has to compute an inset of its own.
+                insetTop = top;
+                insetBottom = bottom;
+                insetLeft = cutoutLeft;
+                insetRight = cutoutRight;
+                applyWebInsets();
                 // Nothing hides the bars from here. When a swipe brings them
                 // back, Android draws them over the page for a few seconds and
                 // takes them away itself; hiding them at this point would kill
@@ -344,6 +428,20 @@ public class MainActivity extends Activity {
                 createWeb();
             }
         }, 32);
+    }
+
+    private int insetTop = 0, insetBottom = 0, insetLeft = 0, insetRight = 0;
+
+    /** Puts the bars' space on the WebView itself, where a page cannot paint over it. */
+    private void applyWebInsets() {
+        if (web == null) return;
+        android.view.ViewGroup.LayoutParams lp = web.getLayoutParams();
+        if (!(lp instanceof android.widget.FrameLayout.LayoutParams)) return;
+        android.widget.FrameLayout.LayoutParams f = (android.widget.FrameLayout.LayoutParams) lp;
+        if (f.topMargin == insetTop && f.bottomMargin == insetBottom
+                && f.leftMargin == insetLeft && f.rightMargin == insetRight) return;
+        f.setMargins(insetLeft, insetTop, insetRight, insetBottom);
+        web.setLayoutParams(f);
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -374,6 +472,10 @@ public class MainActivity extends Activity {
         readBundleStamp();
         web.addJavascriptInterface(new Probe(), "NurProbe");
         web.addJavascriptInterface(new Prayer(), "NurPrayer");
+        web.addJavascriptInterface(new Playback(), "NurPlayback");
+        // The service sends the notification's buttons back through this, and reads it to decide
+        // whether the page may be paused when the app goes to the background.
+        PlaybackService.host = this;
         web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -388,8 +490,15 @@ public class MainActivity extends Activity {
                 String host = u.getHost();
                 if ("everyayah.com".equals(host) || "www.everyayah.com".equals(host)) {
                     String path = u.getPath();
+                    // Only the reciter the bundle actually carries is answered from it. The folder
+                    // in the request is the one thing that tells two reciters apart, because the
+                    // file name is the same verse id under every folder. Any other folder goes to
+                    // the network, which is what the page already says for a streamed voice.
+                    String reciter = bundledReciter;
+                    boolean isBundledReciter = path != null && !reciter.isEmpty()
+                            && path.startsWith("/" + reciter + "/");
                     int slash = path == null ? -1 : path.lastIndexOf('/');
-                    if (slash >= 0 && slash < path.length() - 1) {
+                    if (isBundledReciter && slash >= 0 && slash < path.length() - 1) {
                         String name = path.substring(slash + 1);
                         if (name.matches("[0-9]{6}\\.mp3")) {
                             try {
@@ -446,6 +555,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        applyWebInsets();
 
         /* The page's own account of itself: what it painted, how many cards, which build, and which
            theme it chose against which theme the system reports. Without a bridge those lines are
@@ -1287,10 +1397,19 @@ public class MainActivity extends Activity {
         Updater.onPause();
         // Paired with onResume(), so the WebView's own pause is what the page
         // sees, and its own resume is what brings the page back.
+        // A paused WebView stops its timers, and a page whose timers have stopped cannot run the
+        // sleep timer and cannot carry on into the next act: playback would end at the lock screen
+        // whatever the foreground service was holding. So the page is left running while sound is
+        // playing, and paused as before when nothing is. The service is what keeps the process
+        // alive; this is what keeps the page awake inside it.
         try {
             if (web != null) {
-                web.onPause();
-                Log.i(TAG, "lifecycle web paused");
+                if (PlaybackService.isRunning()) {
+                    Log.i(TAG, "lifecycle web kept running: playback is active");
+                } else {
+                    web.onPause();
+                    Log.i(TAG, "lifecycle web paused");
+                }
             }
         } catch (Throwable ignored) {
         }
@@ -1301,5 +1420,12 @@ public class MainActivity extends Activity {
     protected void onStop() {
         Log.i(TAG, "lifecycle stop");
         super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        // The service outlives this activity while sound is playing, and must not hold a dead one.
+        PlaybackService.host = null;
+        super.onDestroy();
     }
 }

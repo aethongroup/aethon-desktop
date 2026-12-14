@@ -118,7 +118,8 @@ public final class ControlEngine {
 
     public State lastFinished() { return lastFinished; }
 
-    /** What the last look at the screen saw. Shown on the panel when a task fails, and in the log. */
+    /** What the last look at the screen saw. Shown on the panel at every ending - success too - and in
+     *  the log, so the person sees the same evidence we do rather than only the failures. */
     public String lastSearch() { return lastSearch; }
 
     public boolean isRunning() { return worker != null && worker.isAlive(); }
@@ -407,6 +408,15 @@ public final class ControlEngine {
         step(3, "Turning Wi-Fi on");
         if (halted()) return;
         boolean wasOn = checked(sw);
+        /* The finding, for the panel as well as the log. Until now lastSearch was written only when the
+           switch was NOT found, so a task that succeeded left the panel showing the placeholder
+           "no search yet" - the line said nothing because nothing had ever been written to it, and the
+           1.10.20 gate photographed exactly that. A good task owes the person the same evidence a bad one
+           gets: which control it read, what that control said, and what it did to it. */
+        String swLabel = "";
+        try { CharSequence t = sw.getText(); if (t != null) swLabel = t.toString(); } catch (Throwable ignored) { }
+        lastSearch = "the Wi-Fi switch" + (swLabel.isEmpty() ? "" : " (\"" + swLabel + "\")")
+                + " read " + (wasOn ? "on" : "off") + " before I touched it";
         int presses = 0;
         if (!wasOn) {
             if (!pressSwitch(sw)) {
@@ -432,6 +442,10 @@ public final class ControlEngine {
                 }
             }
         }
+
+        lastSearch = lastSearch + "; " + (presses == 0
+                ? "it was already on, so I pressed nothing"
+                : "I pressed it " + presses + " time" + (presses == 1 ? "" : "s"));
 
         step(4, "Checking it stayed on");
         boolean on = settledOn(6000);

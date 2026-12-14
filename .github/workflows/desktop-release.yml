@@ -354,6 +354,15 @@ jobs:
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
           # payload does not record is what caught it, on Windows, on 0.1.5.
+          # A provenance that names a path and no commit cannot be checked against the tag the release
+          # names. On 2026-12-14 FERRY's deb recorded "committed:ferry/page" and finalize refused the whole
+          # release because nothing in the package named the commit it was built from. The fetchers are
+          # per-product and predate this rule, so the commit is added here, where the leg knows which tree
+          # it built - the package then answers the question instead of the note writer giving up on it.
+          if [ "${FETCHED_FROM#committed:}" != "${FETCHED_FROM:-}" ] && [ "${FETCHED_FROM#*@}" = "${FETCHED_FROM}" ]; then
+            FETCHED_FROM="${FETCHED_FROM}@$(git rev-parse HEAD)"
+            echo "provenance: a committed page now names the commit it came from - $FETCHED_FROM"
+          fi
           if [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi
           # No site was given, so the committed page is the only thing this build can have carried. If the
           # fetcher recorded anything else, the package would carry a page from somewhere nobody named, and
@@ -489,6 +498,41 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
           python3 "$GITHUB_WORKSPACE/tools/release/frame-content.py" --self-test
 
+      - name: The deb this leg built leaves chrome-sandbox usable
+        # Build-time, on the package file itself, before anything is installed: the postinst that ships
+        # inside it has to set chrome-sandbox to 4755 and must not set it to 0755 anywhere. The generated
+        # postinst decided that mode by testing unprivileged user namespaces as root, so every package took
+        # the 0755 branch and every one of them was dead on arrival for an ordinary user. Nothing looked
+        # inside the package, which is how that reached four published products.
+        shell: bash
+        run: |
+          set -e
+          bash "$GITHUB_WORKSPACE/tools/release/check-deb-sandbox.sh" --selftest
+          DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          bash "$GITHUB_WORKSPACE/tools/release/check-deb-sandbox.sh" "$DEB"
+
+      - name: The package installs and opens the way a person opens it, sandbox and all
+        # The open check below launches with --no-sandbox, which is the flag that hides this defect, so it
+        # could never have seen it. This one launches the command from the desktop entry the package
+        # installed, with no flags, under its own display, and photographs the window. Then it puts the
+        # defect back on purpose and requires that launch to fail: a proof that cannot see the broken state
+        # is not a proof of the fixed one.
+        shell: bash
+        run: |
+          set -e
+          DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          bash "$GITHUB_WORKSPACE/tools/release/deb-sandbox-proof.sh" \
+            --deb "$DEB" --ev "$GITHUB_WORKSPACE/ev/sandbox" --product "$PRODUCT"
+      - name: Keep the sandbox proof's frame
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-sandbox-proof
+          path: |
+            ev/sandbox/frame-first.png
+            ev/sandbox/*.log
+          if-no-files-found: warn
+
       - name: The deb and the AppImage this leg just built, installed and opened
         # Measured here, before anything is public, on the files this job made. A check that needs a public
         # release either gets skipped or leaks: on 2026-12-13 a two-minute window opened so a download-based
@@ -557,6 +601,23 @@ jobs:
           path: ${{ github.workspace }}/staged/*
           if-no-files-found: error
 
+      - name: The origin this platform's package records
+        # Carried out of the leg on an artifact, because a variable set in one job's shell does not exist in
+        # another job at all. Finalize needs it to write a note that names the commit a site-less product's
+        # page came from, and to check it against what the package says.
+        # shell: bash is not decoration here: the default on a Windows runner is PowerShell, and this step
+        # would then run bash in the wrong interpreter on the one platform where that breaks most quietly.
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/source-origin"
+          printf '%s\n' "${FETCHED_FROM:-}" > "$RUNNER_TEMP/source-origin/${{ github.job }}.txt"
+          echo "this leg's package records: ${FETCHED_FROM:-nothing}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-origin-${{ github.job }}
+          path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
+          if-no-files-found: error
   windows:
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'windows'
@@ -742,6 +803,15 @@ jobs:
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
           # payload does not record is what caught it, on Windows, on 0.1.5.
+          # A provenance that names a path and no commit cannot be checked against the tag the release
+          # names. On 2026-12-14 FERRY's deb recorded "committed:ferry/page" and finalize refused the whole
+          # release because nothing in the package named the commit it was built from. The fetchers are
+          # per-product and predate this rule, so the commit is added here, where the leg knows which tree
+          # it built - the package then answers the question instead of the note writer giving up on it.
+          if [ "${FETCHED_FROM#committed:}" != "${FETCHED_FROM:-}" ] && [ "${FETCHED_FROM#*@}" = "${FETCHED_FROM}" ]; then
+            FETCHED_FROM="${FETCHED_FROM}@$(git rev-parse HEAD)"
+            echo "provenance: a committed page now names the commit it came from - $FETCHED_FROM"
+          fi
           if [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi
           # No site was given, so the committed page is the only thing this build can have carried. If the
           # fetcher recorded anything else, the package would carry a page from somewhere nobody named, and
@@ -883,6 +953,23 @@ jobs:
           path: ${{ github.workspace }}/staged/*
           if-no-files-found: error
 
+      - name: The origin this platform's package records
+        # Carried out of the leg on an artifact, because a variable set in one job's shell does not exist in
+        # another job at all. Finalize needs it to write a note that names the commit a site-less product's
+        # page came from, and to check it against what the package says.
+        # shell: bash is not decoration here: the default on a Windows runner is PowerShell, and this step
+        # would then run bash in the wrong interpreter on the one platform where that breaks most quietly.
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/source-origin"
+          printf '%s\n' "${FETCHED_FROM:-}" > "$RUNNER_TEMP/source-origin/${{ github.job }}.txt"
+          echo "this leg's package records: ${FETCHED_FROM:-nothing}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-origin-${{ github.job }}
+          path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
+          if-no-files-found: error
   mac:
     # A release builds all three; finishing a release whose other legs already published builds one.
     if: inputs.platforms == 'all' || inputs.platforms == 'mac'
@@ -1033,6 +1120,15 @@ jobs:
           # boundary: every note so far fell back to $SITE, the alias, while the package records the
           # address the fetcher actually read. The check that refuses a note naming an address the
           # payload does not record is what caught it, on Windows, on 0.1.5.
+          # A provenance that names a path and no commit cannot be checked against the tag the release
+          # names. On 2026-12-14 FERRY's deb recorded "committed:ferry/page" and finalize refused the whole
+          # release because nothing in the package named the commit it was built from. The fetchers are
+          # per-product and predate this rule, so the commit is added here, where the leg knows which tree
+          # it built - the package then answers the question instead of the note writer giving up on it.
+          if [ "${FETCHED_FROM#committed:}" != "${FETCHED_FROM:-}" ] && [ "${FETCHED_FROM#*@}" = "${FETCHED_FROM}" ]; then
+            FETCHED_FROM="${FETCHED_FROM}@$(git rev-parse HEAD)"
+            echo "provenance: a committed page now names the commit it came from - $FETCHED_FROM"
+          fi
           if [ -n "$FETCHED_FROM" ]; then echo "FETCHED_FROM=$FETCHED_FROM" >> "$GITHUB_ENV"; fi
           # No site was given, so the committed page is the only thing this build can have carried. If the
           # fetcher recorded anything else, the package would carry a page from somewhere nobody named, and
@@ -1174,6 +1270,23 @@ jobs:
           path: ${{ github.workspace }}/staged/*
           if-no-files-found: error
 
+      - name: The origin this platform's package records
+        # Carried out of the leg on an artifact, because a variable set in one job's shell does not exist in
+        # another job at all. Finalize needs it to write a note that names the commit a site-less product's
+        # page came from, and to check it against what the package says.
+        # shell: bash is not decoration here: the default on a Windows runner is PowerShell, and this step
+        # would then run bash in the wrong interpreter on the one platform where that breaks most quietly.
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/source-origin"
+          printf '%s\n' "${FETCHED_FROM:-}" > "$RUNNER_TEMP/source-origin/${{ github.job }}.txt"
+          echo "this leg's package records: ${FETCHED_FROM:-nothing}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-origin-${{ github.job }}
+          path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
+          if-no-files-found: error
   # The three legs publish their own platform, and the release used to go public the moment the
   # first one did: ORION desktop 0.5.2 was downloadable with two of its three platforms for the
   # minutes the mac leg was still building. Every leg now creates the release as a draft, and
@@ -1305,6 +1418,15 @@ jobs:
           path: ${{ github.workspace }}/assets
           merge-multiple: true
         continue-on-error: true   # a platform this run did not build has no artifact, and that is checked below
+      - name: The origin each platform's package records
+        # Carried on artifacts because a variable set in a leg's shell does not exist in this job at all.
+        # A site-less product's note has to name the commit its page came from, and it must be the string
+        # the package actually carries, or the note writer refuses a release whose packages are correct.
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-origin-*
+          path: ${{ runner.temp }}/source-origin
+          merge-multiple: true
       - name: Create the release once, and attach every leg
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1341,18 +1463,33 @@ jobs:
           # where the android lane hit this on 0.1.2; the shared desktop path never got it.
           TAG_SHA=$(git rev-parse HEAD)
           TAG_CREATE=""
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
-            echo "$TAG already exists as a ref; the release will use it"
+          # THE RELEASE MUST NAME THE COMMIT THAT WAS BUILT, and this is where that is decided rather than
+          # assumed. Measured 2026-12-14: eon-desktop-v1.12.21 named a commit whose shared shell is 31,467
+          # bytes with the updater's log inside it, and the packages on every platform carried a 17,576-byte
+          # main.js with no log and no update UI - a tree the release does not name. Nothing compared the two,
+          # so a package that was built from something else published under a tag that says otherwise.
+          if TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
+            if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
+              echo "FAIL: $TAG already names $TAG_REF_SHA, and this job built $TAG_SHA. The release would publish"
+              echo "      a package built from one tree under a tag that names another. Nothing was published."
+              exit 1
+            fi
+            echo "$TAG already exists as a ref on $TAG_SHA, which is what this job built; the release will use it"
           else
             TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
               -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
             echo "creating $TAG on $TAG_SHA: ${TAG_CREATE:-no answer}"
           fi
-          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+          if ! TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
             echo "FAIL: $TAG is not on the remote after creating the ref, and the release below is created with --verify-tag, so it would fail there instead of here. The API said:"
             printf '%s\n' "$TAG_CREATE"
             exit 1
           fi
+          if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
+            echo "FAIL: $TAG resolves to $TAG_REF_SHA after this job built $TAG_SHA. Refusing to publish a package under a tag that names another tree."
+            exit 1
+          fi
+          echo "the release names the tree that was built: $TAG -> $TAG_SHA"
           bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
             --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
@@ -1364,6 +1501,13 @@ jobs:
             echo "FAIL: no leg handed this job an asset, so there is nothing to publish"
             exit 1
           fi
+          # And once more here, because a package uploaded by a leg that skipped the check above would
+          # otherwise pass: what is being uploaded is only evidence if the tag still names the built commit.
+          PUB_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha')
+          if [ "$PUB_SHA" != "$TAG_SHA" ]; then
+            echo "FAIL: $TAG now resolves to $PUB_SHA and this job built $TAG_SHA, so these assets would be published under a tree they were not built from."
+            exit 1
+          fi
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$@"
           # The note is written here, from the payload that is on the release.
           # A product whose page is committed into its tree has no address to name, and the note writer
@@ -1372,6 +1516,19 @@ jobs:
           # unrecorded-site allowance is the writer's own escape for exactly this shape, and it prints the
           # allowance in the note rather than hiding it.
           SOURCE_DESC="${FETCHED_FROM:-$SITE}"
+          # The legs carry what their packages record, and this job has no other way to know it. Prefer it
+          # over a sentence this job would invent: a sentence the packages cannot contain makes the note
+          # writer refuse a release whose packages are right, which is what happened to FERRY on 2026-12-14.
+          if [ -z "$SOURCE_DESC" ] && [ -d "$RUNNER_TEMP/source-origin" ]; then
+            for f in "$RUNNER_TEMP"/source-origin/*.txt; do
+              [ -s "$f" ] || continue
+              v=$(head -1 "$f")
+              [ -n "$v" ] || continue
+              SOURCE_DESC="$v"
+              echo "note: the legs record their page's origin as $SOURCE_DESC"
+              break
+            done
+          fi
           if [ -z "$SOURCE_DESC" ]; then
             # Computed here, not read from an earlier step. HEAD_SHA is set inside another step's shell, and a
             # variable set in one step does not exist in another step's shell at all - it is not empty, it is
@@ -1571,6 +1728,9 @@ jobs:
   platforms-note:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
     name: Publish which platforms the release carries
+    # Ten minutes: it reads the release's assets and writes one line about them. A job with no timeout can sit
+    # in progress forever and look exactly like a job that is working.
+    timeout-minutes: 10
     needs: [finalize]
     if: always() && !cancelled() && inputs.platforms != 'none'
     runs-on: ubuntu-latest

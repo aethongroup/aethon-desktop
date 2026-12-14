@@ -246,18 +246,18 @@ window.LUCIDTR["id-ID"] = {
  "/undo — take the last change back": "/undo — batalkan perubahan terakhir",
  "/save — save to this device": "/save — simpan ke perangkat ini",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Selain itu adalah instruksi: hasilnya kembali sebagai file utuh, dengan diff dan Urungkan.",
- "No project open. Start one in Code Canvas.": "Tidak ada proyek terbuka. Mulai satu di Kanvas Kode.",
+ "No project open. Start one in Code Canvas.": "Tidak ada proyek terbuka. Mulai satu di Code Canvas.",
  "lines": "baris",
  "Name a file: /open index.html": "Sebutkan file: /open index.html",
  "cut here, the file is longer": "dipotong di sini, file lebih panjang",
- "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Hanya membaca dan mengubah proyek Kanvas Kode di perangkat ini, tidak yang lain.",
+ "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "Sandbox. Hanya membaca dan mengubah proyek Code Canvas di perangkat ini, tidak yang lain.",
  "Cancel": "Batal",
  "ran": "dijalankan",
  "Already running. Stop it first.": "Sudah berjalan. Hentikan dulu.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Jalankan proyek ini di sandbox? Sandbox tidak bisa membaca file-mu atau mengakses jaringan.",
  "Cancelled. Nothing ran.": "Dibatalkan. Tidak ada yang dijalankan.",
  "Could not read the project.": "Proyek tidak bisa dibaca.",
- "The project is empty. Open Code Canvas and write something first.": "Proyek kosong. Buka Kanvas Kode dan tulis sesuatu dulu.",
+ "The project is empty. Open Code Canvas and write something first.": "Proyek kosong. Buka Code Canvas dan tulis sesuatu dulu.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Berjalan di sandbox. Keluaran muncul di bawah; Hentikan ada di samping kolom input.",
  "Stopped.": "Dihentikan.",
  "Undo": "Urungkan",
@@ -311,5 +311,6 @@ window.LUCIDTR["id-ID"] = {
  "The preview did not open.": "Pratinjau tidak terbuka.",
  "Mini games": "Permainan mini",
  "Small offline games that run inside the app.": "Game offline kecil yang berjalan di dalam aplikasi.",
- "The preview did not open. Try again.": "Pratinjau tidak terbuka. Coba lagi."
-};
+ "The preview did not open. Try again.": "Pratinjau tidak terbuka. Coba lagi.",
+ "Could not check for updates.": "Saya tidak bisa memeriksa update."
+,"Follow the phone":"Ikuti teleponnya","{n} chats":"{n} obrolan","Attachments not ready":"Lampiran belum siap","Audio saved ✓":"Audio disimpan ✓","Could not add the photo":"Tidak dapat menambahkan foto","Full backup exported ✓":"Cadangan penuh diekspor ✓","Kept on your device, and not removed when a chat is deleted.":"Disimpan di perangkat Anda, dan tidak dihapus saat obrolan dihapus.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Membutuhkan internet sekali untuk mengambil perpustakaan 3D. Setelah itu dijalankan dari cache.","No conversation":"Tidak ada percakapan","No projects yet":"Belum ada proyek","No saved attachments yet":"Belum ada lampiran yang disimpan","No saved code yet. In any reply with code, tap “Save code”.":"Belum ada kode yang disimpan. Dalam balasan apa pun yang berisi kode, ketuk “Simpan kode”.","Not a valid backup":"Bukan cadangan yang valid","Nothing to read":"Tidak ada yang perlu dibaca","Popup blocked":"Munculan diblokir","Preparing…":"Mempersiapkan…","Project name":"Nama proyek","Projects group chats. Deleting a project only removes its name; the chats stay.":"Obrolan grup proyek. Menghapus proyek hanya menghapus namanya; obrolan tetap ada.","Removed; chats kept":"DIHAPUS; obrolan disimpan","Restored — reloading":"Dipulihkan — memuat ulang","Save audio":"Simpan audio","Saved to codes":"Disimpan ke kode","code":"kode"};
