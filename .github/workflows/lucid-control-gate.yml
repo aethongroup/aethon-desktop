@@ -283,7 +283,11 @@ jobs:
           echo "dispatched the LUCID web deploy now that ${{ inputs.tag }} is published"
 
       - name: Ask the download feed to rebuild
-        if: success()
+        # The publish's own condition, not success(): a skipped publish leaves success() true, so this step
+        # ran and waited for the route to carry a version nobody published. EON lost two runs to exactly
+        # that shape on 2026-12-14 (49295525421, 49270234583), where a build-only dispatch went red blaming
+        # the feed for a decision the dispatch made.
+        if: success() && inputs.publish == 'true' && env.GATE_STATE == 'pass'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
