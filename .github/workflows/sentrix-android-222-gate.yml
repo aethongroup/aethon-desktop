@@ -40,8 +40,14 @@ jobs:
           echo '9d7662df827c62864473fcda14f87b21e2e934b97a93e5e6863952a0ab49859b  Sentrix-Android.apk' | sha256sum -c -
           sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-build-tools >/dev/null 2>&1 || true
           unzip -o -q Sentrix-Android.apk classes.dex -d dex
-          strings dex/classes.dex | grep -q 'datum-dl.aethongroup.workers.dev'
-          ! strings dex/classes.dex | grep -q "${DL_WORKER_HOST#https://}"
+          # The dex string table, read rather than streamed through `strings`: with `strings` absent both lines
+          # below answered "not present", which passes the second one for the wrong reason.
+          rc=0; python3 tools/release/dex-strings.py --has 'datum-dl.aethongroup.workers.dev' "dex/classes.dex" || rc=$?
+          if [ "$rc" = 1 ]; then echo "FAIL: the dex does not carry the datum-dl host, so the updater cannot reach its feed"; exit 1; fi
+          if [ "$rc" != 0 ]; then echo "COULD-NOT-RUN: the dex string table could not be read, so whether it carries 'datum-dl.aethongroup.workers.dev' was not measured"; exit 3; fi
+          rc=0; python3 tools/release/dex-strings.py --has "${DL_WORKER_HOST#https://}" "dex/classes.dex" || rc=$?
+          if [ "$rc" = 0 ]; then echo "FAIL: the dex carries the aethon-dl host, which this build must not name"; exit 1; fi
+          if [ "$rc" != 1 ]; then echo "COULD-NOT-RUN: the dex string table could not be read, so whether "${DL_WORKER_HOST#https://}" is absent was not measured"; exit 3; fi
           echo "dex carries the datum-dl host and no aethon-dl host"
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET

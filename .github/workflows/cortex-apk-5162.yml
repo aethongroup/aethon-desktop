@@ -49,8 +49,15 @@ jobs:
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5162/CORTEX-Android-5.16.2.apk | grep -q "versionCode='50'"
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5162/CORTEX-Android-5.16.2.apk | grep -q "versionName='5.16.2'"
           if $ANDROID_HOME/build-tools/34.0.0/aapt2 dump xmltree --file AndroidManifest.xml cx5162/CORTEX-Android-5.16.2.apk | grep -qi debuggable; then echo "public APK is debuggable"; exit 1; fi
-          unzip -p cx5162/CORTEX-Android-5.16.2-gate.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled
-          if unzip -p cx5162/CORTEX-Android-5.16.2.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled; then echo "public APK carries the web debugging hook"; exit 1; fi
+          # The dex string table, read rather than streamed through `strings`: with `strings` absent both lines
+          # below answered "not present", which is a green for the wrong reason on the gate APK and a red for
+          # the wrong reason on the public one.
+          rc=0; python3 tools/release/dex-strings.py --has setWebContentsDebuggingEnabled "cx5162/CORTEX-Android-5.16.2-gate.apk" || rc=$?
+          if [ "$rc" = 1 ]; then echo "FAIL: the gate APK lost the web debugging hook the CDP check needs"; exit 1; fi
+          if [ "$rc" != 0 ]; then echo "COULD-NOT-RUN: the gate APK's dex string table could not be read, so whether it carries setWebContentsDebuggingEnabled was not measured"; exit 3; fi
+          rc=0; python3 tools/release/dex-strings.py --has setWebContentsDebuggingEnabled "cx5162/CORTEX-Android-5.16.2.apk" || rc=$?
+          if [ "$rc" = 0 ]; then echo "FAIL: public APK carries the web debugging hook"; exit 1; fi
+          if [ "$rc" != 1 ]; then echo "COULD-NOT-RUN: the public APK's dex string table could not be read, so whether setWebContentsDebuggingEnabled is absent was not measured"; exit 3; fi
           echo "public APK: not debuggable, no web debugging hook. gate APK: carries the hook for CDP."
       - name: Test helpers
         run: |
