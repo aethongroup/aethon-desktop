@@ -635,7 +635,6 @@ jobs:
               exit 3
             fi
           done
-          fi
           echo "updater feed base: no local proof host in classes.dex"
           # The full edition is a different package with a different audience: it cannot
           # install from a browser, so it is not "an update over the CORTEX on the phone" and
