@@ -14,7 +14,21 @@
 #   - when the diff cannot be read - shallow clone, force-push, a parent that is gone - or either build id comes
 #     back empty, DEPLOY. Skipping is the decision that loses a real change.
 #
-# usage: deploy-guard-content.sh <repo dir> <commit sha>   -> prints "skip=true|false" and a reason
+# --ledger <path>: ask the stamp's own record instead of a hand-kept list. The stamp writes a ledger entry per
+# build (orion-web's tools/build-stamps.json: n, build, by, at). When the entry also carries `files` - the paths
+# that build wrote - the guard's question becomes "is every path this commit changed in this build's entry",
+# answered from the generator's own record. That removes the hand-maintained regex from the call site, which is
+# where it went wrong on 2026-12-14: orion-web passed build.json|version.json|files.txt, and its stamp also
+# writes boot.html, motion.html, opening.html, sw.js, manifest-files.json and the ledger itself, so the guard
+# called a pure stamp commit "source files" and deployed it. It also settles sw.js without weakening the rule
+# that any human sw.js change deploys: if the stamp wrote it and said so, that is a stamp; if a person edited it,
+# the ledger does not contain it.
+#
+# The ledger route only decides when the entry exists AND lists files. Anything else - no ledger, no entry for
+# this build, an entry without a files list - falls through to the list below and says so, because a guard that
+# guesses from a half-written record is worse than one that reads the old rule.
+#
+# usage: deploy-guard-content.sh [--stamp-files '<re>'] [--ledger <path>] <repo dir> <commit sha>
 #        deploy-guard-content.sh --self-test
 set -uo pipefail
 
@@ -24,6 +38,7 @@ set -uo pipefail
 # file either way - it is not part of this list and cannot be moved into it.
 STAMP_FILES=${STAMP_FILES:-'build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'}
 ID_FILES='index\.html'
+LEDGER=${LEDGER:-}
 
 decide() { # <repo> <sha>
   local repo=$1 sha=$2 author files other oldid newid bad f
@@ -38,6 +53,45 @@ decide() { # <repo> <sha>
     return 0
   fi
   echo "files this commit changes:"; printf '%s\n' "$files" | sed 's/^/  /'
+  # The stamp's own record, when the caller named one. Asked first because it is the generator's answer rather
+  # than a second list kept beside the generator.
+  if [ -n "$LEDGER" ]; then
+    local ledger_json entry
+    ledger_json=$(git -C "$repo" show "$sha:$LEDGER" 2>/dev/null) || ledger_json=""
+    if [ -z "$ledger_json" ]; then
+      echo "ledger: $LEDGER is not in this commit, so it cannot say what the stamp wrote; falling back to the list."
+    else
+      entry=$(printf '%s\n' "$ledger_json" | BUILD_ID=$(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p') python3 -c '
+import json, os, sys
+bid = os.environ.get("BUILD_ID", "")
+try:
+    doc = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+rows = doc if isinstance(doc, list) else doc.get("stamps", [])
+for r in rows:
+    if isinstance(r, dict) and r.get("build") == bid:
+        f = r.get("files")
+        if isinstance(f, list) and f:
+            print("\n".join(str(x) for x in f))
+        break
+' 2>/dev/null || true)
+      if [ -n "$entry" ]; then
+        echo "ledger: this build's entry lists $(printf '%s\n' "$entry" | grep -c .) file(s)"
+        uncovered=$(printf '%s\n' "$files" | grep -vxF -f <(printf '%s\n' "$entry") | grep -c . || true)
+        if [ "$uncovered" != "0" ]; then
+          echo "skip=false"
+          echo "DEPLOY: this commit changed paths the build's own ledger entry does not list, so it is not a stamp:"
+          printf '%s\n' "$files" | grep -vxF -f <(printf '%s\n' "$entry") | sed 's/^/  /'
+          return 0
+        fi
+        echo "skip=true"
+        echo "SKIP: every path this commit changed is listed by the build's own ledger entry for $(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p')."
+        return 0
+      fi
+      echo "ledger: $LEDGER has no entry for this build that lists files, so it cannot answer; falling back to the list."
+    fi
+  fi
   other=$(printf '%s\n' "$files" | grep -v -E "^($STAMP_FILES|$ID_FILES)$" | grep -c . || true)
   if [ "$other" != "0" ]; then
     echo "skip=false"; echo "DEPLOY: the CI identity changed source files, so this is not a stamp commit."; return 0
@@ -114,14 +168,63 @@ if [ "${1:-}" = "--self-test" ]; then
   STAMP_FILES='build\.json|version\.json|files\.txt'
   case_it false "with --stamp-files excluding manifest.webmanifest, a manifest-only commit deploys" "$d" "$s"
   STAMP_FILES='build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'
+  # The ledger route. A stamp that writes seven files, of which only three were ever on the list, and that says
+  # so in its own record: this is the orion-web shape that made the list route call a stamp commit "source".
+  ledger_repo(){ # <dir> -> writes a base ledger, commits it, returns nothing
+    mkdir -p "$1/tools"
+    printf '[{"n":1,"build":"v1","by":"deploy","at":"2026-01-01T00:00:00Z","files":["build.json"]}]\n' > "$1/tools/build-stamps.json"
+    printf 'x\n' > "$1/boot.html"
+    git -C "$1" add -A
+    git -C "$1" -c user.name=ci -c user.email=dev@aethongroup.example commit -q -m ledger-base
+  }
+  ledger_stamp(){ # <dir> <files-json-array> -> the stamp commit, returns sha
+    sed -i 's/"v1"/"v2"/' "$1/build.json"
+    sed -i 's/content="v1"/content="v2"/' "$1/index.html"
+    sed -i 's/const C="v1"/const C="v2"/' "$1/sw.js"
+    sed -i 's/boot.html?v=1/boot.html?v=2/' "$1/boot.html"
+    printf '{"build":"v2","files":%s}\n' "$2" >> "$1/tools/build-stamps.json.entry"
+    python3 - "$1" "$2" <<'PY2'
+import json, sys
+d, files = sys.argv[1], json.loads(sys.argv[2])
+p = d + "/tools/build-stamps.json"
+rows = json.load(open(p))
+rows.append({"n": 2, "build": "v2", "by": "deploy", "at": "2026-01-02T00:00:00Z", "files": files})
+json.dump(rows, open(p, "w"), indent=1)
+PY2
+    rm -f "$1/tools/build-stamps.json.entry"
+    git -C "$1" add -A
+    git -C "$1" -c user.name=ci -c user.email=dev@aethongroup.example commit -q -m stamp-with-ledger
+    git -C "$1" rev-parse HEAD
+  }
+  ALL='["build.json","index.html","sw.js","boot.html","tools/build-stamps.json"]'
+  d=$(mk ledgerA); ledger_repo "$d"; s=$(ledger_stamp "$d" "$ALL")
+  LEDGER=tools/build-stamps.json case_it true "a stamp whose own ledger lists every changed path skips, sw.js and a page included" "$d" "$s"
+  d=$(mk ledgerB); ledger_repo "$d"; s=$(ledger_stamp "$d" '["build.json","index.html","boot.html","tools/build-stamps.json"]')
+  LEDGER=tools/build-stamps.json case_it false "a changed path the ledger does not list deploys" "$d" "$s"
+  out=$(LEDGER=tools/build-stamps.json decide "$d" "$s" 2>&1 | grep -A3 '^DEPLOY' | grep -c '  sw.js' || true)
+  [ "$out" = "1" ] && echo "PASS self-test: the deploy names the path the ledger does not list" \
+    || { echo "SELF-TEST FAIL: the deploy did not name sw.js as unlisted"; bad=1; }
+  # A ledger entry without a file list cannot answer, so the old rule must still decide: here a commit that only
+  # moves the build id and the page's own id, which the list route skips.
+  # A ledger entry without a file list cannot answer, so the old rule must still decide: here the commit only
+  # moves the build id and the page's own id, and the ledger entry it names carries no files.
+  d=$(mk ledgerC); mkdir -p "$d/tools"
+  printf '[{"n":2,"build":"v2","by":"deploy","at":"2026-01-02T00:00:00Z"}]\n' > "$d/tools/build-stamps.json"
+  git -C "$d" add -A; git -C "$d" -c user.name=ci -c user.email=dev@aethongroup.example commit -q -m ledger-no-files
+  sed -i 's/"v1"/"v2"/' "$d/build.json"; sed -i 's/content="v1"/content="v2"/' "$d/index.html"
+  git -C "$d" add -A
+  s=$(git -C "$d" -c user.name=ci -c user.email=dev@aethongroup.example commit -q -m stamp-no-file-list; git -C "$d" rev-parse HEAD)
+  LEDGER=tools/build-stamps.json case_it true "an entry with no file list falls back to the list route, which still skips a build-id stamp" "$d" "$s"
+  LEDGER=
   rm -rf "$T" "$d2"
-  [ "$bad" = 0 ] && { echo "deploy-guard-content: 7 cases"; exit 0; }
+  [ "$bad" = 0 ] && { echo "deploy-guard-content: 10 cases"; exit 0; }
   exit 1
 fi
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --stamp-files) STAMP_FILES=${2:?--stamp-files needs a grep -E alternation}; shift 2 ;;
+    --ledger) LEDGER=${2:?--ledger needs a path inside the repo}; shift 2 ;;
     *) break ;;
   esac
 done
