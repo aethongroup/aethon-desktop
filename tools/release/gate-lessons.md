@@ -1791,3 +1791,18 @@ harness checked out at `path: harness`, copies `harness/tools` over `tools/`, an
 so a log says what judged the build instead of leaving it to be reasoned about. The rule for the sweep:
 enumerate every composite action and say whether it reads scripts from the calling workspace or carries its
 own. `android-emu` and `apk-permissions` did; `gpu-rescue` does not.
+
+## Four exit codes, and the two that get conflated are 3 and 4 (measured 2026-12-14)
+
+The contract was 0 pass, 1 fail, 3 could not measure. It is now four: 4 is not applicable - there is nothing
+here to measure, and the ARTIFACT declares it. The packaging check needed it first, for a product that states
+it has no web build; STASH's next cut carries the declaration.
+
+3 and 4 are the pair a reader conflates, so they must never print the same sentence. 3 is "we could not look",
+4 is "there was nothing here to look at, and the thing being measured says so". Two rules keep them apart: a
+gate that cannot quote the artifact's declaration has not earned a 4 and says 3 instead (gate_not_applicable
+refuses without one), and the adapter gives them different annotation titles - NOT VERIFIED for 3, NOT
+APPLICABLE for 4 - so a log reader can tell which one happened without reading the gate's source.
+
+The fourth code is not a softer third: a not-applicable verdict with no artifact behind it is the checker's
+guess wearing a verdict's clothes, which is the fault this whole contract exists to make impossible.
