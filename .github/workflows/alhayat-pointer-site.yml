@@ -83,9 +83,16 @@ jobs:
         shell: bash
         env:
           WANT: ${{ inputs.version }}
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -e
-          ROUTE=https://datum-dl.pages.dev/version/alhayat/android
+          # The Worker host is written once, in a repository variable, and nowhere else. A literal host in
+          # a workflow is how the fleet ends up with a shim nobody can move: this file named
+          # datum-dl.pages.dev until the lint that exists for exactly this caught it on its first run.
+          # The host is taken into a shell variable and refused there, because a guard on the expression
+          # itself is not a guard on the value the script uses.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set on this repository, so the release lane's address is unknown and the pointer was not derived}"
+          ROUTE="https://$DL_WORKER_HOST/version/alhayat/android"
           deadline=$(( $(date +%s) + 600 ))
           while :; do
             code=$(curl -sS -o /tmp/lane.json -w '%{http_code}' --max-time 30 "$ROUTE" || echo 000)
