@@ -76,7 +76,7 @@ function artifactText(buf, file) {
       return { text: buf.toString('latin1'), how: 'zip that would not open, scanned in place' };
     }
     const members = list.split('\n').map((n) => n.trim())
-      .filter((n) => /(^|\/)(classes[0-9]*\.dex|.*\.asar|.*\.js|.*\.json|resources\.arsc|AndroidManifest\.xml)$/.test(n));
+      .filter((n) => /(^|\/)(classes[0-9]*\.dex|.*\.asar|.*\.(c|m)?js|.*\.json|resources\.arsc|AndroidManifest\.xml)$/.test(n));
     const parts = [];
     for (const m of members) {
       try { parts.push(execFileSync('unzip', ['-p', file, m], { encoding: 'latin1', maxBuffer: 256 * 1024 * 1024 })); } catch (e) { /* skipped, and the count shows it */ }
@@ -95,7 +95,7 @@ function artifactText(buf, file) {
     }
     let found = '';
     try {
-      found = execFileSync('sh', ['-c', 'find ' + dir + ' -type f \\( -name "*.asar" -o -name "*.js" -o -name "*.json" \\) | head -400'], { encoding: 'latin1', maxBuffer: 64 * 1024 * 1024 });
+      found = execFileSync('sh', ['-c', 'find ' + dir + ' -type f \\( -name "*.asar" -o -name "*.js" -o -name "*.cjs" -o -name "*.mjs" -o -name "*.json" \\) | head -400'], { encoding: 'latin1', maxBuffer: 64 * 1024 * 1024 });
     } catch (e) { found = ''; }
     const files = found.split('\n').filter(Boolean);
     const parts = [];
@@ -274,8 +274,15 @@ async function run(o) {
   const listWithout = (r) => r.releases && r.found == null;
   const unreadable = results.filter((r) => r.status === 0 || r.throttled);
   const answers = (r) => r.status === 200 && ((r.releases && r.found) || (r.version && r.file));
+  /* Two modes, and the difference is what a failure means. A whole route is what the product asks, so
+     every one of them must answer. A host on its own is a weaker signal: an AppImage names the product's
+     own site beside the feed host, and the site answers its home page to a version question. Asserting
+     every host there would fail products that are fine, which is the same defect as passing broken ones.
+     In host-only mode the assertion is that at least one named host answers, and each one is printed so a
+     reader can see which. */
+  const hostOnly = !c.whole.length;
   const ok = results.filter((r) => answers(r) && !listWithout(r));
-  const wrong = results.filter((r) => !answers(r) || listWithout(r));
+  const wrong = hostOnly ? (ok.length ? [] : results) : results.filter((r) => !answers(r) || listWithout(r));
   if (unreadable.length) {
     console.error('COULD NOT MEASURE: ' + unreadable.length + ' of ' + results.length + ' routes could not be read at all, so nothing is concluded about them.');
     return { code: 3, results, info };
@@ -289,11 +296,13 @@ async function run(o) {
     console.error('FAIL: ' + wrong.length + ' of ' + results.length + ' routes the artifact names do not answer with a version and a file, or answer without this product in them. An install that asks one of these cannot see a release. The route is named above.');
     return { code: 1, results, info };
   }
-  if (!c.whole.length && !ok.length) {
-    console.error('FAIL: the artifact names hosts but none of them answered, so its updater cannot see a release.');
+  if (hostOnly && !ok.length) {
+    console.error('FAIL: the artifact names hosts but none of them answered with a version and a file, so its updater cannot see a release.');
     return { code: 1, results, info };
   }
-  console.log('PASS: every route the artifact names answers with a version and a file (' + ok.length + ' asserted).');
+  console.log(hostOnly
+    ? 'PASS: ' + ok.length + ' of the ' + results.length + ' hosts the artifact names answers with a version and a file (' + ok.map((r) => r.url).join(', ') + '). The rest are reported above and not asserted.'
+    : 'PASS: every route the artifact names answers with a version and a file (' + ok.length + ' asserted).');
   return { code: 0, results, info };
 }
 
