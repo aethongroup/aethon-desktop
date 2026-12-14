@@ -66,3 +66,8 @@ jobs:
           python-version: '3.11'
       - name: The convention is one source of bytes, and absence fails loudly
         run: bash tools/gate/verdict-test.sh
+      - name: A gate script with a newline in it still runs, and the timeout branch still means what it did
+        # The android-emu composite used to substitute its caller's script into `else <script>; fi`, so any
+        # block with a newline was refused before the gate ran. The fix is in the action; this is the proof
+        # of the shapes, kept beside the verdict test because both are the harness measuring itself.
+        run: bash tools/ci/emu-script-shape-test.sh

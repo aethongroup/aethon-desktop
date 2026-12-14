@@ -19,9 +19,12 @@ trap 'rm -rf "$TMP"' EXIT
 rc=0
 # Every PASS below is a case that ran. The counter is incremented where the case executes, and the total is
 # printed and compared with the declaration, so the number is checked by the run rather than believed.
+# The helper is named st_case, which is the spelling the fixture-coverage lint reads as a case site - it
+# counted this file as 16 refusals with 0 cases when the helper was called pass, so the cases existed and
+# were invisible, which is the same blindness-as-absence this file was written to remove one layer up.
 CASES_DECLARED=10
 cases=0
-pass() { cases=$((cases + 1)); echo "PASS: $*"; }
+st_case() { cases=$((cases + 1)); echo "PASS: $*"; }
 
 shell_codes() {  # <dir holding codes.json> -> "pass fail could_not_run not_applicable"
   ( . "$1/verdict.sh" >/dev/null 2>&1 || exit 1; printf '%s %s %s %s' "$GATE_PASS" "$GATE_FAIL" "$GATE_COULD_NOT_RUN" "$GATE_NOT_APPLICABLE" )
@@ -38,7 +41,7 @@ echo "    codes.json says: $want"
 echo "    shell reads:     ${got_sh:-<nothing>}"
 echo "    python reads:    ${got_py:-<nothing>}"
 if [ "$got_sh" = "$want" ] && [ "$got_py" = "$want" ]; then
-  pass "both readers take their numbers from the file"
+  st_case "both readers take their numbers from the file"
 else
   echo "FAIL: a reader disagrees with codes.json"
   rc=1
@@ -53,7 +56,7 @@ echo "    planted codes.json says: $(python3 -c 'import json;d=json.load(open("'
 echo "    shell reads:             ${planted_sh:-<nothing>}"
 echo "    python reads:            ${planted_py:-<nothing>}"
 if [ "$(printf '%s' "$planted_sh" | cut -d' ' -f3)" = 7 ] && [ "$(printf '%s' "$planted_py" | cut -d' ' -f3)" = 7 ]; then
-  pass "both readers followed the file to the planted number, so neither has its own copy"
+  st_case "both readers followed the file to the planted number, so neither has its own copy"
 else
   echo "FAIL: a reader did not follow the planted number - one of them is deriving the codes itself"
   rc=1
@@ -68,7 +71,7 @@ echo "    shell exit $code_sh: $(printf '%s' "$out_sh" | head -1)"
 echo "    python exit $code_py: $(printf '%s' "$out_py" | tail -1)"
 if [ "$code_sh" != 0 ] && [ "$code_py" != 0 ] \
    && printf '%s' "$out_sh" | grep -q 'codes.json' && printf '%s' "$out_py" | grep -q 'codes.json'; then
-  pass "with no codes.json both readers stop non-zero and name the file, instead of defaulting"
+  st_case "with no codes.json both readers stop non-zero and name the file, instead of defaulting"
 else
   echo "FAIL: a reader ran without the convention - absence has to fail loudly"
   rc=1
@@ -82,7 +85,7 @@ echo "    codes.json row_states: $want_states"
 echo "    shell reads:           ${got_states_sh:-<nothing>}"
 echo "    python reads:          ${got_states_py:-<nothing>}"
 if [ "$got_states_sh" = "$want_states" ] && [ "$got_states_py" = "$want_states" ]; then
-  pass "the row vocabulary lives with the exit codes and both readers take it from there"
+  st_case "the row vocabulary lives with the exit codes and both readers take it from there"
 else
   echo "FAIL: a reader disagrees with codes.json about the row states"
   rc=1
@@ -96,7 +99,7 @@ planted_state_py=$( cd "$TMP" && python3 -c 'import verdict;print(verdict.NOT_AP
 echo "    shell reads:  ${planted_state_sh:-<nothing>}"
 echo "    python reads: ${planted_state_py:-<nothing>}"
 if [ "$planted_state_sh" = "n/a" ] && [ "$planted_state_py" = "n/a" ]; then
-  pass "both readers followed the file to the planted state, so neither invents the vocabulary"
+  st_case "both readers followed the file to the planted state, so neither invents the vocabulary"
 else
   echo "FAIL: a reader did not follow the planted row state"
   rc=1
@@ -107,7 +110,7 @@ out_absent_sh=$( ( . "$TMP/verdict.sh" ) 2>&1 ); code_absent_sh=$?
 out_absent_py=$( cd "$TMP" && python3 -c 'import verdict' 2>&1 ); code_absent_py=$?
 echo "    with no row_states: shell exit $code_absent_sh, python exit $code_absent_py"
 if [ "$code_absent_sh" != 0 ] && [ "$code_absent_py" != 0 ]; then
-  pass "with no row vocabulary both readers stop non-zero instead of running with a made-up one"
+  st_case "with no row vocabulary both readers stop non-zero instead of running with a made-up one"
 else
   echo "FAIL: a reader ran without the row vocabulary - absence has to fail loudly"
   rc=1
@@ -150,7 +153,7 @@ check_rows "a failed row among N/As" \
   'r.row(v.ROW_FAIL, "the app left the screen"); r.row(v.NOT_APPLICABLE, "cover: below API 31 only")' \
   1
 if [ "$planted" = 4 ]; then
-  pass "all four planted runs landed where the rule says - N/A alone is could-not-run, never a pass"
+  st_case "all four planted runs landed where the rule says - N/A alone is could-not-run, never a pass"
 else
   echo "FAIL: $planted of 4 planted runs landed on the right code"
 fi
@@ -164,7 +167,7 @@ cp "$HERE/verdict.sh" "$HERE/verdict.py" "$TMP/same34/"
 same_sh=$(shell_codes "$TMP/same34")
 same_py=$(py_codes "$TMP/same34")
 if [ -z "$same_sh" ] && [ -z "$same_py" ]; then
-  pass "a file giving could-not-run and not-applicable the same number stops both readers"
+  st_case "a file giving could-not-run and not-applicable the same number stops both readers"
 else
   echo "FAIL: a file giving 3 and 4 the same number was read as ($same_sh / $same_py) instead of refused"
   rc=1
@@ -174,13 +177,13 @@ fi
 na_out=$( ( . "$HERE/verdict.sh" >/dev/null 2>&1; gate_not_applicable "the product declares it has no web build" ) 2>&1 ); na_rc=$?
 na_none=$( ( . "$HERE/verdict.sh" >/dev/null 2>&1; gate_not_applicable ) 2>&1 ); na_none_rc=$?
 if [ "$na_rc" = 4 ] && printf '%s' "$na_out" | grep -q '^NOT APPLICABLE: the product declares it has no web build'; then
-  pass "a declared not-applicable exits 4 and carries the artifact's own words"
+  st_case "a declared not-applicable exits 4 and carries the artifact's own words"
 else
   echo "FAIL: gate_not_applicable exited $na_rc with '$na_out'"
   rc=1
 fi
 if [ "$na_none_rc" = 1 ] && printf '%s' "$na_none" | grep -q 'needs the artifact'; then
-  pass "a not-applicable with no declaration is a FAIL, not a 4"
+  st_case "a not-applicable with no declaration is a FAIL, not a 4"
 else
   echo "FAIL: a not-applicable with no declaration exited $na_none_rc with '$na_none'"
   rc=1

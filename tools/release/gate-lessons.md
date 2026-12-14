@@ -2213,3 +2213,21 @@ wrong file and a run that never started being read as a pass.
 
 To prove an update, cut a build on each side: the version that ships the updater, then the next one, and prove
 the move between them.
+
+
+## The workflow at head is not the workflow a run used
+
+On 2026-12-14 a sweep asked which workflows had ever reached their first row. It compared today's files with
+logs from runs up to two weeks old, and the answers were wrong in both directions: two workflows whose files
+now pass a literal script block had recent runs that never started, because those runs used an older version of
+the file, and two others showed a clean emulator step because their literal block was newer than their last run.
+
+The rule: a verdict about a run is read against the tree at that run's own `head_sha`. `gh api
+repos/<owner>/<repo>/contents/<path>?ref=<sha>` is the file the run actually used; the working tree is what the
+next run will use. They are different objects and answering for one with the other is a guess wearing a
+measurement's clothes.
+
+The same sweep also produced a second lesson worth keeping beside it: the string "android-emu" matches
+`reactivecircus/android-emulator-runner@v2` as well as `./.github/actions/android-emu`, so a search for the
+composite action's call sites silently included 82 uses of the upstream runner, where a `script:` block is
+correct. A grep is an instrument and needs its own control - one call site opened by hand would have shown it.
