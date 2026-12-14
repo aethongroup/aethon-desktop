@@ -152,6 +152,17 @@ def fetch(url):
         return None
 
 
+def doc_url(u):
+    """A site value that names ONE document, rather than a base to hang version.json on.
+
+    IDENT is why (2026-12-14): its console host publishes no version.json and no build.json at all, and the
+    identity of its web platform is a route on the feed, /version/ident/web. A row has to be able to name that
+    document directly - otherwise the only way to watch the product is to point the gate at a route that does
+    not exist, which reads as a product with no identity when it is a reader looking in the wrong place."""
+    rest = u.split('://', 1)[1] if '://' in u else u
+    return '/' in rest and rest.split('/', 1)[1].strip('/') != ''
+
+
 def read_site(site, want_page=False):
     """EVERY identity document the site serves, merged, not the first one that answers.
 
@@ -167,6 +178,19 @@ def read_site(site, want_page=False):
     serves at its root. That fetch is not made otherwise: a digest nothing can be paired with is a request
     that only makes the run slower and the site's logs longer."""
     if site.startswith('http://') or site.startswith('https://'):
+        if doc_url(site):
+            raw = fetch(site)
+            if not raw:
+                return None, 'the document %s could not be read' % site, None
+            try:
+                parsed = json.loads(raw.decode('utf-8', 'replace'))
+            except Exception:
+                return None, 'the document %s is not JSON' % site, None
+            ids = ids_from(parsed)
+            page = page_md5_of_doc(parsed)
+            if not ids and page is None:
+                return None, 'the document %s names no build id' % site, None
+            return ids, site, page
         merged, docs = {}, []
         page = None
         for doc in SITE_DOCS:
@@ -362,6 +386,15 @@ def self_test():
         if ran != CASES_DECLARED:
             print('selftest FAIL: the declaration says %d case(s) and the run executed %d'
                   % (CASES_DECLARED, ran))
+            return 1
+        # A site value that names one document, rather than a base to hang version.json on: IDENT's console
+        # publishes no version.json at all, and its web identity is a route on the feed.
+        docurl = (doc_url('https://aethon-dl.aethongroup.workers.dev/version/ident/web')
+                  and not doc_url('https://nur-bpc.pages.dev')
+                  and not doc_url('https://nur-bpc.pages.dev/'))
+        print(('selftest ok' if docurl else 'selftest FAIL') +
+              ': a site that names one document is told apart from a site base')
+        if not docurl:
             return 1
         for n in passed:
             print('selftest ok: %s' % n)

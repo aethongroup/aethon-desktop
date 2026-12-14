@@ -30,20 +30,28 @@ almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lan
 # the served page byte for byte as BEHIND. apk-vs-site.py now decides on the page digest when both sides have
 # one, and prints the digest it compared, so the next reader sees which question was answered.
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
-ident-android		https://sentrix.aethongroup.workers.dev			IDENT	IDENT lane
+ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
 stash-android	-	STASH	NO-LANE-NAMED	the feed publishes no web platform for STASH and this repository has no stash web tree, so there is no served build to compare its APK against
-# IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same host. SENTRIX is IDENT wearing its
-# old name: the router's table aliases sentrix to ident, so the two families below are one product's APKs
-# before and after the rename - ident-android-v* is the current family (newest v2.2.43) and
-# sentrix-android-v* is the family an install from before the rename asks with (newest v2.2.15), which is
-# why it is kept rather than folded in. A reader who adds a third row for either name has created a
-# duplicate, not a product. The site both must match is IDENT's own web host, which publishes version.json
-# (build v0275d27 / version 2.2.42 on 14 Dec, source_commit 18bd18a6). Neither row could be compared
-# before 2026-12-14 because both said "-" and nothing ever read that version.json. The host is a Worker,
-# not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance is spent; that reads
-# as NOT MEASURED here, never as a pass.
-sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	IDENT lane
+# IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same identity document. SENTRIX is IDENT
+# wearing its old name: the router's table aliases sentrix to ident, so the two families are one product's
+# APKs before and after the rename - ident-android-v* is the current family and sentrix-android-v* is the
+# family an install from before the rename asks with, which is why it is kept rather than folded in. A reader
+# who adds a third row for either name has created a duplicate, not a product.
+#
+# CORRECTED 2026-12-14. These rows used to name https://sentrix.aethongroup.workers.dev, and the gate read
+# /version.json and /build.json off it. That host answers 404 for both, measured twice (20:30Z and 20:52Z),
+# and the IDENT lane's reading of its own source is that the console Worker never had those routes. The
+# comment that stood here claimed the host published "version.json (build v0275d27 / version 2.2.42 on
+# 14 Dec, source_commit 18bd18a6)"; that was a claim in this file, not a measurement, and it is withdrawn.
+# What the console does publish is a page: a meta build tag ident-console/e79cb6a/c466cf19116a, and /version
+# answering 2.1.4 - the console's own build and its own version, neither of which is the web build an IDENT
+# APK packages.
+# The identity that IS the product's web platform is on the feed: /version/ident/web answers version 2.2.43,
+# tag ident-web-v0dc34aa-s756d5a4. Both rows now name that document directly, which is what apk-vs-site.py's
+# doc_url() support is for: a row can name one document instead of a base to hang version.json on, so no row
+# has to point at a route that does not exist.
+sentrix-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			SENTRIX	IDENT lane
 orion-android	https://orion-2t5.pages.dev	ORION	ORION lane, with the APK itself built by the APK and wrapper lane	the site serves a shell he has not approved - putting an unapproved shell on his phone is worse than a phone that is behind. Measured 14 Dec: the APK packages orion-web-v280 (0.3.3) and the site serves orion-web-v562 (0.3.16), thirteen versions of drift that were invisible until this row had a site to compare with. The pairing is stamp against stamp - the APK calls its stamp "build", so a comparison by key name put it against the site's fingerprint instead.
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
