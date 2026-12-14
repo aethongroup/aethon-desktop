@@ -142,8 +142,13 @@ def main():
         if len(hangy) > 15:
             print('    ... and %d more' % (len(hangy) - 15))
     if rc:
-        print('FAIL: a job can sit in progress forever and look exactly like a job that is working. '
-              'Add timeout-minutes, or record a pre-existing gap in the baseline.')
+        # A refusal that cannot name the thing it refuses is one nobody can act on. The list above says which
+        # job and why; this line repeats the names so the failure is actionable from the last line of output,
+        # which is the line a person reads first.
+        named = sorted(set(new) | set(fixed))
+        print('FAIL: %d job(s) need attention, by name: %s' % (len(named), ', '.join(named)))
+        print('      a job can sit in progress forever and look exactly like a job that is working. Add '
+              'timeout-minutes, or take a fixed job out of the baseline.')
     else:
         print('PASS: every job either declares timeout-minutes or is a recorded pre-existing gap')
     return rc

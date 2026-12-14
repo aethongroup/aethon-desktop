@@ -605,6 +605,9 @@ jobs:
         # Carried out of the leg on an artifact, because a variable set in one job's shell does not exist in
         # another job at all. Finalize needs it to write a note that names the commit a site-less product's
         # page came from, and to check it against what the package says.
+        # shell: bash is not decoration here: the default on a Windows runner is PowerShell, and this step
+        # would then run bash in the wrong interpreter on the one platform where that breaks most quietly.
+        shell: bash
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/source-origin"
@@ -954,6 +957,9 @@ jobs:
         # Carried out of the leg on an artifact, because a variable set in one job's shell does not exist in
         # another job at all. Finalize needs it to write a note that names the commit a site-less product's
         # page came from, and to check it against what the package says.
+        # shell: bash is not decoration here: the default on a Windows runner is PowerShell, and this step
+        # would then run bash in the wrong interpreter on the one platform where that breaks most quietly.
+        shell: bash
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/source-origin"
@@ -1268,6 +1274,9 @@ jobs:
         # Carried out of the leg on an artifact, because a variable set in one job's shell does not exist in
         # another job at all. Finalize needs it to write a note that names the commit a site-less product's
         # page came from, and to check it against what the package says.
+        # shell: bash is not decoration here: the default on a Windows runner is PowerShell, and this step
+        # would then run bash in the wrong interpreter on the one platform where that breaks most quietly.
+        shell: bash
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/source-origin"
@@ -1719,6 +1728,9 @@ jobs:
   platforms-note:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
     name: Publish which platforms the release carries
+    # Ten minutes: it reads the release's assets and writes one line about them. A job with no timeout can sit
+    # in progress forever and look exactly like a job that is working.
+    timeout-minutes: 10
     needs: [finalize]
     if: always() && !cancelled() && inputs.platforms != 'none'
     runs-on: ubuntu-latest
