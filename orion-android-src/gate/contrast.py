@@ -381,6 +381,7 @@ def main():
         r, g, b, al = col
 
         per_frame = []
+        unpainted = []
         for i, bpx in enumerate(bare_px):
             def fg_at(x, y):
                 br, bg_, bb = bpx[x, y]
@@ -396,6 +397,19 @@ def main():
             core = set()
             if lits:
                 lpx = lits[min(i, len(lits) - 1)]
+                # Is the label in this frame at all? A painted label moves its box by hundreds; a label-free
+                # frame moves it by zero. Only a frame that carries the label can be the frame this row reads.
+                paint = 0
+                for y in range(y0, y1):
+                    for x in range(x0, x1):
+                        p1, p2, p3 = lpx[x, y]
+                        q1, q2, q3 = bpx[x, y]
+                        d = abs(p1 - q1) + abs(p2 - q2) + abs(p3 - q3)
+                        if d > paint:
+                            paint = d
+                if paint < PAINT_MIN:
+                    unpainted.append((i + 1, paint))
+                    continue
                 core = core_mask(lpx, bpx, x0, y0, x1, y1,
                                  fg_at((x0 + x1) // 2, (y0 + y1) // 2)[0])
                 interior = erode(core, FRINGE_PX) or core
@@ -429,6 +443,12 @@ def main():
             stat['px'] = len(whole)
             per_frame.append(stat)
 
+        if lits and not per_frame:
+            print('NOT MEASURED: the label %r was not painted in any of the %d painted frame(s) - the largest '
+                  'change inside its box was %s against the bare frame, and a painted label moves it by '
+                  'hundreds - so neither row has a label to measure'
+                  % (L.get('t'), len(lits), ', '.join('%d (frame %d)' % (v, i) for i, v in unpainted)))
+            return 3
         if lits and any(f['median'] is not None for f in per_frame):
             worst = min(range(len(per_frame)),
                         key=lambda i: (per_frame[i]['median'] if per_frame[i]['median'] is not None
@@ -448,12 +468,15 @@ def main():
                      'px': s['px'], 'frame': worst + 1, 'frames': len(per_frame),
                      'color': L.get('c'), 'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
                      'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
-                     'lit': bool(lits)})
+                     'painted': len(per_frame), 'lit': bool(lits)})
 
     rows.sort(key=lambda r: (r['median'] if r['median'] is not None else r['box_median'] or 0))
     if len(frames) > 1:
         print('contrast at %s: %d frame(s) of the wall judged one at a time, the worst kept'
               % (where, len(frames)))
+        if lits:
+            print('  painted frames carrying each label: %s'
+                  % ', '.join('%s %d of %d' % (r['label'], r.get('painted', 0), len(frames)) for r in rows))
     else:
         print('contrast at %s (the label against the pixels behind it)%s'
               % (where, ' - REGRESSION number on a deterministic %s fill, NOT the product number'
@@ -718,6 +741,15 @@ def main():
              else 'not measured'))
     return 0
 
+
+
+# A FRAME WITH NO LABEL IN IT IS NOT A READING OF THE LABEL. Measured 2026-12-14 on run 49330945378's own
+# frames: a painted label changes its box by 631-711 in summed RGB against the same box in the bare frame, and
+# a frame with the labels off changes it by 0. The light block's five "painted" frames were all 0 - the labels
+# were never on screen - and the label box row reported 4.15-4.61 for them, a number about the wallpaper
+# behind a label that was not there. Every frame is now checked for the label before it can be the frame this
+# row reports, and a block whose frames carry no label is a could-not-measure.
+PAINT_MIN = 24
 
 
 def other_machine(recorded, current, what):

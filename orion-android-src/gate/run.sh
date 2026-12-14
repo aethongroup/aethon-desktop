@@ -440,6 +440,12 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # two consecutive captures to be byte-identical before the five judged frames are taken. It is bounded
   # and never fails the row: on a moving wallpaper it cannot settle, so it says so and the frames are
   # taken anyway - the row's own spread is then the answer to what moved.
+  # THE LABELS HAVE TO BE ON BEFORE THE PAINTED FRAMES ARE TAKEN. On run 49330945378 all five painted frames of
+  # 844x390/light were identical to the bare frames - the labels were never on screen - and the label box row
+  # reported 4.15-4.61 for them, which is the wallpaper's contrast with itself. This block asks for the labels
+  # and then waits for the screen to stop changing; contrast.py independently refuses a frame whose box carries
+  # no label, so the two together say whether the reading is of a label at all.
+  python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
   settle_pairs=$(settled_frames)
   if [ "$settle_pairs" = 0 ]; then
     echo "  dock: two frames 0.35s apart still differed after 6 pairs; the painted frames are taken anyway"

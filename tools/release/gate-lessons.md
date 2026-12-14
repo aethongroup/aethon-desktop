@@ -2623,3 +2623,42 @@ android.permission.REQUEST_INSTALL_PACKAGES, which is the reading the ASCII grep
 The rule for the sweep: no manifest check greps the file. Read the pool - perm-audit.py for a product APK,
 aapt2 dump xmltree where a build-tools tree exists, `strings -el` at worst - and when a permission check goes
 red, prove the reader can see a permission that IS declared before believing that one is not.
+
+## A reader is proved by the case it has never met, not by the cases it passes
+
+2026-12-14. The LUCID lane proved that an Android binary manifest keeps its strings in a pool that is UTF-16LE
+unless the header sets the UTF-8 flag, and that an ASCII grep therefore reports a declared permission absent.
+The rule that came out of it: no manifest check greps the file, read the pool instead, and the named reader was
+tools/release/perm-audit.py, which decodes both encodings.
+
+Then a fixture that had to prove the reader sees a permission that IS declared - a minimal binary manifest
+built in both encodings - found that this reader's UTF-8 branch skipped one byte before reading the string
+length, so every string in a UTF-8 pool decoded from the wrong offset. It had never shown, because nothing in
+the tree had ever handed that reader a UTF-8 pool: all four real manifests in the repository are UTF-16LE,
+flags 0x0. The reader we had just told the sweep to trust was right about every file anyone had given it and
+wrong about the encoding the lesson exists for.
+
+The rule generalises past manifests: a branch that exists for an encoding, a size, a platform or an edition,
+and that nothing in the tree exercises, is untested no matter how many real files go through the other one.
+Agreement on the files you have is not correctness; it is a coincidence that has not been contradicted yet.
+So when a reader gains a branch, the fixture has to be a file that takes that branch - and for a check that
+answers "is X present", the fixture has to contain X, because a fixture that only proves refusal cannot prove
+the check can see.
+
+
+## A run that did not measure, reporting about the thing it did not measure
+
+2026-12-14, the APK smoke test. Run 49278901288 printed "adb: device offline" twice while setting the device up,
+swallowed both with `|| true` - one of them was the keyguard dismissal - launched the app anyway, captured
+16,656 logcat lines, and then reported "no 'Create this EON' control after 40s, so the app did not reach its
+first-run gallery". Every word of that is about the app; the run had a device that had told it, twice, that it
+was not there.
+
+The same APK on a device whose setup was checked (run 49336248011) reached its gallery and the job passed. So
+the red was the harness, and it was indistinguishable from a product failure to everyone who read it.
+
+This is the cancelled-run failure from the other side. A cancelled run did not measure and says so; a run whose
+setup failed did not measure and says something else. Both need the same treatment: the step that could not be
+done stops the run with a sentence naming what was not measured, and nothing downstream judges the product on
+what was never read. A setup call that fails is not setup, and a harness that reports about the app after its
+own instrument failed is worse than one that reports nothing.
