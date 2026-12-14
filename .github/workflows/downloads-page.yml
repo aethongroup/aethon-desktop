@@ -134,7 +134,14 @@ concurrency:
   # gates lane owns the concurrency conventions in this repository: this setting is deliberate and must
   # not be merged back to true - if a later change wants cancellation here, it has to answer the
   # measurement above.
-  group: datum-dl-feed
+  #
+  # The purpose is in the key. It was one group for every purpose, and GitHub keeps a single pending run
+  # per group: on 2026-12-14 four lanes dispatched within ten minutes and three of them - including a
+  # full-release-list read - were cancelled before they ran, silently, as a "cancelled" a lane has to
+  # notice. A full read and an ordinary deploy are different jobs and must not eat each other. The deploy
+  # jobs keep their own edge-deploy group, so two runs that do both deploy still serialise where it
+  # matters; this only stops unrelated arrivals from cancelling one another.
+  group: ${{ github.workflow }}-${{ inputs.full_release_list == 'true' && 'full-read' || (inputs.restore_from_run != '' && 'restore' || 'deploy') }}
   cancel-in-progress: false
 
 env:
