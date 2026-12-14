@@ -92,6 +92,29 @@ value is what gets verified. "The write returned 0" is a fact about the disk, no
 generated file that is only ever grepped for the string the generator intended will pass its own check and fail
 in production.
 
+## "The read returned nothing" and "the read returned a dump without the thing" are different facts.
+
+2026-12-14, ORION's navigation-bar row: "the window manager gave no readable NavigationBar window". Both of the
+things that sentence could mean fit it exactly - the window manager was not asked successfully, or it answered
+and its answer did not name a navigation bar - and the row treated them as one. The parser was never broken: run
+against the dump that same run kept in its artifact, the gate's own awk prints `true` from line 157
+(`Window #6 Window{7cd86c9 u0 NavigationBar0}:`) and line 204 (`isVisible=true`). What came back was an empty
+read, and nothing in the log said so.
+
+The two are different verdicts. An empty read is COULD-NOT-RUN - nothing was measured, and the thing may be
+perfectly fine. A full answer that does not contain the thing is a fact about the thing. Collapsing them means
+every flaky read gets filed as a defect in the product, and every genuine absence gets filed as a flaky read,
+and the log cannot tell you which happened.
+
+So a read that can fail carries its own status, and the caller never infers one from emptiness: the helper
+returns "I could not read" or "I read this", and only the second one can say the thing is missing. The bars row
+now reads three times, names a dump of twenty lines or fewer as a read that did not happen, and prints the lines
+that do mention the bar when a full dump names no bar window.
+
+The same shape as the display capture that could not see the splash: the frame was real, the screen it was
+supposed to contain was not there yet, and the gate called that "no splash". A read that could not happen is not
+evidence of absence, however confidently it is written down.
+
 ## `!cancelled()` is not "run this only if the thing before it worked"
 
 `if: inputs.publish == 'true' && !cancelled()` reads like "and do not start if I cancelled the run". It
