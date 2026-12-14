@@ -348,6 +348,18 @@ jobs:
         run: node .github/scripts/no-literal-worker-host.mjs .
       # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
       # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
+      - name: A committed build id is debt in a list that can only shrink
+        # A number in the tree that the build overwrites is a lie waiting to be read, and four carriers
+        # agreeing on the same stale number make the mistake look verified - which is what CORTEX had:
+        # v3910393 in the page meta, sw.js CACHE, version.json and manifest-files.json while the deploy
+        # derived and served v507faa3. tools/ci/build-id-baseline.txt names the carriers that still do
+        # it, with the id each held; the gate fails on any carrier outside the list, on a listed carrier
+        # whose id moved, and on a listed carrier that no longer holds one - so cleaning a tree and
+        # leaving its entry behind is a red, not a tidy-up nobody notices.
+        run: |
+          node tools/release/no-hand-written-build-id.mjs --self-test
+          node tools/release/no-hand-written-build-id.mjs .
+
       - name: The parse check still catches a workflow GitHub would refuse to load
         run: node tools/ci/lint-workflow-parse.mjs --self-test
       - name: Every workflow file parses, and uses only the contexts its position allows

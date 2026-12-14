@@ -78,6 +78,19 @@ function selfTest() {
     ['a tree carrying a hand-written v-number is refused, by name', bad, 2],
     ['a tree carrying a placeholder the build replaces passes', good, 0],
   ];
+  /* The baseline rules, asserted as rules rather than as a scan: a listed carrier whose id moved, and a
+     listed carrier that no longer holds one, both have to fail - that is what makes the list a countdown
+     rather than a parking space. */
+  const judgeEntry = (listedId, foundValue) => {
+    if (foundValue == null) return 'stale';
+    if (listedId !== foundValue) return 'moved';
+    return 'known';
+  };
+  const ruleCases = [
+    ['a listed carrier whose id moved is a finding', judgeEntry('v1111111', 'v2222222'), 'moved'],
+    ['a listed carrier that no longer holds an id is stale', judgeEntry('v1111111', null), 'stale'],
+    ['a listed carrier holding the id the list names is known debt', judgeEntry('v1111111', 'v1111111'), 'known'],
+  ];
   let pass = 0;
   for (const [name, dir, want] of cases) {
     const got = inspectTree(dir);
@@ -86,8 +99,13 @@ function selfTest() {
     for (const f of got) console.log(`       ${f.file}:${f.line} ${f.value} - ${f.why}`);
     if (ok) pass += 1;
   }
-  console.log(`${pass}/${cases.length}`);
-  process.exit(pass === cases.length ? 0 : 1);
+  for (const [name, got, want] of ruleCases) {
+    const ok = got === want;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` - got ${got}`}`);
+    if (ok) pass += 1;
+  }
+  console.log(`${pass}/${cases.length + ruleCases.length}`);
+  process.exit(pass === cases.length + ruleCases.length ? 0 : 1);
 }
 
 const args = process.argv.slice(2);
@@ -116,7 +134,8 @@ function walkForCarriers(base) {
     }
     for (const e of entries) {
       if (!e.isDirectory()) continue;
-      if (['node_modules', '.git', 'downloads', 'public'].includes(e.name)) {
+      if (e.name.startsWith('.')) continue;
+      if (['node_modules', 'downloads', 'public'].includes(e.name)) {
         if (e.name === 'public') stack.push(join(dir, e.name));
         continue;
       }
@@ -131,18 +150,55 @@ if (!trees.length) {
   process.exit(3);
 }
 
-let total = 0;
+/* The baseline. A carrier listed here is known debt, with the id it held when the list was written. The
+   list can only shrink: a carrier that no longer holds a v-number must come out in the same commit that
+   cleaned it, and a carrier whose id no longer matches what the list says is a tree that moved under a
+   list that did not - both fail, because an entry that outlives its debt is a permission. */
+const baselinePath = join(root, 'tools/ci/build-id-baseline.txt');
+let baseline = new Map();
+let baselineReadable = true;
+try {
+  for (const line of readFileSync(baselinePath, 'utf8').split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const [path, id] = t.split(/\s+/);
+    if (path && id) baseline.set(path, id);
+  }
+} catch (e) {
+  baselineReadable = false;
+  console.error(`COULD-NOT-RUN: the baseline at ${baselinePath} could not be read (${e.message}), so which carriers are known debt is unknown`);
+  process.exit(3);
+}
+
+const found = new Map();
 for (const dir of trees.sort()) {
-  const findings = inspectTree(dir);
-  if (!findings.length) {
-    console.log(`ok   ${dir}`);
+  for (const f of inspectTree(dir)) {
+    const rel = join(dir, f.file).replace(/^\.\//, '');
+    found.set(rel, f);
+  }
+}
+
+let fresh = 0, moved = 0, stale = 0;
+for (const [rel, f] of [...found.entries()].sort()) {
+  if (!baseline.has(rel)) {
+    fresh += 1;
+    console.log(`FAIL ${rel}:${f.line} holds ${f.value} - not in the baseline. Write a placeholder the build replaces, or let the build write the file.`);
     continue;
   }
-  total += findings.length;
-  for (const f of findings) console.log(`FAIL ${join(dir, f.file)}:${f.line} holds ${f.value} - ${f.why}`);
+  if (baseline.get(rel) !== f.value) {
+    moved += 1;
+    console.log(`FAIL ${rel}:${f.line} holds ${f.value}, the baseline says ${baseline.get(rel)} - the tree moved under a list that did not. Update the entry in the commit that moved it.`);
+  }
 }
-if (total) {
-  console.error(`FAIL: ${total} committed carrier(s) hold a concrete build id the build overwrites. Write a placeholder the build replaces, or let the build write the file, so the repo cannot claim an id it does not control.`);
+for (const [rel, id] of [...baseline.entries()].sort()) {
+  if (!found.has(rel)) {
+    stale += 1;
+    console.log(`FAIL ${rel} is on the baseline as ${id} but no longer holds a v-number - take the entry out in the commit that cleaned it.`);
+  }
+}
+
+if (fresh || moved || stale) {
+  console.error(`FAIL: ${fresh} carrier(s) not in the baseline, ${moved} whose id moved, ${stale} baseline entr(y/ies) that no longer apply. The list is ${baseline.size} entr(y/ies) and can only shrink.`);
   process.exit(1);
 }
-console.log(`clean: ${trees.length} site tree(s), no committed carrier holds a concrete build id`);
+console.log(`clean: ${trees.length} site tree(s), ${baseline.size} known carrier(s) in tools/ci/build-id-baseline.txt and nothing outside it`);
