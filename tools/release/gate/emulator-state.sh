@@ -29,7 +29,24 @@ prop() { adb shell getprop "$1" 2>/dev/null | tr -d '\r'; }
 # unreadable one reads as unknown instead of as a number that agrees with the caller.
 cores() { local n; n=$(adb shell nproc 2>/dev/null | tr -d '\r'); printf '%s' "${n:-unknown}"; }
 ram_mb() { mem MemTotal | sed 's/ MB$//'; }
-audio_state() { prop ro.audio.silent | sed 's/^1$/silent/; s/^0$/present/; t; s/^$/unknown/'; }
+# The property is unset on the android-33 default image, and an unset property is not a reading about the
+# device. The device is therefore asked a second way before anything is concluded: the feature list says
+# whether the image advertises an audio output at all. If neither answers, the answer is "unknown" - not
+# "declared present", which is what the caller said and is not evidence of anything.
+audio_state() {
+  local s f
+  s=$(prop ro.audio.silent | sed 's/^1$/silent/; s/^0$/present/; t; s/^$/unknown/')
+  if [ "$s" = "unknown" ]; then
+    f=$(adb shell pm list features 2>/dev/null | tr -d '\r' || true)
+    if [ -n "$f" ]; then
+      case "$f" in
+        *android.hardware.audio.output*|*android.hardware.audio*) s=present ;;
+        *) s=absent ;;
+      esac
+    fi
+  fi
+  printf '%s' "$s"
+}
 
 # The shape this run was taken on, declared by the caller and read from the guest. A gate that says
 # "the app came back" on a 1-core, silent, 512 MB machine is describing that machine; if the caller
@@ -65,8 +82,10 @@ shape_check() {
   # printed as not measured and it does not fail the run - a declared value the guest cannot confirm is
   # not the same as a guest that contradicts it, and failing on it would be the gate crying wolf on a
   # machine that was exactly what the caller asked for. Cores and RAM are measured, so they stay strict.
+  # "NOT MEASURED ... (declared present)" said both things at once: it did not measure, and then it
+  # stated an answer anyway. A caller's declaration is not a reading, so it is not repeated beside one.
   if [ -n "$da" ] && [ "$aa" = "unknown" ]; then
-    echo "=== audio: NOT MEASURED - the guest does not report ro.audio.silent, so whether it has an audio device was not read (declared $da)"
+    echo "=== audio: NOT APPLICABLE on this emulator image - neither ro.audio.silent nor the audio feature list answered, so whether it has an audio device cannot be read here. The caller's declaration is not evidence and is not used."
   elif [ -n "$da" ] && [ "$aa" != "$da" ]; then
     bad="$bad audio(declared $da, guest $aa)"
   fi

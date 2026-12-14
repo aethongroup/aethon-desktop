@@ -447,12 +447,28 @@ jobs:
                   "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
                   | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))]
                            | sort_by(.published_at) | last | .tag_name // empty' || true)
-          if [ -z "$TAG" ]; then
-            echo "NOT MEASURED: no published orion-android-v* release exists, so there is no installed"
-            echo "              build whose permissions this APK could lose. The comparison runs on the"
-            echo "              next build after a release is published, and fails that build if a"
-            echo "              permission the installed app had is gone."
+          # THREE different facts used to arrive here as one line, and the line said "not measured" and
+          # then exited 0 - a comment wearing a check's clothes. They are separated now, because they
+          # are not the same thing and only one of them is good news:
+          #   no published release at all -> the first cut; there is genuinely no predecessor, and that
+          #     is a fact that passes rather than a measurement that failed;
+          #   the list could not be read -> nothing is known, which is exit 3;
+          #   releases exist but no tag resolved -> a published predecessor exists and could not be
+          #     named, which is also exit 3.
+          COUNT=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
+                  | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))] | length' 2>/dev/null || echo unreadable)
+          if [ "$COUNT" = "unreadable" ]; then
+            echo "COULD-NOT-RUN: the release list could not be read, so whether this APK has a published predecessor - and therefore whether it can lose a permission - was not established."
+            exit 3
+          fi
+          if [ "$COUNT" = "0" ]; then
+            echo "PASS: first ORION Android release - no published orion-android-v* predecessor exists, so there is no installed build whose permissions this APK could lose. That is a fact about a first cut, not a measurement that failed; the comparison starts with the next cut."
             exit 0
+          fi
+          if [ -z "$TAG" ]; then
+            echo "COULD-NOT-RUN: $COUNT published orion-android-v* release(s) exist and none could be resolved to a tag, so the permissions this APK must keep were not compared."
+            exit 3
           fi
           echo "baseline: the newest published release is $TAG"
           URL=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
@@ -531,7 +547,7 @@ jobs:
         run: |
           set -e
           if [ "${FIRST_CUT:-0}" = "1" ]; then
-            echo "NOT MEASURED: this is the first ORION Android release, so there is no published build to install and no newer side in the version list to reach. The in-app update is not proven by this run; the next cut proves it from orion-android-v$VERSION."
+            echo "PASS: first ORION Android release - there is no published build to install and no newer side in the version list to reach, so there is nothing for this run to update from. The in-app update is proven by the next cut, from orion-android-v$VERSION."
             exit 0
           fi
           # His rule, 2026-12-07: every update lands inside the app, and nothing
@@ -632,19 +648,24 @@ jobs:
         shell: bash
         run: |
           set -e
+          # EVERY BRANCH HERE USED TO EXIT 0, so a step that exists to stop dead-subject rows being read as
+          # findings could not itself fail. Two of the three states are not a pass: no record at all is an
+          # unknown, and a dead app is a measurement of a dead subject. Both are exit 3 with the reason,
+          # which is what run.sh's anr_trap already does on its own path - this step must not turn that
+          # back into a green. Only "the app was still running" is a pass, and it says so.
           if [ ! -s ev/exit-info.txt ]; then
-            echo "note: the gate left no exit-info, so whether the app was alive at the end was not recorded"
-            exit 0
+            echo "COULD-NOT-RUN: the gate left no exit-info, so whether the app was alive at the end was not recorded."
+            exit 3
           fi
           ALIVE=$(cat ev/alive-at-end.txt 2>/dev/null | tr -d '\r' | head -1)
           if [ -n "$ALIVE" ]; then
-            echo "the app was still running at the end of the gate (pid $ALIVE)"
+            echo "PASS: the app was still running at the end of the gate (pid $ALIVE), so the rows above measured a live subject."
             exit 0
           fi
-          echo "NOT MEASURED: the app was not running when the gate finished, so any row it reported after the"
-          echo "process died measured a dead subject. The platform's own record:"
+          echo "COULD-NOT-RUN: the app was not running when the gate finished, so any row it reported after the"
+          echo "process died measured a dead subject. This is not a layout finding. The platform's own record:"
           grep -E 'process=com.aethon.orion|reason=|timestamp=' ev/exit-info.txt | tail -8 | sed 's/^/    /' || true
-          echo "This run is a red, and it is a red about the environment or the app's start-up, not about layout."
+          exit 3
 
       - name: Publish the APK to its release
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
@@ -907,7 +928,30 @@ jobs:
             echo "      A step that uploads an empty subject and reports success is a green on nothing."
             exit 1
           fi
-          echo "PASS: $N fit frame(s) on disk for the artifact"
+          # A FRAME ON DISK IS NOT A FRAME THAT SHOWS ANYTHING. A blank screen writes bare-*.png too, so
+          # counting files passed a step whose whole purpose is to prove something was drawn. Each frame
+          # is read now, with the rule tools/release/frame-content.py already carries for FERRY's window:
+          # a real page holds thousands of distinct colours, a flat or blank surface holds a handful.
+          # --min-accent 0 is deliberate - ORION's accent is not declared in this file, so this row
+          # decides on the colour count alone rather than asserting a colour it was never given.
+          FLAT=0
+          for f in ev/bare-*.png ev/fit-*.png; do
+            [ -f "$f" ] || continue
+            rc=0
+            python3 tools/release/frame-content.py --frame "$f" --min-accent 0 --min-colours 200 || rc=$?
+            if [ "$rc" = "1" ]; then
+              FLAT=$((FLAT+1))
+            elif [ "$rc" != "0" ]; then
+              echo "COULD-NOT-RUN: $f could not be read, so whether it shows a layout was not measured."
+              exit 3
+            fi
+          done
+          if [ "$FLAT" -gt 0 ]; then
+            echo "FAIL: $FLAT of $N frame(s) are a flat or blank surface, so they are not a proof of the layout."
+            echo "      A frame on disk is not a frame that shows anything: a blank screen writes one too."
+            exit 1
+          fi
+          echo "PASS: $N fit frame(s) on disk for the artifact, and every one of them was read: each holds more than 200 distinct colours, so each is a picture of something"
 
       - name: Upload the fit frames, so a layout verdict can be looked at and not only read
         # The gate's own artifact excludes every image, so a row that says the grid's last tile cannot
