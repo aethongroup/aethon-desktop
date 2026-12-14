@@ -234,7 +234,20 @@ async function api(req, res, url, seg) {
       await tenants.remove(w.id); tenants.get('main').engine.audit('workspace.deleted', w.id, { name: w.name }, p.actor);
       return send(res, 200, { ok: true });
     }
-    if (m === 'GET') return send(res, 200, { workspaces: tenants.list().filter((w) => p.admin || roleIn(p, w.id)), current: p.ws || null });
+    if (m === 'GET') {
+      /* Which workspace this caller is working in, decided the way the rest of the API decides it: the
+         token's own workspace, else the one the page asked for in x-workspace (only when the caller is a
+         member of it), else the default. It used to answer p.ws alone, which is set for API tokens and
+         never for a signed-in session - so the page was told 'no workspace' whatever it had chosen. */
+      const asked = String(req.headers['x-workspace'] || '');
+      /* A workspace the caller named and is not entitled to is refused, never quietly replaced by their own:
+         a silent fallback is indistinguishable from honouring the choice until someone's data turns up in the
+         wrong workspace, which is the failure the whole tenancy exists to prevent. */
+      if (asked && !tenants.get(asked)) return send(res, 404, { error: 'workspace not found' });
+      if (asked && !roleIn(p, asked)) return send(res, 403, { error: 'you do not have access to this workspace' });
+      const cur = p.ws || asked || (p.admin ? 'main' : accounts.defaultWorkspace(p.id) || null);
+      return send(res, 200, { workspaces: tenants.list().filter((w) => p.admin || roleIn(p, w.id)), current: cur });
+    }
     if (m === 'POST') {
       if (!(p.admin || SELF_SERVE)) return send(res, 403, { error: 'only a platform admin can create workspaces' });
       if (p.id && !p.admin && accounts.ownedCount(p.id) >= MAX_OWNED) return send(res, 403, { error: `you can own up to ${MAX_OWNED} workspaces` });
