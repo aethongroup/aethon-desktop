@@ -740,6 +740,23 @@ public class MainActivity extends Activity {
          * picker was asked for, and on 2026-12-14 the app could only say which one IT started - not
          * which control the tap reached. The page says that now, so a press that lands on the wrong
          * control is a fact in the log instead of a reconstruction from rectangles. */
+        /* Where the WebView sits on the screen, in device pixels, as "x,y". The page reports a
+         * control's position inside its own viewport, and the viewport does not start at the top of
+         * the screen: on 2026-12-14 the status bar was 48 device pixels tall, the gate tapped the
+         * page's coordinate as if it were the screen's, and a press 2 pixels above the boundary
+         * between "Choose files" and "Choose folder" landed on "Choose files" - which then read as
+         * the app opening the wrong picker. A coordinate without its origin is half a coordinate. */
+        @JavascriptInterface
+        public String webOrigin() {
+            try {
+                int[] loc = new int[2];
+                if (web != null) web.getLocationOnScreen(loc);
+                return loc[0] + "," + loc[1];
+            } catch (Throwable t) {
+                return "0,0";
+            }
+        }
+
         @JavascriptInterface
         public void note(String what) {
             android.util.Log.i("FERRY", "page: " + what);

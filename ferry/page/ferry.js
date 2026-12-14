@@ -750,6 +750,18 @@
       };
       for (var j = 0; j < named.length; j++) rectOf(named[j].getAttribute('data-row'), named[j]);
       out.rects = rects;
+      /* Where this viewport starts on the screen. A control's centre above is inside the page; the
+       * press is delivered to the screen. The app knows the difference and says it here, so the
+       * report carries a coordinate that can be pressed rather than one that has to be translated
+       * by whoever remembers the status bar. A browser has no shell, so the origin is nothing. */
+      var origin = [0, 0];
+      try {
+        if (window.FerryNative && window.FerryNative.webOrigin) {
+          var parts = String(window.FerryNative.webOrigin()).split(',');
+          origin = [parseInt(parts[0], 10) || 0, parseInt(parts[1], 10) || 0];
+        }
+      } catch (e) {}
+      out.origin = origin;
       // The two controls that open the phone's pickers. They were the last things on the page the
       // gate still pressed by a coordinate read off an old frame, and on 2026-12-12 that coordinate
       // was "Choose files": the run drove the file picker, waited for a Download row the file picker

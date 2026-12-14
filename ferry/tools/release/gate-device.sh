@@ -88,11 +88,20 @@ rows_now() {
   fi
   return 0
 }
+# A control's centre, translated from the page's own viewport to the screen. The page reports where
+# its viewport starts ("origin", in device pixels) because the two are not the same place: on
+# 2026-12-14 the status bar put the viewport 48 device pixels down, the gate tapped the page's
+# coordinate as a screen coordinate, and the press landed 2 pixels inside the neighbouring control.
+# The page said "control pressed: files" about a press meant for folder, and only that line showed the
+# tap had missed - the picker that opened looked exactly like a product fault.
+xy_of() { # <rows.json text> <control>
+  jq -r --arg n "$2" '((.origin // [0,0]) as $o | .[$n] // empty | "\(.[0] + $o[0]) \(.[1] + $o[1])")' <<< "$1" 2>/dev/null
+}
 row_xy() {
   # rows_now's own verdicts belong in the log, not in the value this function returns: captured
   # inside $( ) they became the "coordinate" and the press went ahead with a sentence for an x.
   rows_now >&2 || return $?
-  jq -r --arg n "$1" '.[$n] // empty | "\(.[0]) \(.[1])"' "$EV/rows.json" 2>/dev/null
+  xy_of "$(cat "$EV/rows.json" 2>/dev/null)" "$1"
 }
 # The two answers a missing control can have are not the same answer, and on 2026-12-13 this gate
 # printed one sentence for both: "the page did not report a control called folder". That reads as "the
@@ -101,7 +110,7 @@ row_xy() {
 # among them, the screen really does not carry it; if it named nothing, nothing was seen. So say which
 # controls were there, and in what language, before saying what is missing.
 rows_report() {
-  jq -r 'keys_unsorted | map(select(. != "langcode" and . != "style" and . != "addrstate" and . != "addrwords" and . != "rects")) | join(", ")' "$EV/rows.json" 2>/dev/null
+  jq -r 'keys_unsorted | map(select(. != "langcode" and . != "style" and . != "addrstate" and . != "addrwords" and . != "rects" and . != "origin")) | join(", ")' "$EV/rows.json" 2>/dev/null
 }
 tap_named() {
   xy=$(row_xy "$1"); st_row=$?
@@ -273,6 +282,17 @@ STUB
   START_BASE=
   st_pick "something else in front is unknown" \
     '12-14 20:01:02.000  1234  1300 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=app.ferry/.MainActivity} from uid 10123' unknown
+  # The viewport's origin is added to the control's own position. Planted with the numbers the
+  # emulator actually produced: a status bar 48 device pixels tall, and a folder control the page put
+  # at 1030 while the screen had it at 1078.
+  got=$(xy_of '{"origin":[0,48],"folder":[524,1030]}' folder)
+  st_n=$((st_n+1))
+  if [ "$got" = "524 1078" ]; then echo "self-test a press is the control plus the viewport origin: ok"
+  else echo "SELF-TEST a press is the control plus the viewport origin: got '$got', wanted '524 1078'"; st_fail=1; fi
+  got=$(xy_of '{"folder":[524,1030]}' folder)
+  st_n=$((st_n+1))
+  if [ "$got" = "524 1030" ]; then echo "self-test no origin reported means no shift: ok"
+  else echo "SELF-TEST no origin reported means no shift: got '$got', wanted '524 1030'"; st_fail=1; fi
   echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo "all $st_n cases behaved" || echo "FAILED")"
   exit $st_fail
 fi
