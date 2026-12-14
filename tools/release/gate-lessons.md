@@ -2215,6 +2215,13 @@ To prove an update, cut a build on each side: the version that ships the updater
 the move between them.
 
 
+The general form, and it is the same defect in both directions: **a check that cannot fail and a check whose
+input cannot exist are the same defect wearing different clothes.** A gate that discards its exit status can
+only pass; a proof that starts from a build without the code under test can only time out; a workflow that names
+a secret the repository does not hold can only stop at its own "missing" line. Each one reports something about
+the product while measuring nothing, and each one is fixed the same way - assert the precondition before the
+measurement, so the failure lands on the harness instead of on the thing it was supposed to be testing.
+
 ## The workflow at head is not the workflow a run used
 
 On 2026-12-14 a sweep asked which workflows had ever reached their first row. It compared today's files with
