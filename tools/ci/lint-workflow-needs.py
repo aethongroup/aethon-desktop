@@ -13,6 +13,7 @@ written.
 import glob
 import json
 import os
+import tempfile
 import sys
 
 try:
@@ -33,10 +34,10 @@ def needs_of(job):
     return [n] if isinstance(n, str) else list(n)
 
 
-def offenders():
+def offenders(root=ROOT):
     out = []
     unreadable = []
-    for path in sorted(glob.glob(os.path.join(ROOT, ".github/workflows/*.yml"))):
+    for path in sorted(glob.glob(os.path.join(root, ".github/workflows/*.yml"))):
         name = os.path.basename(path)
         try:
             doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
@@ -52,7 +53,57 @@ def offenders():
     return sorted(out), unreadable
 
 
+def st_case_no_yaml():
+    """The guard at the top of this file, run rather than read: with a yaml module that raises on import,
+    this check must stop as could-not-run and exit 3. Until 2026-12-14 nothing proved it fired, and a guard
+    that prints its line and falls through would report a tree with no workflow files as clean."""
+    import subprocess, sys
+    stub = tempfile.mkdtemp()
+    with open(os.path.join(stub, 'yaml.py'), 'w') as fh:
+        fh.write('raise ImportError("yaml is not installed")\n')
+    env = dict(os.environ, PYTHONPATH=stub)
+    got = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env)
+    ok = got.returncode == 3 and 'COULD-NOT-RUN: PyYAML is not installed' in (got.stdout + got.stderr)
+    print(('ok   ' if ok else 'FAIL ') + 'with no importable yaml this check stops as could-not-run (exit %d)' % got.returncode)
+    return ok
+
+
+def self_test():
+    """Two cases, both run rather than read.
+
+    The first is the rule itself, planted: a job that needs a job the file does not define must be found,
+    and the same file with the job defined must not be. The second is the guard at the top of this file,
+    which until 2026-12-14 nothing proved fired - a guard that prints its line and falls through reports a
+    tree with no workflow files as clean.
+    """
+    import tempfile
+    ok = True
+    tmp = tempfile.mkdtemp()
+    wf = os.path.join(tmp, '.github', 'workflows')
+    os.makedirs(wf)
+    with open(os.path.join(wf, 'bad.yml'), 'w') as fh:
+        fh.write('on: push\njobs:\n  a:\n    needs: missing\n  b:\n    runs-on: ubuntu-latest\n')
+    with open(os.path.join(wf, 'good.yml'), 'w') as fh:
+        fh.write('on: push\njobs:\n  a:\n    needs: b\n  b:\n    runs-on: ubuntu-latest\n')
+    found, _ = offenders(root=tmp)
+    if not any('bad.yml' in f for f in found):
+        print('FAIL a needs: naming an undefined job was not caught')
+        ok = False
+    else:
+        print('ok   a needs: naming an undefined job is caught')
+    if any('good.yml' in f for f in found):
+        print('FAIL a needs: naming a job the file defines was flagged')
+        ok = False
+    else:
+        print('ok   a needs: naming a job the file defines is left alone')
+    if not st_case_no_yaml():
+        ok = False
+    return 0 if ok else 1
+
+
 def main():
+    if '--self-test' in sys.argv[1:]:
+        return self_test()
     found, unreadable = offenders()
     baseline = set(json.load(open(BASELINE, encoding="utf-8"))["offenders"]) if os.path.exists(BASELINE) else set()
     for f in found:

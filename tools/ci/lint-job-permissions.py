@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import os
+import tempfile
 """Fail when a job that only looks at things carries permission to change them.
 
 The rule, in one line: a job whose name says it checks, gates, verifies, asserts or probes gets
@@ -171,6 +173,8 @@ def self_test():
     if bad:
         print("FAIL: the lint does not judge these the way it must")
         return 1
+    if not st_case_no_yaml():
+        return 1
     print("PASS: a check that only reads passes, a check holding write fails, inherited write is seen, "
           "a job named as a repair may write, and a write under a neutral name fails")
     return 0
@@ -181,6 +185,21 @@ def load_baseline(path=BASELINE):
         return set()
     return {ln.strip() for ln in path.read_text().splitlines()
             if ln.strip() and not ln.strip().startswith("#")}
+
+
+def st_case_no_yaml():
+    """The guard at the top of this file, run rather than read: with a yaml module that raises on import,
+    this check must stop as could-not-run and exit 3. Until 2026-12-14 nothing proved it fired, and a guard
+    that prints its line and falls through would report a tree with no workflow files as clean."""
+    import subprocess, sys
+    stub = tempfile.mkdtemp()
+    with open(os.path.join(stub, 'yaml.py'), 'w') as fh:
+        fh.write('raise ImportError("yaml is not installed")\n')
+    env = dict(os.environ, PYTHONPATH=stub)
+    got = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env)
+    ok = got.returncode == 3 and 'COULD-NOT-RUN: PyYAML is not installed' in (got.stdout + got.stderr)
+    print(('ok   ' if ok else 'FAIL ') + 'with no importable yaml this check stops as could-not-run (exit %d)' % got.returncode)
+    return ok
 
 
 def main():

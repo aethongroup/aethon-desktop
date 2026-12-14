@@ -235,6 +235,9 @@ def self_test():
           "<workflow>:<job> reference is caught only when the job is gone, and a step running a python file "
           "with node is caught while the same step with python3 is not, and a job that outwaits its own "
           "timeout is caught while one that does not is left alone")
+    if not st_case_no_yaml():
+        return 1
+
     return 0
 
 
@@ -404,6 +407,21 @@ def jobs_that_outwait_their_timeout():
             if budget > t:
                 out.append((p.name, jid, t, round(budget, 1)))
     return out
+
+
+def st_case_no_yaml():
+    """The guard at the top of this file, run rather than read: with a yaml module that raises on import,
+    this check must stop as could-not-run and exit 3. Until 2026-12-14 nothing proved it fired, and a guard
+    that prints its line and falls through would report a tree with no workflow files as clean."""
+    import subprocess, sys
+    stub = tempfile.mkdtemp()
+    with open(os.path.join(stub, 'yaml.py'), 'w') as fh:
+        fh.write('raise ImportError("yaml is not installed")\n')
+    env = dict(os.environ, PYTHONPATH=stub)
+    got = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env)
+    ok = got.returncode == 3 and 'COULD-NOT-RUN: PyYAML is not installed' in (got.stdout + got.stderr)
+    print(('ok   ' if ok else 'FAIL ') + 'with no importable yaml this check stops as could-not-run (exit %d)' % got.returncode)
+    return ok
 
 
 def main():

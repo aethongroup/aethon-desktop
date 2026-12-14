@@ -36,6 +36,7 @@ Usage:
 
 import glob
 import os
+import tempfile
 import re
 import sys
 
@@ -474,8 +475,9 @@ def self_test():
             print('PASS self-test: %s (got %s)' % (name, got))
         else:
             print('FAIL self-test: %s: got %s, wanted %s' % (name, got, want))
-    print('self-test: %d/%d' % (ok, len(FIXTURES)))
-    return 0 if ok == len(FIXTURES) else 1
+    ok += 1 if st_case_no_yaml() else 0
+    print('self-test: %d/%d' % (ok, len(FIXTURES) + 1))
+    return 0 if ok == len(FIXTURES) + 1 else 1
 
 
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step-token-baseline.txt')
@@ -496,6 +498,21 @@ def load_baseline():
             if line:
                 out[line] = True
     return out
+
+
+def st_case_no_yaml():
+    """The guard at the top of this file, run rather than read: with a yaml module that raises on import,
+    this check must stop as could-not-run and exit 3. Until 2026-12-14 nothing proved it fired, and a guard
+    that prints its line and falls through would report a tree with no workflow files as clean."""
+    import subprocess, sys
+    stub = tempfile.mkdtemp()
+    with open(os.path.join(stub, 'yaml.py'), 'w') as fh:
+        fh.write('raise ImportError("yaml is not installed")\n')
+    env = dict(os.environ, PYTHONPATH=stub)
+    got = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env)
+    ok = got.returncode == 3 and 'COULD-NOT-RUN: PyYAML is not installed' in (got.stdout + got.stderr)
+    print(('ok   ' if ok else 'FAIL ') + 'with no importable yaml this check stops as could-not-run (exit %d)' % got.returncode)
+    return ok
 
 
 def main(argv):

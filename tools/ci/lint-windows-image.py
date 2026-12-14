@@ -41,6 +41,8 @@ table is true as of its date; this lint enforces the label, not the machine.
 Exit: 0 clean (baselined offenders allowed and counted), 1 a new violation or a stale entry,
 3 could not measure (no workflows found, or a file does not parse).
 """
+import os
+import tempfile
 import json
 import re
 import sys
@@ -239,8 +241,24 @@ def selftest():
           str(days_left("2020-01-01", date(2026, 12, 11))))
     check("days left is positive before the date", days_left("2027-01-15", date(2026, 12, 11)) == 35,
           str(days_left("2027-01-15", date(2026, 12, 11))))
+    failed += 0 if st_case_no_yaml() else 1
     print(f"selftest {'passed' if not failed else 'FAILED: %d case(s)' % failed}")
     return 0 if not failed else 1
+
+
+def st_case_no_yaml():
+    """The guard at the top of this file, run rather than read: with a yaml module that raises on import,
+    this check must stop as could-not-run and exit 3. Until 2026-12-14 nothing proved it fired, and a guard
+    that prints its line and falls through would report a tree with no workflow files as clean."""
+    import subprocess, sys
+    stub = tempfile.mkdtemp()
+    with open(os.path.join(stub, 'yaml.py'), 'w') as fh:
+        fh.write('raise ImportError("yaml is not installed")\n')
+    env = dict(os.environ, PYTHONPATH=stub)
+    got = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env)
+    ok = got.returncode == 3 and 'COULD-NOT-RUN: PyYAML is not installed' in (got.stdout + got.stderr)
+    print(('ok   ' if ok else 'FAIL ') + 'with no importable yaml this check stops as could-not-run (exit %d)' % got.returncode)
+    return ok
 
 
 def main(argv):
