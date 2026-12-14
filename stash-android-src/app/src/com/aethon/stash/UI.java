@@ -12,6 +12,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.style.AbsoluteSizeSpan;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -197,5 +202,44 @@ public final class UI {
             box.addView(b);
         }
         return box;
+    }
+
+    /** A hint that fits the field instead of being cut in half.
+     *
+     * Measured on the first-screen sweep, 15 Dec, on the 804 px window: the English hint read
+     * "Link from YouTube, TikTok, Instagram, Facebook or S" - the last word cut at the field edge - because a
+     * single-line EditText clips its hint and nothing guarantees a locale is short enough (the German and
+     * Greek hints are longer than the English one). The hint is the first sentence a new user reads, so it is
+     * not allowed to be half a sentence.
+     *
+     * The hint is measured with the field's own paint at the field's own text size and stepped down in half
+     * points only if it does not fit, to a floor of 11sp. No word is dropped and the field's text size,
+     * colours, padding and box are untouched; on a wide window nothing changes at all. The chosen size is kept
+     * in the view's tag so a second layout pass does not re-run the fit and re-measure forever.
+     */
+    public static void fitHint(final EditText in, final String hint) {
+        in.setHint(hint);
+        in.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int left, int top, int right, int bottom, int ol, int ot, int or, int ob) {
+                int avail = in.getWidth() - in.getPaddingLeft() - in.getPaddingRight();
+                if (avail <= 0) return;
+                float density = in.getResources().getDisplayMetrics().scaledDensity;
+                float own = in.getTextSize();
+                TextPaint p = new TextPaint(in.getPaint());
+                float px = own;
+                while (px > 11f * density) {
+                    p.setTextSize(px);
+                    if (p.measureText(hint) <= avail) break;
+                    px -= 0.5f * density;
+                }
+                if (px > own) px = own;
+                if (in.getTag() != null && in.getTag() instanceof Integer && ((Integer) in.getTag()).intValue() == Math.round(px)) return;
+                in.setTag(Integer.valueOf(Math.round(px)));
+                if (px >= own - 0.01f) { in.setHint(hint); return; }
+                SpannableString ss = new SpannableString(hint);
+                ss.setSpan(new AbsoluteSizeSpan(Math.round(px), false), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                in.setHint(ss);
+            }
+        });
     }
 }

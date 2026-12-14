@@ -53,7 +53,7 @@ public class HomeScreen {
 
         LinearLayout card = UI.card(a);
         final EditText in = new EditText(a);
-        in.setHint(L10n.t("home.paste_hint"));
+        UI.fitHint(in, L10n.t("home.paste_hint"));
         in.setHintTextColor(Theme.dim());
         in.setTextColor(Theme.text());
         in.setTextSize(15);
