@@ -196,6 +196,22 @@ jobs:
             echo "bundle $d: $(find "$d" -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
           done
 
+      - name: Everything the packaged app loads is in the app bundle
+        shell: bash
+        run: |
+          set -uo pipefail
+          # 5.87.3 lost ./updatelog.cjs from the Windows and Linux packages because build.files is an
+          # allowlist; the macOS package takes the same list. Read the built bundles, not the source tree.
+          node tools/release/check-packaged-requires.selftest.mjs
+          n=0
+          for d in dist/mac*/*.app; do
+            [ -d "$d" ] || continue
+            node tools/release/check-packaged-requires.mjs "$d/Contents/Resources/app" || exit 1
+            n=$((n+1))
+          done
+          test "$n" -ge 1 || { echo "FAIL: no .app bundle under dist/mac*, so nothing was checked"; exit 1; }
+          echo "checked $n bundle(s)"
+
       - name: The dmg carries the payload's version and the CORTEX identity
         shell: bash
         run: |

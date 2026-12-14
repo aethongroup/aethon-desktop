@@ -117,6 +117,30 @@ jobs:
           grep -qi 'omniverse' "$DE" && { echo "FAIL: the AppImage desktop entry still carries the old name"; exit 1; }
           echo "PASS: $APPIMG carries $VERSION, an AppRun and a CORTEX desktop entry (structure, not a launch)"
 
+      - name: Everything the packaged app loads is in the AppImage, and its update self-test runs
+        shell: bash
+        run: |
+          set -uo pipefail
+          # 5.87.3 shipped with updater.cjs requiring a file the package did not carry, and the app died on
+          # start. The structure step above reads names; this reads what the app loads, from the unpacked
+          # AppImage rather than the source tree, and then runs the app's own update self-test in a real
+          # process. Both must pass before the artifact is uploaded for the gate to find.
+          node tools/release/check-packaged-requires.selftest.mjs
+          node tools/release/check-packaged-requires.mjs squashfs-root/resources/app || exit 1
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libnotify4 libsecret-1-0 xvfb \
+            || sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libnotify4 libsecret-1-0 xvfb
+          (cd squashfs-root && APPDIR="$PWD" AETHON_UPDATE_SELFTEST=1 timeout 90 xvfb-run -a ./cortex --no-sandbox > /tmp/selftest.log 2>&1) || true
+          # The positive: the app printed its own verdict line. Absence of a crash is not enough, because an
+          # app that dies before the hook prints nothing and exits non-zero for a reason this step must name.
+          if grep -q 'Cannot find module' /tmp/selftest.log; then
+            echo "FAIL: the AppImage dies on a missing module:"; grep -m3 'Cannot find module' /tmp/selftest.log; exit 1
+          fi
+          LINE=$(grep -m1 '^update-selftest ' /tmp/selftest.log || true)
+          test -n "$LINE" || { echo "FAIL: the AppImage never printed an update-selftest line, so the updater was not reached"; grep -v dbus /tmp/selftest.log | head -15; exit 1; }
+          case "$LINE" in "update-selftest error"*) echo "FAIL: the update self-test reported an error: $LINE"; exit 1;; esac
+          echo "PASS: $LINE"
+
       - name: Install it and prove it comes up as CORTEX
         shell: bash
         run: |

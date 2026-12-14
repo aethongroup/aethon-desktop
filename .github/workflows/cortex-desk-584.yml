@@ -184,6 +184,9 @@ jobs:
           test -d "$PKGDIR" || { echo "FAIL: no resources/app in the packaged CORTEX at $PKGDIR, so what the package requires is unknown"; ls -l work/dist/win-unpacked/resources 2>/dev/null || true; exit 1; }
           node tools/desktop/shell/check-package-requires.mjs --selftest
           node tools/desktop/shell/check-package-requires.mjs "$PKGDIR" --lane cortex-desk-584
+          # The one above reads main.js only. 5.87.3 lost ./updatelog.cjs one level down, in updater.cjs.
+          node tools/release/check-packaged-requires.selftest.mjs
+          node tools/release/check-packaged-requires.mjs "$PKGDIR"
           cat unpacked.size
       - name: Build the styled setup host
         shell: bash
