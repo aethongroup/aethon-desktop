@@ -3815,7 +3815,11 @@ export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown
    so a rule per route is still required there and it is still refused when it would be empty. */
 const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE && EMIT_PER_PRODUCT_LATEST, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
 if (refusal) {
-  console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
+  /* The sentence names the shape that is being written. Since 2026-12-14 the served tree's /latest
+     family is one splat the mirror writes, so this refusal can only fire for a tree that writes its
+     own family - the router's table - and the old wording read as a demand for per-product lines in a
+     generation that is correct without them. */
+  console.error('FAIL: this generation writes its own /latest family and wrote no rule for it, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
   console.error('  ' + refusal);
   process.exit(1);
 }
