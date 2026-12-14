@@ -85,7 +85,17 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   log="$EV/app-$tag.log"
   png="$EV/frame-$tag.png"
   WINDOW=no; SHOT=no
-  ( setsid dbus-run-session -- "$BIN" > "$log" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
+  # Software rendering, forced, for the same reason LUCID's leg forces it: Xvfb has no GPU, and Electron's GPU
+  # process dies on this image with "GPU process launch failed: error_code=1002" and then
+  # "FATAL:gpu_data_manager_impl_private.cc(423)] GPU process isn't usable. Goodbye." - which kills the renderer
+  # and leaves a window with nothing in it. Measured 2026-12-14 on Nur 1.12.25's linux leg (run 49378729480,
+  # ev/sandbox/app-first.log): window shown after 1572ms, "page finished loading", then the renderer killed and
+  # the frame empty. That was read as a product defect; it is the harness, so the launch asks for software
+  # rendering and the log records the flags it ran with.
+  local gl_flags="--disable-gpu --use-gl=swiftshader --disable-software-rasterizer=0"
+  export AETHON_NOGPU=1
+  echo "launch flags: $gl_flags (AETHON_NOGPU=1)"
+  ( setsid dbus-run-session -- "$BIN" $gl_flags > "$log" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
   local job=$!
   for i in $(seq 1 40); do
     # The window the app sets its own product name on, the way the lane's other check finds it.
@@ -98,6 +108,20 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   # because it has colour in it. Measured on run 49255099468: the frame I reported as the Home screen was the
   # opening screen, and the shell's own log had said "page finished loading" and "handover: window shown"
   # before the shot was taken.
+  # The rescue: if the GPU process died anyway - the flags above are a request, not a guarantee - start it once
+  # more. The Windows leg has the same step for the same reason; a dead GPU process is the harness, and a run
+  # that ends there measures nothing while looking like a product failure.
+  if grep -qE "GPU process isn't usable|GPU process launch failed" "$log" 2>/dev/null; then
+    echo "GPU rescue: the GPU process died, so this launch is restarted in software mode"
+    pkill -f "$BIN" 2>/dev/null || true
+    sleep 2
+    ( setsid dbus-run-session -- "$BIN" --disable-gpu --use-gl=swiftshader --disable-software-rasterizer=0 --in-process-gpu > "$log.rescue" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
+    log="$log.rescue"
+    for i in $(seq 1 40); do
+      if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
+      sleep 0.5
+    done
+  fi
   local loaded=no
   for i in $(seq 1 30); do
     if grep -q 'page finished loading' "$log" 2>/dev/null && grep -q 'handover: window shown' "$log" 2>/dev/null; then loaded=yes; break; fi
