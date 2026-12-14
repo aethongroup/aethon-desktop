@@ -1905,6 +1905,9 @@ jobs:
             ver: ${{ inputs.version }}
     permissions:
       contents: write
+      # Dispatching downloads-page.yml for one feed refresh after publishing. Without it the release can
+      # publish and the updater feed can keep serving the previous build for hours.
+      actions: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -1945,22 +1948,46 @@ jobs:
           done
           echo "every published name carries $VER"
           gh release create ${{ matrix.tag }} win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
-      - name: The router must serve this tag, as a field
-        # Same reason as the mac lane's identical step: the route's body carries "tag" (the row the feed
-        # actually serves) and "observed_tag" (the newest tag in the release list), so grepping the body for
-        # the tag can go green on a mention while the row still serves the previous build. The desktop
-        # release carries three platform rows; the two a person installs from are checked, both as fields.
-        #
-        # A route that cannot be read is a third answer and it is never a value: an empty body, a body that is
-        # not JSON, or a row with no tag stops the step at exit 3 naming what could not be read, rather than
-        # defaulting a field to a word and then comparing that word as if it were a served row.
+      - name: The files this release published answer
+        # The release's own files, asked directly. This is what a person downloads, and it is the part of this
+        # job that must be true: 2.2.45 and 2.2.46 both published fine while the feed lagged, and a green run
+        # that cannot say the files answer is a green run that proves nothing about the download.
         env:
           WANT: ${{ matrix.ver }}
           TAGINPUT: ${{ matrix.tag }}
         run: |
           set -uo pipefail
           t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
-          END=$(( $(date +%s) + 360 ))
+          for f in "IDENT-Setup-$WANT.exe" "IDENT-Linux-x64-$WANT.AppImage" "IDENT-Linux-x64-$WANT.deb"; do
+            URL="https://github.com/${{ github.repository }}/releases/download/$t/$f"
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL" || echo 000)
+            echo "$f -> $CODE"
+            [ "$CODE" = "200" ] || { echo "FAIL: $f answers $CODE from $t, so the release does not hold the file a person downloads"; exit 1; }
+          done
+          echo "all three published files answer 200 from $t"
+      - name: The feed is told, and this release says whether it landed
+        # The feed a person's app checks is a stored document, refreshed by downloads-page.yml. Its own comment
+        # records why the release trigger was removed there (a 144-route walk 139 times a day against a free
+        # allowance), and the consequence is what this step exists for: the router can serve the previous build
+        # for hours after a release, and an updater left on the old row is being handed the wrong build. So the
+        # release asks for one refresh, waits for the new tag to appear as a field, and if the refresh does not
+        # run or does not land it says so by name instead of going green over a stale feed.
+        #
+        # The lag alone is not a failure of this release - the files are verified in the step above - and a row
+        # that cannot be read is a third answer and never a value.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ matrix.ver }}
+          TAGINPUT: ${{ matrix.tag }}
+        run: |
+          set -uo pipefail
+          t="${TAGINPUT:-}"; [ -n "$t" ] || t="ident-v$WANT"
+          if ! gh workflow run downloads-page.yml --repo "${{ github.repository }}" --ref main; then
+            echo "FAIL: published, feed refresh did not run - the release is real and its three files answer 200, but the updater feed was never asked to refresh, so it may keep serving the previous build"
+            exit 1
+          fi
+          echo "asked downloads-page.yml for one refresh of the feed"
+          END=$(( $(date +%s) + 900 ))
           while :; do
             OK=1
             SUMMARY=""
@@ -1985,13 +2012,12 @@ jobs:
               SUMMARY="$SUMMARY $os served '$SERVED' ($BEHIND) observed '${OBS:-none}';"
               { [ "$SERVED" = "$t" ] && [ "$BEHIND" = "current" ]; } || OK=0
             done
-            echo "read:$SUMMARY"
-            [ "$OK" = "1" ] && { echo "ROUTER SERVES $t for windows and linux"; exit 0; }
+            [ "$OK" = "1" ] && { echo "FEED SERVES $t for windows and linux"; exit 0; }
             NOW=$(date +%s)
             [ -n "$NOW" ] || { echo "COULD NOT MEASURE: the clock did not read, so the bound cannot be evaluated."; exit 3; }
             if [ "$NOW" -ge "$END" ]; then
-              echo "COULD NOT MEASURE: after six minutes the rows are:$SUMMARY Release $t is published; the feed has not caught up, which is a different answer from the route being wrong."
-              exit 3
+              echo "FAIL: published, feed refresh did not land the new tag - after fifteen minutes the rows are:$SUMMARY The release is real and its files answer 200; the updater feed still serves the older row, so an app checking it is being offered the previous build."
+              exit 1
             fi
-            sleep 15
+            sleep 20
           done
