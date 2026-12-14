@@ -1199,7 +1199,7 @@ const when=t=>t?new Date(t).toLocaleString():'';const dur=ms=>ms==null?'':ms<100
 function onDevice(){return typeof window.sxDeviceLabel==='function'}
 function deviceCard(t){
   const d=window.sxDeviceLabel(t)||{text:'',ok:false};
-  const card=el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},t.description||''),el('div',{class:'mut',translate:'no'},t.category||''));
+  const card=el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},(LANG==='ar'&&t.descriptionAr?t.descriptionAr:t.description)||''),el('div',{class:'mut',translate:'no'},t.category||''));
   card.append(el('div',{class:'mut',style:'font-size:12px;margin-top:6px'},d.text));
   if(d.ok){
     const out=el('div',{class:'mut',style:'font-size:12px'});
@@ -1222,12 +1222,12 @@ function renderLockedTemplates(v,say){
   const cat=window.SXCATALOG||{},ts=cat.templates||[];
   const line=el('div',{class:'mut'},say||'Sign in to save and run your own. These are built in, and they work offline.');
   const grid=el('div',{class:'cards'});
-  for(const t of ts)grid.append(onDevice()?deviceCard(t):el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},t.description||''),el('div',{class:'mut',translate:'no'},t.category||'')));
+  for(const t of ts)grid.append(onDevice()?deviceCard(t):el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},(LANG==='ar'&&t.descriptionAr?t.descriptionAr:t.description)||''),el('div',{class:'mut',translate:'no'},t.category||'')));
   v.replaceChildren(line,grid);
 }
 const VIEWS={
 async Templates(v){const{templates}=await api('GET','/api/templates');const cats=[...new Set(templates.map(t=>t.category))];
- v.replaceChildren(el('div',{class:'mut'},'Pick one, it is added to your workflows. Then change the placeholders (URLs, chat ids) and add keys as secrets on the server.'),...cats.map(c=>el('div',{},el('h3',{style:'margin-top:14px'},c),el('div',{class:'cards',style:'grid-template-columns:repeat(auto-fill,minmax(250px,1fr))'},...templates.filter(t=>t.category===c).map(t=>el('div',{class:'card'},el('b',{},t.name),el('div',{class:'mut',style:'margin:4px 0'},t.description),el('div',{class:'mut',style:'font-size:12px'},t.nodes+' nodes'+(t.needs.length?' · needs: '+t.needs.join(', '):' · no keys needed')),el('div',{style:'margin-top:8px'},el('button',{onclick:async()=>{try{const w=await api('POST','/api/templates/'+t.id+'/use',{});tab='Workflows';await show();await loadList();open(w.id)}catch(x){alert(x.message)}}},'Use this template'))))))))},
+ v.replaceChildren(el('div',{class:'mut'},'Pick one, it is added to your workflows. Then change the placeholders (URLs, chat ids) and add keys as secrets on the server.'),...cats.map(c=>el('div',{},el('h3',{style:'margin-top:14px'},c),el('div',{class:'cards',style:'grid-template-columns:repeat(auto-fill,minmax(250px,1fr))'},...templates.filter(t=>t.category===c).map(t=>el('div',{class:'card'},el('b',{},t.name),el('div',{class:'mut',style:'margin:4px 0'},(LANG==='ar'&&t.descriptionAr?t.descriptionAr:t.description)),el('div',{class:'mut',style:'font-size:12px'},t.nodes+' nodes'+(t.needs.length?' · needs: '+t.needs.join(', '):' · no keys needed')),el('div',{style:'margin-top:8px'},el('button',{onclick:async()=>{try{const w=await api('POST','/api/templates/'+t.id+'/use',{});tab='Workflows';await show();await loadList();open(w.id)}catch(x){alert(x.message)}}},'Use this template'))))))))},
 async Dashboard(v){const d=await api('GET','/api/stats?days=7');const T=d.totals;const mx=Math.max(1,...d.perDay.map(x=>x.runs));
  v.replaceChildren(el('div',{class:'cards'},...[['Runs (7 days)',T.runs],['Succeeded',T.succeeded],['Failed',T.failed],['Success rate',T.successRate==null?'-':T.successRate+'%'],['Avg time',dur(d.avgDurationMs)],['p95 time',dur(d.p95DurationMs)],['Waiting for approval',d.pendingApprovals],['Alerts failed',d.alertsFailed]].map(([a,b])=>el('div',{class:'card'},el('div',{class:'mut'},a),el('div',{class:'big'},b)))),
  el('h3',{style:'margin-top:14px'},'Runs per day (red = failed)'),el('div',{class:'bars'},...d.perDay.map(x=>{const b=el('div',{title:x.day+': '+x.runs+' runs, '+x.failed+' failed',style:'height:'+Math.round(x.runs/mx*100)+'%'});if(x.failed)b.append(el('i',{style:'height:'+Math.round(x.failed/x.runs*100)+'%'}));return b})),
