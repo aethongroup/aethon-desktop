@@ -362,10 +362,31 @@ jobs:
           # most recently UPLOADED script, not the deployed version, and on 2026-12-13 it reported one build
           # while the page served another. So the record carries the page too, read over HTTPS.
           curl -sS -m 30 "$SITE/" -o /tmp/served-page.html
+          # what the commit declared, before this step overwrites it with what the host serves
+          python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['page']['sha256'])" > /tmp/declared-page-sha.txt
           node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json
           git add ident-console/provenance.json
           git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record names the page this run serves" || true
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
+
+      - name: The host serves the page the commit declared
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The record is written from the host, which answers "what is live" but not "is what is live the
+          # thing we said we were shipping". Declaring a page ahead of a deploy is how an approved page
+          # change goes out (2026-12-14), and without this comparison a host serving something else would
+          # simply have its bytes written into the record - the declaration attesting itself. So the served
+          # page is compared with the digest the commit declared, the record is marked unverified when they
+          # differ, and this step fails the run. Its --selftest plants a declaration the host does not serve
+          # and requires exit 1, so the check has a receipt rather than a claim.
+          node tools/release/console-page-verify.mjs --selftest
+          node tools/release/console-page-verify.mjs /tmp/served-page.html "$(cat /tmp/declared-page-sha.txt)" ident-console/provenance.json
+          if ! git diff --quiet -- ident-console/provenance.json; then
+            git add ident-console/provenance.json
+            git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record says whether the host served the declared page"
+            for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done
+          fi
 
       - name: The record names the bytes this run deployed
         shell: bash
