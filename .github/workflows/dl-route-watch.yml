@@ -156,7 +156,7 @@ jobs:
       - name: Every route answers the redirect it is supposed to
         run: |
           set -euo pipefail
-          rm -f /tmp/route-failures.txt /tmp/route-checked.txt
+          rm -f /tmp/route-failures.txt /tmp/route-checked.txt /tmp/route-fallthrough.txt
           # The expected rules come from the site's OWN feed, not from the releases. One comparison was
           # answering two questions - is the site consistent with the feed it serves, and is that feed
           # current - and mixing them reddened eight EON routes on 9 Dec: a deploy stamped its build
@@ -297,7 +297,16 @@ jobs:
               : > /tmp/route-stop
               return 0
             fi
-            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ] || [ "$got" = "$DL_WORKER_HOST$path" ]; }; then
+            # The Worker's /dl catch-all answering is the one correct answer that is also a finding. The
+            # person still gets their file, which is why the catch-all stays; but it means the table has
+            # no rule for this path, so the click spends the allowance and the missing rule is invisible
+            # unless it is named. It used to be folded into "ok" here, which is the mask.
+            if [ "$code" = "302" ] && [ "$got" = "$DL_WORKER_HOST$path" ]; then
+              echo "$path answered 302 to the Worker's catch-all, so the table carries no /dl rule for it (a person still gets the file, at the cost of an invocation that dies when the allowance does)" >> /tmp/route-fallthrough.txt
+              echo "ok $path" >> /tmp/route-checked.txt
+              return 0
+            fi
+            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
             fi
@@ -354,6 +363,15 @@ jobs:
             head -5 /tmp/route-throttled.txt
             exit 3
           fi
+          # Zero fallthroughs is the expected state. One is a missing /dl rule that a person's click hid,
+          # so it is named by path and it is red: the net catches the person, this catches the defect.
+          FT=$(wc -l < /tmp/route-fallthrough.txt 2>/dev/null || echo 0)
+          if [ "$FT" != "0" ]; then
+            echo "FAIL: $FT /dl path(s) were answered by the Worker's catch-all because the table carries no rule for them. A person still gets the file; the missing rule is the defect:"
+            cat /tmp/route-fallthrough.txt
+            exit 1
+          fi
+          echo "fallthrough to the Worker's catch-all: 0 (every /dl path the feed names has its own rule)"
 
       - name: The deployed router is the router in this repo, and every release classifies
         # Two failures nothing used to see. On 2026-12-09 main declared ORION's desktop family and the
