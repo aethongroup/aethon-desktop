@@ -14,7 +14,7 @@
 #   COULD-NOT-RUN   the token is missing, the project has no D1 binding, the query failed, or the window has
 #                   no rows at all. An empty read says nothing about any route, so it is never a pass.
 #
-# usage: lucid-spend-report.sh [--days N] [--self-test]
+# usage: lucid-spend-report.sh [--days N] [--failures] [--self-test]
 # needs: CLOUDFLARE_API_TOKEN, node/npx for wrangler, curl, python3
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -23,9 +23,11 @@ PROJECT=${PROJECT:-lucid-aethon}
 BINDING=${BINDING:-LUCID_DB}
 DAYS=1
 SELFTEST=0
+FAILURES=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --days) DAYS=${2:-1}; shift 2 ;;
+    --failures) FAILURES=1; shift ;;
     --self-test) SELFTEST=1; shift ;;
     *) echo "usage: lucid-spend-report.sh [--days N] [--self-test]" >&2; exit 2 ;;
   esac
@@ -36,6 +38,12 @@ done
 # timestamp and an outcome per row, so the distribution and the failure count answer it without storing an IP
 # or a session - which this table does not, and should not.
 SQL_SHAPE_TMPL="SELECT route, CAST(ts/600000 AS INTEGER) AS b10, COUNT(*) AS calls, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS errors FROM usage WHERE ts >= (strftime('%s','now') - %d*86400)*1000 GROUP BY route, b10 ORDER BY calls DESC LIMIT 200"
+
+# The failures, grouped by what the row actually says. The build path writes the chain step and the
+# provider's answer into the model column on a failure ("workers-ai llama-3.1-8b http429", "no-doc len=..."
+# and so on), so the table can already say WHY a call spent and returned nothing - grouped, that is the
+# difference between one bug at one step and a chain walking through every provider.
+SQL_FAIL_TMPL="SELECT route, model, COUNT(*) AS calls, SUM(CASE WHEN neurons IS NULL THEN 1 ELSE 0 END) AS no_count, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM usage WHERE ts >= (strftime('%s','now') - %d*86400)*1000 AND ok = 0 GROUP BY route, model ORDER BY calls DESC LIMIT 60"
 
 SQL_TMPL="SELECT route, COUNT(*) AS calls, SUM(CASE WHEN neurons IS NULL THEN 1 ELSE 0 END) AS no_count, SUM(CASE WHEN neurons IS NULL THEN 0 ELSE 1 END) AS counted, SUM(COALESCE(neurons,0)) AS neurons FROM usage WHERE ts >= (strftime('%s','now') - %d*86400)*1000 GROUP BY route ORDER BY neurons DESC, calls DESC"
 
@@ -73,6 +81,40 @@ if blind:
 else:
     print('every route in this window recorded at least one count')
 PY
+}
+
+failures() { # <wrangler-json>
+  python3 - "$1" <<'PYEOF'
+import json, sys, datetime
+try:
+    doc = json.load(open(sys.argv[1], encoding='utf-8'))
+except Exception as e:
+    print('failures: COULD-NOT-RUN - the failure query output could not be read (%s)' % e); sys.exit(0)
+rows = None
+if isinstance(doc, list) and doc:
+    rows = doc[0].get('results') if isinstance(doc[0], dict) else None
+elif isinstance(doc, dict):
+    rows = (doc.get('result') or [{}])[0].get('results') if isinstance(doc.get('result'), list) else doc.get('results')
+if not rows:
+    print('')
+    print('failures: no failed rows in this window - which is a result, and it is not the same as "no failures were recorded"')
+    sys.exit(0)
+
+
+def clock(ms):
+    try:
+        return datetime.datetime.utcfromtimestamp(int(ms) / 1000.0).strftime('%m-%d %H:%MZ')
+    except Exception:
+        return '?'
+
+
+print('')
+print('what the failures said - the model column carries the chain step and the provider answer:')
+print('route'.ljust(10) + 'calls'.rjust(7) + '  ' + 'what the row says'.ljust(62) + 'first'.rjust(13) + 'last'.rjust(13))
+for r in rows:
+    print(str(r.get('route')).ljust(10) + str(r.get('calls')).rjust(7) + '  '
+          + str(r.get('model'))[:62].ljust(62) + clock(r.get('first_ts')).rjust(13) + clock(r.get('last_ts')).rjust(13))
+PYEOF
 }
 
 shape() { # <wrangler-json> <window-days>
@@ -146,6 +188,7 @@ EOF
 if [ -n "${FAKE_WRANGLER_FAIL:-}" ]; then echo '{"success":false}' >&2; exit 1; fi
 if [ -n "${FAKE_WRANGLER_EMPTY:-}" ]; then echo '[{"results":[],"success":true}]'; exit 0; fi
 case "$*" in
+  *"ok = 0"*) echo '[{"results":[{"route":"build","model":"gemini-flash http429","calls":300,"no_count":300,"first_ts":1765700000000,"last_ts":1765780000000},{"route":"build","model":"workers-ai llama no-doc len=210","calls":44,"no_count":44,"first_ts":1765700000000,"last_ts":1765780000000}],"success":true}]' ;;
   *b10*) echo '[{"results":[{"route":"chat","b10":29700000,"calls":9,"errors":0},{"route":"chat","b10":29700001,"calls":3,"errors":0},{"route":"tts","b10":29700000,"calls":4,"errors":4}],"success":true}]' ;;
   *) echo '[{"results":[{"route":"chat","calls":12,"no_count":2,"counted":10,"neurons":84},{"route":"image","calls":3,"no_count":0,"counted":3,"neurons":204},{"route":"tts","calls":4,"no_count":4,"counted":0,"neurons":0}],"success":true}]' ;;
 esac
@@ -160,6 +203,9 @@ EOF
 
   out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x bash "$0" 2>&1)
   if printf '%s' "$out" | grep -q "busiest 9 at" && printf '%s' "$out" | grep -q "the busiest ten minutes"; then ok "the shape says how the calls fell, not only how many"; else no "the shape did not print" "$out"; fi
+
+  out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x bash "$0" --failures 2>&1)
+  if printf '%s' "$out" | grep -q "gemini-flash http429" && printf '%s' "$out" | grep -q "workers-ai llama no-doc"; then ok "--failures groups the failed rows by what they said, not by count alone"; else no "the failures section did not print what the rows said" "$out"; fi
 
   out=$(PATH="$ST/bin:$PATH" WRANGLER="$ST/bin/wrangler" CLOUDFLARE_API_TOKEN=x FAKE_WRANGLER_EMPTY=1 bash "$0" 2>&1); rc=$?
   if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "no usage rows"; then ok "an empty window is COULD-NOT-RUN, never a pass over zero rows"; else no "an empty read passed" "$out"; fi
@@ -227,6 +273,15 @@ fi
 # A failed or empty table read ends the report here: the shape of calls that were not counted is not an answer
 # to anything, and letting the shape query's exit code become the script's would turn COULD-NOT-RUN into a pass.
 report "$TMP" || exit $?
+if [ "$FAILURES" = 1 ]; then
+  FAIL_TMP=$(mktemp)
+  if run_wrangler "$DBNAME" "$(printf "$SQL_FAIL_TMPL" "$DAYS")" > "$FAIL_TMP" 2>"$FAIL_TMP.err"; then
+    failures "$FAIL_TMP"
+  else
+    echo "failures: COULD-NOT-RUN - the failure query failed: $( (tail -2 "$FAIL_TMP.err"; tail -2 "$FAIL_TMP") | tr '\n' ' ' | cut -c1-300)"
+  fi
+  rm -f "$FAIL_TMP" "$FAIL_TMP.err"
+fi
 SHAPE_TMP=$(mktemp); trap 'rm -f "$TMP" "$SHAPE_TMP"' EXIT
 if run_wrangler "$DBNAME" "$(printf "$SQL_SHAPE_TMPL" "$DAYS")" > "$SHAPE_TMP" 2>"$SHAPE_TMP.err"; then
   shape "$SHAPE_TMP" "$DAYS"
