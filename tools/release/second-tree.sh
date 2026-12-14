@@ -42,6 +42,7 @@ compare_trees() { # <a> <b> <what> [artifact]...
   local arts=("$@") rel d bad=0
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
+    case "$rel" in .git|.git/*) continue;; esac
     d=""
     for d in "${arts[@]:-}"; do
       [ -n "$d" ] || continue
@@ -56,6 +57,7 @@ compare_trees() { # <a> <b> <what> [artifact]...
   # Files present in both whose bytes differ.
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
+    case "$rel" in .git|.git/*) continue;; esac
     d=""
     for d in "${arts[@]:-}"; do
       [ -n "$d" ] || continue
@@ -89,7 +91,19 @@ run_case() { # <root> <tree> <build> [artifact]...
   local t1 t2
   t1=$(mktemp -d) || { say "COULD-NOT-RUN: no temp dir"; return 3; }
   t2=$(mktemp -d) || { say "COULD-NOT-RUN: no temp dir"; return 3; }
-  cp -a "$root/." "$t1/" && cp -a "$root/." "$t2/" || { say "COULD-NOT-RUN: the tree could not be copied"; return 3; }
+  # .git is not the tree. It is copied out so the build sees a normal checkout, and it is left out of the
+  # comparison: git rewrites .git/index when it touches the working tree, so including it reported
+  # ".git/index has different bytes between the two builds (592579 vs 592579)" - a second tree that was the
+  # index of the copy, on the first run that got as far as a verdict.
+  tar -C "$root" --exclude=./.git --exclude=.git -cf - . 2>/dev/null | tar -C "$t1" -xf - || { say "COULD-NOT-RUN: the tree could not be copied"; return 3; }
+  tar -C "$root" --exclude=./.git --exclude=.git -cf - . 2>/dev/null | tar -C "$t2" -xf - || { say "COULD-NOT-RUN: the tree could not be copied"; return 3; }
+  # A build needs a repository to run in (several of ours ask git for a commit), so the copy gets the
+  # original's git directory by reference, not by value.
+  if [ -d "$root/.git" ]; then
+    for t in "$t1" "$t2"; do
+      printf 'gitdir: %s\n' "$(cd "$root" && pwd)/.git" >"$t/.git" || { say "COULD-NOT-RUN: the copy could not be given a git directory"; return 3; }
+    done
+  fi
   ( cd "$t1/$rel" && eval "$build" ) >/tmp/.st-build1.$$ 2>&1 || {
     say "COULD-NOT-RUN: the build failed in the first copy, so nothing was compared. Its output:"
     tail -5 /tmp/.st-build1.$$ | sed 's/^/  /'; rm -rf "$t1" "$t2" /tmp/.st-build1.$$; return 3; }
