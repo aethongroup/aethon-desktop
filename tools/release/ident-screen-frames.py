@@ -553,6 +553,14 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
     # rows are counted by what they are - a list of language rows is a CheckedTextView per language - not
     # by any word on them, so the count reads the same in every language. FERRY met the same shape today:
     # a language list that never opened because the control's target had moved.
+    # The first dump after the tap is kept unconditionally. Three runs went into guessing what the list
+    # shows when it opens - whether العربية is there, and in which order - and each guess cost a boot.
+    # The list opens at the selected entry, so the answer is in this dump and nowhere else.
+    try:
+        with open(os.path.join(outdir, "chooser-first.xml"), "w") as f:
+            f.write(xml)
+    except Exception:
+        pass
     rows = len(by_role(xml, ("checkedtextview", "radiobutton")))
     if rows < 3:
         try:
@@ -588,7 +596,7 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
         # screen stops changing: a loop that only alternated directions walked past the top on every run.
         for _ in range(12):
             before = labels(xml)
-            sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.35), W // 2, int(H * 0.75)))
+            sh("adb shell input swipe %d %d %d %d 900" % (W // 2, int(H * 0.35), W // 2, int(H * 0.75)))
             time.sleep(0.6)
             xml = dump()
             for label in wanted_labels:
@@ -601,7 +609,7 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
     if not found:
         # Then down through the list, once, in case the entry sorts below the one the app is in.
         for _ in range(14):
-            sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.70), W // 2, int(H * 0.30)))
+            sh("adb shell input swipe %d %d %d %d 900" % (W // 2, int(H * 0.70), W // 2, int(H * 0.30)))
             time.sleep(0.6)
             xml = dump()
             for label in wanted_labels:
