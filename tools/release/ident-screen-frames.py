@@ -81,10 +81,16 @@ def nodes(xml):
 
 
 def hits(xml, want):
-    """Centres of every node whose visible text or accessibility label is exactly `want`."""
+    """Centres of every node whose visible text or accessibility label reads as `want`.
+
+    Compared after norm(), so what a dump carries and nobody sees - bidi marks inside an Arabic label, a
+    non-breaking space, a full-width form - cannot make a control look absent. Every label comparison in
+    this harness goes through here, so the rule is one line rather than one per call site.
+    """
+    w = norm(want)
     out = []
     for d in nodes(xml):
-        if (d.get("text") or "").strip() == want or (d.get("content-desc") or "").strip() == want:
+        if norm(d.get("text")) == w or norm(d.get("content-desc")) == w:
             out.append((d["cx"], d["cy"]))
     return out
 
