@@ -329,6 +329,30 @@ else
   echo "NOT MEASURED: the page never answered the safe-area probe (logcat FORGE:I had no insets line)"
 fi
 
+# Five launches, each with its full logcat kept. One intermittent death cannot be diagnosed by looking at the
+# same run again: what answers it is the rate and the lines immediately before each death, and this gate can
+# produce both in one emulator session. A Java exception would land in the crash buffer, which was empty on
+# the run that died, so the answer is in main or system: lmkd, an am_kill, a native crash with no Java trace
+# (tombstones), or a finish the app called itself.
+diagnose_launches() {
+  local n="${1:-5}" i pid alive
+  for i in $(seq 1 "$n"); do
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb logcat -c >/dev/null 2>&1 || true
+    adb shell am start -W -n "$PKG/.MainActivity" > "ev/launch-$i-start.txt" 2>&1 || true
+    sleep 30
+    pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' || true)
+    adb logcat -d -v time > "ev/launch-$i.log" 2>/dev/null || true
+    if [ -n "$pid" ]; then alive=alive; else alive=dead; fi
+    echo "=== launch $i of $n: $alive at 30s (pid ${pid:-none})"
+    grep -E "am_proc_died|am_finish_activity|am_anr|am_kill|lmkd|Kill '$PKG'|Low on memory|Fatal signal|SIGSEGV|DEBUG   :" "ev/launch-$i.log" 2>/dev/null | tail -6 || true
+    grep -cE 'FATAL EXCEPTION' "ev/launch-$i.log" 2>/dev/null | sed 's/^/java exceptions in this launch: /' || true
+  done
+  echo "=== tombstones naming $PKG, if any:"
+  adb shell ls -t /data/tombstones 2>/dev/null | head -3 || true
+}
+diagnose_launches 5
+
 if [ "$FAILED" = 0 ] && [ "${SURFACE_LOST:-0}" = 1 ]; then
   # Exit 78 is this repository's "nothing was measured", and it is the honest answer here: the app built,
   # installed, launched and painted, and the emulator's own GL stack lost the surface before the screen
