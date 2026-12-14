@@ -45,9 +45,15 @@ def ids_from(doc):
     for k in ID_KEYS:
         if usable(doc.get(k)):
             out[k] = doc[k].strip()
-    for k in ('version', 'versionName'):
+    # The version a document names, under the name it has now or the one it had before CORTEX's package
+    # identity gave the site's version a name of its own (2026-12-14): site_version and version land in the
+    # same bucket, so a package made before that rename still compares with a site that publishes `version`.
+    for k in ('version', 'site_version'):
         if usable(doc.get(k)):
-            out[k] = doc[k].strip()
+            out['version'] = doc[k].strip()
+            break
+    if usable(doc.get('versionName')):
+        out['versionName'] = doc['versionName'].strip()
     if usable(doc.get('commit')):
         out['commit'] = doc['commit'].strip()
     return out
@@ -199,6 +205,14 @@ CASES = [
     # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
     ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'IN STEP'),
+    # The shape CORTEX's package carries from 2026-12-14: the site's version named site_version, and the
+    # app's own version beside it. The site still publishes `version`, and the two have to compare - so the
+    # case carries no build id at all, because with one the comparison would be made on the build and this
+    # would prove nothing about the rename.
+    ('in step with the site version named', {'assets/version.json': '{"product":"x","site_version":"1.0.0","package":{"name":"x","version":"9.9.9","versionCode":999}}'},
+     '{"product":"x","version":"1.0.0"}', 0, 'IN STEP'),
+    ('behind, with the site version named', {'assets/version.json': '{"product":"x","site_version":"1.0.0","package":{"name":"x","version":"9.9.9","versionCode":999}}'},
+     '{"product":"x","version":"1.0.2"}', 1, 'BEHIND'),
     ('behind by version', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
     ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},

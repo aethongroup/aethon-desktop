@@ -168,10 +168,16 @@ jobs:
         # a bug report and a support call all start with.
         #
         # Both numbers are known here and nowhere else: the site's document arrives with the pull, and the
-        # package's numbers come from the same build.gradle this build compiles. The site's keys are left
-        # alone - `version` stays the site's version, because apk-vs-site.py compares against it - and the
-        # package's numbers go under `package`, where nothing that collects build ids mistakes a
-        # versionName for a web build.
+        # package's numbers come from the same build.gradle this build compiles.
+        #
+        # Two versions, and each says whose it is. The site's 5.161.0 and the app's 5.87.2 sat in one
+        # document as `version` and package.versionName, and two fields that both read as "the version"
+        # nineteen minor versions apart is a bug waiting for a reader. So the site's is `site_version`,
+        # the app's is package.version, and the tool rewrites a document made before the rename so the one
+        # artifact carrying the old shape still reads. apk-vs-site.py reads both names into one bucket, so
+        # the comparison it makes did not change - checked, not assumed: with no build id in the document
+        # it compares site_version with the site's version and still says IN STEP, where before the change
+        # it said COULD-NOT-RUN.
         shell: bash
         run: |
           set -e
@@ -707,6 +713,11 @@ jobs:
           fi
 
       - name: Ask the download feed to rebuild
+        # Only when this run published. A build asked to leave an artifact has no arrival to announce, and on
+        # 2026-12-14 one such run went red here with "a download feed rebuild is already ... pending" - a
+        # step reporting on a queue it does not own, against a build that changed nothing public. The
+        # publish step above carries the same condition, so this follows it rather than deciding alone.
+        if: ${{ inputs.publish == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
