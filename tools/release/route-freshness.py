@@ -1002,7 +1002,10 @@ def main():
     # counted and reported, and they do not redden the run.
     if not rev:
         return 3
-    return 2 if (behind or missing_rows or payload_grew or other_grew or id_fail or (strict and agree is False)) else 0
+    # 0 pass, 1 fail, 3 could-not-measure - the repo's three codes and no fourth. This used to return 2 for
+    # a red, which reads as neither a pass nor a failure to any caller that follows the convention, and a
+    # red nobody's caller recognises is a red that gets ignored.
+    return 1 if (behind or missing_rows or payload_grew or other_grew or id_fail or (strict and agree is False)) else 0
 
 
 def self_test_identity():
