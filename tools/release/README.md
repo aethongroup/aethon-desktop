@@ -337,3 +337,17 @@ it in parallel. A parallel reader against a host that throttles is a proof that 
 down while it proves the product is up - measured 2026-12-12, when a burst got the host answering 429
 and every download link in the product was dead for as long as it lasted.
 
+## The emulator action runs a script block one line at a time
+
+`.github/workflows/ident-android.yml` hands its step-17 body to `reactivecircus/android-emulator-runner@v2`
+as a `script: |` block, and the action does not run that block as one script: it runs it a line at a time,
+each line in its own `/usr/bin/sh`. Measured on 2026-12-14, on two runs. Run 49290975497 died with
+`Syntax error: end of file unexpected (expecting "fi")` because a multi-line `if` can never close across
+separate shells. Run 49293430360 set `DIR="${RUNNER_TEMP:-/tmp}/step17"` on one line and found it empty on
+the next (`mkdir: cannot create directory ''`), so the step failed before the probe it was there to record
+had run. Both looked like a broken workflow file and neither was.
+
+So nothing multi-line belongs in that block. The body lives in `tools/release/step17-run.sh` and the block
+is one line, `bash tools/release/step17-run.sh`. A script in a file can also be run locally, read and
+syntax-checked, which a string inside a workflow cannot. If a step needs more than one command, put it in a
+file beside this one rather than adding a second line to the block.
