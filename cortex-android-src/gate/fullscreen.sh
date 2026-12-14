@@ -145,7 +145,9 @@ device_ready() {
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     ADB=adb
     export ADB
-    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { rc=$?; \
+      if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the device setup could not run, so nothing below this line was measured; the line above names why"; exit 3; fi; \
+      echo "FAIL: the device setup did not complete, so nothing measured after it is a verdict about the app"; exit 1; }
     source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
   # API 34 does not unlock on the MENU key, and its keyguard reports isKeyguardShowing=false while the

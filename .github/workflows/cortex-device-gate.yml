@@ -108,6 +108,12 @@ jobs:
       # -accel off - which the emulator refuses outright ("Software CPU emulation (-accel off) is not
       # supported"). Four dispatches died there and the gate script never ran once. The Al-Mahdi gate has
       # carried this rule since it was written and has booted every time; this gate did not.
+      # The tools the gate reads with, installed up front rather than discovered missing deep in a measurement.
+      # device-setup.sh asserts them and exits 3 when they are absent; this makes that precondition true before
+      # the emulator starts, so a run does not spend ten minutes to report that a tool was never there.
+      - name: The tools this gate reads with
+        shell: bash
+        run: bash tools/ci/require-binaries.sh ffmpeg
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
