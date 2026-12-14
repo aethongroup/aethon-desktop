@@ -20,7 +20,16 @@ export function writeManifest(dir, stamp) {
   });
   /* Control files Pages reads at deploy time rather than serving as content: their bytes on the wire
      are not their bytes on disk, so they are not part of what a package must match. */
-  const files = walk(dir).filter((f) => f !== 'manifest-files.json' && !/^_/.test(f.split('/').pop())).sort();
+  /* version.json is not in this list, and it cannot be. A manifest cannot describe a file whose bytes are
+     defined to change after the manifest is written: version.json carries source_commit, the sha of the
+     commit the build ran at, so its raw bytes differ on every build, its hash in `files` moved every time,
+     and the fingerprint derived from it moved with it. Regenerating the committed manifest could never
+     converge - the commit was stale the moment it landed, and the second-tree check named it on every run.
+     Nothing goes unchecked by this: version.json is still compared byte for byte by the second-tree check
+     in tools/release/second-tree.sh, with source_commit exempted there for the same reason, because a file
+     cannot carry the sha of the commit that contains it. It is checked in one place instead of two, and
+     the one that survives is the one that can actually give a verdict. */
+  const files = walk(dir).filter((f) => f !== 'manifest-files.json' && f !== 'version.json' && !/^_/.test(f.split('/').pop())).sort();
   const manifest = {};
   const norm = (f) => {
     let b = readFileSync(dir + '/' + f);
