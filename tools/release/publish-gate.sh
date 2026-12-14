@@ -253,15 +253,32 @@ gh release edit "$TAG" --repo "$REPO" --draft=false
 FIRST=$(head -1 assets.txt)
 if [ -n "$FIRST" ]; then
   DL="https://github.com/$REPO/releases/download/$TAG/$FIRST"
-  CODE=$(curl -s -o /dev/null -L --max-time 30 -w '%{http_code}' "$DL" || echo 000)
-  case "$CODE" in
-    200|206) echo "asset readback: $DL answers $CODE" ;;
-    *) echo "FAIL: $TAG is now public and its asset $FIRST answers $CODE at $DL. A published release whose asset URL does not answer is the 2.6.20 shape: check that the release's tag_name is $TAG and that the asset is attached to this release, not only listed. The release is public and broken - fix it, do not re-run this gate."; exit 1 ;;
+  # Three outcomes, not two. A definite refusal means the release is public and broken, so it is pulled back to
+  # draft - a dead link visible to anyone holding it is worse than a release that is not published yet. A
+  # non-answer is not a verdict on the release: a timeout or a 5xx says nothing about whether the file is there,
+  # and hiding a public release on the strength of a blip is the same mistake as publishing on one. The
+  # classification lives in assert-asset-url.sh so it can be proved without a release; this step decides only
+  # what a definite failure means for the release's public state.
+  set +e
+  bash "$HERE/assert-asset-url.sh" "$DL" > /tmp/asset-readback.txt 2>&1
+  AR=$?
+  set -e
+  cat /tmp/asset-readback.txt
+  case "$AR" in
+    0) ;;
+    1)
+      echo "FAIL: $TAG is public and its asset $FIRST does not exist at $DL. The release was associated with its tag and still hands out a dead link, so it is being pulled back to draft."
+      if gh release edit "$TAG" --repo "$REPO" --draft=true > /dev/null 2>&1; then
+        echo "the release is a draft again: nothing a person can reach is broken. Fix the asset or the tag association and run this gate again."
+      else
+        echo "WARNING: pulling $TAG back to draft FAILED. It is public with a dead asset link and needs a person now."
+      fi
+      exit 1 ;;
+    *)
+      echo "COULD-NOT-RUN: $TAG is public and whether its asset $FIRST is there was not measured, so its public state is unknown. The release was left exactly as it is - a non-answer is not a reason to hide a public release, and it is not a reason to call one broken either. Read $DL by hand."
+      exit 3 ;;
   esac
 fi
-# Said only when this run flipped it: the route check pulls the release back to draft on a timeout, and it
-# must never do that to a release that was already public before this run.
-[ "$ISDRAFT" != true ] || { [ -z "${GITHUB_OUTPUT:-}" ] || echo "undrafted_by_run=true" >> "$GITHUB_OUTPUT"; }
 if [ "$ALLOW" = "mac" ]; then
   echo "$TAG is published with Windows and Linux; the macOS build did not publish and the note says what a Mac user gets instead"
 else
