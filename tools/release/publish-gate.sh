@@ -51,11 +51,28 @@ esac
 
 # Read, then decide. A failed read is about the token or the network, not about the release: it is not "no
 # such release" and not "not a draft".
-gh release view "$TAG" --repo "$REPO" --json assets,isDraft > rel.json 2> rel.err \
+gh release view "$TAG" --repo "$REPO" --json assets,isDraft,tagName > rel.json 2> rel.err \
   || { echo "FAIL: could not read $TAG: $(cat rel.err). That is a failed read, not proof that the release is absent."; exit 1; }
 ISDRAFT=$(jq -r '.isDraft' rel.json)
 case "$ISDRAFT" in true|false) ;; *) echo "FAIL: reading isDraft of $TAG returned '$ISDRAFT', not true or false"; exit 1;; esac
 echo "draft-status read: $TAG isDraft=$ISDRAFT"
+# The tag this release carries, read with the rest. A draft whose tag_name is a placeholder is a release
+# associated with no ref, and publishing it produces a public release whose every asset URL answers 404:
+# Al-Hayat desktop 2.6.20 on 2026-12-14, where the mac leg never got a runner, finalize refused, the tag ref
+# existed and tag_name stayed "untagged-e4cf8f8bc68bcfc182c5". The asset count was complete the whole time, so
+# every check below passed on a release that could not serve a file.
+TAGNAME=$(jq -r '.tagName // ""' rel.json)
+echo "tag name read: $TAG release carries tag_name='${TAGNAME:-<none>}'"
+case "$TAGNAME" in
+  '') echo "FAIL: the tag name of $TAG could not be read, so whether this release is associated with its tag is unknown. Nothing is published."; exit 1 ;;
+  untagged-*)
+    echo "FAIL: $TAG is a draft whose tag_name is the placeholder '$TAGNAME', so publishing it would give a public release whose assets answer 404 - the release is associated with no ref. Create or finalize the tag $TAG first, then run this gate again. Nothing is published."
+    exit 1 ;;
+esac
+[ "$TAGNAME" = "$TAG" ] || {
+  echo "FAIL: this release's tag_name is '$TAGNAME' and the tag it is meant to carry is '$TAG', so a download link built from the tag would point at a different release. Patch the release's tag_name to $TAG and run this gate again. Nothing is published."
+  exit 1
+}
 jq -r '.assets[].name' rel.json > assets.txt
 echo "endpoint: feed $FEED_BASE | verify_only=$VERIFY"
 echo "on $TAG:"; cat assets.txt
@@ -229,6 +246,19 @@ if [ "$VERIFY" = true ]; then
   echo "verify_only: every check passed; $TAG is already public and nothing was written"; exit 0
 fi
 gh release edit "$TAG" --repo "$REPO" --draft=false
+# Now that it is public, read one asset's own download URL back. A draft's download URL 404s by design, so this
+# cannot be asked before the flip - what the checks above can prove is that the release is associated with its
+# tag, which is what made 2.6.20's assets 404. This proves the other half: that the URL a person clicks answers.
+# One asset, not all: the payload readback is where every asset is hashed.
+FIRST=$(head -1 assets.txt)
+if [ -n "$FIRST" ]; then
+  DL="https://github.com/$REPO/releases/download/$TAG/$FIRST"
+  CODE=$(curl -s -o /dev/null -L --max-time 30 -w '%{http_code}' "$DL" || echo 000)
+  case "$CODE" in
+    200|206) echo "asset readback: $DL answers $CODE" ;;
+    *) echo "FAIL: $TAG is now public and its asset $FIRST answers $CODE at $DL. A published release whose asset URL does not answer is the 2.6.20 shape: check that the release's tag_name is $TAG and that the asset is attached to this release, not only listed. The release is public and broken - fix it, do not re-run this gate."; exit 1 ;;
+  esac
+fi
 # Said only when this run flipped it: the route check pulls the release back to draft on a timeout, and it
 # must never do that to a release that was already public before this run.
 [ "$ISDRAFT" != true ] || { [ -z "${GITHUB_OUTPUT:-}" ] || echo "undrafted_by_run=true" >> "$GITHUB_OUTPUT"; }

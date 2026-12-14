@@ -56,11 +56,23 @@ printf 'release view\t0\tnodraft.json\n' > "$TMP/sc/responses"
 printf '{"assets":[]}\n' > "$TMP/sc/nodraft.json"
 run_case "an unreadable isDraft is refused, not read as false" 1 "not true or false"
 
+# 2b. A draft whose tag_name is a placeholder. The release is associated with no ref, so publishing it gives a
+#     public release whose every asset URL answers 404 - Al-Hayat desktop 2.6.20 on 2026-12-14, where the mac leg
+#     never got a runner, finalize refused, and the tag ref existed while tag_name stayed untagged-.
+printf 'release view\t0\tuntagged.json\n' > "$TMP/sc/responses"
+printf '{"assets":[],"isDraft":true,"tagName":"untagged-e4cf8f8bc68bcfc182c5"}\n' > "$TMP/sc/untagged.json"
+run_case "a draft carrying a placeholder tag_name is refused before anything is published" 1 "tag_name is the placeholder"
+
+# 2c. A draft carrying another tag's name: a download link built from the tag would point at a different release.
+printf 'release view\t0\tothertag.json\n' > "$TMP/sc/responses"
+printf '{"assets":[],"isDraft":true,"tagName":"cortex-desktop-v9.9.8"}\n' > "$TMP/sc/othertag.json"
+run_case "a release carrying a different tag's name is refused" 1 "would point at a different release"
+
 # 3. A real answer: a draft with nothing on it, and no published release of this product to compare against.
 #    Every platform is owed, so the verdict is WAITING and the exit is 3 - the third ending, which is neither a
 #    pass nor a failure.
 printf 'release view cortex-desktop-v9.9.9\t0\tdraft.json\nrelease list\t0\tnone.json\n' > "$TMP/sc/responses"
-printf '{"isDraft":true,"assets":[]}\n' > "$TMP/sc/draft.json"
+printf '{"isDraft":true,"assets":[],"tagName":"cortex-desktop-v9.9.9"}\n' > "$TMP/sc/draft.json"
 printf '[]\n' > "$TMP/sc/none.json"
 run_case "an owed leg is WAITING with exit 3, not a failure" 3 "WAITING:"
 
