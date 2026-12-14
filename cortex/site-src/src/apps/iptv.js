@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { askText } from '../asktext.js';
 import { store } from '../store.js';
 import { attachBtn, showChips } from '../attach.js';
 
@@ -77,8 +78,8 @@ https://example.com/stream.m3u8</pre></div>
     body.querySelector('.ip-q').value = q;
     body.querySelector('.ip-q').oninput = (e) => { q = e.target.value; limit = 150; drawListOnly(); };
     body.querySelector('#ip-file').onchange = (e) => { const fl = e.target.files[0]; if (!fl) return; const r = new FileReader(); r.onload = async () => { await load(r.result, fl.name); showChips(body.querySelector('#ip-chips'), [fl]); }; r.readAsText(fl); };
-    body.querySelector('#ip-url').onclick = async () => { const u = prompt(t('Playlist link (https://...)')); if (!u) return; try { const r = await fetch(u); if (!r.ok) throw 0; load(await r.text(), u); } catch { toast(t('Could not load this link (blocked or offline). Import the file instead.')); } };
-    body.querySelector('#ip-paste').onclick = () => { const x = prompt(t('Paste the playlist text')); if (x) load(x, t('Pasted playlist')); };
+    body.querySelector('#ip-url').onclick = async () => { const u = await askText(t('Playlist link (https://...)')); if (!u) return; try { const r = await fetch(u); if (!r.ok) throw 0; load(await r.text(), u); } catch { toast(t('Could not load this link (blocked or offline). Import the file instead.')); } };
+    body.querySelector('#ip-paste').onclick = async () => { const x = await askText(t('Paste the playlist text'), '', { multiline: true }); if (x) load(x, t('Pasted playlist')); };
     wireList(L, gs);
     if (!chans.length) bundled();
   }

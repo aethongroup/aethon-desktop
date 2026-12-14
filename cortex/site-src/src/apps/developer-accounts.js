@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { askText } from '../asktext.js';
 import { listDeveloperAccounts, getActiveDeveloperAccount, createDeveloperAccount, updateDeveloperAccount, selectDeveloperAccount, deleteDeveloperAccount, getDeveloperIdentityEvents } from '../developer-identity.js';
 export function renderDeveloperAccounts(body) {
   let notice = '';
@@ -9,6 +10,6 @@ export function renderDeveloperAccounts(body) {
     body.querySelector('#di-create')?.addEventListener('click', () => { const r = createDeveloperAccount({ id: body.querySelector('#di-id').value, displayName: body.querySelector('#di-name').value, email: body.querySelector('#di-email').value, role: body.querySelector('#di-role').value }); notice = r.ok ? `${t('Created')} ${r.account.displayName}.` : `${t('Could not create profile')}: ${r.reason}`; draw(); });
     body.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { const r = selectDeveloperAccount(b.dataset.select); notice = r.ok ? `${t('Switched to')} ${r.account.displayName}.` : r.reason; draw(); });
     body.querySelectorAll('[data-delete]').forEach(b => b.onclick = () => { const r = deleteDeveloperAccount(b.dataset.delete); notice = r.ok ? t('Profile deleted.') : r.reason; draw(); });
-    body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const a = accounts.find(x => x.id === b.dataset.edit); const name = prompt(t('Publisher display name'), a.displayName); if (name === null) return; const email = prompt(t('Publisher email (optional)'), a.email || ''); if (email === null) return; const r = updateDeveloperAccount(a.id, { displayName: name, email }); notice = r.ok ? t('Profile updated.') : r.reason; draw(); });
+    body.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => { const a = accounts.find(x => x.id === b.dataset.edit); const name = await askText(t('Publisher display name'), a.displayName); if (name === null) return; const email = await askText(t('Publisher email (optional)'), a.email || ''); if (email === null) return; const r = updateDeveloperAccount(a.id, { displayName: name, email }); notice = r.ok ? t('Profile updated.') : r.reason; draw(); });
   }; draw();
 }

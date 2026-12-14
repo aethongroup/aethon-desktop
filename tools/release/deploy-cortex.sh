@@ -154,6 +154,19 @@ grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall
 # compared the host to the same placeholder. A check that reads a placeholder reports a pass.
 bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" || fail "the tree cannot name its own build; nothing was deployed"
 V=$(jq -r .build "$OUT/version.json")
+# The tree must also say WHAT it is. On 2026-12-14 this host was published from a clone of the old
+# standalone aethongroup/cortex repo, whose root public/ is not this deploy's tree: its version.json was
+# {"product":"cortex","build":"2026..."} with no version and no id_def, and the site then served 154
+# manifest files against a source tree of 268. Every guard here read a build id and passed, because a
+# legacy tree has a build id too. This refuses that shape before anything is uploaded.
+bash "$(dirname "$0")/assert-cortex-site-shape.sh" "$SITE"
+SHAPE_RC=$?
+if [ "$SHAPE_RC" = "3" ]; then
+  echo "CANNOT MEASURE: the site tree's version.json could not be read, so this deploy was not judged and nothing was uploaded"
+  exit 3
+elif [ "$SHAPE_RC" != "0" ]; then
+  fail "the tree cannot say what it is (the refusal is above); nothing was deployed"
+fi
 # There is no sw.js check here on purpose. assert-cortex-stamp.sh above reads all four carriers - the page,
 # the cache name, version.json and the manifest - and refuses when they disagree, so a check here could
 # never fire: it would only tell a reader that sw.js disagreement is caught in this file. The self-test's
