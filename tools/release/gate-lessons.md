@@ -27,6 +27,16 @@ results are not a timeline; the code each run executed is.
 The rule: before you believe a regression in a setting, diff the two commits' versions of the step. If the
 mechanism changed, there is nothing to find in the settings.
 
+## One refusal is not a dead mechanism
+
+The same POST /git/refs that was refused "Resource not accessible by integration" for EON's finalize at
+09:41Z created ferry-v0.1.9 successfully at 10:00Z, with the same token and the same code path. So the
+refusal was specific to that call - the tag name, or something transient in that run - and not a statement
+about installation tokens on this repository. The first draft of this entry said the API path was dead
+here, which would have been a confident rule built on one observation, and the second observation
+contradicted it twenty minutes later. State what was refused and what it was refused for; do not generalise
+from one call to a mechanism.
+
 ## A 403 that arrives with the permission already granted
 
 The same run printed `GITHUB_TOKEN Permissions: Contents: write` in its own log at 09:41:44Z and then had
