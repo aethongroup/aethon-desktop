@@ -40,6 +40,39 @@ Keep the evidence with the verdict. On the fetch case the live site matched 951 
 connection was cut - the site was healthy and the connection was not, and before the split those two were
 indistinguishable in the verdict.
 
+## A job queued with no runner assigned has not started, so it is COULD-NOT-RUN - and it is waited out, never cancelled and re-dispatched.
+
+2026-12-14, the desktop legs. Three products reported "the mac leg was cancelled and nobody knows why", and it
+took four checks to separate two facts that were being read as one.
+
+What a cancelled queue entry looks like: `runner_name` empty, `steps` 0, no annotation, and 0 billable ms on
+that runner OS. That job never started. It is not a build that failed and not a runner that gave up - there was
+no runner. The check run's own annotation names whoever asked: "The run was canceled by @<account>." When that
+account is ours, the cancel came from us - a lane, a script, a console button - and the search is over before it
+starts.
+
+Two of ours were doing it:
+
+- A lane cancelling its own queued legs before re-dispatching. `gh run cancel` on a job that has used zero
+  minutes buys nothing, and the re-dispatch goes to the back of the same queue.
+- A release workflow sitting in a `cancel-in-progress` group keyed on the ref. It cancelled a queued release run
+  three seconds after the next dispatch arrived. `cancel-in-progress: false` does not save you: the newest
+  pending run still replaces the older pending one. A group unique to the run is the only way to express "wait,
+  never cancel", and a workflow that only ever runs by dispatch needs no shared group at all.
+
+Underneath both was a queue that had not moved: no `macos-15-intel` job in the repository had started since
+13:20Z, four were queued and none was running. That is GitHub's capacity, and no workflow change fixes it. What
+a workflow can do is stop destroying its place in line.
+
+The rule: a job queued with no runner assigned is COULD-NOT-RUN for anything that waits on it. Wait it out. Do
+not cancel it, do not re-dispatch it, and do not let a release sit in a group that can cancel it.
+
+Two checks before blaming the pool, because both look the same from a run list: is anything on that label
+actually running (0 running rules out your own concurrency limit), and are the repositories public with standard
+runners? Per GitHub's billing docs, "Standard GitHub-hosted runners in public repositories" are free and do not
+reduce included compute usage, macOS included - so minutes and a spending limit cannot be the explanation, and
+nobody should spend the night chasing money that is not the problem.
+
 ## `!cancelled()` is not "run this only if the thing before it worked"
 
 `if: inputs.publish == 'true' && !cancelled()` reads like "and do not start if I cancelled the run". It
