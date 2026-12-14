@@ -238,13 +238,19 @@
    "bytes": 403920,
    "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
    "note": "run-here wired on the device: template cards carry the engine's own verdict, Data shows the local record and takes approvals there."
+  },
+  {
+   "at": "2026-12-14T09:45:44Z",
+   "bytes": 403920,
+   "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
+   "note": "template refusal says what the template does, in the Nodes screen's own words."
   }
  ],
  "page": {
   "bytes": 403920,
   "sha256": "b54a31d84acf8d0ca8a843f6e346ef576ea8d9bb4e183538d782c595b5c985e0",
-  "fetched_at": "2026-12-14T09:42:25Z",
-  "fetched_by": "the page this tree builds, taken from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs and corrected here deliberately in the same commit as the change that moved it; the deploy lane replaces this with the served page after it deploys",
-  "note": "why it moved: the device's own half of the app is reachable. A template card asks the engine whether it runs here and prints the answer before anything is pressed; the two that do carry a Run here button, the rest say what they need. The Data screen shows the runs and the approvals made on the phone, signed in or not, and a server that does not answer no longer leaves Templates empty - it shows the library that ships in the app."
+  "fetched_at": "2026-12-14T09:45:44Z",
+  "fetched_by": "the page this tree builds, from ident-console/dist/worker.mjs by tools/release/console-page-digest.mjs, corrected in the same commit as the change; the deploy lane replaces it with the served page after it deploys",
+  "note": "why it moved: the sentence on a template card that cannot run here is now English read from the catalogue's own node table - 'This one starts when someone calls its URL, and one more step needs the server.' - instead of engine step names."
  }
 }

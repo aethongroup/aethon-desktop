@@ -1130,6 +1130,20 @@ window.sxLocalPut=function(w){
   e.save();
   return local;
 };
+/* What a step does, in the words the Nodes screen already uses for it: both read the catalogue's own
+   node table, so a step is never described one way on one screen and another way on the next. The
+   first sentence is the description; "Starts the workflow when ..." becomes "starts when ..." so it
+   fits a sentence about a template rather than about a step. */
+window.sxStepWords=function(type){
+  var nodes=(window.SXCATALOG||{}).nodes||[];
+  for(var i=0;i<nodes.length;i++){
+    if(nodes[i].type!==type)continue;
+    var en=String(nodes[i].en||'').split('. ')[0].replace(/\.$/,'');
+    en=en.replace(/^Starts the workflow when /,'starts when ').replace(/^([A-Z])/,function(m){return m.toLowerCase();});
+    return en;
+  }
+  return 'uses '+type;
+};
 window.sxDeviceLabel=function(w){
   var e=window.SX_ENGINE;
   if(!e||typeof e.supports!=='function')return null;
@@ -1137,9 +1151,18 @@ window.sxDeviceLabel=function(w){
   if(!types||!types.length)return {text:'No steps read, so whether it runs here is unknown', ok:false};
   var missing=[];
   types.forEach(function(t){if(!e.supports(t)&&missing.indexOf(t)<0)missing.push(t);});
-  return missing.length
-    ? {text:'Needs the server for: '+missing.join(', '), ok:false}
-    : {text:'Runs on this device', ok:true};
+  if(!missing.length)return {text:'Runs on this device', ok:true};
+  /* A person reading this does not know what "trigger.webhook" is, and should not have to: it says what
+     the template does and what that costs, and it does not read as a failure. */
+  var words=missing.map(window.sxStepWords);
+  /* One step named, the rest counted. A card on a phone is not the place for a list of three step
+     descriptions, and the first one is enough to tell a person what this template does. */
+  function brief(x){var c=x.split(',')[0]; return c.length>70?c.slice(0,67).replace(/\s+\S*$/,'')+'...':c;}
+  var one=brief(words[0]);
+  var text=words.length===1
+    ? 'This one '+one+', so it needs the server.'
+    : 'This one '+one+', and '+(words.length===2?'one more step needs':(words.length-1)+' more steps need')+' the server.';
+  return {text:text, ok:false};
 };
 </script>
 <script>
