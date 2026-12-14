@@ -130,6 +130,16 @@ build-id: no tree a lane edited describes bytes it no longer has|node tools/rele
 # 1am costs ten minutes; one that names the command costs ten seconds.
 routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }|cortex/
 console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd ident-console && node build.mjs || { echo "FAIL: run node ident-console/build.mjs; if you changed the console, deploy and commit the ident-console/provenance.json the deploy writes"; exit 1; }|ident-console/
+# THE GENERATED TREES, RUN BEFORE THE COMMIT EXISTS. Three trees went red on 2026-12-14 for one reason: a
+# generator writes into the tree it ships from, CI runs it, and the output is committed by hand in a later step
+# nobody remembers. CORTEX's site deploy refused at 1e91087 - "the build wrote files this commit does not carry,
+# so the deploy would publish bytes no commit describes" - and the same shape hit cortex/site-src for the i18n
+# files and lucid-web for the stamp. Every refusal was right and every one arrived after the commit existed.
+# These run the generator here, where the fix is a command rather than a failing deploy.
+generated-tree: cortex's site tree is what its build produces|bash tools/ci/generator-current.sh cortex/site-src -- node cortex/site-src/build.mjs|cortex/site-src/
+generated-tree: ident-web is what the console it derives from produces|node ident-web/build.mjs --check|ident-web/ ident-console/
+generated-tree: prism's language manifest is what its packs produce|bash tools/ci/generator-current.sh prism/desk-src/app/i18n -- sh -c 'cd prism/desk-src && node tools/gen-lang-manifest.mjs'|prism/desk-src/
+generated-tree: the catalogue document is what its source produces|bash tools/ci/generator-current.sh tools/catalogue/dist -- node tools/catalogue/build.mjs|tools/catalogue/
 pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/
 # A step whose shell does not parse cannot run at all, and nothing says so until the step is executed or a
 # post-push job parses it. Measured 2026-12-14: cortex-android-build.yml carried a stray `fi` from a refactor
