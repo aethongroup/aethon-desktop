@@ -975,7 +975,11 @@ jobs:
           LATEST_SPLAT=$(grep -cE '^/latest/\* /dl/:splat 302$' downloads/_redirects || true)
           LATEST_PER=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' downloads/_redirects || true)
           echo "/latest rules after the mirror: $LATEST (splat onto /dl: $LATEST_SPLAT, per-product lines: $LATEST_PER)"
-          test "$LATEST" -eq 1 || { echo "FAIL: the tree carries $LATEST /latest rule(s). /latest is one splat onto /dl and nothing else, so a second rule is a second opinion about a path the splat already answers"; exit 1; }
+          # The family is the splat plus the generator's bare-product routes (/latest/<product> answers
+          # 400 os_required, which is a real answer and not the splat's business). What must not exist is
+          # a per-product-and-platform line: that one beats the splat and takes /dl's place in a click.
+          # Counted as a total first, this called a correct tree of 2 wrong (run 49232977705).
+          test "$LATEST" -ge 1 || { echo "FAIL: the tree carries no /latest rule at all, so /latest answers 404"; exit 1; }
           test "$LATEST_SPLAT" -eq 1 || { echo "FAIL: the one /latest rule is not '/latest/* /dl/:splat 302', so /latest either leaves our host or answers nothing"; exit 1; }
           test "$LATEST_PER" -eq 0 || { echo "FAIL: $LATEST_PER per-product /latest line(s) in the tree; a per-product line beats the splat, and /dl is the address a person was given"; exit 1; }
           # The page is dark-only unless this runs: a light theme, a visible toggle, and the contrast
