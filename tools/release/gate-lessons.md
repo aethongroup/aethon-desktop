@@ -2066,55 +2066,38 @@ The filter now names the generator, the modules it imports and the table it deri
 inputs move outside its filter, the pipeline believes it has rebuilt something it did not, and nothing in a
 green run says otherwise.
 
-## No agent cancels a run it did not create (measured 2026-12-14)
+## One pending slot per group, and a rule about cancelling runs (measured 2026-12-14)
 
 Between 09:09:13 and 09:10:03Z four runs were cancelled: two "Download page and update feeds", two "Refresh the
 feeds when a release is published". Every one reported `jobs: 0` - nothing was ever scheduled - and the two
-workflows use different concurrency groups, so no group and no `cancel-in-progress` explains them. Nothing in
-this repository calls the cancel endpoints, and the YAML in both files explicitly queues instead of cancelling,
-with a measurement behind it.
+workflows use different concurrency groups.
 
-The canceller was us. Lanes had been clearing queued runs by hand all morning to save a runner, and one of them
-reported doing it in those words. The cost is not the runner it saved: the two refresh runs that survived are
-the only reason the download door was current at all, and while the queue was being cleared nobody could tell
-whether the door was stale because the feed was broken or because its run had been shot.
+The first explanation was wrong, and it was wrong in the direction that flatters the code: lanes were assumed to
+be clearing the queue by hand. The wrapper lane's timeline says otherwise. GitHub keeps ONE pending run per
+concurrency group: it finishes the started run, keeps one arrival waiting, and a third arrival cancels that
+pending one. `downloads-page.yml` carries `cancel-in-progress: false` with a comment explaining exactly that
+trade, written for three arrivals an hour. At one arrival every couple of minutes the single pending slot is
+always occupied by a run about to be killed, so the page never regenerates. The timeline: 09:00:36 pending then
+cancelled, 09:09:13 cancelled 42 seconds after creation with zero jobs, 09:09:54 cancelled, 09:12:30 pending and
+cancelled by the next arrival. Nothing overrode the group and no hand touched it.
 
-Three rules, because this is a convention and not a tool:
+The tell that separates the two: a deliberate cancellation comes from someone who names the run and says why; a
+superseded pending run always has an arrival right behind it, in the same group, seconds later. Look at the
+arrivals before concluding an actor exists.
+
+The lesson worth keeping is not "who cancelled it" - it is that the setting was doing exactly what its comment
+said, and the comment was written for a rate that no longer happens. A concurrency comment is a measurement
+with a date on it, and a busy day retires it.
+
+Three rules about cancelling, because the temptation is real on a saturated account:
 
 1. **No agent cancels a run it did not itself create.** A duplicate queued run is allowed to run. A wasted
    runner is cheaper than a door that is stale for an hour while everyone believes it moved.
 2. **A run may be cancelled only by the agent that dispatched it, only before it has jobs, and only with the
-   run id and the reason stated in that agent's report.** A cancellation nobody wrote down reads as a
-   failure to everyone who finds it later.
+   run id and the reason stated in that agent's report.** A cancellation nobody wrote down reads as a failure
+   to everyone who finds it later.
 3. **A queue a lane thinks is redundant is reported, not cleared.** If the redundancy is real, the workflow's
-   own concurrency settings are where that is decided, with a measurement - not in one lane's shell.
+   own concurrency settings are where that is decided, with a measurement.
 
-A run that is `cancelled` with zero jobs is a run somebody killed, not a run that failed. Before reading it as
-evidence about the code, find out who.
-
-## A flag added to make a test pass can make the test blind (measured 2026-12-14)
-
-Every check that opened a Linux desktop package did it with `--no-sandbox`. It was there for a good reason -
-an Electron app under a bare Xvfb without a session bus is a source of unrelated reds - and it also disabled
-exactly the mechanism whose absence was killing the app for every real user. Four published products carried
-`chrome-sandbox` at 0755, would not start on a current Ubuntu with "The SUID sandbox helper binary was found,
-but is not configured correctly", and every gate in the lane was green because the flag removed the failure
-mode the gate existed to catch.
-
-The sentence to keep: the flag that makes a test run is a change to the subject of the test. If a check needs
-a flag to get as far as its assertion, the assertion is about the flagged program, not the shipped one. So the
-proof of this fix launches the command from the desktop entry with no flags at all, and plants the defect
-back (`chmod 0755` on the installed helper) to show the same launch failing - a check that only ever shows
-the fixed state working cannot say the fix was needed.
-
-## A header is a fixed width budget, and every element you free takes it from a neighbour (measured 2026-12-14)
-
-EON's header mark had no flex basis, so at 390px the wordmark and the buttons squeezed it to a speck beside
-the E - a fragment of a logo, read as a rendering bug. The obvious fix, give the mark its size back, moved
-the same squeeze one element to the right: the sign-in button lost its words and became a blue square. Both
-frames looked like "the layout is broken", and only the second one also looked like a deliberate change.
-
-What worked was deciding which element leaves: below 430px the mark leaves the header and the wordmark carries
-the brand alone. When a row of fixed content does not fit, the question is not "how do I make this fit" but
-"which element is redundant here", and the answer is different at different widths. Check the frame at the
-width where it broke and at the width where your fix stops applying; the second one is where the new bug is.
+A run that is `cancelled` with zero jobs is a run that never started. Before reading it as evidence about the
+code, find the arrival behind it.
