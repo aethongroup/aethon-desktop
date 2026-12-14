@@ -794,6 +794,13 @@
       // min(92vw,380px) - zero exactly when the window is zero wide. Without this the report cannot
       // tell "the ring is not drawn" from "the page had no width when it was measured".
       out.vw = window.innerWidth; out.vh = window.innerHeight;
+      // The engine the page is actually running on. `dumpsys webviewupdate` names a package and its
+      // version, which on the emulator said 83 while a flex gap rendered - so the package is not
+      // proof of the engine. The user agent is the engine, because it is the one rendering.
+      try {
+        var um = /Chrome\/(\d+)/.exec(navigator.userAgent || '');
+        out.engine = um ? Number(um[1]) : 0;
+      } catch (e) {}
       // The radar's own box and the width CSS gave it. On the device the ring measured 2x2 with the
       // window 360 wide, which is only possible if the ring's containing block has no width; this
       // says which box that is and what the stylesheet computed for it, instead of inferring it.

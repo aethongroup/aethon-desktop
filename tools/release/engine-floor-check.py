@@ -152,7 +152,9 @@ def main():
         return 0
 
     found.sort(key=lambda r: (r[0], -r[4]))
-    print(f'engine floor: Chrome {max_chrome} or older (measured, see gate-common/engine-floor.md)')
+    lo = floor['android_webview'].get('min_chrome')
+    band = f'{lo} to {max_chrome}' if lo else f'{max_chrome} or older'
+    print(f'engine floor: Chrome {band} (measured, see gate-common/engine-floor.md)')
     print(f'{len(found)} property/file pairs are newer than that, worst first:\n')
     for dmg, prop, since, rel, n, why in found:
         print(f'  {prop} (Chrome {since}, {n}x)  {rel}')

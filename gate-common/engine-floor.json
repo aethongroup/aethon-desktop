@@ -3,10 +3,10 @@
   "_updated": "2026-12-14",
   "android_webview": {
     "max_chrome": 86,
-    "confidence": "measured-upper-bound",
-    "evidence": "FERRY device gate 49342883644: the search ring measured 2x2 px on the device and 248x248 in desktop Chrome; the only difference was inset:0, which Chrome 87 introduced. The engine therefore predates 87.",
-    "exact_version_source": "ev/webview.txt in every gate artifact from 2026-12-14 onward (dumpsys webviewupdate)",
-    "open": "the exact version, until a run carrying ev/webview.txt is read"
+    "confidence": "bounded-by-two-measurements",
+    "evidence": "FERRY gate 49352839710, 14 Dec 2026. Upper bound: `inset` (Chrome 87) was ignored - the search ring measured 2x2 until the shorthand became longhands, then 248x248. Lower bound: a flex `gap` (Chrome 84) renders - the frame from the same run shows the gap between the two ghost buttons. So the engine is 84 to 86. `dumpsys webviewupdate` on that emulator names (com.google.android.webview, 83.0.4103.106), which contradicts the gap, so the package is not proof of the engine in use.",
+    "exact_version_source": "the page's own report: out.engine is the Chrome major from navigator.userAgent, written into rows.json on every report from this commit on",
+    "min_chrome": 84
   },
   "properties": {
     "inset": 87,

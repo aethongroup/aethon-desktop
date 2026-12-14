@@ -59,6 +59,7 @@ shot() { # shot <name> -> $EV/<name>.png on the host
 # back pressed the access icon four times, photographed the same sheet four times, and reported the
 # appearance, notifications, backup and update rows as working. A position read off a frame is
 # evidence about the frame it was read from, not about the screen in front of you.
+mark_count() { grep -c 'MARK {' "$EV/logcat-rows.txt" 2>/dev/null || echo 0; }
 rows_now() {
   adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
   # The closing brace is deliberately not required: a line cut by logcat has no closing brace, and a
@@ -121,7 +122,22 @@ tap_named() {
     return 1
   fi
   echo "pressing $1 at $xy"
+  local marks_before
+  marks_before=$(mark_count)
   adb shell input tap $xy
+  # The press changed a screen, and the page reports a screen when it changes. Reading the next
+  # press's coordinate from a report older than this one is rule 45 again in a different coat: on
+  # 2026-12-14 the backup row was pressed, the backup sheet opened, and the report the gate then read
+  # still described the settings rows - so "save" was reported as not on the screen while it was on
+  # the screen. Waiting for the report to move is what makes the next coordinate belong to the
+  # screen in front.
+  local i
+  for i in $(seq 1 8); do
+    rows_now >/dev/null 2>&1 || true
+    [ "$(mark_count)" -gt "$marks_before" ] && return 0
+    sleep 0.5
+  done
+  echo "note: the page reported nothing new within 4s of pressing $1, so the next press uses the last report it did send"
   return 0
 }
 
