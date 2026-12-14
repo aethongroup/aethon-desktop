@@ -2393,6 +2393,22 @@ reader is, and undo it before the next reader looks.
 The corollary is worth keeping too: an instrument that fails loudly on a change it should not have seen is an
 instrument working. The theme check was right both times; the fault was the order.
 
+## A proof that repairs what it measures proves nothing
+
+2026-12-14, the LUCID desktop install proof (run 49286512923). The Linux leg installed the .deb, the package's
+own after-install script set `chrome-sandbox` to `root:root 4755` and said so in the log - and the next step
+ran `sudo chown root:root` and `sudo chmod 4755` by hand anyway, in a step whose own comment said it existed so
+the next cut could be compared against a package that had the fix applied by hand. Every run therefore ended at
+4755 whether or not the package did it, and those two lines sat in the log looking like the reason it worked.
+
+The green was not wrong about the app. It was wrong about what it was testing: the parent rule - the Linux leg
+must pass without the by-hand sandbox step - could never be demonstrated while the step was in the file.
+
+The rule: a check asserts the state the artifact produced, and never repairs it first. If the artifact is wrong,
+the check fails by name and says what it found. This is the same mistake as the entry above seen from the other
+end - one instrument changed the thing under test, this one fixed the thing under test - and the tell is the
+same in both: a line in the log that explains the result better than the result does.
+
 ## Three outcomes, three sentences
 
 When a row can only say "unexplained", the reader learns nothing and the next person re-diagnoses it. On
