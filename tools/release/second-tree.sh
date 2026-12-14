@@ -32,6 +32,15 @@ set -uo pipefail
 
 say() { printf '%s\n' "$*"; }
 
+# A build log's cause is not always in its first lines either.
+show_build_cause() {
+  # A build log is long and its cause moves: a Node stack dump puts it at the top, a chain of guards puts it
+  # wherever the first guard that refused is, and the last five lines are always the tail of the dump. Print
+  # the first lines and the first few lines that look like a verdict, which covers both without printing 400.
+  head -6 "$1" | sed 's/^/  /'
+  grep -m4 -iE 'FAIL|ERROR|refused|cannot|not in the baseline' "$1" | sed 's/^/  /' || true
+}
+
 usage() {
   say "usage: second-tree.sh --tree <dir> [--root <dir>] --build '<command>' [--artifact <prefix>]... [--self-test]"
   say "  --tree is where the build runs; --root is the tree that gets copied (default: --tree)"
@@ -126,11 +135,14 @@ run_case() { # <root> <tree> <build> [artifact]...
     done
   fi
   ( cd "$t1/$rel" && eval "$build" ) >/tmp/.st-build1.$$ 2>&1 || {
-    say "COULD-NOT-RUN: the build failed in the first copy, so nothing was compared. Its output:"
-    tail -5 /tmp/.st-build1.$$ | sed 's/^/  /'; rm -rf "$t1" "$t2" /tmp/.st-build1.$$; return 3; }
+    say "COULD-NOT-RUN: the tree $rel could not be measured: the build failed in the first copy, so nothing was compared."
+    say "  Its output: the first lines, and the first lines that state a verdict. This used to print the last"
+    say "  five, which are a stack tail (\"stdout: null, stderr: null / Node.js v22\") and name nothing at all:"
+    show_build_cause /tmp/.st-build1.$$; rm -rf "$t1" "$t2" /tmp/.st-build1.$$; return 3; }
   ( cd "$t2/$rel" && eval "$build" ) >/tmp/.st-build2.$$ 2>&1 || {
-    say "COULD-NOT-RUN: the build failed in the second copy, so nothing was compared. Its output:"
-    tail -5 /tmp/.st-build2.$$ | sed 's/^/  /'; rm -rf "$t1" "$t2" /tmp/.st-build1.$$ /tmp/.st-build2.$$; return 3; }
+    say "COULD-NOT-RUN: the tree $rel could not be measured: the build failed in the second copy, so nothing was compared."
+    say "  Its output: the first lines, and the first lines that state a verdict:"
+    show_build_cause /tmp/.st-build2.$$; rm -rf "$t1" "$t2" /tmp/.st-build1.$$ /tmp/.st-build2.$$; return 3; }
   local rc=0
   say "comparing the two builds with each other"
   # No artifact prefixes here on purpose: a declared artifact still has to be the same bytes on the second

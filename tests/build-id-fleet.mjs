@@ -203,6 +203,27 @@ if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree 
 if (away) console.log(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
 if (failed) console.log(`${failed} product(s) claim a content-addressed id and do not have one`);
 if (unmeasured) console.log(`${unmeasured} product(s) claim a content-addressed id and were NOT MEASURED: a skip is not a pass, because a product nothing measures passes forever. Supply the tree with --tree <product>=<dir> (the workflow checks the owning repository out).`);
+
+/* The report, as distinct from the exit code. Two products can fail this run for two different reasons that
+   a reader of "exit 1" cannot tell apart: one carries an id that is not its content, and one could not be
+   looked at at all. Measured 2026-12-14, the job said only "3 product(s) claim a content-addressed id and do
+   not have one", which counted a product whose stamp refused because its tree had never been restamped -
+   a finding about the tree, not a broken id, and a different lane's job to fix. The summary names every
+   product in each group, and goes to the run's own summary page when GitHub asks for it. */
+const measured = rows.filter((r) => !r.away && !r.unmeasured && r.idempotent !== 'not run').map((r) => r.product);
+const refused = rows.filter((r) => !r.away && !r.unmeasured && r.idempotent === 'not run').map((r) => `${r.product} (${r.why || 'the stamp did not run'})`);
+const notMeasured = rows.filter((r) => r.unmeasured).map((r) => `${r.product} (${r.unmeasured})`);
+const report = [
+  `MEASURED (${measured.length}): ${measured.join(', ') || 'none'}`,
+  refused.length ? `NOT MEASURED, the stamp refused (${refused.length}): ${refused.join('; ')}` : 'NOT MEASURED, the stamp refused: none',
+  notMeasured.length ? `NOT MEASURED, no tree in this checkout (${notMeasured.length}): ${notMeasured.join('; ')}` : 'NOT MEASURED, no tree in this checkout: none',
+];
+console.log('\n' + report.map((l) => 'REPORT: ' + l).join('\n'));
+if (process.env.GITHUB_STEP_SUMMARY) {
+  try {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n### Build id: which products were measured\n\n' + report.map((l) => '- ' + l).join('\n') + '\n');
+  } catch (e) { /* a missing summary file is not a finding about a product */ }
+}
 /* 1 is a finding about a product; 3 is a run that could not measure one. Different numbers because they
    route differently: a red goes to the product's lane, a 3 goes to whoever broke the checkout. */
 process.exit(failed ? 1 : (unmeasured ? 3 : 0));
