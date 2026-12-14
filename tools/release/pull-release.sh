@@ -7,6 +7,15 @@
 #
 # A tag that outlives its release is worse than either alone: it resolves, it is not a draft, and it promises a
 # download that does not exist. So the tag's absence is confirmed by asking again, not assumed from the delete.
+#
+# WHY THIS IS DISPATCHED FROM main AND NOTHING ELSE. A release can only be cut from the default branch. Dispatch
+# the same workflow from a temporary branch or tag and the job fails in about one second with zero steps, no
+# runner and no log; the environment refuses it with
+#   Branch "pin-..." is not allowed to deploy to signing due to environment protection rules
+# Measured 2026-12-14 on three attempts (a sha, a tag, a branch) while trying to pin a publish to the commit the
+# frames were taken from. So: pin the RECEIPT, not the ref - the release body carries the run id and the commit,
+# and the proof ran in that same run. And read the shape of a red: one second, zero steps, no log is "never
+# built", not "failed", and it is about the branch or the environment rather than the code.
 set -uo pipefail
 
 TAG="${1:-}"
