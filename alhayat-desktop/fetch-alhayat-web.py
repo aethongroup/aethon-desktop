@@ -54,15 +54,17 @@ excluded, report_exclusions = _fetch_rules()
 #   The five server contracts passed on this cut against the live alias, recorded at
 #   bench-alhayat contracts/2026-12-12-alhayat-web-2.7.4.md, with the page hashed either side of the
 #   run and identical both times - so the version tested is the version served.
-#   Re-measured here: https://alhayat-789.pages.dev/ answered 200, 889,694 bytes,
-#   sha256 5ec26d6a0a2c4670873c7b8116dc407a2f748915bd911d6a9d86806b70cf1913, and the page's own stamp
-#   reads alhayat-web-2.7.4 - the three values below, all three of them.
+#   Re-measured 2026-12-14: https://alhayat-789.pages.dev/ answered 200, 896,057 bytes,
+#   sha256 9272e9632f88bdde1236210ef9e29f0b7f52c156900cd6073f2346b527819020, and the page's own stamp
+#   reads alhayat-web-2.7.6 - the three values below, all three of them. The served bytes are also the
+#   bytes of site/index.html at bench-alhayat 95c0ff0, checked byte for byte, so this pin names a
+#   committed page rather than whatever the host happened to hold.
 # The previous pin was alhayat-web-2.6.13 (911,174 bytes, f1d44e3f...). It was correct for its cut;
 # the page has moved four cuts since, and a build against the old pin would have packaged a page
 # nobody had tested, which is the guard working.
-PINNED_SHA256 = '4a3366b0cbd2cb2b1eb107d2733b7bc3e4a952e9649a1ff2e88ac5bbd28d8bba'
+PINNED_SHA256 = '9272e9632f88bdde1236210ef9e29f0b7f52c156900cd6073f2346b527819020'
 PINNED_BYTES = 896057
-PINNED_STAMP = 'alhayat-web-2.7.5'
+PINNED_STAMP = 'alhayat-web-2.7.6'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
