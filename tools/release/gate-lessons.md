@@ -788,6 +788,23 @@ the checker's to define.
     assert on the fields, not on the adjacency. When a value comes back inside a record, parse the record or
     match across the fields that separate them; an adjacency is an assumption about a string you do not own.
 
+## When a spacing value looks wrong, count the rules that set it before changing one
+
+2026-12-14, CORTEX's home screen: the lowest link sat under the floating dock. The instinct is to find the
+rule and adjust its number. The rule was not the problem. Eight rules in app.css set a bottom padding for
+`.home.os`, and they disagreed:
+
+    160px   |   84px + var(--sab) where --sab was unset   |   56px   |   8px 0 0   |   104px
+
+which one won was an accident of the order they happened to sit in, and the one that won computed to 0. Adding
+a ninth rule with a better number would have joined the pile.
+
+    when a spacing value looks wrong, count how many rules set it before changing any of them. The fix is
+    usually to delete seven, not to adjust one - and the one you adjust is the one you will be wrong about.
+
+The same shape as a stylesheet that wins with `!important` and hides four looks: a property set in many places
+with nobody owning it. The count is the diagnosis; the number is the symptom.
+
 ## "cancelled" is two states wearing one word
 
 11 December. Run 48667566933 (`lucid-build-win.yml`) ended as `cancelled` at 23:37:37Z after 40m13s. The
