@@ -111,6 +111,22 @@ jobs:
         # (web/public/sw.js) rather than asking git for a file list. Without it EON is a skip that reads as
         # a pass - the same defect the fleet check had one step above, fixed in c84c5d186 and left here.
         run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
+        run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
+
+      - name: No served file still names an id that is not the one its tree derives
+        # A SECOND check, and it must never be the same one as the derivation. The id is derived with its own
+        # literals normalised out - that is what stops writing the id from moving the id - so once that
+        # normalisation exists, no comparison built on the derivation can see a stale carrier. Measured
+        # 2026-12-14: lucid-web/index.html carried <meta name="lucid-build" content="v7188a5f"> beside
+        # <meta name="build" content="vf27fe9f">, every id comparison agreed, restamp-stale-trees printed
+        # "already agrees", and the stale string was found by main grepping the file. So this one reads the
+        # raw bytes of every served file and fails on any id-looking token that is not the current id.
+        # Its own cases first, including the v7188a5f meta as the fixture and a run with the findings exit
+        # removed that must pass - a check nobody has watched fail is a receipt.
+        run: |
+          set -e
+          node tools/release/carrier-audit.mjs --selftest
+          node tools/release/carrier-audit.mjs
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
