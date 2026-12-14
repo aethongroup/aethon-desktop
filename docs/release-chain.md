@@ -77,3 +77,10 @@ because the second is the one nobody reads.
 process was reaped when the shell call that launched it ended; `setsid` does not save it. Nothing after
 the final gate is ever logged, so a local run is good for the gates and the byte checks and not for the
 publish. Publish from the CI job, and use the local run to find out what the gates think.
+
+**Clearing a queue cancels other lanes' work.** On 2026-12-14 four download-page runs were cancelled
+because they could only fail on a guard with no class. One of them was the feed rebuild the EON site
+deploy was waiting on by run id, so EON's own release went red with a correct `COULD-NOT-RUN` naming a
+cancel it had nothing to do with. Before cancelling anything shared, list what waits on it. A run other
+runs wait on - the feed rebuild, the pins - is infrastructure and is refused by
+`tools/ci/cancel-run.mjs`, which cancels nothing without `--yes` and never cancels those two at all.
