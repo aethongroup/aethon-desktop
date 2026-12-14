@@ -770,6 +770,30 @@ What follows for a release:
   only arch-specific work is mounting and detaching each dmg, which is arch-neutral. So an arm64 runner would
   build the same two dmgs.
 
+## 48. Prove first, publish second: a publish that happened before its proof is a publish nobody judged
+
+2026-12-14, the PRISM site deploy, run 49389236923 at 20:48:34Z on 8b6684fb0. The step "Deploy, publish and
+prove the route" uploaded, waited for the alias, read `alias serves 7127eba8...`, and only then reached its own
+proof, which printed "COULD-NOT-RUN: ASSERT_PAGES_API_CONTROL is not set" and exited 3. The job went red with the
+bytes already live: prism-axd.pages.dev served vc29e58d, one build ahead of both the feed and the APK, and the
+desktop lane then correctly refused to package a payload that was not the page being served. The same shape as
+ASSERT_PAGES_API_CONTROL before it: an upload that happens before the gate that judges it.
+
+What the rule requires of any deploy step:
+- Everything the proof needs is checked before anything is uploaded. A missing repository variable, an absent
+  token, a program the proof calls: all of it is a pre-flight, and a pre-flight that fails ships nothing. A
+  proof whose inputs were never there is not a red that found a bad build, it is a red that found nothing.
+- If the proof can only read the deployed URL, the deploy goes to a preview address first, is proved there, and
+  is promoted only if the preview passed. Al-Mahdy's site deploy is the pattern: deploy with `--branch
+  preview-<tag>`, prove the page and the id on the preview host, promote after. Nothing in production changes
+  when a preview fails.
+- Say what a preview cannot prove, in the step that reads it. A Cloudflare preview deployment has no production
+  bindings, so `/api/health` on a preview answers 500 (measured 2026-12-11 on Al-Mahdy's preview). A proof that
+  needs production runs after the promote, and a readback that could not run is NOT VERIFIED through
+  `gate-exit.sh` - not a red that marks a good deploy as bad.
+- Never re-deploy to repair the gap. When the bytes are live and the release behind them is not, the recovery is
+  the release path for that build (PRISM: rerun prism-web-release.yml), not another deploy of the same tree.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
