@@ -33,6 +33,7 @@ mkdir -p "$DIR"
   echo "wm_density=$(adb shell wm density 2>/dev/null | tr -d '\r')"
   echo "home_resolver=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1)"
   echo "launchers=$(adb shell pm list packages 2>/dev/null | grep -icE 'launcher' | tr -d '\r')"
+  echo "emulator_target=${EMULATOR_TARGET:-unknown}"
   echo "runner=${RUNNER_NAME:-unknown} os=${RUNNER_OS:-unknown} image=${ImageOS:-unknown} image_version=${ImageVersion:-unknown}"
 } > "$DIR/emulator.txt" 2>&1 || true
 echo "== the device this verdict is measured on:"
