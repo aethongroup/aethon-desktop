@@ -36,6 +36,26 @@ MANIFEST=${MANIFEST_TOOL:-"python3 $(dirname "${BASH_SOURCE[0]}")/apk-manifest.p
 cannot() { echo "CANNOT MEASURE: $*"; exit 3; }
 fail() { echo "FAIL: $*"; exit 1; }
 
+# THE THREE FACTS AND THE LAUNCHER'S OWN WINDOW, ON EVERY ATTEMPT - a pass carries them as well as a
+# refusal. Where the fact is a line or two, the log is the cheaper place to put it than an artifact: the
+# question "what did the window manager say" gets asked about passes too, and until now only a refusal
+# answered it, so answering it needed an artifact and a token. One line, plus the launcher's block when the
+# launcher has one on screen.
+focus_evidence() {
+  local pkg="$1" focus="$2" resumed windump
+  resumed=$($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')
+  echo "  together: mCurrentFocus=$(printf '%s' "$focus" | grep -m1 'mCurrentFocus=' | sed 's/.*mCurrentFocus=//') | mFocusedApp=$(printf '%s' "$focus" | grep -m1 'mFocusedApp=' | sed 's/.*mFocusedApp=//') | $(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^}]*}' | head -1)"
+  windump=$($ADB shell dumpsys window windows 2>/dev/null | tr -d '\r')
+  if printf '%s\n' "$windump" | grep -q 'Window #[^)]*[Ll]auncher'; then
+    printf '%s\n' "$windump" | awk '
+        /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
+        /^ *Window #/ { if (keep) exit; if ($0 ~ /[Ll]auncher/) { keep = 1; print; next } }
+        keep { print }' | head -14 | sed 's/^/    launcher| /'
+  else
+    echo "    launcher| <no launcher window in the dump: nothing of the launcher's is on screen>"
+  fi
+}
+
 proof() {
   local apk="$1"
   [ -f "$apk" ] || cannot "the APK $apk does not exist, so nothing was installed"
@@ -118,6 +138,7 @@ proof() {
     done
     echo "  foreground after the retry (${waited}s): $focus"
     if echo "$focus" | grep -q "$pkg"; then
+      focus_evidence "$pkg" "$focus"
       echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device - on the second ask"
       echo "  covers: a clean-device first install. The device did not give the app the focus on the first start; the retry is in the log above."
       return 0
@@ -176,15 +197,11 @@ proof() {
     # focus is the launcher" and "the window manager's focused APP is the launcher" are three different
     # statements, and until 2026-12-14 the failure carried them on separate lines that a reader had to
     # assemble - or could not see at all, because the log view shows a window of lines and not a file.
-    echo "  together: mCurrentFocus=$(printf '%s' "$focus" | grep -m1 'mCurrentFocus=' | sed 's/.*mCurrentFocus=//') | mFocusedApp=$(printf '%s' "$focus" | grep -m1 'mFocusedApp=' | sed 's/.*mFocusedApp=//') | $(printf '%s' "${resumed:-}" | grep -oE 'topResumedActivity=[^}]*}' | head -1)"
+    focus_evidence "$pkg" "$focus"
     # THE LAUNCHER'S OWN WINDOW, in the same dump. "The launcher holds the focus" and "the launcher is drawn
     # over the app" are different facts, and one line saying the launcher holds the focus does not settle
     # which one it is. This prints the launcher's block unfiltered so the next reader can see whether its
     # surface is drawn and visible, or whether it merely holds the focus while drawing nothing.
-    printf '%s\n' "$windump" | awk '
-        /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
-        /^ *Window #/ { if (keep) exit; if ($0 ~ /[Ll]auncher/) { keep = 1; print; next } }
-        keep { print }' | head -14 | sed 's/^/    launcher| /'
     # FOCUS STARVATION, IF THE DEVICE RECORDED ANY. CORTEX's gate recorded an ANR on 2026-12-14 whose reason is
     # "Input dispatching timed out ... Waited 5004ms for FocusEvent(hasFocus=true)" on a normal app window -
     # the same shape as a launcher holding the focus off a resumed, drawn app, seen from the other side. So
@@ -305,6 +322,7 @@ proof() {
 
   # A pass carries what it measured. Six months from now the question will be which build was proven
   # where, and "ok" answers none of it.
+  focus_evidence "$pkg" "$focus"
   echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device"
   # What this proves and what it does not, said in the pass itself rather than left for someone to assume.
   # The device starts without the package (anything carrying the name is removed above), so this is a first
