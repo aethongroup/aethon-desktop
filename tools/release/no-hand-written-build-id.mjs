@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+/* A number in the tree that the build overwrites is a lie waiting to be read.
+ *
+ * On 2026-12-14 the CORTEX tree carried v3910393 in four committed carriers - the page's
+ * <meta name="build">, sw.js's CACHE, version.json's build and manifest-files.json's build - while the
+ * deploy derived v507faa3 from the bytes it built and rewrote all four on the way out. The served site
+ * was right. The repository was wrong, and worse than wrong: four files agreeing made the mistake look
+ * verified to anyone who checked a deployment by reading the repo.
+ *
+ * So this refuses a committed carrier that holds a concrete id where the build derives one, and names
+ * the file and the line. A placeholder is fine - anything the build is expected to replace, written so
+ * that nobody can mistake it for a real id: __BUILD__, {{BUILD_ID}}, v0, or an empty string.
+ *
+ * Usage:
+ *   node tools/release/no-hand-written-build-id.mjs [root] [--self-test]
+ *
+ * Exit 0 clean, 1 a carrier holds a concrete id (named), 3 could not look.
+ */
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const PLACEHOLDERS = new Set(['__BUILD__', '{{BUILD_ID}}', 'v0', 'BUILD_ID', '']);
+const CONCRETE = /^v[0-9a-f]{6,}$/i;
+
+/* The carriers, and where in each the id lives. A carrier is a file the build rewrites; if it holds a
+   concrete id in the tree, the tree is claiming an id it does not control. */
+const CARRIERS = [
+  { file: 'index.html', why: 'the page meta the app and the auditor both read', find: (t) => matchLine(t, /<meta\s+name="build"\s+content="([^"]*)"/) },
+  { file: 'sw.js', why: 'the service worker cache name, which decides whether an old bundle keeps being served', find: (t) => matchLine(t, /CACHE\s*=\s*['"][a-z0-9-]*-([^'"]*)['"]/i) },
+  { file: 'version.json', why: 'the version document an update check reads', find: (t) => matchLine(t, /"build"\s*:\s*"([^"]*)"/) },
+  { file: 'manifest-files.json', why: 'the file hashes the build stamps, keyed by build', find: (t) => matchLine(t, /"build"\s*:\s*"([^"]*)"/) },
+];
+
+function matchLine(text, re) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = lines[i].match(re);
+    if (m) return { value: m[1], line: i + 1, text: lines[i].trim().slice(0, 120) };
+  }
+  return null;
+}
+
+export function inspectTree(dir) {
+  const findings = [];
+  for (const c of CARRIERS) {
+    const p = join(dir, c.file);
+    if (!existsSync(p)) continue;
+    let text;
+    try {
+      text = readFileSync(p, 'utf8');
+    } catch (e) {
+      findings.push({ file: c.file, line: 0, value: '(unreadable)', why: `could not be read: ${e.message}` });
+      continue;
+    }
+    const hit = c.find(text);
+    if (!hit) continue;
+    if (PLACEHOLDERS.has(hit.value.trim())) continue;
+    if (!CONCRETE.test(hit.value.trim())) continue;
+    findings.push({ file: c.file, line: hit.line, value: hit.value.trim(), why: `${c.why} - the build derives this id and overwrites it, so the number here never ships` });
+  }
+  return findings;
+}
+
+function selfTest() {
+  const root = mkdtempSync(join(tmpdir(), 'buildid-'));
+  const bad = join(root, 'handwritten');
+  const good = join(root, 'placeholder');
+  mkdirSync(bad, { recursive: true });
+  mkdirSync(good, { recursive: true });
+  writeFileSync(join(bad, 'index.html'), '<html>\n<meta name="build" content="v3910393">\n</html>\n');
+  writeFileSync(join(bad, 'version.json'), '{"build": "v3910393"}\n');
+  writeFileSync(join(good, 'index.html'), '<html>\n<meta name="build" content="__BUILD__">\n</html>\n');
+  writeFileSync(join(good, 'version.json'), '{"build": "__BUILD__"}\n');
+  writeFileSync(join(good, 'sw.js'), "const CACHE = 'cortex-v0';\n");
+
+  const cases = [
+    ['a tree carrying a hand-written v-number is refused, by name', bad, 2],
+    ['a tree carrying a placeholder the build replaces passes', good, 0],
+  ];
+  let pass = 0;
+  for (const [name, dir, want] of cases) {
+    const got = inspectTree(dir);
+    const ok = got.length === want;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} - ${got.length} finding(s)${ok ? '' : `, wanted ${want}`}`);
+    for (const f of got) console.log(`       ${f.file}:${f.line} ${f.value} - ${f.why}`);
+    if (ok) pass += 1;
+  }
+  console.log(`${pass}/${cases.length}`);
+  process.exit(pass === cases.length ? 0 : 1);
+}
+
+const args = process.argv.slice(2);
+if (args.includes('--self-test')) selfTest();
+const root = args.find((a) => !a.startsWith('--')) || '.';
+
+/* The trees: every product's site source in this repo. Found by looking for the carriers rather than by
+   a list, so a new product is covered the day its tree lands. */
+const trees = [];
+for (const dir of walkForCarriers(root)) trees.push(dir);
+
+function walkForCarriers(base) {
+  const out = [];
+  const stack = [base];
+  const seen = new Set();
+  while (stack.length) {
+    const dir = stack.pop();
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (existsSync(join(dir, 'index.html')) && (existsSync(join(dir, 'version.json')) || existsSync(join(dir, 'sw.js')))) out.push(dir);
+    let entries = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      entries = [];
+    }
+    for (const e of entries) {
+      if (!e.isDirectory()) continue;
+      if (['node_modules', '.git', 'downloads', 'public'].includes(e.name)) {
+        if (e.name === 'public') stack.push(join(dir, e.name));
+        continue;
+      }
+      stack.push(join(dir, e.name));
+    }
+  }
+  return out;
+}
+
+if (!trees.length) {
+  console.error(`COULD-NOT-RUN: no site tree with build carriers was found under ${root}, so nothing was checked`);
+  process.exit(3);
+}
+
+let total = 0;
+for (const dir of trees.sort()) {
+  const findings = inspectTree(dir);
+  if (!findings.length) {
+    console.log(`ok   ${dir}`);
+    continue;
+  }
+  total += findings.length;
+  for (const f of findings) console.log(`FAIL ${join(dir, f.file)}:${f.line} holds ${f.value} - ${f.why}`);
+}
+if (total) {
+  console.error(`FAIL: ${total} committed carrier(s) hold a concrete build id the build overwrites. Write a placeholder the build replaces, or let the build write the file, so the repo cannot claim an id it does not control.`);
+  process.exit(1);
+}
+console.log(`clean: ${trees.length} site tree(s), no committed carrier holds a concrete build id`);
