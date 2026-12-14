@@ -30,7 +30,7 @@ html[lang^="ar"] *,html[dir="rtl"] *,[lang^="ar"] *,[dir="rtl"] *{letter-spacing
 .tabs{display:flex;gap:6px;padding:10px 18px 0;flex-wrap:wrap}.tabs button{background:var(--card);border:1px solid var(--bd);color:var(--fg)}.tabs button.on{background:linear-gradient(110deg,var(--c1),var(--c2));color:#070a14}#wfb{flex-wrap:nowrap;gap:6px}@media(min-width:801px){#wfb button{font-size:12px;padding:4px 9px;white-space:nowrap}}.tabs button.off{opacity:.55;cursor:not-allowed}#view{padding:14px 18px;display:none}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.big{font-size:24px;font-weight:800}.bars{display:flex;gap:4px;align-items:flex-end;height:90px}.bars div{flex:1;background:var(--c2);border-radius:4px 4px 0 0;min-height:2px;position:relative}.bars div i{position:absolute;bottom:0;left:0;right:0;background:var(--bad);display:block}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid var(--bd)}.waiting{color:var(--warn)}.resolved{color:var(--mut)}
 .ed{display:grid;grid-template-columns:1fr 260px;gap:10px}@media(max-width:800px){.ed{grid-template-columns:1fr}}
 #cv{width:100%;height:auto;min-height:200px;touch-action:none;cursor:default;border:1px solid var(--bd)}.nd{cursor:grab}.port{cursor:crosshair}.insp{display:grid;gap:6px;align-content:start}label{display:grid;gap:3px;font-size:12px;color:var(--mut)}select{padding:7px;border-radius:10px;border:1px solid var(--bd);background:var(--bg2);color:var(--fg)}
-@media(max-width:800px){header{padding:10px}main,#view{padding:10px}.tabs{padding:8px 10px 0;flex-wrap:wrap;overflow-x:visible;gap:6px}.tabs button{flex:0 1 auto;white-space:nowrap;padding:8px 10px;font-size:13px;min-height:38px}#wfb{flex-wrap:wrap!important;gap:6px}#wfb button{padding:8px 10px;font-size:12px}input,textarea,select{font-size:16px}button{padding:10px 14px;min-height:42px}table{display:block;overflow-x:auto;white-space:nowrap}header .row,header .row input{width:100%!important}.row input,.row select{flex:1 1 140px;min-width:0}#cv{min-height:260px}.ed{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}.big{font-size:20px}.nd{touch-action:none}h2{word-break:break-word}.card{padding:10px}}
+@media(max-width:800px){header{padding:10px}main,#view{padding:10px}.tabs{padding:8px 10px 0;flex-wrap:wrap;overflow-x:visible;gap:6px}.tabs button{flex:0 1 auto;white-space:nowrap;padding:8px 10px;font-size:13px;min-height:38px}#wfb{flex-wrap:wrap!important;gap:6px}#wfb button{padding:8px 10px;font-size:12px}input,textarea,select{font-size:16px}button{padding:10px 14px;min-height:42px}table{display:block;overflow-x:auto;white-space:nowrap}header .row,header .row input{width:100%!important}.row input,.row select{flex:1 1 140px;min-width:0}#cv{min-height:260px}.ed{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.big{font-size:20px}.nd{touch-action:none}h2{word-break:break-word}.card{padding:10px}}
 html,body{max-width:100%;overflow-x:hidden}pre{max-width:100%}html[data-inapp] #getapp{display:none}
 html[dir=rtl] body{text-align:right}html[dir=rtl] td,html[dir=rtl] th{text-align:right}html[dir=rtl] svg,html[dir=rtl] #cv{direction:ltr}html[dir=rtl] pre,html[dir=rtl] textarea,html[dir=rtl] input[type=text],html[dir=rtl] input:not([type]),html[dir=rtl] input[type=password],html[dir=rtl] input[type=number]{direction:ltr;text-align:left}html[dir=rtl] .pill{direction:rtl}html[dir=rtl] .tabs{direction:rtl}html[dir=rtl] .bars{direction:ltr}
 a{color:#8fb4ff;font-weight:600}
@@ -834,7 +834,7 @@ html[data-theme=aurora], html[data-theme=aurora-light] {
 
 /* A placeholder that does not fit its box is cut mid-word; end it with an ellipsis instead. */
 input::placeholder, textarea::placeholder{text-overflow:ellipsis}
-</style><script src="./config.js"></script>
+</style><script src="./config.js"></script><script src="./catalog.js"></script>
 <script>
 /* The API base, installed before the app runs.
  *
@@ -1161,8 +1161,21 @@ function showRun(r,box,graph){box.replaceChildren(el('h3',{style:'margin-top:12p
 
 let TABS=['Workflows','Templates','Nodes','Dashboard','Runs','Approvals','Data','Audit'];let tab='Workflows';let tabsLocked=false;
 function drawTabs(){const t=$('#tabs');t.replaceChildren(...TABS.map(n=>el('button',{class:(n===tab?'on':'')+(tabsLocked?' off':''),title:tabsLocked?T('Log in first.'):'',onclick:()=>{tab=n;show()}},n)))}
-async function show(){drawTabs();const v=$('#view');$('main').style.display=tab==='Workflows'?'':'none';v.style.display=tab==='Workflows'?'none':'block';if(tab==='Workflows')return;if(tabsLocked){v.replaceChildren(el('div',{class:'mut'},'Log in first.'));return}v.replaceChildren(el('div',{class:'mut'},'Loading...'));try{await VIEWS[tab](v)}catch(e){console.warn(e);v.replaceChildren(el('div',{class:'mut'},errText(e)),el('button',{class:'g',onclick:()=>show()},'Retry'))}}
+async function show(){drawTabs();const v=$('#view');$('main').style.display=tab==='Workflows'?'':'none';v.style.display=tab==='Workflows'?'none':'block';if(tab==='Workflows')return;if(tabsLocked){
+  /* Signed out is the first screen a stranger sees, so it is not a blank page: the built-in template
+     library ships beside the page, and it is what the product actually does. Anything that needs an
+     account still says so. */
+  if(tab==='Templates'&&window.SXCATALOG){renderLockedTemplates(v);return}
+  v.replaceChildren(el('div',{class:'mut'},'Log in first.'));return
+}v.replaceChildren(el('div',{class:'mut'},'Loading...'));try{await VIEWS[tab](v)}catch(e){console.warn(e);v.replaceChildren(el('div',{class:'mut'},errText(e)),el('button',{class:'g',onclick:()=>show()},'Retry'))}}
 const when=t=>t?new Date(t).toLocaleString():'';const dur=ms=>ms==null?'':ms<1000?ms+' ms':(ms/1000).toFixed(1)+' s';
+function renderLockedTemplates(v){
+  const cat=window.SXCATALOG||{},ts=cat.templates||[];
+  const line=el('div',{class:'mut'},'Sign in to save and run your own. These are built in, and they work offline.');
+  const grid=el('div',{class:'cards'});
+  for(const t of ts)grid.append(el('div',{class:'card'},el('h2',{},t.name||t.id),el('div',{class:'mut'},t.description||''),el('div',{class:'mut',translate:'no'},t.category||'')));
+  v.replaceChildren(line,grid);
+}
 const VIEWS={
 async Templates(v){const{templates}=await api('GET','/api/templates');const cats=[...new Set(templates.map(t=>t.category))];
  v.replaceChildren(el('div',{class:'mut'},'Pick one, it is added to your workflows. Then change the placeholders (URLs, chat ids) and add keys as secrets on the server.'),...cats.map(c=>el('div',{},el('h3',{style:'margin-top:14px'},c),el('div',{class:'cards',style:'grid-template-columns:repeat(auto-fill,minmax(250px,1fr))'},...templates.filter(t=>t.category===c).map(t=>el('div',{class:'card'},el('b',{},t.name),el('div',{class:'mut',style:'margin:4px 0'},t.description),el('div',{class:'mut',style:'font-size:12px'},t.nodes+' nodes'+(t.needs.length?' · needs: '+t.needs.join(', '):' · no keys needed')),el('div',{style:'margin-top:8px'},el('button',{onclick:async()=>{try{const w=await api('POST','/api/templates/'+t.id+'/use',{});tab='Workflows';await show();await loadList();open(w.id)}catch(x){alert(x.message)}}},'Use this template'))))))))},
@@ -1217,7 +1230,7 @@ async function initAuth(){const box=$('#authbox');let st=null;try{st=await api('
  const em=el('input',{placeholder:'Email',style:'width:170px',autocomplete:'username'}),pw=el('input',{type:'password',placeholder:'Password',style:'width:150px',autocomplete:'current-password'}),nm=el('input',{placeholder:'Your name',style:'width:130px'}),m=el('span',{class:'failed'});
  {const e=location.hash.match(/sso-error=([^&]+)/);if(e){history.replaceState(null,'',location.pathname);setTimeout(()=>alert(decodeURIComponent(e[1])),300)}}
  const fin=async(path,b)=>{try{const r=await api('POST',path,b);if(r.twoFactor){ask2fa(r.challenge);return}if(r.token){KEY=r.token;localStorage.setItem('sx-key',KEY);location.reload()}else{const l=await api('POST','/api/login',{email:b.email,password:b.password});KEY=l.token;localStorage.setItem('sx-key',KEY);location.reload()}}catch(x){m.textContent=T(x.message)}};
- tabsLocked=true;drawTabs();
+ tabsLocked=true;tab='Templates';drawTabs();show();
  if(st.usersEnabled){const showLogin=()=>box.replaceChildren(em,pw,el('button',{onclick:()=>{const e=em.value.trim(),p=pw.value;if(!e){m.textContent=T('Type your email');em.focus();return}if(!p){m.textContent=T('Type your password');pw.focus();return}fin('/api/login',{email:e,password:p})}},'Log in'),...(st.signupEnabled?[el('button',{class:'g',onclick:showSignup},'Create account')]:[]),el('button',{class:'g',onclick:()=>{const k=$('#keyrow');k.style.display=k.style.display==='none'?'':'none'}},'Owner code'),...(st.resetAvailable?[el('button',{class:'g',onclick:()=>showForgot()},'Forgot password')]:[]),...(st.providers||[]).map(p=>el('button',{class:'g',translate:'no',onclick:()=>{location.href='/auth/'+p.id}},'Continue with '+p.label)),...(st.orgSso?[el('button',{class:'g',onclick:()=>{if(!em.value.includes('@')){m.textContent=T('Type your work email first');return}location.href='/auth/org?email='+encodeURIComponent(em.value)}},'Company login')]:[]),m);
   const showSignup=()=>box.replaceChildren(nm,em,pw,el('button',{onclick:()=>fin('/api/signup',{name:nm.value,email:em.value,password:pw.value})},'Sign up'),el('button',{class:'g',onclick:showLogin},'Back to log in'),el('span',{class:'mut'},'Password: 8 characters or more'),m);
   const showForgot=()=>{const done=el('span',{class:'mut'});box.replaceChildren(el('span',{class:'mut'},'Type your email and we send a reset link:'),em,el('button',{onclick:async()=>{try{await api('POST','/api/forgot',{email:em.value});done.textContent=T('If that email has an account, a link is on its way.')}catch(x){m.textContent=T(x.message)}}},'Send link'),el('button',{class:'g',onclick:showLogin},'Back to log in'),done,m)};

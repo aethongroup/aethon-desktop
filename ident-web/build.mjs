@@ -127,7 +127,7 @@ if (!/^v[0-9a-z]+$/.test(build)) throw new Error(`sw.js carries no usable build 
 
 /* --- the page, with its two edits ------------------------------------------- */
 
-const apiBaseScript = `<script src="./config.js"></script>
+const apiBaseScript = `<script src="./config.js"></script><script src="./catalog.js"></script>
 <script>
 /* The API base, installed before the app runs.
  *
@@ -222,6 +222,22 @@ for (const [name, b64] of Object.entries(icons)) {
 }
 if (!files.has('icon-192.png') || !files.has('icon-512.png')) throw new Error('the Worker carries no icons to put in the tree');
 
+/* The language packs, as files beside the page and an index that names them.
+ *
+ * The page asks its host for /i18n/index.json and fetches the one pack it needs, so a host that does not
+ * serve them offers two languages and says so in a footer line - which is what the served web tree did: the
+ * phone build carried 96 packs as files and the web build carried none, so the web app announced in its own
+ * footer that it was missing them. Both trees now generate them from the same source, and the index is
+ * generated rather than written, so a language added to i18n-all.json appears in both. */
+const allPacks = JSON.parse(readFileSync(join(here, '..', 'sentrix-desk-src/src/ui/i18n-all.json'), 'utf8'));
+const packCodes = Object.keys(allPacks).sort();
+if (!packCodes.length) throw new Error('i18n-all.json names no languages, so the tree would ship a console with none');
+for (const code of packCodes) files.set('i18n/' + code + '.json', Buffer.from(JSON.stringify(allPacks[code]), 'utf8'));
+files.set('i18n/index.json', Buffer.from(JSON.stringify({ languages: packCodes }), 'utf8'));
+/* The built-in template library and node reference, the same file the phone carries, so the console can
+   show a stranger what the product does before it asks for a password. */
+files.set('catalog.js', readFileSync(join(here, '..', 'android/sentrix/assets/catalog.js')));
+
 /* version.json is NOT written here, on purpose. It is the stamp, and the stamp has one writer:
  * tools/release/stamp-build.mjs writes build, server, version, source_commit and the id definition into it,
  * then reads it back to prove what it wrote. A second writer of the same file is two stamps that drift, so
@@ -250,13 +266,14 @@ for (const [name, bytes] of files) {
       problems.push(`${name}: ${why} (tree ${have.length} bytes sha256 ${createHash('sha256').update(have).digest('hex').slice(0, 12)}, build ${bytes.length} bytes sha256 ${createHash('sha256').update(bytes).digest('hex').slice(0, 12)})`);
     }
   } else {
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes);
   }
 }
 if (check) {
   /* A file in the tree that this script does not produce is not automatically wrong - config.js, _worker.js
    * and _headers are the tree's own host surface - but a stray generated-looking file is worth naming. */
-  const known = new Set([...files.keys(), 'version.json', 'build.mjs', 'README.md', 'config.js', '_worker.js', '_headers', '_routes.json', '_redirects']);
+  const known = new Set([...files.keys(), 'i18n', 'version.json', 'build.mjs', 'README.md', 'config.js', '_worker.js', '_headers', '_routes.json', '_redirects']);
   for (const name of readdirSync(here)) {
     if (known.has(name)) continue;
     problems.push(`${name}: in the tree but not produced by this build and not part of the host surface - say what it is or remove it`);
