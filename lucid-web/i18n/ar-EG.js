@@ -253,6 +253,7 @@ window.LUCIDTR["ar-EG"] = {
  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": "بيئة معزولة. تقرأ مشروع Code Canvas على هذا الجهاز وتعدّله، ولا شيء غيره.",
  "Cancel": "إلغاء",
  "OK": "تمام",
+ "This build cannot open a name field here": "مش قادر أفتح خانة الاسم هنا",
  "ran": "نُفِّذ",
  "Already running. Stop it first.": "يعمل بالفعل. أوقفه أولاً.",
  "Run this project in a sandbox? It cannot read your files or reach the network.": "أتشغّل هذا المشروع في بيئة معزولة؟ لا يمكنها قراءة ملفاتك ولا الوصول إلى الشبكة.",
