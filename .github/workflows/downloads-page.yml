@@ -1935,6 +1935,13 @@ jobs:
           # releases across aethongroup repositories, and a repository-scoped token cannot see them.
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
+          # The locale packs are a change a person decided on, not a look change: every product and every
+          # site carries his languages. Without the class the look digest refuses the deploy for a diff it
+          # was never meant to judge, and the refusal names no class because none was given - on 2026-12-14
+          # that stopped four runs in a row on the same 66 i18n/*.json files. The guard prints the class it
+          # allowed and how many paths it covered, so the run says what was let through, not that a gate
+          # was turned off.
+          LOOK_ALLOW_CLASS: i18n
         run: sh tools/deploy.sh
 
       - name: Say in the run log why the site stopped
