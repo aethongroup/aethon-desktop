@@ -80,6 +80,50 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      - name: This tag is still a draft, or an earlier gate has already published it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          # A second gate on the same tag costs an emulator and can only re-publish what is already public.
+          # The concurrency group keeps two gates from running at once, but the queued one still boots a
+          # guest afterwards, and on 2026-12-14 that happened: run 49273347283 was dispatched one minute
+          # before the LUCID lane's own control gate on the same tag, by a workflow the lane does not own.
+          #
+          # The release itself is the authority, not a list of runs: the tag is a draft while it is
+          # unpublished and stops being one the moment any gate publishes it. 4 is the fleet's
+          # not-applicable - the artifact declares there is nothing here to measure - so the step stands
+          # down through gate-exit.sh and does not redden the tag it is protecting.
+          LOG="$RUNNER_TEMP/draft-check.txt"
+          STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,publishedAt \
+            --jq '"draft=" + (.isDraft|tostring) + " published_at=" + (.publishedAt // "none")' 2>/dev/null || true)
+          if [ -z "$STATE" ]; then
+            echo "COULD-NOT-RUN: $TAG could not be read, so whether it is still a draft - and therefore whether this gate has anything to publish - was not established." > "$LOG"
+            bash tools/release/gate-exit.sh "whether $TAG still needs publishing" 3 "$LOG" || exit $?
+            exit $?
+          fi
+          case "$STATE" in
+            draft=true*)
+              echo "PASS: $TAG is still a draft, so this gate is the one that publishes it ($STATE)"
+              exit 0 ;;
+            draft=false*)
+              NEWEST=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=lucid-control-gate.yml --limit 5 \
+                --json databaseId,status,conclusion,createdAt \
+                --jq '[.[] | select(.databaseId != '"$GITHUB_RUN_ID"')] | .[0] | "\(.databaseId) \(.status)/\(.conclusion // "none")"' 2>/dev/null || true)
+              {
+                echo "NOT APPLICABLE: $TAG is already published ($STATE), so an earlier control gate has already done what this run was dispatched to do. Nothing was installed and no emulator was taken."
+                echo "      The most recent other run of this gate: ${NEWEST:-could not be read}. This run stands down rather than re-publishing a public tag."
+              } | tee "$LOG"
+              bash tools/release/gate-exit.sh "whether $TAG still needs publishing" 4 "$LOG" || exit $?
+              exit $? ;;
+            *)
+              echo "COULD-NOT-RUN: $TAG answered '$STATE', which says neither draft nor published, so whether there is anything to publish was not established." > "$LOG"
+              bash tools/release/gate-exit.sh "whether $TAG still needs publishing" 3 "$LOG" || exit $?
+              exit $? ;;
+          esac
+
       - name: Take both assets, and refuse anything that is not the file this run was told to test
         shell: bash
         env:

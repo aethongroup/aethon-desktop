@@ -287,7 +287,23 @@ jobs:
               LASTN=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
                 --jq '[.[] | .tagName | select(test("^luci(de)?-payload-v[0-9]+$")) | sub("^luci(de)?-payload-v";"") | tonumber] | max // 0')
               PTAG="lucide-payload-v$(( ${LASTN:-0} + 1 ))"
-              echo "no payload carries the live build $LIVE; packing $PTAG from this tree for version $LIVEV"
+              # The version this payload will record was read when this job started. If the site has moved
+              # since, the payload would carry a version that is already stale, and run 49269670811 did
+              # exactly that at 10:53:27: dispatched with version=1.10.36 while the site served 1.10.37. It
+              # died safely at the stamp, which is the gate catching it, but a stale version that reaches a
+              # payload is a near-miss, so the reading is taken again here and the dispatch is refused when
+              # it moved. Both numbers are named, because "stale" alone does not say which way it went.
+              NOWV=$(curl -fsS "$SITE/version.json" 2>/dev/null \
+                | python3 -c "import json,sys;print((json.load(sys.stdin) or {}).get('version',''))" 2>/dev/null || true)
+              if [ -z "$NOWV" ]; then
+                echo "COULD-NOT-RUN: $SITE/version.json could not be read again before packing $PTAG, so whether $LIVEV is still the live version was not established. Nothing was dispatched."
+                exit 3
+              fi
+              if [ "$NOWV" != "$LIVEV" ]; then
+                echo "NOT APPLICABLE: the site moved from $LIVEV to $NOWV while this job was deciding, so a payload packed now would record a version the site has already replaced. Nothing was dispatched; the next run will pack for $NOWV."
+                exit 4
+              fi
+              echo "no payload carries the live build $LIVE; packing $PTAG from this tree for version $LIVEV (re-read just now)"
               gh workflow run release-payload.yml --repo "$GITHUB_REPOSITORY" --ref main \
                 -f product=lucid -f tag="$PTAG" -f version="$LIVEV" \
                 || { echo "FAIL: could not dispatch the payload pack for $PTAG"; exit 1; }
