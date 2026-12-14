@@ -4,14 +4,32 @@ Decided 2026-12-12, by the user's agent, because the Android lane could not cut 
 
 ## The rule
 
-    store build   versionName = the product's number            (sentrix-desk-src/package.json)
-    channel build versionName = the product's number + one patch
-    versionCode   = major*10000 + minor*100 + patch, for each of those names
-    the product's number therefore steps by TWO per Android release
+ store build versionName = the product's number (sentrix-desk-src/package.json)
+ channel build versionName = the product's number + one patch
+ versionCode = major*10000 + minor*100 + patch, for each of those names
+ the product's number therefore steps by TWO per Android release
 
 Both numbers are derived inside `.github/workflows/ident-android.yml`. Nothing types them: a dispatch
 that gives a different store number is refused, and a dispatch that gives a channel number at all is
 refused because it is derived.
+
+## The order that keeps them equal (added 2026-12-14)
+
+A consequence of the rule above, not part of it. Because the channel build is the product's number plus
+one patch, the desktop bump and the Android cut cannot be dispatched in the wrong order.
+
+Cut Android while the desktop tree is at N: the channel build publishes at N+1. The desktop's next bump
+is then to N+1, and that is the alignment point - desktop and the channel family read the same number
+with no further Android cut.
+
+Do not bump the desktop to N+1 and then dispatch an Android cut: that cut is for product N+1, so it
+publishes the channel build at N+2 and the phone is one patch ahead again. That is the divergence this
+rule exists to remove, reintroduced by a well-meaning bump.
+
+A parity check compares the desktop against the channel family and never against the store build. The
+store build is the product's number, so it sits one patch behind the channel build by design; a check
+against it would report a permanent one-behind that is correct, and a gate that is permanently red is a
+gate everyone learns to ignore.
 
 ## Why
 
@@ -40,8 +58,8 @@ place the two disagree.
 
 ## Next cut (recorded 2026-12-14)
 
-    store    2.2.44 / 20244
-    channel  2.2.45 / 20245
+ store 2.2.44 / 20244
+ channel 2.2.45 / 20245
 
 So the product's number must be **2.2.44** in `sentrix-desk-src/package.json` when this cut is dispatched,
 and `ident-web` has to be re-stamped in the same commit: id definition 3 puts the product version inside the
@@ -58,6 +76,6 @@ time by `tools/release/ident-payload-stamp.py` and read back out of both finishe
 What to expect on the row after this cut: `apk-vs-site` will say BEHIND (order unreadable), because the page
 inside the payload names web build `v5b6bcb4` while the web tree derives its current id. That is the row
 working, not a regression: IDENT's payload page is a hand-woven assembly of the console page (a 3.4 KB bridge
-script in `<head>`, `engine.js` and `catalog.js` inlined, `app.js`/`ota.js`/`sentrix-open.js` woven in) and
+script in ` `, `engine.js` and `catalog.js` inlined, `app.js`/`ota.js`/`sentrix-open.js` woven in) and
 there is no generator for it, so it drifts from the web tree by construction. The fix is a payload builder
 that takes `ident-web/index.html` as its input; until that exists, a BEHIND row is the true answer.
