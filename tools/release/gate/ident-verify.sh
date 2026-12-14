@@ -6,8 +6,8 @@ bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install unzip 
 #
 # With a site URL, the payload build line inside the APK must be the build that site serves right now.
 #
-# store: the submission for AppGallery. Exactly INTERNET + ACCESS_NETWORK_STATE, no services or
-#        receivers, and no "Sentrix" anywhere the user can read.
+# store: the submission for AppGallery. Exactly INTERNET + ACCESS_NETWORK_STATE, no services, exactly one
+#        receiver (the relaunch one, not exported), and no "Sentrix" anywhere the user can read.
 # full:  the channel build phones installed from GitHub keep updating from. It carries
 #        REQUEST_INSTALL_PACKAGES so its own updater can finish an install.
 # Every check prints PASS or FAIL and a FAIL exits non-zero, so a bad APK never reaches a release.
@@ -47,10 +47,59 @@ echo "PASS: label, package, version, sdk levels and permissions are the $KIND se
 grep -q "launchable-activity: name='app.sentrix.MainActivity'" "$W/badging.txt" || { echo "FAIL: the launch activity is not app.sentrix.MainActivity"; exit 1; }
 echo "PASS: the launch activity is app.sentrix.MainActivity"
 if [ "$KIND" = "store" ]; then
-  if grep -qE 'E: (service|receiver)' "$W/manifest.txt"; then
-    echo "FAIL: the store build declares a service or receiver"; exit 1
-  fi
-  echo "PASS: no services and no receivers declared"
+  # This used to refuse a store build any service or receiver at all. That was right until 2026-12-14, when
+  # every product got a receiver for ACTION_MY_PACKAGE_REPLACED: Android closes an app when its package is
+  # replaced and nothing reopened it, so an update moved the bytes and left the person on the home screen. A
+  # store build without that receiver is the build that goes quiet after its own update, so the check now
+  # asks the product's question instead of the old one: no services, and exactly one receiver - the relaunch
+  # one, not exported, for that one action. Run 49382955293 is what caught the old wording: it failed this
+  # step on a build that was correct, and the APK it refused was the first store build carrying the relaunch.
+  STORE_RC=0
+  python3 - "$W/manifest.txt" <<'PY3' || STORE_RC=$?
+import re, sys
+lines = open(sys.argv[1], encoding='utf-8', errors='replace').read().splitlines()
+
+def blocks(kind):
+    out, i = [], 0
+    while i < len(lines):
+        m = re.match(r'^(\s*)E: ' + kind + r'\b', lines[i])
+        if not m:
+            i += 1
+            continue
+        ind = len(m.group(1))
+        body = [lines[i]]
+        i += 1
+        while i < len(lines):
+            nxt = lines[i]
+            if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= ind:
+                break
+            body.append(nxt)
+            i += 1
+        out.append(body)
+    return out
+
+if blocks('service'):
+    print('FAIL: the store build declares a service'); sys.exit(1)
+recv = blocks('receiver')
+if len(recv) != 1:
+    print('FAIL: the store build declares %d receivers, and it must declare exactly one: the relaunch one' % len(recv))
+    sys.exit(1)
+text = '\n'.join(recv[0])
+name = re.search(r':name\(0x[0-9a-f]+\)="([^"]+)"', text)
+if not name or not name.group(1).endswith('.AfterUpdateReceiver'):
+    print('FAIL: the store build\'s receiver is %s, not the relaunch receiver' % (name.group(1) if name else 'unnamed'))
+    sys.exit(1)
+exp = re.search(r':exported\(0x[0-9a-f]+\)=\(type 0x12\)(0x[0-9a-f]+)', text)
+if exp and exp.group(1) != '0x0':
+    print('FAIL: the relaunch receiver is exported (%s); it answers one system broadcast and nothing else may reach it' % exp.group(1))
+    sys.exit(1)
+acts = re.findall(r':name\(0x[0-9a-f]+\)="(android\.intent\.action\.[^"]+)"', text)
+if acts != ['android.intent.action.MY_PACKAGE_REPLACED']:
+    print('FAIL: the relaunch receiver answers %s, not exactly MY_PACKAGE_REPLACED' % (', '.join(acts) or 'no action'))
+    sys.exit(1)
+print('PASS: no services, and one receiver - %s, not exported, for MY_PACKAGE_REPLACED alone' % name.group(1))
+PY3
+  [ "$STORE_RC" -eq 0 ] || exit 1
 fi
 "$BT/apksigner" verify --print-certs "$APK" > "$W/certs.txt" 2>&1 || { echo "FAIL: apksigner verify failed"; cat "$W/certs.txt"; exit 1; }
 head -4 "$W/certs.txt"
