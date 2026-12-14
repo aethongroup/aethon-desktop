@@ -98,6 +98,14 @@ if [ "$TESTBUILD" = 1 ]; then
 else
   DEBUG_FLAG=""
 fi
+# The APK names its own build, before anything is linked into it. STASH packages no page, so the document
+# says that rather than leaving the field out: a reader that finds no stamp at all cannot tell "no web build"
+# from "the build forgot", and those are the two things the fleet check most needs to tell apart.
+python3 "$HERE/../tools/release/stash-payload-stamp.py" --assets assets \
+  --version "$VNAME" --commit "${GITHUB_SHA:-$(git -C "$HERE/.." rev-parse HEAD)}"
+python3 "$HERE/../tools/release/stash-payload-stamp.py" --assets assets --show > "$OUT/version-json.txt" \
+  || die "the APK's own identity document could not be read back after it was written"
+echo "identity: $(grep -o '\"payload\": *\"[^\"]*\"' "$OUT/version-json.txt" | head -1)"
 $BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest "$MANIFEST" $DEBUG_FLAG \
   --java "$OUT/gen" --extra-packages com.yausername.youtubedl_android \
   -A assets --min-sdk-version 26 --target-sdk-version 34 \
