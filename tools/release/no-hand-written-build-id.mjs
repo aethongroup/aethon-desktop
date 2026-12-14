@@ -13,10 +13,13 @@
  *
  * Usage:
  *   node tools/release/no-hand-written-build-id.mjs [root] [--self-test]
+ *   node tools/release/no-hand-written-build-id.mjs --update lucid-web/index.html lucid-web/version.json
  *
  * Exit 0 clean, 1 a carrier holds a concrete id (named), 3 could not look.
  */
 import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, basename } from 'node:path';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -110,7 +113,18 @@ function selfTest() {
 
 const args = process.argv.slice(2);
 if (args.includes('--self-test')) selfTest();
-const root = args.find((a) => !a.startsWith('--')) || '.';
+// --update takes the files it is told to update and nothing else: the first non-flag argument after it is a
+// path, not the tree root, so the two modes must not share an argument reader.
+const UPDATE_AT = args.indexOf('--update');
+const root = UPDATE_AT >= 0 ? '.' : (args.find((a) => !a.startsWith('--')) || '.');
+if (UPDATE_AT >= 0) {
+  const paths = args.slice(UPDATE_AT + 1).filter((a) => !a.startsWith('--'));
+  if (!paths.length) {
+    console.error('COULD-NOT-RUN: --update names no file, so there is no entry to re-derive');
+    process.exit(3);
+  }
+  process.exit(update(paths));
+}
 
 /* The trees: every product's site source in this repo. Found by looking for the carriers rather than by
    a list, so a new product is covered the day its tree lands. */
@@ -148,6 +162,94 @@ function walkForCarriers(base) {
 if (!trees.length) {
   console.error(`COULD-NOT-RUN: no site tree with build carriers was found under ${root}, so nothing was checked`);
   process.exit(3);
+}
+
+/* THE FIX HAS TO BE ONE COMMAND, OR THE GUARD BECOMES A RED PEOPLE ROUTE AROUND.
+
+   A lane that moves a served file's id gets "update the entry in the commit that moved it" and then has to
+   hand-edit a data file it does not own. That is how a guard ends up red for five runs, then frozen, then
+   ignored. So --update re-derives the id from the committed tree instead of taking it on trust: it asks
+   build-id.py for the tree's own derivation, refuses when the carrier and the derivation disagree (because
+   then the tree is telling two stories and the baseline would record the wrong one), and writes only the
+   entries it was asked for. Everything else in the file, comments included, is left alone. */
+function products() {
+  try {
+    const d = JSON.parse(readFileSync(join(root, 'tools/release/products.json'), 'utf8'));
+    return Object.keys(d).filter((k) => !k.startsWith('_'));
+  } catch {
+    return [];
+  }
+}
+
+function derivedId(tree) {
+  const ids = new Map();
+  for (const product of products()) {
+    const r = spawnSync('python3', [join(root, 'tools/release/build-id.py'), product, '--from-tree', tree],
+                        { encoding: 'utf8', cwd: root });
+    const out = (r.stdout || '').trim();
+    if (r.status === 0 && /^v?[0-9a-z]{6,}$/.test(out)) ids.set(product, out.startsWith('v') ? out : 'v' + out);
+  }
+  return ids;
+}
+
+function update(paths) {
+  const baseFile = join(root, 'tools/ci/build-id-baseline.txt');
+  let lines;
+  try {
+    lines = readFileSync(baseFile, 'utf8').split('\n');
+  } catch (e) {
+    console.error(`COULD-NOT-RUN: the baseline at ${baseFile} could not be read (${e.message}), so nothing was written`);
+    process.exit(3);
+  }
+  const wrote = [];
+  for (const rel of paths) {
+    const tree = dirname(join(root, rel));
+    const carrier = CARRIERS.find((c) => c.file === basename(rel));
+    if (!carrier) {
+      console.error(`COULD-NOT-RUN: ${rel} is not one of the carriers this guard reads (${CARRIERS.map((c) => c.file).join(', ')}), so there is no id to re-derive`);
+      process.exit(3);
+    }
+    let text;
+    try {
+      text = readFileSync(join(root, rel), 'utf8');
+    } catch (e) {
+      console.error(`COULD-NOT-RUN: ${rel} could not be read (${e.message})`);
+      process.exit(3);
+    }
+    const hit = carrier.find(text);
+    if (!hit) {
+      console.error(`COULD-NOT-RUN: ${rel} holds no id in the field this guard reads (${carrier.why})`);
+      process.exit(3);
+    }
+    const held = hit.value.trim();
+    const ids = derivedId(tree);
+    const match = [...ids.entries()].filter(([, id]) => id === held);
+    if (match.length !== 1) {
+      console.error(`REFUSED: ${rel} holds ${held} and the tree derives ${[...ids.entries()].map(([p, i]) => p + ' ' + i).join(', ') || '(nothing)'}. `
+        + 'The tree and the derivation disagree, so writing the baseline would record an id this tree does not produce. '
+        + 'Fix the tree first, or name the entry you mean by hand.');
+      process.exit(3);
+    }
+    wrote.push({ rel, id: held, product: match[0][0] });
+  }
+  for (const { rel, id } of wrote) {
+    let found = false;
+    for (let i = 0; i < lines.length; i += 1) {
+      const t = lines[i].trim();
+      if (!t || t.startsWith('#')) continue;
+      const [path] = t.split(/\s+/);
+      if (path === rel) { lines[i] = `${rel} ${id}`; found = true; break; }
+    }
+    if (!found) {
+      while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+      lines.push(`${rel} ${id}`);
+      lines.push('');
+    }
+    console.log(`updated ${rel} -> ${id}`);
+  }
+  writeFileSync(baseFile, lines.join('\n'));
+  console.log(`baseline now records ${wrote.length} entr(y/ies) for the files named, and nothing else changed`);
+  return 0;
 }
 
 /* The baseline. A carrier listed here is known debt, with the id it held when the list was written. The
