@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["az"]={"Language":"Dil","Search langu
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Sürücülər telefonla görüşmək istəmir, bir daha görüşmək istəmir.",
  "No iOS build yet - see all platforms": "Bütün platformaları görmək",
  "Calls left today: {n}": "Bu gün qalan zənglər: {n}"
-};
+,"limit":"məhdudlaşdırma"};

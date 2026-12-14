@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["sq"]={"Language":"Gjuha","Search lan
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Kufiri i thirrjes nuk mund të kontrollohej, kështu që asgjë nuk u dërgua.",
  "No iOS build yet - see all platforms": "Asnjë iOS build ende - shih të gjitha platformat",
  "Calls left today: {n}": "Thirrje të mbetura sot: {n}"
-};
+,"limit":"limiti"};

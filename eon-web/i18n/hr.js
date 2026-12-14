@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["hr"]={"Language":"Jezik","Search lan
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Limit poziva nije mogao biti provjeren, tako da ništa nije poslano.",
  "No iOS build yet - see all platforms": "Još nema iOS build - pogledajte sve platforme",
  "Calls left today: {n}": "Pozivi ostavljeni danas: {n}"
-};
+,"starter":"Početak"};
