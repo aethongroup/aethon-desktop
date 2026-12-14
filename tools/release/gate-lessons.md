@@ -2893,3 +2893,29 @@ The rule: consume the status on the same line.
 `|| RC=$?` keeps `set -e` from firing and keeps `OUT` intact, so the fallback runs and the log carries the
 reason. This is the same family as `grep -c` exiting 1 on a zero count: a status that is thrown away is a
 sentence nobody will read, and the step that died without one costs the next person an hour.
+
+## A version may not be advertised before the thing it names can be installed
+
+Measured twice on 2026-12-14, and the second time is what makes it a rule rather than a fixture.
+
+PRISM's site deploy carries a gate that refuses to publish a page advertising a version with no published
+Android release behind it: a version becomes a claim the moment /version.json names it and every download button
+on the page is about it, and a claim with nothing installable is a page that lies to the person reading it. On
+run 49395804726 the gate fired at 21:23:27Z with "a payload is published carrying version 1.0.130, but there is
+no prism-android-v1.0.130 with an APK". `prism-android-v1.0.130` was created at 21:25:35Z and published at
+21:37:04Z - fourteen minutes after the refusal. The gate was right when it spoke, the APK lane was right when it
+reported at 23:37 local, and the only thing wrong was the order: the payload went out before the installer
+existed.
+
+Two things follow, and they are both about reading a refusal.
+
+- A refusal is a statement about the moment it was written. Before treating it as a defect in the gate, check
+  whether the fact it named has since become true. Two lanes reporting "there is no release" and "the release is
+  published, links answer 206" are not in conflict if one is fourteen minutes older than the other.
+- The order itself is the finding. A product's payload and its installer are one release; publishing the payload
+  first means the site advertises a version nobody can install, and publishing it second means the site lags its
+  payload. The gate's job is to make the first impossible, and it does - by refusing, not by publishing and
+  apologising.
+
+Same family as rule 48: prove first, publish second. Here the proof is not of the bytes but of the fact that
+what the page will claim can be downloaded.
