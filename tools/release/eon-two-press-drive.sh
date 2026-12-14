@@ -74,7 +74,14 @@ fi
 tap_first "Create this EON"
 sleep 6
 dump created
-has "Delete entity and its keys" || fail "the entity page did not open: no 'Delete entity and its keys' control"
+# The entity page opens on Chat. The delete control is the last card of the Governance tab - eon.js draws
+# the Lifecycle card and then the delete button there - so a drive that stays on the first tab reports the
+# control missing when the page is exactly where it should be. Measured 2026-12-14 on run 49301257909.
+has "Create this EON" && fail "the gallery is still on screen after pressing Create, so no entity page opened"
+tap "Governance"
+sleep 2
+dump gov
+has "Delete entity and its keys" || fail "the Governance tab did not carry 'Delete entity and its keys', so the entity page is not where this drive expects it"
 
 step "the first press asks instead of deleting"
 tap "Delete entity and its keys"
@@ -98,6 +105,8 @@ step "the memory control asks in its own words"
 has "Create this EON" || adb shell input keyevent KEYCODE_BACK
 sleep 2; dump back
 if has "Create this EON"; then tap_first "Create this EON"; sleep 6; dump second; fi
+# The memory control lives on the entity's Memory tab, for the same reason as the delete control above.
+has "Memory" && { tap "Memory"; sleep 2; dump memtab; }
 if has "Delete all memory"; then
   tap "Delete all memory"
   dump memarmed
