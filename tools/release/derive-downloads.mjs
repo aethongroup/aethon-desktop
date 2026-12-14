@@ -3371,7 +3371,15 @@ for (const product of Object.keys(PRODUCTS)) {
     if (!r || !r.ok || !r.sha256) continue;
     const d = join(shaDir, product);
     mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, `${os}.txt`), r.sha256 + '\n');
+    /* The two-field sha256sum line, digest then two spaces then the file name - the same document the
+       Worker serves for this path. Two consumers asking the same path must get the same bytes: the moment
+       a comparison has to pick a field out of two differently shaped documents, it stops answering "are
+       these the same thing" and starts answering "do they agree on the part I chose to look at", which is
+       where a real difference hides. The file name is also what makes the file usable - `sha256sum -c`
+       needs it, and a .sha256 a person cannot check their download with exists to satisfy a checker
+       rather than a user. Measured 2026-12-14: the mirror served the digest alone while the Worker served
+       'b1510df9...  EON-1.12.21-x64.exe'. */
+    writeFileSync(join(d, `${os}.txt`), `${r.sha256}  ${r.file}\n`);
     shaFiles++;
   }
 }
