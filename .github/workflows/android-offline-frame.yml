@@ -207,10 +207,7 @@ jobs:
           script: |
             sudo apt-get update -qq >/dev/null 2>&1 || true
             sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
-            set +e
-            bash tools/device/offline-frame.sh > ev/frame.log 2>&1; rc=$?
-            cat ev/frame.log
-            bash tools/release/gate-exit.sh "the offline frame: what the screen shows with no network" "$rc" ev/frame.log
+            bash tools/device/offline-frame.sh > ev/frame.log 2>&1; rc=$?; cat ev/frame.log; bash tools/release/gate-exit.sh "the offline frame: what the screen shows with no network" "$rc" ev/frame.log
 
       - name: Keep the frames and the dumps
         if: always()
