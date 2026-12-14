@@ -185,6 +185,19 @@ proof() {
         /^ *ime(LayeringTarget|InputTarget|ControlTarget)/ { if (keep) exit; next }
         /^ *Window #/ { if (keep) exit; if ($0 ~ /[Ll]auncher/) { keep = 1; print; next } }
         keep { print }' | head -14 | sed 's/^/    launcher| /'
+    # FOCUS STARVATION, IF THE DEVICE RECORDED ANY. CORTEX's gate recorded an ANR on 2026-12-14 whose reason is
+    # "Input dispatching timed out ... Waited 5004ms for FocusEvent(hasFocus=true)" on a normal app window -
+    # the same shape as a launcher holding the focus off a resumed, drawn app, seen from the other side. So
+    # every refusal here says whether this device produced one, rather than leaving the question to whoever
+    # compares two lanes afterwards. Empty is an answer too: it means this device handed no ANR to an app it
+    # also refused the focus.
+    starvation=$($ADB logcat -d -v brief 2>/dev/null | grep -E 'ANR in|Input dispatching timed out|FocusEvent\(hasFocus|Application Not Responding' | tail -6)
+    if [ -n "$starvation" ]; then
+      echo "  the device recorded focus-starvation lines during this attempt:"
+      printf '%s\n' "$starvation" | sed 's/^/    anr| /'
+    else
+      echo "  the device recorded no ANR and no input-dispatch timeout during this attempt (grep: ANR in, Input dispatching timed out, FocusEvent(hasFocus, Application Not Responding)"
+    fi
     # The picture at the moment of failure. A person reading this wants it anyway, and it answers "what
     # was on screen" without anyone having to interpret a dumpsys block.
     shot=""
