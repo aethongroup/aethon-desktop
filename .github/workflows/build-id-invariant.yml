@@ -212,4 +212,4 @@ jobs:
           # which does not exist. The first run of this job said COULD-NOT-RUN for that reason - the copy was
           # not the tree the build sees, which is the same mistake in miniature as the one this check exists
           # to catch. The whole repository is copied twice; that is the honest scope of "the tree".
-          bash tools/release/second-tree.sh --root . --tree cortex/site-src --build 'node build.mjs'
+          bash tools/release/second-tree.sh --root . --tree cortex/site-src --build 'node build.mjs' --derive 'node ../../tools/i18n/pack_source.mjs emit --dir public'

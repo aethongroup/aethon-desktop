@@ -101,7 +101,7 @@ compare_trees() { # <a> <b> <what> [artifact]...
   [ "$bad" = 0 ]
 }
 
-run_case() { # <root> <tree> <build> [artifact]...
+run_case() { # <root> <tree> <build> [artifact]...  (the derivation, if any, is in $DERIVE)
   local root=$1 tree=$2 build=$3; shift 3
   local arts=("$@")
   [ -d "$root" ] || { say "COULD-NOT-RUN: $root is not a directory, so no build was run and nothing was compared"; return 3; }
@@ -143,6 +143,26 @@ run_case() { # <root> <tree> <build> [artifact]...
     say "COULD-NOT-RUN: the tree $rel could not be measured: the build failed in the second copy, so nothing was compared."
     say "  Its output: the first lines, and the first lines that state a verdict:"
     show_build_cause /tmp/.st-build2.$$; rm -rf "$t1" "$t2" /tmp/.st-build1.$$ /tmp/.st-build2.$$; return 3; }
+  # THE COMMITTED TREE, WITH ITS DECLARED DERIVATIONS. Some files are never tracked because the repository
+  # holds their source and a program makes them: CORTEX's i18n/<code>.js is made from i18n/<code>.json by
+  # tools/i18n/pack_source.mjs, is gitignored on purpose (two hand-kept copies drifted in ten keys), and a
+  # check fails the push if one is ever tracked. The build has to write them because the manifest lists what
+  # the site serves. So the baseline is the committed tree plus the output of the derivation the repository
+  # names with --derive, run on committed bytes only. This is not an allow-list: a file is accepted only if
+  # that program, run on the checkout, makes the same bytes. A pack that differs from its source, a pack with
+  # no source, and any other file the build writes are all still refused.
+  local baseline=$root
+  if [ -n "${DERIVE:-}" ]; then
+    local t0
+    t0=$(mktemp -d) || { say "COULD-NOT-RUN: no temp dir"; return 3; }
+    tar -C "$root" --exclude=./.git --exclude=.git -cf - . 2>/dev/null | tar -C "$t0" -xf - || { say "COULD-NOT-RUN: the tree could not be copied"; return 3; }
+    if [ -d "$root/.git" ]; then printf 'gitdir: %s\n' "$(cd "$root" && pwd)/.git" >"$t0/.git"; fi
+    ( cd "$t0/$rel" && eval "$DERIVE" ) >/tmp/.st-derive.$$ 2>&1 || {
+      say "COULD-NOT-RUN: the declared derivation failed on the committed tree, so nothing was compared:"
+      show_build_cause /tmp/.st-derive.$$; rm -rf "$t0" "$t1" "$t2" /tmp/.st-derive.$$; return 3; }
+    baseline=$t0
+    say "committed tree extended by its declared derivation: $DERIVE"
+  fi
   local rc=0
   say "comparing the two builds with each other"
   # No artifact prefixes here on purpose: a declared artifact still has to be the same bytes on the second
@@ -152,11 +172,12 @@ run_case() { # <root> <tree> <build> [artifact]...
     rc=1
   fi
   say "comparing the build with the committed tree"
-  if ! compare_trees "$root" "$t1" "the committed tree and the build" "${arts[@]}"; then
+  if ! compare_trees "$baseline" "$t1" "the committed tree and the build" "${arts[@]}"; then
     say "FAIL: the build writes files the repository does not hold. Either the build is wrong or those files belong in the build; a committed file that changes under the build is a second tree, and the id derived from one of them is not the id anyone else gets."
     rc=1
   fi
-  rm -rf "$t1" "$t2" /tmp/.st-build1.$$ /tmp/.st-build2.$$
+  rm -rf "$t1" "$t2" /tmp/.st-build1.$$ /tmp/.st-build2.$$ /tmp/.st-derive.$$
+  [ "$baseline" = "$root" ] || rm -rf "$baseline"
   return "$rc"
 }
 
@@ -216,6 +237,28 @@ BS
     say "self-test ok: the exemption is the field, not the file - a build that moves .build in the same file is refused"
   else bad=$((bad+1)); say "self-test FAIL: the exemption covered the whole file (exit $rc): $out"; fi
 
+  # 3c. a derivation is not an allow-list. The build writes pack/<c>.js from pack/<c>.json and the derivation
+  # makes the same file: accepted. The build writes a .js that is NOT what the derivation makes: refused,
+  # naming that file. A .js with no .json source is refused too. Each refusal is for the file it names.
+  mkdir -p "$d/der/i18n"
+  printf '{"a":1}\n' >"$d/der/i18n/en.json"
+  printf '#!/bin/sh\nfor f in i18n/*.json; do printf "P=%%s;" "$(cat $f)" > "${f%%.json}.js"; done\n' >"$d/der/derive.sh"
+  cp "$d/der/derive.sh" "$d/der/build.sh"
+  rc=0; out=$(DERIVE='sh derive.sh' run_case "$d/der" "$d/der" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'extended by its declared derivation'; then
+    say "self-test ok: a build that writes exactly what the declared derivation makes is accepted"
+  else bad=$((bad+1)); say "self-test FAIL: derived output refused (exit $rc): $out"; fi
+  printf '#!/bin/sh\nsh derive.sh\nprintf "P=tampered;" > i18n/en.js\n' >"$d/der/build.sh"
+  rc=0; out=$(DERIVE='sh derive.sh' run_case "$d/der" "$d/der" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'i18n/en.js has different bytes'; then
+    say "self-test ok: a pack that differs from what the derivation makes is refused, naming the pack"
+  else bad=$((bad+1)); say "self-test FAIL: a tampered pack passed or failed for another reason (exit $rc): $out"; fi
+  printf '#!/bin/sh\nsh derive.sh\nprintf "P=1;" > i18n/xx.js\n' >"$d/der/build.sh"
+  rc=0; out=$(DERIVE='sh derive.sh' run_case "$d/der" "$d/der" 'sh build.sh' 2>&1) || rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'i18n/xx.js differs'; then
+    say "self-test ok: a pack with no source is refused, naming the pack"
+  else bad=$((bad+1)); say "self-test FAIL: an orphan pack passed or failed for another reason (exit $rc): $out"; fi
+
   # 4. a build that cannot run answers 3, not a verdict
   mkdir -p "$d/fails"
   printf '#!/bin/sh\nexit 7\n' >"$d/fails/build.sh"
@@ -228,13 +271,14 @@ BS
   return "$bad"
 }
 
-root=""; tree=""; build=""; arts=(); selftest=0
+root=""; tree=""; build=""; arts=(); selftest=0; DERIVE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) root=${2:-}; shift 2;;
     --tree) tree=${2:-}; shift 2;;
     --build) build=${2:-}; shift 2;;
     --artifact) arts+=("${2:-}"); shift 2;;
+    --derive) DERIVE=${2:-}; shift 2;;
     --self-test) selftest=1; shift;;
     -h|--help) usage;;
     *) say "unknown argument: $1"; usage;;
