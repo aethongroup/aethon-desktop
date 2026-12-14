@@ -24,7 +24,32 @@ function versionVerdict({ declared, packageVersion, allowDivergence }) {
   if (allowDivergence) {
     return { code: 'note', message: `--allow-version-divergence: says ${declared}, the package says ${packageVersion}; writing ${packageVersion} over it as asked` };
   }
-  return { code: 'refuse', message: `says ${declared} and the package says ${packageVersion}. The package is the authority, so this label is not what any user will see.` };
+  /* WHICH WAY the disagreement runs decides what to do, and the two directions are not the same event.
+     A label AHEAD of the package is the 1.10.29 shape: a lane bumped the label believing it moved the
+     version, and writing the package's older number over it would publish newer bytes under an older label.
+     That still refuses.
+     A label BEHIND the package is the release bump: the cut moved the package to 1.10.36 and the label has
+     not been written yet, because the version label is the one carrier no stamp tool wrote. Refusing there
+     stops every release at the same wall and teaches nobody anything, so it is written - from the package's
+     own number, saying which two numbers it joined. */
+  const cmp = compareVersions(declared, packageVersion);
+  if (cmp < 0) {
+    return { code: 'bump', message: `says ${declared}, the package says ${packageVersion}; the package is ahead because the release bumped it, so this writes ${packageVersion} over the label` };
+  }
+  return { code: 'refuse', message: `says ${declared} and the package says ${packageVersion}, and the label is AHEAD of the package. The package is the authority, so this label is not what any user will see.` };
+}
+
+/* Dotted numbers, compared as numbers: 1.10.9 is older than 1.10.10, which string comparison gets wrong. */
+function compareVersions(a, b) {
+  const pa = String(a).split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).split('.').map((x) => parseInt(x, 10) || 0);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x < y) return -1;
+    if (x > y) return 1;
+  }
+  return 0;
 }
 
 /* Every refusal this script can make has a case here that makes it happen, and the cases are proved to
@@ -63,7 +88,15 @@ async function selfTest() {
 
     setDeclared('1.2.4');
     r = run();
-    ok(r.code === 1 && /1\.2\.4/.test(r.out) && /1\.2\.3/.test(r.out) && /authority/.test(r.out), 'disagreeing files refuse and name both numbers', { code: r.code, out: r.out.slice(-200) });
+    ok(r.code === 1 && /1\.2\.4/.test(r.out) && /1\.2\.3/.test(r.out) && /authority/.test(r.out), 'a label AHEAD of the package refuses and names both numbers', { code: r.code, out: r.out.slice(-200) });
+
+    /* The other direction, which is every release bump: the package moved and the label has not been written
+       yet, because the version label is the one carrier no stamp tool wrote. Refusing there stopped the
+       1.10.36 cut at the deploy, so it is written - and the case proves it writes rather than refuses. */
+    setPackage('1.2.5'); setDeclared('1.2.4');
+    r = run();
+    ok(r.code === 0 && /writes 1\.2\.5 over the label/.test(r.out) && /carries 1\.2\.5/.test(r.out), 'a label BEHIND the package is written from the package', { code: r.code, out: r.out.slice(-200) });
+    setPackage('1.2.3');
 
     r = run(['--allow-version-divergence']);
     ok(r.code === 0 && /overwriting|writing 1\.2\.3 over it/.test(r.out), '--allow-version-divergence stamps and says what it overwrites', { code: r.code, out: r.out.slice(-160) });
@@ -199,6 +232,7 @@ try { declared = JSON.parse(fs.readFileSync(declaredPath, 'utf8')).version || ''
 const allowDivergence = process.argv.includes('--allow-version-divergence');
 {
   const v = versionVerdict({ declared, packageVersion: productVersion, allowDivergence });
+  if (v.code === 'bump') console.error(`note [lucid-stamp]: ${declaredPath} ${v.message}`);
   if (v.code === 'refuse') {
     console.error(`FAIL [lucid-stamp]: ${declaredPath} ${v.message} Make them agree before deploying: cut the payload at the version you mean (it bumps the package), or correct the label. Refusing rather than overwriting, because overwriting is how ${declared} reached nobody. Pass --allow-version-divergence only to stamp a tree whose label is deliberately ahead.`);
     process.exit(1);
