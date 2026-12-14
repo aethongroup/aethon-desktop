@@ -373,11 +373,19 @@ public class MainActivity extends BridgeActivity {
             @JavascriptInterface
             public String updateState() { return Updater.stateJson(); }
         }, "eonAndroid");
-        /* First open: the real dialogs, one after another, instead of a card that lists them. */
+        /* NO PERMISSION DIALOG ON A FIRST OPEN. This block asked for every runtime permission 900 ms after
+           the page loaded, on the theory that the real dialogs beat a card listing them. Measured
+           2026-12-14 on a fresh install of 1.12.24: the notification dialog landed over the middle of the
+           first screen, before anything on that screen needed it, and before the person could have seen
+           what the app does. A first run asks for nothing; the page asks at the moment of use - notify()
+           requests when a notification is about to be dropped, and the About screen's own rows ask for
+           what a person selects there - which is the same dialog, at a moment that means something.
+           The firstOpenDone flag is still written so an install that has already been through the old
+           path does not start asking again if a later build reintroduces a launch ask. */
         try {
             if (!getSharedPreferences("eonperm", MODE_PRIVATE).getBoolean("firstOpenDone", false)) {
                 getSharedPreferences("eonperm", MODE_PRIVATE).edit().putBoolean("firstOpenDone", true).apply();
-                getBridge().getWebView().postDelayed(new Runnable() { public void run() { askAll(); } }, 900);
+                mark("first-open-permissions-deferred-to-moment-of-use");
             }
         } catch (Throwable t) { mark("no-first-open-permissions"); }
         goFullscreen();
