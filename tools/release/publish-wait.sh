@@ -90,6 +90,7 @@ if [ "${1:-}" = "--self-test" ]; then
 case "$1" in
   release) exit 0 ;;
   run) echo "123 completed failure" ;;
+  api) echo "mac concluded cancelled after 0 step(s)" ;;
 esac
 exit 0
 STUB
@@ -97,6 +98,10 @@ STUB
   PATH="$tmpw/bin2:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --siblings sibling.yml --job-budget-seconds 2400 --reserve-seconds 0 > "$tmpw/out2.txt" 2>&1; wrc2=$?
   [ "$wrc2" = "1" ] || { echo "self-test FAIL: a wait whose sibling concluded failure exited $wrc2, wanted 1 (a real failure, not an unknown)"; st=1; }
   grep -q 'BLOCKED: sibling.yml run 123 concluded failure' "$tmpw/out2.txt" || { echo "self-test FAIL: the sibling's failure was not named: $(tail -1 "$tmpw/out2.txt")"; st=1; }
+  # A run that says failure while its only job says cancelled with no steps is the shape run 49366702963 had,
+  # and the message has to carry both facts or a cancel reads as a failed build.
+  grep -q 'its jobs: mac concluded cancelled after 0 step(s)' "$tmpw/out2.txt" || { echo "self-test FAIL: the sibling's job conclusions were not printed: $(tail -2 "$tmpw/out2.txt")"; st=1; }
+  grep -q 'runner-side cancel, not a failure of the build' "$tmpw/out2.txt" || { echo "self-test FAIL: a job cancelled with no steps was not named as a runner-side cancel"; st=1; }
   rm -rf "$tmpw"
   [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), an unbounded wait never expires, a 3s budget stops a loop that could have run 8s and exits 3 because nothing failed, and a sibling that concluded failure exits 1"
   exit "$st"
@@ -187,6 +192,22 @@ for i in $(seq 1 "$checks"); do
         esac
       elif [ "$cc" = "failure" ] || [ "$cc" = "cancelled" ] || [ "$cc" = "timed_out" ]; then
         echo "BLOCKED: $wf run $id concluded $cc, so $tag cannot complete. Nothing is published; the release stays a draft."
+        # The run's conclusion is not the whole story, and on 14 December it was not even the true one for a
+        # reader: run 49366702963 of lucid-build-mac.yml reports conclusion "failure" from the run API while
+        # its only job reports "cancelled" with 0 steps and no retained log. Those two need different next
+        # actions - a failed build is the product, a cancelled job with no steps is a runner that went away -
+        # so each job's own conclusion is printed beside the run's, with how many steps it got through.
+        jobs_line="$(gh api "repos/$repo/actions/runs/$id/jobs" \
+          --jq '[.jobs[] | "\(.name) concluded \(.conclusion // .status) after \(.steps|length) step(s)"] | join("; ")' 2>/dev/null || true)"
+        if [ -n "$jobs_line" ]; then
+          echo "         its jobs: $jobs_line"
+          case "$jobs_line" in
+            *"cancelled after 0 step(s)"*)
+              echo "         read that as a runner-side cancel, not a failure of the build: a job that never ran a step never built anything to be wrong" ;;
+          esac
+        else
+          echo "         its jobs: could not be read, so this is the run's conclusion alone"
+        fi
         echo "         the leg to read: https://github.com/$repo/actions/runs/$id"
         exit 1
       fi

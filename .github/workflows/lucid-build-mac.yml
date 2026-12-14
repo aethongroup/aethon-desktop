@@ -266,6 +266,13 @@ jobs:
           screencapture -x ../../mac-screen.png || true
           pkill -f LUCID.app || true
           cd ..
+          # Everything the packaged app loads, read from the built bundle. Same reason as Linux: a require
+          # one level below main.js that build.files does not list is invisible to every name-reading check.
+          node tools/release/check-packaged-requires.selftest.mjs
+          for d in work/dist/mac*/*.app; do
+            [ -d "$d" ] || continue
+            node tools/release/check-packaged-requires.mjs "$d/Contents/Resources/app" || exit 1
+          done
           for ASAR in $(find work/dist -name app.asar -path '*LUCID.app*'); do
             rm -rf rb
             npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
