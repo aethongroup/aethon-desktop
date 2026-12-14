@@ -332,4 +332,6 @@ window.LUCIDTR["eo"] = {
  "Save audio": "Konservi aŭdion",
  "Saved to codes": "Konservita al kodoj",
  "code": "kodo"
-,"Follow the phone":"Sekvu la telefonon","Could not check for updates.":"Ne eblis kontroli por ĝisdatigoj."};
+,"Follow the phone":"Sekvu la telefonon","Could not check for updates.":"Ne eblis kontroli por ĝisdatigoj.",
+ "The new version is not available yet. What you have still works.": "La nova versio ankoraŭ ne haveblas. Kio vi havas ankoraŭ funkcias."
+};

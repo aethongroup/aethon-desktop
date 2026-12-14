@@ -332,4 +332,6 @@ window.LUCIDTR["ha-NG"] = {
  "Save audio": "Ajiye sauti",
  "Saved to codes": "An ajiye a lambobi",
  "code": "lamba"
-,"Follow the phone":"Bi wayar","Could not check for updates.":"An kasa bincika sabuntawa."};
+,"Follow the phone":"Bi wayar","Could not check for updates.":"An kasa bincika sabuntawa.",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+};

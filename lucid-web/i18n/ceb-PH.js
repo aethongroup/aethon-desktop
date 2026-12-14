@@ -332,4 +332,6 @@ window.LUCIDTR["ceb-PH"] = {
  "Save audio": "I-save ang audio",
  "Saved to codes": "Naluwas sa mga kodigo",
  "code": "kodigo"
-,"Follow the phone":"Sunda ang telepono","Could not check for updates.":"Dili masusi ang mga update."};
+,"Follow the phone":"Sunda ang telepono","Could not check for updates.":"Dili masusi ang mga update.",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+};

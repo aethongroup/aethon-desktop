@@ -332,4 +332,6 @@ window.LUCIDTR["bs-BA"] = {
  "Saved to codes": "Sačuvano u kodove",
  "code": "kod",
  "Could not check for updates.": "Ne mogu provjeriti ažuriranja."
-,"Follow the phone":"Pratite telefon"};
+,"Follow the phone":"Pratite telefon",
+ "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna. Ono što imate još uvijek radi."
+};

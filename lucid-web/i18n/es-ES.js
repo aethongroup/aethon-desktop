@@ -332,4 +332,6 @@ window.LUCIDTR["es-ES"] = {
  "code": "código",
  "{n} chats": "{n} chats",
  "Could not check for updates.": "No puedo comprobar las actualizaciones."
-,"Follow the phone":"sigue el telefono"};
+,"Follow the phone":"sigue el telefono",
+ "The new version is not available yet. What you have still works.": "La nueva versión aún no está disponible. lo que tienes todavía funciona."
+};

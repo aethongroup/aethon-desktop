@@ -332,4 +332,6 @@ window.LUCIDTR["ka-GE"] = {
  "Save audio": "აუდიოს შენახვა",
  "Saved to codes": "შენახულია კოდებში",
  "code": "კოდი"
-,"Follow the phone":"მიჰყევით ტელეფონს","Could not check for updates.":"განახლებების შემოწმება ვერ მოხერხდა."};
+,"Follow the phone":"მიჰყევით ტელეფონს","Could not check for updates.":"განახლებების შემოწმება ვერ მოხერხდა.",
+ "The new version is not available yet. What you have still works.": "ახალი ვერსია ჯერ კიდევ არ არის ხელმისაწვდომი. რა თქვენ გაქვთ ჯერ კიდევ მუშაობს."
+};

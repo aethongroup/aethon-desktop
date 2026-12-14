@@ -329,4 +329,6 @@ window.LUCIDTR["bn-BD"] = {
  "Save audio": "অডিও সংরক্ষণ করুন",
  "Saved to codes": "কোডে সংরক্ষিত",
  "code": "কোড"
-,"Follow the phone":"ফোন অনুসরণ করুন","Could not check for updates.":"আপডেটের জন্য চেক করা যায়নি."};
+,"Follow the phone":"ফোন অনুসরণ করুন","Could not check for updates.":"আপডেটের জন্য চেক করা যায়নি.",
+ "The new version is not available yet. What you have still works.": "নতুন সংস্করণটি এখনও উপলব্ধ নয়. আপনার যা আছে তা এখনও কাজ করে।"
+};

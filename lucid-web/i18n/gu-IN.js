@@ -332,4 +332,6 @@ window.LUCIDTR["gu-IN"] = {
  "Saved to codes": "કોડ્સમાં સેવ કર્યું",
  "code": "કોડ",
  "{n} chats": "{n} chats"
-,"Follow the phone":"ફોન અનુસરો","Could not check for updates.":"અપડેટ્સ માટે તપાસ કરી શકાઈ નથી."};
+,"Follow the phone":"ફોન અનુસરો","Could not check for updates.":"અપડેટ્સ માટે તપાસ કરી શકાઈ નથી.",
+ "The new version is not available yet. What you have still works.": "નવી આવૃત્તિ હજુ ઉપલબ્ધ નથી. તમારી પાસે જે છે તે હજુ કામ કરે છે."
+};

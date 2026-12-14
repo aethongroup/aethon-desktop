@@ -333,4 +333,6 @@ window.LUCIDTR["et-EE"] = {
  "code": "code",
  "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida.",
  "No project open. Start one in Code Canvas.": "Ei ole avatud projekti. Alusta üht Code Canvas-is."
-,"Follow the phone":"Jälgi telefoni"};
+,"Follow the phone":"Jälgi telefoni",
+ "The new version is not available yet. What you have still works.": "Uus versioon pole veel saadaval.See, mis teil on, töötab ikka veel."
+};

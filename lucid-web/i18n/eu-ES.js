@@ -332,4 +332,6 @@ window.LUCIDTR["eu-ES"] = {
  "Saved to codes": "Kodeetan gordeta",
  "code": "code",
  "No project open. Start one in Code Canvas.": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasen."
-,"Follow the phone":"Jarraitu telefonoari","Could not check for updates.":"Ezin izan dira egiaztatu eguneratzeak."};
+,"Follow the phone":"Jarraitu telefonoari","Could not check for updates.":"Ezin izan dira egiaztatu eguneratzeak.",
+ "The new version is not available yet. What you have still works.": "Bertsio berria oraindik ez dago eskuragarri. Zuena oraindik funtzionatzen du."
+};

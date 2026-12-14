@@ -334,4 +334,6 @@ window.LUCIDTR["fa-IR"] = {
  "Save audio": "ذخیره صدا",
  "Saved to codes": "ذخیره‌شده در کدها",
  "code": "code"
-,"Follow the phone":"تلفن را دنبال کنید","Could not check for updates.":"نمی‌توان به‌روزرسانی‌ها را بررسی کرد."};
+,"Follow the phone":"تلفن را دنبال کنید","Could not check for updates.":"نمی‌توان به‌روزرسانی‌ها را بررسی کرد.",
+ "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند."
+};

@@ -333,4 +333,6 @@ window.LUCIDTR["cs-CZ"] = {
  "Saved to codes": "Uloženo do kódů",
  "code": "kód",
  "Could not check for updates.": "Nemohl jsem zkontrolovat aktualizace."
-,"Follow the phone":"Sledujte telefon"};
+,"Follow the phone":"Sledujte telefon",
+ "The new version is not available yet. What you have still works.": "Nová verze ještě není k dispozici. Co máte stále funguje."
+};

@@ -333,4 +333,6 @@ window.LUCIDTR["el-GR"] = {
  "Saved to codes": "Αποθηκεύτηκε στους κώδικες",
  "code": "κώδικας",
  "Could not check for updates.": "Δεν μπορώ να ελέγξω για ενημερώσεις."
-,"Follow the phone":"Ακολουθήστε το τηλέφωνο"};
+,"Follow the phone":"Ακολουθήστε το τηλέφωνο",
+ "The new version is not available yet. What you have still works.": "Η νέα έκδοση δεν είναι ακόμα διαθέσιμη. Αυτό που έχετε εξακολουθεί να λειτουργεί."
+};

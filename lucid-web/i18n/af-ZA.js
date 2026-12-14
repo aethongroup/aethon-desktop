@@ -332,4 +332,6 @@ window.LUCIDTR["af-ZA"] = {
  "Saved to codes": "Gestoor na kodes",
  "code": "kode",
  "Could not check for updates.": "Ek kon nie vir updates kyk nie."
-,"Follow the phone":"Volg die telefoon"};
+,"Follow the phone":"Volg die telefoon",
+ "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog."
+};

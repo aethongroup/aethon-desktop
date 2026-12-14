@@ -332,4 +332,6 @@ window.LUCIDTR["az-AZ"] = {
  "Saved to codes": "Kodlara yadda saxlanıldı",
  "code": "kod",
  "Could not check for updates.": "Güncellemələrə baxmaq mümkün deyil."
-,"Follow the phone":"Telefonu izləyin"};
+,"Follow the phone":"Telefonu izləyin",
+ "The new version is not available yet. What you have still works.": "Yeni versiya hələ mövcud deyil. Sizin əlinizdə olan hələ də işləyir."
+};

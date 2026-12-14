@@ -146,6 +146,10 @@ let done = 0, calls = 0;
 for (const f of files) {
   if (LIMIT && calls >= LIMIT) break;
   const code = f.slice(0, -(EXT.length + 1));
+  /* Arabic is hand-written by the owner's rule, and a machine pass over an Arabic pack is refused outright
+     rather than reviewed - ar, ar-SA and ar-EG alike, ar-EG's Egyptian strings most of all. A refusal here
+     is not a gap in the fill: it is the one cell a person writes. */
+  if (code === 'ar' || code.startsWith('ar-')) { console.log('refuse ' + code + ': Arabic is hand-written, never machine'); continue; }
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
   if (ONLY.length && !ONLY.includes(code)) continue;
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));

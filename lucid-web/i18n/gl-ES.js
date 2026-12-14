@@ -333,4 +333,6 @@ window.LUCIDTR["gl-ES"] = {
  "code": "código",
  "{n} chats": "{n} chats",
  "Could not check for updates.": "Non podo comprobar as actualizacións."
-,"Follow the phone":"Siga o teléfono"};
+,"Follow the phone":"Siga o teléfono",
+ "The new version is not available yet. What you have still works.": "A nova versión aínda non está dispoñible.O que ten aínda funciona."
+};
