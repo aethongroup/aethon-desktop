@@ -633,10 +633,11 @@ if [ -n "$EXPECT_SVC" ]; then
   else
     fail "no frame of the open panel was captured"
   fi
-  # A second frame after BACK, kept because it answers a question the first one cannot: does the app's panel
-  # survive the system shade closing? Measured on run 49246358951, it does not close - the two frames were byte
-  # identical (md5 77ca0ec56221fa796bf0616103a1bee5) - so a duplicate here is the expected result and is printed
-  # as one rather than judged. A frame that differs is the interesting case.
+  # A second frame after BACK, kept because it answers a question the first one cannot: what BACK does to the
+  # app's panel. Measured twice and the answer is not constant - run 49246358951 left the panel open and the two
+  # frames were byte identical (md5 77ca0ec5...), run 49250361774 closed it and the second frame is the app's own
+  # home screen. So neither outcome is judged: the frames are compared and the difference is printed, because a
+  # row that assumed either one would be a row that lies on the other run.
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 1
   adb exec-out screencap -p > ev/cortex-shade-app.png 2>/dev/null || true
