@@ -111,7 +111,6 @@ jobs:
         # (web/public/sw.js) rather than asking git for a file list. Without it EON is a skip that reads as
         # a pass - the same defect the fleet check had one step above, fixed in c84c5d186 and left here.
         run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
-        run: node tools/release/tree-carries-its-id.mjs --tree eon=.trees/eon/web/public
 
       - name: No served file still names an id that is not the one its tree derives
         # A SECOND check, and it must never be the same one as the derivation. The id is derived with its own
