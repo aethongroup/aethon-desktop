@@ -235,6 +235,37 @@ def main():
     except Exception as e:
         print(f"  template pass failed: {e}")
 
+    # The header question: the desktop came up in open mode ("Open mode: no login." with a "Turn on logins
+    # (create admin)" button) while the phone came up asking for a sign-in. That is either a state or a
+    # different app, and only a frame after the transition can say which. This clicks the control that
+    # offers logins, photographs whatever it opens, and dumps its text so the next step knows what the
+    # form asks for rather than guessing at it.
+    try:
+        opened = c.js("""
+          (() => {
+            const want = /turn on logins|create admin|log ?in|sign ?in/i;
+            const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+            const els = [...document.querySelectorAll('button, a, [role=button]')].filter(vis);
+            const e = els.find(x => want.test((x.textContent || '').trim()));
+            if (!e) return null;
+            e.scrollIntoView({block:'center'}); e.click();
+            return (e.textContent || '').trim();
+          })()
+        """)
+        if opened:
+            time.sleep(2.0)
+            body = c.js("(document.body.innerText||'').slice(0,2000)") or ""
+            name = "signin-1.png"
+            size = c.shot(os.path.join(out, name))
+            report["signin"] = {"opened_by": opened, "frame": name, "bytes": size,
+                                "first_lines": [x for x in body.splitlines() if x.strip()][:20]}
+            print(f"  signin: opened by {opened!r}, {size} bytes")
+            print("  signin text:", " | ".join([x for x in body.splitlines() if x.strip()][:10]))
+        else:
+            print("  no control offering logins in this header")
+    except Exception as e:
+        print(f"  signin pass failed: {e}")
+
     with open(os.path.join(out, "frames.json"), "w", encoding="utf8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     print(f"wrote {out}/frames.json with {len(report['tabs'])} tab frames")
