@@ -1031,6 +1031,43 @@ jobs:
             exit 1
           fi
 
+      - name: The emulator row's last line, written before the big upload
+        # The row's own logcat is in /tmp on the runner and dies with the job. On 49182851408 the row
+        # failed at 00:38 with a verdict and then the APK upload hung until the job ceiling, and the
+        # cancellation took every line of it. This copies the row's last lines into a small file before
+        # the APK is touched, so a stuck upload can cost the upload and not the evidence. It never fails
+        # the run: an absence is written into the file, because a missing log here is a fact about the
+        # row, not a verdict on the build.
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT=emu-lastline.txt
+          : > "$OUT"
+          echo "written at $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$OUT"
+          if [ -f /tmp/gate-logcat.txt ]; then
+            echo "=== /tmp/gate-logcat.txt: $(wc -l < /tmp/gate-logcat.txt) line(s); the last 200 follow" >> "$OUT"
+            tail -n 200 /tmp/gate-logcat.txt >> "$OUT"
+          else
+            echo "=== /tmp/gate-logcat.txt is not on this runner: the emulator row never reached its logcat capture" >> "$OUT"
+          fi
+          for f in /tmp/emulator-install-*.log; do
+            [ -f "$f" ] || continue
+            echo "=== $f: the last 40 lines" >> "$OUT"
+            tail -n 40 "$f" >> "$OUT"
+          done
+          echo "wrote $OUT ($(wc -c < "$OUT") bytes)"
+
+      - name: Upload the emulator row's last line
+        if: always()
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-emulator-lastline
+          path: emu-lastline.txt
+          if-no-files-found: error
+          retention-days: 14
+
       # The certificate is the app's identity: Android installs an update only when the key
       # matches, so a build signed by another key cannot install over the app on the phone - the
       # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
@@ -1053,7 +1090,13 @@ jobs:
         # still a build worth keeping: on 10 Dec this step was skipped after "back left the app" and
         # the only APK of a green 18-step build died with the runner. The proof still decides whether
         # anything is published; it does not decide whether the file survives to be looked at.
+        #
+        # Its own ceiling, because upload-artifact has none. Run 49182851408 spent 64 minutes here on a
+        # 161 MB APK, then the job's 90-minute ceiling cancelled the run and took the log with it - so a
+        # stuck artifact service cost a whole dispatch and returned nothing to read. Fifteen minutes is
+        # generous for a file this size on a runner that is working.
         if: always()
+        timeout-minutes: 15
         uses: actions/upload-artifact@v4
         with:
           name: nur-android-${{ env.VERSION }}-release
