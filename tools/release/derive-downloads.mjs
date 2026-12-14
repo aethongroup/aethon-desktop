@@ -3709,9 +3709,14 @@ for (const [alias, target] of RENAMED) {
   for (const os of PLATFORMS) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    if (HELD_DL_PATHS.has(`${alias}/${os}`)) {
-      lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
-    }
+    /* Written for every alias and every platform, not only the held ones. The old name's /dl paths have
+       been public since before the rename - /dl/sentrix/windows and its six siblings may sit in a chat, a
+       README or a bookmark - so each keeps a rule naming the same asset the canonical rule names. An alias
+       is permanent and not a migration step: a redirect added for a migration can be dropped by a tidy-up
+       that does not know why it is there, and a rule whose comment says the product used to be called
+       Sentrix cannot. Measured before this changed: all seven /dl/sentrix/<os> paths were answered by the
+       Worker's catch-all, so each click cost an invocation and the route watch reported them as unrouted. */
+    lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
   }  /* An updater that shipped before a rename asks /version/<old name>/<os>, and this tree only ever wrote
