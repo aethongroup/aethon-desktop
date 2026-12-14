@@ -14,6 +14,9 @@
 <link rel="stylesheet" href="opening.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
+  /* The ground is the product's and main.js bakes it into this file's body rule, so the lockup
+     itself draws no ground: it would otherwise paint its own dark default over a light product. */
+  .datum-open { background: transparent !important; }
   .datum-open__word { white-space: nowrap; }
   .datum-open__label { white-space: nowrap; }
 </style>
@@ -40,13 +43,12 @@
   // light ink and a light ground the dark one, which is the only pair the lockup has been proven on.
   try {
     var q = new URLSearchParams(location.search);
-    var bg = q.get('bg');
     var root = document.getElementById('open');
-    if (bg && /^#[0-9a-fA-F]{6}$/.test(bg)) {
-      var r = parseInt(bg.slice(1,3),16), g = parseInt(bg.slice(3,5),16), b = parseInt(bg.slice(5,7),16);
-      var lum = (0.2126*r + 0.7152*g + 0.0722*b) / 255;
-      document.body.style.background = bg;
-      root.style.setProperty('--datum-open-ground', bg);
+    // The ink follows the ground the shell baked into this file, not a query string: main.js writes
+    // the product's colour into the body rule, so the body is where the truth is.
+    var m = /rgba?\(([0-9.]+),\s*([0-9.]+),\s*([0-9.]+)/.exec(getComputedStyle(document.body).backgroundColor || '');
+    if (m) {
+      var lum = (0.2126*+m[1] + 0.7152*+m[2] + 0.0722*+m[3]) / 255;
       root.style.setProperty('--datum-open-ink', lum > 0.5 ? '#14120f' : '#eef2fb');
     }
     var lang = (q.get('lang') || 'en').slice(0,2).toLowerCase();
