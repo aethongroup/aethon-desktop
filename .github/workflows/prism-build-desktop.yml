@@ -573,6 +573,30 @@ jobs:
           print('release digests match SHA256SUMS.txt for ' + str(seen) + ' assets')
           PY2
           echo "published and read back: $(ls /tmp/back | tr '\n' ' ')"
+          # The identity document the desk gate reads, one per container whose bytes are actually in this
+          # release. A release that does not say which web build it carries cannot be compared with the site
+          # it was cut for once the run is gone, and the gate cannot open a .deb, .exe or .dmg to find out:
+          # PRISM desktop published six releases with no document at all, so desk-behind-fleet could read
+          # none of them. Written after the SHA256 and digest read-back above, so these two small files
+          # never enter the list that proves the installers are the bytes that were built.
+          for pair in "linux:AppImage|deb" "win:exe" "mac:dmg"; do
+            C=${pair%%:*}; PAT=${pair#*:}
+            if gh release view "$RELTAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' | grep -qE "\.(${PAT})$"; then
+              node tools/release/desk-identity.mjs --product prism --container "$C" \
+                --build "${{ needs.prepare.outputs.build }}" \
+                --version "${{ (inputs.version || needs.resolve.outputs.version) }}" \
+                --commit "$GITHUB_SHA" \
+                --payload "${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }}" \
+                --out "build-identity-$C.json"
+              gh release upload "$RELTAG" "build-identity-$C.json" --repo ${{ github.repository }} --clobber
+              gh release view "$RELTAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' \
+                | grep -qx "build-identity-$C.json" \
+                || { echo "FAIL: build-identity-$C.json is not on the release after the upload"; exit 1; }
+              echo "identity document on the release: build-identity-$C.json (web build ${{ needs.prepare.outputs.build }})"
+            else
+              echo "no $C asset in $RELTAG, so no $C identity document is written - a document for a container this release does not carry would claim a build nobody can download"
+            fi
+          done
 
       - name: Publish the web build the download router reads
         shell: bash
