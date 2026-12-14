@@ -48,3 +48,34 @@ Wrappers keep the site modes above, unchanged.
 
 A product whose site serves no build stamp is a defect in the site, not in this table: an unpinnable
 site is how a bundle drifts.
+
+## Re-measured 2026-12-14, 22:45-22:47 EET
+
+Same method, current artifacts: the site's own build stamp fetched from the host, and the stamp read out
+of the newest APK on each product's release lane (datum-dl `/version/<product>/android`, downloaded and
+unzipped here - `assets/**/index.html` or `assets/build.txt`). The 2026-12-08 block above is left as it
+was measured; this is the reading tonight, not a correction of it.
+
+| product | site serves | site bytes | APK | payload inside it | payload bytes | state |
+| --- | --- | --- | --- | --- | --- | --- |
+| CORTEX | `vd19f94d` | 12,726 | cortex-android-v5.87.4 | `vd19f94d` | 12,726 | **parity** - same id, same size |
+| LUCID | `vd97b057` | 67,768 | lucid-android-v1.10.45 | `vd97b057` | 67,768 | **parity** - same id, same size |
+| PRISM | `v4ccd626` | 645,117 | prism-android-v1.0.129 | `v4ccd626` | 645,117 | **parity** - same id, same size |
+| FORGE | `forge-vd387304` | 572,913 | forge-android-v1.0.42 | `vd387304` | 572,907 | parity in id, 6 B apart in size |
+| EON | `187f824b` | 25,492 | eon-android-v1.12.24 | `1.12.24+86111028` | 25,500 | **not comparable**: the two surfaces stamp the same page differently, and the 8 B difference is exactly the length of the two stamp strings. Content parity is likely and unproven |
+| ORION | `80f2ba51706d` | 1,505,796 | orion-android-v0.5.1 | `orion-web-v280` | 1,276,512 | **open**: different build, 229,284 B apart |
+| Al-Mahdi | `t271-tracked-id` (`v8e55584`) | 385,484 | almahdy-android-v1.0.24 | `t270-shell-list`, pageMd5 `1720b29a…`, built 15:41Z | no page in the APK | **open, one tag behind**: the APK is a native app carrying `assets/build-identity.json`, not a wrapper, so the comparison is its recorded page tag against the site's - t270 against t271 |
+
+Two things this reading changed:
+
+- **Al-Mahdi is not a wrapper either.** Its APK carries no HTML at all: 135 entries, `classes.dex`,
+  `res/`, and three JSON files - `build-identity.json`, `build-stamp.json`, `version.json`. Its page
+  identity is `pageTag t270-shell-list` with `pageMd5 1720b29aed179caf250138888677e0f8`, and `pageId` is
+  empty there while the site now publishes `id v8e55584`. So its row is the IDENT shape: compare the
+  recorded page tag, not a bundled page.
+- **EON's stamp is not one identifier on both surfaces.** The site carries `187f824b`; the page inside
+  the APK carries `1.12.24+86111028`. Nothing can compare those, which is why this row cannot be closed
+  by reading stamps - it needs one scheme on both, the way CORTEX, LUCID, PRISM and FORGE already have.
+
+Unchanged by this measurement: a row closes when the gate runs in that product's build (step 1-4 above),
+not when the numbers happen to agree on one night.
