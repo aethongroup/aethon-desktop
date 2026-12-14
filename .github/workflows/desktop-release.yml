@@ -1440,6 +1440,15 @@ jobs:
       - name: Create the release once, and attach every leg
         env:
           GH_TOKEN: ${{ github.token }}
+          # A TAG WHOSE TREE CARRIES WORKFLOW FILES CANNOT BE CREATED BY THIS JOB'S TOKEN. Measured
+          # 2026-12-14, run 49349937781: the push was refused "refusing to allow a GitHub App to create or
+          # update workflow `.github/workflows/hygiene-checks.yml`" - a file that cut never touched - and
+          # the API fallback was refused for the same reason, so EON's 1.12.24 could not publish from a
+          # tree other lanes had edited. RELEASE_TOKEN is a PAT that holds the workflow scope. It is passed
+          # through the environment only: never on a command line, never echoed, and the runner masks its
+          # value in any output that quotes it. When it is absent the old path is used unchanged, so this
+          # cannot break a repository that has not set it.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # Say which command died. On 2026-12-14 this step exited 1 with no message at all, immediately
@@ -1535,13 +1544,24 @@ jobs:
             # only "this step stopped at line 89" plus the script's own source, and the API fallback never
             # ran - so the one fact this step exists to record, which path refused and what it said, was the
             # one fact the log did not carry. The status is consumed on the same line instead.
-            PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
+            if [ -n "${RELEASE_TOKEN:-}" ]; then
+              # The token reaches git through an askpass helper that reads it from the environment, so it is
+              # never part of the push URL, never an argument, and never in a line this step prints.
+              ASKPASS="$RUNNER_TEMP/tag-askpass.sh"
+              printf '#!/bin/sh\nprintf "%%s" "$RELEASE_TOKEN"\n' > "$ASKPASS"
+              chmod 700 "$ASKPASS"
+              PUSH_OUT=$(GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0 git push "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
+              echo "tag: pushed with RELEASE_TOKEN (the workflow-scope token), not the job token"
+            else
+              echo "note: RELEASE_TOKEN is not set here, so the push uses the job token and a tree carrying workflow changes will be refused"
+              PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
+            fi
             TAG_CREATE="push said: $(printf '%s' "${PUSH_OUT:-no answer}" | tr '\n' ' ')"
             echo "tag: the push exited $PUSH_RC at $(date -u +%H:%M:%SZ)"
             if [ "$PUSH_RC" != 0 ]; then
               TAG_PATH="api"
               API_RC=0
-              API_OUT=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              API_OUT=$(GH_TOKEN="${RELEASE_TOKEN:-$GH_TOKEN}" gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
                 -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || API_RC=$?
               TAG_CREATE="$TAG_CREATE | api said: $(printf '%s' "${API_OUT:-no answer}" | tr '\n' ' ')"
               echo "the push was refused (exit $PUSH_RC), so the ref was created through the API instead (exit $API_RC)"
