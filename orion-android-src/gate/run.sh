@@ -534,6 +534,17 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # --reason "the" and four stray words, died with "unrecognized arguments" on all eight rows, and every
   # row reported NOT MEASURED: three recording runs that measured nothing, from a quoting mistake. An
   # environment value cannot be word-split, and contrast.py already reads this variable.
+  # A recording run that cannot say why is refused by contrast.py, and that refusal used to arrive here as
+  # "a tile label's contrast regressed against the baseline": run 49391913544 on 2026-12-14 printed exactly
+  # that for a recording that recorded nothing, stopped the gate after the first block, and left three blocks
+  # that never ran looking like three that passed. Say it here instead, once per block, as what it is.
+  if [ -n "$RC" ] && [ -z "${RECORD_REASON:-}" ]; then
+    echo "  COULD-NOT-RUN: this run asked to record the contrast baseline and gave no reason, so nothing was"
+    echo "               recorded at $1 in the $2 theme and no label was judged. A recorder that cannot say why"
+    echo "               it is moving the baseline is refused; re-dispatch with record_reason."
+    NM=1
+    return 0
+  fi
   export CONTRAST_RECORD_REASON="${RECORD_REASON:-}"
   RM=""
   case "${RECORD_MISSING:-}" in ''|0|false|False|FALSE) ;; *) RM="--record-missing" ;; esac

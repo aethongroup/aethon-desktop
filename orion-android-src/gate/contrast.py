@@ -290,11 +290,17 @@ def main():
     if a.record or a.record_missing:
         reason = record_reason(a.reason, os.environ.get('CONTRAST_RECORD_REASON'))
         if not reason:
-            print('FAIL: %s needs a reason (--reason, or CONTRAST_RECORD_REASON), because the easiest way to '
-                  'make a contrast regression disappear is to regenerate the baseline on a day the row is '
-                  'red. Say why this baseline is moving, and put the same sentence in the commit that '
-                  'carries the new file.' % ('--record' if a.record else '--record-missing'))
-            return 1
+            # Exit 3, not 1. Nothing was recorded and no label was judged, so this is "could not measure" in
+            # the repo's own spelling; as a 1 the wrapper in run.sh read it as "a tile label's contrast
+            # regressed against the baseline" and stopped the gate after the first block. Run 49391913544 on
+            # 2026-12-14 printed exactly that: a refused recording reported as a regression, and the three
+            # blocks that never ran looked like three blocks that passed.
+            print('COULD-NOT-RUN: %s needs a reason (--reason, or CONTRAST_RECORD_REASON), because the easiest '
+                  'way to make a contrast regression disappear is to regenerate the baseline on a day the row '
+                  'is red. Say why this baseline is moving, and put the same sentence in the commit that '
+                  'carries the new file. Nothing was recorded and no label was judged.'
+                  % ('--record' if a.record else '--record-missing'))
+            return 3
         print('  recording because: %s' % reason)
 
     try:
@@ -806,7 +812,7 @@ def tolerance_for(theme, override):
 
 def self_test():
     ok = 0
-    total = 6
+    total = 7
     t, why = tolerance_for('dark', None)
     if t == 1.5 and 'ink change' in why:
         ok += 1; print('ok   the dark theme takes its chosen figure and says it was chosen')
@@ -835,6 +841,20 @@ def self_test():
         ok += 1; print('ok   an unrecorded or unread machine is not called a mismatch, it is called unknown')
     else:
         print('FAIL a missing machine name was called a mismatch')
+    # --record with no reason must be a could-not-run, not a regression: it records nothing and judges
+    # nothing, and a 1 here is what made the gate report a refused recording as a contrast failure.
+    argv, saved = sys.argv, os.environ.pop('CONTRAST_RECORD_REASON', None)
+    try:
+        sys.argv = ['contrast.py', '--labels', os.devnull, '--bare', os.devnull, '--record']
+        rc = main()
+    finally:
+        sys.argv = argv
+        if saved is not None:
+            os.environ['CONTRAST_RECORD_REASON'] = saved
+    if rc == 3:
+        ok += 1; print('ok   --record with no reason is a could-not-run, not a regression')
+    else:
+        print('FAIL --record with no reason returned %r, and a refusal is not a verdict on the label' % (rc,))
     print('contrast self-test: %d of %d' % (ok, total))
     return 0 if ok == total else 1
 
