@@ -345,35 +345,29 @@ runs:
           # $RUNNER_TEMP/emulator-identity.txt so a caller that uploads that directory has it in the
           # artifact, and to the step summary so it is readable without downloading anything. A launcher
           # drift then shows as a diff between two artifacts instead of an investigation.
-          EMU_ID="$RUNNER_TEMP/emulator-identity.txt"
-          # A RECORDING PROBE MUST NOT BE ABLE TO FAIL THE RUN IT IS RECORDING. These three are command
-          # substitutions under set -e, and the shell here also has pipefail on: an assignment takes the
-          # probe's status, so a probe that answers "no" - a launcher that has not resolved yet, an sdk
-          # tree with no system image under the path this runner uses, an avd directory that is not where
-          # the runner keeps it - took the whole step down seconds after boot, before any gate script ran.
-          # That is what this block did to every device gate dispatched between 22:18 and 22:52Z on
-          # 15 Dec, the block itself having arrived in c704eaa: LUCID's sign-in gate booted cleanly at
-          # 22:50:15, probed at 22:50:17, and the job was failed at 22:50:22 with no artifacts and no
-          # gate verdict. Each probe now ends in `|| true` and is written below as <none> when it cannot
-          # answer, so what the block cannot learn is recorded as unknown instead of becoming a red run
-          # against a product nothing measured.
-          EMU_LAUNCHER=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 || true)
-          EMU_IMAGE=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/system-images/*/*/* 2>/dev/null | head -1 || true)
-          EMU_AVD=$(grep -h -E '^(AvdId|image\.sysdir|tag\.id|abi\.type|image\.android\.api-level)=' "${ANDROID_AVD_HOME:-$HOME/.android/avd}"/*.avd/config.ini 2>/dev/null | tr '\n' ' ' || true)
-          {
-            echo "target=${{ inputs.target }}"
-            echo "image=${EMU_IMAGE:-<none>}"
-            echo "launcher=${EMU_LAUNCHER:-<none>}"
-            echo "avd=${EMU_AVD:-<none>}"
-            echo "fingerprint=$(adb shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r')"
-          } | tee "$EMU_ID"
-          echo "- emulator: target=${{ inputs.target }} launcher=${EMU_LAUNCHER:-<none>} image=${EMU_IMAGE:-<none>}" >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "${{ inputs.expected-launcher }}" ]; then
-            case "$EMU_LAUNCHER" in
-              *"${{ inputs.expected-launcher }}"*) echo "PASS: the launcher is the one this gate declared (${{ inputs.expected-launcher }})" ;;
-              *) echo "FAIL: this gate declares launcher '${{ inputs.expected-launcher }}' and the image it got resolves home to '${EMU_LAUNCHER:-<none>}'. A different launcher decides who holds the focus, so a gate that reads focus here is measuring a different machine than the one it named."; exit 1 ;;
-            esac
-          fi
+          # ONE LINE, AND NOT BY PREFERENCE. reactivecircus/android-emulator-runner runs each line of
+          # this script: block as its own `sh -c`, so the first version of this block - the probes on
+          # their own lines and a `{ ... } | tee` brace group spread over five - never recorded anything.
+          # The group's opener ran alone and died "/usr/bin/sh: 1: Syntax error: end of file unexpected
+          # (expecting \"}\")" two seconds after boot, taking the step and the run with it before any gate
+          # script ran: every device gate dispatched between 22:18 and 22:53Z on 15 Dec, the block having
+          # arrived in c704eaa. LUCID's sign-in gate 49412574233 booted a clean AOSP guest at 22:50:15 and
+          # was failed at 22:50:22 with no artifacts; the Android harness smoke 49407037749 and the LUCID
+          # phone control gate 49407581593 ended the same way. Those reds are this action's, not the
+          # products'. The same trap is documented twice further down this file, for SDK_E and for the
+          # api-34 case block; it now has a third, in the block that was meant to be the cheap one.
+          #
+          # The probes also end in `|| true`: an assignment takes its substitution's status, and an
+          # emulator that has not resolved its launcher yet, an sdk tree with no system image under this
+          # runner's path, or an avd directory that is not where the runner keeps it are questions this
+          # block cannot answer, not faults in the app under test. What it cannot learn is written as
+          # <none>. A recording step must never be able to fail the run it is recording.
+          EMU_ID="$RUNNER_TEMP/emulator-identity.txt"; EMU_LAUNCHER=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 || true); EMU_IMAGE=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/system-images/*/*/* 2>/dev/null | head -1 || true); EMU_AVD=$(grep -h -E '^(AvdId|image\.sysdir|tag\.id|abi\.type|image\.android\.api-level)=' "${ANDROID_AVD_HOME:-$HOME/.android/avd}"/*.avd/config.ini 2>/dev/null | tr '\n' ' ' || true); { echo "target=${{ inputs.target }}"; echo "image=${EMU_IMAGE:-<none>}"; echo "launcher=${EMU_LAUNCHER:-<none>}"; echo "avd=${EMU_AVD:-<none>}"; echo "fingerprint=$(adb shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' || true)"; } | tee "$EMU_ID"; echo "- emulator: target=${{ inputs.target }} launcher=${EMU_LAUNCHER:-<none>} image=${EMU_IMAGE:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+          # Read back from the file, not from a variable: the line above is a different shell. An unknown
+          # launcher is not a mismatch - nothing was measured - so it says that and stops as NOT RUN (78),
+          # the code the emulator-version check above already uses, instead of failing a product on a
+          # question this machine never answered.
+          if [ -n "${{ inputs.expected-launcher }}" ]; then L=$(sed -n 's/^launcher=//p' "$RUNNER_TEMP/emulator-identity.txt" 2>/dev/null | tail -1 || true); if [ -z "$L" ] || [ "$L" = "<none>" ]; then echo "GATE: NOT RUN - this gate declares launcher '${{ inputs.expected-launcher }}' and the guest's launcher could not be read, so whether this is the declared machine was not measured."; exit 78; fi; case "$L" in *"${{ inputs.expected-launcher }}"*) echo "PASS: the launcher is the one this gate declared (${{ inputs.expected-launcher }})" ;; *) echo "FAIL: this gate declares launcher '${{ inputs.expected-launcher }}' and the image it got resolves home to '$L'. A different launcher decides who holds the focus, so a gate that reads focus here is measuring a different machine than the one it named."; exit 1 ;; esac; fi
           # Say which renderer the guest actually got, not which one was asked for. The emulator
           # replaces a -gpu value it does not accept without failing, so the input is a claim and this
           # is the reading. Every gate that prints its numbers prints them next to this line.
