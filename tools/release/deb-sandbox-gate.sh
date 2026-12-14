@@ -100,17 +100,24 @@ DEF
   # and the self-test called that a failure - "the published package was accepted, and it should not be" -
   # and the leg then refused its own verdict. A self-test that assumes the artifact is broken turns a fixed
   # product into a red gate.
+  # THE ARTIFACT CASE ASKED THE GATE TO AGREE WITH ITSELF. Until 2026-12-14 the expectation was read out of
+  # the package's own bytes with the same two greps the gate uses, so the case could not fail whatever the
+  # package carried: it asserted that the gate agrees with its own predicate. That is the shape of a check
+  # that keeps answering confidently while the thing it checks drifts out from under it.
+  #
+  # The expectation is independent now: a package built from this tree must carry OUR after-install script,
+  # so it must be accepted. A deb whose postinst is electron-builder's template - 4755 only inside the userns
+  # branch, which always takes 0755 when it runs as root during an install - is the defect this gate exists
+  # for, and this case names it instead of agreeing with it.
   ART="$ARTIFACT"
   if [ -n "$ART" ] && [ -f "$ART" ]; then
     CTL=$(mktemp -d)
     if P=$(extract_control "$ART" "$CTL"); then
-      WANT=refuse
-      grep -qF "$MARKER" "$P" && grep -qF "$UNCOND" "$P" && WANT=accept
-      if check_one "$P" >/dev/null; then GOT=accept; else GOT=refuse; fi
-      if [ "$GOT" = "$WANT" ]; then
-        ok "the package's own control script is $WANT-ed, which is what its bytes say ($ART)"
+      if check_one "$P" >/dev/null; then
+        ok "the package's control script carries our after-install script ($ART)"
       else
-        no "the gate said $GOT for $ART and the artifact's own bytes say $WANT"
+        no "the package $ART does not carry our after-install script, so every app it installs starts with chrome-sandbox at 0755; its postinst is:"
+        sed 's/^/      /' "$P" | head -20
       fi
       cat "$ST/ours" >> "$P"
       if check_one "$P" >/dev/null; then ok "the same package's control script with ours appended is accepted"; else no "the repaired control script was still refused"; fi
@@ -119,6 +126,37 @@ DEF
     fi
     rm -rf "$CTL"
   fi
+
+  # THE GATE'S OWN EXIT CODES, through the entry point rather than through check_one: a self-test that only
+  # calls the function proves the function and says nothing about what a workflow sees. These are the three
+  # codes a leg reads.
+  bash "$HERE/deb-sandbox-gate.sh" "$ST/ours" >/dev/null 2>&1; rc=$?
+  if [ "$rc" = 0 ]; then ok "the gate exits 0 for our script"; else no "the gate exited $rc for our script, not 0"; fi
+  bash "$HERE/deb-sandbox-gate.sh" "$ST/default-postinst" >/dev/null 2>&1; rc=$?
+  if [ "$rc" = 1 ]; then ok "the gate exits 1 for the template shape, so it has been seen red through its own entry point"; else no "the gate exited $rc for the template shape, not 1"; fi
+  bash "$HERE/deb-sandbox-gate.sh" "$ST/no-such-postinst" >/dev/null 2>&1; rc=$?
+  if [ "$rc" = 3 ]; then ok "the gate exits 3 for a postinst it cannot read"; else no "the gate exited $rc for an unreadable postinst, not 3"; fi
+
+  # THE BROKEN FIXTURE HAS TO STAY BROKEN, or the refuse case above becomes a test of nothing and still
+  # prints ok. Its decisive lines are asserted here, so a repaired fixture is a loud failure.
+  if grep -qF 'unshare --user true' "$ST/default-postinst" &&
+     grep -qF "chmod 4755 '/opt/PRODUCT/chrome-sandbox'" "$ST/default-postinst"; then
+    ok "the broken fixture still carries the template shape: 4755 inside the userns branch"
+  else
+    no "the broken fixture no longer carries the template shape, so the refuse case above proves nothing"
+  fi
+
+  # EVERY COPY OF THE SCRIPT IN THIS TREE, because the copy the self-test reads is not the one every product
+  # ships: assemble.mjs installs tools/desktop/shell/deb-after-install.sh, and the product trees carry their
+  # own. A product that drifts back to the template shape is caught here by name.
+  for c in "$HERE/../desktop/shell/deb-after-install.sh" \
+           "$HERE/../../prism/desk-src/build/after-install.sh" \
+           "$HERE/../../forge-desk-src/build/after-install.sh" \
+           "$HERE/../../lucid-desk-src/build/after-install.sh"; do
+    if [ -f "$c" ]; then
+      if check_one "$c" >/dev/null; then ok "$c sets the sandbox helper unconditionally"; else no "$c does not set the sandbox helper unconditionally"; fi
+    fi
+  done
 
   echo
   if [ "$FAILED" = 0 ]; then echo "PASS self-test: $PASSED cases"; exit 0; fi
