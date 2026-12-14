@@ -50,19 +50,28 @@
 #   CONTROL_APK  the APK of a build that passes this gate on this image (required)
 #   BUILD_APK    the APK under test (required)
 #   OUT          evidence directory (default /tmp/lucid-control-pair)
-#   GATE_SCRIPT  the per-build gate (default lucid-android-src/gate/control-gate.sh)
-#   MIDTASK_SCRIPT the panel assertion (default lucid-android-src/gate/panel-midtask-gate.sh)
+#   PAIR_GATE_SCRIPT     the per-build gate (default lucid-android-src/gate/control-gate.sh)
+#   PAIR_MIDTASK_SCRIPT  the panel assertion (default lucid-android-src/gate/panel-midtask-gate.sh)
+#
+# The names are prefixed for a reason. The harness that runs this script (.github/actions/android-emu) exports
+# GATE_SCRIPT as the WHOLE command line it was handed, so one name meant two things: a path here, a command
+# there. On 14 Dec that made this pair exit 3 with "COULD-NOT-RUN: set +e; timeout 4800 bash ... is not there,
+# so the gate never ran it" on both drives - the control gate could not measure at all, which is why 1.10.37's
+# APK is still a draft. An inherited GATE_SCRIPT is now named and ignored instead of obeyed.
 set -u
 OUT="${OUT:-/tmp/lucid-control-pair}"
 # defaulted-input-ok: names this repo's own per-build gate, and the guard a few lines below exits 3
 # when the file is absent, so a missing input cannot become a plausible run of something else.
-GATE_SCRIPT="${GATE_SCRIPT:-lucid-android-src/gate/control-gate.sh}"
-# defaulted-input-ok: the same rule as GATE_SCRIPT above: this repo's own panel assertion, held by
+PAIR_GATE_SCRIPT="${PAIR_GATE_SCRIPT:-lucid-android-src/gate/control-gate.sh}"
+# defaulted-input-ok: the same rule as PAIR_GATE_SCRIPT above: this repo's own panel assertion, held by
 # the same existence guard.
-MIDTASK_SCRIPT="${MIDTASK_SCRIPT:-lucid-android-src/gate/panel-midtask-gate.sh}"
+PAIR_MIDTASK_SCRIPT="${PAIR_MIDTASK_SCRIPT:-lucid-android-src/gate/panel-midtask-gate.sh}"
+if [ -n "${GATE_SCRIPT:-}" ]; then
+  echo "note: GATE_SCRIPT is set here to '${GATE_SCRIPT}' - the harness exports the whole command line under that name. This script reads PAIR_GATE_SCRIPT and PAIR_MIDTASK_SCRIPT, so the inherited value is ignored rather than treated as a path."
+fi
 CONTROL_APK="${CONTROL_APK:?set CONTROL_APK to the APK of a build known to pass this gate}"
 BUILD_APK="${BUILD_APK:?set BUILD_APK to the APK under test}"
-for SCRIPT in "$GATE_SCRIPT" "$MIDTASK_SCRIPT"; do
+for SCRIPT in "$PAIR_GATE_SCRIPT" "$PAIR_MIDTASK_SCRIPT"; do
   [ -f "$SCRIPT" ] || { echo "COULD-NOT-RUN: $SCRIPT is not there, so the gate never ran it"; exit 3; }
 done
 mkdir -p "$OUT/control" "$OUT/build" "$OUT/midtask" "$OUT/midtask-control"
@@ -188,7 +197,7 @@ EOF2
 # classifier is broken cannot say anything about LUCID, and its failure is the instrument's, not the
 # build's - so it stops here, exit 3, rather than after ninety seconds of waiting for a task it could
 # never have classified. The self-test was written for 48429872812 and until now nothing in CI ran it.
-if bash "$MIDTASK_SCRIPT" --selftest; then
+if bash "$PAIR_MIDTASK_SCRIPT" --selftest; then
   note "the panel assertion's own rules pass"
 else
   echo "COULD-NOT-RUN: the panel assertion's own self-test failed, so this gate cannot judge a build"
@@ -197,7 +206,7 @@ fi
 
 echo "== the control build: a build that passes this gate on this image"
 note "control apk: $CONTROL_APK ($(sha256sum "$CONTROL_APK" 2>/dev/null | cut -d' ' -f1))"
-APK="$CONTROL_APK" OUT="$OUT/control" bash "$GATE_SCRIPT"
+APK="$CONTROL_APK" OUT="$OUT/control" bash "$PAIR_GATE_SCRIPT"
 CONTROL_EXIT=$?
 echo "  control exit: $CONTROL_EXIT"
 case "$CONTROL_EXIT" in
@@ -219,14 +228,14 @@ echo "== the panel mid-task, with the control build installed"
 # 48441840945 (10 December) failed "the panel took the screen for a task it did not start" on the build
 # under test with no control beside it, so that red was evidence about neither build. Whoever reads this
 # row now reads two exits.
-OUT="$OUT/midtask-control" bash "$MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask-control.log"
+OUT="$OUT/midtask-control" bash "$PAIR_MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask-control.log"
 MIDCTL_EXIT=${PIPESTATUS[0]}
 echo "  panel mid-task (control) exit: $MIDCTL_EXIT"
 
 echo
 echo "== the build under test"
 note "build apk: $BUILD_APK ($(sha256sum "$BUILD_APK" 2>/dev/null | cut -d' ' -f1))"
-APK="$BUILD_APK" OUT="$OUT/build" bash "$GATE_SCRIPT"
+APK="$BUILD_APK" OUT="$OUT/build" bash "$PAIR_GATE_SCRIPT"
 BUILD_EXIT=$?
 echo "  build exit: $BUILD_EXIT"
 
@@ -252,7 +261,7 @@ echo
 echo "== the panel mid-task, with the build under test installed"
 # Run even when the gate script has already failed: a leg that is not run cannot be excluded on its merits,
 # and the reader of a red row needs the build's own panel lines beside the control's.
-OUT="$OUT/midtask" bash "$MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask.log"
+OUT="$OUT/midtask" bash "$PAIR_MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask.log"
 MID_EXIT=${PIPESTATUS[0]}
 echo "  panel mid-task exit: $MID_EXIT"
 
