@@ -83,6 +83,33 @@ writes it. Ids issued before this correction are not comparable with ids issued 
 carries version.json moved when the file left the hash, and the restamp that followed is the record of
 which trees moved and to what.
 
+## What the derivation assumes about everything it does not hash
+
+Two assumptions, written down because both broke in one afternoon (2026-12-14) and neither was visible in
+the id itself.
+
+**The toolchain.** The id hashes committed bytes; a build turns those bytes into `app.js`. If two machines can
+turn the same commit into different bytes, the id is not a fact about the commit, however carefully it is
+derived. What pins it is the lockfile: `npm ci` from `cortex/site-src/package-lock.json`, locally and in the
+deploy, so both derive the same id from the same commit. Measured that day: a clean clone with `node_modules`
+removed and `npm ci` run derived the id the commit carried. A dependency that is not locked is the defect, not
+the id.
+
+**The generated files.** If a file is generated and served, the build that writes the manifest has to be the
+thing that generates it. Until that day only the stamper emitted the locale packs, so a stamped tree carried
+268 files and a freshly built one carried 164, and every deploy refused: "the tree is not the build of its own
+source". `build.mjs` emits the packs now.
+
+## The manifest is out of the id on purpose
+
+`manifest-files.json` is generated whole, so it is out of the hash, like `version.json`. That is what lets it
+be a directory walk - it describes every file the site serves, generated ones included, which is what a
+package holds itself against - without the id depending on that list. Proved the only way that proves it:
+the manifest's contents changed from 164 files to 268 and the id did not move (`vb078b4e` both times).
+
+Do not pull it back into the id. That one edit would bring back both defects at once: the id would depend on a
+document the stamp writes, and on whichever files the machine that wrote it happened to have.
+
 ## The trap
 
 A rebase can revert the placeholder. If main moved while you were working, re-run
