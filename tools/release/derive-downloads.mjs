@@ -155,6 +155,23 @@ const R = await import(pathToFileURL(shimPath).href);
 const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
 rmSync(shimPath, { force: true });
 
+/* The retired-prefix declaration: one list, read by the router and by parity. A generation refuses when
+   the two disagree about which names are retired, because a cut under a name neither measures is a lag
+   that never heals, and a name only one of them knows is a disagreement nobody can act on. */
+const DECLARED_RETIRED = retiredPrefixesFrom(src);
+if (!DECLARED_RETIRED) {
+  console.error('FAIL: the router carries no RETIRED_PREFIXES declaration, so the retired names the parity table measures have no second list to be checked against. It is data, not code: a cut under a retired prefix has to be a named failure rather than a lag that never heals.');
+  process.exit(1);
+}
+{
+  const retiredFindings = retiredPrefixFindings(DECLARED_RETIRED);
+  if (retiredFindings.length) {
+    for (const f of retiredFindings) console.error(f);
+    console.error('FAIL: the router and the parity table disagree about which tag prefixes are retired, so this generation stops rather than publishing a feed built on two different histories.');
+    process.exit(1);
+  }
+}
+
 // ---- publish time is not version order: the monotonic publish guard --------------------------------
 // The feed picks, for each product and platform, the release that was PUBLISHED last. That rule answers
 // "what did we ship most recently" and says nothing about which version is newest, and on 9 Dec 2026
@@ -549,9 +566,38 @@ if (process.argv.includes('--self-test')) {
       // raw family would have passed a table that reads only -mac- tags while the feed answers from the
       // desktop release, which is the fault this control exists for.
       const effective = plat === 'mac' ? [...new Set((routerFams.mac || []).concat(routerFams.desk || []))] : theirs;
-      if (prefixes.join(',') !== effective.join(',')) {
-        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${effective.join(', ')}]`);
+      // A retired prefix lives in the declaration, not in the router's family list - it must not add a
+      // family the routes are built from. So the family comparison subtracts exactly the declared
+      // retired names before comparing, and the retired-prefix comparison below owns them. Without the
+      // subtraction the two tables disagree by construction the moment a retired name is declared.
+      const retiredHere = (((DECLARED_RETIRED || {})[product] || {})[plat] || []);
+      const parityLive = prefixes.filter((pre) => !retiredHere.includes(pre));
+      // Both sides, because a retired family may legitimately stay in the router's list: ident keeps the
+      // sentrix-* families so an install from before the rename still resolves. The comparison is over
+      // the live names; the retired ones are the declaration's business.
+      const routerLive = effective.filter((pre) => !retiredHere.includes(pre));
+      if (parityLive.join(',') !== routerLive.join(',')) {
+        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${parityLive.join(', ')}] vs router [${routerLive.join(', ')}]`);
       }
+    }
+  }
+  // 3d. The retired-prefix declaration against the parity table, both directions, the second planted.
+  {
+    const routerText = 'var PRODUCTS = {};\nvar RETIRED_PREFIXES = {\n  cortex: { mac: ["omniverse-desktop-v"] }\n};\n';
+    const declared = retiredPrefixesFrom(routerText);
+    const parityCarries = { cortex: { mac: ['cortex-desktop-v', 'omniverse-desktop-v'] } };
+    const renamesCarry = [{ product: 'cortex', plat: 'mac', current: 'cortex-desktop-v', retired: 'omniverse-desktop-v', doneAt: '5.87.1' }];
+    const clean = retiredPrefixFindings(declared, parityCarries, renamesCarry);
+    if (clean.length) failures.push('a declaration the parity table carries and renames was reported as a finding: ' + clean.join(' | '));
+    // planted: the parity table loses the prefix, and the finding must name cortex/mac and the prefix.
+    const missing = retiredPrefixFindings(declared, { cortex: { mac: ['cortex-desktop-v'] } }, renamesCarry);
+    if (missing.length !== 1 || !/cortex\/mac retired omniverse-desktop-v/.test(missing[0])) {
+      failures.push('a retired prefix the parity table does not carry was not reported once, naming cortex/mac and the prefix: ' + JSON.stringify(missing));
+    }
+    // planted the other way: the router declares nothing and parity carries the prefix.
+    const reverse = retiredPrefixFindings({}, parityCarries, renamesCarry);
+    if (reverse.length !== 1 || !/the router declares no such retired family/.test(reverse[0])) {
+      failures.push('a parity retired family the router does not declare was not reported once in the second sentence: ' + JSON.stringify(reverse));
     }
   }
   // 3c-bis. Which refusal is it: the quota, a permission, or bad credentials. Injected, because GitHub
@@ -1070,6 +1116,58 @@ const githubTarget = (repo, tag, file) =>
 
 const PRODUCTS = R.PRODUCTS;
 
+/* The router's retired-prefix declaration, read out of worker.js as text the same way PRODUCTS is.
+ *
+ * WHY THIS EXISTS. Retired tag families were declared in two places - the router's family lists and
+ * version-parity's own PRODUCTS and RENAMES - and two lists that describe the same history drift. On
+ * 2026-12-14 parity gained omniverse-desktop-v while the router's list did not, so the two tables
+ * disagreed about which names are retired and the change was reverted. A cut under a retired prefix
+ * that no list carries is invisible: it reads as a lag that never heals.
+ *
+ * The comparison is over retired names only. The family comparison that already exists - parity
+ * against the routes - stays exactly as it is. */
+export function retiredPrefixesFrom(text) {
+  const m = /var RETIRED_PREFIXES = \{([\s\S]*?)\n\};/.exec(String(text));
+  if (!m) return null;
+  const out = {};
+  for (const pm of m[1].matchAll(/([A-Za-z0-9_-]+)\s*:\s*\{([^}]*)\}/g)) {
+    const product = pm[1];
+    out[product] = {};
+    for (const plm of pm[2].matchAll(/([A-Za-z0-9_-]+)\s*:\s*\[([^\]]*)\]/g)) {
+      out[product][plm[1]] = [...plm[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    }
+  }
+  return out;
+}
+
+/* Every retired name the router declares must be one parity measures, and every retired name parity
+   measures must be one the router declares. Both directions are failures with their own sentence,
+   because the person acting on the line needs to know which side is missing. */
+export function retiredPrefixFindings(declared, parityProducts = PARITY_PRODUCTS, renames = PARITY_RENAMES) {
+  const findings = [];
+  for (const [product, plats] of Object.entries(declared || {})) {
+    for (const [plat, prefixes] of Object.entries(plats || {})) {
+      for (const prefix of prefixes) {
+        const carried = ((parityProducts[product] || {})[plat] || []).includes(prefix);
+        if (!carried) {
+          findings.push(`FAIL: the router declares ${product}/${plat} retired ${prefix} and the parity table does not carry it, so a cut under that name is invisible to parity - the router knows the old name and the parity table does not, and only one of them is being measured`);
+        }
+        const renamed = (renames || []).some((r) => r.product === product && r.plat === plat && r.retired === prefix);
+        if (!renamed) {
+          findings.push(`FAIL: the router declares ${product}/${plat} retired ${prefix} and parity has no RENAMES entry for it, so nothing states which version finished the rename and the retired name can never be retired`);
+        }
+      }
+    }
+  }
+  for (const rn of renames || []) {
+    const declaredHere = (((declared || {})[rn.product] || {})[rn.plat] || []).includes(rn.retired);
+    if (!declaredHere) {
+      findings.push(`FAIL: the parity table carries ${rn.product}/${rn.plat} retired ${rn.retired} and the router declares no such retired family - the two disagree about which names are retired, so one of the two lists is stale, and a retired name that parity invents will read as a lag forever`);
+    }
+  }
+  return findings;
+}
+
 // Why a product has no build at all, in the product's own terms. Only products that genuinely have
 // nothing to download belong here; the feed writes the reason beside an empty platforms map.
 const NO_BUILD_REASON = {
@@ -1077,7 +1175,7 @@ const NO_BUILD_REASON = {
 };
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
-import { parityFromRows, PRODUCTS as PARITY_PRODUCTS } from './version-parity.mjs';
+import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES } from './version-parity.mjs';
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 

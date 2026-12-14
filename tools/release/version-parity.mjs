@@ -43,7 +43,12 @@ export const PRODUCTS = {
   lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v', 'lucid-desktop-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
   ident: { desk: ['ident-v', 'sentrix-v'], mac: ['ident-mac-v', 'sentrix-mac-v', 'ident-v', 'sentrix-v'], android: ['ident-android-v', 'sentrix-android-v'], web: ['ident-web-v', 'sentrix-web-v'] },
   prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
-  cortex: { desk: ['cortex-desktop-v', 'omniverse-v'], mac: ['cortex-desktop-v', 'omniverse-v'], android: ['cortex-android-v'], web: null },
+  // omniverse-desktop-v is here because the router declares it retired for cortex/desk and cortex/mac
+  // (var RETIRED_PREFIXES in worker.js). On 2026-12-14 this prefix was added to parity alone, the two
+  // tables then disagreed, and it was reverted; now both read one declaration, and the generator refuses
+  // a generation where they differ. Without it a cut under the real retired prefix (omniverse-desktop-v,
+  // v3.1.1 on 30 November) was invisible: it read as a lag that never heals.
+  cortex: { desk: ['cortex-desktop-v', 'omniverse-v', 'omniverse-desktop-v'], mac: ['cortex-desktop-v', 'omniverse-v', 'omniverse-desktop-v'], android: ['cortex-android-v'], web: null },
   almahdy: { android: ['almahdy-android-v'] },
   // Four products had releases and no row here, so they were absent from parity rather than lagging in
   // it - the quieter fault, because a product nobody enumerates cannot be reported behind. Each family
@@ -105,6 +110,12 @@ export const RENAMES = [
   { product: 'ident', plat: 'mac', current: 'ident-mac-v', retired: 'sentrix-mac-v', doneAt: '2.2.31' },
   { product: 'ident', plat: 'desk', current: 'ident-v', retired: 'sentrix-v', doneAt: '2.2.31' },
   { product: 'ident', plat: 'android', current: 'ident-android-v', retired: 'sentrix-android-v', doneAt: null },
+  // CORTEX was OMNIVERSE. doneAt is null because the version that finished this rename is not recorded
+  // anywhere: null means a newest release cut under the retired prefix is a finding, which is the honest
+  // reading of "nobody wrote down when the rename completed". Filling it in is a one-line change once
+  // someone knows the version, and it should be filled in rather than guessed.
+  { product: 'cortex', plat: 'desk', current: 'cortex-desktop-v', retired: 'omniverse-desktop-v', doneAt: null },
+  { product: 'cortex', plat: 'mac', current: 'cortex-desktop-v', retired: 'omniverse-desktop-v', doneAt: null },
 ];
 
 export function renameFindings(releases, renames = RENAMES, products = PRODUCTS) {
