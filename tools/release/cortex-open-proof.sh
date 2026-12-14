@@ -24,6 +24,10 @@
 # refuses a debuggable APK - so this gate reads the page through the signals the page and the wrapper
 # already emit, and never through the accessibility tree, which sees one WebView node with no text.
 set -uo pipefail
+# The package id is the APK's own, read out of it below. The value here is only the fixture the self-test
+# plants: a proof that takes the package id from a line in this file measures whatever happens to be
+# installed under that name, which on this repository is the plain package that is already on the emulator
+# while a Full build is the thing being proved.
 PKG=com.aethon.omniverse
 ACT="$PKG/.MainActivity"
 TAG=CORTEX
@@ -68,15 +72,43 @@ judge_shade() {
   return 0
 }
 
-# judge_services <dumpsys activity services> - a service of this app's own is a failure; chromium's and
-# androidx's are the WebView's and are named here rather than dropped quietly.
+# judge_services <dumpsys activity services> [expected service class] - a service of this app's own is a
+# failure, with one named exception: a package that declares the notification listener exists to run one.
+# chromium's and androidx's are the WebView's and are named here rather than dropped quietly.
+#
+# The second argument is not a relaxation, it is the other half of the same assertion. For the Full package
+# "no service of its own" is false by design - the listener IS the difference between the two editions - so
+# the proof requires that service to be there and still refuses any other. Passing nothing (the plain
+# package) keeps the original rule exactly.
 judge_services() {
-  local d="$1" ours
+  local d="$1" want="${2:-}" ours rest
   ours=$(printf '%s' "$d" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' || true)
+  if [ -n "$want" ]; then
+    if ! printf '%s\n' "$ours" | grep -q -- "$want"; then
+      echo "FAIL: this package declares the notification listener ($want) and it is not registered while the app is backgrounded"
+    fi
+    rest=$(printf '%s\n' "$ours" | grep -v -- "$want" || true)
+    if [ -n "$rest" ]; then
+      echo "FAIL: the app registers a service of its own beside the listener:"
+      printf '%s\n' "$rest" | sed 's/^/      /'
+    fi
+    return 0
+  fi
   if [ -n "$ours" ]; then
     echo "FAIL: the app registers a service of its own while backgrounded:"
     printf '%s\n' "$ours" | sed 's/^/      /'
   fi
+  return 0
+}
+
+# judge_listener <logcat> <tag> - empty when the listener received the notification planted for it. The
+# wrapper logs "received <key>" the moment the listener is called, before it decides whether the page can
+# take it, so this reads the listener and not the bridge. A package whose whole purpose is the shade that
+# never logs a receive is a package that does not read the shade, whatever else is green.
+judge_listener() {
+  local log="$1" tag="$2"
+  if printf '%s' "$log" | grep -q "received .*$tag"; then return 0; fi
+  echo "FAIL: the notification listener never received the notification planted for it ($tag), so the package that exists to read the shade does not read it"
   return 0
 }
 
@@ -172,6 +204,30 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
   want_shade "our own notification is refused" "NotificationRecord(0x2: pkg=$PKG user=0)" "is in the shade"
   if [ -z "$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}")" ]; then echo "PASS self-test: chromium's service is exempt and named as exempt"; else echo "SELF-TEST FAIL: chromium's service was counted as the app's"; ST=1; fi
   want_svc "a service of the app's own is refused" "ServiceRecord{2 u0 $PKG/.KeepAlive}" "registers a service of its own"
+  # The Full mode, both ways: the listener is required and is not a defect; its absence is a refusal; and a
+  # second service beside it is still a defect. A mode that only ever passes is not an instrument.
+  if [ -z "$(judge_services "ServiceRecord{3 u0 $PKG/com.aethon.omniverse.OmniNotifications}" OmniNotifications)" ]; then
+    echo "PASS self-test: for a package that declares the listener, the listener registered is not a defect"
+  else echo "SELF-TEST FAIL: the listener was counted as a service of its own: $(judge_services "ServiceRecord{3 u0 $PKG/com.aethon.omniverse.OmniNotifications}" OmniNotifications)"; ST=1; fi
+  L=$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}" OmniNotifications)
+  case "$L" in
+    *"declares the notification listener (OmniNotifications) and it is not registered"*) echo "PASS self-test: for a package that declares the listener, its absence is refused" ;;
+    *) echo "SELF-TEST FAIL: a declared listener that is not registered was not refused - got '$(printf '%s' "$L" | tr '\n' ' ')'"; ST=1 ;;
+  esac
+  L=$(judge_services "ServiceRecord{3 u0 $PKG/com.aethon.omniverse.OmniNotifications}
+ServiceRecord{4 u0 $PKG/.KeepAlive}" OmniNotifications)
+  case "$L" in
+    *"beside the listener"*) echo "PASS self-test: a second service beside the listener is still refused" ;;
+    *) echo "SELF-TEST FAIL: a service beside the listener was not refused - got '$(printf '%s' "$L" | tr '\n' ' ')'"; ST=1 ;;
+  esac
+  if [ -z "$(judge_listener "I/OMNINOTIF: received 0|cortexproof|com.android.shell|0" cortexproof)" ]; then
+    echo "PASS self-test: a listener that received the planted notification passes"
+  else echo "SELF-TEST FAIL: a received notification was not accepted"; ST=1; fi
+  L=$(judge_listener "I/OMNINOTIF: dropped 0|cortexproof|com.android.shell|0: no web view attached" cortexproof)
+  case "$L" in
+    *"never received"*) echo "PASS self-test: a listener that never received it is refused" ;;
+    *) echo "SELF-TEST FAIL: a missing receive was not refused"; ST=1 ;;
+  esac
   want_focus() { local got; got=$(judge_focus "$2"); case "$got" in *"$3"*) echo "PASS self-test: $1";; *) echo "SELF-TEST FAIL: $1 - got '${got:-nothing}'"; ST=1;; esac; }
   if [ -z "$(judge_focus "mCurrentFocus=Window{1 u0 $PKG/$PKG.MainActivity}")" ]; then echo "PASS self-test: our own activity in front passes"; else echo "SELF-TEST FAIL: our own activity was refused"; ST=1; fi
   want_focus "the launcher in front is refused" "mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/com.android.launcher3.Launcher}" "not this app"
@@ -191,13 +247,49 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
     echo "COULD-NOT-RUN: no ffmpeg, so the frame verdict's direction was not proven in this run"
   fi
   echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
-  echo "self-test: 14 planted states, each refused for its own reason, and the good ones stay green"
+  echo "self-test: every planted state above is refused for its own reason and the good ones stay green, including the Full mode both ways - a listener that is registered is not a defect, a declared listener that is not registered is refused, a second service beside it is still refused, and a notification planted for the listener has to be seen received"
   exit 0
 fi
 
 APK="${APK:-}"
 if [ -z "$APK" ]; then echo "FAIL: APK is not set - the build step names the file this proof installs, and this proof installs no other"; exit 1; fi
 test -s "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }
+
+# The artifact is the source for what it is. aapt2/aapt is on the Android runner and in ANDROID_HOME's
+# build-tools; when neither can be found the answer is COULD-NOT-RUN, because a proof that falls back to a
+# typed package id is a proof about that id.
+apk_package() { # <apk> -> the package id, or nothing
+  local a out
+  for a in aapt2 aapt; do
+    command -v "$a" >/dev/null 2>&1 || continue
+    out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+    [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+  done
+  if [ -n "${ANDROID_HOME:-}" ]; then
+    a=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+    if [ -n "$a" ]; then
+      out=$("$a" dump badging "$1" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+      [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+    fi
+  fi
+  return 0
+}
+# Does this APK declare the notification listener? Asked of the APK's own binary manifest, the same way the
+# build's read-back step asks it, so the answer is about the file and not about which workflow dispatched it.
+apk_declares_listener() {
+  unzip -p "$1" AndroidManifest.xml 2>/dev/null | strings -el 2>/dev/null | grep -q 'OmniNotifications'
+}
+
+DERIVED=$(apk_package "$APK")
+if [ -z "$DERIVED" ]; then
+  echo "COULD-NOT-RUN: the package id could not be read out of $(basename "$APK") (no aapt2/aapt, or the file is not an APK). This proof installs and judges one package, and it does not know which one that is. Nothing was installed and nothing was measured."
+  exit 3
+fi
+PKG="$DERIVED"
+ACT="$PKG/.MainActivity"
+EXPECT_SVC=""
+if apk_declares_listener "$APK"; then EXPECT_SVC="OmniNotifications"; fi
+echo "the APK's own identity: package $PKG, notification listener ${EXPECT_SVC:-none declared}"
 echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
 
 # A frame with no content in it is a blank app: measure it rather than eyeball it. ffmpeg's signalstats
@@ -334,10 +426,37 @@ adb shell dumpsys notification --noredact > ev/notification.txt 2>/dev/null || t
 adb shell dumpsys activity services "$PKG" > ev/services.txt 2>/dev/null || true
 S=$(judge_shade "$(cat ev/notification.txt)"); [ -z "$S" ] || fail "${S#FAIL: }"
 [ -n "$S" ] || echo "PASS: no notification of $PKG is in the shade while it is backgrounded"
-V=$(judge_services "$(cat ev/services.txt)"); if [ -n "$V" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$V"; else
-  echo "PASS: no service of $PKG's own is registered while it is backgrounded (chromium's and androidx's are the WebView's, and are exempt by name)"
+V=$(judge_services "$(cat ev/services.txt)" "$EXPECT_SVC"); if [ -n "$V" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$V"; else
+  if [ -n "$EXPECT_SVC" ]; then
+    echo "PASS: the listener $PKG/com.aethon.omniverse.$EXPECT_SVC is registered while the app is backgrounded, and no other service of $PKG's own is (chromium's and androidx's are the WebView's)"
+  else
+    echo "PASS: no service of $PKG's own is registered while it is backgrounded (chromium's and androidx's are the WebView's, and are exempt by name)"
+  fi
 fi
 grep -m1 "notification suppressed" ev/launch.logcat.txt | sed 's/^/    /' || true
+
+# A package that exists to read the shade has to be seen reading it. Planting a notification and requiring
+# the listener's own "received" line is the only part of that which is about the listener rather than about
+# the bridge: the wrapper logs it before it decides whether the page can take the notification.
+if [ -n "$EXPECT_SVC" ]; then
+  echo "--- the listener reads the shade"
+  CMP="$PKG/com.aethon.omniverse.$EXPECT_SVC"
+  adb shell cmd notification allow_listener "$CMP" >/dev/null 2>&1 || true
+  adb shell settings put secure enabled_notification_listeners "$CMP" >/dev/null 2>&1 || true
+  adb shell cmd notification post -S bigtext -t 'CORTEX proof' cortexproof 'planted so the listener has to read it' > ev/listener-post.txt 2>&1 || true
+  for i in $(seq 1 15); do
+    adb logcat -d -s OMNINOTIF:I > ev/listener.logcat.txt 2>/dev/null || true
+    grep -q 'received .*cortexproof' ev/listener.logcat.txt && break
+    sleep 1
+  done
+  R=$(judge_listener "$(cat ev/listener.logcat.txt 2>/dev/null || true)" cortexproof)
+  if [ -z "$R" ]; then
+    echo "PASS: the listener received the notification planted for it ($(grep -m1 'received .*cortexproof' ev/listener.logcat.txt | sed 's/^ *//'))"
+  else
+    fail "${R#FAIL: }"
+    sed 's/^/      /' ev/listener-post.txt 2>/dev/null | head -3 || true
+  fi
+fi
 
 echo "--- returned: the same process, still the same page"
 adb shell am start -W -n "$ACT" > ev/return.txt 2>&1 || fail "the app could not be brought back"
@@ -386,4 +505,8 @@ fi
 
 echo
 if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS row(s) went red"; exit 1; fi
-echo "PASS: installed, painted, backgrounded with nothing of its own, returned in the same process, and the console is a live channel from the page"
+if [ -n "$EXPECT_SVC" ]; then
+  echo "PASS: installed, painted, backgrounded with its listener registered and reading the shade, returned in the same process, and the console is a live channel from the page (package $PKG)"
+else
+  echo "PASS: installed, painted, backgrounded with nothing of its own, returned in the same process, and the console is a live channel from the page (package $PKG)"
+fi
