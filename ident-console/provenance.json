@@ -297,13 +297,7 @@
  "page": {
   "bytes": 432420,
   "sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
-  "fetched_at": "2026-12-14T18:47:07Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
-  "served_sha256": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
-  "declared_by": "written by the commit that changes the console mark; the deploy re-reads the served page and rewrites this block",
-  "served_sha256_before_deploy": "d0f166816748a4cbddbda06e1da23381ca0d4735157064685e54db5c59a1f681",
-  "note": "sha256/declared_sha256 are the page this tree builds; served_sha256_before_deploy is what the host answered until this deploy lands, and the deploy rewrites served_sha256 from its own live read"
+  "fetched_at": "2026-12-14T23:59:04Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
