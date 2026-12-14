@@ -129,6 +129,12 @@ jobs:
           echo "VERSION=$VN" >> "$GITHUB_ENV"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
 
+      - name: The package-identity suite still catches a refusal that has been taken out
+        # Every refusal in tools/release/package-identity.py is removed from a copy of the tool, one at a
+        # time, and the case that proves it must go red. A case that still passes with its refusal gone is
+        # a case that proves nothing, which is the defect this suite exists to catch one level up.
+        run: python3 tools/release/package-identity.py --self-test
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -152,6 +158,30 @@ jobs:
           ls cortex-android-src/app/src/main/assets | head -20
           test -s cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: no index.html in assets"; exit 1; }
           echo "assets: $(find cortex-android-src/app/src/main/assets -type f | wc -l) files, $(du -sh cortex-android-src/app/src/main/assets | cut -f1)"
+
+      - name: The identity inside this package names the package, not only the site
+        # Measured 2026-12-14 from the APK published as cortex-android-v5.16.25: assets/version.json
+        # carried the site's identity - build v1c5d0f4, version 5.161.0, source_commit - and nothing
+        # naming the package's own versionName or versionCode. Whoever holds the APK could say which tree
+        # the web layer came from and not which build of the app it is, which is the question an update,
+        # a bug report and a support call all start with.
+        #
+        # Both numbers are known here and nowhere else: the site's document arrives with the pull, and the
+        # package's numbers come from the same build.gradle this build compiles. The site's keys are left
+        # alone - `version` stays the site's version, because apk-vs-site.py compares against it - and the
+        # package's numbers go under `package`, where nothing that collects build ids mistakes a
+        # versionName for a web build.
+        shell: bash
+        run: |
+          set -e
+          G=cortex-android-src/app/build.gradle
+          APPID=$(sed -n -E 's/.*applicationId "([^"]+)".*/\1/p' "$G" | head -1)
+          SUF=$(sed -n -E 's/.*applicationIdSuffix "([^"]+)".*/\1/p' "$G" | head -1)
+          test -n "$APPID" || { echo "FAIL: $G declares no applicationId, so the document cannot name the package it ships in"; exit 1; }
+          if [ "$EDITION" = "full" ]; then APPID="$APPID${SUF:+.full}"; fi
+          python3 tools/release/package-identity.py write \
+            --assets cortex-android-src/app/src/main/assets \
+            --name "$APPID" --version-name "$VERSION" --version-code "$VCODE" --edition "$EDITION"
 
       - name: Every language the site promises is a file in this payload
         # cortex-datum asked for /i18n/en-us.json and got a 404 on 2026-12-09. The payload was fine - it
@@ -383,6 +413,10 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
           grep -q "application-label:'$LABEL'" /tmp/badging.txt || { echo "FAIL: the label is not $LABEL"; exit 1; }
+          # Which package this is, and which tree it was assembled from, answered by the package alone -
+          # and cross-checked against the manifest the same APK carries, so the document cannot agree with
+          # itself and disagree with the app.
+          python3 tools/release/package-identity.py check --apk "$APK" --badging /tmp/badging.txt
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           grep -qi 'fa3ea50e' /tmp/certs.txt || { echo "FAIL: not signed with the Sentrix key"; exit 1; }
           # Every permission the old APK declares must still be here, except the
