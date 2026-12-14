@@ -25,6 +25,7 @@ on:
       - 'tools/release/stamp-build.mjs'
       - 'tools/release/products.json'
       - 'tools/release/stamp-id.mjs'
+      - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
       - 'lucid-web/**'
       - 'prism/desk-src/app/**'
@@ -44,6 +45,7 @@ on:
       - 'tools/release/stamp-build.mjs'
       - 'tools/release/products.json'
       - 'tools/release/stamp-id.mjs'
+      - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
       - 'lucid-web/**'
       - 'prism/desk-src/app/**'
@@ -143,3 +145,46 @@ jobs:
       - name: The same rules run in the lane, before the push
         run: |
           echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
+
+  second-tree:
+    name: A build may not generate content the repository does not hold
+    # CORTEX on 2026-12-14 had one commit and two ids - the repo tree derived vdea9e4c, the served site said
+    # vcae0840 - and both gates were green, because the invariant compares the repo to its own derivation and
+    # the deploy compares served bytes to the build it just made. Each compared like with like. The build
+    # rewrites its shell before deriving the id: the served app.css was 90 bytes larger than the committed
+    # one and the cache token moved from 5249-a652c684 to 5250-9a1c3579. Two trees per commit.
+    #
+    # The rule: if a file's bytes differ after the build, either the build is wrong or the file belongs in
+    # the build. This job runs a product's build twice from a clean copy and holds it to both halves of that:
+    # the two builds must agree with each other, and the build must agree with the committed tree except in
+    # paths declared as artifacts.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The check still catches a planted second tree
+        if: always()
+        run: bash tools/release/second-tree.sh --self-test
+      - name: Install the build's own dependencies
+        # The build imports esbuild from its own node_modules. If they cannot be installed this is not a
+        # verdict about the product, so the step says so and the job stops rather than turning a network
+        # failure into a red against CORTEX.
+        working-directory: cortex/site-src
+        run: |
+          set -uo pipefail
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi || {
+            echo "COULD-NOT-RUN: cortex/site-src's dependencies did not install, so its build was never run and nothing was compared"; exit 3; }
+      - name: The CORTEX build is the committed tree, twice
+        run: |
+          set -uo pipefail
+          # --root . and not --root cortex: CORTEX's build reaches outside its own directory (it runs a
+          # script under the repository's tools/), and a copy of cortex/ alone sent that path to /tmp/tools,
+          # which does not exist. The first run of this job said COULD-NOT-RUN for that reason - the copy was
+          # not the tree the build sees, which is the same mistake in miniature as the one this check exists
+          # to catch. The whole repository is copied twice; that is the honest scope of "the tree".
+          bash tools/release/second-tree.sh --root . --tree cortex/site-src --build 'node build.mjs'

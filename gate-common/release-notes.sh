@@ -194,11 +194,25 @@ cmd_stamp() { stamp_of "${1:?stamp needs a file}" "${2:-}"; }
 
 # The shell a release's body names. One definition, used by check and by the comparison below, so the
 # two cannot disagree about where in the sentence the number is.
+# The shell a note names, read out of the note's own sentence.
+#
+# There are two sentences and one reader, and until 2026-12-14 the reader knew only one of them: the site
+# branch says "built from the shell <id> that <site> was serving", the committed: branch says "built from
+# the shell <id> in the tree it was packed from". The pattern required the word "that", so FERRY - the
+# product with no site of its own, whose note is the committed: shape - wrote a correct note and then had
+# it refused with "ferry-v0.1.9's body names no shell build", about a body that names v9856306 in its first
+# line. Two writers, two phrasings, one reader that knew one of them: the same shape as the FERRY 0.1.9
+# stamp_of red this morning, in a different function. Read the id after the fixed words, and accept either
+# continuation, because the words before the id are the part that does not vary.
+shell_of_body() {
+  printf '%s\n' "${1:-}" | sed -n 's/.*built from the shell \([^ ]*\) \(that\|in\) .*/\1/p' | head -1
+}
+
 body_shell_of() {
   local tag body
   tag="${1:?body-shell needs a tag}"
   body=$(gh release view "$tag" --json body --jq .body)
-  printf '%s\n' "$body" | sed -n 's/.*built from the shell \([^ ]*\) that.*/\1/p' | head -1
+  shell_of_body "$body"
 }
 
 # The shell the live site serves for a version, read once.

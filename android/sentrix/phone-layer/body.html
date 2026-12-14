@@ -34,13 +34,25 @@ window.sxCatalogSection=function(v){
     var m=document.createElement('div'); m.className='mut'; m.style.fontSize='12px';
     var nn=(t.graph&&t.graph.nodes)?t.graph.nodes.length:0;
     m.textContent=nn+' nodes'+((t.needs&&t.needs.length)?(' \u00b7 needs: '+t.needs.join(', ')):' \u00b7 no keys needed');
+    /* Whether it runs here is asked of the engine, not typed beside the template, and the answer is
+       printed on the card before anything is pressed: a card that would fail gets a sentence, not a
+       button. */
+    var lab=document.createElement('div'); lab.className='mut'; lab.style.fontSize='12px';
+    var dvc=window.sxDeviceLabel?window.sxDeviceLabel(t):null;
+    lab.textContent=dvc?dvc.text:'';
+    var runOut=document.createElement('div'); runOut.className='mut'; runOut.style.fontSize='12px';
+    var runBtn=null;
+    if(dvc&&dvc.ok){
+      runBtn=document.createElement('button'); runBtn.className='g'; runBtn.textContent='Run here';
+      runBtn.onclick=function(){ window.sxRunHere(t,runOut); };
+    }
     var btn=document.createElement('button'); btn.className='g'; btn.textContent='Use on this device';
     btn.onclick=function(){
       var w={id:'local-'+Math.random().toString(36).slice(2,10),name:t.name,version:1,graph:t.graph};
       if(window.sxLocalPut)window.sxLocalPut(w);
       btn.textContent='Added to this device'; btn.disabled=true;
     };
-    c.appendChild(b); c.appendChild(d); c.appendChild(m);
+    c.appendChild(b); c.appendChild(d); c.appendChild(m); c.appendChild(lab); if(runBtn)c.appendChild(runBtn); c.appendChild(runOut);
     var row=document.createElement('div'); row.style.marginTop='8px'; row.appendChild(btn); c.appendChild(row);
     wrap.appendChild(c);
   });
@@ -188,6 +200,20 @@ window.sxLocalPut=function(w){
   e.save();
   return local;
 };
+/* What a step does, in the words the Nodes screen already uses for it: both read the catalogue's own
+   node table, so a step is never described one way on one screen and another way on the next. The
+   first sentence is the description; "Starts the workflow when ..." becomes "starts when ..." so it
+   fits a sentence about a template rather than about a step. */
+window.sxStepWords=function(type){
+  var nodes=(window.SXCATALOG||{}).nodes||[];
+  for(var i=0;i<nodes.length;i++){
+    if(nodes[i].type!==type)continue;
+    var en=String(nodes[i].en||'').split('. ')[0].replace(/\.$/,'');
+    en=en.replace(/^Starts the workflow when /,'starts when ').replace(/^([A-Z])/,function(m){return m.toLowerCase();});
+    return en;
+  }
+  return 'uses '+type;
+};
 window.sxDeviceLabel=function(w){
   var e=window.SX_ENGINE;
   if(!e||typeof e.supports!=='function')return null;
@@ -195,9 +221,18 @@ window.sxDeviceLabel=function(w){
   if(!types||!types.length)return {text:'No steps read, so whether it runs here is unknown', ok:false};
   var missing=[];
   types.forEach(function(t){if(!e.supports(t)&&missing.indexOf(t)<0)missing.push(t);});
-  return missing.length
-    ? {text:'Needs the server for: '+missing.join(', '), ok:false}
-    : {text:'Runs on this device', ok:true};
+  if(!missing.length)return {text:'Runs on this device', ok:true};
+  /* A person reading this does not know what "trigger.webhook" is, and should not have to: it says what
+     the template does and what that costs, and it does not read as a failure. */
+  var words=missing.map(window.sxStepWords);
+  /* One step named, the rest counted. A card on a phone is not the place for a list of three step
+     descriptions, and the first one is enough to tell a person what this template does. */
+  function brief(x){var c=x.split(',')[0]; return c.length>70?c.slice(0,67).replace(/\s+\S*$/,'')+'...':c;}
+  var one=brief(words[0]);
+  var text=words.length===1
+    ? 'This one '+one+', so it needs the server.'
+    : 'This one '+one+', and '+(words.length===2?'one more step needs':(words.length-1)+' more steps need')+' the server.';
+  return {text:text, ok:false};
 };
 </script>
 <script>
@@ -252,7 +287,11 @@ window.sxLocalApprovals=function(v){
     var out=document.createElement('div'); out.className='mut'; out.style.fontSize='12px';
     function act(allow){
       return function(){
-        try{ e.decide(a.id,allow); out.textContent=(allow?'Approved':'Rejected')+' on this device.'; }
+        try{ e.decide(a.id,allow); out.textContent=(allow?'Approved':'Rejected')+' on this device.';
+          /* The run row above still reads waiting_approval until the screen is drawn again, and a record
+             that keeps saying "waiting" after the decision is taken is the kind of stale text that makes
+             a person think their press did nothing. */
+          setTimeout(function(){ if(window.show)window.show(); },1200); }
         catch(err){ out.textContent='Not decided: '+((err&&err.message)||err); }
       };
     }

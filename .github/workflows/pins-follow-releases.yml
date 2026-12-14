@@ -54,7 +54,14 @@ jobs:
         # which is why the pins-author gate in the deploying tree could only ever name a datum agent.
         uses: actions/checkout@v4
         with:
-          repository: aethongroup/site-datum
+          # aethongroup/datumhq, because that is the tree the datum-dl door deploys: downloads-page.yml
+          # checks this repository out and runs its tools/deploy.sh against the datum-dl Pages project.
+          # On 2026-12-13 23:20 this checkout was moved to site-datum on the belief that the pins should
+          # land "where the deploy reads" - and the deploy reads datumhq, so the change was wrong about its
+          # own premise. The cost showed up on 2026-12-14: datumhq's install/versions.json could only be
+          # moved by hand, its pins-author gate refuses a hand move, and every feed rebuild went red, so
+          # the /latest rules stopped moving and every product's release step read a rule that was behind.
+          repository: aethongroup/datumhq
           token: ${{ secrets.RELEASE_TOKEN }}
           path: datumhq
           fetch-depth: 0
@@ -72,12 +79,41 @@ jobs:
             exit 3
           fi
           node tools/check-versions.mjs --update
+      - name: Write the receipt that says this run judged these pins
+        working-directory: datumhq
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # The receipt is the gate's designed escape, and it has never fired because nobody wrote one:
+          # datumhq's tools/pins-at.json was still the old one-line {"pins_at": ...} from 2026-12-13.
+          # tools/release/pins-author-gate.mjs proves it rather than believing it - the run must exist,
+          # be completed, have concluded success and have at least one job of its own; the tree it names
+          # must be an ancestor of the deployed tree; and install/versions.json must be byte-identical
+          # between that tree and this one. So this is written on EVERY run, including the runs where no
+          # pin moves, which is exactly the case a receipt exists for.
+          export SOURCE_SHA=$(git rev-parse HEAD)
+          echo "this run is $RUN_ID, judging the tree at $SOURCE_SHA"
+          node -e '
+            const fs = require("fs");
+            const p = "tools/pins-at.json";
+            let j = {};
+            try { j = JSON.parse(fs.readFileSync(p, "utf8")); } catch {}
+            j.pins_at = new Date().toISOString();
+            j.run = process.env.RUN_ID;
+            j.source_sha = process.env.SOURCE_SHA;
+            fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
+          '
+          cat tools/pins-at.json
       - name: Commit what moved, and say what did not
         working-directory: datumhq
         run: |
           set -euo pipefail
-          if git diff --quiet -- install/versions.json; then
-            echo "no pin moved: every row already names the release its route serves"
+          # The receipt moves on every run, so this commit happens even when no pin moved - without it
+          # the gate has nothing to check and a tree whose pins are right is refused for the identity of
+          # whoever last touched the file.
+          if git diff --quiet -- install/versions.json tools/pins-at.json; then
+            echo "no pin moved and the receipt is unchanged: every row already names the release its route serves"
             exit 0
           fi
           git config user.name "AETHON CI"

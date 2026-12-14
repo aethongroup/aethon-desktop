@@ -93,6 +93,17 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
     if grep -q 'SUID sandbox helper' "$log" 2>/dev/null; then break; fi
     sleep 0.5
   done
+  # Wait for the PAGE, not just for a window. The app shows a splash first, and the frame taken two seconds
+  # after the window appeared was the splash - a logo on a dark background, which the content checker passes
+  # because it has colour in it. Measured on run 49255099468: the frame I reported as the Home screen was the
+  # opening screen, and the shell's own log had said "page finished loading" and "handover: window shown"
+  # before the shot was taken.
+  local loaded=no
+  for i in $(seq 1 30); do
+    if grep -q 'page finished loading' "$log" 2>/dev/null && grep -q 'handover: window shown' "$log" 2>/dev/null; then loaded=yes; break; fi
+    sleep 1
+  done
+  if [ "$loaded" = yes ]; then echo "page loaded: $(grep -m1 'handover: window shown' "$log")"; else echo "note: the app's log never said the page finished loading in 30s, so this frame may be the opening screen"; fi
   sleep 2
   if shoot "$png"; then SHOT=yes; fi
   # The full path, not the basename: 'eon' appears in the runner's own paths, and a pkill on the bare name is

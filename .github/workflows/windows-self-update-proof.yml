@@ -217,7 +217,13 @@ jobs:
         # build runs after the update and writes its own line; the fact of the update is the version on
         # disk changing without a person touching it. A from-build that keeps no log costs us the detail
         # of the update - which URL, which hash, whether it retried - not the fact.
-        if: ${{ always() }}
+        #
+        # Except under the planted control: with expect: none there is nothing to press, and this step threw
+        # "neither the default button nor the app's own Update control reached the hash check and handoff
+        # within 240 s" on run 49254825705 - the right answer to a question the control does not ask, and a
+        # red that would read as a broken instrument. The control's verdict is the version not moving, and
+        # the app's own log saying which feed it asked and that nothing newer was listed.
+        if: ${{ always() && inputs.expect != 'none' }}
         shell: pwsh
         run: |
           # The press is a key, not a UI-automation lookup. On 2026-12-11 two runs of this file reported "no

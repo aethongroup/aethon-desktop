@@ -22,9 +22,32 @@ const run = (args) => {
 };
 
 const only = process.argv.slice(2).reduce((acc, a, i, arr) => (a === '--only' ? acc.concat(arr[i + 1]) : acc), []);
+/* --check is the last step of a lane's edit rather than the early warning: it restamps nothing and only
+   reports. An edit made after a filler ran (putting an English token back into a machine value, say) is a
+   byte change the filler's own guard call never saw, so the tree is stale by the time the commit exists.
+   Lanes here cannot use a git hook - core.hooksPath is /dev/null in these sandboxes - so the durable
+   places are this mode run by hand and the build-id invariant in CI. */
+const check = process.argv.includes('--check');
 const before = run(['tools/release/tree-carries-its-id.mjs']);
 if (before.ok) {
   console.log(before.out.trim().split('\n').slice(-1)[0]);
+  process.exit(0);
+}
+if (check) {
+  const lines = before.out.trim().split('\n');
+  const measured = lines.filter((l) => /^\w+: [\w.-]+, carried by /.test(l));
+  const stale = lines.filter((l) => /^\w+: FAIL - /.test(l));
+  const unmeasured = lines.filter((l) => /^\w+: COULD-NOT-MEASURE/.test(l));
+  console.log(`trees measured: ${measured.length} agree, ${stale.length} stale, ${unmeasured.length} not in this checkout (read ${measured.length + stale.length} of ${measured.length + stale.length + unmeasured.length})`);
+  for (const l of stale) console.log(l);
+  for (const l of unmeasured) console.log(l);
+  if (stale.length) {
+    console.log('FAIL: a product tree describes bytes it no longer has. Do not commit until it is restamped:');
+    console.log('  node tools/release/i18n_write_guard.mjs --only <the tree that changed>');
+    process.exit(1);
+  }
+  if (!measured.length) { console.log('COULD-NOT-RUN: no content-addressed tree was in this checkout, so nothing was measured. A skip is not a pass.'); process.exit(3); }
+  console.log('the trees that are here carry the id their own bytes derive; the unmeasured ones are the CI job\'s to prove');
   process.exit(0);
 }
 // A stale tree is named by the invariant itself; restamp each one it reports and check again.

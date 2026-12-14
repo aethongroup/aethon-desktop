@@ -96,6 +96,10 @@ i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-en
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|
+# The same invariant, through the guard, for the case that produced a red in the fleet on 2026-12-14: a fill
+# restamped its own tree, then a later edit moved one byte and nothing looked again. --check restamps nothing
+# and names the one command that fixes it. Scoped to the trees a lane can write a pack into.
+build-id: no tree a lane edited describes bytes it no longer has|node tools/release/i18n_write_guard.mjs --check|lucid-web/ prism/desk-src/ cortex/ eon-web/ eon-android-src/ ident-web/
 # Two derived artifacts that went red in the fleet on 2026-12-11 within ninety seconds of each other,
 # from two different commits: cortex added /fonts/ to index.html without regenerating _routes.json,
 # and the console's tree stopped rebuilding the bytes provenance.json records. Both are offline,

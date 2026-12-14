@@ -18,6 +18,11 @@ on:
         description: 'versionCode the APK states'
         required: true
         type: string
+      universal_run_id:
+        description: 'Optional run id of a stash-build.yml run that packed BOTH shipping ABIs. Published as stash-universal.apk in the same release, so a device the arm64 file cannot serve still has a named fallback. The update pointer always names the arm64 file.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: write
   actions: read
@@ -64,6 +69,23 @@ jobs:
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          URUN='${{ inputs.universal_run_id }}'
+          if [ -n "$URUN" ]; then
+            rm -rf /tmp/ci-u; mkdir -p /tmp/ci-u
+            gh run download "$URUN" -R "${{ github.repository }}" -n stash-apk -D /tmp/ci-u
+            UAPK=$(find /tmp/ci-u -name '*.apk' | head -1 || true)
+            [ -n "$UAPK" ] || { echo "FAIL: run $URUN carries no APK in artifact stash-apk, so there is no fallback to publish"; exit 1; }
+            # Both builds name their output stash.apk, because both are the same app built from the same
+            # tree. Publishing them under one name would put two files called stash.apk in one release and
+            # the API would hand a phone whichever it listed, so the fallback is renamed here, once, and
+            # the name it is published under is the name the pointer and the release note use.
+            mkdir -p /tmp/ci-ufile
+            cp "$UAPK" /tmp/ci-ufile/stash-universal.apk
+            UAPK=/tmp/ci-ufile/stash-universal.apk
+            echo "universal APK from run $URUN: $UAPK ($(stat -c%s "$UAPK") bytes)"
+            sha256sum "$UAPK" | tee /tmp/apk-universal.sha256
+            echo "UNIVERSAL_PATH=$UAPK" >> "$GITHUB_ENV"
+          fi
       - name: Refuse to publish anything but the shipping artifact this release claims to be
         shell: bash
         run: |
@@ -94,6 +116,26 @@ jobs:
           echo "the APK states: versionName $GOTNAME versionCode $GOTCODE"
           [ "$GOTNAME" = "$VNAME" ] || { echo "FAIL: the APK says versionName '$GOTNAME' and this release says '$VNAME' - the tag would name a build that does not exist"; exit 1; }
           [ "$GOTCODE" = "$VCODE" ] || { echo "FAIL: the APK says versionCode '$GOTCODE' and this release says '$VCODE'"; exit 1; }
+
+          # The shape of a split, asserted rather than assumed. A file named arm64 that carries both ABIs is
+          # not a split, and a file that carries neither shipping ABI is not this product. The update pointer
+          # is only allowed to name a file that carries exactly arm64-v8a.
+          abis_of() { unzip -l "$1" | awk '{print $4}' | grep '^lib/' | cut -d/ -f2 | sort -u | tr '\n' ' ' | sed 's/ *$//'; }
+          ARMBIS=$(abis_of "$APK_PATH")
+          echo "the file the pointer will name carries: [$ARMBIS]"
+          [ "$ARMBIS" = "arm64-v8a" ] || { echo "FAIL: the pointer would name a file carrying [$ARMBIS], and it must carry exactly arm64-v8a"; exit 1; }
+          if [ -n "${UNIVERSAL_PATH:-}" ]; then
+            UBIS=$(abis_of "$UNIVERSAL_PATH")
+            echo "the universal carries: [$UBIS]"
+            [ "$UBIS" = "arm64-v8a armeabi-v7a" ] || { echo "FAIL: the universal carries [$UBIS], not both shipping ABIs"; exit 1; }
+            USIGNER=$("$AS" verify --print-certs "$UNIVERSAL_PATH" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
+            [ "$USIGNER" = "$SHIPPING" ] || { echo "FAIL: the universal is signed with $USIGNER, not the shipping certificate"; exit 1; }
+            UBADGE=$("$A2" dump badging "$UNIVERSAL_PATH")
+            UGOTNAME=$(echo "$UBADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1 || true)
+            UGOTCODE=$(echo "$UBADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)' versionName='[^']*'.*/\1/p" | head -1 || true)
+            [ "$UGOTNAME" = "$VNAME" ] && [ "$UGOTCODE" = "$VCODE" ] || { echo "FAIL: the universal says versionName '$UGOTNAME' versionCode '$UGOTCODE', not '$VNAME' / '$VCODE'"; exit 1; }
+            echo "universal: same version, same shipping certificate, both ABIs"
+          fi
       - name: The launcher in the APK is the artwork the tree carries
         # The published 1.0.2 carried the old green arrow while the tree had moved on, and the only place
         # that shows is the shipped bytes. Compared as pixels, because aapt2 may recompress a PNG and file
@@ -131,7 +173,17 @@ jobs:
           {
             echo "STASH $VNAME (versionCode $VCODE)."
             echo
-            echo "Release-signed APK, arm64-v8a and armeabi-v7a, minSdk 26, targetSdk 34."
+            echo "Two files, one app. Pick by what the phone is, not by choice:"
+            echo
+            echo "  stash.apk            arm64-v8a only. This is the one the update pointer names and the one"
+            echo "                       nearly every phone made since 2017 wants. It is about half the size of"
+            echo "                       the single file this release used to be, because it carries one set of"
+            echo "                       engine libraries instead of two."
+            echo "  stash-universal.apk  arm64-v8a and armeabi-v7a. For a 32-bit device the arm64 file cannot"
+            echo "                       serve. Nothing on the download page points at it; it is here so that"
+            echo "                       file is not lost."
+            echo
+            echo "minSdk 26, targetSdk 34, both signed with the shipping certificate."
             echo "Installs over the app already on the phone: signed with the shipping certificate."
             echo
             echo "What the emulator gate measured on the build this release is made from: two downloads landed in"
@@ -151,18 +203,30 @@ jobs:
             echo "Built from this repository by .github/workflows/stash-build.yml, run ${{ inputs.build_run_id }}."
           } > "$NOTES"
           cat "$NOTES"
-          gh release create "$TAG" "$APK_PATH" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+          ASSETS=("$APK_PATH")
+          if [ -n "${UNIVERSAL_PATH:-}" ]; then ASSETS+=("$UNIVERSAL_PATH"); fi
+          gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
           echo "created $TAG"
           # Read it back the way a person downloads it: the public asset, hashed again. A release that was
           # created is not a release that serves the file.
           rm -rf /tmp/back; mkdir -p /tmp/back
           gh release download "$TAG" -R "${{ github.repository }}" -D /tmp/back
-          GOT=$(sha256sum /tmp/back/*.apk | cut -d' ' -f1)
-          GOTSIZE=$(stat -c%s /tmp/back/*.apk)
-          echo "re-downloaded: $GOTSIZE bytes sha256 $GOT"
+          APK_NAME=$(basename "$APK_PATH")
+          [ -f "/tmp/back/$APK_NAME" ] || { echo "FAIL: the release does not serve a file named $APK_NAME"; exit 1; }
+          GOT=$(sha256sum "/tmp/back/$APK_NAME" | cut -d' ' -f1)
+          GOTSIZE=$(stat -c%s "/tmp/back/$APK_NAME")
+          echo "re-downloaded: $APK_NAME, $GOTSIZE bytes sha256 $GOT"
           if [ "$GOT" != "$SHA" ] || [ "$GOTSIZE" != "$SIZE" ]; then
             echo "FAIL: the asset served back is $GOTSIZE bytes / $GOT, not the $SIZE / $SHA that was uploaded"
             exit 1
+          fi
+          if [ -n "${UNIVERSAL_PATH:-}" ]; then
+            UNAME=$(basename "$UNIVERSAL_PATH")
+            [ -f "/tmp/back/$UNAME" ] || { echo "FAIL: the release does not serve the fallback $UNAME"; exit 1; }
+            UGOT=$(sha256sum "/tmp/back/$UNAME" | cut -d' ' -f1)
+            USHA_BUILT=$(cut -d' ' -f1 /tmp/apk-universal.sha256)
+            [ "$UGOT" = "$USHA_BUILT" ] || { echo "FAIL: the fallback served back hashes to $UGOT, not the $USHA_BUILT that was built"; exit 1; }
+            echo "re-downloaded: $UNAME, $(stat -c%s "/tmp/back/$UNAME") bytes sha256 $UGOT"
           fi
           URL=$(gh release view "$TAG" -R "${{ github.repository }}" --json url --jq .url)
           echo "PASS: the release serves the exact bytes that were built"
@@ -208,9 +272,25 @@ jobs:
           fi
           test -n "$URL" && test "$URL" != "null" && test -n "$SHA" && test "$SHA" != "null" || { echo "FAIL: the published release does not name $APK_NAME with a digest, so no pointer can describe it"; exit 1; }
 
+          # The pointer names the arm64 file, because that is what the phone that opens the one link wants.
+          # The universal is carried beside it as a named fallback with its own digest and size, so a device
+          # the arm64 file cannot serve has somewhere to go.
+          UNIVERSAL_JSON='null'
+          if [ -n "${UNIVERSAL_PATH:-}" ]; then
+            UNAME=$(basename "$UNIVERSAL_PATH")
+            UURL=$(jq -r --arg n "$UNAME" '.assets[] | select(.name==$n) | .browser_download_url' rel.json)
+            USIZE=$(jq -r --arg n "$UNAME" '.assets[] | select(.name==$n) | .size' rel.json)
+            USHA=$(jq -r --arg n "$UNAME" '.assets[] | select(.name==$n) | .digest // empty' rel.json | sed 's/^sha256://')
+            if [ -z "$USHA" ]; then USHA=$(cut -d' ' -f1 /tmp/apk-universal.sha256); fi
+            test -n "$UURL" && test "$UURL" != "null" && test -n "$USHA" && test "$USHA" != "null" \
+              || { echo "FAIL: the release does not name $UNAME with a digest, so the fallback cannot be described"; exit 1; }
+            UNIVERSAL_JSON=$(jq -n --arg url "$UURL" --arg sha "$USHA" --argjson size "$USIZE" --arg name "$UNAME" \
+              '{name:$name, url:$url, sha256:$sha, size:$size}')
+          fi
           jq -n --arg tag "$TAG" --argjson code "$VCODE" --arg name "$VNAME" \
                 --arg url "$URL" --arg sha "$SHA" --argjson size "$SIZE" \
-                '{tag_name:$tag, versionCode:$code, versionName:$name, url:$url, sha256:$sha, size:$size, body:""}' \
+                --argjson universal "$UNIVERSAL_JSON" \
+                '{tag_name:$tag, versionCode:$code, versionName:$name, url:$url, sha256:$sha, size:$size, body:"", universal:$universal}' \
                 > update.json
 
           # Create the channel release once, then replace only its update.json asset. --latest=false is

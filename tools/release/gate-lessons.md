@@ -16,6 +16,46 @@ failed one. A job that runs with a status function owes a read of the state it a
 release exists at all and whether it is a draft - before it says anything about the world. Publishing is
 now refused by `finalize` itself when any platform leg ended anything but green.
 
+## When two runs disagree, diff what the job ran - not what it concluded
+
+On 2026-12-14 a finalize job was refused 403 by `POST /git/refs` at 09:41Z, and a green run at 07:19Z
+looked like the same call working two hours earlier - which reads as a repository or organisation setting
+that flipped, and sends everyone to the settings page. It was not: the 07:19 run created its tag with
+`git push`, and the API call had been introduced at 08:42Z. The call did not exist at 07:19. Two run
+results are not a timeline; the code each run executed is.
+
+The rule: before you believe a regression in a setting, diff the two commits' versions of the step. If the
+mechanism changed, there is nothing to find in the settings.
+
+## One refusal is not a dead mechanism
+
+The same POST /git/refs that was refused "Resource not accessible by integration" for EON's finalize at
+09:41Z created ferry-v0.1.9 successfully at 10:00Z, with the same token and the same code path. So the
+refusal was specific to that call - the tag name, or something transient in that run - and not a statement
+about installation tokens on this repository. The first draft of this entry said the API path was dead
+here, which would have been a confident rule built on one observation, and the second observation
+contradicted it twenty minutes later. State what was refused and what it was refused for; do not generalise
+from one call to a mechanism.
+
+## A 403 that arrives with the permission already granted
+
+The same run printed `GITHUB_TOKEN Permissions: Contents: write` in its own log at 09:41:44Z and then had
+`POST /git/refs` refused "Resource not accessible by integration" three lines later. That sentence -
+granted, and still refused - is the whole finding, and it is worth reading twice before anyone goes looking
+at workflow permissions that are already right. It points at the call, not at the grant: an installation
+token's permission set is not the same thing as every endpoint accepting it, and a mechanism that has
+never run in this repository is not proved by a neighbouring mechanism that has.
+
+## Two gates, each green, and a product with two versions
+
+The rule that came out of it: **a build may not generate content the repository does not hold.** CORTEX on
+2026-12-14 derived `vdea9e4c` from the repo and served `vcae0840`, and both of its gates passed - the
+invariant compared the repository with its own derivation, the deploy compared the served bytes with the
+build it had just made. A gate that compares a thing with its own output cannot see that the thing is not
+the one in the repository. The test is in `tools/release/second-tree.sh`: build twice from a clean copy,
+compare the two builds with each other, then compare the build with the committed tree, and let only
+declared artifact paths differ. Full rule in `BUILD-IDENTITY.md`.
+
 ## A refusal is not a measurement
 
 The rule this file keeps arriving at, so it goes first. `gh` declining to print a log, a tool exiting 3,
@@ -2215,6 +2255,13 @@ To prove an update, cut a build on each side: the version that ships the updater
 the move between them.
 
 
+The general form, and it is the same defect in both directions: **a check that cannot fail and a check whose
+input cannot exist are the same defect wearing different clothes.** A gate that discards its exit status can
+only pass; a proof that starts from a build without the code under test can only time out; a workflow that names
+a secret the repository does not hold can only stop at its own "missing" line. Each one reports something about
+the product while measuring nothing, and each one is fixed the same way - assert the precondition before the
+measurement, so the failure lands on the harness instead of on the thing it was supposed to be testing.
+
 ## The workflow at head is not the workflow a run used
 
 On 2026-12-14 a sweep asked which workflows had ever reached their first row. It compared today's files with
@@ -2231,3 +2278,43 @@ The same sweep also produced a second lesson worth keeping beside it: the string
 `reactivecircus/android-emulator-runner@v2` as well as `./.github/actions/android-emu`, so a search for the
 composite action's call sites silently included 82 uses of the upstream runner, where a `script:` block is
 correct. A grep is an instrument and needs its own control - one call site opened by hand would have shown it.
+
+## Agreement between products is evidence only where both were read
+
+On 2026-12-14 a harvest was meant to fill FORGE's echoed labels from the rest of the fleet: same English key,
+another product's pack, take its value. It returned 9 candidates for 68 pairs, and 3 of the 9 were wrong -
+Cebuano `Background` read "Ang bag-ong" ("the new") in PRISM, Swedish `Text` was "Texten", the definite form,
+and Tagalog `Background` was "ang background", an article plus the English word.
+
+Two machine-written packs agreeing is not two opinions. It is one model's habits reproduced in two places, and
+a second product's pack is only a second opinion where somebody read it. So a cross-product value is a lead
+until it is read, exactly like a route's answer: the fleet is a corpus, not a reviewer.
+
+## A dispatch-only workflow cannot be dispatched until the default branch carries it (measured 2026-12-14)
+
+`workflow_dispatch` resolves the workflow on the DEFAULT branch, whatever `ref` you dispatch with. A workflow
+that exists only on a feature branch answers 404 to the dispatch API, and the 404 reads like a permissions
+problem - the same token listed that repository's other workflows perfectly well. So "put the workflow on a
+branch and dispatch it" is never a plan: the file goes to main first (it is dispatch-only, so it runs nothing
+on its own), and only then can a branch's tree be the thing it runs against.
+
+The narrow version that was actually needed: commit ONLY the workflow file to main, keep the work it is meant
+to test on the branch, and dispatch with `ref: <branch>` so the run checks out the branch and uses the code
+under test. One file on main is a reviewable change; six files to make one workflow dispatchable is not.
+
+## A zero-step run with a billing annotation looks like every other run that did not start (measured 2026-12-14)
+
+Run 49258459837 in aethongroup/almahdy: conclusion failure, `steps: []`, no log files at all. The only thing
+that says why is the job's annotation - "The job was not started because recent account payments have failed or
+your spending limit needs to be increased" - and nothing in the run's status, name or conclusion carries it.
+That is the account's billing block refusing Actions on a PRIVATE repository; public repositories are unaffected,
+which is why the same account runs aethon-desktop's workflows all day.
+
+Two habits: read the annotation before diagnosing a zero-step run, and check the repository's visibility before
+blaming a workflow - a private repo and a public one under the same account do not have the same Actions.
+
+A related trap found the same hour: a workflow can reference a secret the repository does not hold. `GEMINI_KEY`
+was written into a proof workflow for a repository whose secret list is CLOUDFLARE_ACCOUNT_ID and
+CLOUDFLARE_API_TOKEN, so the job would have printed its "secret is missing" line and stopped even with billing
+settled. Check that the secret NAMES exist (`GET /repos/{owner}/{repo}/actions/secrets` returns names, never
+values) before treating a missing secret as a workflow defect.

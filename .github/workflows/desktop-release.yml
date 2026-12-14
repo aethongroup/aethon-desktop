@@ -1476,12 +1476,27 @@ jobs:
             fi
             echo "$TAG already exists as a ref on $TAG_SHA, which is what this job built; the release will use it"
           else
-            TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
-            echo "creating $TAG on $TAG_SHA: ${TAG_CREATE:-no answer}"
+            # THE PUSH IS THE PRIMARY PATH, because it is the one this repository has proved. On 2026-12-14
+            # this block created the ref through POST /git/refs instead, and that call is refused
+            # "Resource not accessible by integration" (403) to an installation token that holds
+            # Contents: write - the job's own log prints the permissions and they are right - while a push
+            # with the same token in the same job had succeeded an hour earlier. A 403 that arrives with the
+            # permission already granted sends the next person to look at settings that never changed, so
+            # the push goes first and the API stays for the one case it was introduced for: a tag whose
+            # commit changes a workflow file, where a push is refused because an installation token cannot
+            # hold the `workflows` scope. Whichever path lands it, the assertion below still has to prove
+            # the tag names the commit this job built, and the log says which path did it.
+            TAG_PATH="push"
+            TAG_CREATE=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
+            if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+              TAG_PATH="api"
+              TAG_CREATE=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+                -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || true
+            fi
+            echo "creating $TAG on $TAG_SHA by $TAG_PATH: ${TAG_CREATE:-no answer}"
           fi
           if ! TAG_REF_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null); then
-            echo "FAIL: $TAG is not on the remote after creating the ref, and the release below is created with --verify-tag, so it would fail there instead of here. The API said:"
+            echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref}, and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
             printf '%s\n' "$TAG_CREATE"
             exit 1
           fi
@@ -1489,7 +1504,7 @@ jobs:
             echo "FAIL: $TAG resolves to $TAG_REF_SHA after this job built $TAG_SHA. Refusing to publish a package under a tag that names another tree."
             exit 1
           fi
-          echo "the release names the tree that was built: $TAG -> $TAG_SHA"
+          echo "the release names the tree that was built: $TAG -> $TAG_SHA (ref landed by ${TAG_PATH:-an existing ref})"
           bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
             --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {

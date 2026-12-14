@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.44 - 2026-12-14
+- Signed out, the console opens on the library of 26 templates that ships inside the app instead of a screen that says to log in first, so a person can see what the app does before they sign in. // من غير تسجيل دخول، الكونسول بيفتح على مكتبة الـ٢٦ قالب اللي جوه التطبيق بدل شاشة بتقول سجّل الدخول الأول، فالشخص بيشوف التطبيق بيعمل إيه قبل ما يسجّل.
+- Every language in the picker loads on the first press: the app now ships all 96 language packs instead of only the ones it happened to find. // كل لغة في القائمة بقت بتحمّل من أول ضغطة: التطبيق بقى شايل الـ٩٦ حزمة لغة بدل اللي كان بيلاقيهم بس.
+
 ## 2.2.43 - 2026-12-14
 - The Templates screen now offers only the templates that run on this device, and names the node type that is missing when one needs the server; the data steps - filter, sort, aggregate - run here instead of only on the server. // شاشة القوالب بقت بتعرض القوالب اللي بتشتغل على الجهاز ده بس، وبتقول أي نوع خطوة ناقص لما القالب محتاج السيرفر؛ وخطوات البيانات (الفلترة والترتيب والتجميع) بقت بتشتغل هنا مش على السيرفر بس.
 - The opening screen hides when the app has actually painted rather than on a timer, and the window keeps the product's name afterwards instead of the opening screen's internal marker. // شاشة البداية بقت تختفي لما التطبيق يرسم فعلاً مش بمؤقت، والنافذة بتحتفظ باسم المنتج بعدها بدل العلامة الداخلية لشاشة البداية.

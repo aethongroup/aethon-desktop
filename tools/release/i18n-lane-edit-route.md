@@ -55,6 +55,28 @@ shape: the placeholder set is a contract with the code that fills it, and it is 
 - A lane added a fourth placeholder `{v4}` to a sentence whose code fills three. The gate caught it
   ("templated slots are broken in 94 pack(s)") because the packs did not have it, which is the check working.
 
+## The last step of any edit, after the fill has already finished
+
+A pack file is part of the bytes a content-addressed build id derives from. Two ways this went wrong on
+2026-12-14, both of them ours:
+
+- A fill landed in `lucid-web/i18n` and touched no carrier, so the tree derived `va0c9f06` while `sw.js`,
+  `index.html` and `version.json` still said `v27f2779`. The build-id invariant went red in the fleet and
+  another lane restamped it (`86e170e7`).
+- The five fillers next to the guarded one (`i18n_gemini_fill`, `lucid-fill-keys`, `lucid-fill-two-keys`,
+  `prism-fill-keys`, `prism-i18n-fill`) wrote packs and called no guard at all. They do now.
+
+An in-tool guard is an early warning, not the last word: an edit made after the fill - putting an English
+token back into a value the route translated inside the braces, for instance - is a byte change the filler
+never saw. So the last step before the commit is, by hand:
+
+    node tools/release/i18n_write_guard.mjs --check     # names every stale tree, changes nothing
+    node tools/release/i18n_write_guard.mjs --only <tree>   # restamps the one you wrote to
+
+`--check` exits 1 when a tree describes bytes it no longer has, 3 when no content-addressed tree was in the
+checkout at all, and prints how many trees it read beside how many it found. A git hook cannot be that last
+step here: these sandboxes run git with `core.hooksPath=/dev/null`, so an installed hook never fires.
+
 ## What is not a lane edit
 
 - Adding a locale to a picker to make a gap disappear.
