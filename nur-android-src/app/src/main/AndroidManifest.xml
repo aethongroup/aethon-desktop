@@ -80,5 +80,12 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-    </application>
+    
+    <!-- Replacing the package kills the process, so an update that finishes leaves the person on the home
+         screen with the app closed. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so a launch
+         from here is a launch of the new build. Not exported: only the system sends this. -->
+    <receiver android:name="com.aethon.nur.RelaunchAfterUpdate" android:exported="false">
+      <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+    </receiver>
+  </application>
 </manifest>
