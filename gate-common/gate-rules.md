@@ -692,3 +692,30 @@ in bench-alhayat 04271ce and was proved by removing the sentence and watching th
   `tools/ci/lint-gate-rules.py` holds the baseline per file, fails on a new one, and fails when a
   baselined one disappears without its rule arriving here.
 - The hygiene workflow runs that check, so a copy that drifts is visible instead of silent.
+
+## 45. A tap at a coordinate is not evidence that a control is reachable
+
+The FERRY device gate pressed "folder" and "Choose files" at coordinates the page itself reported, and
+the presses worked. On 2026-12-14 an "other addresses" row pushed the second button row below the fold
+of a 728-pixel window. The buttons were off the screen and the gate went on pressing them, because adb
+taps where the page says and a tap lands whether or not a person could have made it. Nothing in the
+harness could tell a reachable control from a reported one, so a screen that a person could not
+operate would have passed for as long as nobody looked.
+
+So a harness that drives a device proves reachability before it presses:
+
+- The page reports only the controls whose centre is inside the window. A control that is not in the
+  report is a red naming the control and the fold, not a green with a tap in it.
+- Where a control is below the fold, the harness scrolls to it and proves it arrived, rather than
+  pressing the coordinate it already had.
+- A press is made only at a coordinate from the report of the same run, never one read off an earlier
+  frame, and never a coordinate the harness computed.
+
+The same hole exists in every harness that drives a device by coordinate. This is the one that has
+fallen in it so far, and the trimming that exposed it is the reason it was found at all: a report that
+was too big to arrive whole was fixed by reporting less, and the less was the part nobody could touch.
+
+**Earned by:** FERRY gate 49335353967, 2026-12-14. The row was below the fold, the report carried a
+coordinate for it anyway, and the gate called the press a pass. The fix trims the report to what a
+thumb can reach - 5017 bytes to 826, which also fixed a log line cut at 4000 - and makes an
+unreadable report a named failure instead of a fallback to the previous screen.

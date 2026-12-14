@@ -18,6 +18,12 @@
 #
 # Nothing here is allowed to fail silently: every step writes what it saw, and the script exits
 # non-zero on the checks that must hold.
+#
+# The rules that are true of every gate live in gate-common/gate-rules.md. The one this script leans
+# on hardest is 45: a tap at a coordinate is not evidence that a control is reachable. Every press
+# here is made at a coordinate from the page's own report of the same run, and the page reports only
+# controls whose centre is inside the window - so a control that is below the fold is a red naming
+# it, not a press that happens to land.
 
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
