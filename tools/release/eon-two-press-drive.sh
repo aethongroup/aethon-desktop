@@ -132,6 +132,9 @@ if has "Create this EON"; then tap_first "Create this EON"; sleep 6; dump second
 # The memory control lives on the entity's Memory tab, for the same reason as the delete control above.
 has "Memory" && { tap "Memory"; sleep 2; dump memtab; }
 if has "Delete all memory"; then
+  # Same below-the-fold rule as the delete control: the memory control can be in the hierarchy and not
+  # pressable until the page is scrolled to it.
+  scroll_to "Delete all memory" || fail "'Delete all memory' is in the hierarchy but never became pressable"
   tap "Delete all memory"
   dump memarmed
   has_prefix "Press again to delete all memory" || fail "the memory control did not arm with its own wording"
