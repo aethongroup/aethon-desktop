@@ -15,16 +15,7 @@
   "source": "platform-availability-decisions, 98 cells checked against the feed snapshot of 2026-12-11T01:34:40.799Z",
   "products": {
     "ident": {
-      "unavailable": {
-        "web": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "IDENT has no published web download.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/ident/web",
-          "route_error": "no_release"
-        }
-      }
+      "unavailable": {}
     },
     "cortex": {
       "unavailable": {
@@ -301,6 +292,7 @@
       }
     }
   },
+  "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",
   "_withdrawn": {
     "_comment": [
       "A record, not a declaration. Nothing here withholds anything: the generator reads products[product].unavailable[os]",
