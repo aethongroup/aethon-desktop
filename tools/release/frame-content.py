@@ -21,7 +21,10 @@ distinct-colour count above --min-colours. Neither alone is enough - a photo of 
 of colours, and a flat teal rectangle has accent pixels - and this says so rather than pretending one
 number decides.
 
-  0 the frame carries the page's own content
+  0 the frame looks like a page: it draws in the product's accent and it is not one flat field.
+    That is what the two numbers say. Neither of them reads the page, so neither this line nor the
+    pass line below claims the frame 'carries the content' - a claim that travels further in a
+    green than in a red, because a green is quoted without being checked.
   1 it does not, and the line says which count failed and by how much
   3 the frame could not be read, so nothing about it was measured
 """
@@ -67,7 +70,7 @@ def judge(facts, min_accent, min_colours):
         print("FAIL: the frame holds %d distinct colours and this needs %d, so it is too flat to be the "
               "page" % (facts["colours"], min_colours))
         return 1
-    print("PASS: the frame carries the page's own content - %d sampled accent pixels (needs %d), "
+    print("PASS: the frame looks like a page - %d sampled accent pixels (needs %d), "
           "%d distinct colours (needs %d), %dx%d"
           % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
     return 0
