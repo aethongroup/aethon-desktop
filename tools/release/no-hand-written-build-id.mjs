@@ -294,6 +294,23 @@ try {
   process.exit(3);
 }
 
+/* A baseline carrier whose own directory is absent from this checkout cannot be judged at all: inspectTree
+   skips a carrier it cannot open, and the comparison below then reads that skip as "cleaned". Measured
+   2026-12-15: the same commit, run in a sparse clone, reported 13 entries as no longer applying, and in the
+   complete tree reported 0 and 2 whose id moved. A lane working in a partial tree would be reporting its
+   checkout rather than the repo, and the verdict would look exactly like a real one. A carrier that cannot
+   be opened is a could-not-look, which is exit 3 and never a pass. */
+const absentDirs = [];
+for (const rel of baseline.keys()) {
+  const dir = dirname(rel);
+  if (!existsSync(join(root, dir))) absentDirs.push(dir);
+}
+if (absentDirs.length) {
+  const uniq = [...new Set(absentDirs)].sort();
+  console.error(`COULD-NOT-RUN: ${uniq.length} directory/directories named by the baseline are not in this checkout (${uniq.join(', ')}), so their carriers were never opened. Absence is not a cleaning: check out the whole tree and run this again.`);
+  process.exit(3);
+}
+
 const found = new Map();
 for (const dir of trees.sort()) {
   for (const f of inspectTree(dir)) {
