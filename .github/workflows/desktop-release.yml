@@ -1700,16 +1700,11 @@ jobs:
             echo "tag: the verifying read found no ref after $READ_TRY attempts at $(date -u +%H:%M:%SZ) (this is the assertion failing, not a silent death)"
             echo "FAIL: $TAG is not on the remote after creating the ref by ${TAG_PATH:-an existing ref} (read back $READ_TRY times), and the release below is created with --verify-tag, so it would fail there instead of here. The push and the API said:"
             printf '%s\n' "$TAG_CREATE"
-            # A failed finalize must not leave the tag it created behind: the next run would build a newer commit
-            # and this step would then refuse to move a tag that names another tree. The removal is named in the
-            # output, never silent - a tag that vanishes with no line saying why is worse than the tag.
-            if [ "${TAG_PATH:-}" = "api" ] || [ "${TAG_PATH:-}" = "push" ]; then
-              if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" >/dev/null 2>&1; then
-                echo "cleanup: removed $TAG, which this run created at $TAG_SHA and could not verify, so no release was made from it"
-              else
-                echo "cleanup: could NOT remove $TAG, which this run created at $TAG_SHA; the next run will see it and must be told which commit it names"
-              fi
-            fi
+            # NO DELETE AND NO FORCE-MOVE, NOT EVEN AS A FALLBACK. This path used to remove the ref it had just
+            # created. A published tag is never deleted or recreated to retry: a verification failure that
+            # removes the tag leaves the next run free to create it again at a different sha, and nobody sees
+            # the swap. The ref is left exactly where it is, and the failure names the tag and the mismatch.
+            echo "REFUSING TO DELETE $TAG: this run expected it to name $TAG_SHA and the verifying read found no ref after $READ_TRY attempts. Nothing was deleted and nothing was moved. If the ref landed after that read it names $TAG_SHA and the release can be finished from it; if it names another tree, the next run refuses to move it."
             exit 1
           fi
           if [ "$TAG_REF_SHA" != "$TAG_SHA" ]; then
