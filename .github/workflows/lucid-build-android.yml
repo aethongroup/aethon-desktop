@@ -618,16 +618,21 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon -PreleaseVersion="${APK_VERSION}" assembleRelease
+            # assembleRelease builds EVERY flavour, and LUCID has two: `direct` (self-updates) and
+            # `store` (must not). The next line used to pick whichever release APK `find` listed first,
+            # and 1.10.52 shipped the store one: its dex carries no SELF_UPDATE_FEED at all, so on a
+            # phone its own update card said "Could not check for updates." and it could never install
+            # a newer APK. Build the flavour that ships, by name.
+            ./gradlew --no-daemon -PreleaseVersion="${APK_VERSION}" assembleDirectRelease
             # The project has a product flavour ('direct'), so gradle writes to
             # app/build/outputs/apk/<flavour>/<buildType>/ and a hard-coded apk/release path finds nothing:
             # run 48904949755 built successfully ("BUILD SUCCESSFUL in 1m 54s", 368 tasks) and then failed on
             # "ls: cannot access 'app/build/outputs/apk/release/*.apk'". Search the output tree instead, and
             # prefer the release build type so a stray debug apk can never be the one that ships.
-            APK=$(find app/build/outputs/apk -name '*.apk' -path '*release*' | head -1)
-            test -n "$APK" || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
-            echo "the build wrote: ${APK:-nothing under app/build/outputs/apk}"
             find app/build/outputs/apk -name '*.apk' -printf '  %p %s bytes\n' || true
+            APK=$(find app/build/outputs/apk/direct/release -name '*.apk' 2>/dev/null | head -1)
+            test -n "$APK" || { echo "FAIL: the direct release APK was not written; what is under app/build/outputs/apk is listed above"; exit 1; }
+            echo "the build wrote: $APK"
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
             echo "No keystore secret is set: building a debug-signed APK. It is installable for testing and it is not a release build."
@@ -639,9 +644,27 @@ jobs:
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
-          # Which flavour this APK is. The permission guard reads it: installing packages is a decision the
-          # direct channel made on purpose and the store channel must never acquire by drift.
-          echo "FLAVOUR=direct" >> "$GITHUB_ENV"
+          # Which flavour this APK is, READ from the APK rather than declared. This line used to say
+          # `FLAVOUR=direct` no matter what had been built, so the permission guard below read a claim.
+          # The direct flavour compiles its feed URL into BuildConfig; the store flavour compiles an
+          # empty string and the URL appears nowhere in its dex. That is the difference, and it is read
+          # from the artifact:
+          case "$APK" in
+            */direct/release/*) GOT_FLAVOUR=direct ;;
+            */store/release/*) GOT_FLAVOUR=store ;;
+            *) GOT_FLAVOUR=unknown ;;
+          esac
+          if unzip -p "$APK" 'classes*.dex' 2>/dev/null | strings -a | grep -q 'datum-dl.pages.dev/version/lucid/android'; then
+            DEX_FEED=yes
+          else
+            DEX_FEED=no
+          fi
+          echo "flavour from the output path: $GOT_FLAVOUR; feed URL in the dex: $DEX_FEED"
+          if [ "$GOT_FLAVOUR" != direct ] || [ "$DEX_FEED" != yes ]; then
+            echo "FAIL: this APK is not the direct flavour ($GOT_FLAVOUR, feed in dex: $DEX_FEED), so it cannot update itself - 1.10.52 shipped exactly this way and its update card could only ever say it could not check"
+            exit 1
+          fi
+          echo "FLAVOUR=$GOT_FLAVOUR" >> "$GITHUB_ENV"
           cp "$APK" "$GITHUB_WORKSPACE/LUCID-${APK_VERSION}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
