@@ -129,7 +129,8 @@ jobs:
           # Through the adapter, so the gate's 3 (could not measure) does not arrive at the runner as
           # "non-zero" and blame the package for a state it never read. The log is kept because 3 and 4
           # are explained by the gate's own sentence, which lives in it.
-          node tools/release/check-packaged-requires.mjs squashfs-root/resources/app > /tmp/check-packaged-requires.log 2>&1; CRC=$?
+          CRC=0
+          node tools/release/check-packaged-requires.mjs squashfs-root/resources/app > /tmp/check-packaged-requires.log 2>&1 || CRC=$?
           cat /tmp/check-packaged-requires.log
           bash tools/release/gate-exit.sh "everything the packaged app loads is in the AppImage" "$CRC" /tmp/check-packaged-requires.log
           sudo apt-get update -qq
