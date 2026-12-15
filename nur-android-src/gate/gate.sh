@@ -10,6 +10,16 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb pytho
 # page loads from the app's own origin, the recitation really plays, back works, and both system
 # bars are visible. Every verdict is read from a line the app itself printed; nothing is inferred
 # from a screenshot, and a proof that cannot run says NOT MEASURED instead of passing.
+#
+# WHICH GATE MEASURES WHAT, because two of them run and their names do not say:
+#   verse-continuity.sh  the gap across a verse boundary, and nothing else. Its green line is
+#                        "PASS: N between-verses boundaries on the device", and it says nothing
+#                        about playback, the player, a story, or back.
+#   gate.sh (this file)  the player's clock, the story rows, back from a story, the recents row,
+#                        the theme, the adhan schedule, the permission rows.
+# On 2026-12-15 a green from verse-continuity was read as if playback had been proved, and a run
+# was spent before anybody noticed the two harnesses measure different things. A row's own line
+# names its own row; do not let a green from one stand for the other.
 set -uo pipefail
 PKG=com.aethon.nur
 ACT=$PKG/.MainActivity
