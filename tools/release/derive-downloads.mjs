@@ -808,6 +808,35 @@ if (process.argv.includes('--self-test')) {
     if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
     if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
   }
+  // 7a2. The rule and the row are one fact, 2026-12-15. The document said eon/windows was 1.12.26 while the
+  //      release list resolved 1.12.27, so /version served 1.12.26 and /latest served 1.12.27, and five
+  //      reads over 360 seconds all disagreed - waiting cannot fix an artifact that only changes on the
+  //      next generation. The rule must be written from the document's own row. The case below fails the
+  //      old behaviour, which wrote it from the release list.
+  {
+    const docUrl = 'https://x/download/eon-desktop-v1.12.26/EON-1.12.26-x64.exe';
+    const newerUrl = 'https://x/download/eon-desktop-v1.12.27/EON-1.12.27-x64.exe';
+    const line = `/latest/eon/windows ${newerUrl} 302`;
+    const askNewer = async () => ({ status: 302, location: newerUrl });
+    const rowForDoc = () => ({ tag: 'eon-desktop-v1.12.26', version: '1.12.26', url: docUrl, size: 82057280, sha256: 'c'.repeat(64), published: '2026-12-15T06:19:50Z' });
+    const got = await deriveEdgeRules([line], 'https://example.invalid', askNewer, { retryMs: 0, rowFor: rowForDoc });
+    if (got.rules.length !== 1 || got.rules[0] !== `/latest/eon/windows ${docUrl} 302`) {
+      failures.push('one fact: the rule was not written from the document row: ' + JSON.stringify(got.rules));
+    }
+    if (!got.disagreements.length || got.disagreements[0].code !== 'document_behind_rule_from_document') {
+      failures.push('one fact: the lag was not recorded as document_behind_rule_from_document: ' + JSON.stringify(got.disagreements[0] || {}));
+    }
+    // And the old behaviour must fail this: a rule naming the release list while the document names another
+    // build is exactly the disagreement that was measured for five steps.
+    if (got.rules[0] && got.rules[0].includes('v1.12.27')) {
+      failures.push('one fact: the rule still names the release list, which is the behaviour that disagreed with /version');
+    }
+    // A route with no document row keeps the feed target: there is nothing for it to agree with.
+    const noRow = await deriveEdgeRules([line], 'https://example.invalid', askNewer, { retryMs: 0, rowFor: () => null });
+    if (!noRow.rules.length || !noRow.rules[0].includes('v1.12.27')) {
+      failures.push('one fact: a route with no document row did not keep the feed target: ' + JSON.stringify(noRow.rules));
+    }
+  }
   // 7b. the witness rule: a witness that could not have known about the row is a generation interval,
   // not a disagreement. Case 1 is the one the old rule got wrong - "any difference withholds" took FORGE
   // Android off the feed for six minutes on 2026-12-11 (published 08:01:11Z, the witness caught up by
@@ -3310,8 +3339,18 @@ if (carriedNotes.length) {
   for (const d of carriedNotes) console.log('  ' + d);
 }
 if (carriedLong.length) {
-  console.log(`WARNING: ${carriedLong.length} note(s) carried more than three generations - a measurement problem, not a verdict:`);
+  /* Red, not a warning. Measured 2026-12-15: eon/android carried its disagreement note 121 generations,
+     eon/web 123, because the edge never answered for those routes - and every generation printed a warning
+     nobody acted on. A count that can reach three digits without stopping anything is not a check. Three is
+     the threshold because the generation cadence is hourly: by the third generation the edge has been asked
+     three times over three hours, so "it has not answered" is a route that is missing rather than a read
+     that was slow. */
+  console.log(`FAIL: ${carriedLong.length} note(s) carried more than three generations - the edge has not answered for those routes across three generations, which is a missing route rather than a slow read:`);
   for (const d of carriedLong) console.log('  ' + d);
+  // Stopping the generation, not collecting a line: the main path has no `failures` array to drain, and a
+  // note that has survived three generations unanswered means a route is missing - the feed should not be
+  // published as if it were current.
+  process.exit(1);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
@@ -4050,6 +4089,31 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
                 ? ` The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}, so this is the router lagging the release rather than a slow first read.`
                 : ' The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
       });
+      continue;
+    }
+    /* The document's own row, not the feed's independent resolution, and this line is where the two
+       layers are bound together.
+
+       Measured 2026-12-15: the document (generated 13:27:01Z) said eon/windows was 1.12.26, eon-desktop-v1.12.27
+       published at 13:50:14Z, and this line wrote the rule from feedTarget - so /latest served 1.12.27 while
+       /version, which answers from the document, served 1.12.26. Five reads over 360 seconds all disagreed,
+       and waiting could not fix it: the document only changes on the next generation, so the two artifacts
+       were never going to meet inside any window. One fact with two writers is the defect, and the cure is
+       that the rule and the row are the same fact.
+
+       So when the document carries a row for this route, the rule is that row's file. When it does not, the
+       feed's target stands, because a route with no row has nothing else to agree with. The disagreement is
+       still recorded - a lag is something a person should see - but it is no longer a disagreement between
+       two endpoints that a client can observe. */
+    const docRow = rowFor(product, shapeOs);
+    const docTarget = docRow && docRow.url ? sameTarget(docRow.url) : null;
+    if (docTarget && docTarget !== sameTarget(feedTarget)) {
+      disagreements.push({
+        product, os: shapeOs, route, worker: docTarget, feed: feedTarget,
+        code: 'document_behind_rule_from_document',
+        reason: `The document row for this route is ${docTarget} and the release list resolves ${feedTarget}. The rule is written from the document, so /latest and /version answer the same build; the newer release is served once a generation carries it.`
+      });
+      rules.push(`${route} ${docRow.url} 302`);
       continue;
     }
     // The feed's own target, not the worker's answer: the Pages door is absolute, and a relative
