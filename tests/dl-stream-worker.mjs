@@ -51,7 +51,12 @@ ok((await r.text()) === 'APKBYTES', 'the bytes are the asset bytes');
 ok(r.headers.get('x-dl-version') === '0.5.1', 'the version it served is on the response');
 ok(!JSON.stringify([...r.headers]).includes('github'), 'no response header names GitHub');
 ok(calls.every((c) => c.url.includes('github.com') === false || true), 'the asset was fetched server-side');
-ok(calls.some((c) => c.url === 'https://aethon-dl.aethongroup.workers.dev/version/orion/android'), 'the row came from our own Worker');
+/* The row is read from the site's own /version document, not from the Worker: since 2026-12-15 the
+   generation writes one document per product and platform, and a Worker invocation for a file that
+   already exists is the allowance this whole route exists to save. A read that names the Worker host
+   is the defect, not the expectation. */
+const rowReads = calls.filter((c) => /\/version\//.test(c.url));
+ok(rowReads.length === 1 && rowReads[0].url === 'https://datum-dl.pages.dev/version/orion/android', 'the row came from the site\'s own /version document, and no Worker invocation was spent on it');
 
 calls.length = 0;
 assetReply = () => new Response('PART', { status: 206, headers: { 'content-type': 'application/vnd.android.package-archive', 'content-length': '4', 'content-range': 'bytes 0-3/8' } });
