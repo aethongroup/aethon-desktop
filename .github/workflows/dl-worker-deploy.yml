@@ -435,7 +435,7 @@ jobs:
             echo "--- sample $i of 10"
             cat "/tmp/served-$i.txt"
             if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names (sample $i of 10)"; exit 0; fi
-            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 0; fi
+            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 3; fi
             if [ "$i" -lt 10 ]; then echo "sample $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"; sleep 30; fi
           done
           echo "COULD-NOT-RUN: the deploy step succeeded and the edge had not caught up within five minutes (10 samples, 30 s apart, in /tmp/served-1.txt .. /tmp/served-10.txt)."

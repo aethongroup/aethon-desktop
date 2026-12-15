@@ -121,6 +121,11 @@ def leads_to_pass(lines, i, line):
     if not m and not arm:
         return False
     rest = line[(m.end() if m else arm.end()):]
+    # `[ "$rc" = 3 ] || { echo "self-test FAILED..."; }` is an assertion that a child exited 3, not a
+    # gate handing back a pass: the branch it guards is the failure report, and the pass comes later for
+    # reasons of its own. Four of the tree's first findings were this shape.
+    if re.search(r'\|\|\s*\{', rest):
+        return False
     if re.search(r'\b(?:exit|return)\s+0\b', rest):
         return True
     if not (re.match(r'^\s*(?:if|elif|while)\b', line) or '{' in rest):
@@ -132,6 +137,10 @@ def leads_to_pass(lines, i, line):
             continue
         if st.startswith(('fi', 'else', '}', 'end', 'elif', ';;')) or (len(t) - len(t.lstrip())) < base:
             break
+        # `fi` and `done` can close on the end of a line, which is how a one-line `if ...; then ...; fi`
+        # above the scan reads: the block this comparison opened is over, so nothing below it is its branch.
+        if re.search(r'(^|;\s*)(fi|done)\s*$', st):
+            break
         if PASS_OUT.match(t):
             return True
     return False
@@ -141,11 +150,14 @@ def findings(root, files):
     found = []
     for f, text in candidates(root, files):
         # Rule 2: a copy of the adapter, wherever it is.
-        if f != ADAPTER and (os.path.basename(f) == ADAPTER_NAME or ADAPTER_MARK in text):
+        if f not in (ADAPTER, 'tools/ci/lint-gate-exit-bypass.py') and \
+                (os.path.basename(f) == ADAPTER_NAME or ADAPTER_MARK in text):
             found.append({'rule': 'copy', 'file': f, 'line': 0,
                           'why': 'a copy of %s - a copy falls behind the file it came from, and a 3 edited out of it is a green nobody reads' % ADAPTER})
             continue
-        if f == ADAPTER:
+        # Itself: the marker below is a literal in this file, so the rule that finds a renamed copy finds
+        # this lint first. A rule has to be able to name the thing it looks for without being that thing.
+        if f in (ADAPTER, 'tools/ci/lint-gate-exit-bypass.py'):
             continue
         lines = list(code_lines(text))
         for idx, (i, line) in enumerate(lines):

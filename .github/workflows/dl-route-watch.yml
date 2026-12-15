@@ -665,8 +665,10 @@ jobs:
           print('feeds read: %d' % len(products))
           PY
           if [ "$FEED_RC" = 3 ]; then
+            # A step that could not read the thing it grades has not answered, and exit 0 is the answer
+            # "fine". Since 2026-12-15 a could-not-measure is a failing step everywhere.
             echo "COULD-NOT-MEASURE: the site's own feed could not be read or parsed, so no row was judged"
-            exit 0
+            exit 3
           fi
           if [ "$FEED_RC" != 0 ]; then
             echo "FAIL: the row check itself failed (exit $FEED_RC, printed above), so its silence is not a pass"

@@ -288,14 +288,14 @@ jobs:
               # was unreachable while set -e killed the script on this exit, which is what the || rc=$?
               # above fixes. Do not make this 0: the step would then fall through to a git commit with
               # nothing staged, which is red for a different reason.
-              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(4)
           d['worker']['bytes']=b; d['worker']['sha256']=s
           d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
           d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run %s; this is the script production serves' % run
           d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded at upload time by deploy run %s' % run})
           open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
           PYREC
-          if [ "$rc" = "3" ]; then echo "nothing to record"; exit 0; fi
+          if [ "$rc" = "4" ]; then echo "NOT APPLICABLE: nothing to record, the record already names the deployed bytes - 4, not 3"; exit 0; fi
           [ "$rc" = "0" ] || { echo "FAIL: the record could not be written"; exit 1; }
           cd ..
           git config user.name 'Instinct CI'; git config user.email 'ci@datum.local'

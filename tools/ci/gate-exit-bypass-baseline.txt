@@ -14,14 +14,14 @@
 # This list may only shrink. A row whose file stops carrying a finding fails the lint, because a
 # baseline that can grow back is an escape hatch and this lint exists because that hatch was used.
 
-.github/workflows/console-provenance-record.yml  # three-to-zero line 113
-.github/workflows/dl-route-watch.yml  # three-to-zero line 667
-.github/workflows/dl-worker-deploy.yml  # three-to-zero line 438
-.github/workflows/family-completeness.yml  # three-to-zero line 45
-.github/workflows/ident-console-deploy.yml  # three-to-zero line 298
-.github/workflows/lucid-device-gate.yml  # three-to-zero line 118
-.github/workflows/surface-provenance.yml  # three-to-zero line 55
-tools/release/deploy-version-has-release.sh  # three-to-zero line 92
-tools/release/ensure-release.sh  # three-to-zero line 103
-tools/release/payload-freshness.sh  # three-to-zero line 261
-tools/release/verify-release-exact.sh  # three-to-zero line 261
+# Emptied on 2026-12-15, the same evening, by main's decision on the first eleven:
+#   * the two continue-on-error steps lost it - both already have an if: always() step after them, so it
+#     bought nothing except the swallow (family-completeness.yml, surface-provenance.yml);
+#   * four workflow steps that printed COULD-NOT-MEASURE or COULD-NOT-RUN and then exited 0 now exit 3
+#     (dl-route-watch.yml, dl-worker-deploy.yml, lucid-device-gate.yml, and the record writer in
+#     console-provenance-record.yml / ident-console-deploy.yml, where "nothing to do" was borrowing the
+#     could-not-measure code and now says 4 - not applicable - instead);
+#   * four were this lint being wrong about a self-test that asserts a child exited 3: an assertion is not
+#     a bypass, and the rule now says so (ensure-release.sh, deploy-version-has-release.sh,
+#     payload-freshness.sh, verify-release-exact.sh).
+# No rows. A new finding fails the lint, and there is no hatch to put it in.

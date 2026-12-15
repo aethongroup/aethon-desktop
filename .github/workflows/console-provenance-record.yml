@@ -100,7 +100,7 @@ jobs:
           b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
           d=json.load(open('provenance.json'))
           if d['worker']['bytes']==b and d['worker']['sha256']==s:
-              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(4)
           d['worker']['bytes']=b
           d['worker']['sha256']=s
           d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -110,7 +110,7 @@ jobs:
           open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
           PY
           rc=$?
-          if [ "$rc" = "3" ]; then echo "nothing to do: the record already names the deployed bytes"; exit 0; fi
+          if [ "$rc" = "4" ]; then echo "NOT APPLICABLE: the record already names the deployed bytes, so there is nothing to write - 4, not 3, because nothing failed to be measured"; exit 0; fi
           [ "$rc" = "0" ] || { echo "FAIL: the record could not be written"; exit 1; }
           cd ..
           git config user.name 'Instinct CI'; git config user.email 'ci@datum.local'

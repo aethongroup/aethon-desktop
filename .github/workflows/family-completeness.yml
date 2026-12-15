@@ -42,7 +42,8 @@ jobs:
 
       - name: Judge the newest family of each product
         id: check
-        continue-on-error: true
+        # No continue-on-error: it swallowed the adapter's 3 and made a could-not-measure green at the
+        # runner. The summary step below is `if: always()`, so it runs whatever this step concludes.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

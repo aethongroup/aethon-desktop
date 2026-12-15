@@ -52,7 +52,7 @@ jobs:
 
       - name: Read every surface's newest production deployment and its record
         id: check
-        continue-on-error: true
+        # No continue-on-error: it swallowed the adapter's 3. Every step after this one is `if: always()`.
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
