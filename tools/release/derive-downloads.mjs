@@ -4457,8 +4457,14 @@ if (ASSETS_OUT) {
     const product = canonical(key);
     const os = PLATFORM_ALIASES[shapeOs] || shapeOs;
     const side = join(versionDir, product, `${os}.json`);
-    if (!existsSync(side)) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no /version sidecar`); continue; }
-    const v = JSON.parse(readFileSync(side, 'utf8'));
+    /* Read from the rows this run holds, not from the sidecar file on disk. Since 2026-12-15 the
+       per-platform documents are written once at the end of the run (they were being written before the
+       pass that turns a row's url into the release asset, which made two documents of one generation
+       disagree), so at this point the file is not on disk yet - and reading it here made this check
+       report 74 disagreements on a tree whose rules and rows agreed exactly. The comparison is about
+       the mapping between a rule and the row it was cut from, and both are in memory. */
+    const v = ((all[product] || {}).platforms || {})[os];
+    if (!v || !v.tag || !v.file) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no resolved row`); continue; }
     /* Either shape is correct, and which one is right depends on who the rule is for: the store page's
        door routes through our own /gh path (a person taps it), and the Worker's own static /latest
        table now does the same, while /version still names the GitHub asset for the clients that take
