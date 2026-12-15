@@ -161,23 +161,23 @@ def _version_sources(webdir, product):
     # source build.mjs stamps FROM ("build stamp: version 5.161.0 is package.json's"), it is committed, and
     # it is beside public/. It is used only when version.json is missing, so no product whose tree still
     # carries a version.json can have its id moved by this.
+    # version.json is a build output and, since 2026-12-15, not committed. Two things follow: on a fresh
+    # checkout it is absent, and on a tree a build has already touched it exists but may carry no version
+    # ("version": is written by the payload pack, not by the stamp). Both were seen on 2026-12-15, the second
+    # in CI, where it made this refuse a tree that had a perfectly good package.json beside it.
+    #
+    # So the order is: the desk package (if the product declares one), then version.json, then the tree's own
+    # package.json - the file build.mjs stamps FROM. version.json stays ahead of package.json so no product
+    # whose tree carries a real version can have its id moved by this; it is only the empty one that loses.
     vj = os.path.join(webdir, "version.json")
-    if not os.path.exists(vj):
-        # The tree the version is read from is the SOURCE tree, which is not always webdir: stamp-build.mjs
-        # derives the id of a staged output directory (--from-tree out) while the files that belong in it come
-        # from the source tree (--file-list-from src). package.json is beside the source's public/, so that is
-        # where this looks when a file list is given.
-        # The source tree is named either as the tree itself or as its public/ directory, depending on the
-        # caller, so both are tried - and webdir's own parent last. A candidate that is not there is skipped;
-        # the version is still required, so a tree with no package.json anywhere still refuses.
-        for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
-                  os.path.dirname(os.path.abspath(FILE_LIST_FROM)) if FILE_LIST_FROM else None,
-                  os.path.dirname(os.path.abspath(webdir))):
-            if d:
-                cand = os.path.join(d, "package.json")
-                if os.path.exists(cand):
-                    out.append(cand)
     out.append(vj)
+    for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
+              os.path.dirname(os.path.abspath(FILE_LIST_FROM)) if FILE_LIST_FROM else None,
+              os.path.dirname(os.path.abspath(webdir))):
+        if d:
+            cand = os.path.join(d, "package.json")
+            if os.path.exists(cand):
+                out.append(cand)
     return out
 
 
