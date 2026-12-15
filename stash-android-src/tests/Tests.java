@@ -395,6 +395,47 @@ public class Tests {
             + "{\"format_id\":\"b\",\"ext\":\"mp4\",\"width\":540,\"height\":960,\"vcodec\":\"h264\",\"acodec\":\"aac\",\"filesize\":700000}]}";
         List<Plan.Option> ttOpts = Plan.options(new ObjectMapper().readValue(tiktokJson, VideoInfo.class), false);
         ok("tiktok-one-row", ttOpts.size() == 1 && "576p".equals(ttOpts.get(0).tag) && "best[width<=576]/best".equals(ttOpts.get(0).format), ttOpts.isEmpty() ? "none" : ttOpts.get(0).tag + " " + ttOpts.get(0).format);
+        // 10. the automatic update check, walked from a fresh install with nothing stored
+        long now = 1797340000000L; // any fixed instant; the rule never reads the real clock
+        ok("gate-fresh-install-due", UpdateGate.due(0L, now), "never checked must check");
+        ok("gate-fresh-install-due-early", UpdateGate.due(0L, 1L), "never checked, tiny clock");
+        ok("gate-fresh-install-due-negative", UpdateGate.due(-5L, now), "negative is not a time");
+        ok("gate-just-checked-not-due", !UpdateGate.due(now, now), "same instant");
+        ok("gate-one-ms-before-floor", !UpdateGate.due(now - UpdateGate.FLOOR_MS + 1, now), "1 ms early");
+        ok("gate-at-floor-due", UpdateGate.due(now - UpdateGate.FLOOR_MS, now), "exactly six hours");
+        ok("gate-past-floor-due", UpdateGate.due(now - UpdateGate.FLOOR_MS - 1, now), "1 ms past");
+        ok("gate-clock-backwards-due", UpdateGate.due(now + 3600000L, now), "stored time in the future");
+        // the lifecycle a new install actually walks: nothing stored, then one attempt, then the floor
+        boolean firstOpen = UpdateGate.due(0L, now);
+        long recorded = now;                       // what autoCheck writes after an answered check
+        boolean anHourLater = UpdateGate.due(recorded, now + 3600000L);
+        boolean sixHoursLater = UpdateGate.due(recorded, now + UpdateGate.FLOOR_MS);
+        ok("gate-first-open-then-floor", firstOpen && !anHourLater && sixHoursLater,
+            "first=" + firstOpen + " hour=" + anHourLater + " six=" + sixHoursLater);
+        ok("offer-available", UpdateGate.shouldOffer(Updater.AVAILABLE, true), "update to install");
+        ok("offer-available-no-payload", !UpdateGate.shouldOffer(Updater.AVAILABLE, false), "nothing to install");
+        ok("offer-failed-silent", !UpdateGate.shouldOffer(Updater.FAILED, true), "failure stays quiet");
+        ok("offer-limited-silent", !UpdateGate.shouldOffer(Updater.LIMITED, false), "rate limit stays quiet");
+        ok("offer-up-to-date-silent", !UpdateGate.shouldOffer(Updater.UP_TO_DATE, false), "nothing newer stays quiet");
+        // 11. an attempt that reached nothing is not a check
+        ok("record-answer-stored", UpdateGate.recordAfter(0L, true, now) == now, "an answer is stored");
+        ok("record-silence-keeps-zero", UpdateGate.recordAfter(0L, false, now) == 0L, "nothing reached, nothing stored");
+        ok("record-silence-keeps-previous", UpdateGate.recordAfter(now - 7L * 3600000L, false, now) == now - 7L * 3600000L, "previous kept");
+        long afterOffline = UpdateGate.recordAfter(0L, false, now);
+        ok("offline-first-open-retries", UpdateGate.due(afterOffline, now + 30000L), "due again 30 s later");
+        ok("offline-first-open-retries-hours-later", UpdateGate.due(afterOffline, now + 5L * 3600000L), "due five hours later");
+        long afterAnswer = UpdateGate.recordAfter(afterOffline, true, now);
+        ok("answered-then-floor", !UpdateGate.due(afterAnswer, now + 3600000L)
+                && UpdateGate.due(afterAnswer, now + UpdateGate.FLOOR_MS), "floor after an answer");
+        // the whole path a new install can walk: open offline, open again, get an answer, wait out the floor
+        boolean stepFirst = UpdateGate.due(0L, now);
+        long storedOffline = UpdateGate.recordAfter(0L, false, now);
+        boolean stepRetry = UpdateGate.due(storedOffline, now + 1000L);
+        long storedAnswer = UpdateGate.recordAfter(storedOffline, true, now + 1000L);
+        boolean stepQuiet = !UpdateGate.due(storedAnswer, now + 1000L + 5L * 3600000L);
+        boolean stepDue = UpdateGate.due(storedAnswer, now + 1000L + UpdateGate.FLOOR_MS);
+        ok("offline-then-online-lifecycle", stepFirst && stepRetry && stepQuiet && stepDue,
+            "first=" + stepFirst + " retry=" + stepRetry + " quiet=" + stepQuiet + " due=" + stepDue);
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

@@ -45,8 +45,10 @@ public final class Updater {
     private static final String API = "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
     static final String POINTER_TAG = "stash-channel";
     static final String TAG_PREFIX = "stash-android-v";
-    static final long FLOOR_MS = 6L * 60L * 60L * 1000L;
+    static final long FLOOR_MS = UpdateGate.FLOOR_MS;
     private static final int ATTEMPTS = 3;
+    /** One automatic check at a time; a second onResume while the first is running does nothing. */
+    private static volatile boolean checking;
 
     public static final int UP_TO_DATE = 0, AVAILABLE = 1, FAILED = 2, LIMITED = 3;
 
@@ -58,6 +60,8 @@ public final class Updater {
         public int status = FAILED;
         public UpdateInfo update;
         public String detail = "";
+        /** True once any HTTP answer came back, even an error code. False means nothing was reached. */
+        public boolean answered;
 
         public String message() {
             if (status == AVAILABLE) return L10n.t("set.update_ready", update == null ? "" : update.versionName);
@@ -100,6 +104,7 @@ public final class Updater {
         String feedBody = null;
         try {
             String pointer = getJson(API + "/tags/" + POINTER_TAG);
+            r.answered = true;
             if (pointer == null) {
                 why = "channel pointer missing";
             } else {
@@ -112,6 +117,7 @@ public final class Updater {
                 }
             }
         } catch (HttpError e) {
+            r.answered = true; // a code came back, so the server was reached
             if (e.code == 403 || e.code == 429) {
                 r.status = LIMITED;
                 r.detail = "rate limited";
@@ -265,22 +271,35 @@ public final class Updater {
         c.startActivity(i);
     }
 
-    /** Once every six hours at most, from any screen coming back to the front. */
+    /**
+     * The check the app runs by itself: once as soon as it is first opened, then at most once every
+     * FLOOR_MS. The old rule required a channel entry, which only a successful check could write, so a
+     * fresh install never checked once and the update path was decorative until someone found the
+     * button. Silence on failure is kept: nothing is shown unless there is an update to install.
+     */
     public static void autoCheck(final Activity a) {
         if (a == null || !configured()) return;
-        // A fresh install has no channel entry yet, and a failing check at boot on every install
-        // would train everyone to ignore the one that matters. The first check is the manual one.
-        if (!Prefs.channelKnown(a)) return;
+        if (checking) return;
         long now = System.currentTimeMillis();
-        long last = Prefs.lastCheck(a);
-        if (last > 0 && now >= last && now - last < FLOOR_MS) return;
-        Prefs.lastCheck(a, now);
+        if (!UpdateGate.due(Prefs.lastCheck(a), now)) return;
+        checking = true;
         new Thread(new Runnable() {
             public void run() {
-                final Result r = check(a);
-                if (r.status != AVAILABLE || r.update == null) return;
+                Result r = null;
+                try {
+                    r = check(a);
+                } catch (Throwable t) {
+                    Log.d(TAG, "update check threw: " + t);
+                } finally {
+                    checking = false;
+                }
+                // Only an answer counts as a check. An attempt that reached nothing leaves the stored
+                // time alone, so the next time the app is opened it tries again instead of waiting.
+                final Result done = r;
+                Prefs.lastCheck(a, UpdateGate.recordAfter(Prefs.lastCheck(a), done != null && done.answered, now));
+                if (done == null || !UpdateGate.shouldOffer(done.status, done.update != null)) return;
                 a.runOnUiThread(new Runnable() {
-                    public void run() { offer(a, r.update); }
+                    public void run() { offer(a, done.update); }
                 });
             }
         }).start();
