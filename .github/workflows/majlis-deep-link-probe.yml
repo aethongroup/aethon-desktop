@@ -1,13 +1,17 @@
 name: Majlis deep-link probe (emulator only)
-# One question, answered on a device: when a link to a room is opened, which package ends up on top - the
-# app, or a browser? It installs a given APK, holds it to its sha256, opens the URL as a person would
-# (ACTION_VIEW), and reads the answer out of dumpsys and the system log. It builds, signs and publishes
-# nothing.
+# Two questions, answered on a device, about a build handed to us already signed:
+#   1. when a link to a room is opened, which package ends up on top - the app, or a browser?
+#   2. does the app ask for the notification permission at launch (it must not) and what is the real grant
+#      state afterwards (read from the package record, not from a screenshot)?
+# It installs the APK WITHOUT -g, so the permission state it reads is the state a person would have. It
+# builds, signs and publishes nothing. The trigger the app is supposed to use - the first pending join
+# request - needs the app signed in as a room owner plus a second client, which this probe cannot stage;
+# it says so as NOT MEASURED instead of guessing.
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag in this repo that carries the APK (a draft is fine: it is read with the run token)'
+        description: 'Release tag in this repo that carries the APK (a draft needs RELEASE_TOKEN, which this job uses)'
         required: true
       apk_name:
         description: 'Asset name inside that release'
@@ -37,7 +41,7 @@ jobs:
       - name: Fetch the APK and hold it to its digest
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ inputs.release_tag }}
           NAME: ${{ inputs.apk_name }}
           SHA: ${{ inputs.apk_sha256 }}
