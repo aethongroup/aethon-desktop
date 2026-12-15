@@ -89,6 +89,14 @@ jobs:
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          # THE FLOOR, READ FROM WHAT IS PUBLISHED. This lane shipped 1.1.3 with versionCode 10013 over
+          # 1.1.2's 10102 on 2026-12-15, so every phone holding 1.1.2 refused it with
+          # INSTALL_FAILED_VERSION_DOWNGRADE. tools/published-versioncode.txt never had a STASH line, which is
+          # how it got through; this asks the releases themselves for the highest published versionCode in
+          # this family and refuses anything that does not rise above it. Unreadable releases are exit 3 and
+          # stop the publish, because a feed that could not be read is not a feed with nothing in it.
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family stash-android-v --apk "$APK" --scheme minor100
           URUN='${{ inputs.universal_run_id }}'
           if [ -n "$URUN" ]; then
             rm -rf /tmp/ci-u; mkdir -p /tmp/ci-u
