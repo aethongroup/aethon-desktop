@@ -40,7 +40,7 @@ try {
 // was a version-pinned copy: 158 hardcoded lines per product per release. This is the
 // single pattern they migrate onto. Everything product-specific arrives in
 // app-config.json, which assemble.mjs writes from the workflow inputs.
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol, dialog } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol, dialog, screen } = require('electron');
 const https = require('https');
 const path = require('path');
 const fs = require('fs');
@@ -245,8 +245,23 @@ function create() {
   // nothing. The start marker and the crash log named it in one run.
   const createdMs = Date.now();
   showSplash();
+  /* THE WINDOW IS THE DISPLAY'S SIZE, NOT A NUMBER SOMEBODY TYPED. Measured 2026-12-15 by the Al-Hayat lane:
+     the window was 1280x820 whatever the screen, so on a 1366x768 laptop it was taller than the display and
+     the bottom bar sat under the taskbar. Every product builds from this shell, so the defect was in all of
+     them at once. The height is clamped to the work area (the screen minus the taskbar), the width follows the
+     same 1280:820 ratio so the window keeps its shape, and both keep a floor so a very small screen still gets
+     a usable window rather than a sliver. The margin leaves the window's own edge visible above the taskbar. */
+  const _work = (() => {
+    try { return screen.getPrimaryDisplay().workAreaSize; }
+    catch (e) { console.error('window size: the display could not be read (' + e.message + '), so the window uses the sizes this file was written with'); return { width: 1280, height: 820 }; }
+  })();
+  const _RATIO = 1280 / 820, _MARGIN = 24;
+  const _winH = Math.max(Math.min(820, _work.height - _MARGIN), Math.min(320, _work.height));
+  const _winW = Math.max(Math.min(Math.round(_winH * _RATIO), _work.width - _MARGIN), Math.min(420, _work.width));
+  console.log('window size: work area ' + _work.width + 'x' + _work.height + ', window ' + _winW + 'x' + _winH);
   win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 420, minHeight: 600,
+    width: _winW, height: _winH,
+    minWidth: Math.min(420, _work.width), minHeight: Math.min(600, _work.height),
     show: false,
     backgroundColor: BACKGROUND, title: PRODUCT,
     ...(process.platform === 'darwin'
