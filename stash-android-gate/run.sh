@@ -479,8 +479,15 @@ open_sheet() { # $1 = the 'sheet open' count before this attempt; opens a format
     set -- $rc
     adb shell input tap "$(( (${1:-0}+${3:-0}) / 2 ))" "$(( (${2:-0}+${4:-0}) / 2 ))" >/dev/null 2>&1
     sleep 1
+    # The field can still hold another link: on 49643635984 the gate typed this run's link after the Facebook
+    # one and the app was asked about "https://www.facebook.com/watch/?v=...https://test-videos.co.uk/...".
+    # A sheet opened on that nonsense, so the back row was still a measurement - but the app was handed a
+    # link no person would type. The field is emptied first: to the end, then enough deletes to clear it.
+    adb shell input keyevent KEYCODE_MOVE_END >/dev/null 2>&1
+    for _d in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input keyevent KEYCODE_DEL >/dev/null 2>&1; done
+    sleep 1
     adb shell input text "$URL_UNDER_TEST"; sleep 2
-    note "the field did not show the host, so the gate tapped the field and typed the link back in"
+    note "the field did not show the host, so the gate cleared the field and typed the link in"
   fi
   btn="${BTN:-}"
   if [ -z "$btn" ]; then
@@ -1533,6 +1540,12 @@ PYC
     # the share at 13:58:53.671 and the sheet 15 ms later at 13:58:53.686. The phrase "sheet open" still
     # matches, so every count taken from this function is unchanged.
     sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open: [^ ]*|back|cancelled outside|closed)' ev/sheet-log.txt || true; }
+    # A share does not open the format sheet: it opens its own compact sheet, and ShareSheet logs that as
+    # "share sheet: N link(s)". "sheet open:" is FormatSheet's line, so asking a share for it was asking for
+    # a line the share path never writes - which is how run 49643635984 reported "the app took the share and
+    # opened no sheet on it" for three shares whose receipt line the app had written each time. Both counts
+    # are read now, and the row says which one it saw.
+    sharesheetopens() { adb logcat -d -s STASH:V 2>/dev/null | grep -cE 'share sheet: [0-9]+ link' || true; }
     OPEN_BEFORE=$(sheetlog | grep -c 'sheet open')
     BACK_BEFORE=$(sheetlog | grep -c 'sheet back')
     OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside')
@@ -1719,9 +1732,14 @@ PY
         AM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
         note "the activity manager said: ${AM_OUT:-nothing at all}"
         SHARED=''; SHARED_HOW=''
+        SHARE_SHEETS_BEFORE=$(sharesheetopens)
+        case "${SHARE_SHEETS_BEFORE:-}" in ''|*[!0-9]*) SHARE_SHEETS_BEFORE=0 ;; esac
         for i in 1 2 3 4 5 6; do
           sleep 2
           if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; SHARED_HOW="a sheet-open line carrying that exact URL"; break; fi
+          SHARE_SHEETS_NOW=$(sharesheetopens)
+          case "${SHARE_SHEETS_NOW:-}" in ''|*[!0-9]*) SHARE_SHEETS_NOW=0 ;; esac
+          if [ "$SHARE_SHEETS_NOW" -gt "$SHARE_SHEETS_BEFORE" ]; then SHARED=1; SHARED_HOW="the share path's own line, 'share sheet: N link(s)'"; break; fi
 # no-fail: the delta it feeds is judged only when the baseline was read, and an unread count falls to the row's unreadable arm
           OPEN_NOW=$(sheetlog | grep -c 'sheet open' || true)
           if [ "$OPEN_BEFORE_SHARE_UNREAD" = 0 ] && [ "${OPEN_NOW:-0}" -gt "$OPEN_BEFORE_SHARE" ]; then SHARED=1; SHARED_HOW="a new sheet-open line, whose URL is not the one the gate sent"; break; fi
@@ -1732,7 +1750,7 @@ PY
         # printed instead, so the next reader can tell the two apart without another run.
         adb logcat -d -v time -s STASH:V > ev/logcat-second-share.txt 2>/dev/null || true
         note "the app had ${OPEN_BEFORE_SHARE:-unread} 'sheet open' line(s) before the second share was sent$( [ "${OPEN_BEFORE_SHARE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
-        grep -E 'share intent|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
+        grep -E 'share intent|share sheet|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
         if [ -z "$SHARED" ]; then
           if grep -Fq "$SECOND_URL" ev/logcat-second-share.txt 2>/dev/null; then
             unreadable "the second link $SECOND_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${AM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
@@ -2161,9 +2179,14 @@ else
       ''|*[!0-9]*) OPEN_BEFORE_MERGE_UNREAD=1; OPEN_BEFORE_MERGE="" ;;
       *) OPEN_BEFORE_MERGE_UNREAD=0 ;;
     esac
+    SHARE_SHEETS_BEFORE_MERGE=$(sharesheetopens)
+    case "${SHARE_SHEETS_BEFORE_MERGE:-}" in ''|*[!0-9]*) SHARE_SHEETS_BEFORE_MERGE=0 ;; esac
     for i in 1 2 3 4 5 6; do
       sleep 2
       if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; MERGE_HOW="a sheet-open line carrying the fixture URL"; break; fi
+      SHARE_SHEETS_NOW_MERGE=$(sharesheetopens)
+      case "${SHARE_SHEETS_NOW_MERGE:-}" in ''|*[!0-9]*) SHARE_SHEETS_NOW_MERGE=0 ;; esac
+      if [ "$SHARE_SHEETS_NOW_MERGE" -gt "$SHARE_SHEETS_BEFORE_MERGE" ]; then MERGE_OPEN=1; MERGE_HOW="the share path's own line, 'share sheet: N link(s)'"; break; fi
 # no-fail: the delta it feeds is judged only when the baseline was read, and an unread count falls to the row's unmeasured arm
       OPEN_NOW_MERGE=$(sheetlog | grep -c 'sheet open' || true)
       if [ "$OPEN_BEFORE_MERGE_UNREAD" = 0 ] && [ "${OPEN_NOW_MERGE:-0}" -gt "$OPEN_BEFORE_MERGE" ]; then MERGE_OPEN=1; MERGE_HOW="a new sheet-open line, whose URL is not the fixture's"; break; fi
@@ -2173,7 +2196,7 @@ else
       # for four builds on the strength of one string, and the answer was in the log the whole time.
       adb logcat -d -v time -s STASH:V > ev/logcat-merge-share.txt 2>/dev/null || true
       note "the app had ${OPEN_BEFORE_MERGE:-unread} 'sheet open' line(s) before the fixture was sent$( [ "${OPEN_BEFORE_MERGE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
-      grep -E 'share intent|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
+      grep -E 'share intent|share sheet|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
       if grep -Fq "$MERGE_URL" ev/logcat-merge-share.txt 2>/dev/null; then
         unreadable "the fixture URL $MERGE_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${MAM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
       else
@@ -2524,7 +2547,14 @@ fi
 # than a dump could be taken cannot be missed.
 echo "=== the same link, shared twice"
 TWICE_URL='https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'
-sheetopens() { adb logcat -d -s STASH:V 2>/dev/null | grep -cF "sheet open: $TWICE_URL" || true; }
+sheetopens() { # every line that says a sheet opened on this link: the format sheet's, or the share path's
+  local a b
+  a=$(adb logcat -d -s STASH:V 2>/dev/null | grep -cF "sheet open: $TWICE_URL" || true)
+  b=$(adb logcat -d -s STASH:V 2>/dev/null | grep -cE 'share sheet: [0-9]+ link' || true)
+  case "${a:-}" in ''|*[!0-9]*) a=0 ;; esac
+  case "${b:-}" in ''|*[!0-9]*) b=0 ;; esac
+  echo $(( a + b ))
+}
 # A share needs the app's own screen in front: a dialog shown from an activity that is not in front throws,
 # and this row would then read as the app ignoring a link it never had a screen to show. And the three counts
 # below are judged with -gt, so a count that is not a plain number is the same fault the back guard had.
@@ -2546,7 +2576,7 @@ sleep 10
 n2=$(sheetopens)
 case "${n2:-}" in ''|*[!0-9]*) n2='' ;; esac
 note "sheet-open lines for the shared link: $n0 before, $n1 after the first share, $n2 after the same link was shared again"
-adb logcat -d -s STASH:V 2>/dev/null | grep -E 'share intent|sheet open:|sheet back|sheet closed' | tail -10 | sed 's/^/    /' || true
+adb logcat -d -s STASH:V 2>/dev/null | grep -E 'share intent|share sheet|sheet open:|sheet back|sheet closed' | tail -10 | sed 's/^/    /' || true
 if [ -z "${n0:-}" ] || [ -z "${n1:-}" ] || [ -z "${n2:-}" ]; then
   unmeasured "the app's own sheet-open count for the shared link could not be read ($n0 -> $n1 -> $n2), so whether the same link shared twice opens a sheet twice was not measured"
 elif [ "$n1" -gt "$n0" ] && [ "$n2" -gt "$n1" ]; then
