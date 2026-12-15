@@ -363,15 +363,37 @@ jobs:
               if (-not $t.Wait($ms)) { return $null }
               return [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
             }
-            # The control is found by its words, and only a visible one counts.
-            $expr = "(() => { const want = /update now|open the download|تحديث/i;" +
+            # The control is found by what the page itself calls it, then by its words. LUCID publishes the
+            # handles in lucid-desk-src/README.md: #otacard.up is the card, #otacard .ota-go is the action,
+            # and window.__lucidOtaLog is the page's own record of what it received. A press has to land
+            # INSIDE the card - a pointerdown anywhere outside it is the dismiss gesture by design - so the
+            # click is dispatched on the button element itself, never at a screen coordinate.
+            $expr = "(() => { const log = (window.__lucidOtaLog ? JSON.stringify(window.__lucidOtaLog) : 'no-log');" +
+                    " const card = document.querySelector('#otacard.up');" +
+                    " const go = document.querySelector('#otacard .ota-go');" +
+                    " const ver = document.querySelector('#otacard .ota-txt b');" +
+                    " const vis = e => e && (e.offsetParent !== null || e.getClientRects().length);" +
+                    " if (vis(go)) { go.click(); return 'clicked-lucid:' + ((go.innerText||'').trim()) + '|offer:' + ((ver&&ver.innerText)||'') + '|log:' + log; }" +
+                    " const want = /update now|open the download|تحديث/i;" +
                     " const els = Array.from(document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit]'));" +
-                    " const hit = els.find(e => want.test(((e.innerText||e.value||'').trim())) && (e.offsetParent !== null || e.getClientRects().length));" +
-                    " if (!hit) { const all = els.map(e => ((e.innerText||e.value||'').trim())).filter(Boolean).slice(0,12); return 'no-control:' + JSON.stringify(all); }" +
-                    " hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40); })()"
+                    " const hit = els.find(e => want.test(((e.innerText||e.value||'').trim())) && vis(e));" +
+                    " if (hit) { hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40) + '|log:' + log; }" +
+                    " return 'no-control:card=' + (vis(card) ? 'up' : 'not-up') + '|go=' + (go ? 'present-but-hidden' : 'absent') + '|log:' + log; })()"
             Send-Cdp (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true; awaitPromise = $false } } | ConvertTo-Json -Compress -Depth 6)
             $reply = Recv-Cdp 15000
             Write-Host ("the page said: " + $reply)
+            # Why the card is or is not there, in the page's own words rather than as "no control". The three
+            # ways this looks identical from outside are named in the README: the preload never exposed the
+            # bridge, the bridge was there and no state was pushed, or the state arrived and the paint failed.
+            if ($reply -match 'bridge-missing') {
+              Write-Host "WHY: bridge-missing - the preload did not expose aethonDesktop.update, so the page could not know about any update"
+            } elseif ($reply -match 'bridge-present' -and $reply -notmatch 'status') {
+              Write-Host "WHY: bridge-present with no state entry - the preload was there and the main process never pushed a state"
+            } elseif ($reply -match 'available') {
+              Write-Host "WHY: the page received a state saying an update is available; what failed is the card, not the check"
+            } elseif ($reply -match 'no-control') {
+              Write-Host "WHY: the page never received an available state at all - see the log above for what it did receive"
+            }
             try { $sock.Dispose() } catch {}
             return ($reply -and $reply -match 'clicked:')
           }
