@@ -421,14 +421,20 @@ textarea,input,select{font-size:16px}
 .call-btn{width:42px;height:42px;border-radius:50%;border:0;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 2px 12px rgba(34,197,94,.45);cursor:pointer}
 .call-btn:active{transform:scale(.94)}
 .call-btn.live{background:var(--danger)}
-/* Both controls are in the row from the moment it opens, empty box and all, and neither takes the other's
-   turn. His words: «عايز مكان الارسال قبل ما اكتب حاجة» - he wants to see where send is before he types.
-   So the two old rules that swapped them are gone: .composer.has-text .call-btn{display:none} hid the call
-   control once there was text, and .composer:not(.has-text):not(.gen) .send-btn{display:none} hid send while
-   the box was empty. The call control comes first in the DOM, so it sits immediately before send - to its
-   right in Arabic, since the row is RTL.
-   Send on an empty box is inert rather than dead: submit() returns unless there is text or an attachment,
-   so a tap does nothing and nothing is sent. */
+/* One spot, two controls, and it is the same spot. His words, 12 Dec 21:43 (wamid ...QUM0NkE2NEU1OUQyNTYyNjk0NEE3QkQzOTBGNjZEQUYA), sent with an image:
+   «عايز زر المكالمة مكان زر الارسال بيظهر قبل الكتابة وبعد الكتابة يظهر الارسال» - the call button in the
+   send position, shown before typing, and after typing the send appears. So while the box is empty the call
+   control stands in that spot; the moment there is text, send takes it. Both are always in the row and in the
+   DOM, and the swap is visibility in redesign.css (.composer:not(.has-text) .send-btn,
+   .composer.has-text .call-btn) so nothing reflows when the two change places - which is why the display rules
+   below say both are laid out.
+
+   Two earlier messages, 11 Dec 17:46 «لا انا عايز مكان الارسال قبل ما اكتب حاجة» and 11 Dec 18:11
+   «أما عايز المكالمة مكان الارسال قبل ما اكتب», are the older half of the same conversation: the first asked
+   for the send position to be visible before typing, the second put the call control in it. The 12 Dec message
+   is the one that settles both, because it says what happens after typing as well. A comment that quotes one of
+   two contradictory messages reads as if it settles the question, which is how the older request came to look
+   current here for a day. */
 .composer .call-btn{display:grid}
 .composer .send-btn{display:grid}
 
