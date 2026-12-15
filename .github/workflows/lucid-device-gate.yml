@@ -115,7 +115,7 @@ jobs:
           # if/exit block did not take - run 47991194240 passed every check, the gate exited 3 to say the
           # emulator had interfered, and the step inherited that 3 and went red. A red X on a valid pass is
           # the misreading this whole mechanism exists to prevent.
-          script: "set +e; timeout 720 bash lucid-android-src/gate/device-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; if [ \"$rc\" = 3 ]; then echo '::warning title=INFRASTRUCTURE::every check passed, but the emulator Play Services died mid-run and killed the app with it; the harness relaunched it and the checks ran on the relaunched app. This is not a clean pass and not a failure of the build.'; exit 3; fi; exit \"$rc\""
+          script: "set +e; bash -c 'timeout 720 bash lucid-android-src/gate/device-gate.sh 2>&1 | tee /tmp/lucid-device-gate.log; rc=${PIPESTATUS[0]}; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; if [ \"$rc\" = 3 ]; then echo \"::warning title=INFRASTRUCTURE::every check passed, but the emulator Play Services died mid-run and killed the app with it; the harness relaunched it and the checks ran on the relaunched app. This is not a clean pass and not a failure of the build.\"; fi; bash tools/release/gate-exit.sh \"the LUCID device gate\" \"$rc\" /tmp/lucid-device-gate.log'"
 
       - name: What this run is evidence of
         if: always()
