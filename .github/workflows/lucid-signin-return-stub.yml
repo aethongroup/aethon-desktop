@@ -13,6 +13,31 @@ name: Sign-in return leg (stub provider)
 # of the Android project, and nothing published.
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag this proof is for. Names the evidence artifact <tag>-signin-return-evidence, which is what the control gate reads before it publishes.'
+        required: false
+        default: ''
+        type: string
+      plant:
+        description: 'fail plants a deliberate failure, so a release chain that requires this proof can be seen refusing one. Nothing else changes.'
+        required: false
+        default: 'none'
+        type: string
+  # Called by lucid-control-gate.yml, which cannot publish without this job's success. A proof that lives
+  # in a run somebody remembers is not a gate; this is the same harness, made a step a release passes through.
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release tag this proof is for; names the evidence artifact.'
+        required: false
+        default: ''
+        type: string
+      plant:
+        description: 'fail plants a deliberate failure so the caller can be seen refusing it.'
+        required: false
+        default: 'none'
+        type: string
   pull_request:
     paths:
       - 'tools/device/signin_stub/**'
@@ -31,6 +56,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: A planted failure, when the caller asks for one
+        # The only way to know a release chain really requires this proof is to watch it refuse one. This
+        # step makes the job fail on purpose, says so in its own line, and changes nothing else: the same
+        # harness would run below, and it does not get the chance.
+        if: ${{ inputs.plant == 'fail' }}
+        run: |
+          echo "PLANTED: this run was told to fail (plant=fail), so nothing below it ran and no proof was produced."
+          echo "         If a release published anyway, the requirement is not wired."
+          exit 1
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -93,6 +127,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: signin-return-stub-evidence
+          name: ${{ inputs.tag != '' && format('{0}-signin-return-evidence', inputs.tag) || 'signin-return-stub-evidence' }}
           path: /tmp/evidence
           if-no-files-found: warn

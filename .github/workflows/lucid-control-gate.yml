@@ -46,6 +46,11 @@ on:
         required: false
         default: 'false'
         type: string
+      stub_plant:
+        description: 'fail makes the stub-provider proof fail on purpose, so the refusal that stops a publish without it can be seen. Only meaningful with publish=true.'
+        required: false
+        default: 'none'
+        type: string
 
 permissions:
   contents: write
@@ -56,7 +61,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # THE RETURN LEG'S AUTOMATED HALF, AS A STEP THE RELEASE PASSES THROUGH.
+  # Until 15 December this proof was a run somebody remembered to dispatch: the harness existed, its green
+  # was quoted in release notes, and nothing stopped a release going out without it. A proof that is not a
+  # dependency is a story. This job is that dependency - the control job needs it, and the publish step
+  # refuses when it is not green.
+  signin_return:
+    uses: ./.github/workflows/lucid-signin-return-stub.yml
+    with:
+      tag: ${{ inputs.tag }}
+      plant: ${{ inputs.stub_plant }}
+
   control:
+    needs: [signin_return]
+    # always(), so this job still runs when the proof fails: the refusal has to be a sentence in the log of
+    # the run that wanted to publish, not a job that quietly never started.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -70,6 +90,27 @@ jobs:
           # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
           ref: ${{ github.sha }}
           path: harness
+      - name: A release cannot go out without a green stub-provider run
+        # First, before an emulator is taken, because this is a decision about whether this run may publish
+        # at all. The proof runs as its own job in this same workflow (signin_return), so "green" here means
+        # a run that happened for this dispatch, not an artifact someone else left behind.
+        shell: bash
+        run: |
+          set -e
+          RESULT="${{ needs.signin_return.result }}"
+          echo "the stub-provider run in this workflow: $RESULT"
+          if [ "${{ inputs.publish }}" != "true" ]; then
+            echo "NOT A PUBLISH RUN: publish=false, so this gate is measuring the app only. The requirement below applies to publish runs."
+            exit 0
+          fi
+          if [ "$RESULT" != "success" ]; then
+            echo "REFUSING to publish: this workflow's stub-provider run ended '$RESULT', so the app's half of the sign-in return leg has not been proved for ${{ inputs.tag }} and this release may not go public on this run."
+            echo "  That is a refusal, not a failure of the app: nothing below this line was measured, and nothing was published."
+            echo "  Read the signin_return job for its own sentence. If it was told to fail (stub_plant=fail), the requirement is working."
+            exit 1
+          fi
+          echo "PASS: the stub-provider run in this workflow is green, so the return leg's app half is proved with the provider replaced."
+
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -208,26 +249,24 @@ jobs:
             [ "$c" = "success" ] && GREEN=yes
           done
           [ "$GREEN" = yes ] || { echo "REFUSING to publish: every sign-in gate run for ${{ inputs.tag }} failed, so this build has not passed both gates."; exit 1; }
-          # THE RETURN LEG, AND WHY ITS ABSENCE IS NOT A REFUSAL. The sign-in gate proves the sheet opens
-          # inside the app and the screen changes; it cannot prove the account control shows a real email,
-          # because that needs a password and a password does not go into CI. Evidence for that half is a
-          # person's own sign-in, recorded once against the tag as <tag>-signin-return-evidence, and once is
-          # enough while the half itself does not change. Holding the release for it would put a step on the
-          # user's side every release; saying nothing would let a sheet-level pass read as "sign-in works".
-          # So this looks, prints which half it saw, and writes that sentence into the release body. The
-          # stub-provider proof (lucid-signin-return-stub todo) is the automated fix; until then this is the
-          # honest record, not a gate.
-          RETURN_RUNS=$(gh api "/repos/${{ github.repository }}/actions/artifacts?name=${{ inputs.tag }}-signin-return-evidence&per_page=100" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
-          RETURN_STATE=""
-          for r in ${RETURN_RUNS:-}; do
+          # THE RETURN LEG IS A DEPENDENCY NOW, NOT A NOTE. The signin_return job ran the stub harness in
+          # this same workflow, and its success is what let this step start. So the sentence written here
+          # says exactly what that proof covers and what it does not - the app's half, with the provider
+          # replaced - and names the provider exchange as uncovered, because a green that does not say what
+          # it did not measure becomes a lie the moment someone quotes it.
+          RETURN_STATE="${{ needs.signin_return.result }}"
+          PERSON_RUNS=$(gh api "/repos/${{ github.repository }}/actions/artifacts?name=${{ inputs.tag }}-signin-person-evidence&per_page=100" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
+          PERSON=""
+          for r in ${PERSON_RUNS:-}; do
             c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null || echo unknown)
-            echo "return-leg evidence run $r: conclusion ${c:-unknown}"
-            [ "$c" = "success" ] && RETURN_STATE="run $r"
+            echo "a person's sign-in evidence run $r: conclusion ${c:-unknown}"
+            [ "$c" = "success" ] && PERSON="run $r"
           done
-          if [ -n "$RETURN_STATE" ]; then
-            SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate), and the return leg is recorded in $RETURN_STATE."
+          SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate), and the app's half of the return leg is proved with the provider replaced by a local stub (stub-provider run in this workflow, $RETURN_STATE): the callback reaches the handler, the state check passes, the PKCE verifier matches the challenge, the token is stored, and the account control renders the test session's email. NOT COVERED by that proof: the provider exchange itself, a real account, and a real credential - nothing in this workflow contacts a provider."
+          if [ -n "$PERSON" ]; then
+            SIGNIN_LINE="$SIGNIN_LINE A person's own sign-in through the account control is recorded in $PERSON."
           else
-            SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate). The return leg - the account control showing a real email after a real sign-in - is NOT VERIFIED for this tag: no ${{ inputs.tag }}-signin-return-evidence artifact exists. That is not a failure of this release; it is the part no workflow can drive without a password."
+            SIGNIN_LINE="$SIGNIN_LINE A person's own sign-in through the account control is NOT measured for this tag."
           fi
           echo "$SIGNIN_LINE"
           # The body carries it, so the claim travels with the download rather than living in a run log
