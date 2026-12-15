@@ -430,7 +430,7 @@ jobs:
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
           cat mac/*.dmg.sha256
-          gh release create "$TAG" --repo ${{ github.repository }} --target "$GITHUB_SHA" --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
+          gh release create "$TAG" --draft --repo ${{ github.repository }} --target "$GITHUB_SHA" --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
           tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
           printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
           if [ "$tag_sha" != "$GITHUB_SHA" ]; then
@@ -447,6 +447,22 @@ jobs:
           gh release download "$TAG" --repo ${{ github.repository }} -p "*.dmg" -D /tmp/pubmac
           for f in mac/*.dmg; do n=$(basename "$f"); A=$(shasum -a 256 "$f" | cut -d' ' -f1); B=$(shasum -a 256 "/tmp/pubmac/$n" | cut -d' ' -f1); echo "$n built $A published $B"; [ "$A" = "$B" ] || { echo "FAIL: published $n is not the dmg this run built"; exit 1; }; done
           echo "PUBLISHED BYTES PASS"
+      - name: Publish the draft, now that its assets are verified by name
+        # The create carries --draft so a run cancelled mid-upload leaves a draft nobody can fetch instead of a tag
+        # behind its assets; the asset check above runs against the draft, which gh reads with the token, and this
+        # step makes it public before anything asks the router for it.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
+          if [ "$STATE" != "false" ]; then
+            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the router check below would ask for a tag nobody can fetch"
+            exit 1
+          fi
+          echo "published $TAG; isDraft=$STATE"
+
       - name: The router must serve this tag, as a field
         # The route's body carries two different things: "tag", the row the feed actually serves, and
         # "observed_tag", the newest tag the release list carries. A `grep -q "$TAG"` cannot tell them apart,
