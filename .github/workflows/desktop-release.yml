@@ -753,14 +753,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -1138,14 +1147,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -1519,14 +1537,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -2127,14 +2154,23 @@ jobs:
         # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
         # So the tree is the product's and the tooling is main's, taken from the commit this
         # workflow is running at.
+        #
+        # gate-common travels with tools/release for the same reason, and a release paid for it: on
+        # 2026-12-15 the note generator gained a fallback for a product that has never shipped macOS,
+        # main carried it, and this job still ran gate-common/release-notes.sh out of the product
+        # tree - a commit from before the fallback - so the release refused with the exact message the
+        # fallback had replaced. The workflow was new, the script it ran was old, and nothing in the
+        # log said which copy had spoken. A script that decides whether a release publishes is
+        # tooling, not tree.
         if: inputs.source_ref != ''
         shell: bash
         run: |
           set -e
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release gate-common
           test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
-          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
+          test -f gate-common/release-notes.sh || { echo "FAIL: gate-common from $GITHUB_SHA has no release-notes.sh, so this lane would run the product tree's copy of the note generator"; exit 1; }
+          echo "tooling from $GITHUB_SHA (tools/release and gate-common), tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         run: |
