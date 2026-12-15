@@ -502,6 +502,19 @@ jobs:
             s=$(timeout 60 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' || echo "unreadable/-")
             case "$s" in
               completed/success) CONCLUDED=1; break;;
+              completed/cancelled)
+                # Three states, not two. A run cancelled because a newer arrival took the edge-deploy slot
+                # is the queue working, and saying "did not end green" about it sends the next person to
+                # the publisher for a run that did nothing wrong. Measured 2026-12-15: run 1812 was
+                # cancelled at 6m16s with "Canceling since a higher priority waiting request for
+                # edge-deploy exists", the page itself landed, and this line was read as a failure.
+                echo "the page and feed regeneration was cancelled ($s): a newer arrival took the edge-deploy slot, which is the queue working rather than a publisher that failed. Asking whether a newer generation replaced it, and following that run if it is still going."
+                rc=0
+                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
+                cat /tmp/page-verdict.txt
+                bash tools/release/gate-exit.sh "the publisher run this page names" "$rc" /tmp/page-verdict.txt || exit $?
+                if [ "$rc" != 0 ]; then exit 1; fi
+                break;;
               completed/*)
                 echo "the page and feed regeneration did not end green ($s); asking whether a newer generation replaced it in the deploy queue"
                 rc=0
