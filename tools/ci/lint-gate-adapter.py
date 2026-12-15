@@ -58,47 +58,82 @@ READBACK = re.compile(r'gh\s+release\s+(view|download)\b|releases/(tags|assets|d
                       r'|gh\s+api\b[^\n]*releases')
 
 
-def gates():
-    """Scripts that can say could-not-measure: the ones the adapter exists for."""
-    out = set()
-    # Every tools/ directory, not just release and ci: a gate lives where its lane keeps it, and the first
-    # version of this lint scanned two of them and missed tools/android - which is how alhayat-pointer-watch
-    # went red on a 429 without ever appearing in the debt. A definition that reads two folders is a
-    # definition with a blind spot, and the blind spot is always where the next gate lands.
-    tools_root = os.path.join(ROOT, 'tools')
-    for d in sorted(os.listdir(tools_root)):
-        p = os.path.join(tools_root, d)
-        if not os.path.isdir(p):
+def _harness_scripts():
+    """(repo-relative path, whole text, text without comments, without quoted spans) for every script in the
+    shared harness:
+    tools/ and gate-common/, at any depth, including files that sit directly in either directory.
+
+    The path, not the bare name: two gates in different folders can share a basename (run.sh, migration.sh),
+    and a name on its own cannot say which one a workflow runs.
+
+    One walker for both questions this lint asks - which scripts are gates, and which write a release - so the
+    two cannot disagree about where the harness lives. Until 2026-12-15 it walked only the subdirectories of
+    tools/, so a script in gate-common/ was neither a gate nor a writer, and a file sitting directly in tools/
+    was invisible to both. gate-common/ is where the shared deploy and release-notes gates live; the lanes call
+    them from their workflows, and a gate that can exit 3 belongs in this lint wherever it sits.
+    """
+    for top in ('tools', 'gate-common'):
+        root = os.path.join(ROOT, top)
+        if not os.path.isdir(root):
             continue
-        for name in os.listdir(p):
-            if not name.endswith(('.mjs', '.sh', '.py')):
-                continue
-            try:
-                text = open(os.path.join(p, name), errors='replace').read()
-            except OSError:
-                continue
-            if EXIT3.search(text):
-                out.add(name)
-    return out
+        for dirpath, _, files in os.walk(root):
+            for name in sorted(files):
+                if not name.endswith(('.mjs', '.sh', '.py')):
+                    continue
+                try:
+                    text = open(os.path.join(dirpath, name), errors='replace').read()
+                except OSError:
+                    continue
+                code = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith(('#', '//', '*')))
+                # Double-quoted and backticked spans out: a script that prints the words "exit 3" in a message
+                # is describing a code, not returning it. verdict-summary.sh prints a sentence per code and was
+                # read as a gate for exactly that.
+                bare = re.sub(r'"[^"\n]*"|`[^`\n]*`', '', code)
+                rel = os.path.relpath(os.path.join(dirpath, name), ROOT).replace(os.sep, '/')
+                yield rel, text, code, bare
+
+
+def gates():
+    """Scripts that can say could-not-measure: the ones the adapter exists for.
+
+    Every harness directory, not just release and ci: a gate lives where its lane keeps it, and the first
+    version of this lint scanned two folders and missed tools/android - which is how alhayat-pointer-watch went
+    red on a 429 without ever appearing in the debt. A definition that reads some of the folders is a
+    definition with a blind spot, and the blind spot is always where the next gate lands.
+    """
+    # The whole text, comments and messages included. Narrowing this to code was tried on 2026-12-15 and lost
+    # four real gates: three say exit 3 in a `*)` case arm (the comment filter read the leading * as a comment)
+    # and wrapper-compile.sh returns 3 from a function. A gate is a script that can return could-not-run, and a
+    # script that prints the words is cheap to declare; a gate that is missed is the blind spot this lint exists
+    # to close.
+    return {rel for rel, text, _, _ in _harness_scripts() if EXIT3.search(text)}
 
 
 def _scripts():
-    """(name, code without comment lines) for every script under tools/. Comments are dropped so a script
-    that only writes about a mutation is not read as one."""
-    tools_root = os.path.join(ROOT, 'tools')
-    for d in sorted(os.listdir(tools_root)):
-        p = os.path.join(tools_root, d)
-        if not os.path.isdir(p):
-            continue
-        for name in os.listdir(p):
-            if not name.endswith(('.mjs', '.sh', '.py')):
-                continue
-            try:
-                text = open(os.path.join(p, name), errors='replace').read()
-            except OSError:
-                continue
-            code = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith(('#', '//', '*')))
-            yield name, code
+    """(repo-relative path, code without comment lines) for every script in the harness. Comments are dropped
+    so a script that only writes about a mutation is not read as one."""
+    for rel, _, code, _ in _harness_scripts():
+        yield rel, code
+
+
+def _name_index(paths):
+    """basename -> the paths with it, so a step that names a script without its folder is still read as that
+    script - but only when exactly one script has that name, because a guess is not a measurement."""
+    idx = {}
+    for rel in paths:
+        idx.setdefault(rel.rsplit('/', 1)[-1], []).append(rel)
+    return idx
+
+
+def runs_gate(step_text, rel, index):
+    """True when this step's command runs that script. The path decides it; a bare basename only counts when
+    the harness holds exactly one script by that name."""
+    if rel in step_text:
+        return True
+    base = rel.rsplit('/', 1)[-1]
+    if len(index.get(base, ())) == 1 and re.search(r'(?<![\w./-])' + re.escape(base) + r'\b', step_text):
+        return True
+    return False
 
 
 def mutation_path_scripts():
@@ -171,6 +206,7 @@ def offenders(gate_names, mutators=()):
     """
     found = {}
     exempt = []
+    index = _name_index(gate_names)
     wf_dir = os.path.join(ROOT, '.github', 'workflows')
     for name in sorted(os.listdir(wf_dir)):
         if not name.endswith(('.yml', '.yaml')):
@@ -183,8 +219,9 @@ def offenders(gate_names, mutators=()):
             text = open(path, errors='replace').read()
             if ADAPTER in text:
                 continue
+            index = _name_index(gate_names)
             for g in gate_names:
-                if re.search(r'tools/[a-z0-9-]+/' + re.escape(g) + r'\b', text):
+                if runs_gate(text, g, index):
                     found[name] = [('(unparsed file)', g)]
                     break
             continue
@@ -195,7 +232,7 @@ def offenders(gate_names, mutators=()):
                     continue
                 reads_back = any(READBACK.search(later) for _l, later in steps[i + 1:])
                 for g in gate_names:
-                    if not re.search(r'tools/[a-z0-9-]+/' + re.escape(g) + r'\b', text):
+                    if not runs_gate(text, g, index):
                         continue
                     if g in mutators and reads_back:
                         exempt.append((name, job_name, label, g))
@@ -211,7 +248,11 @@ def main():
     if not os.path.exists(DEBT):
         print(f'FAIL: {os.path.relpath(DEBT, ROOT)} is missing, so there is no record of which workflows still need the adapter')
         return 1
-    debt = {line.strip() for line in open(DEBT) if line.strip() and not line.startswith('#')}
+    # A row may carry a trailing reason after ' #': who owns it, what it runs raw, since when. A row that only
+    # says a workflow name is a row nobody can work off, and the count is what this file exists to shrink.
+    debt = {re.split(r'\s+#', line.strip(), 1)[0]
+            for line in open(DEBT)
+            if line.strip() and not line.startswith('#')}
     gateset = gates()
     if not gateset:
         print('FAIL: no gate script was found at all, which means this lint is reading nothing and its green would mean nothing')
@@ -253,11 +294,16 @@ def self_test():
 
     fails = 0
 
-    def tree(debt_lines, workflows, with_gate=True):
+    def tree(debt_lines, workflows, with_gate=True, extra=None):
         d = tempfile.mkdtemp()
         os.makedirs(os.path.join(d, 'tools', 'release'))
         os.makedirs(os.path.join(d, 'tools', 'ci'))
         os.makedirs(os.path.join(d, '.github', 'workflows'))
+        for rel, body in (extra or {}).items():
+            full = os.path.join(d, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, 'w') as fh:
+                fh.write(body)
         if with_gate:
             with open(os.path.join(d, 'tools', 'release', 'fake-gate.sh'), 'w') as fh:
                 fh.write('#!/usr/bin/env bash\nexit 3\n')
@@ -272,9 +318,9 @@ def self_test():
                 fh.write(body)
         return d
 
-    def case(label, want, debt_lines, workflows, with_gate=True):
+    def case(label, want, debt_lines, workflows, with_gate=True, extra=None):
         nonlocal fails
-        d = tree(debt_lines, workflows, with_gate)
+        d = tree(debt_lines, workflows, with_gate, extra)
         r = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', d],
                            capture_output=True, text=True)
         if r.returncode == want:
@@ -292,6 +338,8 @@ def self_test():
 
     case('an undeclared offender fails', 1, [], {'a.yml': raw})
     case('a declared offender passes', 0, ['a.yml'], {'a.yml': raw})
+    case('a row with a reason after it is still a declaration', 0,
+         ['a.yml  # 2026-12-15 the wrapper lane, runs tools/release/fake-gate.sh raw'], {'a.yml': raw})
     case('a declared line that is converted is stale', 1, ['b.yml'], {'b.yml': wrapped})
     # The hole this lint had: one converted step used to mark the whole workflow converted.
     mixed = head + ('      - name: wrapped\n        run: |\n          rc=0\n'
@@ -317,10 +365,27 @@ def self_test():
     case('a read-back before the publish does not exempt it', 1, [], {'g.yml': readback_first})
     case('a measuring gate beside a publish is still debt', 1, [], {'h.yml': measuring})
 
+    # Where the harness lives. Both questions this lint asks - is this a gate, does this write a release - used
+    # to walk only the subdirectories of tools/, so a shared gate in gate-common/ and a script sitting directly
+    # in tools/ were neither. 26 real scripts were invisible that way on 2026-12-15, including release-notes.sh,
+    # which writes release bodies and which this lint is partly about.
+    shared = '#!/usr/bin/env bash\nexit 3\n'
+    shared_pub = '#!/usr/bin/env bash\ngh release upload "$1" "$2"\nexit 3\n'
+    raw_shared = head + '      - name: raw\n        run: bash gate-common/fake-shared-gate.sh\n'
+    raw_top = head + '      - name: raw\n        run: bash tools/fake-top-gate.sh\n'
+    pub_shared = head + '      - name: publish\n        run: |\n          bash gate-common/fake-shared-publisher.sh "$TAG" out.apk\n'
+    case('a shared gate in gate-common/ run raw is debt', 1, [], {'i.yml': raw_shared},
+         extra={'gate-common/fake-shared-gate.sh': shared})
+    case('a gate sitting directly in tools/ run raw is debt', 1, [], {'j.yml': raw_top},
+         extra={'tools/fake-top-gate.sh': shared})
+    case('a release writer in gate-common/ is a publish, not check debt', 1, [], {'k.yml': pub_shared},
+         extra={'gate-common/fake-shared-publisher.sh': shared_pub})
+
     # A lint that found no gate script has read nothing, and its green would mean nothing.
     case('a tree with no gate script at all cannot pass', 1, [], {'d.yml': head + '      - name: nothing\n        run: echo hi\n'}, with_gate=False)
 
-    print(f'selftest passed: {9 - fails} cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
+    total = 13
+    print(f'selftest passed: {total - fails} cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
 
