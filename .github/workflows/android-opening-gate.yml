@@ -52,7 +52,7 @@ permissions:
 
 concurrency:
   group: opening-gate
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   opening:

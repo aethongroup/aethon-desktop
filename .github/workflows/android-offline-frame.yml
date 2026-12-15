@@ -90,7 +90,7 @@ concurrency:
   # (49299263913, cancelled 13:42 by run 49299999766). A cancelled measurement is a gap that reads like
   # a failure.
   group: frame-${{ github.workflow }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   frame:

@@ -66,7 +66,7 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ inputs.label }}
-  cancel-in-progress: false
+  cancel-in-progress: true
   # 2026-12-12, after a batch: this workflow is dispatched by hand, one run per product, and a cancelled
   # proof is a product whose evidence silently never existed. Nine dispatched together came back as seven
   # "completed / cancelled" and one real run, because every dispatch on the same ref shared one group.

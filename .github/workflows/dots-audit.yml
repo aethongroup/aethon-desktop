@@ -6,7 +6,7 @@ name: Window dots audit (a published Linux build)
 # a build that fails here needs a new cut with the fix.
 concurrency:
   group: dots-audit-${{ github.event.inputs.tag }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 on:
   workflow_dispatch:
     inputs:

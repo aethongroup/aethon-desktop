@@ -29,7 +29,7 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   # Named for what it does, not for the question it answers: it creates a draft release and deletes it, which is
   # a write, and a job id of `probe` classified it as a job that only looks - so the permission it needs read as

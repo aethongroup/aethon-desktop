@@ -33,7 +33,7 @@ permissions:
 
 concurrency:
   group: deskframes-${{ github.workflow }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   frames:

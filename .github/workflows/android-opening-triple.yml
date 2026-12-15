@@ -43,7 +43,7 @@ permissions:
   actions: read
 concurrency:
   group: opening-triple
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   triple:
     runs-on: ubuntu-latest

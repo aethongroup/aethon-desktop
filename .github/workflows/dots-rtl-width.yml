@@ -7,7 +7,7 @@ name: Window dots - physical left and 12x12, in English and Arabic, in the runni
 # evidence is the app as drawn, not the numbers alone.
 concurrency:
   group: dots-rtl-${{ inputs.tag }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 on:
   workflow_dispatch:
     inputs:

@@ -68,7 +68,7 @@ permissions:
   actions: read
 concurrency:
   group: android-launch-ratio-${{ github.sha }}-${{ inputs.known_bad }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   ratio:
     runs-on: ubuntu-latest

@@ -30,7 +30,7 @@ permissions:
 
 concurrency:
   group: main-push-audit-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   audit:

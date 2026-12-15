@@ -4,7 +4,7 @@ name: Almahdy desktop build (linux)
 # exit code is not the proof here: the picture and the app's own log are.
 concurrency:
   group: almahdy-desk-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions:
   contents: read
 on:

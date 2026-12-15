@@ -50,7 +50,7 @@ concurrency:
   # it has no business holding the publisher's queue slot. Serialised against itself, which is all it
   # needs.
   group: datum-dl-feed-probe
-  cancel-in-progress: false
+  cancel-in-progress: true
   # Which of the two costs the minutes, if this ever needs reading again: open the run that flipped the
   # pointer. The gap between the dispatch and that run's started_at is this group queueing behind an
   # earlier run; the step named "Generate the feeds from the release feed" is the generator itself, and

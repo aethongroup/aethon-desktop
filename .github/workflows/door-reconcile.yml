@@ -33,7 +33,7 @@ permissions:
   actions: write
 concurrency:
   group: door-reconcile
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   door:
     runs-on: ubuntu-latest

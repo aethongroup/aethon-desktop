@@ -6,7 +6,7 @@ name: ORION device probe (one APK, one script)
 # network and console log.
 concurrency:
   group: orion-diagnose-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

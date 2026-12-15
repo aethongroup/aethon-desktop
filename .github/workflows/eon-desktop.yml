@@ -59,7 +59,7 @@ concurrency:
   # trigger, and every run of it is a deliberate dispatch - so a duplicate dispatch is visible as its own run
   # rather than silently taking another cut's place.
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   guard:
     runs-on: ubuntu-latest
