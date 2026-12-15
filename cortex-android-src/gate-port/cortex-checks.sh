@@ -135,11 +135,39 @@ app_frame() {
 system_sheet_up() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -qiE "GrantPermissionsActivity|permissioncontroller"; }
 perm_granted() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -A3 "android.permission.$1" | grep -q "granted=true"; }
 ime_shown() { adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -m1 -o "mInputShown=[a-z]*" | cut -d= -f2; }
-ime_top() {
-  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '
-    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ /InputMethod/) }
+ime_top() { # top edge of the keyboard window, in device px, or empty
+  # Every InputMethod window, not the first one. Measured 2026-12-15 (run 49486974790): the first match was a
+  # window framed [0,0][360,800] - full screen - so this returned 0 and the composer row reported "the keyboard
+  # starts at 0" with the composer at 57-105, a red on a frame where the field sits at the top and the keyboard
+  # occupies the bottom third (ev/04-360-keyboard-up.png). The keyboard is the topmost InputMethod window that
+  # starts below the top of the screen, so the largest such top edge is the one to compare against; when none
+  # starts below the top, this prints nothing and the row says NOT MEASURED rather than inventing 0.
+  #
+  # TWO THINGS WERE STILL WRONG ON 2026-12-15. The header match was case-sensitive, so a window named after the
+  # package (com.google.android.inputmethod.latin/...) never matched and only a window literally named
+  # "InputMethod" did; and when nothing matched, the row gave up. It gave up twice on the same guest - runs
+  # 49523486540 and 49532884432 - while the photograph in ev/04-360-keyboard-up.png showed the composer sitting
+  # above the keyboard with nothing covered. The layout was right and the instrument was blind, and it threw its
+  # evidence away both times. So: match without regard to case, fall back to the IME inset frame that API 30+
+  # reports, and keep the dumps beside the screenshot every time this runs.
+  local win
+  mkdir -p ev 2>/dev/null
+  win=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')
+  [ -n "$win" ] && printf '%s\n' "$win" > ev/window-windows-ime.txt 2>/dev/null
+  TOP_FROM_WINDOWS=$(printf '%s\n' "$win" | awk '
+    /^  Window #[0-9]+ Window\{/ { inwin = (tolower($0) ~ /inputmethod/) }
     inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) {
-      s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ","); print tl[2]; exit } }'
+      s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ",");
+      if (tl[2] + 0 > best) best = tl[2] + 0 } }
+    END { if (best > 0) print best }')
+  if [ -n "${TOP_FROM_WINDOWS:-}" ]; then printf '%s\n' "$TOP_FROM_WINDOWS"; return 0; fi
+  adb shell dumpsys window 2>/dev/null | tr -d '\r' \
+    | awk 'tolower($0) ~ /insetssource/ && tolower($0) ~ /ime/' > ev/window-insets-ime.txt 2>/dev/null
+  awk '
+    { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) {
+        s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ",");
+        if (tl[2] + 0 > best) best = tl[2] + 0 } }
+    END { if (best > 0) print best }' ev/window-insets-ime.txt 2>/dev/null
 }
 band_lit() { # $1 raw frame, $2 y0, $3 y1
   python3 - "$1" "$2" "$3" <<'PYBAND'
