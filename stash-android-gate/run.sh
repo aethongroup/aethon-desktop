@@ -78,6 +78,49 @@ TAPPY
   esac
 }
 
+leave_player() { # leave PlayerActivity for the app's own screen, and say how many presses it took
+  # PlayerActivity has no back handler of its own, so Android's default finish() applies - but a VideoView
+  # with a MediaController puts a Panel window in front, and that panel takes the first back press to hide
+  # itself. On the 22:15 run the gate pressed back once, the panel ate it, and every row after that point ran
+  # with the player still in front: the back row found no sheet to close and the second download found no URL
+  # field, and both were reported NOT MEASURED about a screen the app was not on. So the presses are counted
+  # here and the caller says what it took, instead of one press and a sleep being read as "the player closed".
+  local i w top size dens sw shgt cx cy
+  PLAYER_PRESSES=0; PLAYER_LEFT=0; PLAYER_TOP=''
+  for i in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    PLAYER_PRESSES=$i
+    for w in 1 2 3; do
+      sleep 2
+      top=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')
+      case "$top" in
+        *PlayerActivity*) ;;
+        *) PLAYER_LEFT=1; PLAYER_TOP="$top"; return 0 ;;
+      esac
+    done
+  done
+  # The player carries a close control of its own (an X at the top right, PlayerActivity.java), which is the
+  # way out when a key does not land. Its position is read from the screen rather than assumed.
+  size=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+  dens=$(adb shell wm density 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p')
+  sw=$(printf '%s' "$size" | cut -d' ' -f1); shgt=$(printf '%s' "$size" | cut -d' ' -f2)
+  case "${sw:-}" in ''|*[!0-9]*) sw=1080 ;; esac
+  case "${shgt:-}" in ''|*[!0-9]*) shgt=1920 ;; esac
+  case "${dens:-}" in ''|*[!0-9]*) dens=420 ;; esac
+  # 16 dp from the right edge and 36 dp from the top, to the centre of a 36 dp box, in pixels.
+  cx=$(( sw - (16+18)*dens/160 ))
+  cy=$(( (36+18)*dens/160 ))
+  note "the player is still in front after $PLAYER_PRESSES back press(es), so its own close control is tapped at ${cx},${cy} (screen ${sw}x${shgt}, ${dens} dpi)"
+  adb shell input tap "$cx" "$cy" >/dev/null 2>&1
+  sleep 3
+  top=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')
+  PLAYER_TOP="$top"
+  case "$top" in
+    *PlayerActivity*) return 1 ;;
+    *) PLAYER_LEFT=1; return 0 ;;
+  esac
+}
+
 # Gate #33 died here: tap_text and audio_rows were defined near the end of this file, so every call
 # above that point ran a command that did not exist yet. The tap did nothing, the row blamed the app,
 # and when the new diagnostic read the variable the missing function never set, set -u killed the run.
@@ -1349,7 +1392,14 @@ PYC
           else
             fail "the sheet offered $PBTN, it was tapped, and in 12 s the app logged no player start and no player error (in front: ${FRONT:-unreadable}), so the file did not open"
           fi
-          adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 1
+          # Leaving the player is a step of its own, not a footnote: three rows downstream depend on the app
+          # being back on its own screen, and one press that the media controller swallowed made all three
+          # report about a screen the app was not on.
+          if leave_player; then
+            note "left the player: $PLAYER_PRESSES back press(es), in front now: ${PLAYER_TOP:-unreadable}"
+          else
+            unmeasured "the player would not close: $PLAYER_PRESSES back press(es) left PlayerActivity in front, and so did a tap at its own close control's position, so the rows that need the app's own screen below were not measured - in front: ${PLAYER_TOP:-unreadable}"
+          fi
         fi
       fi
     fi
@@ -2148,6 +2198,14 @@ else
     note "the app came back with no URL field (it is not on Home): pressing back once to close what is in front"
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 2
     ui 07-audio-after-back
+    # The back press may be all that was needed, and on the 22:15 run it was: the field was on the screen
+    # after it, the gate tapped Home anyway, the screen was already Home, and the row went red about two
+    # identical dumps of the right screen. Read the screen the back press produced before tapping anything.
+    AF=$(audio_field ev/ui-07-audio-after-back.xml)
+    if [ -n "$AF" ]; then
+      note "the back press was enough: the URL field is on the screen after it (ev/ui-07-audio-after-back.xml, $(stat -c%s ev/ui-07-audio-after-back.xml 2>/dev/null || echo 0) bytes), so no Home tap was needed and none was made"
+      cp ev/ui-07-audio-after-back.xml ev/ui-07-audio-home-back.xml 2>/dev/null || true
+    else
     TAPPED=""
     for LBL in Home الرئيسية; do
       if tap_text ev/ui-07-audio-after-back.xml "$LBL" >/dev/null 2>&1; then TAPPED="$LBL"; sleep 2; break; fi
@@ -2159,6 +2217,7 @@ else
     else
       note "no Home tab was tapped, so no verdict is given about the screen changing; the classes and texts below name what was on it"
       cp ev/ui-07-audio-after-back.xml ev/ui-07-audio-home-back.xml 2>/dev/null || true
+    fi
     fi
   fi
   if [ -z "$AF" ]; then
