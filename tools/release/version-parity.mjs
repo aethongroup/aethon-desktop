@@ -484,6 +484,13 @@ if (!isMain) {
     console.error('COULD-NOT-RUN: the release list came back empty, so nothing was compared. An empty read is not a fleet whose versions agree.');
     process.exit(3);
   }
+  /* A fixture run must never be readable as a finding about the world. On 2026-12-15 a synthetic release I
+     wrote for the self-test produced "(no published release)" for redline/desk, and I quoted it to main as
+     though the report had said it - while the real report had the row. The rows a fixture prints are labelled
+     here, on every line that leaves this file while VP_RELEASES_FIXTURE is set. */
+  const FIXTURE = Boolean(process.env.VP_RELEASES_FIXTURE);
+  const fixtureNote = FIXTURE ? 'FIXTURE ' + process.env.VP_RELEASES_FIXTURE + ': this describes a fixture, not the world - ' : '';
+  if (FIXTURE) console.log(`FIXTURE: reading releases from ${process.env.VP_RELEASES_FIXTURE}. Every row below describes that file, not a repository.`);
   const report = parityReport(REL, PRODUCTS, ONLY);
 
   // A versionName is only half of an Android release. A phone compares versionCodes, so the next cut
