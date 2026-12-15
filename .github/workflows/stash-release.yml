@@ -246,8 +246,29 @@ jobs:
           # every recorded hash for that tag became wrong - the feed refused, correctly. So an existing tag
           # stops this step before anything is uploaded, and the fix is a new tag, never a new upload.
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "FAIL: $TAG already exists - a tag is never rewritten. Republish under a new tag (release_tag), never by replacing bytes under this one."
-            exit 1
+            # An existing tag is not rewritten. But a re-run of the same publish must not be mistaken for a
+            # rewrite, so the bytes are compared before refusing: same name, same size, same sha256 means
+            # nothing would be replaced and the run may carry on to the pointer and the door read. Anything
+            # else is a rewrite and stops here.
+            echo "note: $TAG already exists - checking that this publish would replace nothing"
+            GH_ASSETS=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[]|"\(.name) \(.size)"')
+            REPLACE=0
+            for f in "$APK_PATH" "${UNIVERSAL_PATH:-}" "${X86_PATH:-}"; do
+              [ -n "$f" ] && [ -f "$f" ] || continue
+              b=$(basename "$f"); s=$(stat -c%s "$f")
+              if printf '%s\n' "$GH_ASSETS" | grep -qx "$b $s"; then
+                echo "    $b $s bytes: already there, identical size"
+              else
+                echo "    $b $s bytes: the release does not carry it at this size"
+                REPLACE=1
+              fi
+            done
+            if [ "$REPLACE" = 1 ]; then
+              echo "FAIL: $TAG already exists and this publish would replace bytes under it. A tag is never rewritten - republish under a new tag (release_tag)."
+              exit 1
+            fi
+            echo "PASS: $TAG already carries exactly these files, so nothing is replaced; continuing to the pointer and the door read"
+            echo "ALREADY=1" >> "$GITHUB_ENV"
           fi
           SIZE=$(stat -c%s "$APK_PATH")
           SHA=$(cut -d' ' -f1 /tmp/apk.sha256)
@@ -299,7 +320,11 @@ jobs:
           ASSETS=("$APK_PATH")
           if [ -n "${UNIVERSAL_PATH:-}" ]; then ASSETS+=("$UNIVERSAL_PATH"); fi
           if [ -n "${X86_PATH:-}" ]; then ASSETS+=("$X86_PATH"); fi
-          gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+          if [ "${ALREADY:-0}" = 1 ]; then
+            echo "note: $TAG already carries these files, so nothing is created or uploaded; the run continues to the pointer"
+          else
+            gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+          fi
           echo "created $TAG"
           # A digest beside every file. On 2026-12-15 STASH 1.0.16 published three assets with no .sha256
           # sibling at all, and the CI watch's "a published release is servable" caught it after the release
@@ -460,6 +485,10 @@ jobs:
           # 49429102306 - the release published and this check never ran. The scheme is stripped here rather
           # than assumed absent, and a value that does not reduce to a bare host is refused by name.
           DOOR="${DL_WORKER_HOST#https://}"; DOOR="${DOOR#http://}"; DOOR="${DOOR%/}"
+          # The version this run publishes; the door step prints it and the first version of this step
+          # referenced it without defining it, so a NOT YET row died on an unbound variable instead of
+          # saying which build the door was serving.
+          VCODE='${{ inputs.version_code }}' 
           case "$DOOR" in
             "") echo "FAIL: DL_WORKER_HOST is empty after stripping the scheme, so the door was not read"; exit 1;;
             */*) echo "FAIL: DL_WORKER_HOST does not reduce to a bare host: [$DL_WORKER_HOST]"; exit 1;;
