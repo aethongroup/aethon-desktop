@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
   try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){}return true;}
 
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
- });web.loadUrl(HOME);
+ });web.loadUrl(HOME);authReturn(getIntent());
   if(getIntent()!=null&&getIntent().getBooleanExtra("aethon_console_probe",false)){final WebView pv=web;pv.postDelayed(new Runnable(){public void run(){pv.evaluateJavascript("console.log('console-gate probe: this line came from the page')",null);}},3000);}
   fitSystemBars();}
  // The web build this APK carries, written into the payload by tools/release/gate/web-parity.sh at
@@ -169,8 +169,11 @@ private void ownLaunchMark(){
     String t=d.getQueryParameter("token");
     if(t==null||t.isEmpty())return;
     final String js="try{localStorage.setItem('sx-key',"+org.json.JSONObject.quote(t)+");}catch(e){}";
-    web.post(new Runnable(){public void run(){web.evaluateJavascript(js,null);web.postDelayed(new Runnable(){public void run(){web.loadUrl(HOME);authReturn(getIntent());}},250);}});
+    web.post(new Runnable(){public void run(){web.evaluateJavascript(js,null);web.postDelayed(new Runnable(){public void run(){web.loadUrl(HOME);}},250);}});
     Log.i("SENTRIX","sign-in returned to the app");
+    /* Read it back out of the page instead of trusting the write: the gate fires a synthetic
+       aethon-ident://auth?token=test at the installed app and needs a line to grep. Length, never the token. */
+    web.postDelayed(new Runnable(){public void run(){web.evaluateJavascript("(function(){try{var v=localStorage.getItem('sx-key')||'';return 'len='+v.length}catch(e){return 'err'}})()",new android.webkit.ValueCallback<String>(){public void onReceiveValue(String v){Log.i("SENTRIX","sign-in return: sx-key "+v);}});}},700);
    }catch(Throwable e){Log.w("SENTRIX","sign-in return failed: "+e);}
   }
   /* Chrome Custom Tabs where Chrome is present, the default browser otherwise: Google refuses an embedded

@@ -1,0 +1,58 @@
+name: Sentrix sign-in return gate
+# One question, answered on a device and needing no deploy: does a synthetic aethon-ident://auth?token=test
+# fired at the installed app reach onNewIntent and land in the page's storage?
+#
+# This is the app half of the IDENT sign-in return on its own. The server half (?app=1 -> a 302 to the
+# scheme) needs the console deployed, and this gate deliberately does not depend on it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/sentrix/**'
+      - 'tools/device/sentrix_signin_return_run.sh'
+      - '.github/workflows/sentrix-signin-return-gate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentrix-signin-return-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build and sign a test APK
+        run: |
+          set -e
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -alias sx -storepass testpass \
+            -keypass testpass -keyalg RSA -keysize 2048 -validity 365 -dname "CN=test" >/dev/null 2>&1
+          printf 'testpass' > "$RUNNER_TEMP/test-pass"
+          cd android/sentrix
+          SDK="$ANDROID_HOME" KS="$RUNNER_TEMP/test.jks" KS_PASS_FILE="$RUNNER_TEMP/test-pass" \
+            VC=9001 VN=0.0.1 ./build.sh
+          test -f Sentrix-Android-0.0.1.apk || { echo "FAIL: the build produced no APK"; exit 1; }
+          echo "APK: $(stat -c%s Sentrix-Android-0.0.1.apk) bytes"
+          cp Sentrix-Android-0.0.1.apk "$RUNNER_TEMP/sentrix.apk"
+
+      - name: Fire the return at the installed app
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          app-id: app.sentrix
+          script: bash tools/device/sentrix_signin_return_run.sh "$RUNNER_TEMP/sentrix.apk"
