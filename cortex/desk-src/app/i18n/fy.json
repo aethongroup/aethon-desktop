@@ -378,7 +378,7 @@
  "Fit": "Passe",
  "Flashlight": "Zaklamp",
  "Flip through your windows": "Flip troch jo finsters",
- "Fog": "Fog",
+ "Fog": "De wolk",
  "Folder name": "Map namme",
  "Forest": "Wâld",
  "Forward": "Foarút",
@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Der wurdt neat lêzen oant jo in bestân kieze.",
  "Notification access": "Notifikaasje tagong",
  "Notifications": "Notifikaasjes",
+ "Notifications from CORTEX and your apps appear here.": "Notifikaasjes fan CORTEX en jo apps komme hjir.",
  "OFF": "ÚT",
  "OFFLINE": "Yn offline",
  "ON": "OP",
@@ -935,7 +936,7 @@
  "Stored locally in this browser. CORTEX CLOUD sync is a later milestone.": "Opslein lokaal yn dizze browser. CORTEX CLOUD syngronisaasje is in lettere mylpeal.",
  "Stored on this device": "Opslein op dit apparaat",
  "Storefront": "Storefront",
- "Storm": "Storm",
+ "Storm": "De storm",
  "Stream failed. Press next.": "Stream mislearre. Druk op folgjende.",
  "Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.": "Studio (slepe en drop) & Developer Studio (SDK / API) binne plande mylpealen, noch net boud.",
  "Studio is an early top-down editor; Developer Studio (SDK/API) is a planned milestone.": "Studio is in betiid top-down editor; Developer Studio (SDK / API) is in plande mylpeal.",
@@ -1152,8 +1153,9 @@
  "visits": "besites",
  "visits on this device": "besites op dit apparaat",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Mear",
- "Notifications from CORTEX and your apps appear here.": "Notifikaasjes fan CORTEX en jo apps ferskine hjir.",
  "More actions": "Mear aksjes",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "Mear",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "Press again to erase everything on this device": "Druk opnieuw om alles op dit apparaat te ferwiderjen",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Skip dit en it paneel bliuwt leauwe: CORTEX sjen allinich syn eigen notifikaasjes, en niks fan jo telefoan berikt it."
 }

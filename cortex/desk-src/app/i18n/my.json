@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "သင်က ဖိုင်တစ်ခု မရွေးမချင်း ဘာမှ မဖတ်ပါ။",
  "Notification access": "အကြောင်းကြားချက်ဝင်ရောက်ခွင့်",
  "Notifications": "အသိပေးချက်များ",
+ "Notifications from CORTEX and your apps appear here.": "အဆိုပါ CORTEX နှင့်သင့်ရဲ့ app များ၏သတင်းအချက်အလက်များကိုဒီမှာပြောပါတယ်.",
  "OFF": "ပိတ်ပါ။",
  "OFFLINE": "အော့ဖ်လိုင်း",
  "ON": "ဖွင့်ထားသည်။",
@@ -1152,8 +1153,7 @@
  "visits": "လည်ပတ်မှုများ",
  "visits on this device": "ဤစက်ပစ္စည်းပေါ်တွင် လည်ပတ်မှုများ",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX ကွန်ယက် ပြားချက်နှင့် ညီမျှစေခြင်း",
- "More": "နောက်ထပ်",
- "Notifications from CORTEX and your apps appear here.": "CORTEX မှ အကြောင်းကြားချက်များ နှင့် သင့်အက်ပ်များ ဤနေရာတွင် ပေါ်လာပါသည်။",
  "More actions": "လုပ်ဆောင်ချက်တွေ ပိုများတယ်။",
+ "More": "နောက်ထပ်",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

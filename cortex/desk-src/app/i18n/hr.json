@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ništa se ne čita dok ne odaberete datoteku.",
  "Notification access": "Pristup obavijestima",
  "Notifications": "Obavijesti",
+ "Notifications from CORTEX and your apps appear here.": "Obavijesti CORTEX-a i vaših aplikacija pojavljuju se ovdje.",
  "OFF": "ISKLJUČENO",
  "OFFLINE": "OFFLINE",
  "ON": "NA",
@@ -1152,9 +1153,17 @@
  "visits": "posjeta",
  "visits on this device": "posjeta na ovom uređaju",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Više",
- "Notifications from CORTEX and your apps appear here.": "Ovdje se pojavljuju obavijesti od CORTEX-a i vaših aplikacija.",
  "More actions": "Više akcija",
+ "More": "Više",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna.Što imate još uvijek radi."
+ "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna.Što imate još uvijek radi.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Postavke > Aplikacije > CORTEX > tri točke (vrhovno desno) > Dopustite ograničene postavke.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "Postavke > Obavijesti > Pristup obavijestima > CORTEX > On, a zatim Dopustite.",
+ "Press again to delete": "Pritisnite ponovno za brisanje",
+ "Press again to erase everything on this device": "Pritisnite ponovno kako biste izbrisali sve na ovom uređaju",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Preskočite ovo i ploča ostaje prazna: CORTEX prikazuje samo vlastite obavijesti, a ništa od vašeg telefona ne stiže do njega.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Politika privatnosti i uvjeti korištenja, na engleskom i arapskom jeziku.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Uključite CORTEX u pristup obavijestima. Ako je siva, prvo otvorite informacije o aplikaciji: tri točke, a zatim dopustite ograničene postavke.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 i noviji čuva sljedeći korak sivenim dok se ovo ne omogući, jer je CORTEX instaliran iz datoteke umjesto iz Playa.",
+ "Turn on phone notifications - two screens": "Uključi obavijesti na telefonu - dvije ekrana"
 }

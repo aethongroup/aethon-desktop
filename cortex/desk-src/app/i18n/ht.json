@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Anyen pa li jiskaske w chwazi yon fichye.",
  "Notification access": "Aksè notifikasyon",
  "Notifications": "Notifikasyon",
+ "Notifications from CORTEX and your apps appear here.": "Notifikasyon soti nan CORTEX ak aplikasyon ou yo parèt isit la.",
  "OFF": "OFF",
  "OFFLINE": "Offline nan",
  "ON": "ON",
@@ -1152,9 +1153,12 @@
  "visits": "vizit",
  "visits on this device": "vizit sou aparèy sa a",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Plis",
- "Notifications from CORTEX and your apps appear here.": "Notifikasyon ki soti nan CORTEX ak aplikasyon ou yo parèt isit la.",
  "More actions": "Plis aksyon",
+ "More": "Plis",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Vèsyon an nouvo se pa disponib ankò. Ki sa ou gen toujou ap travay."
+ "The new version is not available yet. What you have still works.": "Vèsyon an nouvo se pa disponib ankò. Ki sa ou gen toujou ap travay.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "1. Règleman > Apps > CORTEX > twa pwen (nan tèt dwat) > Pèmèt opsyon restriksyon.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 ak pi bon pase kenbe etap la pwochen grès jiska sa a se sou, paske CORTEX te enstale soti nan yon dosye anpa soti nan Play.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Si ou pase sa a, panèl la ap rete vid: CORTEX montre sèlman notifications pwòp li yo, ak pa gen anyen soti nan telefòn ou rive nan li.",
+ "Turn on phone notifications - two screens": "Kòmanse alèt telefòn - de ekran"
 }

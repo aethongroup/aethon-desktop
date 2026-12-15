@@ -460,6 +460,22 @@ jobs:
         # read back - so the check is the cheap half and the copies stay.
         run: python3 tools/ci/lint-keystore-environment.py
 
+  desk-copy:
+    name: The desktop shell's copy of the site is the site build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: cortex/desk-src/app is the site build, or the files that are not are named
+        shell: bash
+        # A hand-kept copy of a generated tree goes stale in silence. Measured 2026-12-15: CORTEX's desk copy
+        # still carried the six :has() rules that had just been removed from the site - rules that are silently
+        # dead on any WebView older than Chrome 105 - and was missing 109 files the site's own index.html asks
+        # for (cortex-mix.css, vendor/two-press.js, the Arabic fonts, a third of the i18n packs). Nothing failed,
+        # because nothing compared them. tools/release/desk-copy.mjs records the site build the copy was synced
+        # from next to it, and this is the commit-time answer when the two disagree.
+        run: node tools/release/desk-copy.mjs .
+
   publish-coverage-record:
     name: A cancelled run says which run covered its commit
     permissions:

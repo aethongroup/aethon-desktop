@@ -521,7 +521,7 @@
  "MFA disable failed: ": "MFA mateni gagal:",
  "MFA enabled. Save these 10 one-time recovery codes now. They will not be shown again: ": "MFA diaktifake. Simpen 10 kode pemulihan siji-wektu iki saiki. Dheweke ora bakal ditampilake maneh:",
  "MFA setup failed: ": "Persiyapan MFA gagal:",
- "Maghrib": "Maghrib",
+ "Maghrib": "ꦩꦒꦿꦶꦧ꧀",
  "Maintenance": "Pangopènan",
  "Maintenance complete. Removed ": "Maintenance rampung. Dibusak",
  "Manage package records, versions and rollback history": "Ngatur cathetan paket, versi lan riwayat rollback",
@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ora ana sing diwaca nganti sampeyan milih berkas.",
  "Notification access": "Akses notifikasi",
  "Notifications": "Kabar",
+ "Notifications from CORTEX and your apps appear here.": "Notipikasyon gikan sa CORTEX ug sa imong mga app makita diri.",
  "OFF": "OFF",
  "OFFLINE": "OFFLINE",
  "ON": "ON",
@@ -1152,7 +1153,6 @@
  "visits": "kunjungan",
  "visits on this device": "kunjungan ing piranti iki",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ Identitas & Sinkronisasi Cloud CORTEX",
- "Notifications from CORTEX and your apps appear here.": "Kabar saka CORTEX lan aplikasi sampeyan katon ing kene.",
  "More actions": "Tumindak liyane",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

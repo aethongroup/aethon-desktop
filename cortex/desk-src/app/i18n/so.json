@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Waxba lama akhriyo ilaa aad fayl doorato.",
  "Notification access": "Helitaanka wargelinta",
  "Notifications": "Ogeysiisyada",
+ "Notifications from CORTEX and your apps appear here.": "Noocyada ka mid ah CORTEX iyo app-ka waa mid ka mid ah.",
  "OFF": "DAMN",
  "OFFLINE": "AKHRISKA",
  "ON": "DAAR",
@@ -1152,8 +1153,7 @@
  "visits": "booqashooyin",
  "visits on this device": "booqashooyinka qalabkan",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Wax badan",
- "Notifications from CORTEX and your apps appear here.": "Ogeysiisyada CORTEX iyo abkaaga ayaa halkan ka muuqda.",
  "More actions": "Falalka badan",
+ "More": "Wax badan",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

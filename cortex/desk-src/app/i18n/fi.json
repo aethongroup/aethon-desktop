@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Mitään ei lueta ennen kuin valitset tiedoston.",
  "Notification access": "Ilmoitusten käyttöoikeus",
  "Notifications": "Ilmoitukset",
+ "Notifications from CORTEX and your apps appear here.": "CORTEXin ja sovellusten ilmoitukset näkyvät täällä.",
  "OFF": "POIS",
  "OFFLINE": "Offlinea",
  "ON": "PÄÄLLÄ",
@@ -1152,9 +1153,13 @@
  "visits": "vierailuja",
  "visits on this device": "vierailuja tällä laitteella",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Lisää",
- "Notifications from CORTEX and your apps appear here.": "CORTEXin ja sovelluksiesi ilmoitukset näkyvät täällä.",
  "More actions": "Lisää toimintoja",
+ "More": "Lisää",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Uusi versio ei ole vielä saatavilla. Mitä sinulla on, toimii edelleen."
+ "The new version is not available yet. What you have still works.": "Uusi versio ei ole vielä saatavilla. Mitä sinulla on, toimii edelleen.",
+ "Press again to erase everything on this device": "Paina uudelleen poistaaksesi kaiken tällä laitteella",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Ohita tämä ja paneeli pysyy tyhjänä: CORTEX näyttää vain omat ilmoituksensa, eikä mikään puhelimestasi tavoita sitä.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Tietosuojakäytäntö ja käyttöehdot ovat englanniksi ja arabiaksi.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Ota CORTEX käyttöön Ilmoitussovelluksessa. Jos se on harmaaksi, avaa ensin sovelluksen tiedot: kolme pistettä, sitten Salli rajoitetut asetukset.",
+ "Turn on phone notifications - two screens": "Käynnistä puhelimen ilmoitukset - kaksi näyttöä"
 }

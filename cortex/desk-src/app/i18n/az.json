@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Fayl seçməyincə heç nə oxunmur.",
  "Notification access": "Bildiriş girişi",
  "Notifications": "Bildirişlər",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX və tətbiqlərinizdən bildirişlər burada görünür.",
  "OFF": "OFF",
  "OFFLINE": "Offline xəbər",
  "ON": "ON",
@@ -1152,8 +1153,11 @@
  "visits": "ziyarətlər",
  "visits on this device": "bu cihazda ziyarətlər",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Daha çox",
- "Notifications from CORTEX and your apps appear here.": "CORTEX və tətbiqlərinizdən bildirişlər burada görünür.",
  "More actions": "Daha çox hərəkət",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "Daha çox",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Bunu keçib panel boş qalır: CORTEX yalnız öz bildirimlərini göstərər və telefonunuzdan heç bir şey ona çatmaz.",
+ "Turn on phone notifications - two screens": "Telefon xəbərləri açın - iki ekran",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. Parametrlər > Bildirişlər > Bildirişə giriş > CORTEX > Aç, sonra İcazə ver",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Məxfilik siyasəti və istifadə şərtləri, ingilis və ərəb dillərində. Onlar yeni vərəqədə açılır."
 }

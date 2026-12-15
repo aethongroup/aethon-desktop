@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "तुम्ही फाइल निवडेपर्यंत काहीही वाचले जात नाही.",
  "Notification access": "सूचना प्रवेश",
  "Notifications": "सूचना",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX आणि आपल्या ऐप्सद्वारे सूचना इथे दिसतात.",
  "OFF": "बंद",
  "OFFLINE": "ऑफलाइन",
  "ON": "चालू",
@@ -1152,9 +1153,11 @@
  "visits": "भेटी",
  "visits on this device": "या डिव्हाइसवर भेटी",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX क्लाउड आयडेंटिटी आणि सिंक",
- "More": "अधिक",
- "Notifications from CORTEX and your apps appear here.": "CORTEX कडील सूचना आणि तुमचे ॲप्स येथे दिसतात.",
  "More actions": "अधिक क्रिया",
+ "More": "अधिक",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "नवीन संस्करण अजूनही उपलब्ध नाही."
+ "The new version is not available yet. What you have still works.": "नवीन संस्करण अजूनही उपलब्ध नाही.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "हे सोडवा आणि पॅनल खाली राहील: CORTEX फक्त आपल्या स्वतःच्या सूचना दाखवते, आणि आपल्या फोनपासून काहीही त्याला पोहोचत नाही.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "गोपनीयता धोरण आणि वापर नियम, इंग्रजी आणि अरबी मध्ये.",
+ "Turn on phone notifications - two screens": "फोनचे संदेश चालू करा - दोन स्क्रीन"
 }

@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ਜਦ ਤੱਕ ਤੁਸੀਂ ਫ਼ਾਈਲ ਨਹੀਂ ਚੁਣਦੇ ਕੁਝ ਨਹੀਂ ਪੜ੍ਹਿਆ ਜਾਂਦਾ।",
  "Notification access": "ਸੂਚਨਾ ਪਹੁੰਚ",
  "Notifications": "ਸੂਚਨਾਵਾਂ",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX ਅਤੇ ਆਪਣੇ ਐਪਲੀਕੇਸ਼ਨਾਂ ਤੋਂ ਨੈੱਟਵਰਕ ਇੱਥੇ ਹੋ ਸਕਦੀ ਹੈ.",
  "OFF": "ਬੰਦ",
  "OFFLINE": "ਔਫਲਾਈਨ",
  "ON": "ਚਾਲੂ",
@@ -1152,9 +1153,9 @@
  "visits": "ਮੁਲਾਕਾਤਾਂ",
  "visits on this device": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਮੁਲਾਕਾਤਾਂ",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "ਹੋਰ",
- "Notifications from CORTEX and your apps appear here.": "CORTEX ਤੋਂ ਸੂਚਨਾਵਾਂ ਅਤੇ ਤੁਹਾਡੀਆਂ ਐਪਾਂ ਇੱਥੇ ਦਿਖਾਈ ਦਿੰਦੀਆਂ ਹਨ।",
  "More actions": "ਹੋਰ ਕਾਰਵਾਈਆਂ",
+ "More": "ਹੋਰ",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "ਨਿਊ ਵਰਜਨ ਹੁਣ ਵੀ ਉਪਲੱਬਧ ਨਹੀ ਹੈ. ਤੁਹਾਨੂੰ ਹੈ, ਜੋ ਕਿ ਹੁਣ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ."
+ "The new version is not available yet. What you have still works.": "ਨਿਊ ਵਰਜਨ ਹੁਣ ਵੀ ਉਪਲੱਬਧ ਨਹੀ ਹੈ. ਤੁਹਾਨੂੰ ਹੈ, ਜੋ ਕਿ ਹੁਣ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ.",
+ "Turn on phone notifications - two screens": "ਫੋਨ ਨੈੱਟਵਰਕ ਚਲਾਓ - ਦੋ ਸਕਰੀਨ"
 }

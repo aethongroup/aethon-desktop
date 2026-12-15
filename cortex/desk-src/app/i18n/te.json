@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "మీరు ఫైల్ ఎంచుకునే వరకు ఏమీ చదవబడదు.",
  "Notification access": "నోటిఫికేషన్ యాక్సెస్",
  "Notifications": "నోటిఫికేషన్‌లు",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX, మీ యాప్‌ల నుండి నోటిఫికేషన్‌లు ఇక్కడ కనిపిస్తాయి.",
  "OFF": "ఆఫ్",
  "OFFLINE": "ఆఫ్‌లైన్",
  "ON": "ఆన్",
@@ -1152,8 +1153,7 @@
  "visits": "సందర్శనలు",
  "visits on this device": "ఈ పరికరంలో సందర్శనలు",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX క్లౌడ్ ఐడెంటిటీ & సింక్",
- "More": "మరిన్ని",
- "Notifications from CORTEX and your apps appear here.": "CORTEX మరియు మీ యాప్‌ల నుండి నోటిఫికేషన్‌లు ఇక్కడ కనిపిస్తాయి.",
  "More actions": "మరిన్ని చర్యలు",
+ "More": "మరిన్ని",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

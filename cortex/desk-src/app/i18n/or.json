@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ଆପଣ ଏକ ଫାଇଲ ନବାଛିବା ପର୍ଯ୍ୟନ୍ତ କିଛି ପଢାଯାଏ ନାହିଁ।",
  "Notification access": "ବିଜ୍ଞପ୍ତି ପ୍ରବେଶ",
  "Notifications": "ବିଜ୍ଞପ୍ତିଗୁଡିକ",
+ "Notifications from CORTEX and your apps appear here.": "Notifications from CORTEX and your apps appear here.",
  "OFF": "ବନ୍ଦ",
  "OFFLINE": "ଅଫଲାଇନ୍ |",
  "ON": "ଚାଲୁ",
@@ -1152,8 +1153,7 @@
  "visits": "ପରିଦର୍ଶନ",
  "visits on this device": "ଏହି ଉପକରଣରେ ପରିଦର୍ଶନ କରନ୍ତୁ |",
  "☁️ CORTEX Cloud Identity & Sync": "CORTEX କ୍ଲାଉଡ୍ ପରିଚୟ ଏବଂ ସିଙ୍କ୍ |",
- "More": "ଅଧିକ",
- "Notifications from CORTEX and your apps appear here.": "CORTEX ଏବଂ ଆପଣଙ୍କର ଆପ୍ସରୁ ବିଜ୍ଞପ୍ତି ଏଠାରେ ଦେଖାଯାଏ |",
  "More actions": "ଅଧିକ କ୍ରିୟା",
+ "More": "ଅଧିକ",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

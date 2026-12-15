@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "파일을 고르기 전에는 아무것도 읽지 않습니다.",
  "Notification access": "알림 액세스",
  "Notifications": "알림",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX 및 앱의 알림은 여기에 표시됩니다.",
  "OFF": "끔",
  "OFFLINE": "오프라인",
  "ON": "에",
@@ -1152,9 +1153,10 @@
  "visits": "방문",
  "visits on this device": "이 기기에서의 방문",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX 클라우드 ID 및 동기화",
- "More": "더",
- "Notifications from CORTEX and your apps appear here.": "CORTEX 및 앱의 알림이 여기에 표시됩니다.",
  "More actions": "추가 작업",
+ "More": "더",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "새 버전은 아직 사용할 수 없습니다.당신이 가지고있는 것은 여전히 작동합니다."
+ "The new version is not available yet. What you have still works.": "새 버전은 아직 사용할 수 없습니다.당신이 가지고있는 것은 여전히 작동합니다.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "설정 > 알림 > 알림 액세스 > CORTEX > 켜기, 그 다음 허용.",
+ "Press again to erase everything on this device": "이 장치에서 모든 것을 삭제하려면 다시 누르십시오."
 }

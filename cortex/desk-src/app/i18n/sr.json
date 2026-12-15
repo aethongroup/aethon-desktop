@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ништа се не чита док не изаберете датотеку.",
  "Notification access": "Приступ обавештењима",
  "Notifications": "Обавештења",
+ "Notifications from CORTEX and your apps appear here.": "Обавештења из CORTEX-а и ваших апликација се појављују овде.",
  "OFF": "ОФФ",
  "OFFLINE": "ОФФЛИНЕ",
  "ON": "ОН",
@@ -1152,9 +1153,9 @@
  "visits": "посете",
  "visits on this device": "посете на овом уређају",
  "☁️ CORTEX Cloud Identity & Sync": "☁ CORTEX Цлоуд Идентити & Синц",
- "More": "Више",
- "Notifications from CORTEX and your apps appear here.": "Овде се појављују обавештења од CORTEX-а и ваших апликација.",
  "More actions": "Више акција",
+ "More": "Више",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Нова верзија још није доступна. Оно што имате још увек ради."
+ "The new version is not available yet. What you have still works.": "Нова верзија још није доступна. Оно што имате још увек ради.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Политика приватности и услови коришћења, на енглеском и арапском језику."
 }

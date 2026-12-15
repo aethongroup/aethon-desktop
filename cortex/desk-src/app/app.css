@@ -1,45 +1,3 @@
-/* The Arabic text face, for body copy. Same shape as the display companion above and for the same reason: the
-   text stack is built from faces that carry no Arabic glyph, so body text in Arabic was drawn by the device.
-   The unicode-range keeps it off Latin. Amiri is the family already shipped with this product. */
-@font-face {
-  font-family: "CORTEX Arabic Text";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/amiri-ar-400.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
-}
-@font-face {
-  font-family: "CORTEX Arabic Text";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/amiri-ar-700.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
-}
-
-/* --- The Arabic display face -----------------------------------------------------------------
-   Copied from the site, which is the one that was wired correctly: the display stack starts with faces that
-   carry no Arabic glyph, so before this an Arabic heading was resolved glyph by glyph from the device. The
-   unicode-range keeps the companion off Latin words inside an Arabic heading - those stay in the Latin
-   display face, which is what should happen - so this cannot be simplified into one stack. SIL Open Font
-   License 1.1, file next to this stylesheet. */
-@font-face {
-  font-family: "CORTEX Arabic Display";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/amiri-ar-400.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
-}
-@font-face {
-  font-family: "CORTEX Arabic Display";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/amiri-ar-700.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
-}
 * { box-sizing: border-box; }
 :root {
   --accent: #10b981;
@@ -393,13 +351,18 @@ label input { display: block; width: 100%; margin-top: 6px; padding: 11px 13px; 
 .os-dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 16px; padding: 10px 16px; border-radius: 26px; background: rgba(14,20,40,.72); backdrop-filter: blur(14px); border: 1px solid rgba(140,170,255,.2); z-index: 5; }
 .os-dock .dock-icon { background: none; border: 0; padding: 0; }
 .os-dock .ai-glyph { display: grid; place-items: center; width: 54px; height: 54px; font-size: 27px; border-radius: 15px; background: color-mix(in srgb, var(--accent) 22%, #121a30); }
-#root:has(.window:not(.min)) .os-dock { display: none; }
+/* body[data-win] is written by the window manager (src/windows.js, syncWinState), not by :has(). A WebView
+   older than Chrome 105 drops a rule whose selector it cannot parse, and :has() is one of those: measured
+   2026-12-15, the open-proof emulator's own console said "Failed to execute 'querySelector' on 'Document':
+   '#root:has(.window:not(.min))' is not a valid selector", and on that device the dock was drawn over an
+   open settings sheet while the same build hid it on a newer WebView. One attribute, one writer. */
+body[data-win="open"] .os-dock { display: none; }
 
 /* ===== v1.3 premium redesign ===== */
-:root { --font: "CORTEX Arabic Text", "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", "Hiragino Sans", "Microsoft YaHei", sans-serif; --glass: rgba(255,255,255,.07); --glass-b: rgba(255,255,255,.14); --blob1: #3b5bff; --blob2: #14c8b4; }
+:root { --font: "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", "Hiragino Sans", "Microsoft YaHei", sans-serif; --glass: rgba(255,255,255,.07); --glass-b: rgba(255,255,255,.14); --blob1: #3b5bff; --blob2: #14c8b4; }
 body { font-family: var(--font); letter-spacing: -.01em; }
 body[data-theme="neon"] { --bg: #05030c; --blob1: #8a2bff; --blob2: #ff2e93; --panel: rgba(20,10,34,.78); --panel-solid: #140a22; --line: rgba(190,120,255,.22); --muted: #b49ad6; }
-body[data-theme="frost"] { --bg: #e9eef8; --text: #0e1730; --muted: #55648a; --panel: rgba(255,255,255,.72); --panel-solid: #fff; --line: rgba(40,60,120,.14); --glass: rgba(255,255,255,.6); --glass-b: rgba(255,255,255,.9); --blob1: #8fb0ff; --blob2: #9ff0e0; }
+body[data-theme="frost"] { --bg: #e9eef8; --text: #0e1730; --muted2: #54615a; --muted: #4c5a7c; --panel: rgba(255,255,255,.72); --panel-solid: #fff; --line: rgba(40,60,120,.14); --glass: rgba(255,255,255,.6); --glass-b: rgba(255,255,255,.9); --blob1: #8fb0ff; --blob2: #9ff0e0; }
 body[data-theme] { background: var(--bg) !important; }
 body::before, body::after { content: ""; position: fixed; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(80px); opacity: .5; z-index: 0; pointer-events: none; will-change: transform; transition: opacity .4s ease; }
 body::before { background: var(--blob1); top: -30vmax; right: -25vmax; animation: drift1 26s ease-in-out infinite alternate; }
@@ -598,8 +561,18 @@ body[data-theme="sunset"] .os-time, body[data-theme="sakura"] .os-time, body[dat
 .qs-slider { display: flex; align-items: center; gap: 10px; }
 .qs-slider.off { opacity: .45; }
 .qs-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-b); }
-.qs-track { position: relative; flex: 1; height: 38px; border-radius: 19px; overflow: hidden; background: var(--glass); border: 1px solid var(--glass-b); }
+.qs-track { position: relative; flex: 1; height: 38px; border-radius: 19px; overflow: visible; background: var(--glass); border: 1px solid var(--glass-b); }
 .qs-track i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #fff 0%), var(--accent)); border-radius: 19px; }
+/* the knob sits on the edge of the fill, so the control shows where it is set and that it can be
+   grabbed. Disabled sliders keep it: a dimmed knob is honest, a bare filled bar is a lie about both
+   the value and the interactivity. */
+.qs-track i::after { content: ''; position: absolute; top: 50%; right: -9px; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: #f2fff9; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent), 0 2px 6px rgba(0,0,0,.45); }
+.qs-slider.off .qs-track i::after { background: color-mix(in srgb, #f2fff9 75%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+/* In Arabic, Hebrew, Persian and the rest the slider fills from the icon side: the track's right
+   edge, with the knob on the fill's left. Pinning the fill to the left made a half-full slider read
+   as half-empty in every RTL language. */
+[dir="rtl"] .qs-track i { inset: 0 0 0 auto; background: linear-gradient(270deg, color-mix(in srgb, var(--accent) 70%, #fff 0%), var(--accent)); }
+[dir="rtl"] .qs-track i::after { right: auto; left: -9px; }
 .qs-track input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; }
 .nt-head { display: flex; justify-content: space-between; align-items: center; margin: 6px 2px 8px; }
 .nt-groups { display: grid; gap: 12px; }
@@ -613,6 +586,12 @@ body[data-theme="sunset"] .os-time, body[data-theme="sakura"] .os-time, body[dat
 .nt-tx { flex: 1; min-width: 0; } .nt-tx b { font-size: 14px; } .nt-tx p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 .nt-ago { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .nt-none { text-align: center; padding: 16px; }
+/* An empty shade is a design, not a missing list: a bell, the line, and one sentence about what
+   will land there. Nothing invented - the app seeds no notifications of its own. */
+.nt-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 26px 18px 30px; text-align: center; }
+.nt-empty-ic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); border: 1px solid var(--glass-b); }
+.nt-empty-t { margin: 1px 0 0; font-size: 13.5px; font-weight: 600; }
+.nt-empty-s { margin: 0; font-size: 11.5px; color: var(--muted); max-width: 26ch; line-height: 1.45; }
 .sh-grab { width: 44px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .5; margin: 14px auto 2px; }
 #vol-panel { position: fixed; z-index: 95; pointer-events: none; opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.2,.9,.25,1); display: flex; align-items: center; gap: 10px; color: var(--text); background: color-mix(in srgb, var(--panel-solid, #0b1220) 70%, transparent); backdrop-filter: blur(24px) saturate(1.5); border: 1px solid var(--glass-b); box-shadow: 0 16px 40px -12px rgba(0,0,0,.65); }
 #vol-panel.show { opacity: 1; transform: none !important; }
@@ -641,7 +620,7 @@ body[data-theme="sunset"] #shade, body[data-theme="sunset"] .nt-group { border-r
 .nt-access { padding: 14px; display: grid; gap: 8px; }
 .nt-ic img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
 .nt-group.nat { margin-bottom: 12px; }
-.qs-tiles { grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.qs-tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .qs-tile { padding: 9px 2px; border-radius: 18px; font-size: 10.5px; line-height: 1.1; text-align: center; min-height: 58px; justify-content: center; }
 .qs-tile svg { width: 20px; height: 20px; }
 .sh-time { font-size: 30px; }
@@ -694,7 +673,7 @@ body.tv .tb-btn, body.tv .btn, body.tv button { min-height: 44px; }
 
 body[data-dock="top"] .os-dock { bottom: auto; top: calc(52px + env(safe-area-inset-top)); }
 body[data-dock="top"] .home.os .os-clock { margin-top: 84px; }
-body[data-dock="top"] #root:has(.window:not(.min)) .os-dock { display: none; }
+body[data-dock="top"][data-win="open"] .os-dock { display: none; }
 
 /* ---- OMNI TV (IPTV) ---- */
 .iptv { display: flex; flex-direction: column; height: 100%; position: relative; }
@@ -729,7 +708,7 @@ body[data-theme="crimson"] { --bg: #12040a; --blob1: #ff2d55; --blob2: #8a0f2b; 
 body[data-theme="gold"] { --bg: #120d02; --blob1: #ffcf4d; --blob2: #8a5a00; --panel: rgba(36,26,6,.84); --panel-solid: #241a06; --line: rgba(255,207,77,.25); --muted: #d8c28a; --tr: 22px; }
 body[data-theme="gold"] .itile { box-shadow: 0 0 0 1.5px rgba(255,207,77,.6), 0 8px 18px -6px rgba(0,0,0,.6); }
 body[data-theme="mint"] { --bg: #03130f; --blob1: #2fe0b4; --blob2: #0b8fd6; --panel: rgba(6,32,28,.8); --line: rgba(120,240,210,.22); --muted: #8fd0c0; --tr: 50%; }
-body[data-theme="lavender"] { --bg: #f1edff; --text: #1d1540; --muted: #62589a; --panel: rgba(255,255,255,.72); --panel-solid: #fff; --line: rgba(80,60,160,.16); --glass: rgba(255,255,255,.62); --glass-b: rgba(255,255,255,.95); --blob1: #b9a2ff; --blob2: #ffc6e6; --tr: 26px; }
+body[data-theme="lavender"] { --bg: #f1edff; --text: #1d1540; --muted2: #4e6058; --muted: #5d5492; --panel: rgba(255,255,255,.72); --panel-solid: #fff; --line: rgba(80,60,160,.16); --glass: rgba(255,255,255,.62); --glass-b: rgba(255,255,255,.95); --blob1: #b9a2ff; --blob2: #ffc6e6; --tr: 26px; }
 body[data-theme="lavender"] .tb-btn, body[data-theme="lavender"] #tb-title { color: var(--text); }
 body[data-theme="graphite"] { --bg: #0d0f14; --blob1: #3a4256; --blob2: #1b1f2a; --panel: rgba(24,28,38,.9); --panel-solid: #181c26; --line: rgba(255,255,255,.12); --muted: #9aa3b8; --tr: 10px; }
 body[data-theme="cyber"] { --bg: #050500; --blob1: #fff200; --blob2: #6a6a00; --panel: rgba(16,16,0,.9); --panel-solid: #101000; --line: rgba(255,242,0,.35); --muted: #c8c060; --tr: 4px; }
@@ -745,7 +724,7 @@ body[data-theme="cyber"] .os-dock .itile { background: transparent; backdrop-fil
    stays the theme's foreground. Measured after: 10.6:1. */
 body[data-theme="cyber"] #screen :is(.home-search, .os-search) input { background: color-mix(in srgb, var(--panel-solid) 82%, transparent); }
 body[data-theme="desert"] { --bg: #1a0f05; --blob1: #e0a85a; --blob2: #8a3a0a; --panel: rgba(44,26,10,.84); --line: rgba(240,180,100,.25); --muted: #d2ae86; --tr: 30%; }
-body[data-theme="arctic"] { --bg: #e8f4ff; --text: #08203a; --muted: #4a6a8a; --panel: rgba(255,255,255,.75); --panel-solid: #fff; --line: rgba(20,80,140,.15); --glass: rgba(255,255,255,.65); --glass-b: rgba(255,255,255,.95); --blob1: #8fd0ff; --blob2: #c9f0ff; --tr: 20px; }
+body[data-theme="arctic"] { --bg: #e8f4ff; --text: #08203a; --muted2: #4f6259; --muted: #43607e; --panel: rgba(255,255,255,.75); --panel-solid: #fff; --line: rgba(20,80,140,.15); --glass: rgba(255,255,255,.65); --glass-b: rgba(255,255,255,.95); --blob1: #8fd0ff; --blob2: #c9f0ff; --tr: 20px; }
 body[data-theme="arctic"] .tb-btn, body[data-theme="arctic"] #tb-title { color: var(--text); }
 .tv-hero.img::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.7), transparent 70%); z-index: 0; }
 
@@ -975,12 +954,74 @@ body[data-theme="emerald"] .pg-dots i.on, body[data-theme="emerald"] .pg-dots b 
 .by-aethon { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); opacity: .85; margin-top: 2px; font-weight: 500; }
 
 /* ===== v4.0 CORTEX design language: soft rounded glass, serif accents, spring motion ===== */
-:root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", "Noto Naskh Arabic", Georgia, serif; --serif-ar: "CORTEX Arabic Display", "Noto Naskh Arabic", Amiri, "Scheherazade New", "Traditional Arabic", Georgia, serif; --spring: cubic-bezier(.34, 1.56, .64, 1); --soft: cubic-bezier(.22, .8, .3, 1); }
-#tb-title, h1, h2, .w-title, .boot-name, .tv-brand, .tm-big, .calc-display, .clock-time, .cv-out, .store-meta b, .about .tagline { font-family: var(--serif); letter-spacing: 0; }
+:root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", "Noto Naskh Arabic", Georgia, serif; --spring: cubic-bezier(.34, 1.56, .64, 1); --soft: cubic-bezier(.22, .8, .3, 1); --serif-ar: "CORTEX Arabic Display", "Noto Naskh Arabic", Amiri, "Scheherazade New", "Traditional Arabic", Georgia, serif; }
+/* Arabic had no display face of its own. --serif opens with Iowan Old Style and Palatino, neither of which
+   has an Arabic glyph, so every Arabic title fell through to whatever Arabic face the device happened to
+   install: the same heading looked like a different product in Arabic than in English, and no two devices
+   agreed. Amiri (SIL OFL, subsetted to Arabic, Latin and the punctuation the shell uses) is that face's
+   Arabic counterpart - a Naskh serif with the same weight range - bundled so the look is the shell's
+   choice and not the handset's. It is declared per language below, and the unicode-range keeps it from
+   taking Latin words inside an Arabic heading: those stay in the Latin display face, as they should.
+   The file is fetched only when a page actually renders an Arabic character in this family. */
+@font-face {
+  font-family: "CORTEX Arabic Display";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/amiri-ar-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "CORTEX Arabic Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/amiri-ar-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+/* The same headings, in the Arabic display face, at the optical size Amiri needs to sit beside the Latin
+   serif: its counters are smaller at the same point size, so the display sizes are lifted a little. Every
+   selector here is one the shell already sets in var(--serif); nothing else changes face. */
 html[lang="ar"] #tb-title, html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] .w-title,
 html[lang="ar"] .boot-name, html[lang="ar"] .tv-brand, html[lang="ar"] .tm-big,
 html[lang="ar"] .calc-display, html[lang="ar"] .clock-time, html[lang="ar"] .cv-out,
-html[lang="ar"] .store-meta b, html[lang="ar"] .about .tagline { font-family: var(--serif-ar); }
+html[lang="ar"] .store-meta b, html[lang="ar"] .about .tagline,
+html[lang="ar"] .hero-time, html[lang="ar"] .hero-hi, html[lang="ar"] .ov-name, html[lang="ar"] .wl-name,
+html[lang="ar"] .calc-key { font-family: var(--serif-ar); }
+/* Body text was the same complaint one level down: with the Arabic display face in place, the words
+   around it still came from whatever Arabic sans the handset installs, so the reading surface looked like
+   the phone and not like CORTEX. Noto Sans Arabic (SIL OFL, subsetted the same way) sits beside the Latin
+   sans the shell already asks for; the unicode-range keeps it off every Latin character, so English text
+   inside an Arabic page is untouched. 37KB per weight, two weights. */
+@font-face {
+  font-family: "CORTEX Arabic Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/noto-sans-arabic-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "CORTEX Arabic Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/noto-sans-arabic-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+html[lang="ar"] body, html[lang="ar"] button, html[lang="ar"] input, html[lang="ar"] textarea, html[lang="ar"] select,
+html[lang="ar"] .ai-name, html[lang="ar"] .lbl, html[lang="ar"] .badge, html[lang="ar"] .muted, html[lang="ar"] .small,
+html[lang="ar"] .f-meta, html[lang="ar"] .sr, html[lang="ar"] .w-badge { font-family: "CORTEX Arabic Sans", var(--font, "Segoe UI"), system-ui, sans-serif; }
+/* A file name is one token. In a right-to-left page the extension used to be resolved against the
+   surrounding text and drift away from its name; an isolate makes the name decide its own direction, so
+   ".txt" stays attached to the Arabic it belongs to. */
+bdi { unicode-bidi: isolate; }
+
+html[lang="ar"] h1, html[lang="ar"] h2 { font-size: 1.06em; }
+html[lang="ar"] .w-title { font-size: 14.4px; letter-spacing: 0; }
+html[lang="ar"] #tb-title { font-size: 13.6px; letter-spacing: 0; }
+
+#tb-title, h1, h2, .w-title, .boot-name, .tv-brand, .tm-big, .calc-display, .clock-time, .cv-out, .store-meta b, .about .tagline { font-family: var(--serif); letter-spacing: 0; }
 h1, h2 { font-weight: 600; }
 h1 b, .tv-brand b { font-style: italic; font-weight: 600; }
 #tb-title { font-size: 17px; font-weight: 600; line-height: 1.05; letter-spacing: .5px; }
@@ -1126,6 +1167,13 @@ body[data-ui="phone"] .pg-page .os-grid .app-icon { animation-duration: .25s; }
 .at-chip i { font-style: normal; opacity: .6; flex: none; font-size: 10.5px; }
 html[dir="rtl"] .at-chip { padding: 0 4px 0 10px; }
 html[dir="rtl"] .at-btn { padding: 0 9px 0 12px; }
+/* A joined script has no letter-spacing. Spacing between Arabic letters breaks the joins that make
+   a word a word: in the shade's per-app header, "مسح" (clear) with the header's .12em spacing rendered
+   as separate glyphs and read as "مسيح". The same Latin-only treatment sat on the section headings,
+   the language-modal subtitle, the window key hints and the badges, all of which carry translated
+   text. Latin-only spacing is for Latin-only text. */
+[dir="rtl"] .nt-gh, [dir="rtl"] .home-section h2, [dir="rtl"] .os-sec, [dir="rtl"] .lm-sub,
+[dir="rtl"] .wd-k, [dir="rtl"] .badge, [dir="rtl"] .nt-head b { letter-spacing: 0; }
 body[data-theme="frost"] .at-chip, body[data-theme="lavender"] .at-chip, body[data-theme="arctic"] .at-chip { background: rgba(12,24,40,.06); }
 
 /* v5.1 icon menu (long-press), app info card, toast */
@@ -1142,20 +1190,6 @@ body[data-theme="frost"] .at-chip, body[data-theme="lavender"] .at-chip, body[da
 .icon-menu button.danger { color: #ff8f8f; }
 .icon-menu .im-sep { height: 1px; margin: 5px 8px; background: var(--line, rgba(255,255,255,.1)); }
 :is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .icon-menu button.danger { color: #c0392b; }
-/* The status pills carry their colour as text on a pale tint of the same colour, which is legible on the
-   dark themes and 1.3-1.8:1 on a light one - measured in Light Frost on 2026-12-11: the LOCAL badge at
-   1.32, the OFF pill at 1.53, NO PERMISSION NEEDED at 1.41, and the erase button at 1.78. Same hues,
-   darker: the pill's own tint and border do not change, only the text. */
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .w-badge { color: #6b4a00; }
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .perm-b.ok { color: #00594f; }
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .perm-b.off { color: #8a2f18; }
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .perm-b.na { color: #3a4a63; }
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) button.danger { color: #96202e; }
-/* Two more measured in the light theme on 2026-12-11, in the About window and in Files: the "by DATUM"
-   line is --gold at 1.39:1 on a light surface, and the breadcrumb is the accent at 3.81:1. Same hues,
-   darkened for the light themes only - the dark themes keep the gold and the accent exactly as they are. */
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .by-aethon { color: #6b4a00; }
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) button.crumb { color: #2450c8; }
 :is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]) .icon-menu button:active { background: rgba(12,24,40,.08); }
 .im-toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); z-index: 9999; padding: 10px 18px; border-radius: 99px;
   background: rgba(6,24,15,.94); border: 1px solid rgba(245,197,66,.35); color: #fff; font-size: 13px; max-width: 86vw; text-align: center;
@@ -1355,7 +1389,7 @@ body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(84px + var(-
 @media (orientation: landscape) and (max-height: 520px) {
   /* the scrolling area ends above the dock strip, so no icon is ever drawn behind the dock.
      When a window is open the dock is hidden, and the screen takes the full height back. */
-  body[data-ui="phone"] #root:not(:has(.window:not(.min))) #screen { bottom: calc(88px + var(--sab, 0px)) !important; }
+  body[data-ui="phone"]:not([data-win="open"]) #screen { bottom: calc(88px + var(--sab, 0px)) !important; }
   #screen { bottom: calc(88px + var(--sab, 0px)); }
   .home.os { max-width: none; padding: 0 18px 10px; }
   .os-status { padding: 2px 2px 0; font-size: 12px; }
@@ -1410,14 +1444,14 @@ body[data-ui="phone"] .window.max { inset: calc(44px + var(--sat, 0px)) var(--sa
    scroller now ends at the dock's top edge, so its overflow clip keeps every row above it, and the
    padding that only existed for the old behaviour is gone. */
 body[data-ui="phone"] #screen { bottom: calc(var(--sab, 0px) + 96px) !important; }
-body[data-ui="phone"] #root:has(.window:not(.min)) #screen { bottom: var(--sab, 0px) !important; }
+body[data-ui="phone"][data-win="open"] #screen { bottom: var(--sab, 0px) !important; }
 body[data-ui="phone"] .home.os { padding-bottom: 56px; }
 /* v5.148 — the scroller's edge is a fade, not a slice. A row cut through its letters reads as broken;
    28px of fade says there is more below without any letter visibly ending. It is a mask on the
    scroller itself, so it can only affect what that box paints and can never reach the dock. The extra
    28px of padding above keeps the last row out of the faded band at max scroll. Windows are exempt:
    a mask would become their containing block. */
-body[data-ui="phone"] #root:not(:has(.window:not(.min))) #screen {
+body[data-ui="phone"]:not([data-win="open"]) #screen {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent 100%); }
 body[data-ui="phone"] .pg-page .os-grid,
@@ -1528,6 +1562,12 @@ body[data-ui="phone"] .window.sheet .titlebar{position:relative;left:0;right:0;w
    app on the phone was an opaque card while the desktop was glass. Same rule everywhere now:
    translucent panel, real backdrop blur, the border defines the shape. */
 body[data-ui="phone"] .window.sheet {
+  /* Do not raise this on the theory that the page behind is reading through it. Measured 2026-12-12 at
+     360x800 in Light Frost: a text block behind the sheet changes the rendered edge energy by 0.002 at 78%
+     and by -0.001 at 96%, so the sheet is opaque as it stands and a higher percentage buys nothing. The
+     letters once seen "through" it were the home screen in the 44px/42px bands this inset leaves free, which
+     is the safe area and not a floating-panel choice: do not full-bleed it either. Full measurement and the
+     pair of frames: tools/release/gate-lessons.md, 12 Dec 2026. */
   background: color-mix(in srgb, var(--panel-solid, #06180f) 78%, transparent);
   -webkit-backdrop-filter: blur(30px) saturate(1.35);
   backdrop-filter: blur(30px) saturate(1.35);
@@ -1738,7 +1778,7 @@ body[data-ui="phone"] .window.sheet .titlebar { min-height: 38px; padding: 5px 1
 .w-body{padding-bottom:18px}
 
 /* A window that fills the phone hides the dock on purpose, not because it happens to cover it. */
-@media (max-width:600px){ body:has(.window.sheet) .os-dock{display:none} }
+@media (max-width:600px){ body[data-win="open"] .os-dock{display:none} }
 
 /* --- the rest of the browser's furniture, drawn as the OS's own --------------------------------
    A default checkbox in one app is the same defect as a default switch in another, so the rule covers
@@ -1820,11 +1860,6 @@ body[data-ui="desktop"] .os-grid, body[data-ui="desktop"] .app-grid.os-grid {
    opaque enough that icons and labels behind a window never read through it. */
 body:not([data-ui="phone"]) .titlebar{padding-left:84px}
 body:not([data-ui="phone"]) .window{background:rgba(6,24,17,.95)}
-/* A window wears the theme's own surface. This rule above is one dark green for every theme, so in a
-   light theme the window stayed dark while the text followed the theme and went dark too - measured in
-   Light Frost on 2026-12-11: section headings and the window title at 1.08:1 against it, muted text at
-   2.51:1. The three themes the file already treats as light get their surface from their own token. */
-:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]):not([data-ui="phone"]) .window{background:color-mix(in srgb, var(--panel-solid) 96%, transparent)}
 .dev-card h3{margin:0 0 6px}.dev-card .grid{margin:0 0 4px}.dev-card label{display:grid;gap:6px}
 html[data-desktop-signin="off"] .hs-account-row,html[data-desktop-signin="off"] .hs-account,html[data-desktop-signin="off"] #datumAccountBtn,html[data-desktop-signin="off"] .datum-account-btn{display:none!important}
 
@@ -1844,4 +1879,59 @@ html[data-desktop-signin="off"] .hs-account-row,html[data-desktop-signin="off"] 
 html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
   letter-spacing: normal !important;
   word-spacing: normal !important;
+}
+
+/* Row actions: a bottom sheet from long-press (touch) or the overflow (pointer). */
+.f-more { flex: 0 0 auto; }
+.f-sheet-wrap { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: rgba(2, 9, 7, .62);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.f-sheet { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px;
+  padding: 14px; border-radius: 18px; border: 1px solid var(--line, rgba(255,255,255,.12));
+  background: rgba(11, 26, 20, .97); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.f-sheet-name { margin: 0 0 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-sheet button { width: 100%; min-height: 44px; justify-content: center; text-align: center; }
+.f-sheet .danger { color: #ff8fa3; border-color: rgba(255,91,122,.45); }
+
+/* The opening screen's update card, laid out as one row. Content that only appears when there is an update
+   must not push the app grid below the fold: a screen that suddenly scrolls is the complaint he made about
+   FERRY. Same words, same colours, same place; the heading stays in About, where the card has room for it. */
+.home-update{margin:0 0 10px}
+.home-update .upd-card{flex-direction:row;align-items:center;gap:8px;padding:8px 10px;border-radius:14px}
+.home-update .upd-line{flex:1 1 auto;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-update .upd-actions{flex:0 0 auto;display:flex;gap:6px}
+.home-update .upd-actions .cta,.home-update .upd-actions .ghost{padding:4px 10px;font-size:12px}
+.home-update .upd-bar{display:none}
+/* At 360 the line and two controls do not fit on one row: the words were being cut with an ellipsis, and a
+   sentence about an update that ends in "…" is a sentence that hides what it is telling him. There the Later
+   control goes and the line itself dismisses - the same choice, made on the line rather than beside it. */
+@media (max-width:379px){.home-update .upd-actions .ghost{display:none}}
+
+
+/* THE DOCK FLOATS OVER THE HOME SCREEN, SO THE SCROLLER RESERVES ITS MEASURED HEIGHT.
+   Measured 2026-12-14 at 390x844 on the live site: the scroller (.home.os) computed padding-bottom 0, the
+   dock (.os-dock.sys-dock) was 76px tall with its top edge at 754, and the lowest content on the page - a
+   link reading "Privacy" - ended at 830. A hit test at that link's own bottom edge returned the dock, so the
+   dock was painting over a real, tappable link rather than merely sitting near it.
+   Eight rules in this file set a bottom padding for .home.os and they disagree (160px, 84px plus a var that
+   is unset, 56px, 8px 0 0, 104px); which one wins depends on the order they happen to sit in. So this one is
+   last and takes the number from the dock itself: index.html measures the dock and sets --dock-h, and the
+   fallback below is only what applies before that measurement runs. A hardcoded number here is how the bug
+   was born - it was true on someone else's screen. */
+body[data-ui="phone"] .home.os,
+body[data-ui="phone"] .home.os.pg-mode,
+body[data-ui="phone"] .home.os:not(.pg-mode) {
+  padding-bottom: calc(var(--dock-h, 96px) + 16px) !important;
+}
+
+/* THE DOCK FLOATS OVER A SHEET TOO, SO THE SHEET'S SCROLLER RESERVES THE SAME MEASURED HEIGHT.
+   Measured 2026-12-14 on the emulator (1080x1920 at 420dpi, a 411x731 viewport) from the app's own frames:
+   the dock is drawn from 87% to 96% of the height, and the last control of the Settings sheet - the erase
+   button - lands at 87% to 95%, so its middle sat behind the dock, the words behind the dock were cut
+   mid-line, and a press there goes to the dock. That is the same defect as the home screen's scroller, with
+   our own furniture instead of the system's bars: content drawing under something that is not part of it.
+   Same fix, same measured number, and the fallback is only what applies before index.html's measurement of
+   the dock runs. No look changes: this only lets the last control be scrolled clear of the bar. */
+body[data-ui="phone"] .window.sheet .w-body {
+  padding-bottom: calc(var(--dock-h, 96px) + 16px);
 }

@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nta kintu gisomwa kugeza uhitemo dosiye.",
  "Notification access": "Kubona imenyesha",
  "Notifications": "Kumenyesha",
+ "Notifications from CORTEX and your apps appear here.": "Ibikenewe vyamu nkutandukanya na za CORTEX na za programu zanyu ziba hano.",
  "OFF": "OFF",
  "OFFLINE": "URUBUGA",
  "ON": "ON",
@@ -1152,8 +1153,7 @@
  "visits": "gusurwa",
  "visits on this device": "gusura kuri iki gikoresho",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Igicu Ikiranga & Sync",
- "More": "Ibindi",
- "Notifications from CORTEX and your apps appear here.": "Kumenyesha kuva CORTEX hamwe na porogaramu zawe bigaragara hano.",
  "More actions": "Ibikorwa byinshi",
+ "More": "Ibindi",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

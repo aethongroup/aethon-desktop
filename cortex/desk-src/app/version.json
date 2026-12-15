@@ -1,1 +1,8 @@
-{"product":"cortex","build":"v42df971"}
+{
+  "product": "cortex",
+  "build": "veab7581",
+  "version": "5.161.0",
+  "source_commit": "0af7058891d7954c0740351a49e2ccc15ea78fe4",
+  "server": "vf20e0e8",
+  "id_def": 4
+}

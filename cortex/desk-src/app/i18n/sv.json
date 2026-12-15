@@ -391,7 +391,7 @@
  "Front card": "Främre kort",
  "Full Campus": "Fullt campus",
  "Fullscreen": "Helskärm",
- "Galaxy": "Galaktiska",
+ "Galaxy": "Galaxy",
  "Gallery": "Galleri",
  "Game Arena": "Spelarena",
  "Generate signed audit report": "Skapa undertecknad revisionsrapport",
@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Inget läses förrän du väljer en fil.",
  "Notification access": "Aviseringsåtkomst",
  "Notifications": "Aviseringar",
+ "Notifications from CORTEX and your apps appear here.": "Meddelanden från CORTEX och dina appar visas här.",
  "OFF": "AV",
  "OFFLINE": "OFF-LINE",
  "ON": "PÅ",
@@ -1152,9 +1153,8 @@
  "visits": "besök",
  "visits on this device": "besök på den här enheten",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Mer",
- "Notifications from CORTEX and your apps appear here.": "Aviseringar från CORTEX och dina appar visas här.",
  "More actions": "Fler åtgärder",
+ "More": "Mer",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "The new version is not available yet. What you have still works.": "Den nya versionen är inte tillgänglig ännu. Det du har fungerar fortfarande."
 }

@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nič se ne prebere, dokler ne izberete datoteke.",
  "Notification access": "Dostop do obvestil",
  "Notifications": "Obvestila",
+ "Notifications from CORTEX and your apps appear here.": "Obvestila podjetja CORTEX in vaših aplikacij so prikazana tukaj.",
  "OFF": "IZKLOP",
  "OFFLINE": "BREZ POVEZAVE",
  "ON": "VKLOP",
@@ -1152,9 +1153,14 @@
  "visits": "obiski",
  "visits on this device": "obiskov v tej napravi",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "več",
- "Notifications from CORTEX and your apps appear here.": "Obvestila podjetja CORTEX in vaših aplikacij se prikažejo tukaj.",
  "More actions": "Več dejanj",
+ "More": "več",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Nova različica še ni na voljo. kar imate še vedno deluje."
+ "The new version is not available yet. What you have still works.": "Nova različica še ni na voljo. kar imate še vedno deluje.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Nastavitve > Aplikacije > CORTEX > tri točke (zgoraj desno) > Omogoči omejene nastavitve.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "Nastavitve > Obvestila > Dostop do obvestil > CORTEX > On, nato pa Dovoli.",
+ "Press again to erase everything on this device": "Pritisnite še enkrat, da izbrišete vse na tej napravi",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Preskočite to in plošča ostane prazna: CORTEX prikaže samo svoja obvestila in nič od telefona ne doseže.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Pravilnik o zasebnosti in pogoji uporabe, v angleščini in arabščini.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Vklopite funkcijo CORTEX v dostopu do obvestil. Če je prikazana siva barva, odprite najprej informacije o aplikaciji: tri točke, nato pa dovolite omejene nastavitve."
 }

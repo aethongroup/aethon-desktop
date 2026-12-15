@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Файл сонгох хүртэл юу ч уншигдахгүй.",
  "Notification access": "Мэдэгдлийн хандалт",
  "Notifications": "Мэдэгдэл",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX болон таны апп-ийн зааврыг энд үзнэ үү.",
  "OFF": "УНТРААСАН",
  "OFFLINE": "ОФЛАЙН",
  "ON": "АСААЛТТАЙ",
@@ -1152,8 +1153,8 @@
  "visits": "айлчлал",
  "visits on this device": "энэ төхөөрөмж дээр зочилсон",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Хувийн мэдээлэл ба синхрончлол сан",
- "More": "Илүү",
- "Notifications from CORTEX and your apps appear here.": "CORTEX болон таны апп-уудын мэдэгдлүүд энд харагдана.",
  "More actions": "Илүү олон үйлдэл",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "Илүү",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Зохиогчийн эрх, хэрэглээний нөхцөл, Англи, Араб хэл дээр. Тэд шинэ таб дээр нээж байна."
 }

@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "שום דבר לא נקרא עד שתבחרו קובץ.",
  "Notification access": "גישה להתראות",
  "Notifications": "התראות",
+ "Notifications from CORTEX and your apps appear here.": "הודעות מ- CORTEX והאפליקציות שלך מופיעות כאן.",
  "OFF": "כבוי",
  "OFFLINE": "אופליין",
  "ON": "על",
@@ -1152,9 +1153,16 @@
  "visits": "ביקורים",
  "visits on this device": "ביקורים במכשיר זה",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX זהות ענן וסינכרון",
- "More": "יוֹתֵר",
- "Notifications from CORTEX and your apps appear here.": "הודעות מ-CORTEX והאפליקציות שלך מופיעות כאן.",
  "More actions": "עוד פעולות",
+ "More": "יוֹתֵר",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "הגרסה החדשה עדיין לא זמינה.מה שיש לך עדיין עובד."
+ "The new version is not available yet. What you have still works.": "הגרסה החדשה עדיין לא זמינה.מה שיש לך עדיין עובד.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "הגדרות > יישומים > CORTEX > שלושת הנקודות (ימין העליון) > לאפשר הגדרות מוגבלות.",
+ "Press again to delete": "לחץ שוב כדי למחוק",
+ "Press again to erase everything on this device": "הקש שוב כדי למחוק הכל במכשיר זה",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "מדיניות הפרטיות ותנאי השימוש, באנגלית ובאנגלית, נפתחים בכרטיסיה חדשה.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. הגדרות > התראות > גישה להתראות > CORTEX > על, אז אשר.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "דלג מזה והפאנל נשאר ריק: CORTEX מציג הודעות משלו בלבד, ואף דבר מהטלפון שלך לא מגיע אליו.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "הפעל את CORTEX בגישה להתראות. אם הוא מושבת, פתח פרטי אפליקציה תחילה: שלוש נקודות, אז אישור הגדרות מוגבלות. עד אז CORTEX מציג רק את ההתראות שלו.",
+ "Turn on phone notifications - two screens": "הפעל התראות טלפון - שתי מסכים"
 }

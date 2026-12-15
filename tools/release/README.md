@@ -105,6 +105,37 @@ The padding rule at app.css ~1922 (`body[data-ui="phone"] .window.sheet .w-body`
 defence for the page's own dock while this is open. Do not replace it with an inset until the line says what
 is actually covering the sheet.
 
+## :has() is a rule that silently does nothing on an old WebView - the fleet baseline
+
+Measured 2026-12-15. A stylesheet drops any rule whose selector it cannot parse, so a rule written with
+`:has()` is not degraded on a WebView older than Chrome 105 - it is absent, with no error anywhere but the
+device's own console. CORTEX's dock was drawn across an open settings sheet for exactly that reason: the
+open-proof emulator's console said "Failed to execute 'querySelector' on 'Document':
+'#root:has(.window:not(.min))' is not a valid selector", while the same APK hid the dock on an emulator whose
+WebView does parse it. No local render could see it, because every local browser supports :has().
+
+The baseline the shared check is judged against, counted the same way in each tree:
+
+| tree | :has() in stylesheets | :has() in inline `<style>` blocks |
+| --- | --- | --- |
+| cortex/site-src/public | 6 (replaced by body[data-win], 2026-12-15) | 0 |
+| cortex/desk-src/app | 6 (was stale; re-synced to the site build, 2026-12-15) | 0 |
+| eon-web | 11 | 0 |
+| lucid-web | 6 (styles.css 3, redesign.css 3) | 1 html file |
+| ident-web | 0 | 0 |
+
+What a fix looks like, and what it must not be: replace the selector with a state the page writes itself - one
+attribute, one writer, kept current by an observer - so the rule works on every WebView the product supports.
+Do not add a media query, a bigger padding, or a native bridge for something that is page-drawn. CORTEX's
+`syncWinState()` in `cortex/site-src/src/windows.js` writes `body[data-win]` and every rule that asked "is a
+window open" reads it.
+
+And the copy: `cortex/desk-src/app` is a hand-kept copy of the site tree, and it had gone stale in silence -
+six dead rules and 109 files missing, including ones the page asks for. `tools/release/desk-copy.mjs` records
+the build the copy was synced from (`cortex/desk-src/app/PAYLOAD-STAMP.json`) and the `desk-copy` job in
+hygiene-checks.yml refuses a push whose site build and copy disagree. `--sync` adds and overwrites only; the
+desk's own files are never deleted by it.
+
 ## The release is the truth; a workflow file is a claim
 
 `.github/workflows/sentrix-desk-2213.yml` publishes tag `sentrix-v2.2.13` with assets named

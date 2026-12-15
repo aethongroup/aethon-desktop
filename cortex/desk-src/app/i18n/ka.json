@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "არაფერი არ იკითხება, სანამ ფაილს აირჩევთ.",
  "Notification access": "შეტყობინებების წვდომა",
  "Notifications": "შეტყობინებები",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX-ისა და თქვენი აპლიკაციების შეტყობინებები აქ ჩანს.",
  "OFF": "გამორთულია",
  "OFFLINE": "ოფლაინ",
  "ON": "ჩართულია",
@@ -1152,9 +1153,10 @@
  "visits": "ვიზიტები",
  "visits on this device": "ვიზიტები ამ მოწყობილობაზე",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX იდენტობა და სინქრონიზაცია",
- "More": "მეტი",
- "Notifications from CORTEX and your apps appear here.": "CORTEX-ისა და თქვენი აპების შეტყობინებები აქ გამოჩნდება.",
  "More actions": "მეტი მოქმედებები",
+ "More": "მეტი",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "ახალი ვერსია ჯერ კიდევ არ არის ხელმისაწვდომი. რა თქვენ გაქვთ ჯერ კიდევ მუშაობს."
+ "The new version is not available yet. What you have still works.": "ახალი ვერსია ჯერ კიდევ არ არის ხელმისაწვდომი. რა თქვენ გაქვთ ჯერ კიდევ მუშაობს.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "ეს და პანელი გაგრძელდება ფართო: CORTEX აჩვენებს მხოლოდ საკუთარი შეტყობინებები, და არაფერი თქვენს ტელეფონით მისაღებად.",
+ "Turn on phone notifications - two screens": "ჩართოთ ტელეფონები - ორი ეკრანები"
 }

@@ -501,7 +501,7 @@
  "Loading security overview…": "Mametraka topimaso fiarovana…",
  "Loading sessions…": "Mametraka fotoam-pivoriana…",
  "Loading the shared directory...": "Mametraka ny lahatahiry iombonana...",
- "Loading...": "Loading...",
+ "Loading...": "Ny fandefasana ...",
  "Local listings: submit, review, install and rate.": "Lisitra eo an-toerana: apetraho, avereno jerena, apetraka ary tombanana.",
  "Local marketplace prototype. Publishing and reviews are stored on this device; there is no remote marketplace server or code delivery yet.": "Prototype tsena eo an-toerana. Voatahiry ao amin'ity fitaovana ity ny famoahana sy hevitra; mbola tsy misy mpizara tsena lavitra na fanaterana kaody.",
  "Local publisher profiles for organizing projects and marketplace ownership. These are not authenticated online accounts.": "Ny mombamomba ny mpamoaka lahatsoratra eo an-toerana amin'ny fikarakarana tetikasa sy ny fananana tsena. Kaonty an-tserasera tsy voamarina ireo.",
@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Tsy misy vakiana mandra-pisafidianao rakitra.",
  "Notification access": "Fidirana fampahafantarana",
  "Notifications": "fampahatsiahivana",
+ "Notifications from CORTEX and your apps appear here.": "Ny fampahafantarana avy amin'ny CORTEX sy ny fampiharana dia hita eto.",
  "OFF": "NIALA",
  "OFFLINE": "ivelan'ny aterineto",
  "ON": "ON",
@@ -1152,9 +1153,9 @@
  "visits": "fitsidihana",
  "visits on this device": "fitsidihana amin'ity fitaovana ity",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Bebe kokoa",
- "Notifications from CORTEX and your apps appear here.": "Miseho eto ny fampahafantarana avy amin'ny CORTEX sy ny fampiharanao.",
  "More actions": "Hetsika bebe kokoa",
+ "More": "Bebe kokoa",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Ny dikan-teny vaovao dia mbola tsy misy. Ny zavatra efa misy dia mbola miasa."
+ "The new version is not available yet. What you have still works.": "Ny dikan-teny vaovao dia mbola tsy misy. Ny zavatra efa misy dia mbola miasa.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Ny politika momba ny fiainana manokana sy ny fepetran'ny fampiasana, amin'ny teny Anglisy sy Arabo."
 }

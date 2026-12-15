@@ -135,7 +135,7 @@
  "Browse phone storage in Files.": "Nemo ajiyar waya a cikin Fayiloli.",
  "Browser": "Browser",
  "Browser status": "Matsayin mai lilo",
- "Buffering...": "Buffering...",
+ "Buffering...": "Ƙararrawa...",
  "Build a space from a template and get a shareable address.": "Gina sarari daga samfuri kuma sami adireshin rabawa.",
  "Build and publish a world from this screen.": "Ƙirƙira kuma wallafa duniya daga wannan allon.",
  "Build it in Studio": "Gina shi a Studio",
@@ -314,7 +314,7 @@
  "Done": "Anyi",
  "Download": "Zazzagewa",
  "Download for Windows": "Sauke don Windows",
- "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.": "Cika APK daga shafin sakiwa na DATUM. Android na iya ku tambayi ka ku bari sabon shigo daga wannan tushe a karon farko.",
+ "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.": "Zazzage apk daga shafin sakin DATUM. Android na iya tambayarka don ba da izinin shigarwa daga wannan tushen a karon farko.",
  "Downloaded. Install and restart.": "An sauke. Shigar kuma sake farawa.",
  "Downloading… {pct}%": "Ana saukewa… {pct}%",
  "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.": "Ja baya zuwa kwanon rufi. Ctrl + kara zuƙowa. Riƙe orb ɗin kuma matsa zuwa app.",
@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ba a karanta komai har sai ka zaɓi fayil.",
  "Notification access": "Samun sanarwar",
  "Notifications": "Sanarwa",
+ "Notifications from CORTEX and your apps appear here.": "Ƙarawa daga CORTEX da kuma apps suna nuna a nan.",
  "OFF": "KASHE",
  "OFFLINE": "KASHIN KYAUTA",
  "ON": "ON",
@@ -1152,8 +1153,8 @@
  "visits": "ziyara",
  "visits on this device": "ziyara akan wannan na'urar",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Kara",
- "Notifications from CORTEX and your apps appear here.": "Sanarwa daga CORTEX da aikace-aikacenku suna bayyana anan.",
  "More actions": "Ƙarin ayyuka",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "Kara",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 da sabon sauran yana riƙa matakai masu zuwa greyed har sai an shigar da wannan, saboda CORTEX an sake shi daga fayilu maimakon daga Play."
 }

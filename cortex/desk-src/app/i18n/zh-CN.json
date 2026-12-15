@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "在选择文件之前，不会读取任何内容。",
  "Notification access": "通知访问",
  "Notifications": "通知",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX 和您的应用程序的通知将出现在此处。",
  "OFF": "离开",
  "OFFLINE": "离线",
  "ON": "在",
@@ -1152,8 +1153,11 @@
  "visits": "访问",
  "visits on this device": "在此设备上的访问",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX 云身份和同步",
- "More": "更多的",
- "Notifications from CORTEX and your apps appear here.": "来自 CORTEX 和您的应用程序的通知显示在此处。",
  "More actions": "更多操作",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "更多的",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "1. 设置 > 应用程序 > CORTEX > 三点(右上) > 允许限制设置。",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. 设置 > 通知 > 通知访问 > CORTEX > 打开,然后允许。",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "跳过这一点,面板将保持空白: CORTEX 只显示其自己的通知,并且从您的手机中没有任何东西可以到达它。",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "在通知访问中打开 CORTEX. 如果它是灰色的,请先打开应用程序信息:三个点,然后允许限制设置。"
 }

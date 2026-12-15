@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ፋይል እስኪመርጡ ምንም አይነበብም።",
  "Notification access": "የማሳወቂያ መዳረሻ",
  "Notifications": "ማሳወቂያዎች",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX እና የእርስዎ መተግበሪያዎች ከባህረቶች እዚህ ይመልከቱ.",
  "OFF": "ጠፍቷል",
  "OFFLINE": "ከመስመር ውጭ",
  "ON": "በርቷል",
@@ -1152,8 +1153,8 @@
  "visits": "ጉብኝቶች",
  "visits on this device": "በዚህ መሳሪያ ላይ ጉብኝቶች",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "ተጨማሪ",
- "Notifications from CORTEX and your apps appear here.": "የ CORTEX እና የእርስዎ መተግበሪያዎች ማሳወቂያዎች እዚህ ይታያሉ።",
  "More actions": "ተጨማሪ ድርጊቶች",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "ተጨማሪ",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "የግል ደህንነት ፖሊሲ እና አጠቃቀም መስፈርቶች, በንግሊዝኛ እና አራቢዊ. እነርሱ አዲስ ፎቅ ውስጥ ይመዝገቡ."
 }

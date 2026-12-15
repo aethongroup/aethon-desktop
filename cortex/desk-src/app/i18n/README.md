@@ -1,4 +1,4 @@
-# CORTEX desk i18n packs
+# CORTEX site i18n packs
 
 ## Languages that stay English, and why
 

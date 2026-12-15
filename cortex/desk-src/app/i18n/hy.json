@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ոչինչ չի կարդացվում, մինչև ֆայլ ընտրեք։",
  "Notification access": "Ծանուցման հասանելիություն",
  "Notifications": "Ծանուցումներ",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX- ից եւ ձեր ծրագրերի հաղորդագրությունները ցույց են տալիս այստեղ.",
  "OFF": "ԱՆՋԱՏՎԱԾ",
  "OFFLINE": "ՕՖԼԱՅՆ",
  "ON": "ՄԻԱՑՎԱԾ",
@@ -1152,9 +1153,8 @@
  "visits": "այցելություններ",
  "visits on this device": "այցելություններ այս սարքում",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Բարձրորակ Հսկողություն և Սինխրոնիզացիա",
- "More": "Ավելին",
- "Notifications from CORTEX and your apps appear here.": "CORTEX-ի և ձեր հավելվածների ծանուցումները հայտնվում են այստեղ:",
  "More actions": "Ավելի շատ գործողություններ",
+ "More": "Ավելին",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "The new version is not available yet. What you have still works.": "Նոր տարբերակը դեռ չի հասանելի. Դուք ունեք այն, ինչ դեռ աշխատում է."
 }

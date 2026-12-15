@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Нічого не читається, доки ви не виберете файл.",
  "Notification access": "Доступ до сповіщень",
  "Notifications": "Сповіщення",
+ "Notifications from CORTEX and your apps appear here.": "Повідомлення від CORTEX та ваших додатків з'являються тут.",
  "OFF": "ВИМКНЕНО",
  "OFFLINE": "Офлайн",
  "ON": "УВІМКНЕНО",
@@ -1152,9 +1153,15 @@
  "visits": "відвідування",
  "visits on this device": "відвідувань на цьому пристрої",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Хмара Ідентифікація та Синхронізація",
- "More": "більше",
- "Notifications from CORTEX and your apps appear here.": "Тут відображаються сповіщення від CORTEX і ваших програм.",
  "More actions": "Більше дій",
+ "More": "більше",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Нова версія ще не доступна.Те, що у вас є, все ще працює."
+ "The new version is not available yet. What you have still works.": "Нова версія ще не доступна.Те, що у вас є, все ще працює.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Налаштування > Пристрої > CORTEX > три точки (вгорі праворуч) > Дозволити обмежені налаштування.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "Налаштування > Повідомлення > Доступ до повідомлень > CORTEX > Включити, а потім Дозволити.",
+ "Press again to erase everything on this device": "Натисніть ще раз, щоб видалити все на цьому пристрої",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Пропустіть це, і панель залишається порожнім: CORTEX показує тільки свої власні повідомлення, і ніщо з вашого телефону не досягає його.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Політика конфіденційності та умови використання, англійською та арабською мовами.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Увімкніть CORTEX в доступі до повідомлень. Якщо він вимкнений, відкрийте інформацію про додатки спочатку: три точки, потім Дозволити обмежені налаштування. До цього часу CORTEX показує тільки свої власні повідомлення.",
+ "Turn on phone notifications - two screens": "Увімкніть телефонні повідомлення - два екрани"
 }

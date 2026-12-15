@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ファイルを選ぶまで何も読み取りません。",
  "Notification access": "通知へのアクセス",
  "Notifications": "通知",
+ "Notifications from CORTEX and your apps appear here.": "CORTEXとあなたのアプリからの通知はここに表示されます。",
  "OFF": "オフ",
  "OFFLINE": "オフライン",
  "ON": "の上",
@@ -1152,8 +1153,8 @@
  "visits": "訪問",
  "visits on this device": "このデバイスでの訪問数",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX クラウド ID と同期",
- "More": "もっと",
- "Notifications from CORTEX and your apps appear here.": "CORTEX とアプリからの通知がここに表示されます。",
  "More actions": "その他の操作",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "もっと",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "これを通り抜けるとパネルが空になる: CORTEX は独自の通知のみを表示し、携帯電話から何も届かない。"
 }

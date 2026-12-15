@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Файл тандамайынча эч нерсе окулбайт.",
  "Notification access": "Билдирүү мүмкүнчүлүгү",
  "Notifications": "Эскертмелер",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX жана сиздин колдонмолордон келген кабарландыруулар ушул жерде пайда болот.",
  "OFF": "ӨЧҮК",
  "OFFLINE": "ОФЛАЙН",
  "ON": "КҮЙҮК",
@@ -1152,8 +1153,7 @@
  "visits": "сапарлар",
  "visits on this device": "бул түзмөктө баруулар",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Булуттук Идентификатор жана Синхрондаштыруу",
- "More": "Дагы",
- "Notifications from CORTEX and your apps appear here.": "CORTEX жана колдонмолоруңуздун эскертмелери бул жерде көрүнөт.",
  "More actions": "Дагы аракеттер",
+ "More": "Дагы",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ඔබ ගොනුවක් තෝරන තෙක් කිසිවක් කියවන්නේ නැත.",
  "Notification access": "දැනුම්දීම් ප්රවේශය",
  "Notifications": "දැනුම්දීම්",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX සහ ඔබගේ යෙදුම් වලින් ලැබෙන දැනුම් දීමනා මෙහි දැක්වේ.",
  "OFF": "අක්රියයි",
  "OFFLINE": "නොබැඳි",
  "ON": "ක්‍රියාත්මකයි",
@@ -1152,9 +1153,12 @@
  "visits": "සංචාරයන්",
  "visits on this device": "මෙම උපාංගය මත පැමිණීම්",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX චොක් පිරිවිතර හා සමගාමීකරණය",
- "More": "තව",
- "Notifications from CORTEX and your apps appear here.": "CORTEX සහ ඔබගේ යෙදුම් වෙතින් දැනුම්දීම් මෙහි දිස්වේ.",
  "More actions": "තවත් ක්‍රියා",
+ "More": "තව",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "තවම අලුත් සංස්කරණය ලබා ගත නොහැක.ඔබට ඇති දේ තවමත් ක් රියා කරයි."
+ "The new version is not available yet. What you have still works.": "තවම අලුත් සංස්කරණය ලබා ගත නොහැක.ඔබට ඇති දේ තවමත් ක් රියා කරයි.",
+ "Press again to erase everything on this device": "මෙම උපාංගය මත සෑම දෙයක්ම ඉවත් කිරීම සඳහා නැවත ක්ලික් කරන්න.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "මෙම පින්තූරය හිස්වනු ඇත: CORTEX එහිම දැනුම් දීම පමණක් පෙන්වයි, ඔබේ දුරකථනයෙන් කිසිවක් එය ළඟා නොවේ.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "පෞද්ගලිකත්ව ප්රතිපත්තිය සහ භාවිත කොන්දේසි, ඉංග්රීසි සහ අරාබි.",
+ "Turn on phone notifications - two screens": "දුරකථන දැනුම් දීමනා වළක්වා ගැනීම - රූප දෙකක්"
 }

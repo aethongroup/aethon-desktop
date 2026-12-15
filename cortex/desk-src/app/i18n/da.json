@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Intet læses, før du vælger en fil.",
  "Notification access": "Adgang til meddelelser",
  "Notifications": "Meddelelser",
+ "Notifications from CORTEX and your apps appear here.": "Meddelelser fra CORTEX og dine apps vises her.",
  "OFF": "SLUKKET",
  "OFFLINE": "Offline er",
  "ON": "PÅ",
@@ -1152,9 +1153,16 @@
  "visits": "besøg",
  "visits on this device": "besøg på denne enhed",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Mere",
- "Notifications from CORTEX and your apps appear here.": "Notifikationer fra CORTEX og dine apps vises her.",
  "More actions": "Flere handlinger",
+ "More": "Mere",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Den nye version er ikke tilgængelig endnu."
+ "The new version is not available yet. What you have still works.": "Den nye version er ikke tilgængelig endnu.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Indstillinger > Apps > CORTEX > de tre punkter (øverste højre) > Tillad begrænsede indstillinger.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "Indstillinger > Meddelelser > Meddelelsesadgang > CORTEX > Tænd, så Tillad.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 og nyere holder det næste trin grå ud, indtil dette er tændt, fordi CORTEX blev installeret fra en fil i stedet for fra Play.",
+ "Press again to delete": "Tryk igen for at slette",
+ "Press again to erase everything on this device": "Tryk igen for at slette alt på denne enhed",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Skip dette, og panelet forbliver tomt: CORTEX viser kun sine egne meddelelser, og intet fra din telefon når det.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Privatlivspolitikken og vilkårene for brug, på engelsk og arabisk. De åbnes i en ny fane.",
+ "Turn on phone notifications - two screens": "Aktivér telefonmeddelelser - to skærme"
 }

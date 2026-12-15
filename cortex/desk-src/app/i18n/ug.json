@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ھۆججەت تاللىمىغۇچە ھېچنەرسە ئوقۇلمايدۇ.",
  "Notification access": "ئۇقتۇرۇشقا ئېرىشىش",
  "Notifications": "ئۇقتۇرۇش",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX ۋە سىزning ئىلھاملىرىدىن خەۋەرلەر بۇ يەردە كۆرۈنۈشى مۇمكىن.",
  "OFF": "تاقاق",
  "OFFLINE": "OFFLINE",
  "ON": "ئوچۇق",
@@ -1152,8 +1153,7 @@
  "visits": "زىيارەت",
  "visits on this device": "بۇ ئۈسكۈنىنى زىيارەت قىلىدۇ",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX بۇلۇت كىملىكى ۋە ماسقەدەملەش",
- "More": "تېخىمۇ كۆپ",
- "Notifications from CORTEX and your apps appear here.": "CORTEX ۋە ئەپلىرىڭىزنىڭ ئۇقتۇرۇشى بۇ يەردە كۆرۈنىدۇ.",
  "More actions": "تېخىمۇ كۆپ ھەرىكەت",
+ "More": "تېخىمۇ كۆپ",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
 }

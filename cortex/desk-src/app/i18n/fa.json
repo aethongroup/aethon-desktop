@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "تا فایلی انتخاب نکنید چیزی خوانده نمی‌شود.",
  "Notification access": "دسترسی به اعلان",
  "Notifications": "اطلاعیه ها",
+ "Notifications from CORTEX and your apps appear here.": "هشدار های CORTEX و برنامه های شما در اینجا ظاهر می شوند.",
  "OFF": "خاموش",
  "OFFLINE": "آفلاین",
  "ON": "روشن",
@@ -1152,9 +1153,15 @@
  "visits": "بازدید می کند",
  "visits on this device": "بازدید از این دستگاه",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ هویت ابری و همگام‌سازی CORTEX",
- "More": "بیشتر",
- "Notifications from CORTEX and your apps appear here.": "اعلان‌های CORTEX و برنامه‌های شما در اینجا ظاهر می‌شوند.",
  "More actions": "اقدامات بیشتر",
+ "More": "بیشتر",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند."
+ "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "تنظیمات > هشدار > دسترسی به هشدار > CORTEX > خاموش، سپس اجازه دهید.",
+ "Press again to delete": "برای حذف دوباره فشار دهید",
+ "Press again to erase everything on this device": "برای حذف همه چیز در این دستگاه دوباره فشار دهید.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "CORTEX را در دسترسی به اطلاع ها فعال کنید.اگر رنگ سبز شده است، ابتدا اطلاعات برنامه را باز کنید: سه نقطه، سپس اجازه دهید تنظیمات محدود. تا زمانی که CORTEX فقط اطلاع های خود را نشان می دهد.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "تنظیمات > برنامه‌ها > CORTEX > سه نقطه (بالا و راست) > اجازه دادن تنظیمات محدود",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "پاس کردن این مورد و پنل خالی می ماند: CORTEX فقط اعلانات خود را نمایش می دهد و هیچ چیزی از تلفن شما به آن نمی رسد.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "سیاست حریم خصوصی و شرایط استفاده به زبان انگلیسی و عربی. آنها در یک تب جدید باز می شوند."
 }

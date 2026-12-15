@@ -135,7 +135,7 @@
  "Browse phone storage in Files.": "I-browse ang storage ng telepono sa Files.",
  "Browser": "Browser",
  "Browser status": "Status ng browser",
- "Buffering...": "Buffering...",
+ "Buffering...": "ng buffer...",
  "Build a space from a template and get a shareable address.": "Bumuo ng puwang mula sa isang template at kumuha ng maibabahaging address.",
  "Build and publish a world from this screen.": "Gumawa at maglathala ng mundo mula sa screen na ito.",
  "Build it in Studio": "Buuin ito sa Studio",
@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Walang binabasa hanggang pumili ka ng file.",
  "Notification access": "Access sa notification",
  "Notifications": "Mga abiso",
+ "Notifications from CORTEX and your apps appear here.": "Ang mga notifications mula sa CORTEX at ang iyong apps ay nagpapakita dito.",
  "OFF": "NAKA-OFF",
  "OFFLINE": "sa offline",
  "ON": "NAKA-ON",
@@ -1152,9 +1153,10 @@
  "visits": "mga pagbisita",
  "visits on this device": "mga pagbisita sa device na ito",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Higit pa",
- "Notifications from CORTEX and your apps appear here.": "Lalabas dito ang mga notification mula sa CORTEX at ang iyong mga app.",
  "More actions": "Higit pang mga aksyon",
+ "More": "Higit pa",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Ang bagong bersyon ay hindi na magagamit na ngayon. Ang iyong mga ito ay hindi pa rin gumagana."
+ "The new version is not available yet. What you have still works.": "Ang bagong bersyon ay hindi na magagamit na ngayon. Ang iyong mga ito ay hindi pa rin gumagana.",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Pumunta ito at ang panel ay humihingi: CORTEX ay nagpapakita lamang ng kanyang mga notifications, at walang bagay mula sa iyong telepono ay makipag-ugnay sa kanya.",
+ "Turn on phone notifications - two screens": "Pumunta sa mga notifications ng telepono - dalawang screen"
 }

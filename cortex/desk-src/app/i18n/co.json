@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nunda ùn hè lettu finu à ch'è tù scegli un fugliale.",
  "Notification access": "Accessu à a notificazione",
  "Notifications": "Notificazioni",
+ "Notifications from CORTEX and your apps appear here.": "Notifiche da CORTEX è dalle tue app appariscenu qui.",
  "OFF": "OFF",
  "OFFLINE": "OFFLINE",
  "ON": "ON",
@@ -1152,8 +1153,15 @@
  "visits": "visite",
  "visits on this device": "visite à stu dispusitivu",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Più",
- "Notifications from CORTEX and your apps appear here.": "I notificazioni da CORTEX è e vostre app appariscenu quì.",
  "More actions": "Più azzioni",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "More": "Più",
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Cunfigurazioni > App > CORTEX > i tre punti (in altu à destra) > Parmetta i regolamenti limitati",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. Cunfigurazioni > Notifiche > Accessu à a notificazione > CORTEX > Annantu, poi Accetta.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 è più recenti tieni u next passu grisgiatu finu à chì hè attivatu, perchè CORTEX hè statu installatu da un file anzichè da Play.",
+ "Press again to erase everything on this device": "Premite di novu per cancellà tuttu in stu dispositivu",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Saltà stu è u pannel rimane vuotu: CORTEX mostra e notifiche proprie solu, è nè entra nulla da u to telefonu.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "A politica di privacy è i termini d'usu, in inglese è in arabbu. S'aprenu in una nova scheda.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Attiva CORTEX in Accessu à a notificazione. S'è ingrigiatu, apri prima Informazioni di l'app : i tre punti, poi Permetti i parametri ristretti. Finu à tandu CORTEX mostra solu e notifiche proprie.",
+ "Turn on phone notifications - two screens": "Attiva e notifiche di u telefunu - dui schermi"
 }

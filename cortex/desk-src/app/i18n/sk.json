@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nič sa nečíta, kým nevyberiete súbor.",
  "Notification access": "Prístup k upozorneniam",
  "Notifications": "Upozornenia",
+ "Notifications from CORTEX and your apps appear here.": "Oznámenia od spoločnosti CORTEX a vašich aplikácií sa zobrazujú tu.",
  "OFF": "VYPNUTÉ",
  "OFFLINE": "- offline",
  "ON": "ON",
@@ -1152,9 +1153,15 @@
  "visits": "návštev",
  "visits on this device": "návštev na tomto zariadení",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "More": "Viac",
- "Notifications from CORTEX and your apps appear here.": "Tu sa zobrazujú upozornenia z CORTEXu a vašich aplikácií.",
  "More actions": "Viac akcií",
+ "More": "Viac",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
- "The new version is not available yet. What you have still works.": "Nová verzia ešte nie je k dispozícii. Čo máte stále funguje."
+ "The new version is not available yet. What you have still works.": "Nová verzia ešte nie je k dispozícii. Čo máte stále funguje.",
+ "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": "Nastavenia > Aplikácie > CORTEX > tri bodky (vpravo hore) > Povoliť obmedzené nastavenia.",
+ "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "Nastavenia > Oznámenia > Prístup k oznámeniam > CORTEX > Zapnúť, potom Povoliť.",
+ "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": "Android 13 a novšie udržiava ďalší krok šedý, kým to nie je zapnuté, pretože CORTEX bol nainštalovaný z súboru namiesto z Play.",
+ "Press again to erase everything on this device": "Stlačte znova, aby ste na tomto zariadení vymazali všetko",
+ "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Preskočte to a panel zostane prázdny: CORTEX zobrazuje len svoje vlastné oznámenia a nič z vášho telefónu sa k nemu nedostane.",
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Zásady ochrany osobných údajov a podmienky používania, v angličtine a arabčine. Otvoria sa v novej karte.",
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Zapnite funkciu CORTEX v prístupe k oznámeniam. Ak je šedá, otvorte najprv informácie o aplikácii: tri bodky, potom Povoliť obmedzené nastavenia."
 }
