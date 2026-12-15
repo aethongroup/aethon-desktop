@@ -405,8 +405,17 @@ jobs:
           # and an unset variable would build "https:///latest/..." and read like a network fault, so an
           # empty host is refused by name rather than measured as a door that did not answer.
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the address of the door is unknown and what it serves was not measured}"
+          # The variable holds the Worker's full origin (https://host), so "https://$DL_WORKER_HOST" built
+          # "https://https://host" and curl died with error 6, could not resolve host "https", on run
+          # 49429102306 - the release published and this check never ran. The scheme is stripped here rather
+          # than assumed absent, and a value that does not reduce to a bare host is refused by name.
+          DOOR="${DL_WORKER_HOST#https://}"; DOOR="${DOOR#http://}"; DOOR="${DOOR%/}"
+          case "$DOOR" in
+            "") echo "FAIL: DL_WORKER_HOST is empty after stripping the scheme, so the door was not read"; exit 1;;
+            */*) echo "FAIL: DL_WORKER_HOST does not reduce to a bare host: [$DL_WORKER_HOST]"; exit 1;;
+          esac
           TAG="stash-android-v${{ inputs.version_name }}"
-          LOC=$(curl -sSI --max-time 20 "https://$DL_WORKER_HOST/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
+          LOC=$(curl -sSI --max-time 20 "https://$DOOR/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
           echo "/latest/stash/android -> ${LOC:-<no location>}"
           case "$LOC" in
             *"/$TAG/stash-arm.apk")
