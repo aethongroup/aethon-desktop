@@ -189,7 +189,48 @@ STUB
   # 3. a published release: a changed binary is refused, exactly as it was before this change
   mk pub-binary B "$newbin"
   case_run published-binary "$st/rel-pub-binary.json" 1 "A published release's assets are immutable" \
-    "$st/pub-binary/app.bin"
+    --require-exact "$st/pub-binary/app.bin"
+  # 3b. the same file, without --require-exact, which is the default since 2026-12-15: it is skipped
+  #     loudly, nothing is uploaded, and the skip lands in the run summary. This is the case that made a
+  #     re-run able to finish after FERRY 0.1.14 lost its macOS dmgs to a published release whose .deb had
+  #     been rebuilt - and the case where "skip" must not mean "silently drop".
+  mk pub-skip B "$newbin"
+  : > "$st/pub-skip/uploads"; : > "$st/pub-skip/summary.md"
+  _rc=0
+  _out=$(GITHUB_STEP_SUMMARY="$st/pub-skip/summary.md" RELJSON="$st/rel-pub-binary.json" UPLOADS="$st/pub-skip/uploads" \
+      bash "$0" v9 "$st/pub-skip/app.bin" 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" != 0 ]; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-binary-skipped: exit $_rc, wanted 0"; printf '%s\n' "$_out" | sed 's/^/    /'
+  elif ! printf '%s' "$_out" | grep -qF "SKIPPED [publish-asset]: app.bin"; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-binary-skipped: it did not say it skipped the file"; printf '%s\n' "$_out" | sed 's/^/    /'
+  elif [ -s "$st/pub-skip/uploads" ]; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-binary-skipped: it uploaded the file it said it skipped"
+  elif ! grep -qF 'app.bin' "$st/pub-skip/summary.md"; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-binary-skipped: the skip never reached the run summary"
+  else
+    echo "PASS self-test: published-binary-skipped -> exit 0, said it skipped the file, uploaded nothing, and the skip is in the run summary"
+  fi
+  # 3c. the pair a rebuild actually hands over: the binary changed and so did its sidecar. The binary is
+  #     skipped, so the sidecar must be skipped with it - uploading a new sidecar over the published binary
+  #     would leave the release's own checksum disagreeing with its own file. This is the FERRY 0.1.14
+  #     shape: a rebuilt .deb beside its rebuilt .sha256, with the mac dmgs queued behind them.
+  mk pub-pair B "$newbin"
+  : > "$st/pub-pair/uploads"
+  _rc=0
+  _out=$(RELJSON="$st/rel-pub-sidecar.json" UPLOADS="$st/pub-pair/uploads" \
+      bash "$0" v9 "$st/pub-pair/app.bin" "$st/pub-pair/app.bin.sha256" 2>&1) || _rc=$?
+  n=$((n+1))
+  if [ "$_rc" != 0 ]; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-pair-skipped: exit $_rc, wanted 0"; printf '%s\n' "$_out" | sed 's/^/    /'
+  elif ! printf '%s' "$_out" | grep -qF "SKIPPED [publish-asset]: app.bin.sha256 is not uploaded either"; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-pair-skipped: the sidecar was not skipped with its binary"; printf '%s\n' "$_out" | sed 's/^/    /'
+  elif [ -s "$st/pub-pair/uploads" ]; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL published-pair-skipped: it uploaded one of the pair it said it skipped"
+  else
+    echo "PASS self-test: published-pair-skipped -> the rebuilt binary and its rebuilt sidecar both stay as published, and nothing was uploaded"
+  fi
+
   # 4. a published release: a sidecar that disagrees with the published bytes is refused
   mk pub-stale A "$newbin"
   case_run published-stale-sidecar "$st/rel-pub-sidecar.json" 1 "is not a repair" \
@@ -330,7 +371,7 @@ STUB
     *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;
   esac
 
-  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, and a permission 403 is refused without a retry"
+  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release refuses a changed binary with --require-exact, skips it loudly and records it in the run summary without it, and still refuses a lying sidecar while allowing a repair, and a rebuilt binary takes its rebuilt sidecar out of the upload with it, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, and a permission 403 is refused without a retry"
   exit 0
 fi
 
@@ -342,8 +383,23 @@ command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: gh is no
 command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: jq is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
 command -v sha256sum >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: sha256sum is not on PATH, so no file could be hashed and nothing was published"; exit 3; }
 
-tag="${1:?usage: publish-release-asset.sh <tag> <file> [<file> ...]}"
+tag="${1:?usage: publish-release-asset.sh <tag> <file> [<file> ...] [--require-exact]}"
 shift
+# --require-exact: a byte difference on an asset the release already published fails the step, which is
+# what this script did unconditionally until 2026-12-15. The default is now to skip that file loudly and
+# carry on, because every leg rebuilds on a re-run and a rebuilt installer is not byte-reproducible: the
+# strict rule made a re-run unable to finish, so a platform lost to a runner outage could never be added.
+# The tree checks in the job have already passed by the time this script runs, so a difference here is
+# non-reproducibility and not a wrong tree. --require-exact is for a caller that wants the old rule.
+require_exact=no
+_files=()
+for _a in "$@"; do
+  case "$_a" in
+    --require-exact) require_exact=yes ;;
+    *) _files+=("$_a") ;;
+  esac
+done
+set -- ${_files[@]+"${_files[@]}"}
 [ "$#" -ge 1 ] || { echo "FAIL [publish-asset]: no files named"; exit 2; }
 repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 
@@ -459,6 +515,56 @@ sole=$(printf '%s' "$one" | sed -n 's/^one-release: \([0-9][0-9]*\) is the only 
 [ "$sole" = "$relid" ] || {
   echo "FAIL [publish-asset]: $repo resolved $tag to release $relid, but the only release carrying that tag is ${sole:-<not said>}, so nothing was uploaded onto either"; exit 1; }
 
+# --- which files this run must not upload, decided before the per-file checks -------------------------
+# A published release's assets are immutable: on 2026-12-10 a cortex release had its two dmgs re-uploaded
+# under the same tag and, for four minutes, the feed described one file and the door served another. That
+# rule stands and is not relaxed here - nothing is ever replaced.
+#
+# What changed on 2026-12-15 is what a refusal does to the rest of the batch. FERRY 0.1.14 lost its macOS
+# dmgs because the Android lane published the release before any desktop leg had a file on it, and the
+# desktop re-run that finally got a mac runner then rebuilt the .deb with different bytes and stopped
+# dead at that file: the mac files behind it were never uploaded, and no re-run could ever get past it.
+# A rebuild of the same tree produces different bytes (a deb carries timestamps), so "refuse and stop"
+# means "a platform lost to a runner outage can never be added".
+#
+# So a file the release already published with different bytes is skipped, loudly, and the run carries
+# on to the files that are new. Both hashes are printed here, an annotation is raised on the run, and a
+# table goes into the run summary, so a skipped file is visible without opening a log.
+skipped_names=(); skipped_kept=(); skipped_mine=()
+_was_skipped() { # <name>
+  local n=$1 k
+  for k in ${skipped_names[@]+"${skipped_names[@]}"}; do [ "$k" = "$n" ] && return 0; done
+  return 1
+}
+for f in "$@"; do
+  name=$(basename "$f")
+  case "$name" in
+    *.sha256|SHA256SUMS|SHA256SUMS.txt) continue ;;   # judged below, against the file it names
+  esac
+  mine=$(sha256sum "$f" | cut -d' ' -f1)
+  there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
+  there=${there#sha256:}
+  [ -n "$there" ] || continue
+  [ "$there" != "$mine" ] || continue
+  [ "$draft" = "false" ] || continue
+  if [ "$require_exact" = "yes" ]; then
+    echo "FAIL [publish-asset]: $tag is published and already carries $name, with different bytes."
+    echo "      published: $there"
+    echo "      this file: $mine"
+    echo "      A published release's assets are immutable. A binary that changed is a new version: cut a new"
+    echo "      version and a new tag, and let this one keep naming the bytes it was published with."
+    echo "      (--require-exact was given, so this is a failure and not a skip.)"
+    exit 1
+  fi
+  skipped_names+=("$name"); skipped_kept+=("$there"); skipped_mine+=("$mine")
+  echo "::warning file=$name::$name was NOT uploaded: $tag already publishes this name with different bytes. The release keeps the bytes it published; this run's file was discarded."
+  echo "SKIPPED [publish-asset]: $name is not uploaded, and $tag keeps the bytes it published."
+  echo "      kept on the release: $there"
+  echo "      this run's bytes:   $mine"
+  echo "      The tree checks earlier in this job already passed, so this is a rebuilt file's non-reproducible"
+  echo "      bytes and not a wrong tree. Nothing was replaced. --require-exact turns this back into a failure."
+done
+
 for f in "$@"; do
   # A directory here is not a missing file, and saying it does not exist sends the reader looking for the wrong
   # thing: on 2026-12-13 a collect step with no pattern merged another step's frame uploads into the assets
@@ -467,6 +573,8 @@ for f in "$@"; do
   if [ ! -e "$f" ]; then echo "FAIL [publish-asset]: $f does not exist"; exit 1; fi
   if [ ! -f "$f" ]; then echo "FAIL [publish-asset]: $f is not a regular file - it is a $(if [ -d "$f" ]; then echo directory; else echo special file; fi), so it cannot be uploaded as an asset. Something merged a directory into the assets path; check the collect step's pattern"; exit 1; fi
   name=$(basename "$f")
+  sidecar_skipped=no
+  if _was_skipped "$name"; then continue; fi   # decided and reported above
   mine=$(sha256sum "$f" | cut -d' ' -f1)
   there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
   is_sidecar=no
@@ -567,6 +675,15 @@ for f in "$@"; do
           exit 1
         fi
         if [ "$want" != "$h" ]; then
+          if [ "$draft" = "false" ] && [ "$require_exact" != "yes" ] && _was_skipped "$(basename "$n")"; then
+            # The binary this sidecar describes was skipped because the release already published it with
+            # other bytes. The published sidecar describes the published bytes and is still true, so this
+            # one goes nowhere either - a new sidecar over the old binary would make the release's own
+            # checksum disagree with its own file, which is worse than either file being stale.
+            echo "SKIPPED [publish-asset]: $name is not uploaded either: it describes $(basename "$n"), which this run left as published. The sidecar on $tag still describes the bytes on $tag."
+            sidecar_skipped=yes
+            break
+          fi
           if [ "$draft" = "false" ]; then
             echo "FAIL [publish-asset]: $name states $h for $n, but $tag holds $want for it - a checksum that disagrees with the published bytes is not a repair"
           else
@@ -579,6 +696,13 @@ for f in "$@"; do
       # defect in the other direction: a reader that skips everything it does not understand reports a
       # pass about nothing at all.
       [ "$seen" -gt 0 ] || { echo "FAIL [publish-asset]: $name carries no checksum line, so it describes nothing"; exit 1; }
+      if [ "${sidecar_skipped:-no}" = "yes" ]; then
+        skipped_names+=("$name")
+        skipped_kept+=("$there")
+        skipped_mine+=("$mine")
+        sidecar_skipped=no
+        continue
+      fi
       if [ -z "$there" ]; then
         echo "publish-asset: $name is new on $tag and agrees with every file it names in this upload, so it goes up with them"
       elif [ "$draft" = "false" ]; then
@@ -606,6 +730,7 @@ upload=()   # first uploads, and anything on a draft
 repair=()   # a derived checksum that agrees with the published bytes and has to be corrected
 for f in "$@"; do
   name=$(basename "$f")
+  if _was_skipped "$name"; then continue; fi
   mine=$(sha256sum "$f" | cut -d' ' -f1)
   there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
   [ "${there#sha256:}" = "$mine" ] && continue
@@ -614,7 +739,30 @@ for f in "$@"; do
     *) upload+=("$f") ;;
   esac
 done
-[ "${#upload[@]}" -gt 0 ] || [ "${#repair[@]}" -gt 0 ] || { echo "publish-asset: every file is already published with these bytes; nothing to do"; exit 0; }
+# A skipped file has to be visible without opening the log, so it goes into the run summary as a table and
+# is counted in the last line of this script. This is printed before any early exit below, so "nothing to
+# do" cannot be read as "nothing happened".
+if [ "${#skipped_names[@]}" -gt 0 ]; then
+  echo "publish-asset: ${#skipped_names[@]} file(s) were NOT uploaded because $tag already published that name with different bytes:"
+  for _i in "${!skipped_names[@]}"; do
+    echo "  - ${skipped_names[$_i]}  kept ${skipped_kept[$_i]:-?}  discarded ${skipped_mine[$_i]:-?}"
+  done
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+      echo ""
+      echo "### publish-asset: ${#skipped_names[@]} file(s) skipped, not uploaded"
+      echo ""
+      echo "$tag is published, and a published release's assets are immutable, so these files are unchanged on the release and this run's bytes were discarded. The tree checks in this job had already passed, so a difference here is a rebuild's non-reproducible bytes. Re-run with \`--require-exact\` to make this a failure instead."
+      echo ""
+      echo "| file | kept on the release | this run's bytes (discarded) |"
+      echo "|---|---|---|"
+      for _i in "${!skipped_names[@]}"; do
+        echo "| \`${skipped_names[$_i]}\` | \`${skipped_kept[$_i]:-?}\` | \`${skipped_mine[$_i]:-?}\` |"
+      done
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
+fi
+[ "${#upload[@]}" -gt 0 ] || [ "${#repair[@]}" -gt 0 ] || { echo "publish-asset: every file is already published with these bytes${skipped_names:+ (${#skipped_names[@]} skipped, listed above)}; nothing to do"; exit 0; }
 # --clobber only where it is wanted. A published release's binaries are uploaded WITHOUT it, so a publish
 # landing between the check above and this line makes the API refuse a same-name upload instead of quietly
 # replacing it (measured: HTTP 422 "ReleaseAsset.name already exists"). A draft keeps --clobber because
