@@ -143,6 +143,9 @@ async function checkSurface(ctx, s) {
   if (rec.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the record - ${rec.unreadable}` };
   const bad = rec.rows.find((r) => r.__bad);
   if (bad) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${s.record || ctx.recordDefault} line ${bad.__bad} is not JSON: ${bad.__raw}` };
+  const rows = rec.rows.filter((r) => r.surface === s.surface);
+  const row = rows.find((r) => r.deployment_id === host.id);
+  if (!row) {
   /* The boundary is the earliest line in this record, with the run that wrote it - not a constant and not a
      separate file. A deployment made before the record existed cannot be in it, and calling that a bypass is
      wrong; a boundary that can be widened by hand would be the hole this check exists to close, so it is
@@ -152,9 +155,6 @@ async function checkSurface(ctx, s) {
   if (earliest && host.created && String(host.created) < String(earliest.at)) {
     return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: the host's newest deployment ${host.id} was made ${host.created}, before this record's earliest line (${earliest.at}, run ${earliest.run_id || 'local'}) - a deployment older than the record cannot be in it, so it is not counted as a bypass` };
   }
-  const rows = rec.rows.filter((r) => r.surface === s.surface);
-  const row = rows.find((r) => r.deployment_id === host.id);
-  if (!row) {
     const newest = rows.slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
     const has_ = newest ? `the record's newest entry is ${String(newest.deployment_id).slice(0, 12)} on ${String(newest.commit || '').slice(0, 12)} at ${newest.at}` : `the record holds no entry for ${s.surface} at all`;
     return { surface: s.surface, verdict: 'red', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}), which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}` };
@@ -176,7 +176,8 @@ function selfTest() {
     { surface: 's-nohost', project: 'down', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
@@ -189,7 +190,8 @@ function selfTest() {
     JSON.stringify({ surface: 's-deadrun', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 999, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-wrongsha', deployment_id: 'dep-1', commit: 'beef00000000', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
-    JSON.stringify({ surface: 's-local', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'local', operator: 'a person', at: '2026-12-15T10:24:25Z' })
+    JSON.stringify({ surface: 's-local', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'local', operator: 'a person', at: '2026-12-15T10:24:25Z' }),
+    JSON.stringify({ surface: 's-recorded-old', deployment_id: 'dep-ancient', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' })
   ].join('\n');
   const ctx = {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
@@ -210,7 +212,9 @@ function selfTest() {
     /* A local deploy is named, not passed: it is a deployment no run proves, and saying so is the point. */
     's-local': 'could-not-run',
     /* A deployment older than the record is named with the boundary, not called a bypass. */
-    's-predates': 'could-not-run'
+    's-predates': 'could-not-run',
+    /* Recorded, and older than every other line: the boundary must not exclude something the record holds. */
+    's-recorded-old': 'pass'
   };
   return { cfg, ctx, expect };
 }
