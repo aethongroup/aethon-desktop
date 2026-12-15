@@ -38,6 +38,7 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '%s\n' 'NOT RUN: REOPEN STASH com.aethon.stash 1.1.1 - the app never came to the front before the replacement (no after 1s)' > "$T/notrun.txt"
   : > "$T/empty.txt"
   printf '%s\n' 'REOPEN STASH com.aethon.stash 1.1.1->1.1.2: updated - everything fine' > "$T/good2.txt"
+  printf '%s\n' 'REOPEN STASH com.aethon.stash 1.1.2->1.1.2: did-not-come-back - the package was not replaced (install exit 1), so coming back was not measured (harness fault, not a verdict)' > "$T/harness.txt"
   printf '%s\n' '  INJECTED FAULT (GATE_INJECT_LAUNCH_FAULT=1): the app is installed and deliberately not started' > "$T/injected.log"
   : > "$T/clean.log"
   want 0 "a measured verdict may be written"          "REOPEN STASH"            -- "$T/good.txt"
@@ -46,8 +47,9 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "an empty file is refused"                   "empty"                   -- "$T/empty.txt"
   want 1 "an injected run is refused even with a good line" "INJECTED FAULT"    -- "$T/good2.txt" "$T/injected.log"
   want 0 "a clean log with a good line passes"        "REOPEN STASH"            -- "$T/good2.txt" "$T/clean.log"
+  want 1 "a line that says it is not a verdict is refused" "not a verdict"       -- "$T/harness.txt"
   rm -rf "$T"
-  if [ "$F" = "0" ]; then echo "verdict-evidence: 6 of 6 planted cases behave"; exit 0; fi
+  if [ "$F" = "0" ]; then echo "verdict-evidence: 7 of 7 planted cases behave"; exit 0; fi
   echo "verdict-evidence: FAIL"; exit 1
 fi
 
@@ -60,6 +62,10 @@ LINE=$(grep -v '^[[:space:]]*$' "$V" | tail -1)
 case "$LINE" in
   "NOT RUN"*)
     echo "REFUSED: this line is a NOT RUN, not a verdict - the guest never brought the app to the front, so nothing about the build was measured. The product keeps the verdict its last real check gave it."
+    echo "  the line: $LINE"
+    exit $REFUSE ;;
+  *"not a verdict"*|*"(harness fault"*)
+    echo "REFUSED: this line says in as many words that it is not a verdict - nothing about the build was measured, so the product keeps the verdict its last real check gave it."
     echo "  the line: $LINE"
     exit $REFUSE ;;
   "REOPEN "*)
