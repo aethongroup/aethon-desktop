@@ -9,7 +9,7 @@
 #
 # usage: first-install-twenty.sh            (reads APK_STORE, APK_FULL and ATTEMPTS from the environment)
 #        APK_STORE=a.apk APK_FULL=b.apk ATTEMPTS=20 first-install-twenty.sh
-# Exit 0 every attempt installed and came up, 1 any attempt did not, 3 could not measure (no adb, no APK).
+# Exit 0 under the publish policy below, 1 a measured failure, 3 insufficient evidence.
 set -uo pipefail
 APK_STORE=${APK_STORE:-}
 APK_FULL=${APK_FULL:-}
@@ -69,6 +69,7 @@ if [ "$n" -le "${STUB_KILLS:-1}" ]; then
     attributed)   echo "  the dependency that died: Process com.google.android.gms.ui (pid 4594) has died"
                   echo "CANNOT MEASURE: app.sentrix was killed from outside (reason=12 DEPENDENCY DIED)"; exit 3 ;;
     unattributed) echo "CANNOT MEASURE: app.sentrix was killed from outside (reason=12 DEPENDENCY DIED after <not in this window> died)"; exit 3 ;;
+    hang)         sleep 30; exit 98 ;;
     fail)         echo "FAIL: app.sentrix started but is not the window on screen"; exit 1 ;;
     launcher)     echo "CANNOT MEASURE: app.sentrix is resumed (topResumedActivity=ActivityRecord{1 u0 app.sentrix/.MainActivity t9}) and its window drew, is visible and is not obscured (isVisible=true, mDrawState=HAS_DRAWN), while the focus is held by com.google.android.apps.nexuslauncher/.NexusLauncherActivity. A launcher keeping the focus off a normal application window is a window-manager condition on this device"; exit 3 ;;
   esac
@@ -110,7 +111,7 @@ STUB
   fi
   # The setup wait, and the per-attempt ceiling. The AOSP image answered HOME with the SDK setup activity
   # on 2026-12-15 while two attempts passed and the next hung, so a device that never leaves setup is
-  # refused by name instead of measured, and a hung attempt is a counted, named failure instead of a step
+  # refused by name instead of measured, and a hung attempt is a named unmeasured try instead of a step
   # that never returns.
   mkdir -p "$dir/bin2"
   printf '#!/bin/bash\ncase "$*" in *getprop*) echo 1;; *resolve-activity*) echo com.android.sdksetup/.DefaultActivity;; esac\nexit 0\n' > "$dir/bin2/adb"; chmod +x "$dir/bin2/adb"
@@ -118,11 +119,18 @@ STUB
   env PATH="$dir/bin2:$PATH" SETUP_TIMEOUT=0 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" bash "$0" >"$dir/out" 2>&1 || rc=$?
   if [ "$rc" = 3 ] && grep -q 'never finished setting up' "$dir/out"; then echo "PASS self-test: a device still in setup is refused by name"
   else echo "SELF-TEST FAIL: a device still in setup exited $rc, wanted 3; said: $(head -1 "$dir/out")"; bad=1; fi
-  printf '#!/bin/bash\nsleep 30\n' > "$dir/hang"; chmod +x "$dir/hang"
-  rc=0
-  env PATH="$dir/bin:$PATH" ATTEMPT_TIMEOUT=1 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/hang" bash "$0" >"$dir/out" 2>&1 || rc=$?
-  if [ "$rc" = 1 ] && grep -q 'DID NOT FINISH' "$dir/out"; then echo "PASS self-test: an attempt that hangs is a counted, named failure"
-  else echo "SELF-TEST FAIL: a hung attempt exited $rc, wanted 1; said: $(head -1 "$dir/out")"; bad=1; fi
+  timeout_rule() { # label, expected exit, initial hangs, total invocations, expected summary
+    local label=$1 expected_rc=$2 hangs=$3 calls=$4 summary=$5 rc=0 log="$dir/out" count="$dir/count-timeout-$1"
+    env PATH="$dir/bin:$PATH" ATTEMPT_TIMEOUT=1 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" \
+      ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" STUB_MODE=hang STUB_KILLS="$hangs" \
+      STUB_COUNT="$count" bash "$0" >"$log" 2>&1 || rc=$?
+    if [ "$rc" = "$expected_rc" ] && [ "$(cat "$count")" = "$calls" ] && \
+      grep -q 'UNMEASURED try 1.*retrying this slot once' "$log" && grep -qF "$summary" "$log"; then
+      echo "PASS self-test: $label (exit $rc, $calls calls): $(grep '^first installs:' "$log")"
+    else echo "SELF-TEST FAIL: $label exited $rc with $(cat "$count") calls"; cat "$log"; bad=1; fi
+  }
+  timeout_rule 'one hang then measured pass' 0 1 3 'first installs: 2 of 2 measured and passed, 0 unmeasured, 0 failed'
+  timeout_rule 'two hangs leave the slot unmeasured and block publish' 3 2 3 'first installs: 1 of 2 measured and passed, 1 unmeasured, 0 failed'
   # The declared launcher. Matching proceeds; a different one is refused by name rather than measured.
   mkdir -p "$dir/bin3"
   printf '#!/bin/bash\ncase "$*" in *getprop*) echo 1;; *resolve-activity*) echo com.android.launcher3/.uioverrides.QuickstepLauncher;; esac\nexit 0\n' > "$dir/bin3/adb"; chmod +x "$dir/bin3/adb"
@@ -189,6 +197,7 @@ failed=0
 passed=0
 unmeasured=0
 KILLS=()
+unresolved_timeouts=0
 for apk in "$APK_STORE" "$APK_FULL"; do
   [ -f "$apk" ] || cannot "no APK at $apk"
   pkg=$($MANIFEST "$apk" 2>/dev/null | awk '$1=="package"{print $2}')
@@ -197,22 +206,28 @@ for apk in "$APK_STORE" "$APK_FULL"; do
   for n in $(seq 1 "$ATTEMPTS"); do
     # A first install is one with nothing to update over, so the package is removed before every attempt.
     adb uninstall "$pkg" >/dev/null 2>&1 || true
-    # AN ATTEMPT THAT HANGS IS A NAMED FAILURE, NOT A SILENT STEP. Run 49410546424 sat on attempt 2 for
-    # thirty-seven minutes and printed nothing, and the run before it stopped at attempt 3 the same way:
-    # with no ceiling the loop has no way to say "this attempt did not finish", so the step reports nothing
-    # at all and the run reads as a stall. With one, the attempt is counted, named, and the evidence it did
-    # produce is printed.
-    if out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1); then
+    rc=0
+    out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1) || rc=$?
+    if [ "$rc" = 124 ]; then
+      echo "  attempt $n ($(basename "$apk")): UNMEASURED try 1 - DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s; retrying this slot once"
+      printf '%s\n' "$out" | sed 's/^/    /'
+      adb uninstall "$pkg" >/dev/null 2>&1 || true
+      rc=0
+      out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1) || rc=$?
+      if [ "$rc" = 124 ]; then
+        reason="attempt $n ($(basename "$apk")): UNMEASURED - both tries DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s each"
+        echo "  $reason"
+        printf '%s\n' "$out" | sed 's/^/    /'
+        unmeasured=$((unmeasured + 1))
+        unresolved_timeouts=$((unresolved_timeouts + 1))
+        continue
+      fi
+      echo "  attempt $n ($(basename "$apk")): retry finished (exit $rc)"
+    fi
+    if [ "$rc" = 0 ]; then
       echo "  attempt $n: PASS - $(echo "$out" | tail -1)"
       passed=$((passed + 1))
     else
-      rc=$?
-      if [ "$rc" = 124 ]; then
-        echo "  attempt $n: DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s - the attempt hung, so it measured nothing about the build"
-        failed=$((failed + 1))
-        printf '%s\n' "$out" | sed 's/^/    /'
-        continue
-      fi
       # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
       # (see apk-install-proof.sh's exit-record branch) exits 3, and counting it as a failure is how forty
       # device kills read as a broken app on 2026-12-13. Counted apart, and reported apart, below.
@@ -261,7 +276,9 @@ MEASURED=$((TOTAL - unmeasured - failed))
 # The rule, and it is this narrow on purpose:
 #   a publish proceeds when every attempt that was measured passed, and every attempt that was not measured
 #   is individually attributed to a process outside this app being killed, quoted from the proof's own log;
-#   and it refuses when those attempts are more than one in twenty.
+#   and it refuses when those named outside-process deaths exceed one in twenty (2 in 40).
+#   A timed-out try is unmeasured and gets one retry. If both tries time out, the slot stays unmeasured
+#   and blocks publish regardless of the count: a second timeout cannot distinguish a hang from a stall.
 # The ceiling is what stops the rule becoming "we always ship anyway": one attempt in forty killed by a
 # Google process is Android being Android, and eight in forty is a sick emulator whose run is a CANNOT
 # MEASURE for the whole build rather than a pass with a footnote. A measured failure is never covered by
@@ -273,6 +290,9 @@ for k in ${KILLS[@]+"${KILLS[@]}"}; do echo "  unmeasured, attributed: $k"; done
 if [ "$failed" -gt 0 ]; then
   echo "FAIL: $failed first install(s) out of $TOTAL did not install, start or stay in front"
   exit 1
+fi
+if [ "$unresolved_timeouts" -gt 0 ]; then
+  cannot "$unresolved_timeouts of $TOTAL first-install slots timed out twice - the instrument cannot distinguish a hang from a launch stall; the publish policy tolerates no unresolved timeouts"
 fi
 if [ "$unmeasured" -gt 0 ]; then
   if [ "$((unmeasured * 20))" -gt "$TOTAL" ]; then
