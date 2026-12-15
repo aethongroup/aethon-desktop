@@ -273,9 +273,13 @@ jobs:
         if: inputs.publish == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A release is written by a token that can write one. The default token is an installation
+          # token: it publishes with whatever it happens to hold, so a missing RELEASE_TOKEN used to
+          # fail as a 403 halfway through instead of stopping here by name.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          [ -n "${GH_TOKEN:-}" ] || { echo "FAIL: RELEASE_TOKEN is not set, so this publish has no token that can write a release"; exit 1; }
           TAG="${TAG:-ferry-android-v$VERSION}"
           test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
           # The sentence a reader of the release page needs, with the run that measured it. The step
@@ -343,7 +347,7 @@ jobs:
         if: inputs.publish == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release back after the publish step wrote it, writes nothing
         run: |
           set -e
           TAG="${TAG:-ferry-android-v$VERSION}"
