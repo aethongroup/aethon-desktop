@@ -5173,7 +5173,12 @@ var SW = `/* The cache name is the build the page reports, read from /version.js
    a new build kept writing into the old cache, and the old entries were only cleared when this file
    itself changed. Reading the build makes every deploy a new cache, and activate deletes the rest. */
 let V=null;
-async function cacheName(){ if(V) return V; try{ const r=await fetch('/version.json',{cache:'no-store'}); const j=await r.json(); V='sentrix-shell-'+String(j.build||'unknown'); }catch(e){ V='sentrix-shell-unknown'; } return V; }
+async function cacheName(){ if(V) return V; try{ const r=await fetch('/',{cache:'no-store'}); const t=await r.text();
+  /* The page carries its own build in <meta name="build">; /version.json is not served by this worker, so
+     reading that gave every install the same "unknown" cache - the fixed name by another route. "unknown"
+     is now the fallback for a page that cannot be read, not the normal answer: a worker that cannot name
+     its build says so rather than pretending every build is the same one. */
+  const m=/<meta name="build" content="([^"]+)"/.exec(t); V='sentrix-shell-'+(m?m[1].replace(/[^A-Za-z0-9_.-]/g,'-'):'unknown'); }catch(e){ V='sentrix-shell-unknown'; } return V; }
 const SHELL=['/icon-192.png?v=3','/icon-512.png?v=3','/icon-maskable.png?v=3','/apple-touch-icon.png?v=3','/manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(cacheName().then(n=>caches.open(n)).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(cacheName().then(n=>caches.keys().then(k=>Promise.all(k.filter(x=>x!==n).map(x=>caches.delete(x))))).then(()=>self.clients.claim()))});
