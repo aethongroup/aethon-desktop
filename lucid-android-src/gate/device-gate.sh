@@ -168,7 +168,14 @@ PY
 launch_app() {
   local tag="$1" i fg
   for i in 1 2 3; do
-    adb_t shell am start -W -n "$PKG/.MainActivity" > "$OUT/launch-$tag-$i.txt" 2>&1
+    if [ "${GATE_INJECT_LAUNCH_FAULT:-}" = 1 ]; then
+      # A fault this gate was told to make, so the NOT RUN path can be proved on a real guest rather than
+      # argued about. It says so on every attempt: a run carrying this line is not evidence about the build.
+      echo "  INJECTED FAULT (GATE_INJECT_LAUNCH_FAULT=1): the app is installed and deliberately not started, so the focused window stays whatever it was. This run proves the NOT RUN path and is not evidence about the build."
+      : > "$OUT/launch-$tag-$i.txt"
+    else
+      adb_t shell am start -W -n "$PKG/.MainActivity" > "$OUT/launch-$tag-$i.txt" 2>&1
+    fi
     tail -2 "$OUT/launch-$tag-$i.txt" | sed 's/^/  /'
     sleep 3
     fg=$(focused)
