@@ -268,19 +268,30 @@ public final class UI {
             if ((in.getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
             hintReported = true;
             TextPaint p = new TextPaint(in.getPaint());
-            for (String[] lang : L10n.LANGS) {
-                String hint = L10n.load(in.getContext(), lang[0]).getProperty("home.paste_hint");
-                if (hint == null || hint.length() == 0) hint = L10n.load(in.getContext(), "en").getProperty("home.paste_hint");
-                float px = own;
-                while (px > 9f * density) {
+            // Android sets text size in sp, and a person can raise the system font size: the same 15sp field
+            // becomes 15 x scaledDensity x fontScale pixels. So the same fit is asked at the system's largest
+            // setting and past it, from the same paint on the same field, rather than assumed to hold.
+            // 1.0 is the default, 1.3 is Android's Largest, 2.0 is past the setting on most builds and is
+            // recorded here for the case an OEM allows it.
+            float[] scales = new float[]{1f, 1.3f, 2f};
+            for (int si = 0; si < scales.length; si++) {
+                float scale = scales[si];
+                float ownS = own * scale;
+                float floorPx = 9f * density * scale;
+                for (String[] lang : L10n.LANGS) {
+                    String hint = L10n.load(in.getContext(), lang[0]).getProperty("home.paste_hint");
+                    if (hint == null || hint.length() == 0) hint = L10n.load(in.getContext(), "en").getProperty("home.paste_hint");
+                    float px = ownS;
+                    while (px > floorPx) {
+                        p.setTextSize(px);
+                        if (p.measureText(hint) <= avail) break;
+                        px -= 0.5f * density * scale;
+                    }
                     p.setTextSize(px);
-                    if (p.measureText(hint) <= avail) break;
-                    px -= 0.5f * density;
+                    float measured = p.measureText(hint);
+                    boolean fits = measured <= avail;
+                    android.util.Log.d("STASH", "hint fit " + lang[0] + " @font" + scale + ": " + (Math.round(px / (density * scale) * 10f) / 10f) + "sp of " + (Math.round(ownS / (density * scale) * 10f) / 10f) + "sp, measured " + Math.round(measured) + "px of " + avail + "px - " + (fits ? "FITS" : "CLIPPED-AT-FLOOR"));
                 }
-                p.setTextSize(px);
-                float measured = p.measureText(hint);
-                boolean fits = measured <= avail;
-                android.util.Log.d("STASH", "hint fit " + lang[0] + ": " + (Math.round(px / density * 10f) / 10f) + "sp of " + Math.round(own / density * 10f) / 10f + "sp, measured " + Math.round(measured) + "px of " + avail + "px - " + (fits ? "FITS" : "CLIPPED-AT-FLOOR"));
             }
         } catch (Throwable t) {
             android.util.Log.d("STASH", "hint fit report could not run: " + t);
