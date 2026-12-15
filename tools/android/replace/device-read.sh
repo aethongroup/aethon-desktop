@@ -40,7 +40,14 @@ front_pkg() { # the package in front, from the resumed activity; empty when noth
 }
 
 launch_app() { # <pkg> - open it the way the launcher does, without naming its activity
-  adb shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  # monkey's own words are kept. "No activities found to run" and "aborted" are the difference between a
+  # guest that refused the launch and a build with no launcher entry, and until 2026-12-15 they were thrown
+  # away, which left a 150-second launch timeout with nothing to read.
+  adb shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 > "${OUT:-/tmp}/launch-monkey.txt" 2>&1
+}
+
+logcat_now() { # <file> - everything the guest has logged since the last clear
+  adb logcat -d -v threadtime > "$1" 2>/dev/null || true
 }
 
 wait_front() { # <pkg> <seconds> -> "yes after Ns" | "no after Ns" | "<unread>"
