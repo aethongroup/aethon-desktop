@@ -97,11 +97,14 @@ jobs:
           # token like every other gh call in this workflow. Without one, run 49127754396 stopped at this
           # step with "COULD NOT MEASURE: the release list could not be read: gh: To use GitHub CLI in a
           # GitHub Actions workflow, set the GH_TOKEN environment variable" - a refusal, not a verdict, and
-          # the build never started. The token is this repository's own, contents: write is already on the
-          # job, and nothing here asks for more than a read of the release list.
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # the build never started. Require the dedicated release token before building either APK.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set; no APK was built and nothing was published"
+            exit 3
+          fi
           # The version and the two tags are decided here, from what the feed says has shipped, rather than
           # taken from a default that cannot know it. Nothing is built if this refuses.
           # The guard asks whether the dispatch means the product's own number, and the store build is the one that
@@ -405,10 +408,27 @@ jobs:
       - name: Publish the store build
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           VN="${{ inputs.vn_store }}"; VC="${{ inputs.vc_store }}"; TAG="${TAG_STORE:?the guard did not decide the store tag}"
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set for $TAG; nothing was deleted or published"
+            exit 3
+          fi
+          bash tools/release/release-exists.sh "$TAG" && rel=0 || rel=$?
+          case "$rel" in
+            0) echo "REFUSED: release tag $TAG already exists; nothing was deleted or published"; exit 1 ;;
+            4) ;;
+            *) echo "COULD-NOT-RUN: could not read whether release $TAG exists; nothing was deleted or published"; exit 3 ;;
+          esac
+          # An orphan Git tag is also protected. Exit 2 from ls-remote means the exact ref is absent.
+          git ls-remote --exit-code --refs origin "refs/tags/$TAG" && ref=0 || ref=$?
+          case "$ref" in
+            0) echo "REFUSED: Git tag $TAG already exists; nothing was deleted or published"; exit 1 ;;
+            2) ;;
+            *) echo "COULD-NOT-RUN: could not read Git tag $TAG; nothing was deleted or published"; exit 3 ;;
+          esac
           F="apk/IDENT-Android-$VN-store.apk"
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
@@ -430,7 +450,6 @@ jobs:
           # against the APK's own manifest. app.sentrix is shared with Sentrix, so the floor is theirs
           # too - one install slot, one floor.
           python3 tools/check-versioncode.py --apk "$F"
-          if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
           gh release create "$TAG" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
@@ -438,10 +457,27 @@ jobs:
       - name: Publish the channel build
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           VN="$CHANNEL_VN"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set for $TAG; nothing was deleted or published"
+            exit 3
+          fi
+          bash tools/release/release-exists.sh "$TAG" && rel=0 || rel=$?
+          case "$rel" in
+            0) echo "REFUSED: release tag $TAG already exists; nothing was deleted or published"; exit 1 ;;
+            4) ;;
+            *) echo "COULD-NOT-RUN: could not read whether release $TAG exists; nothing was deleted or published"; exit 3 ;;
+          esac
+          # An orphan Git tag is also protected. Exit 2 from ls-remote means the exact ref is absent.
+          git ls-remote --exit-code --refs origin "refs/tags/$TAG" && ref=0 || ref=$?
+          case "$ref" in
+            0) echo "REFUSED: Git tag $TAG already exists; nothing was deleted or published"; exit 1 ;;
+            2) ;;
+            *) echo "COULD-NOT-RUN: could not read Git tag $TAG; nothing was deleted or published"; exit 3 ;;
+          esac
           F="apk/IDENT-Android-$VN.apk"
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
@@ -452,11 +488,6 @@ jobs:
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
-          # Three states, not two. This guard DELETES then creates, which is the worst case for a blind
-          # read: a 403 skips the delete and the create then makes a second release carrying this tag.
-          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
-          if [ "$rel" = 0 ]; then gh release delete "$TAG" --yes --cleanup-tag; fi
-          if [ "$rel" != 0 ] && [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was deleted, nothing was created and nothing was uploaded"; exit 3; fi
           gh release create "$TAG" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
@@ -464,7 +495,7 @@ jobs:
       - name: Ask the download feed to rebuild
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           # The release is named, so the wait asks the question that matters - does the feed document
           # carry this release - instead of waiting on a particular rebuild run. Waiting on the run is
           # what this lane did at 12:00:25Z on 2.2.36: gh run watch returns at once on a queued run, the
@@ -478,7 +509,7 @@ jobs:
       - name: The feed names the version the APK carries
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           # Not an input and not a variable the build derived: both of those are declarations, and a check
