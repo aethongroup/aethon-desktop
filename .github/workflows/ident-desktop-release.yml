@@ -2045,7 +2045,11 @@ jobs:
         run: |
           set -euo pipefail
           F=$(ls lin/*.AppImage | head -1)
-          node tools/release/update-route-from-bytes.mjs --artifact "$F" --product "${{ matrix.p }}" --os linux
+          # The product segment is read out of the AppImage's own updater code; `ident` here is only the
+          # fallback for an artifact whose bytes name no id. It used to be `${{ matrix.p }}`, which is the
+          # display label IDENT - not a product id - so on 2026-12-15 this step asked /version/IDENT/linux,
+          # the door refused it with bad_path, and a correct release went red on a route nothing requests.
+          node tools/release/update-route-from-bytes.mjs --artifact "$F" --product ident --os linux
       - name: The feed is told, and this release says whether it landed
         # The feed a person's app checks is a stored document, refreshed by downloads-page.yml. Its own comment
         # records why the release trigger was removed there (a 144-route walk 139 times a day against a free

@@ -157,6 +157,22 @@ function asarMembers(buf, outer) {
   }
 }
 
+/* The product segment of the route. A host-only artifact names the host and the product id as two
+   strings joined at run time, so the id is in the bytes too - and on 2026-12-15 this file asked a
+   route nothing requests because the caller passed a display label ('IDENT') where the segment has to
+   be the id the app sends ('sentrix'). A probe whose path comes from a label can only fail, and it
+   failed on /version/IDENT/linux, which the door refuses with bad_path while /version/sentrix/linux
+   answers 200. So the id is read out of the bytes: an object literal whose key is `product`, not a
+   longer key that ends in it (messaging_product: 'whatsapp' is a different thing), and lower case
+   because every product id the door knows is. The caller's --product is the fallback for an artifact
+   whose bytes name no id at all, and the output says which of the two was asked. */
+const PRODUCT_LITERAL = /(^|[^A-Za-z0-9_])product\s*:\s*['"]([a-z0-9][a-z0-9._-]*)['"]/g;
+function productIdsFromBytes(text) {
+  const ids = [];
+  for (const m of String(text).matchAll(PRODUCT_LITERAL)) if (!ids.includes(m[2])) ids.push(m[2]);
+  return ids;
+}
+
 function candidates(text, product, os) {
   /* A host on its own is not an update host. Al-Mahdi's dex names https://almahdy-store.pages.dev/,
      which is the store the app loads, and asking it the version question returned its home page as
@@ -171,8 +187,10 @@ function candidates(text, product, os) {
   if (text.indexOf('/version') < 0 && !gh.length) return { whole: [], hosts: [], all: [] };
   const whole = [...new Set((text.match(WHOLE) || []).concat(gh).concat(text.match(FEED_JSON) || []).concat(text.match(LEGACY_FEED) || []))];
   const hosts = [...new Set(text.match(HOST) || [])];
-  const built = hosts.map((h) => h + '/version/' + product + '/' + os);
-  return { whole, hosts, all: [...new Set(whole.concat(built))] };
+  const fromBytes = productIdsFromBytes(text);
+  const segs = fromBytes.length ? fromBytes : (product ? [product] : []);
+  const built = hosts.flatMap((h) => segs.map((seg) => h + '/version/' + seg + '/' + os));
+  return { whole, hosts, segs, segsFromBytes: fromBytes.length > 0, all: [...new Set(whole.concat(built))] };
 }
 
 async function ask(url, product, os) {
@@ -310,6 +328,7 @@ async function run(o) {
     console.log('artifact: ' + name + '  (' + read.how + ')');
     console.log('  ' + (c.fromCaller ? 'route from the caller, not from the bytes: ' + c.whole.join(', ') : 'whole routes in the bytes: ' + (c.whole.length ? c.whole.join(', ') : 'none')));
     console.log('  download hosts in the bytes: ' + (c.hosts.length ? c.hosts.join(', ') : 'none'));
+    if (c.segs && c.segs.length) console.log('  product segment asked: ' + c.segs.map((x) => "'" + x + "'").join(', ') + (c.segsFromBytes ? ' (read from the bytes)' : ' (the caller\'s --product, because the bytes name none)'));
     for (const r of results) {
       if (r.releases) {
         const where = r.found ? 'found ' + r.tag + ' on page ' + r.found + ' of the ' + r.pages + ' the app walks, newest tag ' + r.newest : (r.throttled ? r.error : 'not found in ' + r.pagesWalked + ' pages, newest tag there ' + (r.newest || 'none'));
@@ -374,6 +393,23 @@ async function selfTest() {
   if (!has('7z') && !has('zip')) {
     console.error('COULD NOT MEASURE: no zip tool here to build the fixture, so the self-test did not run.');
     return 3;
+  }
+  /* The product segment, planted. The first case is the 2026-12-15 defect itself: a caller that says
+     IDENT, bytes that say sentrix. The probe must ask what the bytes say, and must not pick up a longer
+     key that merely ends in `product`. The second case is an artifact that names no id, where the
+     caller's value is the only thing there is and the run says so. */
+  {
+    const text = "https://datum-dl.aethongroup.workers.dev 'https://datum-dl.aethongroup.workers.dev/version/' + product update log { app, product: 'IDENT' } install({ product: 'sentrix' }) messaging_product: 'whatsapp'";
+    const c = candidates(text, 'IDENT', 'linux');
+    const asked = c.all.filter((u) => /\/version\//.test(u));
+    const ok = asked.length === 1 && asked[0] === 'https://datum-dl.aethongroup.workers.dev/version/sentrix/linux' && c.segsFromBytes;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  the product segment comes from the bytes, not the caller's label -> ${asked.join(', ')}`);
+    const c2 = candidates("https://datum-dl.aethongroup.workers.dev '/version/' + product", 'ident', 'windows');
+    const asked2 = c2.all.filter((u) => /\/version\//.test(u));
+    const ok2 = asked2.length === 1 && asked2[0] === 'https://datum-dl.aethongroup.workers.dev/version/ident/windows' && !c2.segsFromBytes;
+    if (!ok2) failed++;
+    console.log(`${ok2 ? 'ok  ' : 'FAIL'}  bytes that name no id fall back to the caller's --product -> ${asked2.join(', ')}`);
   }
   const dir = mkdtempSync(join(tmpdir(), 'urb-t-'));
   const make = (name, url) => {
