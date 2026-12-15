@@ -47,7 +47,20 @@ ROOT=$(cd "$HERE/../.." && pwd)
 checks() {
   python3 tools/ci/lint-workflow-shape.py || return $?
   python3 tools/ci/lint-shell-declarations.py || return $?
-  python3 tools/ci/lint-fixture-coverage.py || return $?
+  # The coverage lint judges a change, not a tree, and this audit exports a tree with no history in it: the
+  # commit's own file list is handed to it, so the lint judges exactly what that commit changed. Without it
+  # the lint has no scope, refuses with COULD-NOT-RUN, and the audit reads a clean commit as a failed push -
+  # which is what happened on run 49443630519 once the lint was scoped to the change.
+  if [ -n "${AUDIT_CHANGED+x}" ]; then
+    local args=(--changed "")
+    local p
+    while IFS= read -r p; do
+      [ -n "$p" ] && args+=(--changed "$p")
+    done <<< "${AUDIT_CHANGED:-}"
+    python3 tools/ci/lint-fixture-coverage.py "${args[@]}" || return $?
+  else
+    python3 tools/ci/lint-fixture-coverage.py || return $?
+  fi
 }
 
 # One finding per line, sorted, so two trees can be compared with comm. The lints print the reason on the FAIL line;
@@ -65,7 +78,10 @@ measure() { # <commit> -> the checks' output on stdout; 0 clean, 1 something fai
     echo "COULD-NOT-RUN: $sha could not be exported, so nothing about it was measured" >&2
     rm -rf "$dir"; return 3
   fi
-  out=$(cd "$dir" && checks 2>&1); rc=$?
+  # The commit's own files, read here because the export has no history: --root so a root commit's whole tree
+  # counts as its change, which is the strict reading and the honest one.
+  changed=$(git -C "$ROOT" diff-tree --no-commit-id --name-only -r --root "$sha" 2>/dev/null) || changed=""
+  out=$(cd "$dir" && AUDIT_CHANGED="$changed" checks 2>&1); rc=$?
   rm -rf "$dir"
   printf '%s\n' "$out"
   [ "$rc" -eq 0 ] && return 0
