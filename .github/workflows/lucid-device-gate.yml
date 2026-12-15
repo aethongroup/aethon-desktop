@@ -125,10 +125,12 @@ jobs:
           # to fall into the failure arm and read as a verdict on LUCID; it is its own branch now and
           # exits 3, because a gate that never ran measured nothing.
           rc=0
-          {
-            bash gate-common/verdict-summary.sh device "$GATE_EXIT" || rc=$?
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit $rc
+          bash gate-common/verdict-summary.sh device "$GATE_EXIT" > /tmp/verdict.txt 2>&1 || rc=$?
+          cat /tmp/verdict.txt >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/verdict.txt
+          # The adapter, so a gate that could not measure reads as 3 with its own sentence rather than
+          # as an ordinary red: the same translation every other gate in this repo goes through.
+          bash tools/release/gate-exit.sh "the LUCID device gate" "$rc" /tmp/verdict.txt || exit $?
 
       - name: Keep the evidence, whatever happened
         if: always()

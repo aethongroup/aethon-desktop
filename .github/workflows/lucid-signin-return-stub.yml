@@ -67,25 +67,28 @@ jobs:
           target: default
           script: |
             set +e
+            mkdir -p /tmp/evidence
+            LOG=/tmp/evidence/gate.log
+            : > "$LOG"
             rc=0
-            echo "== the return leg, as the product's own code runs it"
-            OUT=/tmp/evidence/pass bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect pass --answer script || rc=$?
-            echo
-            echo "== a planted fault: a token response with no token must not become a session"
-            OUT=/tmp/evidence/no-token bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect fail --fault no_token --answer script || rc=$?
-            echo
-            echo "== a planted fault: a state that does not match must be refused by the page"
-            OUT=/tmp/evidence/state-mismatch bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect fail --fault state_mismatch --answer script || rc=$?
-            echo
-            echo "== recorded, not gated: a provider that answers with a 302 instead of a scripted navigation"
-            # A server-side redirect is followed inside the WebView, so it may never reach the
-            # component's interception. Whichever way this goes, it is a fact about the component
-            # that a real provider's answer shape decides - so it is printed, not averaged in.
-            OUT=/tmp/evidence/redirect-shape bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect pass --answer redirect || echo "   (the 302 shape did not deliver the callback: rc=$?)"
-            echo
-            echo "NOT COVERED: the provider exchange, a real DATUM account, a real credential. No"
-            echo "production request was made by any of these runs."
-            exit $rc
+            # One case at a time, each in its own evidence directory, every word of each in one log so
+            # the adapter can hand the gate's own sentence to the annotation.
+            run_case() {
+              local out="$1"; shift
+              echo "== case $out $*" >> "$LOG"
+              OUT="/tmp/evidence/$out" bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" "$@" >> "$LOG" 2>&1
+              local r=$?
+              tail -n 30 "$LOG"
+              return $r
+            }
+            run_case pass --expect pass --answer script; [ $? -eq 0 ] || rc=1
+            run_case no-token --expect fail --fault no_token --answer script; [ $? -eq 0 ] || rc=1
+            run_case state-mismatch --expect fail --fault state_mismatch --answer script; [ $? -eq 0 ] || rc=1
+            echo "== recorded, not gated: a provider that answers with a 302 instead of a scripted navigation" | tee -a "$LOG"
+            OUT=/tmp/evidence/redirect-shape bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect pass --answer redirect >> "$LOG" 2>&1 \
+              || echo "   (the 302 shape did not deliver the callback: rc=$?)" | tee -a "$LOG"
+            echo "NOT COVERED: the provider exchange, a real DATUM account, a real credential." | tee -a "$LOG"
+            bash tools/release/gate-exit.sh "the sign-in return leg (stub provider)" "$rc" "$LOG" || exit $?
 
       - name: Keep the evidence, whatever happened
         if: always()
