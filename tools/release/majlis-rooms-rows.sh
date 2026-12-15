@@ -64,7 +64,14 @@ say "handlePendingNotifications occurrences in the deployed app.js: ${live:-unre
 
 say ""
 say "--- build from source, not from a handed APK"
-./build.sh "$HOST" > "$OUT/build.txt" 2>&1 || { say "COULD-NOT-RUN: build.sh failed: $(tail -3 "$OUT/build.txt")"; exit 3; }
+if ! ./build.sh "$HOST" > "$OUT/build.txt" 2>&1; then
+  say "COULD-NOT-RUN: build.sh failed. Its whole output is below, because the last three lines of a javac"
+  say "failure name a thread and not the cause:"
+  sed 's/^/    /' "$OUT/build.txt" | tail -40 | tee -a "$OUT/probe.txt"
+  say "    JAVA_HOME=${JAVA_HOME:-unset} ANDROID_HOME=${ANDROID_HOME:-unset}"
+  ls "${ANDROID_HOME:-/nonexistent}/build-tools" 2>&1 | head -3 | sed 's/^/    build-tools: /' | tee -a "$OUT/probe.txt"
+  exit 3
+fi
 APK=$(ls -t build/*.apk 2>/dev/null | head -1)
 [ -n "$APK" ] || { say "COULD-NOT-RUN: build.sh produced no APK"; exit 3; }
 say "built $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
