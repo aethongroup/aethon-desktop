@@ -338,7 +338,7 @@ jobs:
               echo ""
               echo "$INSTALL_LINE"
             } > "$GITHUB_WORKSPACE/release-notes.md"
-            gh release create "$TAG" "$APK" "$APK.sha256" \
+            gh release create "$TAG" --draft "$APK" "$APK.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "FERRY $VERSION" \
               --notes-file "$GITHUB_WORKSPACE/release-notes.md"
@@ -349,6 +349,23 @@ jobs:
           grep -qx "$(basename "$APK")" "$GITHUB_WORKSPACE/release-assets.txt" \
             || { echo "FAIL: $TAG does not carry $(basename "$APK") after the upload; it carries:"; cat "$GITHUB_WORKSPACE/release-assets.txt"; exit 1; }
           echo "published $TAG, which carries $(basename "$APK")"
+
+      - name: Publish the draft, now that the release carries the file by name
+        # The create path drafts, so a run cancelled between creating the release and uploading its file leaves a
+        # draft nobody can fetch; the existing-release path above already refuses to replace a published asset. This
+        # step publishes only a draft it created, and leaves an already-public release alone.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null) \
+            || { echo "COULD-NOT-RUN: could not read whether $TAG is a draft, so nothing was published"; exit 3; }
+          if [ "$STATE" = "true" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            echo "published the draft $TAG"
+          else
+            echo "$TAG was already public (isDraft=$STATE); nothing to publish"
+          fi
 
       - name: Say in the release body that these bytes were installed
         # A release page is what a person reads before deciding to install, and the desktop legs create
