@@ -16,13 +16,22 @@ import path from 'node:path';
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
-const BASE = (args.url || 'https://lucid-aethon.pages.dev').replace(/\/$/, '');
+/* No default. This gate grades ONE site, and the default used to be LUCID's - so a run with no --url
+   silently graded LUCID's site and reported the result as though it were about whatever product the
+   caller had in mind. On 2026-12-15 that produced "the live site is not the whole site: /dl/<os>
+   redirects to datum-dl" against a host nobody had named, and cost a morning of tracing a redirect on
+   the wrong site. A gate that grades one site refuses to guess which. */
+const BASE = (args.url || '').replace(/\/$/, '');
 
 /* A bare flag, not a --key value pair: the argument loop above pairs every flag with the next word, so
    --selftest arrived as key 'selftest' with the value undefined. And it is dispatched HERE, above the
    expectation checks, because those exit 3 when no --expect is given - which is the first thing the
    self-test does. A self-test that is skipped in silence is the failure this file exists to catch. */
 if (process.argv.includes('--selftest')) { await selfTest(); }
+if (!BASE) {
+  console.error('COULD NOT MEASURE: no --url given, so which site this run grades is unknown. This gate grades one site and will not guess: pass --url <site>.');
+  process.exit(3);
+}
 
 
 /* The expected id comes from the tree, derived the way the deploy derives it - never from the checked-in
@@ -148,6 +157,14 @@ try {
 //    platform" 404. Anything else fails in either state - a 200 is the app shell, a redirect anywhere
 //    but aethon-dl is the dead-host failure, and a 404 with a different body is a route that is broken
 //    rather than switched off. So re-enabling a route badly fails here instead of passing quietly.
+/* 2026-12-15, recorded so nobody traces this twice. A run of this gate with no --url graded LUCID's
+   site by its old default and reported all five /dl/<os> paths as "redirects to datum-dl", which reads
+   as a site forwarding a person's download through a second host. Re-measured the same morning against
+   the same host, all five answered 302 to https://aethon-dl.aethongroup.workers.dev/latest/lucid/<os> -
+   the accepted state below - and the gate passed 15/15. The earlier run had seen a stale edge copy.
+   The chain it described would have been a real defect, not a design: datum-dl's bare /dl/<os> answers
+   302 to aethon-dl's /dl/<os>, and aethon-dl answers 400 to that, so a bare platform path is not a valid
+   router shape. --url is required now, so a run cannot grade a site nobody named. */
 for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
   try {
     const r = await get(`/dl/${os}`);
