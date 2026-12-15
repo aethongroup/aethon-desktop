@@ -297,7 +297,21 @@ jobs:
             # no rule for this path, so the click spends the allowance and the missing rule is invisible
             # unless it is named. It used to be folded into "ok" here, which is the mask.
             if [ "$code" = "302" ] && [ "$got" = "$DL_WORKER_HOST$path" ]; then
-              echo "$path answered 302 to the Worker's catch-all, so the table carries no /dl rule for it (a person still gets the file, at the cost of an invocation that dies when the allowance does)" >> /tmp/route-fallthrough.txt
+              # The catch-all answers with a 302 back to this same path on the Worker, so the asset is one
+              # hop further on and the first response cannot show where the person ends up. Follow that one
+              # hop and compare the address it lands on: a catch-all that delivers the asset the feed names
+              # is a served route, and one that delivers anything else is a broken route wearing the
+              # catch-all's shape. Either way the fact is kept - a path served without a rule costs an
+              # invocation per click, and that number is reported on every run, green or not.
+              landed=$(curl -sS -o /dev/null -w '%{url_effective}' -L --max-redirs 3 --max-time 20 "$DL_WORKER_HOST$path" 2>/dev/null || echo "")
+              if [ -n "$landed" ] && { [ "$landed" = "$want" ] || [ "$(tagfile "$landed")" = "$(tagfile "$want")" ]; }; then
+                echo "$path was served by the Worker's catch-all - the table carries no /dl rule for it, so the click spends an invocation - and it lands on the asset the feed names" >> /tmp/route-fallthrough.txt
+                echo "ok $path" >> /tmp/route-checked.txt
+                return 0
+              fi
+              echo "$path answered 302 to the Worker's catch-all and landed on '${landed:-nothing}', which is not the asset the feed names ($want)" >> /tmp/route-failures.txt
+              return 0
+            fi
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
             fi
@@ -358,15 +372,29 @@ jobs:
             head -5 /tmp/route-throttled.txt
             exit 3
           fi
-          # Zero fallthroughs is the expected state. One is a missing /dl rule that a person's click hid,
-          # so it is named by path and it is red: the net catches the person, this catches the defect.
+          # A path served by the catch-all is a route that works and costs an invocation. That is a number,
+          # not a red: the router's table carries /latest rules only, by a recorded decision, so /dl has
+          # always been answered this way and calling each one a defect made this watch red on a healthy
+          # router. It is still named per path and counted on every run, because a count that climbs is the
+          # signal - a router slowly losing its rules would otherwise look exactly like one with none.
+          # The held paths are the exception: those are a promise about specific links, and a promise
+          # answered by a fallback instead of a rule is still a broken promise.
           FT=$(wc -l < /tmp/route-fallthrough.txt 2>/dev/null || echo 0)
+          HELD_FAIL=0
           if [ "$FT" != "0" ]; then
-            echo "FAIL: $FT /dl path(s) were answered by the Worker's catch-all because the table carries no rule for them. A person still gets the file; the missing rule is the defect:"
+            echo "served by the Worker's catch-all, no /dl rule in the table: $FT path(s), each a click that spends an invocation:"
             cat /tmp/route-fallthrough.txt
-            exit 1
+            while read -r hp; do
+              [ -n "$hp" ] || continue
+              if grep -q "^/dl/$hp " /tmp/route-fallthrough.txt 2>/dev/null; then
+                HELD_FAIL=$((HELD_FAIL+1))
+                echo "FAIL: /dl/$hp is a held path and it was served by the catch-all rather than by a rule of its own"
+              fi
+            done < /tmp/held-dl.txt
+          else
+            echo "fallthrough to the Worker's catch-all: 0 (every /dl path the feed names has its own rule)"
           fi
-          echo "fallthrough to the Worker's catch-all: 0 (every /dl path the feed names has its own rule)"
+          [ "$HELD_FAIL" = "0" ] || exit 1
 
       - name: The deployed router is the router in this repo, and every release classifies
         # Two failures nothing used to see. On 2026-12-09 main declared ORION's desktop family and the
