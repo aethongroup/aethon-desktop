@@ -489,6 +489,12 @@ jobs:
               print(a + '/' + f + ': ' + open(os.path.join(a, f)).read().replace(chr(10), ' '))
           PY
 
+      - name: The permission file and the manifest agree, before anything is built
+        # ALMAHDY's permission block is generated from almahdy-android-src/permissions.json, and the APK gate later in
+        # this run reads .github/android-permissions/almahdy.txt. The file is where a permission and the page feature
+        # that needs it are written together, so a declaration without a reason and a reason without a declaration
+        # both stop the build instead of one of them quietly winning.
+        run: node tools/android/permissions-agree.mjs --spec almahdy-android-src/permissions.json --manifest almahdy-android-src/app/src/main/AndroidManifest.xml
       - name: Build the APK
         id: build
         shell: bash

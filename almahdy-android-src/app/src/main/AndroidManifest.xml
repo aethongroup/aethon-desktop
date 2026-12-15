@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- loads the store's own pages and carries the catalogue, the orders and the product photos while the person works -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- installs the update the app downloaded: Updater.java verifies the file and hands it to the system installer, which Android 8 and newer refuse from an app that does not declare this -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- The store's own pages use the microphone (voice search / recording) and
-         the camera (photo uploads). A WebView gets neither unless the app holds
-         the Android permission and hands it to the page, so both are declared
-         and asked for at the moment the page needs them. -->
+    <!-- the store's pages record a voice note or a voice search when a page asks for the microphone, at that moment rather than at launch -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- the store's pages take a photo for a product upload when a page asks for the camera, at that moment; the camera is optional hardware, so the app installs without one -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- The position of a sale, asked for by the page at the moment it saves one. Refused is fine:
-         the sale is saved without a position. -->
+    <!-- the position of a sale, asked when the page saves one; if the person refuses, the sale is saved without a position -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- the approximate position Android 12 and newer let a person give instead of a precise fix, so a refused precise fix still places the sale -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<!-- permissions:end -->
     <!-- Asked for at first open on Android 13+, but it was never declared here,
          and Android answers a request for an undeclared permission with a refusal
          that never shows a dialog. That is a permission the app asked for and

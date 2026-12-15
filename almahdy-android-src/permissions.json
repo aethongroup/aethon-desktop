@@ -1,0 +1,32 @@
+{
+  "product": "ALMAHDY",
+  "note": "The one place ALMAHDY's Android permissions are decided. 'declared' is what almahdy-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. Every entry needs a reason a person could read in a store listing. Not declared: POST_NOTIFICATIONS. Nothing in this tree posts a notification (there is no NotificationManager or NotificationChannel anywhere), and the manifest carries a note about an earlier first-open request for a permission the app never declared, which Android answered with a refusal that never showed a dialog. The post-merge APK expectation the build gate reads is .github/android-permissions/almahdy.txt, which still lists POST_NOTIFICATIONS from an older baseline; an entry the APK does not carry prints as a note there, not a failure.",
+  "namespace": "com.aethon.almahdy",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the store's own pages and carries the catalogue, the orders and the product photos while the person works"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "installs the update the app downloaded: Updater.java verifies the file and hands it to the system installer, which Android 8 and newer refuse from an app that does not declare this"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "the store's pages record a voice note or a voice search when a page asks for the microphone, at that moment rather than at launch"
+    },
+    {
+      "permission": "android.permission.CAMERA",
+      "why": "the store's pages take a photo for a product upload when a page asks for the camera, at that moment; the camera is optional hardware, so the app installs without one"
+    },
+    {
+      "permission": "android.permission.ACCESS_FINE_LOCATION",
+      "why": "the position of a sale, asked when the page saves one; if the person refuses, the sale is saved without a position"
+    },
+    {
+      "permission": "android.permission.ACCESS_COARSE_LOCATION",
+      "why": "the approximate position Android 12 and newer let a person give instead of a precise fix, so a refused precise fix still places the sale"
+    }
+  ],
+  "merged": []
+}
