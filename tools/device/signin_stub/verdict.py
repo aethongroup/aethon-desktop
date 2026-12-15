@@ -54,6 +54,14 @@ def decide(state, expect, email, fault, signed_line, dump, finish):
         if not handler_ran:
             fails.append("the shipped handler's finishCode never answered (no resolved answer in the "
                          "app's log), so the exchange was never attempted")
+        if not tok and handler_ran and "invalid_grant" in (finish or ""):
+            # The handler refused with a provider error and the stub never saw the request: the
+            # exchange went somewhere else. That is the harness leaking, not the app failing, and it
+            # makes the run's "no production request was made" line false - so it is a could-not-
+            # measure, never a verdict on the app.
+            return 3, ("COULD-NOT-MEASURE: the handler answered invalid_grant but no token request "
+                       "reached the stub, so the exchange left the device and nothing here measured "
+                       "the app. The probe's shim did not cover the document that ran finishCode.")
         if not token_ok:
             fails.append("no token request arrived carrying a verifier that matches the challenge the "
                          "stub issued")

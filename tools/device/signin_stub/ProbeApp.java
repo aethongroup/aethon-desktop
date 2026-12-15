@@ -151,6 +151,14 @@ public class ProbeApp extends Application {
                 if (request == null || request.getUrl() == null) return super.shouldInterceptRequest(view, request);
                 String host = request.getUrl().getHost();
                 String path = request.getUrl().getPath();
+                // Every request the WebView makes passes here, so this is where the run can COUNT what
+                // leaves for somewhere else instead of asserting that nothing did. A harness that says
+                // "no production request was made" because it saw none is the defect this counter
+                // exists to remove: on 2026-12-15 the exchange went to the real provider and the run
+                // still printed that sentence.
+                if (host != null && !PRODUCT_HOST.equals(host) && !"127.0.0.1".equals(host)) {
+                    Log.i(TAG, "SIGNIN-STUB EGRESS to " + host + (path == null ? "" : path));
+                }
                 if (!PRODUCT_HOST.equals(host) || path == null) return super.shouldInterceptRequest(view, request);
 
                 if ("/datum-oauth.v1.js".equals(path) || "/datum-account.js".equals(path)) {

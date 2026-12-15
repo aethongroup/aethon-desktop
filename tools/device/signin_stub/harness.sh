@@ -70,6 +70,30 @@ print("harness: inserted the stub shim before the shared handler in index.html")
 print("harness: " + shim.strip().splitlines()[1])
 PY
 
+# The callback page carries the shim too. The exchange is made by the handler on whatever document
+# runs it, and in the 302 shape that document is the callback page - which had no shim, so its token
+# request went to the real provider and came back invalid_grant for a code the stub had issued
+# (run 49554881390). That also made the run's "no production request was made" line false, which is
+# the kind of claim this harness exists to stop making. A page with no shim now fails the build.
+python3 - <<'PY'
+import io, os
+p = 'android/app/src/main/assets/public/auth/index.html'
+if not os.path.exists(p):
+    raise SystemExit('FAIL: the callback page is not in the packaged tree, so the exchange cannot be kept local')
+s = io.open(p, encoding='utf-8').read()
+shim = ('<script>/* signin-stub harness only: the stub stands where the provider API stands, on this page too. */'
+        '(function(){var A="https://datumhq.pages.dev",B="http://127.0.0.1:8787",f=window.fetch;'
+        'window.fetch=function(u,o){try{var s=String(u);if(s.indexOf(A+"/api/")===0){u=B+s.slice(A.length);}}'
+        'catch(e){}return f.call(this,u,o);};})();</script>')
+i = s.lower().find('<head>')
+if i < 0:
+    raise SystemExit('FAIL: the callback page has no <head>, so the shim has nowhere to go')
+if 'B="http://127.0.0.1:8787"' not in s:
+    s = s[:i + 6] + shim + s[i + 6:]
+    io.open(p, 'w', encoding='utf-8').write(s)
+print('harness: the callback page carries the stub shim too')
+PY
+
 # This build's own identity, and mixed content so an https page may reach the stub. The hostname
 # is deliberately NOT changed: the handler's client table is keyed by the page's origin.
 python3 - <<'PY'

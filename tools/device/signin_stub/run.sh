@@ -158,9 +158,22 @@ echo "   screen text: $(printf '%s' "${DUMP_TEXT:-UNREADABLE}" | cut -c1-300)"
 python3 "$HERE/verdict.py" "$WORK/state.json" "$EXPECT" "$EMAIL" "$FAULT" "$SIGNED_IN" "$DUMP_TEXT" "${FINISH:-}"
 RC=$?
 
+# What left the device, counted rather than asserted. The probe logs one line per request to a host
+# that is neither the app origin nor the stub, so this number is an observation; the old sentence said
+# "no production request was made" whenever nothing had been seen, which was wrong on 2026-12-15.
+EGRESS=$(grep -c 'SIGNIN-STUB EGRESS' "$WORK/probe.log" 2>/dev/null || true)
+[ -n "$EGRESS" ] || EGRESS=0
 echo
+echo "requests to a host other than the app origin and the stub, counted by the probe: $EGRESS"
+grep 'SIGNIN-STUB EGRESS' "$WORK/probe.log" 2>/dev/null | sed 's/^[0-9T:.Z- ]*//' | head -5
+if [ "$EGRESS" != "0" ]; then
+  echo "COULD-NOT-RUN: $EGRESS request(s) left for another host, so this run measured the network"
+  echo "rather than the app and its answers say nothing about LUCID."
+  exit 3
+fi
+
 echo "NOT COVERED BY THIS RUN: the provider exchange itself, any real DATUM account, any real"
 echo "credential, and the shape a real provider's answer takes beyond the one this run asked for"
-echo "(answer=$ANSWER). No production request was made: every API call this run saw went to the"
-echo "stub on 127.0.0.1."
+echo "(answer=$ANSWER). The probe counted zero requests to any host other than the app origin and the"
+echo "stub on 127.0.0.1 - a count, not an assumption."
 exit $RC
