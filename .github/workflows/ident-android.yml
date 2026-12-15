@@ -405,7 +405,7 @@ jobs:
       - name: Publish the store build
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           VN="${{ inputs.vn_store }}"; VC="${{ inputs.vc_store }}"; TAG="${TAG_STORE:?the guard did not decide the store tag}"
@@ -438,7 +438,7 @@ jobs:
       - name: Publish the channel build
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           VN="$CHANNEL_VN"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
