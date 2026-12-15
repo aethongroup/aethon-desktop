@@ -1,5 +1,13 @@
-/* Service worker: keeps the app shell on the device and swaps versions in place. */
-const VERSION = "1.5.11";
+/* Service worker: keeps the app shell on the device and swaps versions in place.
+ *
+ * VERSION is not typed here. build.sh writes it from app/version.json, the same file the page's
+ * <meta name="build"> comes from, so the cache name and the page stamp always describe one build.
+ * It was typed by hand until 15 Dec 2026 and said 1.5.11 while the page said 1.5.15: every deploy
+ * then shipped identical sw.js bytes, the browser installed no new worker, and because this worker
+ * is cache-first, a phone that had the shell kept serving it. A deploy the browser cannot tell
+ * apart from the last one is not an update.
+ */
+const VERSION = "__BUILD__";
 const CACHE = "alhayat-" + VERSION;
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./sim.js", "./code.js", "./icons/word.svg", "./icons/excel.svg", "./icons/powerpoint.svg", "./icons/access.svg", "./icons/outlook.svg", "./i18n.js", "./manifest.webmanifest", "./brand/alhayat-centre.png"];
 
