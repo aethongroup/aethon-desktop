@@ -233,6 +233,11 @@ jobs:
           #
           # The tag is the thing that carries meaning. The /gh form and the release form of the same release
           # are two spellings of one fact, so the tag is compared and the rest of the URL is not.
+          # The first hop as well as the last. GitHub answers a release asset by redirecting to a signed
+          # release-assets.githubusercontent.com URL whose path is an opaque id - no tag, no file name - so
+          # judging only the final address called a healthy chain broken on 2026-12-15 for the LUCID windows
+          # row. The identity of the build is in the first hop; the last hop is where the bytes are.
+          hop=$(curl -sSI -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
           final=$(curl -sSLI -o /dev/null -w '%{http_code} %{url_effective}' --max-time 40 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
           code=${final%% *}; url=${final#* }
           case "$code" in
@@ -254,6 +259,16 @@ jobs:
             */gh/*) after=${path_only#*/gh/}; after=${after#*/}; after=${after#*/}; end_tag=${after%%/*} ;;
             *) end_tag="" ;;
           esac
+          # A final address with no tag in it is not evidence of anything if the first hop carried one:
+          # take the identity from whichever address names it.
+          if [ -z "$end_tag" ] && [ -n "${hop:-}" ]; then
+            hop_path=${hop%%\?*}
+            case "$hop_path" in
+              */releases/download/*) after=${hop_path#*/releases/download/}; end_tag=${after%%/*} ;;
+              */gh/*) after=${hop_path#*/gh/}; after=${after#*/}; after=${after#*/}; end_tag=${after%%/*} ;;
+            esac
+            [ -n "$end_tag" ] && echo "the last hop names no tag, so the tag is read from the first hop: ${hop}"
+          fi
           echo "the chain for /latest/${p}/${os} ends at ${url} (${code}); the tag in its path is '${end_tag}', the feed names '${row_tag}'"
           if [ -n "$end_tag" ] && [ -n "$row_tag" ]; then
             if [ "$end_tag" = "$row_tag" ]; then echo "the chain ends on the tag the feed names, so the edge is fresh"; exit 0; fi
