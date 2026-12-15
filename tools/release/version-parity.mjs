@@ -27,6 +27,29 @@ import { tmpdir } from 'node:os';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 
+/* The router's own declarations, for the two facts this file must not keep a second copy of: which repository a
+   product releases from, and whether it is a product at all. tools/release/router-families.json is written from
+   the router by router-families.mjs and compared back to it in its own step. */
+const ROUTER_RAW = (() => {
+  try { return JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'router-families.json'), 'utf8')).raw || {}; }
+  catch { return {}; }
+})();
+const repoFor = (product) => (ROUTER_RAW[product] && ROUTER_RAW[product].repo) || null;
+
+/* A candidate release belongs to the product when its tag or one of its assets names it. Redline's family is
+   the prefix "v", which matches any tag beginning with v - and aethon-desktop carries a real v1.8.5 whose assets
+   are Sentrix-Android.apk and friends. Comparing version numbers alone read that as REDLINE 1.8.5 and beat the
+   real 0.8.43. The name is the ownership test; the version is only a tie-break among a product's own releases. */
+function belongsTo(product, release) {
+  const needle = product.replace(/[-_]/g, '').toLowerCase();
+  const label = String(product).toLowerCase();
+  const names = [String(release.tag_name || '')].concat((release.assets || []).map((a) => String(a.name || '')));
+  return names.some((n) => {
+    const flat = n.replace(/[-_\s]/g, '').toLowerCase();
+    return flat.includes(needle) || flat.includes(label);
+  });
+}
+
 // The same tag families the download worker resolves, so this measures what people are served
 // rather than a second opinion about it. `eon.mac` was ['eon-mac-v'] and that was wrong: the
 // router serves EON's macOS image from the desktop tag (the router's own comment says so), so the
@@ -64,6 +87,11 @@ export const PRODUCTS = {
   // unparsed rather than guessed - which is the honest answer for a family whose tags carry no order.
   ferry: { desk: ['ferry-v'], mac: null, android: ['ferry-android-v', 'ferry-v'] },
   orion: { android: ['orion-android-v'], desk: ['orion-desktop-v'] },
+  // REDLINE releases from aethongroup/redline-downloads with bare "v" tags. It is measured against that
+  // repository - a product is read from where it releases - and the "v" prefix is safe only because a
+  // candidate release has to name the product before it counts (belongsTo): aethon-desktop carries a real
+  // v1.8.5 whose assets are Sentrix builds, and a version comparison alone read it as REDLINE 1.8.5.
+  redline: { desk: ['v'], mac: ['v'], android: ['v'] },
 };
 
 /* What this table does not read, and why, in one place so the gap is named rather than implied:
@@ -148,16 +176,28 @@ export function parityReport(releases, products = PRODUCTS, only = null) {
   const rows = [];
   const problems = [];
   let checked = 0;
+  // `releases` is one repository's list, or { byRepo: {repo: [...]}, fallback: [...] }. A product that
+  // releases from another repository is measured against that repository: reading it out of aethon-desktop
+  // measured nothing, which is what let a Sentrix tag be read as REDLINE's newest build.
+  const listFor = (product) => {
+    if (Array.isArray(releases)) return releases;
+    const repo = repoFor(product);
+    const byRepo = (releases && releases.byRepo) || {};
+    if (repo && byRepo[repo]) return byRepo[repo];
+    return (releases && releases.fallback) || [];
+  };
   for (const [product, fams] of Object.entries(products)) {
     if (only && product !== only) continue;
+    const productReleases = listFor(product);
     if (!fams || typeof fams !== 'object') continue;
     checked += 1;
     const found = {};
     for (const [plat, prefixes] of Object.entries(fams)) {
       if (!prefixes) continue;
       let best = null;
-      for (const r of releases) {
+      for (const r of productReleases) {
         if (r.draft) continue;
+        if (!belongsTo(product, r)) continue;
         const v = verOf(r.tag_name, prefixes);
         if (!v) continue;
         if (!(r.assets || []).some((a) => fits(a.name, plat))) continue;
@@ -270,6 +310,23 @@ if (!isMain) {
     rel('forge-desktop-v1.0.27', ['FORGE-Setup.exe'], '2026-12-10T00:00:00Z'),
     rel('forge-mac-v1.0.27', ['FORGE-macOS-arm64.dmg'], '2026-12-10T00:00:00Z'),
   ];
+  // The REDLINE case, planted: a product whose family is the bare prefix "v", read from a list that also
+  // carries another product's v-prefixed tag. Without the ownership check the higher version number wins and
+  // a Sentrix build is reported as REDLINE 1.8.5 - which is what happened on 2026-12-15 when redline was
+  // measured against aethon-desktop instead of its own repository.
+  {
+    const sentrix = { tag_name: 'v1.8.5', published_at: '2026-11-30T11:23:29Z', draft: false,
+      assets: [{ name: 'Sentrix-Android.apk' }, { name: 'Sentrix-macOS-arm64.dmg' }] };
+    const redline = { tag_name: 'v0.8.43', published_at: '2026-12-13T17:07:04Z', draft: false,
+      assets: [{ name: 'REDLINE-android.apk' }, { name: 'REDLINE-0.8.43-mac-arm64.dmg' }] };
+    const r = parityReport([sentrix, redline], { redline: PRODUCTS.redline }, 'redline');
+    const wrong = r.rows.filter((x) => x.version === '1.8.5');
+    if (wrong.length) failures.push('a v-prefixed tag from another product was reported as REDLINE: ' + JSON.stringify(wrong));
+    // desk has no row because v0.8.43 carries no Windows build; the two platforms it does ship must be its own
+    // newest, not the higher-numbered tag from another product.
+    const shipped = r.rows.filter((x) => x.platform !== 'desk');
+    if (!shipped.length || !shipped.every((x) => x.version === '0.8.43')) failures.push('redline did not resolve to its own newest release: ' + JSON.stringify(r.rows));
+  }
   const ok = parityReport(agree, PRODUCTS, 'forge');
   if (ok.count !== 0) failures.push('a product with one version on every platform was reported as drift: ' + JSON.stringify(ok.problems));
 
@@ -392,13 +449,38 @@ if (!isMain) {
     return out;
   }
 
+  /* A product that releases from another repository is measured against that repository. The listing is
+     fetched once per repository the table names, and the report picks the product's own list. */
   let REL;
-  try { REL = releases(); } catch (e) {
+  try {
+    const foreign = [...new Set(Object.keys(PRODUCTS).map((p) => repoFor(p)).filter(Boolean))];
+    if (foreign.length) {
+      const byRepo = {};
+      const main = releases();
+      byRepo[REPO] = main;
+      for (const repo of foreign) {
+        const out = [];
+        for (let page = 1; page <= 20; page++) {
+          const body = execFileSync('curl', ['-s', '-H', `Authorization: Bearer ${TOKEN}`,
+            `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`], { maxBuffer: 64 << 20 }).toString();
+          const batch = JSON.parse(body);
+          if (!Array.isArray(batch)) throw new Error(`${repo}: the release listing could not be read: ${(batch && batch.message) || 'not an array'}`);
+          if (!batch.length) break;
+          out.push(...batch);
+          if (batch.length < 100) break;
+        }
+        byRepo[repo] = out;
+      }
+      REL = { byRepo, fallback: main };
+    } else {
+      REL = releases();
+    }
+  } catch (e) {
     // A listing that could not be read is COULD-NOT-RUN, not a failure of the fleet and not a pass.
     console.error(`COULD-NOT-RUN: ${e.message}`);
     process.exit(3);
   }
-  if (!REL.length) {
+  if (!(Array.isArray(REL) ? REL.length : (REL.fallback || []).length)) {
     console.error('COULD-NOT-RUN: the release list came back empty, so nothing was compared. An empty read is not a fleet whose versions agree.');
     process.exit(3);
   }
@@ -417,7 +499,9 @@ if (!isMain) {
     process.exitCode = 1;
   }
 
-  const renameRows = renameFindings(REL);
+  // Renames are about one repository's tags (sentrix -> ident inside aethon-desktop), so they read that
+  // repository's list rather than the per-repo map.
+  const renameRows = renameFindings(Array.isArray(REL) ? REL : (REL.fallback || []));
   if (renameRows.length) process.exitCode = 1;
   if (process.argv.includes('--json')) {
     console.log(JSON.stringify({ rows: report.rows, problems: report.problems, renames: renameRows, android_versioncode_floor: floor }, null, 2));
