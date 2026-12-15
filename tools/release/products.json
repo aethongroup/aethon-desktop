@@ -106,7 +106,8 @@
       "desktop": "{tag}-desktop",
       "android": "{tag}-android"
     },
-    "site": "https://lucid-aethon.pages.dev"
+    "site": "https://lucid-aethon.pages.dev",
+    "payload_tag": "lucide-payload-{site_build}"
   },
   "prism": {
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
@@ -181,7 +182,8 @@
       "web": "{tag}-web",
       "desktop": "{tag}-desktop"
     },
-    "site": "https://prism-axd.pages.dev"
+    "site": "https://prism-axd.pages.dev",
+    "payload_tag": "prism-payload-{site_build}"
   },
   "cortex": {
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
