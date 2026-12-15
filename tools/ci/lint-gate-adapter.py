@@ -18,6 +18,13 @@ This lint does not convert anything. It makes the debt visible and keeps it shri
 
 What counts as a gate: a script under tools/release or tools/ci that can exit 3. That is the contract's
 own marker, so the set is derived from the scripts rather than from a list somebody maintains.
+
+What is not check debt: a step whose action is a release mutation - it creates, edits, uploads to or deletes a
+release, or it runs a script that does. Those steps run the publisher or the guard as the thing they do, and the
+adapter turns exit 3 into a passing step, which for a publish is the wrong translation. They are exempt only when a
+later step in the same job reads the published state back, so the run still proves what it published; without that
+read-back the step is debt like any other. Both the mutator set and the read-back are properties of the text, not
+names on a list, because a list of names is how this lint missed fifteen workflows on 2026-12-15.
 """
 import os
 import re
@@ -31,6 +38,24 @@ if '--root' in sys.argv:
     DEBT = os.path.join(ROOT, 'tools', 'ci', 'gates-without-adapter.txt')
 ADAPTER = 'gate-exit.sh'
 EXIT3 = re.compile(r'exit\s+3|exit\(3\)|exitCode\s*=\s*3')
+
+# A release mutation, at the start of a command: gh's release verbs, and a raw API call that writes to a
+# releases path. Comment lines are dropped before this is applied and the match is anchored to a command,
+# because a script that only *describes* a write - in its header, in a refusal message, in a `--clobber`
+# flag on a download - is not a mutator. The first version of this rule matched those and turned six lints
+# and two build scripts into "publishers".
+MUTATION = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:if\s+|then\s+|else\s+|!\s*)?'
+                      r'gh\s+release\s+(?:create|edit|upload|delete)\b'
+                      r'|^\s*gh\s+api\b[^\n]*-X\s*(?:POST|PATCH|PUT|DELETE)[^\n]*releases', re.M)
+# A guard is part of the mutation path: it reads the release by tag and stops a create when one is there.
+# The read has to be the `gh release view` call, not the API or a download - a check that measures bytes,
+# a tag or a versionCode order is not a guard, and it stays debt even inside a publishing step.
+GUARD_READ = re.compile(r'^[^\n#]*\bgh\s+release\s+view\b', re.M)
+STOPS = re.compile(r'^\s*exit\s+1\b|\brefuse\(\)|\bdif\b[^\n]*exit 1', re.M)
+# A step that reads the release back - the published state, not the intention. `gh release view --json isDraft`
+# inside the publish step is not this: the read has to be a later step, after the mutation has happened.
+READBACK = re.compile(r'gh\s+release\s+(view|download)\b|releases/(tags|assets|download)\b'
+                      r'|gh\s+api\b[^\n]*releases')
 
 
 def gates():
@@ -57,8 +82,44 @@ def gates():
     return out
 
 
-def steps_of(path):
-    """(label, text) for every step in a workflow, as the text a person would read."""
+def _scripts():
+    """(name, code without comment lines) for every script under tools/. Comments are dropped so a script
+    that only writes about a mutation is not read as one."""
+    tools_root = os.path.join(ROOT, 'tools')
+    for d in sorted(os.listdir(tools_root)):
+        p = os.path.join(tools_root, d)
+        if not os.path.isdir(p):
+            continue
+        for name in os.listdir(p):
+            if not name.endswith(('.mjs', '.sh', '.py')):
+                continue
+            try:
+                text = open(os.path.join(p, name), errors='replace').read()
+            except OSError:
+                continue
+            code = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith(('#', '//', '*')))
+            yield name, code
+
+
+def mutation_path_scripts():
+    """Scripts that write a release, or that stop a write because one is there. Derived from their text,
+    never from a name list: a list of names is how this lint missed fifteen workflows on 2026-12-15."""
+    out = set()
+    for name, code in _scripts():
+        if MUTATION.search(code):
+            out.add(name)
+        elif GUARD_READ.search(code) and STOPS.search(code):
+            out.add(name)
+    return out
+
+
+def mutator_scripts():
+    """Only the scripts that write. Kept for callers that want the narrow set."""
+    return {name for name, code in _scripts() if MUTATION.search(code)}
+
+
+def steps_by_job(path):
+    """[(job name, [(step label, text)])] in file order, or None when the file cannot be read as YAML."""
     try:
         import yaml
     except Exception:  # noqa: BLE001
@@ -71,9 +132,10 @@ def steps_of(path):
     jobs = doc.get('jobs') if isinstance(doc, dict) else None
     if not isinstance(jobs, dict):
         return out
-    for job in jobs.values():
+    for job_name, job in jobs.items():
         if not isinstance(job, dict):
             continue
+        steps = []
         for st in job.get('steps') or []:
             if not isinstance(st, dict):
                 continue
@@ -82,26 +144,40 @@ def steps_of(path):
                 body = ''
             # `uses:` steps are judged on the whole step: a reusable workflow call can carry the gate.
             text = body + '\n' + str(st.get('uses', '')) + '\n' + str(st.get('with', ''))
-            out.append((str(st.get('name', '(unnamed step)'))[:60], text))
+            steps.append((str(st.get('name', '(unnamed step)'))[:60], text))
+        out.append((str(job_name), steps))
     return out
 
 
-def offenders(gate_names):
+def steps_of(path):
+    """Every step in the file, flattened, for callers that do not care which job it is in."""
+    by_job = steps_by_job(path)
+    if by_job is None:
+        return None
+    return [st for _job, steps in by_job for st in steps]
+
+
+def offenders(gate_names, mutators=()):
     """workflow -> [(step, gate)] for every step that runs a gate without the adapter in that same step.
 
     Per step, not per file. The first version skipped a whole workflow if gate-exit.sh appeared anywhere
     in it, so a workflow with one converted step and nine raw ones left the debt file - the count fell
     without a gate being converted, which is the exact shape of a green nobody reads. Measured 2026-12-13:
     that rule would have taken hygiene-checks off the list while it still ran nine gates without it.
+
+    A step whose action is a release mutation is not check debt, but only when a later step in the same job
+    reads the published state back. A gate that merely happens to run inside a mutating step - a measuring
+    check next to a publish - stays debt, which is why the exemption is decided per gate and not per step.
     """
     found = {}
+    exempt = []
     wf_dir = os.path.join(ROOT, '.github', 'workflows')
     for name in sorted(os.listdir(wf_dir)):
         if not name.endswith(('.yml', '.yaml')):
             continue
         path = os.path.join(wf_dir, name)
-        steps = steps_of(path)
-        if steps is None:
+        by_job = steps_by_job(path)
+        if by_job is None:
             # No YAML reader, or a file it cannot parse: judge the whole file rather than skip it, because
             # a lint that cannot see a workflow must not quietly count it as converted.
             text = open(path, errors='replace').read()
@@ -113,16 +189,22 @@ def offenders(gate_names):
                     break
             continue
         bad = []
-        for label, text in steps:
-            if ADAPTER in text:
-                continue
-            for g in gate_names:
-                if re.search(r'tools/[a-z0-9-]+/' + re.escape(g) + r'\b', text):
+        for job_name, steps in by_job:
+            for i, (label, text) in enumerate(steps):
+                if ADAPTER in text:
+                    continue
+                reads_back = any(READBACK.search(later) for _l, later in steps[i + 1:])
+                for g in gate_names:
+                    if not re.search(r'tools/[a-z0-9-]+/' + re.escape(g) + r'\b', text):
+                        continue
+                    if g in mutators and reads_back:
+                        exempt.append((name, job_name, label, g))
+                        continue
                     bad.append((label, g))
                     break
         if bad:
             found[name] = bad
-    return found
+    return found, exempt
 
 
 def main():
@@ -134,9 +216,9 @@ def main():
     if not gateset:
         print('FAIL: no gate script was found at all, which means this lint is reading nothing and its green would mean nothing')
         return 1
-    current = offenders(gateset)
+    current, exempt = offenders(gateset, mutation_path_scripts())
     step_total = sum(len(v) for v in current.values())
-    print(f'gate adapter: {len(current)} workflow(s) run a gate without {ADAPTER}, in {step_total} step(s); {len(debt)} declared in the debt file; {len(gateset)} gate script(s) that can exit 3')
+    print(f'gate adapter: {len(current)} workflow(s) run a gate without {ADAPTER}, in {step_total} step(s); {len(debt)} declared in the debt file; {len(gateset)} gate script(s) that can exit 3; {len(exempt)} publish step(s) exempt because a later step reads the release back')
 
     new = sorted(set(current) - debt)
     stale = sorted(debt - set(current))
@@ -179,6 +261,10 @@ def self_test():
         if with_gate:
             with open(os.path.join(d, 'tools', 'release', 'fake-gate.sh'), 'w') as fh:
                 fh.write('#!/usr/bin/env bash\nexit 3\n')
+            # A publisher: a release write at the start of a command, and the same exit 3 the adapter exists
+            # for. Written as a file so the rule is exercised through its derivation and not through a name.
+            with open(os.path.join(d, 'tools', 'release', 'fake-publisher.sh'), 'w') as fh:
+                fh.write('#!/usr/bin/env bash\ngh release upload "$1" "$2"\nexit 3\n')
         with open(os.path.join(d, 'tools', 'ci', 'gates-without-adapter.txt'), 'w') as fh:
             fh.write(''.join(line + '\n' for line in debt_lines))
         for name, body in workflows.items():
@@ -213,10 +299,28 @@ def self_test():
                     '          bash tools/release/gate-exit.sh "the fake gate" "$rc" /tmp/log\n'
                     '      - name: raw\n        run: bash tools/release/fake-gate.sh\n')
     case('one converted step does not convert the workflow', 1, [], {'c.yml': mixed})
+    # The category rule: a publish is not check debt when the job reads the published state back, because the
+    # adapter would turn "could not measure" into a passing step for a write - the wrong translation. It is debt
+    # again the moment nothing reads the release back, because then a run can go green having published nothing.
+    pub = 'bash tools/release/fake-publisher.sh "$TAG" out.apk\n'
+    reads = 'gh release view "$TAG" --json assets,isDraft\n'
+    publish_readback = head + ('      - name: publish\n        run: |\n          ' + pub +
+                               '      - name: read it back\n        run: |\n          ' + reads)
+    publish_blind = head + '      - name: publish\n        run: |\n          ' + pub
+    readback_first = head + ('      - name: read it back\n        run: |\n          ' + reads +
+                             '      - name: publish\n        run: |\n          ' + pub)
+    measuring = head + ('      - name: publish\n        run: |\n          ' + pub +
+                        '          bash tools/release/fake-gate.sh\n'
+                        '      - name: read it back\n        run: |\n          ' + reads)
+    case('a publish step whose job reads the release back is not debt', 0, [], {'e.yml': publish_readback})
+    case('a publish step with nothing reading it back is debt', 1, [], {'f.yml': publish_blind})
+    case('a read-back before the publish does not exempt it', 1, [], {'g.yml': readback_first})
+    case('a measuring gate beside a publish is still debt', 1, [], {'h.yml': measuring})
+
     # A lint that found no gate script has read nothing, and its green would mean nothing.
     case('a tree with no gate script at all cannot pass', 1, [], {'d.yml': head + '      - name: nothing\n        run: echo hi\n'}, with_gate=False)
 
-    print('selftest passed: 5 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
+    print(f'selftest passed: {9 - fails} cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
 
