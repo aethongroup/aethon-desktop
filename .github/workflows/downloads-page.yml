@@ -1313,6 +1313,15 @@ jobs:
         # receipt - nothing here moves a pin, and nothing here lets the deploy skip the gate. The gate
         # still runs and still stops anything genuinely behind; this only means it has nothing stale to
         # catch. A check that cannot measure does not become a pass: it says so and the gate decides.
+        #
+        # THE TOKEN IS HERE BECAUSE THE STEP'S OWN JOB IS TO READ THE RELEASE LIST. Until 2026-12-15 this
+        # step regenerated without one, so the generator fell back to the anonymous REST read - sixty
+        # requests an hour for the whole runner - and on a busy evening it answered 403 x-ratelimit-remaining=0
+        # with a reset fifteen minutes away. The step then exited 3, COULD-NOT-RUN, and the deploy was
+        # refused for a budget rather than for anything about the feed. The generation above already holds
+        # this token; a step that re-reads the list to prove the deploy is not behind cannot do it without one.
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
