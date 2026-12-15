@@ -67,47 +67,75 @@ jobs:
         run: |
           set -e
           TOKEN=$(cat "$TOK")
-          # Every call prints its HTTP status and its body, because the first run of this workflow failed
-          # with "the D1 database could not be created:" and then nothing at all - an empty body and no
-          # status tells a reader whether the token lacks the permission or the request was wrong.
-          api() { curl -sS -w '\nHTTP=%{http_code}\n' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
-          ok() { python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("success") else 1)'; }
+          # One call, one body, one status. The first version of this step mixed the body and the status
+          # on one stream and then parsed the whole thing as JSON, so a refusal arrived as
+          # "Extra data: line 13 column 1" instead of as Cloudflare's own sentence. The body goes to a
+          # file and the status is printed, which is the shape every reader of this step can use.
+          call() { # call <METHOD> <PATH> [JSON]
+            local m=$1 path=$2 data=${3-}
+            if [ -n "$data" ]; then
+              curl -sS -X "$m" -o /tmp/body -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$data" "$CF_API$path"
+            else
+              curl -sS -X "$m" -o /tmp/body -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$CF_API$path"
+            fi
+          }
+          # One line, because a multi-line python here ends the YAML block scalar and the workflow stops
+          # parsing - which is how this step's first repair broke the file instead of the step.
+          code_of() { python3 -c 'import json;d=json.load(open("/tmp/body"));e=d.get("errors") or [];print(e[0].get("code","") if e else "")' 2>/dev/null || true; }
+          body_head() { head -c 300 /tmp/body; }
 
           echo "project:"
-          if api "$CF_API/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" | ok; then
+          ST=$(call GET "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT")
+          if [ "$ST" = "200" ]; then
             echo "  $PROJECT exists"
           else
-            api -X POST "$CF_API/accounts/$CF_ACCOUNT/pages/projects" -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" > /tmp/p.json
-            ok < /tmp/p.json || { echo "FAIL: the project could not be created:"; head -c 400 /tmp/p.json; exit 1; }
-            echo "  $PROJECT created"
+            ST=$(call POST "/accounts/$CF_ACCOUNT/pages/projects" "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}")
+            case "$ST" in
+              200|201) echo "  $PROJECT created" ;;
+              *) CODE=$(code_of)
+                 if [ "$CODE" = "8000002" ]; then echo "  $PROJECT already exists (Cloudflare code 8000002), which is the same thing as created"
+                 else echo "FAIL: the project could not be created: HTTP $ST, $(body_head)"; exit 1; fi ;;
+            esac
           fi
 
           echo "database:"
-          DBID=$(api "$CF_API/accounts/$CF_ACCOUNT/d1/database?name=$PROJECT" | python3 -c 'import json,sys; d=json.load(sys.stdin); r=d.get("result") or []; print(r[0]["uuid"] if r else "")')
-          if [ -z "$DBID" ]; then
-            api -X POST "$CF_API/accounts/$CF_ACCOUNT/d1/database" -d "{\"name\":\"$PROJECT\"}" > /tmp/d.json
-            DBID=$(python3 -c 'import json,sys; d=json.load(open("/tmp/d.json")); print((d.get("result") or {}).get("uuid",""))')
-            [ -n "$DBID" ] || { echo "FAIL: the D1 database could not be created; the call above answered:"; tail -3 /tmp/d.json; exit 1; }
-            echo "  created $DBID"
-          else
+          ST=$(call GET "/accounts/$CF_ACCOUNT/d1/database?name=$PROJECT")
+          DBID=$(python3 -c 'import json;d=json.load(open("/tmp/body"));r=d.get("result") or [];print(r[0]["uuid"] if r else "")' 2>/dev/null || true)
+          if [ -n "$DBID" ]; then
             echo "  exists $DBID"
+          else
+            ST=$(call POST "/accounts/$CF_ACCOUNT/d1/database" "{\"name\":\"$PROJECT\"}")
+            DBID=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print((d.get("result") or {}).get("uuid",""))' 2>/dev/null || true)
+            if [ -z "$DBID" ]; then
+              echo "FAIL: the D1 database could not be created: HTTP $ST, $(body_head)"
+              echo "      If this is 403, the token lacks D1 write on the account; the permission is D1: Edit."
+              exit 1
+            fi
+            echo "  created $DBID"
           fi
 
           echo "namespace:"
-          KV=$(api "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((n["id"] for n in (d.get("result") or []) if n["title"]=="'"$PROJECT"'"), ""))')
-          if [ -z "$KV" ]; then
-            api -X POST "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces" -d "{\"title\":\"$PROJECT\"}" > /tmp/k.json
-            KV=$(python3 -c 'import json,sys; d=json.load(open("/tmp/k.json")); print((d.get("result") or {}).get("id",""))')
-            [ -n "$KV" ] || { echo "FAIL: the KV namespace could not be created; the call above answered:"; tail -3 /tmp/k.json; exit 1; }
-            echo "  created $KV"
-          else
+          ST=$(call GET "/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100")
+          KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print(next((n["id"] for n in (d.get("result") or []) if n["title"]=="'"$PROJECT"'"), ""))' 2>/dev/null || true)
+          if [ -n "$KV" ]; then
             echo "  exists $KV"
+          else
+            ST=$(call POST "/accounts/$CF_ACCOUNT/storage/kv/namespaces" "{\"title\":\"$PROJECT\"}")
+            KV=$(python3 -c 'import json;d=json.load(open("/tmp/body"));print((d.get("result") or {}).get("id",""))' 2>/dev/null || true)
+            if [ -z "$KV" ]; then
+              echo "FAIL: the KV namespace could not be created: HTTP $ST, $(body_head)"
+              echo "      If this is 403, the token lacks Workers KV write on the account; the permission is Workers KV Storage: Edit."
+              exit 1
+            fi
+            echo "  created $KV"
           fi
 
           echo "bindings:"
-          api -X PATCH "$CF_API/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" -d "{\"deployment_configs\":{\"production\":{\"d1_databases\":{\"LEDGER\":{\"id\":\"$DBID\"}},\"kv_namespaces\":{\"DB\":{\"namespace_id\":\"$KV\"}}}}}" > /tmp/b.json
-          ok < /tmp/b.json || { echo "FAIL: the bindings could not be set:"; head -c 400 /tmp/b.json; exit 1; }
-          echo "  LEDGER -> $DBID, DB -> $KV"
+          ST=$(call PATCH "/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" "{\"deployment_configs\":{\"production\":{\"d1_databases\":{\"LEDGER\":{\"id\":\"$DBID\"}},\"kv_namespaces\":{\"DB\":{\"namespace_id\":\"$KV\"}}}}}")
+          case "$ST" in
+            200|201) echo "  LEDGER -> $DBID, DB -> $KV" ;;
+            *) echo "FAIL: the bindings could not be set: HTTP $ST, $(body_head)"; exit 1 ;;
+          esac
 
       - name: Deploy the product to the gate project
         working-directory: almahdy
