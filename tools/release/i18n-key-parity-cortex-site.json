@@ -1,8 +1,16 @@
 {
  "why": "Known shortfall for CORTEX, measured by tools/release/i18n-key-parity.mjs in its json shape (packs keyed by the English sentence, i18n/en.json as the key space). One entry per string, with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
- "measured": "2026-12-15, i18n-key-parity.mjs --web cortex/site-src/public after two fills (the two most widespread strings, then plain-prose strings across the 24 priority locales; the numbered settings paths and the notification-access instructions were left English on purpose because they embed UI labels a machine would translate): 2956 cell(s) short across 1166 string(s) in 106 pack(s).",
+ "measured": "2026-12-15, i18n-key-parity.mjs --web cortex/site-src/public: 2956 cell(s) short across 1166 English key(s) in 106 packs, plus the two strings the CORTEX lane declared in i18n-src.json that en.json never carried - \"CANNOT TELL\" (the permission badge for an unknown state) and \"this space\" (the fallback name in \"Press again to delete ...\"). They are now in en.json, so every check measures them; both are recorded as keyset_drift with the count the gate measured.",
  "owner": "the language lane",
  "entries": {
+  "CANNOT TELL": {
+   "packs": 105,
+   "class": "keyset_drift"
+  },
+  "this space": {
+   "packs": 105,
+   "class": "keyset_drift"
+  },
   "Press again to delete": {
    "packs": 88,
    "class": "keyset_drift"

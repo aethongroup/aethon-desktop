@@ -1,0 +1,587 @@
+{
+ "what": "The Download slot in LUCID's positional array packs (lucid-web/l/*.js), counted as English cells rather than as translated ones.",
+ "key": "Download",
+ "src_index": 252,
+ "measured": "2026-12-15, read from the tree: window.LUCID_SRC[252] is \"Download\", and of the 96 positional packs 94 do not carry a translation of it - 94 hold an empty string there (1e2ad5781 filled the missing slot with the English key, and the packer wrote it as empty) and the rest are the English word itself. lucid-union.js resolves p[i] only when it is truthy, so an empty slot renders the English key: the reader sees English, not a blank label.",
+ "english_cells": 94,
+ "translated_cells": 2,
+ "translated": [
+  {
+   "code": "ar-SA",
+   "slot": 252,
+   "value": "نزّل"
+  },
+  {
+   "code": "fr-FR",
+   "slot": 252,
+   "value": "Télécharger"
+  }
+ ],
+ "english": [
+  {
+   "code": "af-ZA",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "am-ET",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "az-AZ",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "be-BY",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "bg-BG",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "bn-BD",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "bs-BA",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ca-ES",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ceb-PH",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "cs-CZ",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "cy-GB",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "da-DK",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "de-DE",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "el-GR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "eo",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "es-ES",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "et-EE",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "eu-ES",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "fa-IR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "fi-FI",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "fil-PH",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ga-IE",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "gl-ES",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "gu-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ha-NG",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "he-IL",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "hi-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "hr-HR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ht-HT",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "hu-HU",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "hy-AM",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "id-ID",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ig-NG",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "is-IS",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "it-IT",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ja-JP",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "jv-ID",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ka-GE",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "kk-KZ",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "km-KH",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "kn-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ko-KR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ku-TR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ky-KG",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "la",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "lb-LU",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "lo-LA",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "lt-LT",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "lv-LV",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "mg-MG",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "mk-MK",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ml-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "mn-MN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "mr-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ms-MY",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "mt-MT",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "my-MM",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "nb-NO",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ne-NP",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "nl-NL",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "pa-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "pl-PL",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ps-AF",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "pt-BR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "pt-PT",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ro-RO",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ru-RU",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "rw-RW",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sd-PK",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "si-LK",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sk-SK",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sl-SI",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "so-SO",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sq-AL",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sr-RS",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "su-ID",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sv-SE",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "sw-KE",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ta-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "te-IN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "tg-TJ",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "th-TH",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "tk-TM",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "tr-TR",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ug-CN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "uk-UA",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "ur-PK",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "uz-UZ",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "vi-VN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "xh-ZA",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "yo-NG",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "zh-CN",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "zh-TW",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  },
+  {
+   "code": "zu-ZA",
+   "slot": 252,
+   "value": "",
+   "why": "empty slot, so lucid-union.js falls back to the English key"
+  }
+ ],
+ "note": "These are not counted as done anywhere. The object packs (lucid-web/i18n/*.js) are the tree the parity gate measures, and their \"Download\" shortfall is recorded there (101 packs). This file exists so the 96 positional packs are visible too: the align gate only checks length, so a slot filled with English passes it silently."
+}

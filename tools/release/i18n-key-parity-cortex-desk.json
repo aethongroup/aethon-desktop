@@ -1,8 +1,16 @@
 {
  "why": "Known shortfall for cortex/desk-src/app, measured by tools/release/i18n-key-parity.mjs (json shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
- "measured": "2026-12-15T11:13:14.289Z, i18n-key-parity.mjs --web cortex/desk-src/app over 105 pack(s) against 1166 English key(s): 2947 cell(s) short across 1166 string(s).",
+ "measured": "2026-12-15, i18n-key-parity.mjs --web cortex/desk-src/app: 2947 cell(s) short across 1166 English key(s) in 105 packs, plus the two keys the site declared and the desk copy now carries too - \"CANNOT TELL\" and \"this space\" - added to both en.json files in the same commit that records them here, because check-desk-i18n-parity fails when the two dictionaries differ by one key.",
  "owner": "the language lane",
  "entries": {
+  "CANNOT TELL": {
+   "packs": 105,
+   "class": "keyset_drift"
+  },
+  "this space": {
+   "packs": 105,
+   "class": "keyset_drift"
+  },
   "Press again to delete": {
    "packs": 86,
    "class": "keyset_drift"
