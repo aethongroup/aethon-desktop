@@ -971,6 +971,16 @@ jobs:
       # install it for the same reason), so a missing package would show up as a COULD-NOT-RUN row on
       # every run rather than as the dependency it is. Installed before the emulator so a broken install
       # costs seconds.
+      # The story and back rows read the app's route, and until 15 Dec they read it only from a log line the
+      # WebView does not print for every in-page navigation: run 49483791635 reported "0 route line(s) in the
+      # whole session" for a session in which a story had plainly opened, and the row named its own blindness
+      # the story. The reader now asks the page first and the log second, and these cases prove the three
+      # states it can be in before the emulator runs: the page answers, only the log answers, neither does.
+      - name: The route reader can tell the page's answer from the log's, and neither from a route
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/route-test.sh
       - name: The page probe's one dependency
         shell: bash
         run: |

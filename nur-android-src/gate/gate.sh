@@ -136,19 +136,16 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # 10 Dec run compared against a home page captured mid-render - home.xml came out at n=33 while the same
 # page settled at n=100 after back - so the row called a page that HAD returned home a failure. One
 # sample is never the state, in either direction.
-# The page's own route, read from the app's log, which prints it on every load and every back. A whole-page
-# text signature is NOT a stable identity for this page: across three runs the same home page has come out
-# at n=33, n=100 and n=25 with different shas, so a row that requires the signature to match is asking
-# whether the page redrew identically, not whether back returned home. The route answers the question the
-# row is named for; the node count answers "did anything draw", which is the failure that signature was
+# The app's own route, asked of the app: the page's router hash first, the wrapper's log line second.
+# A whole-page text signature is NOT a stable identity for this page: across three runs the same home page
+# has come out at n=33, n=100 and n=25 with different shas, so a row that requires the signature to match is
+# asking whether the page redrew identically, not whether back returned home. The route answers the question
+# the row is named for; the node count answers "did anything draw", which is the failure that signature was
 # there to catch (a blank page under a correct URL).
-route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
-
-# Whether this row can see routes at all. A row that finds no route after a tap can mean two
-# different things, and until now it said the same sentence for both: the log carries no route line
-# in the whole session, which is the instrument, or it carries several and none followed this tap,
-# which is the app. Counting is what tells them apart, and the count is printed either way.
-routes_seen() { adb logcat -d 2>/dev/null | grep -c 'history=.* canBack=' 2>/dev/null || true; }
+# Run 49483791635 is why the log is no longer the only reader: it reported "0 route line(s) in the whole
+# session" for a session in which a story had plainly opened, and the row named its own blindness the story.
+# The reader and its planted cases are in route.sh and route-test.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/route.sh"
 # A gesture written in one screen's pixels is a gesture that stops working the moment the panel
 # changes. 540,1400 was the centre of a 1080x1920 pixel_2; on the 720x1280 panel this workflow runs it
 # was already off the bottom of the screen and clamped to the edge, and on the 540x960 panel it is off
@@ -699,7 +696,7 @@ else
 fi
 HOME_ROUTE=$(route_now)
 HOME_NODES=$(nodes_of "$HOME_SIG")
-echo "    home route: ${HOME_ROUTE:-not in the log}; home text nodes: ${HOME_NODES:-unread}"
+echo "    home route: ${HOME_ROUTE:-neither reader could say}; home text nodes: ${HOME_NODES:-unread}"
 BACK_RC=0
 # A loop that breaks before its first round leaves BACK_RC at 0, and 0 is the pass code: the first
 # version of this row printed "PASS: two round trips" for a relaunch that never came back and zero
@@ -764,7 +761,7 @@ for round in 1 2; do
   # full page load, so the app's own route line is the proof it opened; without it nothing is pressed.
   STORY_ROUTE=$(route_now)
   STORY_SIG=$(sig "ev/story-$round.xml" 2>/dev/null)
-  if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
+  if [ -z "${STORY_ROUTE:-}" ] || route_same "$STORY_ROUTE" "$HOME_ROUTE"; then
     # One retry on a freshly read card: a tap can land before the grid is interactive, and that costs
     # a retry rather than a red or a green nobody earned.
     echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); asking the page once more, and the tree after that"
@@ -796,20 +793,20 @@ for round in 1 2; do
       esac
     fi
   fi
-  if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
+  if [ -z "${STORY_ROUTE:-}" ] || route_same "$STORY_ROUTE" "$HOME_ROUTE"; then
     if [ -n "${STORY_SIG:-}" ] && [ "${STORY_SIG:-}" != "${HOME_SIG:-}" ]; then
       RSEEN=$(routes_seen)
-      if [ "${RSEEN:-0}" -eq 0 ]; then
-        echo "  round $round: NOT MEASURED - the instrument, not the story: the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) and the app logged no route line in the whole session (0 of them), so this row cannot see a route at all and cannot say the story opened. The tap worked; what failed is the reading"
+      if [ -z "${STORY_ROUTE:-}" ]; then
+        echo "  round $round: NOT MEASURED - the instrument, not the story: the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) and neither reader could say which route the app is on - the page would not answer and the app's log carries ${RSEEN:-0} route line(s) this session - so this row cannot say the story opened. The tap worked; what failed is the reading"
       else
-        echo "  round $round: NOT MEASURED - the app, not the instrument: the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) and the app logged ${RSEEN} route line(s) this session, the last of them still ${STORY_ROUTE:-none}, so the tap opened a screen the app never reported as a navigation"
+        echo "  round $round: NOT MEASURED - the app, not the instrument: the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) and the app's own route is still ${STORY_ROUTE} (read from the $(route_source "$STORY_ROUTE"), the app's log carrying ${RSEEN:-0} route line(s) this session), so the tap opened a screen the app never reported as a navigation"
       fi
       BACK_RC=8; break
     fi
     echo "  round $round: NOT MEASURED - the tap opened nothing across two attempts: the screen is still the home page (${STORY_SIG:-none}) and no page load was logged after it, so back from a story was never reached"
     BACK_RC=3; break
   fi
-  echo "    story route: ${STORY_ROUTE:-not in the log}"
+  echo "    story route: ${STORY_ROUTE:-neither reader could say} (from the $(route_source "${STORY_ROUTE:-}"))"
   adb shell input keyevent KEYCODE_BACK; sleep 4
   if settled_sig "back from the story" "ev/back-$round.xml"; then
     BACK_SIG=$SETTLED_SIG
@@ -828,21 +825,22 @@ for round in 1 2; do
   esac
   BACK_ROUTE=$(route_now)
   BACK_NODES=$(nodes_of "${BACK_SIG:-}")
-  echo "    back route: ${BACK_ROUTE:-not in the log}; back text nodes: ${BACK_NODES:-unread} (from ${SETTLED_N:-0} readings)"
+  echo "    back route: ${BACK_ROUTE:-neither reader could say}; back text nodes: ${BACK_NODES:-unread} (from ${SETTLED_N:-0} readings)"
   # Pass on the route the app itself reported, plus proof the page drew. Fail on a story route, on a page
   # that drew nothing, or on a route that could not be read - each named, so the next reader can tell them
   # apart without re-running anything.
   if [ -z "${BACK_ROUTE:-}" ] || [ -z "${HOME_ROUTE:-}" ]; then
-    echo "  round $round: NOT MEASURED - the app's own route was not in the log on one side (home '${HOME_ROUTE:-none}', back '${BACK_ROUTE:-none}'), so whether back returned to the home page was not measured"
+    echo "  round $round: NOT MEASURED - neither reader could say the app's route on one side (home '${HOME_ROUTE:-none}', back '${BACK_ROUTE:-none}'), so whether back returned to the home page was not measured"
     BACK_RC=4; break
   fi
-  if [ "$BACK_ROUTE" != "$HOME_ROUTE" ] || [ "${BACK_NODES:-0}" -lt 10 ]; then
+  if ! route_same "$BACK_ROUTE" "$HOME_ROUTE" || [ "${BACK_NODES:-0}" -lt 10 ]; then
     echo "  round $round: FAIL - back from a story did not return to the home page"
     echo "    home was:  route '${HOME_ROUTE:-none}', $HOME_SIG (from $HOME_READINGS readings)"
     echo "    back gave: route '${BACK_ROUTE:-none}', ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
     # The app prints its own route on every back; naming it here means the next reader can tell a
     # different page from the same page rendered differently without re-running anything.
     echo "    route after back, from the app's own log: $(cat /tmp/nur-back.log /tmp/nur-relaunch.log 2>/dev/null | grep -m1 -oE 'history=[^ ]+ canBack=[a-z]+' || echo 'not in this log')"
+    echo "    route after back, from the page: $(page_route || true)"
     BACK_RC=1; break
   fi
   echo "  round $round: PASS - the card opened a story and back returned to the same home page"
