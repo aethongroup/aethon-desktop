@@ -914,12 +914,13 @@ dumpui ev/twopress-before.xml
 # the bug was fixed is a test somebody will eventually "fix" by putting the bug back.
 tap_erase() { # $1 = dump; taps the centre of a node whose text names the erase control; 1 when there is none
   local xy
-  xy=$(python3 - "$1" <<'PYINNER'
+  xy=$(python3 - "$1" "${DW:-1080}" "${DH:-1920}" <<'PYINNER'
 import re, sys
 try:
     xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 except OSError:
     raise SystemExit
+dw, dh = int(sys.argv[2]), int(sys.argv[3])
 for node in re.findall(r'<node[^>]*>', xml):
     t = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
     if 'erase' not in t.lower():
@@ -928,7 +929,14 @@ for node in re.findall(r'<node[^>]*>', xml):
     if not b:
         continue
     x1, y1, x2, y2 = map(int, b.groups())
-    print((x1 + x2) // 2, (y1 + y2) // 2)
+    # The centre of the VISIBLE part, not of the node. A control at the end of a long sheet can be in the tree
+    # with its centre below the fold, and a tap there lands on nothing: measured 2026-12-15 (run 49493273002),
+    # where the dump carried "Erase all local CORTEX data" and the press at the node's own centre armed
+    # nothing. The permission rows' new hint lines made the sheet taller, which is what pushed it down.
+    vx1, vy1, vx2, vy2 = max(x1, 0), max(y1, 0), min(x2, dw), min(y2, dh)
+    if vx2 - vx1 < 8 or vy2 - vy1 < 8:
+        continue
+    print((vx1 + vx2) // 2, (vy1 + vy2) // 2)
     raise SystemExit
 PYINNER
 )
