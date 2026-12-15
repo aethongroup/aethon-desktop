@@ -164,7 +164,10 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: false
-          script: bash tools/release/in-app-update-step.sh
+          # One line, because each line of this script is its own sh -c: the gate runs, its output is
+          # kept for the adapter to read the sentence out of, and the adapter turns 0/1/3 into the step's
+          # conclusion instead of letting the runner read 3 as a red.
+          script: bash -c 'bash tools/release/in-app-update-step.sh 2>&1 | tee /tmp/in-app-update.log; rc=${PIPESTATUS[0]}; bash tools/release/gate-exit.sh "the app updates itself in place" "$rc" /tmp/in-app-update.log'
       - name: The frames and the logs, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

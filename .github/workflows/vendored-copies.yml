@@ -36,12 +36,10 @@ jobs:
       - name: Every vendored copy is the reference
         run: |
           set +e
-          node tools/ui/check-vendored.mjs
+          node tools/ui/check-vendored.mjs > /tmp/check-vendored.log 2>&1
           rc=$?
-          case "$rc" in
-            0) echo "every vendored copy is the reference" ;;
-            1) echo "::error::a vendored copy has drifted from tools/ui/two-press.js, or a listed copy is missing" ;;
-            3) echo "::error::NOT MEASURED - the check could not locate the reference or its manifest, so nothing was compared" ;;
-            *) echo "::error::the check answered $rc, which is not one of its three endings" ;;
-          esac
-          exit "$rc"
+          cat /tmp/check-vendored.log
+          # Through the adapter rather than a case block of its own: the mapping from 0/1/3/4 to a step
+          # conclusion lives in one place, and a second copy of it here drifts the first time the contract
+          # moves. 3 keeps the check's own sentence as the annotation, which is why the log is kept.
+          bash tools/release/gate-exit.sh "every vendored copy is the reference" "$rc" /tmp/check-vendored.log

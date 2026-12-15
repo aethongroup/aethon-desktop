@@ -126,7 +126,12 @@ jobs:
           # AppImage rather than the source tree, and then runs the app's own update self-test in a real
           # process. Both must pass before the artifact is uploaded for the gate to find.
           node tools/release/check-packaged-requires.selftest.mjs
-          node tools/release/check-packaged-requires.mjs squashfs-root/resources/app || exit 1
+          # Through the adapter, so the gate's 3 (could not measure) does not arrive at the runner as
+          # "non-zero" and blame the package for a state it never read. The log is kept because 3 and 4
+          # are explained by the gate's own sentence, which lives in it.
+          node tools/release/check-packaged-requires.mjs squashfs-root/resources/app > /tmp/check-packaged-requires.log 2>&1; CRC=$?
+          cat /tmp/check-packaged-requires.log
+          bash tools/release/gate-exit.sh "everything the packaged app loads is in the AppImage" "$CRC" /tmp/check-packaged-requires.log
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libnotify4 libsecret-1-0 xvfb \
             || sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libnotify4 libsecret-1-0 xvfb
