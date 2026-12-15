@@ -616,6 +616,24 @@ if (process.argv.includes('--self-test')) {
     const lucidLinux = R.prefixesFor(R.PRODUCTS.lucid, 'linux');
     if (!lucidLinux.includes('lucid-desktop-linux-v')) failures.push(`the router's lucid linux route does not consult lucid-desktop-linux-v: ${JSON.stringify(lucidLinux)}`);
   }
+  // 3c-ter. The family record against the router, both directions. The record exists so a change to a tag
+  // family is a review diff rather than a surprise at 3am, and so the parity comparison has a file that can
+  // disagree - deriving parity straight from the router would have made that comparison compare an object
+  // with itself. A record older than the router fails, and a record still carrying a family the router has
+  // dropped fails, each naming the command that regenerates it.
+  {
+    const { derive: deriveFamilies, compare: compareFamilies } = await import(pathToFileURL(resolve(HERE, 'router-families.mjs')).href);
+    const routerFamilies = await deriveFamilies();
+    let record = null;
+    try { record = JSON.parse(readFileSync(resolve(HERE, 'router-families.json'), 'utf8')).families; }
+    catch (e) { failures.push('tools/release/router-families.json could not be read, so the family record is missing: regenerate it with: node tools/release/router-families.mjs --write'); }
+    if (record) {
+      const diffs = compareFamilies(record, routerFamilies);
+      if (diffs.length) {
+        failures.push('router-families.json disagrees with the router in ' + diffs.length + ' place(s): ' + diffs.slice(0, 4).join('; ') + ' - regenerate it with: node tools/release/router-families.mjs --write');
+      }
+    }
+  }
   // 3d. The retired-prefix declaration against the parity table, both directions, the second planted.
   {
     const routerText = 'var PRODUCTS = {};\nvar RETIRED_PREFIXES = {\n  cortex: { mac: ["omniverse-desktop-v"] }\n};\n';

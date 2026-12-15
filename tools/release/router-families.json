@@ -1,0 +1,352 @@
+{
+  "generated": "2026-12-15T05:58:25.899Z",
+  "families": {
+    "forge": {
+      "windows": [
+        "forge-desktop-v"
+      ],
+      "linux": [
+        "forge-desktop-v"
+      ],
+      "linux-deb": [
+        "forge-desktop-v"
+      ],
+      "mac": [
+        "forge-mac-v",
+        "forge-desktop-v"
+      ],
+      "mac-intel": [
+        "forge-mac-v",
+        "forge-desktop-v"
+      ],
+      "android": [
+        "forge-android-v",
+        "forge-v"
+      ],
+      "web": [
+        "forge-web-v"
+      ]
+    },
+    "eon": {
+      "windows": [
+        "eon-desktop-v"
+      ],
+      "linux": [
+        "eon-desktop-v"
+      ],
+      "linux-deb": [
+        "eon-desktop-v"
+      ],
+      "mac": [
+        "eon-mac-v",
+        "eon-desktop-v"
+      ],
+      "mac-intel": [
+        "eon-mac-v",
+        "eon-desktop-v"
+      ],
+      "android": [
+        "eon-android-v"
+      ],
+      "web": [
+        "eon-web-v"
+      ]
+    },
+    "lucid": {
+      "windows": [
+        "lucid-desktop-win-v",
+        "lucid-desktop-v"
+      ],
+      "linux": [
+        "lucid-desktop-linux-v",
+        "lucid-desktop-v"
+      ],
+      "linux-deb": [
+        "lucid-desktop-linux-v",
+        "lucid-desktop-v"
+      ],
+      "mac": [
+        "lucid-mac-v",
+        "lucid-desktop-mac-v",
+        "lucid-desktop-v"
+      ],
+      "mac-intel": [
+        "lucid-mac-v",
+        "lucid-desktop-mac-v",
+        "lucid-desktop-v"
+      ],
+      "android": [
+        "lucid-android-v"
+      ],
+      "web": [
+        "lucid-web-v"
+      ]
+    },
+    "ident": {
+      "windows": [
+        "ident-v",
+        "sentrix-v"
+      ],
+      "linux": [
+        "ident-v",
+        "sentrix-v"
+      ],
+      "linux-deb": [
+        "ident-v",
+        "sentrix-v"
+      ],
+      "mac": [
+        "ident-mac-v",
+        "sentrix-mac-v",
+        "ident-v",
+        "sentrix-v"
+      ],
+      "mac-intel": [
+        "ident-mac-v",
+        "sentrix-mac-v",
+        "ident-v",
+        "sentrix-v"
+      ],
+      "android": [
+        "ident-android-v",
+        "sentrix-android-v"
+      ],
+      "web": [
+        "ident-web-v",
+        "sentrix-web-v"
+      ]
+    },
+    "prism": {
+      "windows": [
+        "prism-v",
+        "prism-desktop-v"
+      ],
+      "linux": [
+        "prism-v",
+        "prism-desktop-v"
+      ],
+      "linux-deb": [
+        "prism-v",
+        "prism-desktop-v"
+      ],
+      "mac": [
+        "prism-mac-v",
+        "prism-v",
+        "prism-desktop-v"
+      ],
+      "mac-intel": [
+        "prism-mac-v",
+        "prism-v",
+        "prism-desktop-v"
+      ],
+      "android": [
+        "prism-android-v"
+      ],
+      "web": [
+        "prism-web-v"
+      ]
+    },
+    "cortex": {
+      "windows": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "linux": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "linux-deb": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "mac": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "mac-intel": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "android": [
+        "cortex-android-v"
+      ],
+      "web": null
+    },
+    "redline": {
+      "windows": [
+        "v"
+      ],
+      "linux": [
+        "v"
+      ],
+      "linux-deb": [
+        "v"
+      ],
+      "mac": [
+        "v"
+      ],
+      "mac-intel": [
+        "v"
+      ],
+      "android": [
+        "v"
+      ],
+      "web": null
+    },
+    "almahdy": {
+      "windows": [
+        null
+      ],
+      "linux": [
+        null
+      ],
+      "linux-deb": [
+        null
+      ],
+      "mac": [],
+      "mac-intel": [],
+      "android": [
+        "almahdy-android-v"
+      ],
+      "web": null
+    },
+    "stash": {
+      "windows": [
+        null
+      ],
+      "linux": [
+        null
+      ],
+      "linux-deb": [
+        null
+      ],
+      "mac": [],
+      "mac-intel": [],
+      "android": [
+        "stash-android-v"
+      ],
+      "web": null
+    },
+    "nur": {
+      "windows": [
+        "nur-desktop-v"
+      ],
+      "linux": [
+        "nur-desktop-v"
+      ],
+      "linux-deb": [
+        "nur-desktop-v"
+      ],
+      "mac": [
+        "nur-desktop-v"
+      ],
+      "mac-intel": [
+        "nur-desktop-v"
+      ],
+      "android": [
+        "nur-android-v"
+      ],
+      "web": null
+    },
+    "alhayat": {
+      "windows": [
+        "alhayat-desktop-v"
+      ],
+      "linux": [
+        "alhayat-desktop-v"
+      ],
+      "linux-deb": [
+        "alhayat-desktop-v"
+      ],
+      "mac": [
+        "alhayat-desktop-v"
+      ],
+      "mac-intel": [
+        "alhayat-desktop-v"
+      ],
+      "android": [
+        "alhayat-android-v"
+      ],
+      "web": null
+    },
+    "orion": {
+      "windows": [
+        "orion-desktop-v"
+      ],
+      "linux": [
+        "orion-desktop-v"
+      ],
+      "linux-deb": [
+        "orion-desktop-v"
+      ],
+      "mac": [
+        "orion-desktop-v"
+      ],
+      "mac-intel": [
+        "orion-desktop-v"
+      ],
+      "android": [
+        "orion-android-v"
+      ],
+      "web": null
+    },
+    "orion-sim": {
+      "windows": [
+        "orion-sim-v"
+      ],
+      "linux": [
+        "orion-sim-v"
+      ],
+      "linux-deb": [
+        "orion-sim-v"
+      ],
+      "mac": [
+        "orion-sim-v"
+      ],
+      "mac-intel": [
+        "orion-sim-v"
+      ],
+      "android": null,
+      "web": null
+    },
+    "cortex-full": {
+      "windows": [
+        null
+      ],
+      "linux": [
+        null
+      ],
+      "linux-deb": [
+        null
+      ],
+      "mac": [],
+      "mac-intel": [],
+      "android": [
+        "cortex-full-android-v"
+      ],
+      "web": null
+    },
+    "ferry": {
+      "windows": [
+        "ferry-v"
+      ],
+      "linux": [
+        "ferry-v"
+      ],
+      "linux-deb": [
+        "ferry-v"
+      ],
+      "mac": [
+        "ferry-v"
+      ],
+      "mac-intel": [
+        "ferry-v"
+      ],
+      "android": [
+        "ferry-android-v",
+        "ferry-v"
+      ],
+      "web": null
+    }
+  }
+}
