@@ -121,7 +121,8 @@ public class ProbeApp extends Application {
         }
         final String js = "(function(){var b=document.querySelector('#datumAccountBtn'),"
                 + "l=b&&b.querySelector('.lbl'),t=null;try{t=localStorage.getItem('aethon_token');}catch(e){}"
-                + ";return [l?l.textContent:'(no control)',t?'token':'no-token'].join('|');})()";
+                + ";return [l?l.textContent:'(no control)',t?'token':'no-token',"
+                + "window.__finishResult||'(finishCode not answered yet)'].join('|');})()";
         web.evaluateJavascript(js, value -> {
             String v = value == null ? "" : value.replace("\"", "");
             Log.i(TAG, "SIGNIN-STUB state " + v);
@@ -176,10 +177,20 @@ public class ProbeApp extends Application {
                     Log.i(TAG, "SIGNIN-STUB the provider redirected without a page; handing code and state "
                             + "to the page's own handler (code " + (code == null ? "MISSING" : "present") + ")");
                     final WebView w = view;
+                    // The handler answers with a promise, and evaluateJavascript serialises that promise as
+                    // {}. So the probe stores what it resolved to and the watch loop reads it back: without
+                    // that, a refusal of any kind is silent, which is how "finishCode returned {}" and no
+                    // token request went unexplained on 2026-12-15. The value is the handler's own object -
+                    // no_code, no_verifier, state_mismatch, unknown_origin, network, or a provider error.
                     w.post(() -> w.evaluateJavascript(
-                            "window.DatumOAuth&&window.DatumOAuth.finishCode(" + JSONObject.quote(code == null ? "" : code)
-                                    + "," + JSONObject.quote(state == null ? "" : state) + ")",
-                            r -> Log.i(TAG, "SIGNIN-STUB finishCode returned " + r)));
+                            "(function(){try{var p=window.DatumOAuth&&window.DatumOAuth.finishCode("
+                                    + JSONObject.quote(code == null ? "" : code) + ","
+                                    + JSONObject.quote(state == null ? "" : state) + ");"
+                                    + "if(!p||!p.then){window.__finishResult='no promise returned';return;}"
+                                    + "p.then(function(r){window.__finishResult=JSON.stringify(r);},"
+                                    + "function(e){window.__finishResult='threw '+(e&&e.message||e);});"
+                                    + "}catch(e){window.__finishResult='threw '+(e&&e.message||e);}})()",
+                            r -> Log.i(TAG, "SIGNIN-STUB finishCode called; its answer is read back by the watch loop")));
                     return new WebResourceResponse("text/plain", "UTF-8", 204, "no content",
                             new HashMap<>(), new ByteArrayInputStream(new byte[0]));
                 }

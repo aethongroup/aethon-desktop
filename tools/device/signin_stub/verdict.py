@@ -39,9 +39,12 @@ def decide(state, expect, email, fault, signed_line, dump, finish):
     control_ok = local in (signed_line or "")
     screen_ok = local in (dump or "")
     session = control_ok or screen_ok
-    # The handler ran only if it said so. A missing line is "the exchange was never attempted",
-    # which is a different thing from "the exchange refused".
-    handler_ran = "finishCode returned" in (finish or "")
+    # The handler ran only if it answered. A call that never resolved is "the exchange was never
+    # attempted", which is a different thing from "the exchange refused"; the handler's own object
+    # (no_code, no_verifier, state_mismatch, unknown_origin, network, or a provider error) is what
+    # says which. Before 2026-12-15 this read "finishCode returned {}", because a promise serialises
+    # as {} and the probe logged the call instead of its answer.
+    handler_ran = bool(finish) and "finishCode called" in finish and "not answered yet" not in finish
 
     if expect == "pass":
         fails = []
@@ -49,8 +52,8 @@ def decide(state, expect, email, fault, signed_line, dump, finish):
             fails.append("the authorize leg did not carry LUCID's client id, its registered redirect "
                          "and an S256 challenge")
         if not handler_ran:
-            fails.append("the shipped handler's finishCode never ran (no finishCode line in the app's "
-                         "log), so the exchange was never attempted")
+            fails.append("the shipped handler's finishCode never answered (no resolved answer in the "
+                         "app's log), so the exchange was never attempted")
         if not token_ok:
             fails.append("no token request arrived carrying a verifier that matches the challenge the "
                          "stub issued")
@@ -72,8 +75,8 @@ def decide(state, expect, email, fault, signed_line, dump, finish):
                    "authorize leg, so nothing about the fault was measured" % fault)
     if not handler_ran:
         return 1, ("FAIL: the planted fault %r was never exercised: the authorize leg ran but the "
-                   "shipped handler's finishCode never did, so the exchange the fault lives in was "
-                   "never attempted and nothing about the fault was measured" % fault)
+                   "shipped handler's finishCode never answered, so the exchange the fault lives in "
+                   "was never attempted and nothing about the fault was measured" % fault)
     if session:
         return 1, ("FAIL: %r was planted and the app ended up signed in as %s anyway - the fault was "
                    "not caught" % (fault, local))
@@ -114,14 +117,14 @@ def _state(**kw):
 def self_test():
     """Plant each state in fabricated evidence and require the verdicts to differ."""
     EMAIL = "lucid-probe@signin.test"
-    FIN = "SIGNIN-STUB finishCode returned null"
+    FIN = 'finishCode called answer={"ok":false,"error":"http_400"}'
     signed = "SIGNIN-STUB the account control is signed in: lucid-probe|token"
     cases = []
 
     full = _state(token=[{"pkce_match": True, "verifier_len": 43}],
                   userinfo=[{"ok": True, "email": EMAIL}])
     cases.append(("a working leg passes", 0, (full, "pass", EMAIL, "none", signed, EMAIL, FIN)))
-    cases.append(("the same leg with no finishCode line fails", 1,
+    cases.append(("the same leg with no finishCode answer fails", 1,
                   (full, "pass", EMAIL, "none", signed, EMAIL, "")))
     cases.append(("no token request fails", 1,
                   (_state(userinfo=[{"ok": True, "email": EMAIL}]), "pass", EMAIL, "none", signed, EMAIL, FIN)))
@@ -131,7 +134,7 @@ def self_test():
 
     cases.append(("state_mismatch refused with the handler having run is caught", 0,
                   (_state(), "fail", EMAIL, "state_mismatch", "", "", FIN)))
-    cases.append(("state_mismatch with no finishCode line is never-exercised, not caught", 1,
+    cases.append(("state_mismatch with no finishCode answer is never-exercised, not caught", 1,
                   (_state(), "fail", EMAIL, "state_mismatch", "", "", "")))
     cases.append(("state_mismatch that still exchanged is not caught", 1,
                   (_state(token=[{"pkce_match": True}]), "fail", EMAIL, "state_mismatch", "", "", FIN)))

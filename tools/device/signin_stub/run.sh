@@ -119,8 +119,10 @@ sed -n '1,40p' "$WORK/probe.log"
 # The handler's own answer is the positive mark that the exchange was attempted at all. Without it a
 # fault that never ran and a fault that was correctly refused both read as "no token request", and the
 # planted-fault control passes on nothing - which is what run 49515072010 printed twice.
-FINISH=$(grep 'SIGNIN-STUB finishCode returned' "$WORK/probe.log" 2>/dev/null | tail -1)
-echo "== the shipped handler's own answer: ${FINISH:-no finishCode line at all}"
+CALLED=$(grep 'SIGNIN-STUB finishCode called' "$WORK/probe.log" 2>/dev/null | tail -1)
+ANSWER=$(grep 'SIGNIN-STUB state ' "$WORK/probe.log" 2>/dev/null | tail -1 | awk -F'|' '{print $3}')
+if [ -n "$CALLED" ]; then FINISH="finishCode called answer=${ANSWER:-not answered yet}"; else FINISH=""; fi
+echo "== the shipped handler's own answer: ${FINISH:-the handler was never called}"
 curl -fsS --max-time 3 "http://127.0.0.1:$PORT/__state" > "$WORK/state.json" 2>/dev/null || echo '{}' > "$WORK/state.json"
 
 echo "== what the stub saw"
