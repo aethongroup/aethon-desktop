@@ -770,6 +770,7 @@ function viewCode() {
     </div>
   </div>
   ${state.code.frame ? `<div class="preview"><span class="lbl">${t("preview")}</span><iframe id="prev" sandbox="allow-scripts" srcdoc="${state.code.frame.replace(/"/g, "&quot;")}"></iframe></div>` : ""}
+  <div class="ac" id="edAc"></div>
   ${explainPanel()}
   <div class="pane"><span class="lbl">${t("output")}</span>
     <pre class="out-pre" dir="ltr">${state.code.busy ? t("running") : (state.code.out || t("no_output"))}</pre></div>
@@ -794,10 +795,74 @@ function wireEditor() {
     gut.innerHTML = nums;
     sync();
   };
-  ed.oninput = () => { state.code.src[state.code.lang] = ed.value; paint(); };
-  ed.onscroll = sync;
+  const ac = document.getElementById("edAc");
+  let acWord = null;
+  const hideAc = () => { if (ac) { ac.innerHTML = ""; ac.classList.remove("on"); } acWord = null; };
+  const remember = () => { state.code.src[state.code.lang] = ed.value; paint(); };
+
+  /* completions: the language's own keywords plus every name already in the file, offered as chips
+     under the editor. A phone has no room for a popup over the caret, and a chip is one tap. */
+  const suggest = () => {
+    if (!ac) return;
+    const upto = ed.value.slice(0, ed.selectionStart);
+    const m = upto.match(/[A-Za-z_$][\w$]*$/);
+    if (!m || m[0].length < 2) return hideAc();
+    const word = m[0];
+    const pool = new Set(window.CODE.keywords(state.code.lang));
+    (ed.value.match(/[A-Za-z_$][\w$]*/g) || []).forEach((w) => pool.add(w));
+    const hits = [...pool].filter((w) => w !== word && w.startsWith(word)).slice(0, 4);
+    if (!hits.length) return hideAc();
+    acWord = word;
+    ac.innerHTML = hits.map((h) => `<button class="acchip" data-ac="${h}">${h}</button>`).join("");
+    ac.classList.add("on");
+    ac.querySelectorAll("[data-ac]").forEach((b) => b.onclick = () => {
+      const from = ed.selectionStart - acWord.length;
+      ed.setRangeText(b.dataset.ac, from, ed.selectionStart, "end");
+      remember(); hideAc(); ed.focus();
+    });
+  };
+
+  /* pairs: ( [ { " ' ` close themselves, a closer he types over the one that is already there, and
+     Backspace between an empty pair takes both. */
+  const PAIR = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
+  const CLOSER = { ")": 1, "]": 1, "}": 1, '"': 1, "'": 1, "`": 1 };
+
+  ed.oninput = () => { remember(); suggest(); };
+  ed.onscroll = () => { sync(); hideAc(); };
+  ed.onblur = hideAc;
   ed.onkeydown = (e) => {
     const start = ed.selectionStart, end = ed.selectionEnd;
+    if (e.key === "Tab" && ac && ac.classList.contains("on") && acWord) {
+      e.preventDefault();
+      const first = ac.querySelector("[data-ac]");
+      if (first) first.click();
+      return;
+    }
+    if (PAIR[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (end > start) {
+        const picked = ed.value.slice(start, end);
+        ed.setRangeText(e.key + picked + PAIR[e.key], start, end, "end");
+        ed.setSelectionRange(start + 1, start + 1 + picked.length);
+      } else {
+        ed.setRangeText(e.key + PAIR[e.key], start, end, "end");
+        ed.setSelectionRange(start + 1, start + 1);
+      }
+      remember(); suggest();
+      return;
+    }
+    if (CLOSER[e.key] && ed.value[start] === e.key) {
+      e.preventDefault();
+      ed.setSelectionRange(start + 1, start + 1);
+      return;
+    }
+    if (e.key === "Backspace" && start === end && start > 0 &&
+        PAIR[ed.value[start - 1]] === ed.value[start]) {
+      e.preventDefault();
+      ed.setRangeText("", start - 1, start + 1, "end");
+      remember(); hideAc();
+      return;
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       ed.setRangeText("  ", start, end, "end");

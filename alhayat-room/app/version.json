@@ -1,8 +1,8 @@
 {
-  "version": "1.5.13",
+  "version": "1.5.14",
   "date": "2026-12-15",
   "notes": {
-    "ar": "بقى في زرار اشرح: بيشرح الكود سطر سطر بالعربي والإنجليزي",
-    "en": "There is now an Explain button: it explains the code line by line, in Arabic and English"
+    "ar": "المحرر بقى بيكمّل الكلام: شرايط تحت الصندوق، واقواس بتتقفل لوحدها",
+    "en": "The editor now completes as you type: chips under the box, and brackets that close themselves"
   }
 }

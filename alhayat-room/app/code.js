@@ -169,5 +169,9 @@ window.CODE = (() => {
     return out + "\n";
   }
 
-  return { L, lang, run, badge, highlight };
+  /* the words a completion offers for a language: its keywords, from the same table the
+     highlighter paints with, so a suggestion and a colour never disagree */
+  const keywords = (langId) => (KEYWORDS[FAMILY[langId] || "clike"] || "").split(" ").filter(Boolean);
+
+  return { L, lang, run, badge, highlight, keywords };
 })();
