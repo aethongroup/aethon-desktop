@@ -156,7 +156,15 @@ def _version_sources(webdir, product):
             out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), desk, "package.json"))
     except Exception:
         pass
-    out.append(os.path.join(webdir, "version.json"))
+    # version.json is a build output and, since 2026-12-15, not committed - so on a fresh checkout it is
+    # absent and a definition-4 id had nothing to read the version from. The tree's own package.json is the
+    # source build.mjs stamps FROM ("build stamp: version 5.161.0 is package.json's"), it is committed, and
+    # it is beside public/. It is used only when version.json is missing, so no product whose tree still
+    # carries a version.json can have its id moved by this.
+    vj = os.path.join(webdir, "version.json")
+    if not os.path.exists(vj):
+        out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), "package.json"))
+    out.append(vj)
     return out
 
 

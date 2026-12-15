@@ -257,7 +257,12 @@ echo "== 3b/8 the deployment this run made says what it published"
 # provably did not ship. The address and the captured output are this script's to supply, and both are
 # checked above rather than left to be discovered inside the read-back.
 RB=0
-bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
+# Two probes, two facts. The stamp comes from the deployment's own record, because that is what says THIS
+# run's bundle is being served. The probe asks the alias, because Functions do not run on a per-deployment
+# host: probing there asked a path that can only answer 404, and on 2026-12-15 that read a deploy that had
+# landed correctly as a could-not-measure (run 49586787015). --expect-build is what keeps the alias from
+# being a weaker question than the deployment: production must be serving this run's id, not just answering.
+bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --alias "$BASE" --expect-build "$V" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
 # Each exit is its own sentence. The first version folded every non-zero into the "did not ship" one, and
 # a harness that could not find the read-back at all (127) was reported as a bundle that provably did not
 # ship - a missing instrument borrowing a verdict's words, which is the defect this whole step exists to
@@ -265,7 +270,7 @@ bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DE
 case "$RB" in
   0) ;;
   1) fail "the deployment at $DEPLOYED_AT did not answer /api/health as data and this deploy's own output carries no Functions upload line (both above), so the bundle provably did not ship" ;;
-  3) echo "COULD-NOT-RUN: the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published. The deploy itself published: its stamp is this run's own. This is not a verdict on the deploy, so it leaves by 3, which gate-exit.sh reads as green-with-a-warning; failing here made a check that admitted it could not see wear a failure's clothes, and on 2026-12-14 that redded a CORTEX deploy that was answering 200 JSON two minutes later."
+  3) echo "COULD-NOT-RUN: the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published. The deploy itself published: its stamp is this run's own. This is not a verdict on the deploy, and it is still not a green: since 2026-12-15 gate-exit.sh fails a step that exits 3, so a deploy whose read-back could not see stops here and a person decides. Until then this sentence said gate-exit reads 3 as green-with-a-warning, which stopped being true the same day."
      exit 3 ;;
   *) fail "the read-back exited $RB, which is neither a verdict nor a measurement (its own output is above), so nothing here knows what this deploy published" ;;
 esac

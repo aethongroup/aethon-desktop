@@ -61,6 +61,14 @@ compare_trees() { # <a> <b> <what> [artifact]...
       [ -n "$d" ] || continue
       case "$rel" in "$d"*) continue 2;; esac
     done
+    # A file the repository IGNORES is not a file the repository was meant to hold: the build writes it,
+    # and the ignore rule is the declaration that it is an output. Until 2026-12-15 nothing here needed
+    # that distinction; then version.json stopped being committed and this check called it a second tree.
+    # Only ignored paths are skipped, and each one says so, so the exemption is visible in the log.
+    if git -C "$root" check-ignore -q -- "$rel" 2>/dev/null; then
+      say "  SECOND TREE: $rel is written by the build and ignored by the repository, so it is an output, not a second tree"
+      continue
+    fi
     bad=$((bad + 1))
     local sa sb
     sa=$(wc -c <"$a/$rel" 2>/dev/null || echo missing)

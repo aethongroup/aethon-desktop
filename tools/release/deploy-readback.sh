@@ -22,7 +22,8 @@
 #   --stamp-file named, the file absent or stampless   -> FAIL 1      (the bundle provably did not ship)
 #   stamp present, probe answers as data, stamps agree -> VERIFIED 0
 #   stamp present, probe answers as data, stamps differ-> FAIL 1      (the bundle answering is another generation's)
-#   stamp present, probe does not answer as data       -> NOT VERIFIED 0 (the account, not this deploy: it stays green)
+#   stamp present, probe does not answer as data       -> CANNOT MEASURE 3 (the account's silence, not this deploy's
+#                                                         failure - but 3 is not a green: main's ruling, 13 December)
 #   --expect-functions no, probe answers 200           -> VERIFIED 0
 #   --expect-functions no, probe answers anything else -> FAIL 1      (a static project's pages are the thing that must answer)
 #
@@ -125,7 +126,7 @@ PYS
   echo "SELF-TEST FAIL: $FAILS case(s)"; exit 1
 fi
 
-ADDR=""; OUT=""; EXPECT="yes"; PROBES=(); STAMPFILE=""; NOARTIFACT=""
+ADDR=""; OUT=""; EXPECT="yes"; PROBES=(); STAMPFILE=""; NOARTIFACT=""; ALIAS=""; EXPECT_BUILD=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --address) ADDR=${2:-}; shift 2 ;;
@@ -134,6 +135,8 @@ while [ $# -gt 0 ]; do
     --expect-functions) EXPECT=${2:-yes}; shift 2 ;;
     --stamp-file) STAMPFILE=${2:-}; shift 2 ;;
     --no-artifact) NOARTIFACT=${2:-}; shift 2 ;;
+    --alias) ALIAS=${2:-}; shift 2 ;;
+    --expect-build) EXPECT_BUILD=${2:-}; shift 2 ;;
     *) echo "CANNOT MEASURE: unknown argument $1"; exit 3 ;;
   esac
 done
@@ -188,8 +191,10 @@ if [ -n "$NOARTIFACT" ]; then
 fi
 
 MISSED=0
-for p in "${PROBES[@]}"; do
-  URL="$ADDR$p"
+for p in "${PROBES[@]}"; do  # Functions do not run on a per-deployment host: probing there measures a path that cannot
+  # answer. When --alias is named, the probe asks production, and the stamp below still comes from the
+  # deployment's own record.
+  URL="${ALIAS:-$ADDR}$p"
   RES=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$URL" 2>/dev/null || true)
   CODE=${RES%% *}
   TYPE=${RES#* }
@@ -218,6 +223,22 @@ for p in "${PROBES[@]}"; do
     esac
   fi
 done
+# The build id production is serving, when the caller named both an alias and the id it expects there.
+# The probe proves Functions answer; this proves they answer for THIS build, which is the difference
+# between "the alias is healthy" and "the alias is serving what this run published".
+if [ -n "$ALIAS" ] && [ -n "$EXPECT_BUILD" ]; then
+  AVJ=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ALIAS/version.json" 2>/dev/null || true)
+  AGOT=$(printf '%s' "$AVJ" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
+  if [ -z "$AGOT" ]; then
+    echo "CANNOT MEASURE: the alias $ALIAS did not answer /version.json with a build id, so whether production is serving $EXPECT_BUILD was not measured"
+    exit 3
+  fi
+  if [ "$AGOT" != "$EXPECT_BUILD" ]; then
+    echo "FAIL: the alias $ALIAS serves build $AGOT and this run published $EXPECT_BUILD, so production is not serving what this run built"
+    exit 1
+  fi
+  echo "   alias $ALIAS serves build $AGOT, which is this run's"
+fi
 # The stamp: the probe above answers from this deployment's own _worker.js, and the body it returns
 # carries the generation stamp that worker resolved. build.json is written by the same generation, so
 # the two agreeing means this run's tree and this run's bundle are both live at the deployment address.
@@ -284,7 +305,7 @@ if [ -n "$WANT" ]; then
 fi
 if [ "$MISSED" = "0" ]; then
   if [ "$EXPECT" = "yes" ]; then
-    echo "VERIFIED: every probe above answered 200 as JSON on the deployment this run made, not on the alias."
+    echo "VERIFIED: every probe above answered 200 as JSON on ${ALIAS:-the deployment this run made}${ALIAS:+ (the alias, where Functions run)}, and the stamp is this run's own."
   else
     echo "VERIFIED: every probe above answered 200 on the deployment this run made, not on the alias. This project carries no Functions by design, so its own pages are the answer."
   fi
