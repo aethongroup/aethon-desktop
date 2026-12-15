@@ -821,6 +821,7 @@
  "Theme default",
  "These apps were removed from the home screen. They are still in the app list and in search.",
  "These ship with CORTEX and stay on the device. They cannot be removed.",
+ "This build of CORTEX cannot ask for this permission.",
  "This build shows only its own notifications.",
  "This device",
  "This file is larger than 1 MB, which is the most that can be stored here.",
