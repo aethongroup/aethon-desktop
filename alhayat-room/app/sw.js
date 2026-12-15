@@ -1,5 +1,5 @@
 /* Service worker: keeps the app shell on the device and swaps versions in place. */
-const VERSION = "1.5.6";
+const VERSION = "1.5.7";
 const CACHE = "alhayat-" + VERSION;
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./sim.js", "./code.js", "./icons/word.svg", "./icons/excel.svg", "./icons/powerpoint.svg", "./icons/access.svg", "./icons/outlook.svg", "./i18n.js", "./manifest.webmanifest"];
 

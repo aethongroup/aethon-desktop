@@ -1,5 +1,5 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
-const APP_VERSION = "1.5.6";
+const APP_VERSION = "1.5.7";
 
 /* ---------- state ---------- */
 const LS = {
@@ -681,7 +681,7 @@ function viewSettings() {
   <section class="card">
     <div class="row"><div class="tx"><b>${t("version")}</b><small>${upTxt}</small></div><span class="v" id="verLabel">${APP_VERSION}</span></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("check_updates")}</b><small>${t("update_available_hint")}</small></div>
-      <button class="go" id="checkBtn" style="background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:11px;padding:8px 12px;font-size:11.5px;font-weight:700">${t("check_updates")}</button></div>
+      <button class="go" id="checkBtn">${t("check_updates")}</button></div>
   </section>
   <section class="card" style="margin-top:14px">
     <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><span class="ic" style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:Cairo;font-weight:800;font-size:11px">ح</span></div>
@@ -788,7 +788,7 @@ async function runCodeNow() {
 function render() {
   const [route, arg] = state.route.split("/");
   document.documentElement.setAttribute("data-simstyle", LS.get("ah.simstyle", "t1"));
-  document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "3"));
+  document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "5"));
   const view = document.getElementById("view");
   let html = "";
   if (route === "room") html = viewRoom();
