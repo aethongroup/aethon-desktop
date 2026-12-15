@@ -297,7 +297,8 @@ jobs:
 
           # A from-build with no log cannot say it offered, and that must not end the run: the offer is
           # pressed either way, and the version on disk is what decides.
-          if (-not (Wait-Log 'offering ' 40)) {
+          $offered = Wait-Log 'offering ' 40
+          if (-not $offered) {
             Write-Host "the app's log does not say it offered the update (a build with no log cannot):"
             $p2 = if ($script:logPath) { $script:logPath } else { $log }
             if (Test-Path $p2) { Get-Content $p2 | ForEach-Object { Write-Host ("  " + $_) } }
@@ -305,7 +306,15 @@ jobs:
             Write-Host "pressing anyway - the notice is due 12 s after launch and the default button is Update now"
             Start-Sleep -Seconds 12
           }
-          Write-Host "the app says it offered the update; pressing the default button"
+          # "Offered" is a claim about what the app drew, and a log line saying "available version" is not
+          # that claim. On 2026-12-15 this line said "the app says it offered the update" about a run whose
+          # own page, asked over the debugging port, held no update control at all - so the sentence was
+          # mine, not the app's. It now says which of the two happened, and the DOM probe below decides.
+          if ($offered) {
+            Write-Host "the app's log says it offered the update; pressing the default button"
+          } else {
+            Write-Host "the app's log never said it offered the update, so nothing so far says the notice was drawn. Pressing the default button anyway: the version on disk is what decides, and the DOM probe below is the reader that can tell an offer from a silence."
+          }
           $ws = New-Object -ComObject WScript.Shell
           $title = "$found by DATUM"
           $activated = $ws.AppActivate($title)
