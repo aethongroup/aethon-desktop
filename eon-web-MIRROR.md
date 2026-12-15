@@ -17,6 +17,10 @@ hand, and it had drifted from its own manifest on eight files: `index.html`, `eo
 EON's web packs was a green about bytes nobody serves. A copy that looks like a source is how an edit here
 reads as a fix and publishes nothing.
 
+`eon-web-verify.py --tree` did report those eight and did exit 1. What it never had was a runner: no
+workflow and no pre-push row called it, so the red only existed when somebody typed the command. That is
+why the mirror check is a job in `workflow-hygiene.yml` rather than another tool waiting for a person.
+
 ## How to change it
 
 Change it in `aethongroup/eon`, merge there, then re-mirror:

@@ -61,8 +61,9 @@ def check_tree(manifest):
 
     That second copy is why the drift went unseen: this reader only looked at the files the manifest
     named, so a hand-added file was never a finding, and the eight files it did look at had been
-    failing since the tree was kept by hand - with the check's own exit status discarded, so nothing
-    downstream could notice either.
+    failing since the tree was kept by hand. It did exit 1 on them - the gap was that no workflow and
+    no pre-push row ran it, so the red existed only when a person typed the command. The mirror check
+    is wired into workflow-hygiene.yml, and this reader now asks it rather than deciding again.
     """
     tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eon-web-mirror.py')
     rc = subprocess.call([sys.executable, tool, '--check'])
