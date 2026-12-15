@@ -1,51 +1,35 @@
-/* One-shot: give derive-downloads.mjs a release read that is not capped at 1,000 results.
- *
- * The feed function read the releases list over REST by page number, and this repository has crossed
- * GitHub's ceiling for that endpoint, so every run died at page 11 with the API's own sentence. The
- * replacement reads the same list by GraphQL cursor, which has no ceiling. Its source is kept in
- * feed-graphql.snippet.txt rather than pasted into this file, so what lands in the generator is a
- * text this patcher read and printed a hash of, not something re-typed.
- *
- * Idempotent: a tree that already carries feedRest is left alone. Refuses when an anchor is missing
- * or is not unique, because a patch that quietly does half its job is worse than one that stops.
+/* Second pass on the cursor read: the field a Release carries its files on is releaseAssets, not
+ * assets. The first pass asked for assets(first:100) and every run died on it - "undefinedField,
+ * typeName Release, fieldName assets" - before reading a single release. This renames the three
+ * places the cursor read touches it, and refuses unless each one is found exactly once, so a tree
+ * that has drifted cannot be half-fixed.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const TARGET = 'tools/release/derive-downloads.mjs';
-const SNIPPET = 'tools/release/feed-graphql.snippet.txt';
-const OLD_HEAD = 'async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {';
-const NEW_HEAD = 'async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) {';
-const ANCHOR = 'const repos = new Set([REPO_DEFAULT]);';
-
-const src = readFileSync(TARGET, 'utf8');
-/* The web editor drops a file's trailing blank line, so the snippet arrives with one newline where the
-   generator needs a blank line before the statement that follows it. Normalising here means the
-   patched file does not depend on how the editor stored the snippet. */
-const snippet = readFileSync(SNIPPET, 'utf8').replace(/\s*$/, '') + '\n\n';
-if (src.includes('async function feedRest(')) {
-  console.log('already patched: derive-downloads.mjs already defines feedRest, so nothing was written');
-  process.exit(0);
+const swaps = [
+  ['assets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }',
+   'releaseAssets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }'],
+  ['const assets = (n.assets && n.assets.nodes) || [];',
+   'const assets = (n.releaseAssets && n.releaseAssets.nodes) || [];'],
+  ['if (n.assets && n.assets.pageInfo && n.assets.pageInfo.hasNextPage) {',
+   'if (n.releaseAssets && n.releaseAssets.pageInfo && n.releaseAssets.pageInfo.hasNextPage) {'],
+];
+let s = readFileSync(TARGET, 'utf8');
+const before = s.length;
+for (const [a, b] of swaps) {
+  const c = s.split(a).length - 1;
+  if (c !== 1) {
+    console.error(`FAIL: expected exactly one occurrence of "${a.slice(0, 60)}", found ${c}`);
+    process.exit(1);
+  }
+  s = s.replace(a, b);
 }
-const count = (hay, needle) => hay.split(needle).length - 1;
-if (count(src, OLD_HEAD) !== 1) {
-  console.error(`FAIL: expected exactly one "${OLD_HEAD}" in ${TARGET}, found ${count(src, OLD_HEAD)}`);
+if (/[^e]assets\(first:100\)/.test(s) || s.includes('n.assets')) {
+  console.error('FAIL: a reference to the old field survived, so nothing was written');
   process.exit(1);
 }
-if (count(src, ANCHOR) !== 1) {
-  console.error(`FAIL: the insertion anchor is not unique in ${TARGET} (${count(src, ANCHOR)} occurrences)`);
-  process.exit(1);
-}
-if (!snippet.includes('async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false)')) {
-  console.error(`FAIL: ${SNIPPET} does not carry the new feed() definition, so the read it replaces would vanish`);
-  process.exit(1);
-}
-let out = src.replace(OLD_HEAD, NEW_HEAD);
-out = out.replace(ANCHOR, snippet + ANCHOR);
-if (!out.includes('async function feed(') || !out.includes('async function feedRest(')) {
-  console.error('FAIL: the patched file does not carry both readers, so nothing was written');
-  process.exit(1);
-}
-writeFileSync(TARGET, out);
-console.log(`patched ${TARGET}: ${src.length} -> ${out.length} bytes`);
-console.log(`sha256 of the patched file: ${createHash('sha256').update(out).digest('hex')}`);
+writeFileSync(TARGET, s);
+console.log(`patched ${TARGET}: ${before} -> ${s.length} bytes`);
+console.log(`sha256: ${createHash('sha256').update(s).digest('hex')}`);
