@@ -52,6 +52,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { stopBefore } from './release-window.mjs';
+import { disagreement } from './row-agrees-with-door.mjs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
@@ -2875,6 +2876,10 @@ const versionDir = join(OUT, 'version');
 mkdirSync(versionDir, { recursive: true });
 const all = {};
 const availabilityGaps = [];
+/* Rows whose file the door would not hand out for the same release. Empty on a healthy generation; a name here
+   stops the run, because a page that names one file and a door that serves another is the defect a person
+   cannot see and a phone cannot survive. */
+const rowDoorDisagreements = [];
 for (const product of Object.keys(PRODUCTS)) {
   const platforms = {};
   for (const os of PLATFORMS) {
@@ -2919,6 +2924,15 @@ for (const product of Object.keys(PRODUCTS)) {
          turns url into the release asset, so a row that only gained door there was a row that had lost it
          as far as that check could see - which is exactly how 73 rows came to be reported as dropped. */
       platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, door: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      /* The row must be the file the door would hand out for the release it names. Resolved rows agree by
+         construction; a row that was carried forward or read from a previous feed does not, and that is exactly
+         the row that told a phone to install the 99 MB file. */
+      {
+        const relForRow = (feeds[PRODUCTS[product].repo || REPO_DEFAULT] || []).find((x) => x.tag_name === r.tag);
+        const namesForRow = relForRow ? (relForRow.assets || []).map((a) => a.name) : null;
+        const bad = disagreement(product, os, platforms[os], namesForRow, R.bestAsset);
+        if (bad) rowDoorDisagreements.push(bad);
+      }
       // Why this row is not the newest release of its product, when a newer one published without it. Absent
       // on a normal row, so a consumer that ignores the field sees exactly what it saw before.
       if (r.held) platforms[os].held = r.held;
@@ -3050,6 +3064,14 @@ for (const product of Object.keys(PRODUCTS)) {
     };
   }
   all[product] = body;
+}
+
+if (rowDoorDisagreements.length) {
+  console.error(`REFUSED: ${rowDoorDisagreements.length} row(s) name a file the door would not serve for the same release:`);
+  for (const d of rowDoorDisagreements.slice(0, 20)) console.error(`  ${d}`);
+  if (rowDoorDisagreements.length > 20) console.error(`  and ${rowDoorDisagreements.length - 20} more`);
+  console.error('REFUSED: a row and the door must name the same file. Regenerate the row from the release; do not pin the feed to match a stale document.');
+  process.exit(1);
 }
 
 if (availabilityGaps.length) {
