@@ -291,7 +291,7 @@ if worst < bar:
     print('PASS: %d between-verses boundaries on the device, worst %d ms, every one under the %d ms bar'
           % (len(judged), worst, bar))
     raise SystemExit(0)
-print('FAIL: the worst between-verses boundary was %d ms, over the %d ms bar (all, first boundary '
+print('FAIL: the worst between-verses boundary was %d ms, at or over the %d ms bar (all, first boundary '
       'included: %s). The packaged app takes the local-file branch, so this is the app\'s own file open, '
       'not the network.'
       % (worst, bar, ', '.join(str(g) for g in gaps)))
