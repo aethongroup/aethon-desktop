@@ -42,8 +42,25 @@ if [ -z "${VERSION:-}" ]; then
 fi
 [ -n "${VERSION:-}" ] || fail "the version resolved to nothing: inputs.version was empty and the APK name '$APK' does not carry one, so the gate would compare an update against no version"
 [ -n "${ARTIFACT:-}" ] || fail "the artifact name resolved to nothing, so the gate would fetch no binary"
-gh api "repos/$REPO/actions/runs/$BUILD_RUN_ID/artifacts" --jq '.artifacts[].name' > /tmp/arts.txt || fail "the artifact list for run $BUILD_RUN_ID could not be read, so nothing proves '$ARTIFACT' is the binary this run built"
-grep -qx "$ARTIFACT" /tmp/arts.txt || fail "run $BUILD_RUN_ID has no artifact named '$ARTIFACT' (it has: $(tr '\n' ' ' < /tmp/arts.txt)), so the gate would fetch nothing"
+# THE LIST IS READ MORE THAN ONCE. Run 49560311090 uploaded cortex-plain-android--release and this step
+# asked for the list a second later: the API answered with only the other artifact, the step refused with
+# "has no artifact named", and the artifact appeared in the run's own artifact list minutes later. The
+# upload was fine and the gate was looking too soon - a COULD-NOT-RUN that blames the build for the API's
+# lag. Ask again for up to a minute before believing the first answer, and say which attempt found it.
+found=no
+for try in 1 2 3 4 5 6 7; do
+  gh api "repos/$REPO/actions/runs/$BUILD_RUN_ID/artifacts" --jq '.artifacts[].name' > /tmp/arts.txt 2>/dev/null \
+    || { [ "$try" = 7 ] && fail "the artifact list for run $BUILD_RUN_ID could not be read after seven attempts, so nothing proves '$ARTIFACT' is the binary this run built"; sleep 10; continue; }
+  if grep -qx "$ARTIFACT" /tmp/arts.txt; then
+    found=yes
+    [ "$try" -gt 1 ] && echo "artifact: '$ARTIFACT' appeared on attempt $try of 7 - the upload had landed and the listing was behind it"
+    break
+  fi
+  [ "$try" = 7 ] && break
+  echo "artifact: '$ARTIFACT' not listed yet (attempt $try of 7, saw: $(tr '\n' ' ' < /tmp/arts.txt)); waiting"
+  sleep 10
+done
+[ "$found" = yes ] || fail "run $BUILD_RUN_ID has no artifact named '$ARTIFACT' after seven attempts over a minute (it has: $(tr '\n' ' ' < /tmp/arts.txt)), so the gate would fetch nothing"
 echo "artifact: '$ARTIFACT' is this run's own, version $VERSION"
 
 # The baseline for the update half: the release this build is meant to update FROM, when the caller named
