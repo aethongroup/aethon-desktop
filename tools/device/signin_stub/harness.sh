@@ -118,9 +118,18 @@ grep -q '127.0.0.1:8787' android/app/src/main/assets/public/index.html \
 
 echo "sdk.dir=${ANDROID_SDK_ROOT}" > android/local.properties
 cd android
-./gradlew --no-daemon -q assembleDebug
-APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-test -f "$APK" || { echo "FAIL: no probe APK"; exit 1; }
+# The shipped build is the `direct` flavour (the one with the self-updater), so the probe is built
+# from the same flavour. The output path carries the flavour and the build type, which is why a
+# hard-coded app/build/outputs/apk/debug finds nothing - run 49510369366 stopped exactly there.
+./gradlew --no-daemon -q assembleDirectDebug
+APK=$(find app/build/outputs/apk -name '*.apk' -path '*direct*debug*' | head -1)
+[ -n "$APK" ] || APK=$(find app/build/outputs/apk -name '*.apk' -path '*debug*' | head -1)
+if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+  echo "FAIL: the build wrote no debug APK; what is under app/build/outputs/apk:"
+  find app/build/outputs/apk -name '*.apk' -printf '  %p\n' 2>/dev/null || echo "  (nothing)"
+  exit 1
+fi
+echo "harness: the build wrote $APK"
 cp "$APK" "$OUT"
 
 # Read the artifact back rather than trusting the build: its own id, the pinned bytes inside it.
