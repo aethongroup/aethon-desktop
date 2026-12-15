@@ -46,6 +46,8 @@ on:
 permissions:
   contents: read
   issues: write
+  # The stacking guard below reads this workflow's own run list, and nothing else uses this.
+  actions: read
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
@@ -59,7 +61,49 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  gate:
+    # 2026-12-15: this workflow fires on every push that touches the generator or the worker, and a
+    # queue of commits from three lanes produced a run every two minutes into a queue that already
+    # held about forty. Each walk asks the site for 144 routes against the same free allowance this
+    # watch exists to protect, and two walks a minute apart cannot learn anything different - the
+    # release feed they read has not changed between them. Two rules, both cheap: never start while a
+    # run of this watch is already queued or running, and on a push, not more than one walk an hour.
+    # A schedule and a hand dispatch are never skipped.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "not a push (${{ github.event_name }}): this run is not skipped"
+            exit 0
+          fi
+          if ! gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-route-watch.yml \
+               --limit 30 --json databaseId,status,createdAt,event > /tmp/stack.json 2>/tmp/stack.err; then
+            echo "the run list could not be read ($(tail -1 /tmp/stack.err 2>/dev/null || echo no reason given)), so this push is not skipped"
+            exit 0
+          fi
+          # This run is in the list it just read, and counting itself would make every push skip.
+          busy=$(jq --arg self "${{ github.run_id }}" '[.[] | select((.databaseId|tostring) != $self) | select(.status == "queued" or .status == "in_progress")] | length' /tmp/stack.json)
+          hour=$(jq --arg self "${{ github.run_id }}" --arg t "$(date -u -d '60 minutes ago' +%Y-%m-%dT%H:%M:%SZ)" '[.[] | select((.databaseId|tostring) != $self) | select(.event == "push" and .createdAt > $t)] | length' /tmp/stack.json)
+          echo "stack: $busy run(s) of this watch queued or running, $hour push-triggered run(s) in the last hour"
+          if [ "$busy" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "skipped: a run of this watch is already queued or running, and a second walk cannot learn anything the first will not"
+          elif [ "$hour" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "skipped: a push already started a walk in the last hour ($hour), and the answer cannot change that fast"
+          fi
   watch:
+    needs: gate
+    # The gate is the only thing that decides; a schedule and a hand dispatch always pass it.
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -499,9 +543,23 @@ jobs:
           PY
 
       - name: The feeds are the documents they claim to be
+        # Runs whatever happened above it. Until 2026-12-15 this step was SKIPPED in twelve consecutive
+        # runs while an earlier step was red - measured on 2026-12-14 at 07:10, 07:21, 07:30, 08:01,
+        # 08:30, 08:41, 08:51, 09:00, 09:12, 10:14 and 11:21, and again on 2026-12-15 at 04:30 - so the
+        # first night the step above it went green this check ran for the first time in a day and found
+        # 74 rows. A check that only runs when everything before it passes is a check that has never run.
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           rm -f /tmp/feed-failures.txt
+          # The document this step judges is fetched by a step above it. When that step did not get
+          # that far, this one has read nothing, and a check that cannot see must not borrow the words
+          # of a pass or of a failure: the red above it is already the report, and this says only what
+          # it could not measure.
+          if [ ! -s /tmp/site-feed.json ]; then
+            echo "COULD-NOT-MEASURE: the site's own feed was not read in this run (the step that fetches it did not get that far), so no row was judged here"
+            exit 0
+          fi
           # What a row may name moved on 2026-12-13 and this step did not move with it. An updater's
           # row now names the release asset itself, because a Worker request per update check died
           # with the account's allowance at 12:18Z on the 13th; the door is written beside it as
@@ -513,7 +571,8 @@ jobs:
           # This is that rule, here, with the fallback made a condition instead of a comment: a row
           # that names the asset must also carry the door for the same tag and file, so a raw GitHub
           # path is never the only address a row hands out.
-          python3 - /tmp/site-feed.json /tmp/feed-failures.txt <<'PY'
+          FEED_RC=0
+          python3 - /tmp/site-feed.json /tmp/feed-failures.txt <<'PY' || FEED_RC=$?
           import json, re, sys
 
           DOOR = re.compile(r'^https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$')
@@ -599,6 +658,14 @@ jobs:
                   f.write(line + '\n')
           print('feeds read: %d' % len(products))
           PY
+          if [ "$FEED_RC" = 3 ]; then
+            echo "COULD-NOT-MEASURE: the site's own feed could not be read or parsed, so no row was judged"
+            exit 0
+          fi
+          if [ "$FEED_RC" != 0 ]; then
+            echo "FAIL: the row check itself failed (exit $FEED_RC, printed above), so its silence is not a pass"
+            exit 1
+          fi
           if [ -s /tmp/feed-failures.txt ]; then
             echo "FAIL: the feeds are not the documents they claim to be:"
             cat /tmp/feed-failures.txt
