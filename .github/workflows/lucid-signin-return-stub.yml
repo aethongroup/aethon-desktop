@@ -62,6 +62,11 @@ jobs:
       - name: The verdict can tell a working return leg from a broken one
         run: python3 tools/device/signin_stub/verdict.py --self-test
 
+      # And every refusal in the probe script, fired on purpose, with the reason it claims - a refusal
+      # nobody has seen fire is a hope. Fake adb, no device, no emulator; the stub is on loopback.
+      - name: Every refusal in the probe fires for its own reason
+        run: bash tools/device/signin_stub/run-selftest.sh
+
       - name: Install the Capacitor packages the probe links against
         run: cd lucid-android-src && npm ci --no-audit --no-fund
 

@@ -35,7 +35,9 @@ done
 case "$EXPECT" in pass|fail) ;; *) echo "FAIL: --expect must be pass or fail"; exit 1 ;; esac
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-PORT=8787
+# 8787 is the port the probe shim points at; a test may move it so a stray listener cannot make a
+# "the stub did not come up" case pass for the wrong reason.
+PORT=${SIGNIN_STUB_PORT:-8787}
 PKG=com.aethon.lucidprobe
 ACT="$PKG/com.aethon.lucid.MainActivity"
 LOCAL=${EMAIL%@*}
@@ -106,7 +108,9 @@ clear_system_dialog "when the app had just started"
 
 echo "== waiting for the return leg"
 SIGNED_IN=""
-for i in $(seq 1 120); do
+# 120 one-second looks is right on a device and far too long for the refusal self-test, which drives
+# this script with a fake adb; the seam is a count, so a test cannot make the wait shorter by accident.
+for i in $(seq 1 "${SIGNIN_WAIT_TRIES:-120}"); do
   if adb logcat -d -s signin-stub:* > "$WORK/probe.log" 2>/dev/null; then
     if grep -q "SIGNIN-STUB the account control is signed in" "$WORK/probe.log"; then SIGNED_IN=$(grep "the account control is signed in" "$WORK/probe.log" | tail -1); break; fi
     if grep -q "SIGNIN-STUB watch ended" "$WORK/probe.log"; then break; fi
