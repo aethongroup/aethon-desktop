@@ -99,6 +99,8 @@ jobs:
           # A run that shipped and then failed is recorded, with what went wrong: silence is what makes a live
           # deployment unattributable. A run that never uploaded writes nothing, and the host commit check below
           # tells the two apart - if the host's newest deployment is not this run's commit, nothing shipped.
+          RUN_STARTED="$(jq -r '.started_at // ""' /tmp/run.json)"
+          RUN_FINISHED="$(jq -r '.updated_at // ""' /tmp/run.json)"
           STEP=""
           if [ "$CONC" != "success" ]; then
             STEP="$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/jobs" --jq '[.jobs[].steps[]? | select(.conclusion=="failure") | .name] | first // ""' 2>/dev/null || true)"
@@ -108,6 +110,7 @@ jobs:
           node tools/ci/record-deployment.mjs --surface "$SURFACE" --project "$SURFACE" --from-host \
             --commit "$SHA" --run-id "$RUN" --workflow "$(basename "${{ github.event.workflow_run.path || '' }}")" \
             --run-conclusion "$CONC" --failed-step "$STEP" \
+            --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" \
             || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"

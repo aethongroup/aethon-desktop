@@ -36,6 +36,13 @@ const BY = opt('by', '');
    is what makes the deployment unattributable, so the line is written and carries what went wrong: the run's
    conclusion and the step it failed at. The check reports that line as red, which is the actionable state. */
 const RUN_CONCLUSION = opt('run-conclusion', '');
+/* A workflow that stamps and pushes a new commit during its own run deploys a commit that is NOT its head_sha, and
+   the host records the stamp commit. Measured 2026-12-15: downloads-page run 49534162705 (head 2be9f33bc) deployed
+   6ddaed1a on ee0dd7fa, the stamp commit it had just pushed. The commit check refuses that by default - correctly,
+   since it cannot tell a stamp from a stranger - so the run's own window is what distinguishes them: a deployment
+   created between the run's start and its end is this run's, whatever commit it names. */
+const RUN_STARTED = opt('run-started', '');
+const RUN_FINISHED = opt('run-finished', '');
 const FAILED_STEP = opt('failed-step', '');
 const OPERATOR = opt('operator', process.env.USER || process.env.LOGNAME || '');
 /* Ask the host which deployment it just took, instead of parsing wrangler's output. The newest production
@@ -58,6 +65,7 @@ if (missing.length) {
   process.exit(3);
 }
 
+let STAMPED = false;
 let deploymentId = deployment;
 let deploymentCommit = commit;
 if (FROM_HOST) {
@@ -80,8 +88,14 @@ if (FROM_HOST) {
   }
   const n = Math.min(hostCommit.length, commit.length);
   if (hostCommit.slice(0, n) !== commit.slice(0, n)) {
-    console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
-    process.exit(3);
+    const created = d.created_on || '';
+    const inWindow = RUN_STARTED && RUN_FINISHED && created && created >= RUN_STARTED && created <= RUN_FINISHED;
+    if (!inWindow) {
+      console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make (created ${created || 'at an unknown time'}, run window ${RUN_STARTED || '?'}..${RUN_FINISHED || '?'})`);
+      process.exit(3);
+    }
+    console.log(`note: the host names ${hostCommit.slice(0, 12)}, not this run's ${commit.slice(0, 12)}, and the deployment was created inside this run's window - recording it as this run's stamp commit`);
+    STAMPED = true;
   }
   deploymentId = d.id;
   deploymentCommit = hostCommit;
@@ -92,6 +106,7 @@ const line = JSON.stringify({
   deployment_id: deploymentId,
   commit: deploymentCommit,
   ...(BY === 'local' ? { by: 'local', operator: OPERATOR } : { run_id: Number(runId) }),
+  ...(STAMPED ? { run_commit: commit, stamped_commit: true } : {}),
   ...(RUN_CONCLUSION && RUN_CONCLUSION !== 'success' ? { run_conclusion: RUN_CONCLUSION, ...(FAILED_STEP ? { failed_step: FAILED_STEP } : {}) } : {}),
   workflow,
   at: new Date().toISOString(),
