@@ -25,6 +25,18 @@ PUBLISH = {
     'cortex-site-deploy.yml', 'eon-site-deploy.yml', 'prism-web-release.yml',
 }
 
+# A bare file name is not enough once this runs against another repository with --root: eon has its own
+# site-deploy.yml, and reading it as a check would have made the sweep set cancel-in-progress: true on a
+# deploy. Keyed by repository, with the reason each one is a publish, so the entry says why rather than
+# just excusing a name.
+PUBLISH_BY_REPO = {
+    'eon': {
+        'desktop-release.yml': 'uploads the desktop release assets to aethongroup/aethon-desktop',
+        'desktop-release-on-bump.yml': 'waits for the site deploy, then cuts the release - cancelled, the bump drops its release',
+        'site-deploy.yml': "deploys EON's site to the live Pages project",
+    },
+}
+
 
 def load(path):
     text = open(path, encoding='utf8', errors='replace').read()
@@ -54,7 +66,7 @@ def main():
     for p in sorted(glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml'))):
         name = os.path.basename(p)
         conc = load(p)
-        publish = name in PUBLISH
+        publish = name in PUBLISH or name in PUBLISH_BY_REPO.get(os.path.basename(ROOT), {})
         if conc is None:
             verdict = 'NO GROUP'
         elif publish and conc['cancel'] not in ('false',):
