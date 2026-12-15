@@ -100,6 +100,15 @@ START=$(probe "(function(){
               from:(window.__vc.verses[window.__vc.verses.length-2]||''), el:idx(el),
               ct:+(this.currentTime*1000).toFixed(1), rs:this.readyState,
               prim:this.getAttribute('data-priming')?'yes':'no', vol:this.volume,
+              /* The player's own account of whether the next verse was ready BEFORE the seam, which is the
+                 thing the fix is supposed to buy. data-priming means a prime is in flight; data-primed means
+                 one settled and the element was left holding that exact file. Two different facts, and a row
+                 that reads only the first cannot tell "not ready" from "ready but the decoder was dropped
+                 again": the 15 Dec reading was 0.0 ms of element clock on an element whose prime had settled,
+                 which is the second. */
+              primed:this.getAttribute('data-primed')?'yes':'no',
+              primedFor:((this.getAttribute('data-primed')||'').split('/').pop()||''),
+              forThis:this.getAttribute('data-primed')===this.getAttribute('src')?
               src:(this.currentSrc||''), before:window.__vc.trace.slice(-5)});
             window.__vc.endAt=null; }
           /* read the page one second into the verse, when a player that is following would have painted */
@@ -205,6 +214,15 @@ for g in detail:
             print('      most of this gap is silence at the seam, not a late event')
     if g.get('prim') == 'yes':
         print('      the element was still being primed at the seam (data-priming set, volume %s)' % g.get('vol'))
+    # Whether the next verse was ready before the current one ended, in the player's own words rather than
+    # inferred from the gap: data-primed set means a prime settled on this element, and forThis says whether
+    # that prime was for the file it then played.
+    if g.get('primed') == 'yes':
+        print('      the incoming element had been primed before the seam (data-primed=%s, for this file: %s)'
+              % (g.get('primedFor') or '?', 'yes' if g.get('forThis') else 'no'))
+    else:
+        print('      the incoming element carried no data-primed at the seam: nothing had settled on it before '
+              'the handover')
     before = g.get('before') or []
     if before:
         print('      the element just before it: ' + ' | '.join(before))
