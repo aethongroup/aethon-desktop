@@ -1918,6 +1918,15 @@ jobs:
       # publish and the updater feed can keep serving the previous build for hours.
       actions: write
     steps:
+      - name: The release token is set before publishing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is not set for IDENT desktop publish; nothing was published"
+            exit 3
+          fi
       # This job runs repository scripts after the release is published - the checks that ask whether the
       # files this release published answer, and whether the route the shipped AppImage asks answers. It
       # never checked the repository out, so on 2026-12-14 the AppImage check died with MODULE_NOT_FOUND
@@ -1934,7 +1943,7 @@ jobs:
           path: lin
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           ls -lR win lin | head -30
@@ -2001,7 +2010,7 @@ jobs:
         # The lag alone is not a failure of this release - the files are verified in the step above - and a row
         # that cannot be read is a third answer and never a value.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           WANT: ${{ matrix.ver }}
           TAGINPUT: ${{ matrix.tag }}
         run: |

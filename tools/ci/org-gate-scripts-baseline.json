@@ -20,7 +20,6 @@
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/hub-aethon3.yml|job publish writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/hub-aethon4.yml|job publish writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/hub-aethon5.yml|job publish writes a release with github.token",
-  "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/ident-desktop-release.yml|job publish writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/lucid-build-android.yml|job android writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/lucid-build-linux.yml|job linux writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/lucid-build-mac.yml|job mac writes a release with secrets.GITHUB_TOKEN",
