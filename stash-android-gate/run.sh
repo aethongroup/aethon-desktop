@@ -1396,7 +1396,19 @@ PYC
     FOCUS_BEFORE=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' || true)
     SHEET_IN_DUMP=$(grep -c 'Choose a format' "$LAST_DUMP_FILE" 2>/dev/null || echo 0)
     note "before back: ${FOCUS_BEFORE:-no focus line}; the sheet's own title in the dump: ${SHEET_IN_DUMP}"
-    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    # A back press with no sheet up is not a measurement of back handling: on this app it exits the activity,
+    # which is what the 21:44 run did - the focus line before the key was MainActivity with no sheet on the
+    # screen, and after it the launcher. Identical frames either side then prove nothing, and the row went red
+    # about an assertion rather than about the app. The key is only sent when a sheet is actually up.
+    if [ "${SHEET_IN_DUMP:-0}" -eq 0 ]; then
+      unmeasured "no sheet was up when the back press was due (the app's own log says ${CLOSED_BEFORE} closed and ${OPEN_BEFORE} open), so whether back closes a sheet was not measured - and the key was not sent, because back with nothing to close exits the app to the launcher"
+      BACK_ROW_MEASURABLE=0
+    else
+      BACK_ROW_MEASURABLE=1
+    fi
+    if [ "${BACK_ROW_MEASURABLE:-0}" = 1 ]; then
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    fi
     BACKED=''
     for i in 1 2 3 4 5 6; do
       sleep 2
@@ -1410,8 +1422,21 @@ PYC
     shot 06-after-back
     FOCUS_AFTER=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' || true)
     note "after back: ${FOCUS_AFTER:-no focus line}; sheet log says: ${BACKED:-nothing}"
+    if [ "${BACK_ROW_MEASURABLE:-0}" = 1 ]; then
+      # What is asserted is that the sheet is gone and the app is still in front - not that two screenshots
+      # differ, which identical frames can satisfy without anything having been closed.
+      ui 06-after-back
+      SHEET_AFTER=$(grep -c 'Choose a format' ev/ui-06-after-back.xml 2>/dev/null || echo 0)
+      if [ "$SHEET_AFTER" -eq 0 ] || [ "$BACKED" = back ] || [ "$BACKED" = closed ] || [ "$BACKED" = outside ]; then
+        case "${FOCUS_AFTER:-}" in
+          *"$PKG"*) pass "back closed the sheet: the sheet's own title is ${SHEET_AFTER} time(s) in the dump after the key, the app's log says ${BACKED:-nothing}, and the app is still in front" ;;
+          *) fail "back closed the sheet but the app is no longer in front (${FOCUS_AFTER:-no focus line}), so the person was dropped out of the app" ;;
+        esac
+      else
+        fail "the sheet was up before the back press and its own title is still in the dump after it, with no sheet line in the app's log: back did not close the sheet"
+      fi
+    fi
     PREV_DUMP_FILE=$LAST_DUMP_FILE
-    ui_changed 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
     # A refused dump comes in a window, not for the rest of the run: on 10 Dec every attempt between
     # 08:41:35 and 08:42:50 was refused, and the next dump twenty-five seconds later succeeded with 19
@@ -1456,8 +1481,12 @@ PYC
       if [ "$UI_DUMP_TRUSTED" != "1" ]; then
         note "  that after-dump was not a fresh dump, so it cannot say the sheet stayed up - the screenshot is the evidence here, not the dump"
       fi
-      adb shell input tap 20 200 >/dev/null 2>&1; sleep 2
-      ui_changed 06-outside-tap
+      if [ "${BACK_ROW_MEASURABLE:-0}" = 1 ]; then
+        adb shell input tap 20 200 >/dev/null 2>&1; sleep 2
+        ui 06-outside-tap
+      else
+        note "the outside-tap row was not run either: there was no sheet to tap outside of"
+      fi
       FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-outside-tap.xml 2>/dev/null | head -1)
       if [ -n "$FIELD2" ]; then
         note "the URL field came back after a tap outside the sheet, not after back"
