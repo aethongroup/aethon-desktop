@@ -451,3 +451,26 @@ html[data-theme="light"]{
 @media (prefers-reduced-motion:reduce){
   .lift,.confirm-row button.primary,.ota-go,#permAllow{ transition:none; }
 }
+
+/* ---- Placement: the account pill, the update card's close, the notebook control ----
+   The defect in one line: the account pill was never in the icon row's size class - 34 against a 40px
+   icon base, and 30 against a 34px icon row under 480. The 480 boundary below is this stylesheet's own
+   @media (max-width:480px) condition, copied rather than invented, so the two cannot drift apart.
+
+   min-height rather than height, on purpose: it can only raise a small control to the value its row
+   already holds, and can never shrink one that is already correct. If this is tidied into height, a
+   control that is taller than its row for a good reason will be cut down to it.
+
+   36.63px is Refresh's own measured box, not a round number. Rounding it to 36 is a change to the
+   measurement, not a tidy-up.
+
+   The send/mic slot is excluded by a standing ruling: it is the primary control and does not take this
+   treatment. */
+@media (min-width:481px){
+  #datumAccountBtn.datum-account-btn{ min-height:40px !important; box-sizing:border-box !important }
+}
+@media (max-width:480px){
+  #datumAccountBtn.datum-account-btn{ min-height:34px !important; box-sizing:border-box !important }
+  .composer .nb-open{ min-height:34px !important; box-sizing:border-box !important }
+}
+.ota-x{ min-height:36.63px !important; box-sizing:border-box !important }
