@@ -65,7 +65,15 @@ jobs:
       # And every refusal in the probe script, fired on purpose, with the reason it claims - a refusal
       # nobody has seen fire is a hope. Fake adb, no device, no emulator; the stub is on loopback.
       - name: Every refusal in the probe fires for its own reason
-        run: bash tools/device/signin_stub/run-selftest.sh
+        shell: bash
+        run: |
+          # Through the adapter, like every other gate: 0 pass, 1 fail, 3 could not measure. The
+          # self-test's own verdict is 0 or 1, but the instrument it grades can be absent, and that
+          # is a 3 - the one place this step can honestly say it could not look.
+          rc=0
+          bash tools/device/signin_stub/run-selftest.sh > "$RUNNER_TEMP/probe-selftest.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/probe-selftest.log"
+          bash tools/release/gate-exit.sh "the probe's refusals, each fired for its own reason" "$rc" "$RUNNER_TEMP/probe-selftest.log"
 
       - name: Install the Capacitor packages the probe links against
         run: cd lucid-android-src && npm ci --no-audit --no-fund

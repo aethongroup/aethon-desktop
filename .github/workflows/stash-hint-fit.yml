@@ -92,7 +92,10 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
-          script: bash tools/release/stash-hint-fit.sh
+          # One line, because this action runs the script through /usr/bin/sh and a multi-line block
+          # with functions and quoting came back as "Unterminated quoted string" in 49512582921.
+          # The measurement keeps its own log so the adapter can carry its sentence into the annotation.
+          script: "bash -c 'rc=0; bash tools/release/stash-hint-fit.sh > /tmp/hintfit.log 2>&1 || rc=$?; cat /tmp/hintfit.log; bash tools/release/gate-exit.sh \"STASH hint fit at 1.3 against the field at 1.0\" \"$rc\" /tmp/hintfit.log'"
       - name: The evidence the run wrote
         if: always()
         uses: actions/upload-artifact@v4

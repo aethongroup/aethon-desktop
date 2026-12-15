@@ -146,12 +146,17 @@ done
 
 say ""
 say "--- the pairs"
-python3 - "$OUT" "$LOCALES" <<'PY'
+PAIRS=$(python3 - "$OUT" "$LOCALES" <<'PY'
 import sys, os, re
 out, locales = sys.argv[1], sys.argv[2].split()
 def read(scale):
     field = None; buttons = []; screen = None
     p = os.path.join(out, 'layout-%s.txt' % scale)
+    # A dump this run never wrote is "not measured", not a traceback: until 2026-12-15 a missing
+    # layout file ended this block in FileNotFoundError, so the one sentence a reader needs was a
+    # Python stack and the adapter had nothing of the gate's own to carry.
+    if not os.path.exists(p):
+        return None, [], None, {}
     for line in open(p, encoding='utf-8', errors='replace'):
         f = line.split()
         if not f: continue
@@ -159,7 +164,10 @@ def read(scale):
         elif f[0] == 'BUTTON': buttons.append((f[1], tuple(int(x) for x in f[2:6])))
         elif f[0] == 'SCREEN': screen = (int(f[1]), int(f[2]))
     widths = {}
-    for line in open(os.path.join(out, 'hintfit-%s.txt' % scale), encoding='utf-8', errors='replace'):
+    hp = os.path.join(out, 'hintfit-%s.txt' % scale)
+    if not os.path.exists(hp):
+        return field, buttons, screen, widths
+    for line in open(hp, encoding='utf-8', errors='replace'):
         m = re.search(r'locale=(\S+) widthPx=(\d+)', line)
         if m: widths[m.group(1)] = int(m.group(2))
     return field, buttons, screen, widths
@@ -168,16 +176,18 @@ f10, b10, s10, w10 = data['1.0']
 f13, b13, s13, w13 = data['1.3']
 if not f10 or not f13:
     print('NOT MEASURED: the field was not in the dump at one of the two scales, so no pair can be formed')
-    sys.exit(0)
+    sys.exit(3)
 fw10, fh10 = f10[2] - f10[0], f10[3] - f10[1]
 fw13, fh13 = f13[2] - f13[0], f13[3] - f13[1]
 print('field: %d x %d px at 1.0, %d x %d px at 1.3' % (fw10, fh10, fw13, fh13))
 if s10: print('screen: %d x %d' % s10)
 print('%-4s %8s %8s %7s %7s %6s' % ('loc', 'w@1.0', 'w@1.3', 'field', 'lines', 'verdict'))
 bad = []
+nowidth = 0
 for loc in locales:
     a = w10.get(loc); b = w13.get(loc)
     if b is None:
+        nowidth += 1
         print('%-4s %8s %8s %7d %7s %6s' % (loc, a if a else '-', '-', fw13, '-', 'NO WIDTH'))
         continue
     lines = -(-b // fw13) if fw13 else 0
@@ -195,10 +205,19 @@ if s13:
     print('off-screen at 1.3: %s' % (', '.join(off) if off else 'none'))
 if bad:
     print('OVERFLOW at 1.3 (more than two lines): %s' % ', '.join(bad))
+if nowidth:
+    # A locale whose width this run never read has not been judged, and "NO WIDTH" in a table under a
+    # PASS line is a green nobody earned. The gate says so and exits 3.
+    print('NOT MEASURED: %d of %d locale(s) had no width at 1.3, so their fit was not judged' % (nowidth, len(locales)))
+    sys.exit(3)
 PY
-
+); PAIRS_RC=$?
+printf '%s\n' "$PAIRS"
+[ "$PAIRS_RC" = 0 ] || { say "COULD-NOT-RUN: the pairs below are not a measurement of every locale - a dump was missing, the field was not found, or a width was never read - so whether the hint fits the field is not answered"; exit 3; }
 say ""
 if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS row(s) went red"; exit 1; fi
-if [ "$NM" != 0 ]; then say "PARTIAL: $NM row(s) NOT MEASURED"; exit 0; fi
+# A row nobody measured is not a pass. Until 2026-12-15 this exited 0 and printed PARTIAL, which
+# is the same disease as the five instances that afternoon: a green whose instrument was blind.
+if [ "$NM" != 0 ]; then say "COULD-NOT-RUN: $NM row(s) NOT MEASURED"; exit 3; fi
 say "PASS: the pairs above were measured on the device at both scales"
 exit 0

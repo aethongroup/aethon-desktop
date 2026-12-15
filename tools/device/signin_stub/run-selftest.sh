@@ -21,6 +21,15 @@ APK="$T/probe.apk"
 : > "$APK"
 FAILED=0
 
+# A missing instrument is could-not-measure, not a failure of the probe. This file grades run.sh; if
+# run.sh or python3 is not here there is nothing to grade, and before 2026-12-15 that arrived as a
+# failed case and exit 1, which reads as "the probe is broken" - a red about the product for a red
+# about the checkout. The codes it asserts are run.sh's; the code it returns is its own.
+for f in "$HERE/run.sh" "$HERE/selftest.py"; do
+  [ -f "$f" ] || { echo "COULD-NOT-RUN: $f is not in this checkout, so the refusals it carries cannot be fired"; exit 3; }
+done
+command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: python3 is not on PATH, and every case here drives the probe through it"; exit 3; }
+
 cat > "$FAKE/adb" <<'ADB'
 #!/bin/sh
 M=${FAKE_ADB_MODE:-ok}
