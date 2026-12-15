@@ -52,6 +52,27 @@ jobs:
         shell: pwsh
         run: node --test "test/**/*.test.js"
 
+      # The Arabic half of this agent needs an Arabic OCR engine, and a stock windows-latest image
+      # does not carry one: run 49512380297's `ocr-call-returns-text` row was could_not_run with
+      # `ocr_lang_unavailable`, on the same machine where the Arabic task reached plan -> step ->
+      # hotkey -> notice and then timed out. A machine gap is not a verdict on the product, so the
+      # gap is closed here rather than reported as one. Best effort on purpose: if the capability
+      # cannot be added, the row still says could_not_run and nothing pretends otherwise.
+      - name: Install the Arabic OCR language pack the Arabic path reads the screen with
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cap = 'Language.OCR~~~ar-SA~0.0.1.0'
+          try {
+            $r = Add-WindowsCapability -Online -Name $cap -ErrorAction Stop
+            "Arabic OCR: $($r.RestartNeeded) $($r.Online)"
+          } catch {
+            "Arabic OCR could not be installed: $($_.Exception.Message)"
+          }
+          Get-WindowsCapability -Online -Name 'Language.OCR*' |
+            Where-Object { $_.Name -like '*ar-SA*' } |
+            ForEach-Object { "capability $($_.Name) state=$($_.State)" }
+
       - name: Windows primitive check
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
