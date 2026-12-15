@@ -71,12 +71,16 @@ jobs:
           GOT=$(sha256sum "$APK" | cut -d' ' -f1)
           echo "unsigned: $APK $(stat -c%s "$APK") bytes sha256 $GOT"
           [ "$GOT" = "$WANT" ] || { echo "FAIL: the file is not the one the Rooms lane recorded ($GOT vs $WANT), so what would be signed is not known"; exit 1; }
-          # What must not be in it: a release build carries none of the debug hook, and the origin must be the
-          # host the app is meant for. Both are read out of the shipped dex, not the container.
+          # What must not be in it: the debug entry points. A release build rewrites DEBUG_HOOK to false, and
+          # what that removes is the two intent extras - debug_create_room and debug_open_room - which are the
+          # only way to drive the app from outside. It does NOT remove every log literal: measured 2026-12-15 on
+          # the lane's 1.2.0 release build, debug_create_room and debug_open_room are absent and the string
+          # NOTIFICATION_POSTED survives, so a rule of "no hook strings at all" refused a build that is a
+          # release build and would have refused every one. The intent names are the check; the log tag is not.
           d=$(mktemp -d); unzip -o -q "$APK" classes.dex -d "$d" || { echo "FAIL: the apk carries no classes.dex"; exit 1; }
-          hook=$(strings "$d/classes.dex" | grep -c 'NOTIFICATION_POSTED\|debug_create_room' || true)
-          echo "hook strings: ${hook:-0} (expect 0 in a release build)"
-          [ "${hook:-0}" -eq 0 ] || { echo "FAIL: this is not a release build - the debug hook is compiled in"; exit 1; }
+          intents=$(strings "$d/classes.dex" | grep -cE 'debug_create_room|debug_open_room' || true)
+          echo "debug intent extras in the dex: ${intents:-0} (expect 0 in a release build)"
+          [ "${intents:-0}" -eq 0 ] || { echo "FAIL: this is not a release build - the debug intent entry points are compiled in"; exit 1; }
           strings "$d/classes.dex" | grep -oE 'https://[a-z0-9.-]*workers.dev' | sort -u
           echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
       - name: The keystore, or the name of the secret that is missing
