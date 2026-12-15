@@ -1953,14 +1953,14 @@ function switchTab(name) {
    The preview line is the line he approved, unchanged, and it is identical for every voice: eight clips of
    eight different lines cannot be compared, and he is judging the voice, not the sentence. */
 const VOICES = [
-  { id: 'Kore',      ar: 'كوري',   en: 'Kore',      dAr: 'صوت ست واثقة، مباشرة.',                        dEn: 'Confident female, direct.' },
-  { id: 'Achird',    ar: 'أتشيرد', en: 'Achird',    dAr: 'صوت راجل ودود ودافي - أقرب واحد لصاحبك.',      dEn: 'Friendly male, warm and approachable.' },
-  { id: 'Fenrir',    ar: 'فينرير', en: 'Fenrir',    dAr: 'صوت شب سريع ومتحمس.',                          dEn: 'Young male, quick and lively.' },
-  { id: 'Charon',    ar: 'كارون',  en: 'Charon',    dAr: 'صوت راجل هادي، بيشرح وهو مطمن.',               dEn: 'Settled male, explains calmly.' },
-  { id: 'Puck',      ar: 'باك',    en: 'Puck',      dAr: 'صوت راجل مرح، خفيف الدم.',                     dEn: 'Playful male, upbeat.' },
-  { id: 'Aoede',     ar: 'أويدي',  en: 'Aoede',     dAr: 'صوت ست هادية، خفيف ومريح.',                    dEn: 'Relaxed female, light and easy.' },
-  { id: 'Leda',      ar: 'ليدا',   en: 'Leda',      dAr: 'صوت بنت صغيرة، مرح.',                          dEn: 'Young female, playful.' },
-  { id: 'Zephyr',    ar: 'زفير',   en: 'Zephyr',    dAr: 'صوت ست مشرق، فيه طاقة من غير مبالغة.',         dEn: 'Bright female, energetic without being chirpy.' }
+  { id: 'Kore',          ar: 'كوري',    en: 'Kore',          dAr: 'صوت ست واثقة، مباشرة - الصوت الحالي.',        dEn: 'Confident female, direct - the current voice.' },
+  { id: 'Zubenelgenubi', ar: 'زوبين',   en: 'Zubenelgenubi', dAr: 'صوت راجل هادي، زي صاحبك اللي بيرد عليك في التليفون.', dEn: 'Casual male, like a friend answering the phone.' },
+  { id: 'Achird',        ar: 'أتشيرد',  en: 'Achird',        dAr: 'صوت راجل ودود ودافي.',                        dEn: 'Friendly male, warm and approachable.' },
+  { id: 'Fenrir',        ar: 'فينرير',  en: 'Fenrir',        dAr: 'صوت شب سريع ومتحمس.',                          dEn: 'Young male, quick and lively.' },
+  { id: 'Gacrux',        ar: 'جاكروكس', en: 'Gacrux',        dAr: 'صوت راجل كبير، أهدى وأعمق، بيشرح وهو مطمن.',   dEn: 'Mature male, slower and lower.' },
+  { id: 'Aoede',         ar: 'أويدي',   en: 'Aoede',         dAr: 'صوت ست هادية، خفيف ومريح.',                    dEn: 'Relaxed female, light and easy.' },
+  { id: 'Leda',          ar: 'ليدا',    en: 'Leda',          dAr: 'صوت بنت صغيرة، مرح.',                          dEn: 'Young female, playful.' },
+  { id: 'Zephyr',        ar: 'زفير',    en: 'Zephyr',        dAr: 'صوت ست مشرق، فيه طاقة من غير مبالغة.',         dEn: 'Bright female, energetic without being chirpy.' }
 ];
 const VOICE_LINE = 'بص يا عبد الرحمن، أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.';
 function voiceIsAr() { try { return /^ar/i.test(String(document.documentElement.lang || S.lang || '')); } catch (e) { return false; } }

@@ -191,7 +191,12 @@ const GEMINI_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 
    `voice` parameter: a request may name one of these or it gets the default. A voice that the model of
    the day does not know simply falls through to the next model, exactly as a failed call does. */
 const GEMINI_VOICES = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Zephyr',
-  'Enceladus', 'Algieba', 'Achird', 'Sulafat', 'Callirrhoe', 'Iapetus', 'Umbriel', 'Despina'];
+  'Enceladus', 'Algieba', 'Achird', 'Sulafat', 'Callirrhoe', 'Iapetus', 'Umbriel', 'Despina',
+  /* These two were missing from this list and they are not missing from the engine: the same engine
+     produced audio with both on 15 December, so the list was stale and a request naming either one fell
+     through to the next model - a picker row that changes nothing when it is chosen. Added here, and the
+     picker proves each one by asking this worker for a preview and getting Gemini audio back. */
+  'Gacrux', 'Zubenelgenubi'];
 const ttsBucket = {};
 const ttsRoom = (model) => { const now = Date.now(); const a = (ttsBucket[model] || []).filter(t => now - t < 61000); ttsBucket[model] = a; return a.length < 3; };
 const ttsSpend = (model) => { (ttsBucket[model] = ttsBucket[model] || []).push(Date.now()); };
