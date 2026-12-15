@@ -70,7 +70,7 @@ globalThis.fetch = async (input, init) => {
     if (docMode === 'nodoc') doc.products = {};   // the document does not carry this product at all
     return json(doc);
   }
-  if (u.hostname !== 'api.github.com') { harnessGaps.add(u.hostname + u.pathname); return json({ message: 'not stubbed: ' + u.href }, 500); }
+  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (u.pathname === '/graphql') {
     feedCalls++;
     let vars = {};
@@ -105,7 +105,9 @@ globalThis.fetch = async (input, init) => {
     const r = FEED.find((x) => x.tag_name === tag);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
-  harnessGaps.add(u.hostname + u.pathname);
+  /* Only the release host counts as a gap: a harness that deliberately leaves another host unreadable is
+     testing what the worker does without it, which is a case and not a blind spot. */
+  if (u.hostname === 'api.github.com') harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 

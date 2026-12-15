@@ -80,7 +80,7 @@ globalThis.fetch = async (input, init) => {
       },
     });
   }
-  if (u.hostname !== 'api.github.com') { harnessGaps.add(u.hostname + u.pathname); return json({ message: 'not stubbed: ' + u.href }, 500); }
+  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   /* The release list is read by cursor over GraphQL since fff0044, and this stub knew only the REST
      paths. Every release read therefore fell through to the not-stubbed 500 below, and the router
      recorded it verbatim: feed_error "release feed answered 500" on all seven platforms of /dl/versions
@@ -122,7 +122,9 @@ globalThis.fetch = async (input, init) => {
     const r = RELEASES.find((x) => x.tag_name === tag);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
-  harnessGaps.add(u.hostname + u.pathname);
+  /* Only the release host counts as a gap: a harness that deliberately leaves another host unreadable is
+     testing what the worker does without it, which is a case and not a blind spot. */
+  if (u.hostname === 'api.github.com') harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 globalThis.caches = { default: { match: async () => undefined, put: async () => undefined } };

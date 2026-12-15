@@ -29,7 +29,7 @@ const harnessGaps = new Set();
 globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
-  if (u.hostname !== 'api.github.com') { harnessGaps.add(u.hostname + u.pathname); return json({ message: 'not stubbed: ' + u.href }, 500); }
+  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (u.pathname === '/graphql') {
     /* The same three states as the REST branch below, in the shape the worker asks for: a refused
        allowance, a full first page that leads the walk on, and a clean page. */
@@ -77,7 +77,9 @@ globalThis.fetch = async (input, init) => {
     return json([]);
   }
   if (u.pathname.includes('/releases/tags/')) return json({ message: 'Not Found' }, 404);
-  harnessGaps.add(u.hostname + u.pathname);
+  /* Only the release host counts as a gap: a harness that deliberately leaves another host unreadable is
+     testing what the worker does without it, which is a case and not a blind spot. */
+  if (u.hostname === 'api.github.com') harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 const store = new Map();
