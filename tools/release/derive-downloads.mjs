@@ -1473,7 +1473,7 @@ function classifyRefusal(status, getHeader) {
   if (status >= 500) return 'the server: ' + status + ', which is not about this run';
   return 'HTTP ' + status;
 }
-async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
+async function feedRest(repo, stopBefore = null, cap = 50, allowCapHit = false) {
   // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
   // a feed built from part of the release list looks complete and is not.
   //
@@ -1567,6 +1567,122 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
     if (page === CAP) {
       if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
       console.log(`deeper read for ${repo}: stopped at the ${CAP}-page ceiling, which is as far as this read goes without crossing GitHub's 1,000-result limit`);
+      break;
+    }
+  }
+  return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
+    const ta = Date.parse(a.published_at || a.created_at || 0);
+    const tb = Date.parse(b.published_at || b.created_at || 0);
+    return tb - ta;
+  });
+}
+
+/* The release list, read by cursor through GraphQL.
+ *
+ * It was read over REST by page number until 2026-12-15, when this repository crossed GitHub's
+ * 1,000-result ceiling for the releases list: every run died at page 11 with the API's own sentence
+ * ("Only the first 1000 results are available"). No REST parameter pages past that ceiling, and a
+ * boundary drawn on "published since" is unsound here for the reason feedRest records at length - a
+ * release is routinely created as a draft days before it is published, so it sits past any page
+ * boundary and a stop misses it. GraphQL pages by cursor with no ceiling and answers the fields this
+ * file uses, so the read is complete instead of bounded.
+ *
+ * What is still refused, and must stay refused, because a feed built from part of a list looks
+ * complete and is not:
+ *   - a release whose asset list is itself truncated at a page of 100;
+ *   - an answer carrying errors, or one this code cannot read;
+ *   - a full page at the cap, which says the list goes deeper than this read went.
+ * A token is required: the GraphQL API refuses anonymous reads. A run without one falls back to the
+ * REST read and says so, because that is the read a person gets locally and it stops at the ceiling.
+ */
+async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
+  if (!token) {
+    console.log(`release list for ${repo}: no token in this run, so the list is read over REST, which stops at GitHub's 1,000-result ceiling; every publishing run holds a token and reads it by cursor`);
+    return feedRest(repo, stopBefore, cap, allowCapHit);
+  }
+  const CAP = cap;
+  const all = [];
+  const [owner, name] = String(repo).split('/');
+  if (!owner || !name) throw new Error(`the repository "${repo}" is not an owner/name pair, so the release list cannot be asked for`);
+  const query = `query($owner:String!,$name:String!,$cursor:String){
+    repository(owner:$owner,name:$name){
+      releases(first:100, after:$cursor, orderBy:{field:CREATED_AT,direction:DESC}){
+        pageInfo{hasNextPage endCursor}
+        nodes{
+          tagName isDraft isPrerelease publishedAt createdAt description
+          assets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }
+        }
+      }
+    }
+  }`;
+  let cursor = null;
+  for (let page = 1; page <= CAP; page++) {
+    let res = null, why = '', answer = null;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      res = await fetch('https://api.github.com/graphql', {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, variables: { owner, name, cursor } }),
+      });
+      let text = '';
+      try { text = await res.text(); } catch { text = ''; }
+      try { answer = JSON.parse(text); } catch { answer = null; }
+      const errors = (answer && answer.errors) || null;
+      const firstError = errors && errors[0] ? String(errors[0].message || '') : '';
+      const rateLimited = res.status === 429 || (res.status === 403 && /rate limit|abuse/i.test(text + ' ' + firstError))
+        || /rate limit|abuse detection/i.test(firstError);
+      why = `api.github.com/graphql answered HTTP ${res.status}`
+        + (firstError ? ` (${firstError.replace(/\s+/g, ' ').slice(0, 200)})` : '')
+        + `; body=${String(text).replace(/\s+/g, ' ').slice(0, 200)}`;
+      if (rateLimited) {
+        console.log(`COULD-NOT-RUN: the release list for ${repo} could not be read by cursor because the GraphQL API refused the read as rate limited: ${why}. Nothing was generated and nothing was said about the releases. The read is a budget, not a fault in the releases, and re-running later is the whole fix.`);
+        process.exit(3);
+      }
+      if (res.ok && !errors && answer && answer.data) break;
+      const waitable = res.status === 429 || res.status === 403 || res.status >= 500 || !res.ok;
+      if (!waitable || attempt === 4) break;
+      const pause = Math.min(30000, 2000 * Math.pow(2, attempt - 1));
+      console.error(`release list for ${repo} answered on attempt ${attempt}, waiting ${Math.round(pause / 1000)}s: ${why}`);
+      await sleep(pause);
+    }
+    if (!answer || !answer.data || !answer.data.repository) {
+      throw new Error(`release list for ${repo} could not be read by cursor: ${why}. The token this run holds is ${token ? 'set' : 'EMPTY'}`);
+    }
+    const rels = answer.data.repository.releases;
+    if (!rels || !Array.isArray(rels.nodes)) {
+      throw new Error(`release list for ${repo} answered without a releases connection, so nothing about the releases was read: ${why}`);
+    }
+    for (const n of rels.nodes) {
+      const assets = (n.assets && n.assets.nodes) || [];
+      if (n.assets && n.assets.pageInfo && n.assets.pageInfo.hasNextPage) {
+        throw new Error(`release ${n.tagName} carries more than 100 assets, so its file list would be built from part of the release. The feed is never built from part of a list, so this run stops here rather than publishing a row that cannot see the rest of that release.`);
+      }
+      all.push({
+        tag_name: n.tagName,
+        draft: !!n.isDraft,
+        prerelease: !!n.isPrerelease,
+        published_at: n.publishedAt || null,
+        created_at: n.createdAt || null,
+        body: n.description || '',
+        assets: assets.map((a) => ({
+          name: a.name,
+          size: a.size,
+          digest: a.digest || null,
+          browser_download_url: `https://github.com/${repo}/releases/download/${n.tagName}/${a.name}`,
+        })),
+      });
+    }
+    if (stopBefore && page === 1) {
+      console.log(`release list for ${repo}: reading every page by cursor, because no page boundary is sound for "published since" (a stop would have fallen at ${new Date(stopBefore).toISOString()})`);
+    }
+    if (!rels.pageInfo || !rels.pageInfo.hasNextPage) {
+      console.log(`release list for ${repo}: read to the end of the list in ${page} page(s) of at most 100, ${all.length} release(s), which is every release the repository has`);
+      break;
+    }
+    cursor = rels.pageInfo.endCursor;
+    if (page === CAP) {
+      if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with more still to read, so the feed would be built from part of the releases`);
+      console.log(`deeper read for ${repo}: stopped at the ${CAP}-page ceiling, which is as far as this read goes`);
       break;
     }
   }
