@@ -462,6 +462,18 @@ jobs:
           grep -qF 'lucid-aethon.pages.dev' /tmp/deploy.txt || { echo 'FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'; exit 1; }
           echo "deployed $BRANCH; the steps below read $SITE"
 
+      - name: The deployed site answers its API as data, not with the shell page
+        # The fail-open class: a Pages site deployed without its Functions bundle answers every /api/* path
+        # with index.html - a 200, alive-looking, wrong, and no error anywhere. One request per deploy closes
+        # it. The control route is the account-wide alibi, because a 404 from a missing bundle and a 404 from
+        # an account-wide Functions outage are the same bytes: the gate asks an independent route on the same
+        # account before it blames this deployment, and a pass never consults the control at all.
+        run: |
+          set -e
+          test -n "$SITE" || { echo "FAIL: no SITE, so there is no deployment to ask"; exit 1; }
+          ASSERT_PAGES_API_CONTROL="${{ vars.ASSERT_PAGES_API_CONTROL }}" \
+            bash tools/release/assert-pages-api.sh "$SITE" /api/health --expect-json
+
       - name: Preview runs stop here, and say what they deployed
         if: ${{ inputs.preview == '1' }}
         run: |
