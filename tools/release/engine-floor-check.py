@@ -135,9 +135,13 @@ def main():
             # current engine takes the modern line and an old one takes the fallback. Flagging it
             # anyway would mean the fallback could never satisfy this check.
             for unit in ('dvh', 'svh', 'lvh'):
+                # A declaration can end at ';' or at the end of its block, and a minified stylesheet is
+                # full of the second kind. Matching only ';' is how six dvh declarations with a vh
+                # fallback right in front of them were still reported.
                 text = re.sub(
-                    r'(?<![\w-])([a-z-]+\s*:\s*[^;{}]*?)(\d(?:\.\d+)?)' + unit + r'\b([^;{}]*);',
-                    lambda m: '' if ('%svh' % m.group(2)) in text[max(0, m.start() - 160):m.start()]
+                    r'(?<![\w-])([a-z-]+\s*:\s*[^;{}]*?)(\d(?:\.\d+)?)' + unit + r'\b([^;{}]*)[;}]',
+                    lambda m: ('}' if m.group(0).endswith('}') else '')
+                    if ('%svh' % m.group(2)) in text[max(0, m.start() - 200):m.start()]
                     else m.group(0), text)
             for prop, pattern in PATTERNS.items():
                 since = versions.get(prop)

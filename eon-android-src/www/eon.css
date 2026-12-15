@@ -106,10 +106,10 @@ svg text{fill:var(--tx);font-size:11px}
 @media(max-width:360px){.clk{font-size:14px;letter-spacing:.02em}}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mu)}.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.warn{background:var(--warn)}.dot.off{background:var(--mu);opacity:.5}
 .core .ct{font-size:30px;font-weight:800;letter-spacing:.5em;color:var(--c1);text-shadow:0 0 18px var(--glow);margin-inline-start:.5em}.core .cs{font-size:11px;letter-spacing:.22em;color:var(--mu);margin-top:2px}
-.stat{position:relative}.stat .si{position:absolute;top:10px;inset-inline-end:10px;color:var(--c2);opacity:.9;width:auto;display:block}.stat .si svg{width:20px;height:20px}
+.stat{position:relative}.stat .si{position:absolute;top:10px;right:10px;color:var(--c2);opacity:.9;width:auto;display:block}.stat .si svg{width:20px;height:20px}
 .sec{display:flex;align-items:center;margin:14px 0 8px}.sec h3{margin:0;font-size:12px;letter-spacing:.14em;color:var(--c1);text-transform:uppercase}.live{margin-inline-start:auto;display:inline-flex;gap:6px;align-items:center;font-size:10px;letter-spacing:.14em;color:var(--mu)}
-.ag{position:relative;margin:0 0 10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 16%,transparent),var(--card) 60%);overflow:hidden}
-.agh{display:flex;align-items:center;gap:10px;margin-bottom:12px}.agi{position:relative;color:var(--ac);display:flex}.pu{position:absolute;top:-3px;inset-inline-end:-4px;width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac)}
+.ag{position:relative;margin:0 0 10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 16%,transparent)/* DEAD: --ac is defined nowhere in this file, so this declaration computes to the inherited colour today. Left exactly as it is: giving it a colour would be a design decision. */,var(--card) 60%);overflow:hidden}
+.agh{display:flex;align-items:center;gap:10px;margin-bottom:12px}.agi{position:relative;color:var(--ac);display:flex}.pu{position:absolute;top:-3px;right:-4px;width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac)}
 .agn{flex:1;min-width:0}.agn b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agn small{font-size:10.5px;letter-spacing:.14em;color:var(--mu)}
 .agl{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.12em;color:var(--mu);margin-bottom:5px}.bar{height:5px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:5px;box-shadow:0 0 10px var(--ac)}
 .agb{display:flex;gap:6px;margin-top:12px}.agb a{flex:1;text-align:center;text-decoration:none;color:var(--tx);font-size:11px;font-weight:700;letter-spacing:.08em;padding:8px 4px;border-radius:10px;background:var(--tx-7);border:1px solid var(--line)}
@@ -128,9 +128,9 @@ details summary{cursor:pointer}.nh{animation:pulse 3s ease-in-out infinite;trans
  body{font-size:15.5px}
  .wrap{max-width:none;margin:0;margin-inline-start:230px;padding:calc(22px + var(--sat)) calc(40px + var(--sar)) calc(40px + var(--sab)) calc(40px + var(--sal))}
  .nav{top:0;bottom:0;left:0;right:auto;width:230px;height:100vh;flex-direction:column;justify-content:flex-start;gap:4px;padding:calc(96px + var(--sat)) calc(14px + var(--sar)) calc(20px + var(--sab)) calc(14px + var(--sal));border-top:0;border-inline-end:1px solid var(--line);z-index:5}
- [dir=rtl] .nav{left:auto;right:0}
- .nav::before{content:"";position:absolute;top:22px;inset-inline-start:22px;width:44px;height:44px;background:url(arcs-192.png) center/contain no-repeat;filter:drop-shadow(0 0 10px var(--glow))}
- .nav::after{content:"EON";position:absolute;top:26px;inset-inline-start:76px;font-weight:800;font-size:22px;letter-spacing:.24em}
+ [dir=rtl] .nav{left:auto;right:0}[dir=rtl] .stat .si{right:auto;left:10px}[dir=rtl] .pu{right:auto;left:-4px}[dir=rtl] .nav::before{left:auto;right:22px}[dir=rtl] .nav::after{left:auto;right:76px}[dir=rtl] .nav a.on::after{left:auto;right:0}
+ .nav::before{content:"";position:absolute;top:22px;left:22px;width:44px;height:44px;background:url(arcs-192.png) center/contain no-repeat;filter:drop-shadow(0 0 10px var(--glow))}
+ .nav::after{content:"EON";position:absolute;top:26px;left:76px;font-weight:800;font-size:22px;letter-spacing:.24em}
  .nav a{flex:none;display:flex;align-items:center;gap:14px;text-align:start;font-size:15px;padding:13px 16px;border-radius:14px}
  .nav a svg{margin:0}.nav a.on{background:linear-gradient(135deg,var(--c1-20),var(--c2-18));color:var(--c1)}
  .top .logo,.top .brand{display:none}
@@ -188,7 +188,7 @@ svg{stroke-width:1}
 .brand small{text-transform:none!important;letter-spacing:.2em}
 .ct{font-weight:200;text-shadow:none;font-size:34px}
 .nav a.on{background:transparent!important;box-shadow:none}
-@media(min-width:900px){.nav a{position:relative}.nav a.on::after{content:"";position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);width:2px;height:20px;background:var(--c1);border-radius:2px}}
+@media(min-width:900px){.nav a{position:relative}.nav a.on::after{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:2px;height:20px;background:var(--c1);border-radius:2px}}
 .pill,.sstat,[class*=badge]{border-radius:0!important}
 @media(max-width:899px){.nav a.on{box-shadow:inset 0 2px 0 var(--c1)}}
 .sw{border-radius:99px!important;border:1px solid var(--line)!important}.sw::after{border-radius:50%!important;background:var(--tx)}.sw.on{background:var(--c1)}.sw.on::after{background:var(--on)}
@@ -285,7 +285,7 @@ svg{stroke-width:1}
    inset on iOS, where only the visual viewport shrinks). */
 :root{--kb:0px;--ch:112px;--fh:26px;--nh:58px;--stack:196px}
 .wrap{padding-bottom:calc(96px + var(--sab) + var(--kb))}
-.chat{max-height:46vh;max-height:46dvh}
+.chat{max-height:46vh;max-height:46vh;max-height:46dvh}
 @media(min-width:1000px){.wrap{padding-bottom:calc(110px + var(--sab) + var(--kb))}}
 @media (orientation:landscape) and (max-height:560px){
   .wrap{padding-top:calc(8px + var(--sat));padding-bottom:calc(60px + var(--sab) + var(--kb))}
@@ -301,7 +301,7 @@ svg{stroke-width:1}
   .nav a{font-size:10px;padding:2px 0}
   .nav a svg{width:18px;height:18px;margin-bottom:1px}
   .ft{margin-top:12px;padding:10px 0 calc(4px + var(--sab))}
-  .chat{max-height:52vh;max-height:52dvh}
+  .chat{max-height:52vh;max-height:52vh;max-height:52dvh}
   h1{font-size:22px;margin:6px 0 8px}
 }
 
@@ -419,7 +419,7 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
    the box inside the visible area above the bottom stack, with a floor of one third of the visible height so
    a large inset shortens the conversation instead of collapsing it. Where the visible area cannot hold the
    stack plus the floor, the floor wins and the page scrolls - the floor is the promise, the cap is the fit. */
-.pg:has(.composer) .chat{max-height:clamp(calc((100vh - var(--kb))/3),46vh,calc(100vh - var(--stack) - 10px - var(--kb)));max-height:clamp(calc((100dvh - var(--kb))/3),46dvh,calc(100dvh - var(--stack) - 10px - var(--kb)))}
+.pg:has(.composer) .chat{max-height:clamp(calc((100vh - var(--kb))/3),46vh,calc(100vh - var(--stack) - 10px - var(--kb)));max-height:clamp(calc((100vh - var(--kb))/3),46vh,calc(100vh - var(--stack) - 10px - var(--kb)));max-height:clamp(calc((100dvh - var(--kb))/3),46dvh,calc(100dvh - var(--stack) - 10px - var(--kb)))}
 /* Belt for the same bug: an anchored or keyboard scroll keeps the last bubble clear of the composer's measured
    height, never a magic number. */
 .pg:has(.composer) .chat{scroll-padding-bottom:calc(var(--ch) + var(--fh) + 8px)}
@@ -516,7 +516,7 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
  .pg:has(.composer){padding-bottom:calc(var(--ch) + var(--fh) + 24px + var(--kb))}
  .pg:has(.composer)~.ft{left:230px;right:0;bottom:var(--kb)}
  [dir=rtl] .pg:has(.composer)~.ft{left:0;right:230px}
- .pg:has(.composer) .chat{max-height:calc(100vh - var(--ch) - var(--fh) - 40px - var(--kb));max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
+ .pg:has(.composer) .chat{max-height:calc(100vh - var(--ch) - var(--fh) - 40px - var(--kb));max-height:calc(100vh - var(--ch) - var(--fh) - 40px - var(--kb));max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
  /* 88% of a 1,300px column is a 1,140px line of text: readable width is the thing a transcript needs, so the
     bubbles keep their 88% on a phone and cap at 720px where the column is wider than a reading column. */
  .chat .m{max-width:min(720px,88%)}
