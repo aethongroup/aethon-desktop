@@ -1210,6 +1210,11 @@ const NO_BUILD_REASON = {
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
 import { parityFromRows, PRODUCTS as PARITY_PRODUCTS, RENAMES as PARITY_RENAMES } from './version-parity.mjs';
+/* The moment this generation started. It is declared here, above every function that reads it: a
+   row's versionNote is built from it and that path runs before the line this used to be declared on,
+   so any run that reached the asset-read branch with these flags died with "Cannot access 'generated'
+   before initialization" instead of generating. */
+const generated = new Date().toISOString();
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 
@@ -2142,7 +2147,6 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const generated = new Date().toISOString();
 // When this feed should have been replaced. The publisher runs at least every 30 minutes (the sweep) and
 // rebuilds daily whatever happens; three missed sweeps is the point at which "nothing changed" stops
 // being a plausible reason for the same answers. The page reads this and says so when the moment passes,
