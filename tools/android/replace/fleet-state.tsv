@@ -13,11 +13,11 @@
 # naming their own uid, three measured no receiver in the bytes at all).
 #
 # product	package			receiver commit		receiver commit time	published	verdict
-LUCID	com.aethon.lucid	8e5b010			2026-12-15T12:33Z	1.10.54		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
+LUCID	com.aethon.lucid	8e5b010			2026-12-15T12:33Z	1.10.56		check 49562119750, expect=updated: updated - the package moved to 1.10.56; the data directory went 24 KB -> 1132 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 PRISM	dev.aethongroup.prism	edbcdcf			2026-12-15T15:30Z	1.0.131		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
-CORTEX	com.aethon.omniverse	8c64d73			2026-12-15T15:30Z	5.87.4		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
+CORTEX	com.aethon.omniverse	8c64d73			2026-12-15T15:30Z	5.87.5		check 49562212072, expect=updated: updated - the package moved to 5.87.5; the data directory went 24 KB -> 936 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. 5.87.6 published after that reading and carries the receiver; its own check is running.
 EON	com.aethon.eon		a609d2f			2026-12-15T15:30Z	1.12.26		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
-ORION	com.aethon.orion	6b8bcb8			2026-12-15T15:30Z	0.5.2		fleet 49538381114 measured 0.5.0->0.5.1: no receiver in those bytes. 0.5.2 carries one and is published; not yet checked.
+ORION	com.aethon.orion	6b8bcb8			2026-12-15T15:30Z	0.5.2		check 49562304102, expect=updated: updated - the package moved to 0.5.2; the data directory went 24 KB -> 576 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 ALMAHDY	com.aethon.almahdy	b76ab4d			2026-12-15T15:30Z	1.0.24		check 49540965576, expect=updated: updated - the package moved to 1.0.24; the data directory went 24 KB -> 884 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 NUR	com.aethon.nur		7ca7bf0			2026-12-15T15:30Z	1.0.9		check 49559014071, expect=updated: updated - the package moved to 1.0.9; the data directory went 24 KB -> 836 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 FORGE	dev.aethongroup.forge	11ffa3e			2026-12-15T15:30Z	1.0.42		fleet 49538381114, expect=reopened: did-not-come-back, this build declares NO receiver for MY_PACKAGE_REPLACED
