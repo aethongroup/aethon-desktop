@@ -1196,6 +1196,52 @@ jobs:
           set -e
           bash tools/release/gate-exit.sh "the feed keeps every row the site serves" "$RB" /tmp/readback-rows.txt
 
+      - name: Regenerate if a release landed after this run generated, so the deploy is never behind
+        # On 2026-12-14 this run generated its feed at 23:46:53Z, ident-android-v2.2.51 was published at
+        # 23:48:03Z, and the deploy ran at 23:57:26Z on the tree from eleven minutes earlier. The
+        # built-not-served gate stopped it, correctly, and the run went red on a race that only exists
+        # because a long run generates first and deploys last.
+        #
+        # This runs in the deploy job, not the site job: the site job checks out site-datum and holds no generated
+        # feed at all, so a check there read a path that never exists and printed COULD-NOT-MEASURE on every run -
+        # honest, and useless. The tree being deployed to datum-dl is downloads/, and that is what is measured here.
+        #
+        # The question is asked immediately before the deploy, against the releases as they are now.
+        # A release published after the generation means the tree in hand is stale: it is regenerated
+        # through the same generator, with the same flags, so the deployed tree still carries its
+        # receipt - nothing here moves a pin, and nothing here lets the deploy skip the gate. The gate
+        # still runs and still stops anything genuinely behind; this only means it has nothing stale to
+        # catch. A check that cannot measure does not become a pass: it says so and the gate decides.
+        run: |
+          set -uo pipefail
+          gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
+          if [ -z "$gen" ]; then
+            echo "COULD-NOT-MEASURE: downloads/versions.json carries no generated moment, so whether this tree is still the newest could not be measured; the built-not-served gate below still runs and is the thing that decides"
+            exit 0
+          fi
+          curl -fsS --max-time 30 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" -o /tmp/rels.json \
+            || { echo "COULD-NOT-MEASURE: the releases API could not be read, so whether a publish landed after $gen was not measured; the gate below still decides"; exit 0; }
+          node --input-type=module -e '
+            import { shouldRegenerate } from "./tools/release/feed-freshness.mjs";
+            import { readFileSync } from "node:fs";
+            const rels = JSON.parse(readFileSync("/tmp/rels.json", "utf8"));
+            const v = shouldRegenerate(rels, process.argv[1]);
+            if (!v.measurable) { console.log("COULD-NOT-MEASURE: " + v.why); process.exit(0); }
+            if (!v.regenerate) { console.log("feed is still the newest: " + v.why); process.exit(0); }
+            for (const r of v.newer.slice(0, 5)) console.log("  " + r.tag + " published " + r.published_at);
+            console.log("REGENERATE: " + v.why);
+            process.exit(10);
+          ' "$gen"
+          case $? in
+            10)
+              echo "regenerating through the same generator, so the tree that deploys carries its receipt"
+              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -5
+              echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
+              ;;
+            *) echo "no regeneration needed" ;;
+          esac
+
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -1973,48 +2019,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      - name: Regenerate if a release landed after this run generated, so the deploy is never behind
-        # On 2026-12-14 this run generated its feed at 23:46:53Z, ident-android-v2.2.51 was published at
-        # 23:48:03Z, and the deploy ran at 23:57:26Z on the tree from eleven minutes earlier. The
-        # built-not-served gate stopped it, correctly, and the run went red on a race that only exists
-        # because a long run generates first and deploys last.
-        #
-        # So the question is asked immediately before the deploy, against the releases as they are now.
-        # A release published after the generation means the tree in hand is stale: it is regenerated
-        # through the same generator, with the same flags, so the deployed tree still carries its
-        # receipt - nothing here moves a pin, and nothing here lets the deploy skip the gate. The gate
-        # still runs and still stops anything genuinely behind; this only means it has nothing stale to
-        # catch. A check that cannot measure does not become a pass: it says so and the gate decides.
-        run: |
-          set -uo pipefail
-          gen=$(jq -r '.generated // empty' downloads/versions.json 2>/dev/null || true)
-          if [ -z "$gen" ]; then
-            echo "COULD-NOT-MEASURE: downloads/versions.json carries no generated moment, so whether this tree is still the newest could not be measured; the built-not-served gate below still runs and is the thing that decides"
-            exit 0
-          fi
-          curl -fsS --max-time 30 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" -o /tmp/rels.json \
-            || { echo "COULD-NOT-MEASURE: the releases API could not be read, so whether a publish landed after $gen was not measured; the gate below still decides"; exit 0; }
-          node --input-type=module -e '
-            import { shouldRegenerate } from "./tools/release/feed-freshness.mjs";
-            import { readFileSync } from "node:fs";
-            const rels = JSON.parse(readFileSync("/tmp/rels.json", "utf8"));
-            const v = shouldRegenerate(rels, process.argv[1]);
-            if (!v.measurable) { console.log("COULD-NOT-MEASURE: " + v.why); process.exit(0); }
-            if (!v.regenerate) { console.log("feed is still the newest: " + v.why); process.exit(0); }
-            for (const r of v.newer.slice(0, 5)) console.log("  " + r.tag + " published " + r.published_at);
-            console.log("REGENERATE: " + v.why);
-            process.exit(10);
-          ' "$gen"
-          case $? in
-            10)
-              echo "regenerating through the same generator, so the tree that deploys carries its receipt"
-              node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links | tail -5
-              echo "regenerated; generated is now $(jq -r '.generated' downloads/versions.json)"
-              ;;
-            *) echo "no regeneration needed" ;;
-          esac
 
       - name: Deploy the site from the tree it holds, then read the alias back
         # site-datum, not datumhq: datumhq is the Pages project's name, site-datum is the repository that
