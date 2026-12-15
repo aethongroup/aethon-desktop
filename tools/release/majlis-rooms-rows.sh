@@ -261,10 +261,16 @@ if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
   waitfor "WEB_ROOM_OPENED" 30 && say "    $(line WEB_ROOM_OPENED)"
   ROOM_OPENED_BY="the harness"
 fi
+ROWS_BLOCKED=0
 if [ -n "$CODE" ] && has "WEB_ROOM_OPENED"; then
   # Which of the two put the owner in the room is a claim about the product, not about the harness: "the app
-  # opened it" is the product working, "the harness opened it" is the row staged around a gap.
+  # opened it" is the product working, "the harness opened it" is a row staged around a gap. A row that needed
+  # the harness to do the app's job is NOT MEASURED - it is not a measurement of the app.
   say "room entry: ${ROOM_OPENED_BY:-the app} opened the room"
+  if [ "${ROOM_OPENED_BY:-}" = "the harness" ]; then
+    ROWS_BLOCKED=1
+    nm "the app did not open the room it created, so the harness put the owner there: the notification rows below are NOT MEASURED until the app opens its own room"
+  fi
 fi
 if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
   nm "the owner never reached the room on this build - no WEB_ROOM_OPENED after the create and the open intents - so nothing polls the inbox and row 1 cannot be staged"
@@ -272,6 +278,8 @@ if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
 fi
 if [ -z "$CODE" ]; then
   nm "no room code was logged, so no join request could be aimed at this device's room"
+elif [ "${ROWS_BLOCKED:-0}" = 1 ]; then
+  nm "row 1 was not staged: the owner was in the room only because the harness opened it, which is the defect this row is supposed to measure"
 else
   say "asking for a join request as a new student"
   "$MJ/tools/pending-request.sh" "$HOST" "$CODE" "سلمى محمود" "من المتصفح" > "$OUT/request1.txt" 2>&1
@@ -312,6 +320,8 @@ GRANTED=$(pstate)
 say "grant state now: ${GRANTED:-not read}"
 if [ -z "$CODE" ]; then
   nm "row 2 needs the room code row 1 did not produce"
+elif [ "${ROWS_BLOCKED:-0}" = 1 ]; then
+  nm "row 2 was not staged: it needs the owner in the room, and the owner is there only because the harness put them there"
 elif ! printf '%s' "$GRANTED" | grep -q "granted=true"; then
   nm "the permission is not granted, so a posted notification cannot be measured"
 else
@@ -352,6 +362,8 @@ adb shell am force-stop app.majlis >/dev/null 2>&1
 say "grant state after revoke: $(pstate)"
 if [ -z "$CODE" ]; then
   nm "row 3 needs the room code"
+elif [ "${ROWS_BLOCKED:-0}" = 1 ]; then
+  nm "row 3 was not staged: it needs the owner in the room, and the owner is there only because the harness put them there"
 else
   : > "$LOG"
   adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$CODE" >/dev/null 2>&1
@@ -412,7 +424,9 @@ else
       [ -n "$JAR" ] && role=$(curl -s -m 20 -b "$JAR" "https://$HOST/api/rooms/$CODE2" \
         | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["me"]["role"] or "-")' 2>/dev/null || echo "")
       say "the student's role in the room after the tap: ${role:-unreadable}"
-      if [ "$role" = "member" ]; then
+      if [ "$role" = "member" ] && [ "${ROWS_BLOCKED:-0}" = 1 ]; then
+        nm "the request was approved on the device (the student reads as a member), but the owner was in the room only because the harness opened it, so this is not a measurement of the app"
+      elif [ "$role" = "member" ]; then
         say "PASS: the request was approved on the device - the student now reads as a member, not as a pending request"
         curl -s -m 20 -b "$JAR" -X POST "https://$HOST/api/rooms/$CODE2/messages" \
           -H 'Content-Type: application/json' -d '{"body":"استاذ، جاهز للتمرين الرابع"}' > "$OUT/e2e-message.txt" 2>&1
