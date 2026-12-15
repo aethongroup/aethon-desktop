@@ -338,7 +338,17 @@ jobs:
           set -euo pipefail
           TAG="v${{ inputs.version }}"
           if gh release view "$TAG" -R aethongroup/redline-downloads >/dev/null 2>&1; then
-            gh release upload "$TAG" -R aethongroup/redline-downloads --clobber redline/out/*
+            # A PUBLISHED ASSET IS NEVER REPLACED. This was `upload --clobber`, which overwrites bytes a person
+            # may already have downloaded under that name. Refuse, name the file, and leave it to a version bump.
+            EXIST=$(gh release view "$TAG" -R aethongroup/redline-downloads --json assets --jq '.assets[].name')
+            for f in redline/out/*; do
+              a=$(basename "$f")
+              if printf '%s\n' "$EXIST" | grep -qx -- "$a"; then
+                echo "REFUSING TO PUBLISH: $TAG in aethongroup/redline-downloads already carries $a, and a published asset is never replaced. Bump the version and publish under a new tag; nothing was uploaded."
+                exit 1
+              fi
+            done
+            gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/*
           else
             gh release create "$TAG" -R aethongroup/redline-downloads --title "REDLINE $TAG" --notes-file notes.md redline/out/*
           fi

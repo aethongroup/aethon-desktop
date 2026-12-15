@@ -290,7 +290,17 @@ jobs:
           which reads the private tree with the same token; this job publishes only the APK.
           installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
           if gh release view "$TAG" -R "$DOWNLOADS_REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" -R "$DOWNLOADS_REPO" --clobber "/tmp/$NAME" "/tmp/$NAME.sha256"
+            # A PUBLISHED ASSET IS NEVER REPLACED. This was `upload --clobber`, which overwrites whatever a
+            # person may already have downloaded under that name, with no record that the bytes changed.
+            # Refuse instead, name the asset, and leave the decision to a version bump.
+            EXIST=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq '.assets[].name')
+            for a in "$NAME" "$NAME.sha256"; do
+              if printf '%s\n' "$EXIST" | grep -qx -- "$a"; then
+                echo "REFUSING TO PUBLISH: $TAG in $DOWNLOADS_REPO already carries $a, and a published asset is never replaced. Bump the version and publish under a new tag; nothing was uploaded."
+                exit 1
+              fi
+            done
+            gh release upload "$TAG" -R "$DOWNLOADS_REPO" "/tmp/$NAME" "/tmp/$NAME.sha256"
           else
             gh release create "$TAG" -R "$DOWNLOADS_REPO" --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
           fi
