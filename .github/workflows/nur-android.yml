@@ -1223,7 +1223,7 @@ jobs:
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
-          gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" Nour.apk Nour.apk.txt
 
       - name: The packaged web must be the web the host serves, read back from the asset
         # 1.0.8 shipped a page 24 stamps behind the host (nur-web-v246 inside the APK, nur-web-v270 served) and
