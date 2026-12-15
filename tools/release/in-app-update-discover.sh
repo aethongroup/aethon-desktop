@@ -103,6 +103,17 @@ else
   echo "install permission: granted REQUEST_INSTALL_PACKAGES to $PKG after the install, on this emulator only - $($ADB shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r')"
 fi
 
+# The notification the app posts after an update needs POST_NOTIFICATIONS, and the app asks for it on first
+# launch - which, in this harness, is a launch of the OLD build, before the ask existed. So the grant is made
+# here the way a person makes it, and on this emulator only, exactly as REQUEST_INSTALL_PACKAGES is above.
+# Without it the receiver fires and the notice is dropped by the platform, which is what run 49426097896 showed:
+# "Start proc ... AfterUpdateReceiver" then "Abort background activity starts", and no notice in the shade.
+NOTIF=$($ADB shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>&1 | tr -d '\r' || true)
+case "$NOTIF" in
+  *Error*|*Exception*|*denied*) echo "notification permission: the grant did not take - ${NOTIF:-no output}; the post-update notice cannot be measured in this run" ;;
+  *) echo "notification permission: granted POST_NOTIFICATIONS to $PKG, on this emulator only - $($ADB shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'android.permission.POST_NOTIFICATIONS: granted=[a-z]*' | tr -d '\r')" ;;
+esac
+
 ACT=$($ADB shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
 [ -n "$ACT" ] || cannot "the device resolves no launchable activity for $PKG"
 # Android's immersive-mode cling covers the app on the first launch that goes full screen: run 49349580768
