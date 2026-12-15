@@ -135,6 +135,11 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: The permission file and the manifest agree, before anything is built
+        # ALHAYAT's permission block is generated from alhayat-android-src/permissions.json. Voice and the screen
+        # share are the two places a permission and its feature can drift apart, so the file is where each one is
+        # written with the feature behind it, and this refuses a manifest that moved without the file.
+        run: node tools/android/permissions-agree.mjs --spec alhayat-android-src/permissions.json --manifest alhayat-android-src/app/src/main/AndroidManifest.xml
       - name: Build the APK from the source in this repository
         shell: bash
         env:
