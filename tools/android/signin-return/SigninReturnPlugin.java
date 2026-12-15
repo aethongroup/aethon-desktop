@@ -19,11 +19,25 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * Two halves, both needed:
  *   1. server.allowNavigation lists the provider's host, so the sign-in page loads inside the WebView.
  *      This plugin does not do that; it is a line in capacitor.config.json.
- *   2. The registered redirect is a web URL on a host that is NOT the app's own (the app is a bundled
- *      tree on its local origin). It must never be loaded: this plugin catches that navigation before it
- *      leaves, hands the code and state to the page's own handler, and blocks the load. The page then
- *      exchanges the code itself with the PKCE verifier it stored when it started the flow, so the
- *      redirect_uri string is the registered one and no second registered URI is needed.
+ *   2. The registered redirect is a web URL. The app is a bundled tree with no edge behind it, so that
+ *      path has no file unless the app ships one - and if it does not, the navigation has to be caught.
+ *
+ * There are therefore two ways to answer the redirect, and which one an app gets is decided by its own
+ * bundle, not by a setting:
+ *
+ *   The app ships the callback page (/auth/index.html in the web tree). This is the path that runs in
+ *   production and the only one LUCID takes. The navigation is blocked and the app's own page is loaded
+ *   at the app's own origin with the query intact, so the page's handler runs where the PKCE verifier was
+ *   stored, compares state, spends the code and stores the token. Google, GitHub and Facebook all answer
+ *   the authorize request with a 302 to the registered redirect, so this - a real navigation arriving at
+ *   the app's own address - is the shape that actually happens.
+ *
+ *   The app ships no such page. The code is pushed into the page that happens to be showing
+ *   (evaluateJavascript). In a real sign-in that page is the provider's own document on another host,
+ *   where window.DatumOAuth does not exist: the guarded call is a silent no-op that still reports success
+ *   and the code is thrown away with the page. This branch is a migration aid for apps that have not
+ *   shipped the page yet. It is not proved and must not be read as working; LUCID stopped taking it in
+ *   1.10.53 after the direct build was found to have lost every code this way.
  *
  * Capacitor asks every registered plugin about a navigation before it decides where it goes
  * (Bridge.launchIntent calls Plugin.shouldOverrideLoad first), which is why this is a plugin and not a
@@ -41,6 +55,12 @@ public class SigninReturnPlugin extends Plugin {
     private static String redirectHost = "";
     private static String redirectPath = "/";
 
+    /** The app's own callback page inside the bundle, relative to the web root. */
+    private static String callbackAsset = "/auth/index.html";
+
+    /** Whether this bundle carries that page. Null until the first navigation asks. */
+    private static Boolean callbackShipped = null;
+
     /**
      * Configure the component. Call before the bridge is created, e.g. from Application.onCreate or a
      * static initialiser in MainActivity, with the host and path of the app's registered redirect URI:
@@ -51,6 +71,21 @@ public class SigninReturnPlugin extends Plugin {
         redirectPath = path == null || path.isEmpty() ? "/" : path;
     }
 
+    /** Capacitor copies the web root into the APK's assets under public/, so that is where to look. */
+    private boolean hasCallbackPage(Bridge b) {
+        if (callbackShipped != null) return callbackShipped.booleanValue();
+        java.io.InputStream in = null;
+        try {
+            in = b.getContext().getAssets().open("public" + callbackAsset);
+            callbackShipped = Boolean.TRUE;
+        } catch (Exception e) {
+            callbackShipped = Boolean.FALSE;
+        } finally {
+            if (in != null) { try { in.close(); } catch (Exception ignored) { } }
+        }
+        return callbackShipped.booleanValue();
+    }
+
     @Override
     public Boolean shouldOverrideLoad(Uri url) {
         if (redirectHost.isEmpty() || url == null) return null;
@@ -58,6 +93,31 @@ public class SigninReturnPlugin extends Plugin {
         if (!redirectHost.equals(url.getHost())) return null;
         String path = url.getPath() == null ? "/" : url.getPath();
         if (!path.equals(redirectPath)) return null;
+
+        final Bridge b = getBridge();
+        if (b == null || b.getWebView() == null) return null;
+
+        /* The app's own page, at the app's own origin, with the provider's query untouched. A callback
+           with no code and no error is sent here too, so a person who lands on /auth directly reads that
+           there is nothing to finish instead of a 404 inside the app. */
+        if (hasCallbackPage(b)) {
+            String base = b.getLocalUrl();
+            if (base != null && !base.isEmpty()) {
+                if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                final String query = url.getEncodedQuery();
+                final String target = base + callbackAsset + (query == null || query.isEmpty() ? "" : "?" + query);
+                /* Posted, not called inline: this runs inside the navigation callback, and loading from
+                   there re-enters the same client while it is deciding where the first navigation goes. */
+                b.getWebView().post(new Runnable() {
+                    @Override
+                    public void run() {
+                        b.getWebView().loadUrl(target);
+                    }
+                });
+                /* Blocked: the provider's callback address is never fetched as a page. */
+                return true;
+            }
+        }
 
         String code = url.getQueryParameter("code");
         String state = url.getQueryParameter("state");
@@ -76,8 +136,6 @@ public class SigninReturnPlugin extends Plugin {
             return null;
         }
 
-        final Bridge b = getBridge();
-        if (b == null || b.getWebView() == null) return null;
         b.getWebView().post(new Runnable() {
             @Override
             public void run() {

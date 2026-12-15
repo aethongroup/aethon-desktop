@@ -55,3 +55,26 @@ So the provider buttons are not the shared component's. Where they appear, a pro
 - **FORGE's callback page** and **ORION's web** are served from other repositories.
 
 No provider or sign-in change was made in this pass.
+
+## The return leg: what the callback actually looks like, 15 Dec 2026
+
+Added after the first direct build was read for its own behaviour rather than its claims.
+
+- **A real provider answers the authorize request with a 302** to the registered redirect. Google,
+  GitHub and Facebook all do. So what the app receives is a navigation to `https://<product>/auth`, and
+  the app has to be able to serve that path itself.
+- **A Capacitor app cannot serve it unless it ships a file there.** The web surface is rewritten by the
+  edge (`_redirects`); inside the APK there is no edge, so `/auth` had no page and the navigation was
+  caught instead.
+- **Catching it and calling into the current document does not work**, because the current document is
+  the provider's page on another host, where `window.DatumOAuth` does not exist. The guard made that a
+  silent no-op that still returned `true`.
+- **`WebResourceResponse` refuses a 3xx**, so a harness cannot synthesise the 302 shape; a stub that
+  answers with a 200 redirect page is a different thing from what production sends.
+
+The fix, in this order: the app ships `/auth/index.html`, and the component loads that page at the app's
+own origin with the provider's query intact. The build refuses an APK that does not carry the page
+(`assets/public/auth/index.html`, containing the `__datumOAuthAuto` opt-in).
+
+Still **not verified** for any surface: a real provider completing a real exchange. That needs a real
+sign-in, which needs the account holder's password.

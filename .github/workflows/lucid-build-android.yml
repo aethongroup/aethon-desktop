@@ -664,6 +664,25 @@ jobs:
             echo "FAIL: this APK is not the direct flavour ($GOT_FLAVOUR, feed in dex: $DEX_FEED), so it cannot update itself - 1.10.52 shipped exactly this way and its update card could only ever say it could not check"
             exit 1
           fi
+          # The sign-in callback page, read from the APK rather than from the tree. Without it the
+          # component catches the provider's redirect and pushes the code into whatever document is
+          # showing - the provider's own page, where the handler does not exist - so every real sign-in
+          # silently loses its code. The page has to be inside the bundle for the fix to be the fix.
+          if unzip -l "$APK" | grep -q 'assets/public/auth/index.html'; then
+            AUTH_PAGE=yes
+          else
+            AUTH_PAGE=no
+          fi
+          if unzip -p "$APK" 'assets/public/auth/index.html' 2>/dev/null | grep -q '__datumOAuthAuto'; then
+            AUTH_WIRED=yes
+          else
+            AUTH_WIRED=no
+          fi
+          echo "sign-in callback page in the APK: $AUTH_PAGE; it asks the handler to finish: $AUTH_WIRED"
+          if [ "$AUTH_PAGE" != yes ] || [ "$AUTH_WIRED" != yes ]; then
+            echo "FAIL: the APK carries no working /auth page ($AUTH_PAGE / $AUTH_WIRED), so a real provider's 302 has nowhere to land and the code is lost the way it was in 1.10.52"
+            exit 1
+          fi
           echo "FLAVOUR=$GOT_FLAVOUR" >> "$GITHUB_ENV"
           cp "$APK" "$GITHUB_WORKSPACE/LUCID-${APK_VERSION}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk

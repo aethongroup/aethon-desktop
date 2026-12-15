@@ -20,13 +20,19 @@ matches the app URL or `appAllowNavigationMask`.
 
 1. **`server.allowNavigation`** in `capacitor.config.json` lists the provider's host, so the sign-in
    page loads inside the WebView. Nothing in this component does that.
-2. **This plugin** catches the navigation to the registered redirect URI. The redirect is a web URL on
-   a host that is not the app's own (a Capacitor app is a bundled tree on its local origin), so it must
-   not be loaded at all: the plugin hands `code` and `state` to the page's own handler and blocks the
-   navigation. The page exchanges the code itself, with the PKCE verifier it stored when it started.
+2. **The app ships the callback page**, and **this plugin** sends the provider's redirect to it. The
+   registered redirect is a web URL; the app is a bundled tree with no edge behind it, so that path has
+   no file unless the app puts one there. `lucid-web/auth/index.html` is that file: it loads the pinned
+   handler, which reads `code`/`state` from its own query, compares `state`, exchanges the code with the
+   PKCE verifier it stored on the same origin, and stores the token. The plugin blocks the navigation
+   and loads that page at the app's own origin with the query intact.
+
+This is the shape a real provider produces. Google, GitHub and Facebook all answer the authorize
+request with a 302 to the registered redirect, so what arrives is a navigation to the app's own
+address, and the page - not an injected call - is what spends the code.
 
 No second registered redirect URI is needed. The `redirect_uri` string in both legs stays the one the
-provider registered; the app only intercepts the answer instead of serving the page.
+provider registered.
 
 ## Adopting it
 
@@ -39,14 +45,24 @@ provider registered; the app only intercepts the answer instead of serving the p
    registerPlugin(SigninReturnPlugin.class);
    ```
 
-4. The page's handler must accept `(code, state)` and compare `state` against the value it stored when
+4. Ship the callback page in the app's web tree at `/auth/index.html`: a page that sets
+   `window.__datumOAuthAuto = true` before loading the pinned handler and renders three states -
+   working, finished, failed. `lucid-web/auth/index.html` is the reference. Without it the app falls
+   back to injecting into whatever document is showing, which is the branch that loses codes.
+
+5. The page's handler must accept `(code, state)` and compare `state` against the value it stored when
    it started the flow, refusing a mismatch. On LUCID that is `window.DatumOAuth.finishCode(code, state)`
-   in `lucid-web/datum-oauth.js`, the same entry the desktop shell calls from its `lucid://` return.
+   in the pinned shared handler, the same entry the desktop shell calls from its `lucid://` return.
 
 ## What it deliberately does not do
 
-- It does not open the callback page in the WebView, not even briefly: loading it would run the
-  callback against the wrong origin and store the session where the app cannot read it.
+- It does not load the *provider's* callback address as a page: the provider's host is not the app's
+  origin, so a page loaded there would store the session where the app cannot read it. The address is
+  blocked; the code travels in the query of the app's own page instead.
+- It does not inject into whatever document happens to be showing. That was the old shape, and in a
+  real sign-in the document is the provider's own page, where the handler does not exist: the guarded
+  call is a silent no-op that still reports success. LUCID 1.10.52 shipped with that and lost every
+  code. The branch remains only for an app whose bundle carries no callback page.
 - It does not skip the `state` check. A navigation carrying someone else's code is refused by the page
   rather than exchanged.
 - It does not handle the Google or GitHub sign-in buttons. Those leave the app for
@@ -73,6 +89,12 @@ a device, and signs nobody in. Real-provider exchange stays unverified until mea
 harness"; no such harness existed in the tree, and the sentence is withdrawn. `PROVIDER-STATUS.md`
 next to this file said the same thing the whole time: the only device evidence was callback delivery
 with a synthetic code, and no session is proven for any surface.
+
+On 15 Dec 2026 the injection branch was found to be unreachable in a real sign-in: the provider's page
+is the current document when the redirect fires, `window.DatumOAuth` does not exist there, and the
+guard turned the call into a no-op that still returned `true`. LUCID now ships `lucid-web/auth/index.html`
+and the component sends the callback there; the build asserts from the APK's own bytes that the page is
+in the bundle and asks the handler to finish. The direct build refuses to publish without it.
 
 The stub-provider gate now exists: `tools/device/signin_stub/` (a local provider, an isolated
 `com.aethon.lucidprobe` build of the real web tree and the pinned shared handler, and a run script
