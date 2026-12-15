@@ -82,3 +82,11 @@ exited 78, `tools/release/gate-exit.sh` printed
 
 and the run is GREEN with a warning annotation titled "NOT RUN - the reopen check". A row is never written
 from such a run: it measured nothing, and the product keeps the verdict its last real check gave it.
+
+### The rule for writing a row
+
+A verdict line goes into a row only if `tools/android/replace/verdict-evidence.sh <verdict.txt> [<run log>]`
+prints it. It refuses a NOT RUN line, a missing or empty file, anything that does not start with REOPEN, and
+any run whose log carries an INJECTED FAULT line - the fault this gate can be told to make on purpose with
+`GATE_INJECT_LAUNCH_FAULT=1` (the workflow input `inject_launch_fault`) so the NOT RUN path can be proved. The
+row is the record of what was measured, and the one thing it must never contain is something that was not.
