@@ -96,6 +96,7 @@
     setLook: 'Appearance',
     setVersion: 'Version',
     setNotif: 'Notifications',
+    setNotifNA: 'Not available on a computer',
     setNotifOn: 'On',
     setNotifOff: 'Off',
     setNotifWhy: 'Tells you when a file lands while you are looking at something else.',
@@ -166,6 +167,8 @@
     permAskNow: 'Ask now',
     permOpenSettings: 'Open settings',
     permNoAsk: 'Nothing to ask here. In a browser, the browser itself asks where a file should be saved.',
+    permCamName: 'Camera',
+    permCamWhy: 'One thing only: reading the other device\u2019s code when you press scan. The system asks at that moment.',
     permNeverTitle: 'What it never asks for',
     permNever: 'Camera, microphone, contacts, location, phone calls, text messages, calendar. None of them are in the app.',
     permUsesTitle: 'What it uses without asking',
@@ -660,7 +663,12 @@
     wrap.appendChild(settingsRow('appearance', T('setLook'), modeName(), function () { cycleMode(); openSettingsSheet(); }));
     // turning it on asks the system for permission at that moment, which is when the reason for it
     // is on screen; the row is redrawn either way so it shows what was actually chosen
-    wrap.appendChild(settingsRow('notifications', T('setNotif'), arrivalsWanted() ? T('setNotifOn') : T('setNotifOff'), function () {
+    /* On a computer there is nothing behind this row: the shell posts no notifications and has no
+     * permission to ask for, so a switch here would change a stored flag and nothing else. It says so
+     * and opens the screen that explains what the app can and cannot reach. */
+    if (isDesktopShell()) {
+      wrap.appendChild(settingsRow('notifications', T('setNotif'), T('setNotifNA'), function () { openPermSheet(); }));
+    } else wrap.appendChild(settingsRow('notifications', T('setNotif'), arrivalsWanted() ? T('setNotifOn') : T('setNotifOff'), function () {
       var want = !arrivalsWanted();
       if (want) { try { if (window.FerryNative && window.FerryNative.askNotifications) window.FerryNative.askNotifications(); } catch (e) {} }
       try { if (window.FerryNative && window.FerryNative.setNotifyArrivals) window.FerryNative.setNotifyArrivals(want); } catch (e) {}
@@ -905,6 +913,16 @@
    * declares is described for what it is, not dressed up as a choice nobody is making.
    */
 
+  /* The shell marks the frame it loads, because the preload bridge is not in this frame: on a computer
+   * the page runs inside the shell's iframe and window.FerryNative is undefined there, so asking the
+   * bridge who we are answers nothing. The marker is the shell's own query. */
+  function isDesktopShell() {
+    try {
+      if (/[?&]shell=1(&|$)/.test(String(location.search || ''))) return true;
+      return !!(window.FerryNative && window.FerryNative.platform && window.FerryNative.platform() === 'desktop');
+    } catch (e) { return false; }
+  }
+
   function permState() {
     var st = { sdk: 0, notifications: 'notneeded', native: false };
     try {
@@ -970,6 +988,24 @@
     ask.appendChild(el('h3', 'perm-h', T('permAskTitle')));
     if (!st.native) {
       ask.appendChild(el('p', 'perm-p', T('permNoAsk')));
+      /* The browser owns this prompt, so the only honest thing to print is what the browser itself
+       * says: granted, refused, or not asked yet. No button of ours stands in for it - the prompt
+       * appears when scan is pressed, which is when the camera is wanted. */
+      var camRow = permRow(T('permCamName'), T('permCamWhy'), 'askable', function () {}, function () {});
+      var camBtn = camRow.querySelector('.btn');
+      if (camBtn) camBtn.parentNode.removeChild(camBtn);
+      ask.appendChild(camRow);
+      try {
+        if (navigator.permissions && navigator.permissions.query) {
+          navigator.permissions.query({ name: 'camera' }).then(function (p) {
+            var chip = camRow.querySelector('.perm-chip');
+            if (!chip) return;
+            if (p.state === 'granted') { chip.className = 'perm-chip is-ok'; chip.textContent = T('permNotifGranted'); }
+            else if (p.state === 'denied') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifDenied'); }
+            else { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifAskable'); }
+          }).catch(function () {});
+        }
+      } catch (e) {}
     } else {
       ask.appendChild(permRow(T('permNotifName'), T('permNotifWhy'), st.notifications,
         function () { window.FerryNative.askNotifications(); },

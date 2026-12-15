@@ -8,7 +8,7 @@
  * buttons, and the native file picker for "offer these files".
  */
 
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
@@ -44,7 +44,23 @@ async function startEngine() {
   require(path.join(ROOT, 'engine', 'node', 'ferry-server.js'));
 }
 
+/* Nothing on a computer is asked for and then granted by us.
+ *
+ * Electron's default answers yes to whatever the page asks for: with no handler set, a page in this
+ * window that calls getUserMedia gets a camera with no operating-system prompt at all on Linux, and
+ * no record that anyone agreed. FERRY on a computer needs one permission and no others - writing the
+ * address to the clipboard when a person presses copy - so that is the only one granted, and the rest
+ * are refused here, which is what makes the page's own refusal path the one that runs. The camera
+ * belongs to the phone's scan button; a computer shows a code, it does not read one. */
+function installPermissionPolicy() {
+  const ses = session.defaultSession;
+  const allowed = new Set(['clipboard-sanitized-write']);
+  ses.setPermissionRequestHandler((wc, permission, callback) => { callback(allowed.has(permission)); });
+  ses.setPermissionCheckHandler((wc, permission) => allowed.has(permission));
+}
+
 function createWindow() {
+  installPermissionPolicy();
   win = new BrowserWindow({
     width: 1120,
     height: 760,
