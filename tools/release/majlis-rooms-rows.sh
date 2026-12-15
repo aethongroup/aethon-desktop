@@ -193,6 +193,42 @@ adb logcat -c >/dev/null 2>&1
 sleep 1
 
 say ""
+say ""
+say "--- cleanup preflight: one room, deleted, before anything else is created"
+# The first version of the cleanup tapped for the delete control on the room screen, where it does not exist,
+# and left two rooms on the live host. So the delete path is proved on a throwaway room first, and on the live
+# host a run that cannot delete refuses to create anything else.
+case "$HOST" in *-live*) PREFLIGHT=1 ;; *) PREFLIGHT=${CLEANUP:-0} ;; esac   # CLEANUP=1 proves the path on a host where a leftover room is the lane's, not his
+if [ "$PREFLIGHT" = 1 ]; then
+  : > "$LOG"
+  adb shell am start -n app.majlis/.MainActivity --es debug_create_room "غرفة فحص الحذف" >/dev/null 2>&1
+  waitfor "DEBUG_ROOM_CREATED" 40 && PC=$(grep -aoE "code=[A-Z0-9]{4,8}" "$LOG" | tail -1 | cut -d= -f2)
+  if [ -z "${PC:-}" ]; then
+    say "FAIL: the preflight could not create a room, so whether a room can be deleted here was not measured"; exit 1
+  fi
+  say "    preflight room: $PC"
+  adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$PC" >/dev/null 2>&1
+  waitfor "WEB_ROOM_OPENED" 30 || { say "FAIL: the preflight room never opened, so the delete path was not measured"; exit 1; }
+  if ! ( tap_text "الأعضاء" 10 || tap_text "Members" 8 ); then
+    say "FAIL: the members tab was not found, so the delete path was not measured and this run creates nothing on $HOST"; exit 1
+  fi
+  sleep 2
+  if ! ( tap_text "Delete room" 10 || tap_text "حذف الغرفة" 8 ); then
+    say "FAIL: the delete control was not found in the members tab, so this run creates nothing on $HOST"; exit 1
+  fi
+  sleep 2
+  if ! ( tap_text_last "Delete room" 12 || tap_text_last "حذف الغرفة" 10 ); then
+    say "FAIL: the delete confirm did not appear, so this run creates nothing on $HOST"; exit 1
+  fi
+  sleep 3
+  pc=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "https://$HOST/api/rooms/$PC")
+  if [ "$pc" = "404" ]; then
+    say "PASS: a room created here can be deleted here - the preflight room $PC answers 404"
+  else
+    say "FAIL: the preflight room $PC still answers HTTP $pc after the delete, so this run creates nothing on $HOST"; exit 1
+  fi
+fi
+
 say "--- row 1: the sheet at the first pending request, and never at launch"
 adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
 if waitfor "APP_LAUNCH" 30; then
@@ -407,7 +443,7 @@ say "--- cleanup: the rooms this run created on the live host"
 # ends, and a room that is still there afterwards fails the run.
 case "$HOST" in
   *-live*|*-live.*) : ;;
-  *) say "    $HOST is not the live host, so its rooms are the lane's to fill and nothing is deleted here"; CREATED_CODES="" ;;
+  *) if [ "${CLEANUP:-0}" = 1 ]; then say "    $HOST is not the live host, and CLEANUP=1 asks for the delete path to be proved here anyway"; else say "    $HOST is not the live host, so its rooms are the lane's to fill and nothing is deleted here"; CREATED_CODES=""; fi ;;
 esac
 for c in $CREATED_CODES; do
   adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$c" >/dev/null 2>&1
@@ -416,6 +452,14 @@ for c in $CREATED_CODES; do
     continue
   fi
   say "    $c reopened for deletion"
+  # The delete control is in the room's members tab, not on the room screen: it is rendered by membersHtml()
+  # beside the member rows, and the first run of this cleanup tapped for it on the room screen and found
+  # nothing - leaving the room behind. So the tab comes first, then the control.
+  if ! ( tap_text "الأعضاء" 10 || tap_text "Members" 8 ); then
+    fail "the members tab was not found in $c, so the delete control could not be reached and the room is still on the live host"
+    continue
+  fi
+  sleep 2
   # The label is the app's own, in whichever language the WebView reports; both are tried rather than assumed.
   if tap_text "Delete room" 10 || tap_text "حذف الغرفة" 8; then
     sleep 2
