@@ -1,0 +1,179 @@
+/* Every availability declaration must still describe something true.
+ *
+ * tools/release/availability-reasons.json is a hand-written table: for each product and platform it says
+ * why there is no build. derive-downloads.mjs reads it into AVAILABILITY and a declaration wins over the
+ * feed, so a declaration that has outlived its truth does not merely go stale - it overrules a build that
+ * exists and the page prints a sentence saying nothing has been published. That happened to alhayat-room
+ * on 2026-12-15: seven declarations measured on 2026-12-11 said "No build of Al-Hayat Room has been
+ * published yet" while the router named 1.5.22 for windows, linux and linux-deb. The file's own note on
+ * IDENT web records the same defect being fixed by hand once already.
+ *
+ * Nothing compared the declarations to anything. This does, on two questions:
+ *
+ *   1. Is the declaration still true? Ask the router for that exact route. A route the declaration says
+ *      has no build must not answer one. (The static document cannot be the judge here: it is generated
+ *      from these declarations, so it agrees with them by construction - the router is the independent
+ *      side, and it is the same side a client's update check asks.)
+ *   2. Can the cell say what it means? The file's own header defines status not_published as "no build
+ *      exists yet (a gap)" and not_available as "not part of this product by decision or release policy".
+ *      A cell carrying status not_available with code not_published is a gap published as a decision, and
+ *      that is why its sentence reads as a statement about the product rather than about a missing build.
+ *      It fails here whatever the router answers.
+ *
+ * --control proves the comparison can fail: it takes a route the feed calls a build, declares it as
+ * unpublished in memory (nothing is written to disk), and requires the check to catch the contradiction.
+ * A declaration check that has only ever agreed with the table would be the fourth version of this defect.
+ *
+ * Usage: node tools/release/check-availability-declarations.mjs [--worker URL]
+ *        node tools/release/check-availability-declarations.mjs --control
+ *
+ * Exit 0 every declaration holds and every cell means what it says, 1 a declaration is false or a cell
+ * contradicts itself, 3 COULD-NOT-RUN: a route could not be read inside the budget, and a route that
+ * could not be read is not a declaration that holds.
+ */
+import process from 'node:process';
+import { readFileSync } from 'node:fs';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf('--' + name);
+  return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+};
+const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev').replace(/\/+$/, '');
+const PAGES = arg('pages', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
+const CONTROL = process.argv.includes('--control');
+
+const ATTEMPTS = 4;
+const TIMEOUT_MS = 20000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function get(url, { want404 = false } = {}) {
+  const started = Date.now();
+  let last = '';
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        headers: { 'user-agent': 'check-availability-declarations', 'cache-control': 'no-cache' },
+        signal: ctl.signal,
+      });
+      const text = await res.text();
+      let body = null;
+      try { body = JSON.parse(text); } catch { body = null; }
+      if (res.ok && body) return { ok: true, status: res.status, body, url };
+      if (res.status === 404 && want404 && body) return { ok: true, status: 404, body, url };
+      last = `HTTP ${res.status}${body ? '' : ' with a body that is not JSON'}`;
+      if (res.status < 500 && res.status !== 429 && res.status !== 404) break;
+    } catch (e) {
+      last = String((e && e.name === 'AbortError') ? `no answer in ${TIMEOUT_MS / 1000}s` : (e && e.message) || e);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt < ATTEMPTS) await sleep(Math.min(8000, 2000 * Math.pow(2, attempt - 1)));
+  }
+  return { ok: false, url, why: last, waited: Math.round((Date.now() - started) / 1000) };
+}
+
+const table = (doc) => {
+  const cells = [];
+  for (const [product, v] of Object.entries(doc.products || {})) {
+    for (const [os, cell] of Object.entries(v.unavailable || {})) cells.push({ product, os, cell });
+  }
+  return cells;
+};
+
+/* The two judgements, in one place, so the control runs the code the real pass runs. */
+function judge(cell) {
+  const out = [];
+  if (cell.status === 'not_available' && cell.code === 'not_published') {
+    out.push(`status not_available with code not_published, so a gap is published as a decision - the file's own header says not_published is "no build exists yet (a gap)" and not_available is "not part of this product by decision or release policy"`);
+  }
+  return out;
+}
+
+async function check(cells, { worker }) {
+  const failures = [], unread = [];
+  let asked = 0;
+  for (const { product, os, cell } of cells) {
+    const path = `/version/${product}/${os}`;
+    const why = judge(cell);
+    asked += 1;
+    const answer = await get(`${worker}${path}`, { want404: true });
+    if (!answer.ok) {
+      unread.push(`${path}: the router could not be read at ${answer.url} (${answer.why}) after ${answer.waited}s, so the declaration "${cell.reason}" is neither confirmed nor refuted`);
+      if (why.length) failures.push(`${path}: ${why.join('; ')} (and the router could not be read, so it is not known whether the declaration is also false)`);
+      continue;
+    }
+    if (answer.status === 200 && answer.body && answer.body.version) {
+      failures.push(`${path}: the declaration says "${cell.reason}" (${cell.status}/${cell.code}/${cell.kind}) and the router names a build - ${answer.body.version} ${answer.body.file || ''}`.trim());
+    } else if (why.length) {
+      failures.push(`${path}: ${why.join('; ')}`);
+    }
+  }
+  return { failures, unread, asked };
+}
+
+async function real() {
+  const doc = JSON.parse(readFileSync(new URL('./availability-reasons.json', import.meta.url), 'utf8'));
+  const cells = table(doc);
+  if (!cells.length) {
+    console.log('COULD-NOT-RUN: tools/release/availability-reasons.json declares no cell, so there is nothing to check. An empty table is not a table that holds.');
+    return 3;
+  }
+  console.log(`declarations measured ${doc.measured || '(no date)'} from ${doc.source || '(no source)'}, ${cells.length} cell(s) over ${Object.keys(doc.products || {}).length} product(s)`);
+  const r = await check(cells, { worker: WORKER });
+  for (const line of r.unread) console.log(`COULD-NOT-RUN: ${line}`);
+  for (const line of r.failures) console.log(`FAIL: ${line}`);
+  console.log(`checked ${r.asked} declared cell(s) against ${WORKER}: ${r.failures.length} false or self-contradictory, ${r.unread.length} unread.`);
+  if (r.failures.length) return 1;
+  if (r.unread.length) {
+    console.log('COULD-NOT-RUN: some declarations were not checked, so this run is not a verdict about them.');
+    return 3;
+  }
+  console.log('every declaration still describes a route the router refuses, and every cell says what it means');
+  return 0;
+}
+
+/* The control. A route the feed calls a build is declared here as unpublished - in memory only - and the
+   check has to catch the contradiction. If it does not, the check is agreeing with the table it reads
+   rather than testing it. */
+async function control() {
+  const feed = await get(`${PAGES}/versions.json`);
+  if (!feed.ok) {
+    console.log(`COULD-NOT-RUN: the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s, so the control could not find a route that carries a build.`);
+    return 3;
+  }
+  const built = [];
+  for (const [product, body] of Object.entries(feed.body.products || {})) {
+    for (const os of Object.keys(body.platforms || {})) built.push({ product, os });
+  }
+  if (!built.length) {
+    console.log(`COULD-NOT-RUN: ${feed.url} names no build on any platform, so the control has nothing to declare falsely.`);
+    return 3;
+  }
+  const target = built[0];
+  const planted = [{
+    ...target,
+    cell: {
+      status: 'not_available',
+      code: 'not_published',
+      kind: 'product_decision',
+      reason: 'CONTROL: this declaration is planted in memory, and it is false.',
+    },
+  }];
+  console.log(`control: declaring ${target.product}/${target.os} - a route the feed calls a build - as unpublished, in memory only`);
+  const r = await check(planted, { worker: WORKER });
+  for (const line of r.failures) console.log(`caught: ${line}`);
+  if (r.unread.length) {
+    console.log(`COULD-NOT-RUN: ${r.unread.join('; ')} - the control could not be judged.`);
+    return 3;
+  }
+  if (!r.failures.length) {
+    console.log('FAIL: the control was not caught. A false declaration on a route that answers a build is exactly what this check exists to find, and it found nothing - so it cannot find the real ones either.');
+    return 1;
+  }
+  console.log(`the control was caught (${r.failures.length} finding(s)), so this check can fail`);
+  return 0;
+}
+
+process.exit(CONTROL ? await control() : await real());

@@ -21,6 +21,8 @@ on:
     # The check itself changing is the one push that must be proved.
     paths:
       - 'tools/release/check-version-agreement.mjs'
+      - 'tools/release/check-availability-declarations.mjs'
+      - 'tools/release/availability-reasons.json'
       - '.github/workflows/version-map-agreement.yml'
   # Drift can also arrive from a deploy nobody made through a workflow. One pass a day costs about 230
   # requests, one per route per side, against a worker that serves tens of thousands a day.
@@ -55,3 +57,10 @@ jobs:
         run: node tools/release/check-version-agreement.mjs --control
       - name: Every route the feed names answers the same on the static document and on the router
         run: node tools/release/check-version-agreement.mjs
+      # The second question, same run: a declaration in tools/release/availability-reasons.json wins over
+      # the feed, so one that has outlived its truth overrules a build that exists and the page prints a
+      # sentence saying nothing has been published. Nothing compared that table to anything until now.
+      - name: The declaration check can disagree - it is shown a false declaration
+        run: node tools/release/check-availability-declarations.mjs --control
+      - name: Every availability declaration still describes a route the router refuses
+        run: node tools/release/check-availability-declarations.mjs
