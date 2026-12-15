@@ -1,0 +1,20 @@
+{
+  "product": "SENTRIX",
+  "note": "The one place this app's Android permissions are decided. 'declared' is what android/sentrix/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. Every entry needs a reason a person could read in a store listing: what the app does with the permission, not the permission restated.",
+  "namespace": "app.sentrix",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "the app calls its own API at sentrix.aethongroup.workers.dev and loads the workspace it runs from"
+    },
+    {
+      "permission": "android.permission.ACCESS_NETWORK_STATE",
+      "why": "FINDING, not a feature: nothing in this tree reads the network state - no call to ConnectivityManager or getActiveNetworkInfo anywhere in the sources - so this line is declared with no code behind it. Left in place until the lane that owns this app decides whether to drop it."
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "the channel build installs the update it downloads; build.sh strips this line for the AppGallery build, whose review rules require the store's own updater"
+    }
+  ],
+  "merged": []
+}

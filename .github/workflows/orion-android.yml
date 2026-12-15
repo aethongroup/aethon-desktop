@@ -274,6 +274,13 @@ jobs:
           bash tools/splash/splash-mark.sh /tmp/orion-icon-512.png \
             orion-android-src/app/src/main/res 108 288 94.1
 
+      - name: The permission file and the manifest agree, before anything is built
+        # Two lists that must agree drifted on EON this afternoon: the manifest gained a permission with the
+        # feature behind it and the gate's own list had never heard of it, so every build failed on a permission
+        # the app uses. One file decides both now (orion-android-src/permissions.json), the manifest's block is
+        # generated from it, and this runs before the build so a disagreement costs seconds.
+        run: node tools/android/permissions-agree.mjs --spec orion-android-src/permissions.json --manifest orion-android-src/app/src/main/AndroidManifest.xml
+
       - name: Build the APK
         id: build
         shell: bash

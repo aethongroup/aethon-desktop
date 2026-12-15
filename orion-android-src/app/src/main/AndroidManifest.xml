@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- the app runs its workspace from the phone's own asset host and asks its update feed which build is current -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the app installs the update it downloaded, after the file's digest has been checked against the feed -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- the workspace opens a camera stream from the page when a person uses the camera inside the app -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- the workspace opens a microphone stream from the page when a person speaks to the app instead of typing -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+<!-- permissions:end -->
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

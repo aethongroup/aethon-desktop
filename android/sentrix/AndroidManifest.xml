@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sentrix" android:versionCode="21" android:versionName="2.2.13">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
-  <uses-permission android:name="android.permission.INTERNET"/>
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-  <!-- The channel build's self-updater installs the APK it downloads, so it needs REQUEST_INSTALL_PACKAGES. build.sh strips this line for the store build (STORE=1): AppGallery review guidelines 3.9 require AppGallery's own update components. -->
-  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- the app calls its own API at sentrix.aethongroup.workers.dev and loads the workspace it runs from -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- FINDING, not a feature: nothing in this tree reads the network state - no call to ConnectivityManager or getActiveNetworkInfo anywhere in the sources - so this line is declared with no code behind it. Left in place until the lane that owns this app decides whether to drop it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the channel build installs the update it downloads; build.sh strips this line for the AppGallery build, whose review rules require the store's own updater -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+<!-- permissions:end -->
   <application android:label="IDENT" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
     <activity android:name="app.sentrix.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>

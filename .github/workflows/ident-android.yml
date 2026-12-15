@@ -216,6 +216,13 @@ jobs:
             --version-from sentrix-desk-src/package.json --commit "$GITHUB_SHA"
           cat android/sentrix/assets/build.txt
 
+      - name: The permission file and the manifest agree, before anything is built
+        # The channel APK needs REQUEST_INSTALL_PACKAGES for its own updater and build.sh strips that line for
+        # the store build, so which permissions a given APK carries is a decision in two places. The decision is
+        # android/sentrix/permissions.json; the manifest's block is generated from it, and this refuses a
+        # manifest that has moved without the file.
+        run: node tools/android/permissions-agree.mjs --spec android/sentrix/permissions.json --manifest android/sentrix/AndroidManifest.xml
+
       - name: Build the store APK, then the channel APK
         shell: bash
         run: |
