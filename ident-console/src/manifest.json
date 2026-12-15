@@ -1039,9 +1039,9 @@
  },
  {
   "file": "174-checkUpdate.mjs",
-  "bytes": 2246,
-  "sha256": "b1cd08f94ae4fb6f3372651a4e03ab69ffa7489e054610f3a3435eea9a9a890f",
-  "starts_with": "async function checkUpdate(env, { force "
+  "bytes": 3998,
+  "sha256": "e7686b01ce38e69c4c6908eb82139ec5fa62f11c5cf3bc8ce699255aef1db0ef",
+  "starts_with": "async function checkUpdate(env, { force } = {}) {"
  },
  {
   "file": "175-VERSION2.mjs",

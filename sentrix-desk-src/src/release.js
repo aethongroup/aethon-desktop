@@ -28,21 +28,42 @@ async function checkUpdate({ url, repo, allowPrivate, force }) {
   // own tag prefix picked out of it, and a list with no such release is an error naming the prefix rather
   // than a quiet "you are on the latest". The comparison and the version test are untouched.
   const PREFIX = 'sentrix-v';
-  const feed = url || (repo ? `https://api.github.com/repos/${repo}/releases?per_page=30` : '');
+  /* The list is read a page at a time until a release carrying this product's tag prefix is found.
+     One page was not enough and the failure was invisible from outside: on 2026-12-15 the repository held
+     55 releases and the newest 30 carried no sentrix-v tag, so a deployed client answered "no release
+     carries the sentrix-v prefix" - an error, not an update. Raising per_page would have worked that day
+     and broken again the next time the list outgrew the number, so the page count is a bound with a
+     reason rather than a guess: thirty per page, twenty pages, and the code says what it read when it
+     finds nothing. Twenty pages is six hundred releases, twice the three hundred the repository held on
+     2026-12-15 - the list grew from 55 to 300 in a day, so a bound of eight pages (240) would already
+     have been too small to reach a release at position 250. Thirty per page is not a leftover either: a
+     hundred releases in one response is over a megabyte of JSON with their notes in it, and the guarded
+     fetch refuses a body that size, which is how the first version of this fix failed its own live
+     check. A release list is newest-first, so the first match on the first page that has one is the
+     newest match. */
+  const PER_PAGE = 30, MAX_PAGES = 20;
+  const feed = url || (repo ? `https://api.github.com/repos/${repo}/releases` : '');
   if (!feed) return { configured: false, current };
   if (!force && cache && cache.feed === feed && Date.now() - cache.at < 6 * 3600000) return cache.value;
   let value;
   try {
-    const { res, text } = await guardedFetch(feed, { headers: { accept: 'application/json', 'user-agent': 'sentrix-update-check' } }, { signal: AbortSignal.timeout(8000), allowPrivate });
-    if (!res.ok) throw new Error(`the update feed answered ${res.status}`);
-    const body = JSON.parse(text);
-    let j;
+    let j = null, pages = 0;
     if (url) {
-      j = body;
+      const { res, text } = await guardedFetch(url, { headers: { accept: 'application/json', 'user-agent': 'sentrix-update-check' } }, { signal: AbortSignal.timeout(8000), allowPrivate });
+      if (!res.ok) throw new Error(`the update feed answered ${res.status}`);
+      j = JSON.parse(text);
     } else {
-      if (!Array.isArray(body)) throw new Error('the update feed did not return a release list');
-      j = body.find((r) => !r.draft && String(r.tag_name || '').startsWith(PREFIX));
-      if (!j) throw new Error(`no release in ${repo} carries the ${PREFIX} prefix, so which version is newest was not measured`);
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const u = `${feed}?per_page=${PER_PAGE}&page=${page}`;
+        const { res, text } = await guardedFetch(u, { headers: { accept: 'application/json', 'user-agent': 'sentrix-update-check' } }, { signal: AbortSignal.timeout(8000), allowPrivate });
+        if (!res.ok) throw new Error(`the update feed answered ${res.status} on page ${page}`);
+        const body = JSON.parse(text);
+        if (!Array.isArray(body)) throw new Error('the update feed did not return a release list');
+        pages++;
+        j = body.find((r) => !r.draft && String(r.tag_name || '').startsWith(PREFIX)) || null;
+        if (j || body.length < PER_PAGE) break;
+      }
+      if (!j) throw new Error(`no release in ${repo} carries the ${PREFIX} prefix in the ${pages} page(s) of ${PER_PAGE} read, so which version is newest was not measured`);
     }
     let latest = String(j.tag_name || j.version || '');
     if (latest.startsWith(PREFIX)) latest = latest.slice(PREFIX.length);
