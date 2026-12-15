@@ -516,6 +516,10 @@ jobs:
       - name: Commit the pointer this run derived, and deploy that commit
         shell: bash
         env:
+          # The token is here for one reason: the asset this run uploaded is still a draft at this
+          # point, and a draft can only be read with a token - that is the whole point of the change
+          # below, which proves the bytes from the uploaded asset instead of from the public door.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
@@ -557,11 +561,18 @@ jobs:
           open(p, 'w', encoding='utf-8').write(json.dumps(want, separators=(',', ':')) + '\n')
           print('pointer: ' + json.dumps(want))
           PY
-          # The URL is a promise about a file, so the file is fetched and hashed before the promise is
-          # written: a pointer whose asset does not answer, or answers with other bytes, is a phone told
-          # to install something nobody verified.
-          GOT=$(curl -fsSL --max-time 60 "$APK_URL" | sha256sum | cut -d' ' -f1)
-          [ "$GOT" = "$SHA" ] || { echo "FAIL: $APK_URL hashes to $GOT and this run measured $SHA, so the pointer would name bytes it does not serve"; exit 1; }
+          # The URL is a promise about a file, so the file is proved before the promise is written - but
+          # proved from the asset THIS RUN UPLOADED, not from the door. Until 2026-12-15 this line fetched
+          # $APK_URL, which is the public door, and the release is still a draft at this point: the door
+          # answers 404 for a draft, so the check could never pass and run 49574554497 died here with
+          # "curl: (22) The requested URL returned error: 404" on its own fresh asset. The door is asked
+          # after the publish, by the step below, where the answer can be yes.
+          DL=$(mktemp -d)
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --dir "$DL" --clobber
+          GOT=$(sha256sum "$DL/$ASSET" | cut -d' ' -f1)
+          rm -rf "$DL"
+          [ "$GOT" = "$SHA" ] || { echo "FAIL: the asset this run uploaded to $TAG hashes to $GOT and this run measured $SHA, so the pointer would name bytes the release does not carry"; exit 1; }
+          echo "the uploaded asset is the bytes this run measured: $GOT"
           cp "$ASSET" site-src/site/AlHayat.apk
           cd site-src
           # The site's own refusals, run on the machine doing the upload: dirty tree, file set, build
@@ -643,6 +654,20 @@ jobs:
           echo "$TAG is published carrying: $N"
           case "$N" in *"$ASSET"*) ;; *) echo "FAIL: the published release does not carry $ASSET"; exit 1 ;; esac
           case "$N" in *"$ASSET.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
+
+      # The door, now that there is something for it to serve. This is the check the pre-publish step
+      # used to attempt while its own asset was still a draft. Three outcomes, kept apart
+      # (tools/release/door-read.sh): these bytes, other bytes, or could-not-be-asked.
+      - name: The door serves the bytes this run published
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          SHA=$(cat "$ASSET.sha256")
+          APK_URL="${DL_DOC_ORIGIN}/gh/${GITHUB_REPOSITORY}/${TAG}/${ASSET}"
+          bash tools/release/door-read.sh "$APK_URL" "$SHA" 6 15
 
       # Step 5: the pointer an installed build reads, the asset it names, and the lane - all one fact.
       # This is the same check the six-hourly watch runs, so a run that publishes proves the watch's
