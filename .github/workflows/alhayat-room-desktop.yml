@@ -34,6 +34,23 @@ on:
         default: ''
         type: string
 
+      allow_missing:
+        # Same reason as the classroom app's caller: a release that carries Windows and Linux and says so is
+        # better than a Windows build nobody can download while a macOS runner queues. Only mac may be named.
+        description: 'The one platform that may be absent from the release (only mac), or empty for none.'
+        required: false
+        default: ''
+        type: string
+      others_phrase:
+        description: 'What the release does carry, as the missing-macOS sentence reads it, e.g. "Windows and Linux".'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'A sentence the release note carries about macOS when its leg has not published yet.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: write
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
@@ -65,6 +82,9 @@ jobs:
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
       source_ref: ${{ inputs.source_ref }}
+      allow_missing: ${{ inputs.allow_missing }}
+      others_phrase: ${{ inputs.others_phrase }}
+      mac_unrun_note: ${{ inputs.mac_unrun_note }}
 
   payload-vs-deployment:
     # The page inside the package must be the page the deployment serves. The release compares the packaged
