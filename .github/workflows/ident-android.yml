@@ -42,6 +42,14 @@ on:
       tag_full:
         description: release tag for the updater build (left empty, it is ident-android-v<versionName>)
         required: false
+      publish:
+        # Added 2026-12-15 for the frames lane. It needs an APK from a named tree, and it needs it to be
+        # readable; it does not need the release to be public and it must not move the feed. false leaves the
+        # release a draft carrying the APK, which gh release download reads with a token and nobody else sees.
+        description: "Make the release public. false leaves it a draft carrying the APK, and the feed is not asked."
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
 permissions:
   contents: write
   actions: write   # to dispatch the download feed rebuild once the releases are public
@@ -466,6 +474,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           VN="${{ inputs.vn_store }}"; VC="${{ inputs.vc_store }}"; TAG="${TAG_STORE:?the guard did not decide the store tag}"
@@ -521,12 +530,16 @@ jobs:
           fi
           # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
           # rather than a tag behind its assets. Publish it here, before anything reads it: the feed step below
-          # only sees published releases.
-          gh release edit "$TAG" --draft=false
-          STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
-          if [ "$STATE" != "false" ]; then
-            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
-            exit 1
+          # only sees published releases. A run that asked for a draft stops here, on purpose.
+          if [ "${PUBLISH_INPUT:-true}" = "false" ]; then
+            echo "publish=false: $TAG stays a draft carrying its APK. Nothing is public and the feed is not asked."
+          else
+            gh release edit "$TAG" --draft=false
+            STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
+            if [ "$STATE" != "false" ]; then
+              echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
+              exit 1
+            fi
           fi
           echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
@@ -535,6 +548,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           VN="$CHANNEL_VN"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
@@ -579,17 +593,23 @@ jobs:
           fi
           # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
           # rather than a tag behind its assets. Publish it here, before anything reads it: the feed step below
-          # only sees published releases.
-          gh release edit "$TAG" --draft=false
-          STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
-          if [ "$STATE" != "false" ]; then
-            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
-            exit 1
+          # only sees published releases. A run that asked for a draft stops here, on purpose.
+          if [ "${PUBLISH_INPUT:-true}" = "false" ]; then
+            echo "publish=false: $TAG stays a draft carrying its APK. Nothing is public and the feed is not asked."
+          else
+            gh release edit "$TAG" --draft=false
+            STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
+            if [ "$STATE" != "false" ]; then
+              echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
+              exit 1
+            fi
           fi
           echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
       - name: Ask the download feed to rebuild
+        # A draft is not in the feed and must not be: nothing public moved, so there is nothing to rebuild.
+        if: ${{ inputs.publish != 'false' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
