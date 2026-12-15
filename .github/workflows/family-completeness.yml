@@ -65,6 +65,19 @@ jobs:
             *) echo 'FAIL: at least one family is short - the lines above name the product, version, platform and asset' ;;
           esac
 
+      # The belt beside the braces, and the sentence worth keeping: in this repository a step's status is only its
+      # own when nothing is piped after it, and a GITHUB_OUTPUT written by a step that later fails is not a status at
+      # all. Both were paid for here on 2026-12-15 - runs 49544829773 and 49546390594 each printed a FAIL line and
+      # concluded success. A green that prints FAIL teaches people to trust green, so the output is also grepped.
+      - name: A FAIL line in the output is a failure, whatever the exit status said
+        if: always()
+        run: |
+          if grep -qE '^FAIL' /tmp/families.txt 2>/dev/null; then
+            echo 'FAIL: the check printed a FAIL line, so this job does not conclude success'
+            exit 1
+          fi
+          echo 'no FAIL line in the output'
+
       - name: A short family fails this job
         if: always()
         run: |
