@@ -24,8 +24,13 @@ AAPT
   chmod +x "$WORK/$1.aapt"
 }
 
+# The passing fixtures carry REQUEST_INSTALL_PACKAGES because the app declares it for its own updater
+# (gate/permissions.json, added with the feature on 15 December). They were written when INTERNET was the
+# only declared permission, so they described an APK the app no longer builds and the two passing cases
+# went red the first time this self-test ran after that permission landed.
 mk two "Package 'com.aethon.eon' (abc):
 uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
 uses-permission: name='android.permission.POST_NOTIFICATIONS'
 uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
 uses-permission: name='android.permission.WAKE_LOCK'"
@@ -43,6 +48,7 @@ uses-permission: name='android.permission.INTERNET'"
 
 mk namespace "Package 'com.aethon.eon' (abc):
 uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
 uses-permission: name='android.permission.POST_NOTIFICATIONS'
 uses-permission: name='com.aethon.eon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"
 
