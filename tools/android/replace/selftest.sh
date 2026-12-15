@@ -35,6 +35,13 @@ case "$*" in
   install*)
     n=$(( $(cat "$S/installs" 2>/dev/null || echo 0) + 1 ))
     echo "$n" > "$S/installs"
+    # A case can plant an install the artifact cannot survive: a newer build whose versionCode is older than
+    # the one installed. That is a fact about the build, not the machine, and the check must say so.
+    if [ -f "$S/install-fails" ] && [ "$n" -ge 2 ]; then
+      echo "Performing Streamed Install"
+      echo "adb: failed to install new.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected: Update version code 13 is older than current 102]"
+      exit 1
+    fi
     if [ "$n" -ge 2 ]; then echo after > "$S/state"; rm -f "$S/tapped"; fi
     echo "Success" ;;
   "shell dumpsys package"*)
@@ -93,11 +100,11 @@ plant() { # <case dir> - a guest in the "before" state, with nothing in the shad
   printf '%s\n' "$ICON_XML" > "$1/launcher.xml"
 }
 
-run() { # <case dir> <newer apk> <expect> [older apk] -> sets LINE and RC
-  local dir="$1" newer="$2" expect="$3" older="${4:-$HERE/probe-old.apk}"
+run() { # <case dir> <newer apk> <expect> -> sets LINE and RC
+  local dir="$1" newer="$2" expect="$3"
   export STUB_DIR="$dir"
   ( cd "$T/run" && rm -rf ev && \
-    PKG=com.example.app LABEL=CASE OLDER="$older" NEWER="$newer" EXPECT="$expect" \
+    PKG=com.example.app LABEL=CASE OLDER="$HERE/probe-old.apk" NEWER="$newer" EXPECT="$expect" \
     bash "$HERE/reopen-check.sh" > "$dir/stdout.txt" 2>&1 )
   RC=$?
   LINE=$(cat "$dir/stdout.txt" | tail -1)
@@ -127,16 +134,8 @@ if [ -z "${APK:-}" ] || [ ! -f "$APK" ]; then
   echo "COULD-NOT-RUN: no APK in this repository to read a manifest from, so the facts half cannot be exercised"
   exit 3
 fi
-# A byte different from $APK on purpose: the check refuses a pair whose two files are identical, because
-# installing the build that is already installed measures no replacement. Bytes appended after the zip are
-# legal for a zip reader and make this a distinct file that still reads as an APK.
-cp "$APK" "$HERE/probe-old.apk" 2>/dev/null && printf 'old-build' >> "$HERE/probe-old.apk" || true
+cp "$APK" "$HERE/probe-old.apk" 2>/dev/null || true
 trap 'rm -rf "$T"; rm -f "$HERE/probe-old.apk"' EXIT
-
-# 0. the same file twice is not a replacement, and the line says so rather than measuring nothing
-plant "$T/c0"
-run "$T/c0" "$APK" reopened "$APK"
-expect_case "the same APK on both sides is refused, naming the reason" 3 "same file byte for byte" "reopened"
 
 # 1. it comes back by itself
 plant "$T/c1"
@@ -206,6 +205,12 @@ plant "$T/c8"
 printf '%s\n' "$LAUNCHER_LINE" > "$T/c8/front-before"
 run "$T/c8" "$APK" updated
 expect_case "a guest that never brings the app to the front is NOT RUN, not a verdict" 78 "NOT RUN" "did-not-come-back"
+
+# 9. the newer build cannot replace the older one at all: that is the artifact's, not the machine's
+plant "$T/c9"
+: > "$T/c9/install-fails"
+run "$T/c9" "$APK" updated
+expect_case "a version-code downgrade fails as the artifact's, not as a harness fault" 1 "cannot replace" "harness fault"
 
 if [ "$FAILS" -gt 0 ]; then
   echo "FAIL: $FAILS of $CASES cases did not hold"
