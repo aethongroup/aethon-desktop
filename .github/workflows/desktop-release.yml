@@ -1618,7 +1618,10 @@ jobs:
           # the same defect as a gate that reads exit 3 as success - the reader has to guess, and the guess
           # is always "the release is broken" rather than "this command returned non-zero".
           [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO CREATE THE RELEASE: secrets.RELEASE_TOKEN is empty in this repository, so $TAG cannot be created - the default workflow token cannot write a release. Set RELEASE_TOKEN and re-run."; exit 1; }
-          trap 'rc=$?; echo "FAIL: this step stopped at line $LINENO (exit $rc): $BASH_COMMAND"; exit $rc' ERR
+          # ::error::, not a bare line: the annotations are where triage looks, and runs 49564945971 and
+          # 49568845208 had only a Node deprecation warning and "Process completed with exit code 1" while
+          # the real reason sat 900 lines into this step's stdout. The text is unchanged; only the prefix is.
+          trap 'rc=$?; echo "::error::FAIL: this step stopped at line $LINENO (exit $rc): $BASH_COMMAND"; exit $rc' ERR
           mkdir -p "$GITHUB_WORKSPACE/assets"
           cd "$GITHUB_WORKSPACE/assets"
           echo "collected from the legs:"
