@@ -104,6 +104,13 @@ grep -q Success "$OUT/install-stash.txt" || { say "COULD-NOT-RUN: the published 
 adb shell pm grant com.aethon.stash android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell appops set com.aethon.stash POST_NOTIFICATION allow >/dev/null 2>&1 || true
 
+# The package installer keeps its own window in front after an install on this image, and a BACK press does
+# not always take it away: the 18:18 run still had CANCEL and INSTALL on the 1.0 screen. Stopping the installer
+# packages is what actually clears it, before anything is measured.
+for pk in com.android.packageinstaller com.google.android.packageinstaller com.android.permissioncontroller; do
+  adb shell am force-stop "$pk" >/dev/null 2>&1 || true
+done
+
 # The layout, read off the screen at one scale: the field's own bounds, the screen, and every clickable node
 # that has a label, so the buttons under the field can be compared between the two scales.
 dump_layout() {
@@ -146,17 +153,18 @@ for n in root.iter('node'):
         if bb2:
             print('NAV %d %d %d %d' % bb2)
         break
+# The chips: a wrapping Flow since 15 December (they used to be a HorizontalScrollView). Found by class, and
+# if the row is a scroll view again the old shape is read instead, so the row measures whichever it finds.
 for n in root.iter('node'):
-    if n.get('class', '') == 'android.widget.HorizontalScrollView':
+    cls = n.get('class', '')
+    if cls.endswith('Flow') or cls == 'android.widget.HorizontalScrollView':
         vbb = bounds(n)
-        kids = [c for c in n if c.get('class', '') == 'android.widget.LinearLayout']
+        kids = [c for c in n if bounds(c)]
         if vbb and kids:
-            cbb = bounds(kids[0])
-            last = kids[0][-1] if len(kids[0]) else None
-            lbb = bounds(last) if last is not None else None
+            right = max(bounds(c)[2] for c in kids)
+            lbb = bounds(kids[-1])
             print('CHIPS view %d %d content %d %d last %d %d'
-                  % (vbb[0], vbb[2], cbb[0] if cbb else -1, cbb[2] if cbb else -1,
-                     lbb[0] if lbb else -1, lbb[2] if lbb else -1))
+                  % (vbb[0], vbb[2], vbb[0], right, lbb[0], lbb[2]))
         break
 PY
 }
