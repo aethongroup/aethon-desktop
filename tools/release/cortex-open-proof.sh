@@ -797,6 +797,12 @@ adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
 # frame below gets one beside it.
 dumpui() { adb shell uiautomator dump /sdcard/tp.xml >/dev/null 2>&1 && adb pull /sdcard/tp.xml "$1" >/dev/null 2>&1 || echo "  (no UI dump at $1)"; }
 dumpui ev/twopress-settings.xml
+# The page's own account of what the dock did when the sheet opened, taken here and not later: every
+# attempt below clears the buffer with `logcat -c`, so a line printed 700ms after the sheet appeared is
+# gone before the first press. Measured 2026-12-15: the gate's own log carried the line and this proof's
+# did not, for exactly that reason, and the frame alone could not say whether the dock was drawn.
+adb logcat -d -s ${TAG}:I > ev/dockdiag.logcat.txt 2>/dev/null || true
+grep -m2 "dockdiag" ev/dockdiag.logcat.txt | sed 's/^/    /' || echo "    (the page printed no dockdiag line for this sheet)"
 # The erase control is the last thing on a page several screens tall. Scroll from the right margin, where
 # there is no chip or button to swallow a drag, and print each frame's hash: an unchanged frame is the only
 # evidence that a swipe moved nothing, and two of them in a row is when this stops. Run 49270936376 stopped
