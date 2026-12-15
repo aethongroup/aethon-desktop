@@ -21,15 +21,15 @@ if ! gh release view "$tag" ${repo:+--repo "$repo"} --json assets,body > /tmp/re
   exit 0
 fi
 
-python3 - "$tag" <<'PY' > /tmp/block.md
+python3 - "$tag" "$(cd "$(dirname "$0")" && pwd)/products.json" <<'PY' > /tmp/block.md
 import json, sys
 rel = json.load(open('/tmp/rel.json'))
 names = [a['name'] for a in rel.get('assets', [])]
-groups = [
-    ('windows', ['.exe', '-windows.sha256', 'latest.yml']),
-    ('linux',   ['.AppImage', '.deb', '-linux.sha256']),
-    ('mac',     ['.dmg', '-mac.sha256']),
-]
+# The patterns are data, not a list kept here: tools/release/publish-platforms.sh asks the same question
+# when it decides whether a release may go public, and two copies of it would let the block on the page
+# and the decision to publish disagree. Adding a platform is a line in products.json.
+plat = json.load(open(sys.argv[2], encoding='utf-8'))['platform_assets']
+groups = [(k, v) for k, v in plat.items() if not k.startswith('_')]
 lines = ['<!-- platform-set:start -->', 'Platforms on this release, read from its own assets:', '']
 missing = []
 for plat, pats in groups:
