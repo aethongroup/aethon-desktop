@@ -54,10 +54,10 @@ if (!up) { console.log('FAIL panel-360: no browser to look with - this gate cann
 
 const page = JSON.parse(await get(`http://127.0.0.1:${CDP}/json/list`)).find(t => t.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
-let id = 0; const pend = new Map(); const errs = []; let dialog = null;
+let id = 0; const pend = new Map(); const errs = []; let nativeDialog = null;
 ws.addEventListener('message', ev => {
   const m = JSON.parse(ev.data);
-  if (m.method === 'Page.javascriptDialogOpening') { dialog = m.params.message; ws.send(JSON.stringify({ id: ++id, method: 'Page.handleJavaScriptDialog', params: { accept: true } })); }
+  if (m.method === 'Page.javascriptDialogOpening') { nativeDialog = m.params.message; ws.send(JSON.stringify({ id: ++id, method: 'Page.handleJavaScriptDialog', params: { accept: false } })); }
   if (m.method === 'Runtime.exceptionThrown') errs.push(((m.params.exceptionDetails.exception || {}).description || '').split('\n')[0]);
   if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
 });
@@ -150,21 +150,68 @@ for (const [label] of themes) {
   if (reach.btnBottom > reach.cardBottom) fail(`${label}: with 6 rows the last Delete button is painted past the card edge (${reach.btnBottom} > ${reach.cardBottom})`);
   if (reach.btnRight > reach.viewW) fail(`${label}: with 6 rows the last Delete button runs past the screen`);
   if (!await shot('panel-360-' + label + '-6rows')) fail(`${label}: could not capture the 6-row frame`);
+  // Clear all is an in-page dialog. Native dialogs cannot be relied on in the phone WebView.
+  // Measure a real pointer hit on each control; JS .click() can activate an obscured button.
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const tap = async sel => {
+    const q = JSON.stringify(sel);
+    await ev(`document.querySelector(${q})?.scrollIntoView({block:'center',behavior:'instant'})`);
+    let p;
+    for (let i = 0; i < 20; i++) {
+      p = await ev(`(()=>{const b=document.querySelector(${q}); if(!b)return {found:false};
+        const r=b.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+        const top=document.elementFromPoint(x,y);
+        return {found:true,x,y,width:r.width,height:r.height,hit:!!(top&&b.contains(top)),top:top?.id||top?.className||top?.tagName||null};})()`);
+      if (p?.hit && p.width>0 && p.height>0) break;
+      await pause(80);
+    }
+    if (!p?.hit || !p.width || !p.height) { fail(`${label}: cannot tap ${sel}; measurement=${JSON.stringify(p)}`); return false; }
+    const pos={x:p.x,y:p.y,button:'left',clickCount:1};
+    await send('Input.dispatchMouseEvent',{...pos,type:'mousePressed'});
+    await send('Input.dispatchMouseEvent',{...pos,type:'mouseReleased'});
+    return true;
+  };
+  const ask = '.modal[role=dialog][aria-modal=true]:not([hidden]) .confirm-msg';
+  const confirm = '.modal[role=dialog][aria-modal=true]:not([hidden]) .confirm-row';
+  const countRows = () => ev("document.querySelectorAll('#memList .mem-item').length");
+  const storeRows = () => ev(`(async()=>{const k=localStorage.getItem('lucid.mem.key');const r=await fetch('/api/memory',{method:'POST',headers:{'content-type':'application/json','x-lucid-mem':k},body:JSON.stringify({op:'list'})});return (await r.json()).count;})()`);
+  const waitForCount = async expected => {
+    let n;
+    for(let i=0;i<30;i++){n=await countRows();if(n===expected)break;await pause(100);}
+    return n;
+  };
+  const openConfirm = async () => {
+    if (!await tap('#memClear')) return false;
+    let state;
+    for(let i=0;i<25;i++){
+      state=await ev(`(()=>{const p=document.querySelector(${JSON.stringify(ask)}), card=p?.closest('.modal-card');
+        return {text:p?.innerText||null,opacity:card?Number(getComputedStyle(card).opacity):null};})()`);
+      if(state?.text && state.opacity>=.98) break;
+      await pause(80);
+    }
+    if (nativeDialog || !state?.text || state.opacity<.98 || !/LUCID/.test(state.text)) {
+      fail(`${label}: Clear all should show the in-page LUCID confirmation; got state=${JSON.stringify(state)} native=${JSON.stringify(nativeDialog)}`);
+      return false;
+    }
+    return true;
+  };
+  if (!await openConfirm()) continue;
+  if (!await shot('panel-360-' + label + '-confirm')) fail(`${label}: could not capture the Clear all confirmation`);
+  if (!await tap(confirm + ' button:not(.primary)')) continue;
+  const closed = await ev(`!document.querySelector(${JSON.stringify(ask)})`);
+  const cancelRows = await countRows(), cancelStore = await storeRows();
+  if (!closed || cancelRows !== 6 || cancelStore !== 6) {
+    fail(`${label}: Cancel expected closed=true rows=6 store=6; got closed=${closed} rows=${cancelRows} store=${cancelStore}`);
+    continue;
+  }
+  if (!await openConfirm() || !await tap(confirm + ' button.primary')) continue;
+  const after = await waitForCount(0), serverAfter = await storeRows();
+  if (after !== 0 || serverAfter !== 0) fail(`${label}: OK expected rows=0 store=0; got rows=${after} store=${serverAfter}`);
+  else console.log(`PASS ${label}: LUCID in-page Clear all, Cancel rows=${cancelRows} store=${cancelStore}; OK rows=${after} store=${serverAfter}`);
 }
-
-/* Clear all: the dialog must appear, and accepting it must empty both the list and the store. */
-await ev("document.getElementById('memClear').click()");
-await new Promise(r => setTimeout(r, 1200));
-if (!dialog || !/LUCID/.test(dialog)) fail('Clear all did not ask for confirmation naming LUCID (got ' + JSON.stringify(dialog) + ')');
-await new Promise(r => setTimeout(r, 600));
-const after = await ev("document.querySelectorAll('#memList .mem-item').length");
-const serverAfter = await ev(`(async()=>{const k=localStorage.getItem('lucid.mem.key');const r=await fetch('/api/memory',{method:'POST',headers:{'content-type':'application/json','x-lucid-mem':k},body:JSON.stringify({op:'list'})});return (await r.json()).count;})()`);
-if (after !== 0) fail('Clear all left ' + after + ' row(s) in the panel');
-if (serverAfter !== 0) fail('Clear all left ' + serverAfter + ' item(s) on the server');
-console.log('clear all: dialog=' + JSON.stringify(dialog) + ' rows=' + after + ' server=' + serverAfter);
 if (errs.length) fail('the page threw: ' + JSON.stringify(errs.slice(0, 3)));
 
 ws.close(); chrome.kill('SIGKILL');
 if (bad) { console.log(`${bad} panel-360 failure(s)`); process.exit(1); }
-console.log('PASS panel-360: the Memory panel renders, deletes and clears at ' + W + 'x' + H + ' in both themes; frames in ' + OUT);
+console.log('PASS panel-360: the Memory panel renders and confirms Clear all at ' + W + 'x' + H + ' in both themes; frames in ' + OUT);
 process.exit(0);
