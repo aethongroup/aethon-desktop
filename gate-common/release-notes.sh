@@ -396,7 +396,27 @@ cmd_write() {
   esac
   [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
   rm -rf "$tmp"
-  gh release edit "$tag" --notes "$body"
+  # TWO WAYS TO WRITE, and the default is the old one until a lane has adopted the new one on purpose.
+  #
+  # `replace` sets the whole body, which is what this did until 15 December, when it set FERRY 0.1.13's body
+  # and dropped the Android lane's install sentence that had been written to the same tag an hour earlier.
+  #
+  # `lines` hands the sentence to tools/release/rewrite-body.sh, which owns lines by the text before the colon,
+  # keeps every other line that carries its own evidence, and reads the whole body back - failing when a line it
+  # did not own has disappeared. The sentence gains a stable kind ("desktop:") and the run that measured it, so a
+  # later writer keeps it instead of treating it as somebody's prose.
+  if [ "${RELEASE_BODY_MODE:-replace}" = "lines" ]; then
+    local repo="${GITHUB_REPOSITORY:-}"
+    [ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)
+    [ -n "$repo" ] || { echo "FAIL: GITHUB_REPOSITORY is unset and the repository could not be read, so which release this writes was not decided"; exit 1; }
+    local ev=""
+    [ -n "${GITHUB_RUN_ID:-}" ] && ev=" evidence=run:$GITHUB_RUN_ID"
+    bash "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/rewrite-body.sh" --repo "$repo" --tag "$tag" \
+      --require "$stamp" --require-evidence --line "desktop: $body$ev" \
+      || { echo "FAIL: the note for $tag could not be written through the line-owning writer, so the body is unchanged"; exit 1; }
+  else
+    gh release edit "$tag" --notes "$body"
+  fi
   echo "note written from the payload ($n asset(s) read, stamp $stamp):"
   printf '%s\n' "$body"
 }
