@@ -1401,6 +1401,26 @@ shot his-size-home
 if rows_now; then
   if jq -e 'has("ring")' "$EV/rows.json" >/dev/null 2>&1; then
     echo "the search ring is on screen at $(jq -c '.ring' "$EV/rows.json")"
+    # And it is the shape it claims: the ring is one box pinned to the inside of the radar box, so the
+    # two must be the same size. On 2026-12-14 the device engine ignored `inset: 0`, the ring measured
+    # 2x2 inside a 281x281 radar, and nothing in the gate looked - a circle that is not a circle is
+    # invisible to a check that only asks whether the element is there. Reported since then, never
+    # asserted; this is the assertion.
+    ring_w=$(jq -r '.ringrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+    ring_h=$(jq -r '.ringrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+    radar_w=$(jq -r '.radarrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+    radar_h=$(jq -r '.radarrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+    if [ "${ring_w:-0}" -gt 0 ] 2>/dev/null && [ "${radar_w:-0}" -gt 0 ] 2>/dev/null; then
+      dw=$(( ring_w - radar_w )); dh=$(( ring_h - radar_h ))
+      [ "$dw" -lt 0 ] && dw=$(( -dw )); [ "$dh" -lt 0 ] && dh=$(( -dh ))
+      if [ "$dw" -le 1 ] && [ "$dh" -le 1 ]; then
+        echo "the ring is the radar's own box: ${ring_w}x${ring_h} inside ${radar_w}x${radar_h}"
+      else
+        bad "the ring is ${ring_w}x${ring_h} inside a ${radar_w}x${radar_h} radar, so the circle does not fill the dial: a size that is not the container's is a shape that is not the shape"
+      fi
+    else
+      echo "the page reported no ring or radar box, so the ring's size was not measured"
+    fi
   else
     bad "the page reports no ring (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json")), so the dial area is a gap with an address floating in it"
   fi
