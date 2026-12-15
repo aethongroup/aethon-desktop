@@ -346,6 +346,16 @@ jobs:
           mkdir -p /tmp/guard
           gh api "repos/aethongroup/aethon-desktop/contents/tools/release/publish-release-asset.sh?ref=main" -H 'Accept: application/vnd.github.raw' > /tmp/guard/publish-release-asset.sh
           grep -q 'publish-release-asset.sh <tag>' /tmp/guard/publish-release-asset.sh || { echo "FAIL: what came back from main is not the publisher guard"; exit 1; }
+          # The copy is held to the size main reports, because a truncated download passes a header grep and
+          # then dies mid-file: on 2026-12-15 run 49473750765 failed at "/tmp/guard/publish-release-asset.sh:
+          # line 372: syntax error near unexpected token `;;'" after creating the draft and uploading both
+          # dmgs, while the same file on main parses (628 lines, bash -n exit 0). A file that cannot say how
+          # much of itself arrived leaves the reader guessing between a broken publisher and a short read.
+          WANT_BYTES=$(gh api "repos/aethongroup/aethon-desktop/contents/tools/release/publish-release-asset.sh?ref=main" --jq .size)
+          GOT_BYTES=$(wc -c < /tmp/guard/publish-release-asset.sh | tr -d ' ')
+          echo "publisher guard: $GOT_BYTES bytes, main says $WANT_BYTES, $(wc -l < /tmp/guard/publish-release-asset.sh | tr -d ' ') lines"
+          [ "$GOT_BYTES" = "$WANT_BYTES" ] || { echo "FAIL: the publisher guard arrived as $GOT_BYTES bytes and main holds $WANT_BYTES, so this copy is short and nothing is published from it"; exit 1; }
+          bash -n /tmp/guard/publish-release-asset.sh || { echo "FAIL: the publisher guard does not parse (above), so nothing is published from it"; exit 1; }
           bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg *.dmg.sha256
       - name: The live site must report the build this app carries
         shell: bash
