@@ -56,7 +56,7 @@ permissions:
 
 concurrency:
   group: alhayat-glass-${{ inputs.tag }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   glass:
