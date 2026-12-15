@@ -42,6 +42,12 @@ import java.net.URL;
  */
 public final class Updater {
     private static final String TAG = "STASH";
+    // Unauthenticated on purpose - the app has no account and no token - and GitHub limits that per IP, not
+    // per phone: a carrier's address can carry thousands of phones, so a 403 or a 429 is a normal answer here
+    // and must never be read as "no update". It is not: a 403/429 is LIMITED with its own message, a feed that
+    // was read and names nothing newer is UP_TO_DATE, and a feed that does not mention this product at all is
+    // FAILED naming the feed - never "you are up to date" from a list that did not answer. If an update check
+    // ever comes back empty, read the status code before believing the answer.
     private static final String API = "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
     static final String POINTER_TAG = "stash-channel";
     static final String TAG_PREFIX = "stash-android-v";
