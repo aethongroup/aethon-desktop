@@ -66,6 +66,7 @@ const carriers = new Map([
 const expected = new Map();
 const en = JSON.parse(readFileSync(join(SITE, 'i18n/en.json'), 'utf8'));
 const missing = [], differ = [];
+const keptBecauseUnfilled = new Map();
 for (const f of files) {
   const d = join(DESK, f);
   const source = readFileSync(join(SITE, f));
@@ -84,8 +85,19 @@ for (const f of files) {
     try {
       const fromSite = JSON.parse(source);
       const fromDesk = JSON.parse(desk);
+      /* A cell the site has no fill for is not a value: it is the site having no opinion. Keeping the
+         desk's words there is the point - on 2026-12-15 a sync replaced nine translated cells in hy, lt,
+         lv, si, su, sw and xh with the site's empty ones, because the rule only covered keys the site did
+         not have at all, not keys it had and had left empty. */
+      const isFill = (v) => typeof v === 'string' && v.trim() !== '' && v.trim().replace(/\{[^}]*\}/g, '').trim() !== '';
       const extra = Object.fromEntries(Object.entries(fromDesk).filter(([k, v]) =>
-        !Object.hasOwn(fromSite, k) && Object.hasOwn(en, k) && typeof v === 'string' && v.trim() && v !== k));
+        Object.hasOwn(en, k) && isFill(v) && (!Object.hasOwn(fromSite, k) || !isFill(fromSite[k]))));
+      for (const k of Object.keys(extra)) {
+        if (Object.hasOwn(fromSite, k)) {
+          const lang = f.slice('i18n/'.length, -'.json'.length);
+          keptBecauseUnfilled.set(lang, (keptBecauseUnfilled.get(lang) || 0) + 1);
+        }
+      }
       if (Object.keys(extra).length) {
         const merged = { ...fromSite, ...extra };
         if (Object.keys(merged).length === Object.keys(fromDesk).length &&
@@ -120,7 +132,10 @@ if (MODE === 'sync') {
   }, null, 2) + '\n');
   execFileSync(process.execPath, [join(TOOLS, 'stamp-build.mjs'), '--src', DESK,
     '--version-from', join(dirname(DESK), 'package.json'), '--accept-version-change'], { stdio: 'inherit' });
-  console.log(`synced ${missing.length + differ.length} file(s) from ${siteBuild}: ${missing.length} missing, ${differ.length} different; ${files.length} file(s) compared`);
+  const keptLine = keptBecauseUnfilled.size
+    ? `; kept ${[...keptBecauseUnfilled.entries()].map(([l, n]) => `${l}=${n}`).join(' ')} cell(s) the site has no fill for`
+    : '';
+  console.log(`synced ${missing.length + differ.length} file(s) from ${siteBuild}: ${missing.length} missing, ${differ.length} different; ${files.length} file(s) compared${keptLine}`);
   process.exit(0);
 }
 
