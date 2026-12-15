@@ -13,7 +13,7 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
 # gate that could not get its evidence has not answered the question.
 set -uo pipefail
 mkdir -p ev
-APK=$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)
+APK=${CORTEX_TEST_APK:-$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)}
 PKG=com.aethon.omniverse
 ACT=$PKG/.MainActivity
 FAILS=0
@@ -170,7 +170,10 @@ sha256sum "$APK"
 
 echo "=== a fresh install, so no grant can be inherited"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
-adb install -r "$APK" | tail -2
+if ! adb install -r "$APK" | tail -2; then
+  unmeasured "the requested APK did not install"
+  exit 3
+fi
 adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
 device_ready
 # Declared is a fact about the APK's manifest, so it is read from the APK, not from a dumpsys grep that
@@ -240,6 +243,18 @@ if system_sheet_up; then
   fail "a system permission dialog was up before anything was tapped: the app is asking for permissions at open instead of when a feature needs them"
 else
   note "no system permission dialog at open, as intended"
+fi
+
+if [ "${CORTEX_STARTUP_ONLY:-}" = 1 ]; then
+  adb logcat -d > ev/logcat.txt || exit 3
+  adb shell dumpsys activity lastanr > ev/lastanr.txt 2>&1 || true
+  [ -s ev/logcat.txt ] || exit 3
+  if grep -E 'ANR in com\.aethon\.omniverse([ (]|$)' ev/logcat.txt; then
+    fail "Android reported a CORTEX ANR in this launch"
+  fi
+  if [ "$FAILS" -ne 0 ]; then exit 1; fi
+  echo "PASS: CORTEX rendered a stable tree and kept focus without a logged app ANR in this launch"
+  exit 0
 fi
 
 # The permission rows are not on the dashboard: the dashboard's "Camera" tile opens a camera. They live in

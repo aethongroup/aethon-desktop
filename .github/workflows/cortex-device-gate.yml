@@ -26,11 +26,11 @@ on:
         required: true
         type: string
       mode:
-        description: perms, fullscreen or both
+        description: perms, fullscreen, both or startup_compare
         required: true
         default: both
         type: choice
-        options: [both, perms, fullscreen]
+        options: [both, perms, fullscreen, startup_compare]
       api_level:
         description: API level of the emulator (34 for the permission controller and gesture bars)
         required: true
@@ -123,6 +123,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Read back the shipped Android baseline for the same-guest comparison
+        if: inputs.mode == 'startup_compare'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=cortex-android-v5.87.4
+          asset=CORTEX-Android-5.87.4-release.apk
+          mkdir -p startup-baseline
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > startup-baseline/release.json
+          expected=$(jq -er --arg asset "$asset" 'select(.draft == false) | [.assets[] | select(.name == $asset)] | select(length == 1) | .[0].digest | select(test("^sha256:[a-f0-9]{64}$")) | sub("^sha256:"; "")' startup-baseline/release.json)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir startup-baseline
+          printf '%s  %s\n' "$expected" "startup-baseline/$asset" | sha256sum -c -
       - name: Install, open and measure it
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -133,7 +146,7 @@ jobs:
           disable-animations: true
           # One line: this action runs the script through /usr/bin/sh, and a multi-line if/exit block did
           # not take once tonight - the step inherited the script's exit code and went red on a pass.
-          script: "set +e; rc=0; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'perms' ]; then bash cortex-android-src/gate/perms.sh; p=$?; [ $p -ne 0 ] && rc=$p; rm -rf ev-perms; mv ev ev-perms; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'fullscreen' ]; then bash cortex-android-src/gate/fullscreen.sh; f=$?; [ $f -ne 0 ] && rc=$f; rm -rf ev-fullscreen; mv ev ev-fullscreen; fi; exit $rc"
+          script: "set +e; rc=0; if [ '${{ inputs.mode }}' = 'startup_compare' ]; then bash cortex-android-src/gate/startup-compare.sh; exit $?; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'perms' ]; then bash cortex-android-src/gate/perms.sh; p=$?; [ $p -ne 0 ] && rc=$p; rm -rf ev-perms; mv ev ev-perms; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'fullscreen' ]; then bash cortex-android-src/gate/fullscreen.sh; f=$?; [ $f -ne 0 ] && rc=$f; rm -rf ev-fullscreen; mv ev ev-fullscreen; fi; exit $rc"
 
       # The update half. It runs only when an older APK was named, and it fails on "no" and on "not measured",
       # which is this gate's own contract: a verdict it could not reach fails the ship too.
