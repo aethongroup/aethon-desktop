@@ -107,17 +107,27 @@ jobs:
           echo "no credential: http $NO $(head -c 200 /tmp/spend-nocred.json 2>/dev/null)"
           [ "$NO" = "401" ] || { echo "FAIL: /spend answered $NO to a request carrying no credential, so the ingest path is open to any caller"; exit 1; }
 
+          # The route checks the credential before the product, so the product answer only means anything
+          # once the token is known to match. The first dispatch of this job read a 401 here as "the
+          # product check is missing"; it was a secret written seconds earlier that was not being served
+          # yet. So the token is proved first, with a wait, and the product refusal is asked for after it.
+          PRODUCT="verify-sync-$RANDOM"
+          OK=000
+          for i in 1 2 3 4 5 6 7; do
+            OK=$(curl -sS -o /tmp/spend-sync.json -w '%{http_code}' -X POST "$S" \
+              -H 'content-type: application/json' -H "x-spend-token: ${{ secrets.SPEND_TOKEN }}" \
+              -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" || echo 000)
+            echo "credential and product: http $OK $(head -c 200 /tmp/spend-sync.json 2>/dev/null)"
+            [ "$OK" = "200" ] && break
+            echo "  not accepted yet (attempt $i) - a secret written a moment ago has a propagation window, waiting"
+            sleep 10
+          done
+          [ "$OK" = "200" ] || { echo "FAIL: /spend answered $OK to the repository's own token after 60s, so the worker's copy and the repository's copy are not the same value"; exit 1; }
+
           NP=$(curl -sS -o /tmp/spend-noprod.json -w '%{http_code}' -X POST "$S" \
             -H 'content-type: application/json' -H "x-spend-token: ${{ secrets.SPEND_TOKEN }}" -d '{"hours":24}' || echo 000)
           echo "credential, no product: http $NP $(head -c 200 /tmp/spend-noprod.json 2>/dev/null)"
           [ "$NP" = "400" ] || { echo "FAIL: /spend answered $NP to a body that names no product, so a row can be booked under nothing"; exit 1; }
-
-          PRODUCT="verify-sync-$RANDOM"
-          OK=$(curl -sS -o /tmp/spend-sync.json -w '%{http_code}' -X POST "$S" \
-            -H 'content-type: application/json' -H "x-spend-token: ${{ secrets.SPEND_TOKEN }}" \
-            -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" || echo 000)
-          echo "credential and product: http $OK $(head -c 200 /tmp/spend-sync.json 2>/dev/null)"
-          [ "$OK" = "200" ] || { echo "FAIL: /spend answered $OK to the repository's own token, so the worker's copy and the repository's copy are not the same value"; exit 1; }
 
           sleep 30
           for i in 1 2; do
