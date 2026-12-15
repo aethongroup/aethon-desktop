@@ -4,6 +4,38 @@ Product defects that are not release blockers. Each one names what was observed,
 still unknown, so a later cut can pick it up without re-deriving it.
 
 
+## 134 release jobs write their release with the repository's default token (measured 2026-12-15)
+
+`tools/ci/org-gate-scripts.py` rule `release-write-on-default-token` fires on a job that runs `gh release
+create` with `GH_TOKEN` set to `secrets.GITHUB_TOKEN` or `github.token`. Measured on the org tree at
+`478b716f3`: **134 jobs in 131 workflow files across five repositories** - aethon-desktop 102 jobs in 99
+files, prism 28 in 28, overdrive 2 in 2, almahdy 1 in 1, lucid-island 1 in 1. All 134 are frozen in
+`tools/ci/org-gate-scripts-baseline.json`, so the scan reports them as known rather than as new; the baseline
+only shrinks, and this class is deliberately not being paid down tonight.
+
+Reproduce:
+
+    python3 tools/ci/org-gate-scripts.py --baseline tools/ci/org-gate-scripts-baseline.json
+
+Why this is a supply-chain question and not a lint style. The default token is minted per job from the
+workflow's `permissions:` block, so the authority to publish is exactly "any workflow in this repository that
+declares `contents: write`". It is the same identity for every workflow, so an asset it publishes cannot be
+attributed to one workflow, one app or one approval, and a workflow that only builds can hold the same
+authority as the one that publishes. `RELEASE_TOKEN` is a separate credential held as a secret: publishing
+requires that secret, it can be rotated or revoked without touching every workflow, and a build job that never
+needs it never holds it. LUCID, IDENT and REDLINE already publish this way.
+
+Two ways out for a job on the list, and only two:
+
+- publish with `RELEASE_TOKEN` (the shape `lucid-build-android.yml` and the redline publish steps use), or
+- if the job writes no release at all, say so where the local lint reads it - `# release-guard-ok: <reason>` on
+  the `GH_TOKEN` line or within the three above it, which `tools/ci/lint-release-guard.py` honours.
+
+Not known yet: how many of the 134 are dispatch-only jobs rather than publishers, how many publish to a public
+downloads repository rather than a private build-proof release, and whether prism, overdrive, almahdy and
+lucid-island hold a `RELEASE_TOKEN` secret at all (only aethon-desktop's use of it is measured). Order worth
+taking first: aethon-desktop's 99 files, then prism's 28, because those two are 97% of the class.
+
 ## Code search returns zero for strings that are in main (measured 2026-12-13)
 
 `sx-app-lang` appears three times in `android/sentrix/assets/app.js` on main - read through the contents API,
