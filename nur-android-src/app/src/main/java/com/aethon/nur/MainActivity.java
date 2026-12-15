@@ -1972,6 +1972,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        UpdateAnnouncer.announce(this); // the app is the new version; say so here
         resumed = true;
         Log.i(TAG, "lifecycle resume");
         // Coming back from the camera, the picker or the settings page: the
