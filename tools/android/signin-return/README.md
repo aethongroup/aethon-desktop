@@ -69,8 +69,15 @@ decision over a table of callback URLs, the injected call carrying the code and 
 that fails if the Java stops matching the modelled rule). It does not compile the Java, does not run on
 a device, and signs nobody in. Real-provider exchange stays unverified until measured with a password.
 
-**LUCID** carries the same component and was driven on a stub-provider harness; the return leg is still
-**not verified** against a real provider.
+**LUCID** carries the same component. This line used to say LUCID "was driven on a stub-provider
+harness"; no such harness existed in the tree, and the sentence is withdrawn. `PROVIDER-STATUS.md`
+next to this file said the same thing the whole time: the only device evidence was callback delivery
+with a synthetic code, and no session is proven for any surface.
+
+The stub-provider gate now exists: `tools/device/signin_stub/` (a local provider, an isolated
+`com.aethon.lucidprobe` build of the real web tree and the pinned shared handler, and a run script
+that asserts the account control shows the test session's email). It proves the app's half and prints
+the provider exchange as not covered. The return leg against a real provider is still **not verified**.
 
 The fourth step above (the page must load the handler, or `window.DatumOAuth` is absent and the guard
 makes the interception a silent no-op) is not optional and is not in "Adopting it" above: EON shipped
@@ -111,3 +118,9 @@ evidence of anything: it stopped at the emulator action's harness guard before a
 
 **No second identical run is needed.** If the component or its wiring changes, the gate runs again; a
 repeat of a green run answers nothing new.
+
+**The app's half, with no credential at all.** `tools/device/signin_stub/` answers DATUM's three OAuth
+URLs from a local stub, keeps the app's own origin so the handler's client table resolves LUCID's real
+row, serves the pinned shared bytes, and reads the shared account control for the test session's email.
+Its planted faults (no token, a mismatched state) must fail, and a run that cannot measure exits 3. It
+does not touch a provider, a credential or production auth.

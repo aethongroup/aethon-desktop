@@ -1,0 +1,96 @@
+name: Sign-in return leg (stub provider)
+# The app's half of the sign-in return leg, proved with no credential: a local stub stands where
+# DATUM's OAuth endpoints stand, the shipped shared handler and the shipped Capacitor component do
+# the exchange, and the shared account control is read for the email of that test session.
+#
+# What this proves: the callback reaches the handler, the state check passes, the PKCE verifier the
+# handler sends matches the challenge the stub issued, the token is stored, and the control renders
+# the email for it.
+# What it does NOT prove, and prints in its own output: the provider exchange, a real account, and
+# any real credential. Nothing here contacts a provider or touches production auth.
+#
+# The probe is an isolated build: its own applicationId (com.aethon.lucidprobe), a throwaway copy
+# of the Android project, and nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/device/signin_stub/**'
+      - 'tools/android/signin-return/**'
+      - '.github/workflows/lucid-signin-return-stub.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signin-return-stub-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # The harness, from this run's own commit: the emulator action refuses a checker it
+          # cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Before any device trusts it: a stub that accepts anything would make this gate green for
+      # nothing, so its refusals are planted and asserted first.
+      - name: The stub can say no
+        run: python3 tools/device/signin_stub/selftest.py
+
+      - name: Install the Capacitor packages the probe links against
+        run: cd lucid-android-src && npm ci --no-audit --no-fund
+
+      - name: Build the probe APK
+        run: bash tools/device/signin_stub/harness.sh "$RUNNER_TEMP/probe.apk"
+
+      - name: Drive the return leg on an emulator
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          script: |
+            set +e
+            rc=0
+            echo "== the return leg, as the product's own code runs it"
+            OUT=/tmp/evidence/pass bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect pass --answer script || rc=$?
+            echo
+            echo "== a planted fault: a token response with no token must not become a session"
+            OUT=/tmp/evidence/no-token bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect fail --fault no_token --answer script || rc=$?
+            echo
+            echo "== a planted fault: a state that does not match must be refused by the page"
+            OUT=/tmp/evidence/state-mismatch bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect fail --fault state_mismatch --answer script || rc=$?
+            echo
+            echo "== recorded, not gated: a provider that answers with a 302 instead of a scripted navigation"
+            # A server-side redirect is followed inside the WebView, so it may never reach the
+            # component's interception. Whichever way this goes, it is a fact about the component
+            # that a real provider's answer shape decides - so it is printed, not averaged in.
+            OUT=/tmp/evidence/redirect-shape bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect pass --answer redirect || echo "   (the 302 shape did not deliver the callback: rc=$?)"
+            echo
+            echo "NOT COVERED: the provider exchange, a real DATUM account, a real credential. No"
+            echo "production request was made by any of these runs."
+            exit $rc
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signin-return-stub-evidence
+          path: /tmp/evidence
+          if-no-files-found: warn
