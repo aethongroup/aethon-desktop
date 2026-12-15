@@ -1,0 +1,8 @@
+{
+  "_what": "Which surfaces this gate may fail on. A surface is added only after its own sweep has landed, so the gate is always green when it is widened and never blocks a product nobody has swept yet. Read by tools/release/engine-floor-check.py --fail.",
+  "_updated": "2026-12-15",
+  "surfaces": [
+    "ferry/page",
+    "ferry/android/assets"
+  ]
+}

@@ -11,7 +11,7 @@ red on inherited debt teaches everyone to ignore it. `--fail` is for when the de
 
 usage:
   python3 tools/release/engine-floor-check.py                 # every Android surface, worst first
-  python3 tools/release/engine-floor-check.py --fail          # exit 1 when anything is over the floor
+  python3 tools/release/engine-floor-check.py --fail          # exit 1 when an enforced surface is over it
   python3 tools/release/engine-floor-check.py --surface ferry # one surface, by directory prefix
 
 What "breaks" means, which is the order this prints in: a property that fails and leaves the surface
@@ -26,6 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FLOOR = os.path.join(ROOT, 'gate-common', 'engine-floor.json')
+ENFORCED = os.path.join(ROOT, 'gate-common', 'engine-floor-enforced.json')
 
 # A surface is anywhere a page ships inside an app, and only those: the engine there is the phone's
 # WebView, not a desktop Chromium. A desk-src page runs inside Electron, which brings its own modern
@@ -91,7 +92,8 @@ SKIP_DIRS = {'node_modules', '.git', '__pycache__', 'dist', 'build', 'out', '.ne
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--fail', action='store_true', help='exit 1 when anything is over the floor')
+    ap.add_argument('--fail', action='store_true',
+                    help='exit 1 when a surface in engine-floor-enforced.json is over the floor')
     ap.add_argument('--surface', default=None, help='only this directory prefix')
     args = ap.parse_args()
 
@@ -159,8 +161,32 @@ def main():
     for dmg, prop, since, rel, n, why in found:
         print(f'  {prop} (Chrome {since}, {n}x)  {rel}')
         print(f'      when it fails: {why}')
+    # --fail is scoped, and the scope is a file rather than a habit. A gate that goes red on every
+    # product's inherited debt teaches everyone to ignore it, so a surface is enforced only once its
+    # own sweep has landed, and the list grows one product at a time. Everything else is still
+    # printed: the debt is visible, it is just not yet this gate's to block on.
+    if args.fail:
+        try:
+            with open(ENFORCED, encoding='utf-8') as fh:
+                enforced = tuple(json.load(fh).get('surfaces') or ())
+        except (OSError, ValueError):
+            print('COULD-NOT-RUN: %s is missing or unreadable, so nothing is enforced' % ENFORCED)
+            return 3
+        if not enforced:
+            print('COULD-NOT-RUN: %s enforces no surface, so this gate cannot fail' % ENFORCED)
+            return 3
+        blocking = [r for r in found if r[3].startswith(enforced)]
+        print('\nenforced surfaces: ' + ', '.join(enforced))
+        print('  %d of %d pair(s) are in them' % (len(blocking), len(found)))
+        if blocking:
+            print('FAIL: %d pair(s) in an enforced surface are newer than the floor' % len(blocking))
+            for dmg, prop, since, rel, n, why in blocking:
+                print('  %s (%dx)  %s' % (prop, n, rel))
+            return 1
+        print('ok: no enforced surface uses CSS newer than the floor')
+        return 0
     print('\nThis does not fail the run. It is a list for one decision, not a per-product fix.')
-    return 1 if args.fail else 0
+    return 0
 
 
 if __name__ == '__main__':

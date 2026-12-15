@@ -31,6 +31,18 @@ permissions:
   contents: read
 
 jobs:
+  # The page has to render on the WebView the phone actually has, and that engine is older than
+  # anything a laptop has. This job reads gate-common/engine-floor.json and fails when an enforced
+  # surface uses CSS newer than the floor. It runs before the emulator because it costs a minute and
+  # answers a question the emulator cannot: what in the stylesheet the device will silently drop.
+  floor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nothing in the page may be newer than the phone's engine
+        run: python3 tools/release/engine-floor-check.py --fail
+
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 30
