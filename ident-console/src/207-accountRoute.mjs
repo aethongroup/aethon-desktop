@@ -13,6 +13,15 @@ async function accountRoute({ env, request, url, method, seg, ws, principal, wor
   if (seg[0] === "me" && method === "GET") {
     return jsonResponse(200, isKey ? { id: "api-key", name: "owner", role: "admin", platformAdmin: true, workspace: ws, verified: true } : { id: user.id, name: user.name, email: user.email, role, platformAdmin, workspace: ws, verified: !!user.verified });
   }
+  if (seg[0] === "me" && method === "PUT") {
+    if (!user)
+      return jsonResponse(400, { error: "only signed-in users can change their name" });
+    const b = await body(), name = String(b.name || "").trim();
+    if (name.length < 1 || name.length > 80)
+      return jsonResponse(400, { error: "write 1 to 80 characters" });
+    await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, user.id).run();
+    return jsonResponse(200, { id: user.id, name });
+  }
   if (seg[0] === "version" && method === "GET")
     return jsonResponse(200, { version: VERSION2, schema: 6 });
   if (seg[0] === "changelog" && method === "GET")
