@@ -210,6 +210,33 @@ jobs:
           set -euo pipefail
           sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets
 
+      - name: The marks are the console's own, not copies somebody made once
+        shell: bash
+        # Measured 2026-12-15: 2.2.56 store published with the clover on the launcher, in the page's header
+        # and on the served page, and the RIBBON on the opening screen - because android/sentrix/assets held
+        # hand-made copies of the icon set and of splash_icon that nobody regenerated when the mark changed.
+        # The icons the worker serves come out of `var ICONS` in ident-console/src/063-console_default.mjs
+        # and `MARK_B64` in 071-MARK_B64.mjs, both in this tree, so the payload's copies are written from
+        # those two files on every build and the opening mark is cut from that same picture. A committed
+        # copy is a second source, and a second source is the thing that goes stale.
+        run: |
+          set -euo pipefail
+          command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          node tools/ident/payload-marks.mjs --write
+          node tools/ident/payload-marks.mjs --check
+          # ONE cut, from the mark the page draws with nothing behind it: the canvas ink, the 288 dp canvas,
+          # and the cover's ink. 106.5 dp is the size the cover has shipped at since 2.2.53.
+          cp android/sentrix/assets/sentrix-mark.png /tmp/ident-mark.png
+          bash tools/splash/splash-mark.sh /tmp/ident-mark.png android/sentrix/res 106.5 288 106.5
+          # Splash.java injects assets/splash_icon.png into the page, so the app's own opening image is the
+          # same cut as the Android 12 animated icon - one drawing, not two that look alike.
+          cp android/sentrix/res/drawable-xxxhdpi/splash_icon.png android/sentrix/assets/splash_icon.png
+          # A stale fallback in res/drawable/ would be chosen on a density the five cut folders do not
+          # cover, and it was the ribbon.
+          rm -f android/sentrix/res/drawable/splash_icon.png
+          echo "the marks this run builds from:"
+          git status --short android/sentrix ident-console | sed 's/^/  /' || true
+
       - name: The payload says which build it carries
         shell: bash
         # assets/build.txt and assets/version.json are written here, not committed: they describe the page and
@@ -357,6 +384,23 @@ jobs:
           echo "ok   a package whose version is not this run's is refused"
           check_version "$APK_STORE" "${{ inputs.vn_store }}" "$TAG_STORE"
           check_version "$APK_FULL" "$CHANNEL_VN" "$TAG_FULL"
+
+      - name: The opening mark in the APK is the page's own, nothing behind it
+        shell: bash
+        # The readback the whole change exists for, taken out of the built file rather than from the tree:
+        # every PNG the cut wrote is compared with the APK's own asset at the same pixel size, and the
+        # largest cut mark is compared with the mark the page draws by alpha mask. The gate proves itself
+        # first - it passes a strip cut from the page's own mark and fails a plated control - because a gate
+        # that fails a good build is worse than no gate.
+        run: |
+          set -euo pipefail
+          test -f /tmp/ident-mark.png || { echo "FAIL: the page's mark was not cut in this run"; exit 1; }
+          bash tools/splash/splash-check.sh --selftest /tmp/ident-mark.png 106.5 288 106.5
+          for APK in "apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" "apk/IDENT-Android-${{ env.CHANNEL_VN }}.apk"; do
+            [ -f "$APK" ] || { echo "COULD-NOT-RUN: $APK is not there, so its opening mark was not read"; exit 3; }
+            echo "== $APK"
+            SPLASH_RES=android/sentrix/res bash tools/splash/splash-check.sh "$APK" /tmp/ident-mark.png 106.5 288 106.5
+          done
 
       - name: Verify the store APK
         shell: bash
@@ -521,9 +565,23 @@ jobs:
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
           # 404 every time (the same defect fixed in ident-desktop-release.yml on 2026-12-15, where it turned
           # a correct draft into a red). The draft carries target_commitish; the tag is read after publish.
-          draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty")
-          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "$draft_sha" "$GITHUB_SHA"
+          # Read the draft back BY TAG, with a retry, and not off the releases list. The list lags a
+          # release created a second earlier: on 2026-12-15 that is exactly what failed the channel
+          # publish - "the draft release does not carry the dispatch commit (got '')" - while the store
+          # build's own draft, created a minute before, passed the same check. Unreadable after ten
+          # tries is COULD-NOT-RUN (nothing was published), which is a different answer from a draft
+          # that carries the wrong commit (a refusal).
+          draft_sha=""
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.target_commitish' 2>/dev/null || true)
+            [ -n "$draft_sha" ] && break
+            sleep 3
+          done
+          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "${draft_sha:-unread}" "$GITHUB_SHA"
+          if [ -z "$draft_sha" ]; then
+            echo "COULD-NOT-RUN: the draft release $TAG could not be read back after ten tries, so whether it carries this commit was not measured; nothing was published"
+            exit 3
+          fi
           if [ "$draft_sha" != "$GITHUB_SHA" ]; then
             echo "FAIL: the draft release does not carry the dispatch commit (got '$draft_sha'), so publishing it would put the tag somewhere else"
             exit 1
@@ -584,9 +642,23 @@ jobs:
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
           # 404 every time (the same defect fixed in ident-desktop-release.yml on 2026-12-15, where it turned
           # a correct draft into a red). The draft carries target_commitish; the tag is read after publish.
-          draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty")
-          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "$draft_sha" "$GITHUB_SHA"
+          # Read the draft back BY TAG, with a retry, and not off the releases list. The list lags a
+          # release created a second earlier: on 2026-12-15 that is exactly what failed the channel
+          # publish - "the draft release does not carry the dispatch commit (got '')" - while the store
+          # build's own draft, created a minute before, passed the same check. Unreadable after ten
+          # tries is COULD-NOT-RUN (nothing was published), which is a different answer from a draft
+          # that carries the wrong commit (a refusal).
+          draft_sha=""
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.target_commitish' 2>/dev/null || true)
+            [ -n "$draft_sha" ] && break
+            sleep 3
+          done
+          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "${draft_sha:-unread}" "$GITHUB_SHA"
+          if [ -z "$draft_sha" ]; then
+            echo "COULD-NOT-RUN: the draft release $TAG could not be read back after ten tries, so whether it carries this commit was not measured; nothing was published"
+            exit 3
+          fi
           if [ "$draft_sha" != "$GITHUB_SHA" ]; then
             echo "FAIL: the draft release does not carry the dispatch commit (got '$draft_sha'), so publishing it would put the tag somewhere else"
             exit 1
