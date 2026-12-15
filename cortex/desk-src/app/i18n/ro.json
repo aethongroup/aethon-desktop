@@ -1162,5 +1162,6 @@
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Treceți acest lucru și panoul rămâne gol: CORTEX afișează numai notificările proprii și nimic din telefonul dvs. nu ajunge la el.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Politica de confidențialitate și termenii de utilizare, în limba engleză și arabă.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Activați CORTEX în accesul la notificări. Dacă este închis, deschideți mai întâi informațiile despre aplicație: cele trei puncte, apoi permiteți setările restricționate.",
- "Turn on phone notifications - two screens": "Apăsați notificările telefonice - două ecrane"
+ "Turn on phone notifications - two screens": "Apăsați notificările telefonice - două ecrane",
+ "This build of CORTEX cannot ask for this permission.": "Această construcție a CORTEX nu poate solicita această permisiune."
 }

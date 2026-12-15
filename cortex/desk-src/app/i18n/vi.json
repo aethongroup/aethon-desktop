@@ -1160,5 +1160,6 @@
  "Press again to erase everything on this device": "Nhấn lại để xóa mọi thứ trên thiết bị này",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Bỏ qua điều này và bảng điều khiển vẫn trống: CORTEX chỉ hiển thị thông báo của riêng mình, và không có gì từ điện thoại của bạn tiếp cận nó.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Chính sách bảo mật và các điều khoản sử dụng, bằng tiếng Anh và tiếng Ả Rập.",
- "Turn on phone notifications - two screens": "Bật thông báo điện thoại - hai màn hình"
+ "Turn on phone notifications - two screens": "Bật thông báo điện thoại - hai màn hình",
+ "This build of CORTEX cannot ask for this permission.": "Xây dựng này của CORTEX không thể yêu cầu sự cho phép này."
 }

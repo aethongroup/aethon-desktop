@@ -1160,5 +1160,6 @@
  "Press again to erase everything on this device": "Нажмите еще раз, чтобы удалить все на этом устройстве",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Пропустить это и панель останется пустой: CORTEX показывает только свои уведомления, и ничто из вашего телефона не доходит до него.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Политика конфиденциальности и условия использования, на английском и арабском языках.",
- "Turn on phone notifications - two screens": "Включите телефонные уведомления - два экрана"
+ "Turn on phone notifications - two screens": "Включите телефонные уведомления - два экрана",
+ "This build of CORTEX cannot ask for this permission.": "Эта конструкция CORTEX не может запрашивать это разрешение."
 }

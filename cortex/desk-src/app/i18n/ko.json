@@ -1156,5 +1156,6 @@
  "More actions": "추가 작업",
  "More": "더",
  "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "설정 > 알림 > 알림 액세스 > CORTEX > 켜기, 그 다음 허용.",
- "Press again to erase everything on this device": "이 장치에서 모든 것을 삭제하려면 다시 누르십시오."
+ "Press again to erase everything on this device": "이 장치에서 모든 것을 삭제하려면 다시 누르십시오.",
+ "This build of CORTEX cannot ask for this permission.": "이 CORTEX 빌딩은 이 허락을 요청할 수 없습니다."
 }

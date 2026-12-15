@@ -246,11 +246,12 @@ for (const f of files) {
   if ([...got.keys()].some(k => !IDENTIFIERS.has(String(k).toLowerCase()))) {
     const vals = [...got].filter(([k]) => !IDENTIFIERS.has(String(k).toLowerCase())).map(([, v]) => v);
     const ins = new Map(), m2m = new Map();
-    const ask = async (route, into) => {
+    const ask = async (route, into, only) => {
+      const list = only || vals;
       try {
         const body = route === 'instruct'
-          ? { source: target, target: 'en', strings: vals, model: 'llama', max_tokens: 512 }
-          : { source: target, target: 'en', strings: vals };
+          ? { source: target, target: 'en', strings: list, model: 'llama', max_tokens: 512 }
+          : { source: target, target: 'en', strings: list };
         const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (route === 'instruct' ? 'translate-instruct' : 'translate'), {
           method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body),
         });
@@ -259,6 +260,14 @@ for (const f of files) {
       } catch (e) { console.log('note   ' + code + ': ' + route + ' reader ' + String(e.message).slice(0, 40)); }
     };
     await ask('instruct', ins);
+    /* The instruct reader sometimes answers with a canned sentence instead of a translation - on
+       2026-12-15 it returned out:null with raw "Insufficient Permissions" for a string that talks about a
+       permission, and the route reported translated: 0 - so the value came back with nothing to compare
+       and the cell was held as instruct-silent. That is a hiccup, not a refusal to answer, so the values
+       the first pass left unanswered are asked once more. A value still unanswered after the retry stays
+       unproven: this retries a bad answer, it does not lower the bar for a cell nobody could read. */
+    const unanswered = vals.filter((v) => { const r = ins.get(v); return !r || !r.out; });
+    if (unanswered.length) { console.log('retry  ' + code.padEnd(6) + unanswered.length + ' value(s) the instruct reader left unanswered'); await ask('instruct', ins, unanswered); }
     await ask('m2m', m2m);
     for (const [k, v] of [...got]) {
       if (IDENTIFIERS.has(String(k).toLowerCase())) continue;

@@ -1162,5 +1162,6 @@
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Bunu atlayın ve panel boş kalır: CORTEX yalnızca kendi bildirimlerini gösterir ve telefonunuzdan hiçbir şey ulaşmaz.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Gizlilik Politikası ve Kullanım Şartları, İngilizce ve Arapça.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "İletişim erişimi'nde CORTEX'i açın.Gri ise, ilk önce Uygulama bilgileri'ni açın: üç nokta, sonra Sınırlı ayarları izin.",
- "Turn on phone notifications - two screens": "Telefon bildirimlerini açın - iki ekran"
+ "Turn on phone notifications - two screens": "Telefon bildirimlerini açın - iki ekran",
+ "This build of CORTEX cannot ask for this permission.": "Bu CORTEX yapılandırması bu izni talep edemez."
 }

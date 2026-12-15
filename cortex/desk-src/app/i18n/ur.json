@@ -1158,5 +1158,6 @@
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "اس پر چلیں اور پینل خالی رہتا ہے: CORTEX صرف اپنے نوٹس دکھاتا ہے، اور آپ کے فون سے کچھ بھی اس تک رسائی حاصل نہیں کرتا.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "رازداری کی پالیسی اور استعمال کی شرائط، انگریزی اور عربی میں.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "نوٹس تک رسائی میں CORTEX کو چالو کریں. اگر یہ گرل ہو جائے تو، سب سے پہلے اپلی کیشن کی معلومات کھولیں: تین پوائنٹس، پھر محدود ترتیبات کی اجازت دیں.",
- "Turn on phone notifications - two screens": "ٹیلی فون نوٹس کو چالو کریں - دو سکرین"
+ "Turn on phone notifications - two screens": "ٹیلی فون نوٹس کو چالو کریں - دو سکرین",
+ "This build of CORTEX cannot ask for this permission.": "یہ CORTEX کی تعمیر اس اجازت کی درخواست نہیں کر سکتا."
 }

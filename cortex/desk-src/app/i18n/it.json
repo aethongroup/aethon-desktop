@@ -1161,5 +1161,6 @@
  "Press again to erase everything on this device": "Premere di nuovo per cancellare tutto su questo dispositivo",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Salta questo e il pannello rimane vuoto: CORTEX mostra solo le proprie notifiche, e nulla dal tuo telefono lo raggiunge.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Attivare CORTEX nell'accesso alle notifiche. Se è sbiadito, aprire prima le informazioni dell'app: i tre punti, quindi permettere impostazioni limitate. Fino a quel momento CORTEX mostra solo le proprie notifiche.",
- "Turn on phone notifications - two screens": "Attivare le notifiche telefoniche - due schermi"
+ "Turn on phone notifications - two screens": "Attivare le notifiche telefoniche - due schermi",
+ "This build of CORTEX cannot ask for this permission.": "Questa costruzione di CORTEX non può richiedere questo permesso."
 }

@@ -1162,5 +1162,6 @@
  "Press again to erase everything on this device": "Drücken Sie erneut, um alles auf diesem Gerät zu löschen",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Überspringen Sie dies und das Panel bleibt leer: CORTEX zeigt nur seine eigenen Benachrichtigungen an, und nichts von Ihrem Telefon erreicht es.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Die Datenschutzerklärung und die Nutzungsbedingungen, in Englisch und Arabisch. Sie öffnen in einer neuen Registerkarte.",
- "Turn on phone notifications - two screens": "Telefonbenachrichtigungen einschalten - zwei Bildschirme"
+ "Turn on phone notifications - two screens": "Telefonbenachrichtigungen einschalten - zwei Bildschirme",
+ "This build of CORTEX cannot ask for this permission.": "Dieses Build von CORTEX kann diese Erlaubnis nicht beantragen."
 }
