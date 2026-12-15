@@ -150,6 +150,23 @@ jobs:
           node tools/release/carrier-audit.mjs --selftest
           node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public
 
+      - name: No hashed file carries an id-shaped token the normalisation does not blank
+        # The carrier comparison above cannot see this one: it asks whether a tree carries the id its bytes
+        # derive, and a token that survives normalisation is part of the derivation, so the two agree while
+        # the id depends on a stamp. Measured 2026-12-15, ident-web/build.mjs carried the literal v0000000
+        # and the id included it. The audit runs the same walk and the same normaliser as the derivation,
+        # so it reports exactly what the id cannot see. Its own cases run first, including a planted tree
+        # where the normaliser stops covering the id shape, because a check whose failure is never exercised
+        # is a claim rather than a receipt.
+        run: |
+          set -uo pipefail
+          python3 tools/release/build-id.py --audit-self-test
+          rc=0
+          python3 tools/release/build-id.py --audit-fleet . > /tmp/id-audit.log 2>&1 || rc=$?
+          cat /tmp/id-audit.log
+          bash tools/release/gate-exit.sh "the id normalisation audit" "$rc" /tmp/id-audit.log
+
+
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
     # "the fleet is red again" into "there was a way to know before I pushed" - said at the moment the
