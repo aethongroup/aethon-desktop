@@ -32,8 +32,11 @@ on:
         default: ''
         type: string
 
+# contents: write, for the deployment record below: a line appended to tools/ci/surface-deployments.jsonl
+# and pushed, which is how the provenance check can trace this surface to this run. The deploy itself
+# writes nothing here.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: alhayat-pointer-site
@@ -58,6 +61,20 @@ jobs:
           path: site-repo
           token: ${{ secrets.RELEASE_TOKEN }}
           fetch-depth: 0
+
+      # The fleet's record of who deployed what. The deploy below makes the deployment; this checkout
+      # is what lets the run write the line that says so, in the repository the provenance check reads
+      # (tools/ci/surfaces.json names aethongroup/aethon-desktop as this surface's owner). One
+      # directory, so it costs a second and cannot drift from the recorder's own code.
+      - name: The record this run will write to, and the recorder that writes it
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/aethon-desktop
+          path: record
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/ci
 
       - name: The token read the tree, and the tree is the site
         shell: bash
@@ -253,3 +270,44 @@ jobs:
           print('  ' + last)
           sys.exit(1)
           PY
+
+      # The line that makes this deployment traceable. It is written AFTER the host has been read back
+      # above, so it cannot claim a deployment that did not land, and it carries this run's id and this
+      # site tree's commit. Without it the provenance check finds the host serving a deployment no
+      # workflow recorded - which is what it found for this surface on 2026-12-15:
+      #   FAIL: alhayat-789: the host is serving deployment b7488a01-... (069c1df6c808), which is not in
+      #   aethongroup/aethon-desktop/tools/ci/surface-deployments.jsonl
+      # The recorder refuses rather than guesses: if the host's newest production deployment is not this
+      # tree's commit, it says COULD-NOT-RUN and writes nothing.
+      - name: Record it, so provenance can trace this surface to this run
+        working-directory: record
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          rc=0
+          node tools/ci/record-deployment.mjs --surface alhayat-789 --project alhayat --from-host \
+            --commit "$(git -C ../site-repo rev-parse HEAD)" --run-id "$GITHUB_RUN_ID" \
+            --workflow alhayat-pointer-site.yml || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+        id: rec
+
+      - name: Commit the line
+        if: steps.rec.outputs.rc == '0'
+        working-directory: record
+        run: |
+          set -e
+          git config user.name 'aethon-ci-agent'
+          git config user.email 'ci@aethon.group'
+          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
+            echo 'nothing to commit: the line was already recorded'; exit 0
+          fi
+          git add tools/ci/surface-deployments.jsonl
+          git commit -m "surface record: alhayat-789 deployment from run $GITHUB_RUN_ID"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            git pull --rebase origin main
+          done
+          echo 'FAIL: could not push the record after three attempts'; exit 1
