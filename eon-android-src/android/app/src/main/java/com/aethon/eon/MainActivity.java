@@ -249,6 +249,15 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         mark("onCreate");
+        /* The shared sign-in return (tools/android/signin-return). EON's sign-in page is on
+           datumhq.pages.dev and its registered callback is on aethon-eon.pages.dev, so without this
+           Capacitor hands both to the system browser: the person signs in inside Chrome, the browser
+           keeps the code, and the app is never signed in. allowNavigation in capacitor.config.json
+           lets the sign-in page load inside the WebView; this component catches the navigation back
+           and hands the code to the page's own handler, so the token lands in this app's storage.
+           Registered before super.onCreate, which is when Capacitor builds the bridge. */
+        com.aethon.capacitor.signin.SigninReturnPlugin.configure("aethon-eon.pages.dev", "/auth");
+        registerPlugin(com.aethon.capacitor.signin.SigninReturnPlugin.class);
         super.onCreate(savedInstanceState);
         mark("bridge-ready");
         /* the WebView's own first drawn frame: a one-shot OnDrawListener, which needs no API level

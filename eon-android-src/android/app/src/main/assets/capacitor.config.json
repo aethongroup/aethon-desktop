@@ -11,5 +11,11 @@
 			"enabled": true
 		}
 	},
-	"backgroundColor": "#030c1b"
+	"backgroundColor": "#030c1b",
+	"server": {
+		"allowNavigation": [
+			"datumhq.pages.dev",
+			"aethon-eon.pages.dev"
+		]
+	}
 }
