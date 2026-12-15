@@ -2163,6 +2163,20 @@ jobs:
         with:
           node-version: '22'
 
+      # The explainer below lives in THIS repository (aethon-desktop) and this job only checks out
+      # site-datum, so on 2026-12-15 it reported a could-not-measure about a deploy that had in fact
+      # refused for a stated reason - a gate explained by nothing. Sparse, one directory, at the commit
+      # this run names, so the step that reads the reason always has the reader.
+      - name: Check out this repository's release tools, for the explainer
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          path: harness
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/release
+
       - name: Deploy the site from the tree it holds, then read the alias back
         # site-datum, not datumhq: datumhq is the Pages project's name, site-datum is the repository that
         # owns it. The datumhq repository's own deploy.sh refuses for exactly that reason - "site-datum
@@ -2182,7 +2196,25 @@ jobs:
           # allowed and how many paths it covered, so the run says what was let through, not that a gate
           # was turned off.
           LOOK_ALLOW_CLASS: i18n
-        run: sh tools/deploy.sh
+        # The step explains itself. On 2026-12-15 this deploy refused for a reason it printed plainly
+        # ("REFUSING TO STAMP: the tree carries changes the build did not make ... install/icons/sentrix.png")
+        # and the run could still not say why: the step after it went looking for an explainer that this
+        # job never checks out. A failure must not need a file that may not be there, and the deploy's own
+        # log is already on this runner - so its last lines are printed here, in the step that failed.
+        run: |
+          set -uo pipefail
+          rc=0
+          sh tools/deploy.sh || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            log=$(ls -t "${DEPLOY_LOG_DIR}"/*.log 2>/dev/null | head -1 || true)
+            if [ -n "${log:-}" ]; then
+              echo "::error::the site deploy exited $rc; the last 40 lines of $(basename "$log"):"
+              tail -40 "$log" | sed 's/^/  /'
+            else
+              echo "::error::the site deploy exited $rc and left no log in ${DEPLOY_LOG_DIR}; this step's own output above is the whole record"
+            fi
+          fi
+          exit "$rc"
 
       - name: Say in the run log why the site stopped
         # Four of 2026-12-12's failures took downloading an artifact to explain: tools/deploy.sh writes
@@ -2219,10 +2251,18 @@ jobs:
           # relative path resolved to a file that is not there and bash exited 127 before the case below
           # could classify anything: a gate that refused, explained by nothing. Resolved from the
           # workspace instead, and a missing explainer is could-not-measure (3), never a deploy that ran.
-          REASON_SH="$GITHUB_WORKSPACE/tools/release/deploy-log-reason.sh"
-          if [ ! -f "$REASON_SH" ]; then
-            echo "::error::the site deploy failed and the explainer $REASON_SH is not in this checkout, so the reason was not read. Could not measure, not a deploy that ran."
-            exit 3
+          # Two places, because one of them was wrong once: the harness checkout above, and this
+          # repository's own tree when the job happens to stand in it.
+          REASON_SH=""
+          for c in "$GITHUB_WORKSPACE/harness/tools/release/deploy-log-reason.sh" \
+                   "$GITHUB_WORKSPACE/tools/release/deploy-log-reason.sh"; do
+            [ -f "$c" ] && { REASON_SH="$c"; break; }
+          done
+          if [ -z "$REASON_SH" ]; then
+            # Not a second red: the deploy step already printed its own log's last lines, so the reason is
+            # in this run. Saying so, and saying where the reader should have been, is the whole job here.
+            echo "::warning::the site deploy failed and the explainer is in neither the harness checkout nor this tree, so the verdict was not classified - the deploy step's own log tail above is the reason."
+            exit 0
           fi
           bash "$REASON_SH" --self-test
           rc=0

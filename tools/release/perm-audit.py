@@ -65,6 +65,12 @@ def axml(data):
                     val = bool(dval)
                 elif dtype == 0x01:
                     val = 'ref:%d' % dval
+                elif dtype in (0x10, 0x11):
+                    # TYPE_INT_DEC and TYPE_INT_HEX come back as numbers, not as the number printed as a
+                    # string. Every other type here is text and stays text, but an integer attribute is a
+                    # number, and str() over it was the origin of a publish that died on "if code > top:"
+                    # with a str on one side on 2026-12-15: the APK's versionCode arrived as '20256'.
+                    val = int(dval)
                 else:
                     val = str(dval)
                 attrs[aname] = val

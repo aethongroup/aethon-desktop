@@ -144,6 +144,26 @@ def check(version, code, floor, floor_why="the recorded floor", scheme="minor100
     return want, problems
 
 
+def as_version_code(value, where):
+    """A versionCode as a number, or a ValueError naming the file, the field and the value it could not read.
+
+    read_apk used to hand back whatever the binary-manifest walk produced, and that walk prints every
+    non-string attribute with str(), so a versionCode arrived as the string "20256". Every comparison
+    downstream was then str against int. It surfaced on 2026-12-15 as a TypeError at
+    published-versioncode.py's "if code > top:" - the IDENT 2.2.56 publish died on the type, not on the
+    build, and the failure named neither the APK nor the field, so the run log had no subject.
+
+    The type is decided here, once, where the path is known, so anything that is not a number says which
+    file and which value instead of raising a traceback three frames later.
+    """
+    if value is None or isinstance(value, bool):
+        raise ValueError("version code %r in %s is not an integer" % (value, where))
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError("version code %r in %s is not an integer" % (value, where))
+
+
 def read_apk(path):
     """package, versionCode and versionName out of the APK's own manifest."""
     import importlib.util
@@ -158,7 +178,8 @@ def read_apk(path):
         data = z.read("AndroidManifest.xml")
     for name, attrs in mod.axml(data):
         if name == "manifest":
-            return attrs.get("package"), attrs.get("versionCode"), attrs.get("versionName")
+            return (attrs.get("package"), as_version_code(attrs.get("versionCode"), path),
+                    attrs.get("versionName"))
     raise ValueError("%s has no manifest element" % path)
 
 
@@ -177,7 +198,7 @@ def read_manifest(path):
         raise ValueError("%s has no <manifest> element" % path)
     a = root.attrib
     ns = "{http://schemas.android.com/apk/res/android}"
-    return a.get("package"), a.get(ns + "versionCode"), a.get(ns + "versionName")
+    return a.get("package"), as_version_code(a.get(ns + "versionCode"), path), a.get(ns + "versionName")
 
 
 def record(path, package, code):

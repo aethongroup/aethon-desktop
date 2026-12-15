@@ -12,7 +12,8 @@ that compares the artifact against a recorded fact instead of trusting the artif
 
 Three outcomes, and they are not the same news:
   exit 0  the build's versionCode is above the highest published one for this product
-  exit 1  it is not: the release that holds the higher number is named, with both numbers
+  exit 1  it is not: the release that holds the higher number is named, with both numbers - or the
+          build's own versionCode is not a number at all, which is a red naming the file and the value
   exit 3  the published releases could not be read: COULD-NOT-RUN naming the instrument, never a pass
 
 Usage:
@@ -91,14 +92,23 @@ def published(repo, family, token=None):
     return out
 
 
-def judge(code, published_list, scheme, checker):
-    """(ok, message). published_list is [(versionName, tag)]."""
+def judge(code, published_list, scheme, checker, where="the version code given"):
+    """(ok, message). published_list is [(versionName, tag)].
+
+    Both sides are read as numbers here. The APK's side used to arrive as a string - the binary-manifest
+    walk printed every non-string attribute with str() - so the comparison raised TypeError on 2026-12-15
+    and the IDENT 2.2.56 publish failed with no subject. A version code that is not a number now raises
+    the named ValueError check-versioncode.as_version_code builds, so the caller can print which file and
+    which value, and a numeric string is simply read as the number it is.
+    """
+    code = checker.as_version_code(code, where)
     if not published_list:
         return True, "nothing is published in this family yet, so there is no floor to rise above"
     best = None
     for version, tag in published_list:
         try:
-            c = checker.derive(version, scheme)
+            c = checker.as_version_code(checker.derive(version, scheme),
+                                        "the code %s derives to from %s" % (version, tag))
         except ValueError:
             continue
         if best is None or c > best[0]:
@@ -124,6 +134,11 @@ def self_test():
         ("the highest of several wins", 10999, [("1.9.9", "x-v1.9.9"), ("1.10.0", "x-v1.10.0")], "minor100", False),
         ("a thousand-scheme product rises", 19096, [("1.9.95", "x-v1.9.95")], "minor1000", True),
         ("a thousand-scheme product falls", 10995, [("1.9.95", "x-v1.9.95")], "minor1000", False),
+        # The defect of 2026-12-15: the APK's versionCode arrived as the string "20256" and the comparison
+        # raised TypeError, so the publish failed on a type instead of on a number. A numeric string is a
+        # number, and reading it as one is what makes the floor check able to say anything at all.
+        ("a version code that arrives as a string", "20256", [("2.2.55", "ident-android-v2.2.55")],
+         "minor100", True),
     ]
     for name, code, pubs, scheme, want in cases:
         ok, why = judge(code, pubs, scheme, checker)
@@ -131,6 +146,27 @@ def self_test():
         if ok != want:
             bad += 1
             print("     %s" % why)
+    # A value that is not a number at all must produce the named error, not a traceback: the message has to
+    # say which field and which value, because the run log is the only place a reader finds out why a
+    # publish stopped. A TypeError here is the 2026-12-15 defect again.
+    for junk in ("twenty thousand", None, True, "20256x"):
+        try:
+            judge(junk, [("2.2.55", "ident-android-v2.2.55")], "minor100", checker,
+                  where="apk/IDENT-Android-2.2.56-store.apk")
+        except ValueError as e:
+            msg = str(e)
+            ok = "is not an integer" in msg and "apk/IDENT-Android-2.2.56-store.apk" in msg
+            print("  %-42s %-5s %s" % ("%r is named, not a traceback" % (junk,), "pass" if ok else "FAILED",
+                                       "ok" if ok else msg))
+            if not ok:
+                bad += 1
+        except TypeError as e:
+            print("  %-42s %-5s FAILED (%r is still a traceback: %s)" % (junk, "pass", junk, e))
+            bad += 1
+        else:
+            print("  %-42s %-5s FAILED (accepted %r as a version code)" % (junk, "pass", junk))
+            bad += 1
+
     # a tag that is not this family's build tag is not a floor
     if version_from_tag("stash-android-v1.1.2", "stash-android-v") == "1.1.2" and \
        version_from_tag("stash-channel", "stash-android-v") is None and \
@@ -164,6 +200,12 @@ def main(argv=None):
     if args.apk:
         try:
             _package, code, _version = checker.read_apk(args.apk)
+        except ValueError as e:
+            # The artifact is the thing that is wrong, not the instrument: its versionCode is not a
+            # number, so it cannot be published. A red that names the file and the value, never a
+            # traceback, and never COULD-NOT-RUN - the APK was read and it says something unusable.
+            print("FAIL: %s, so this APK cannot be published" % e)
+            return 1
         except Exception as e:  # noqa: BLE001
             print("COULD-NOT-RUN: the APK's versionCode could not be read (%s), so nothing was compared" % e)
             return 3
@@ -181,7 +223,11 @@ def main(argv=None):
               "over the one on a phone is not known - %s" % e)
         return 3
 
-    ok, why = judge(code, pubs, args.scheme, checker)
+    try:
+        ok, why = judge(code, pubs, args.scheme, checker, where=(args.apk or "the version code given"))
+    except ValueError as e:
+        print("FAIL: %s, so this build cannot be published" % e)
+        return 1
     print(("PASS: " if ok else "FAIL: ") + why)
     return 0 if ok else 1
 
