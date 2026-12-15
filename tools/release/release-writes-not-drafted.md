@@ -149,6 +149,18 @@ What that does mean: the ordering is load-bearing. The mac leg must run before t
 release that does not exist yet. That is a fact about the family's sequencing, not about drafting, and it is why the
 row was wrong rather than the workflow.
 
+## Clobber sites found while drafting these
+
+The drafting work touches the same release steps that upload assets, and two of them replace bytes with `--clobber`:
+
+| workflow | what it does | why it is on this list rather than fixed here |
+|---|---|---|
+| nur-publish-from-build.yml | `gh release upload "$TAG" Nour.apk Nour.apk.txt --clobber` | Inside a draft this is a retry: nobody can fetch a draft. If the release is ever published and the step runs again it replaces bytes a person may already have. The refuse-by-name shape belongs there in its own change, not folded into the drafting one. |
+
+Fixed already, for the record: aethon-desktop's redline android and desktop publish paths, almahdy's build-proof APK
+publish, and overdrive's build.yml (which uploads to aethongroup/redline-downloads) all refuse by name now, exit 3 when
+the asset-name read fails, and name the file in the refusal.
+
 ## How to work this list
 
 One product per change, not one sweep. For each: make the create a draft, keep every upload inside the draft, and add
