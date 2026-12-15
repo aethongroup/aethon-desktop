@@ -75,9 +75,15 @@ fi
 APK=$(ls -t build/*.apk 2>/dev/null | head -1)
 [ -n "$APK" ] || { say "COULD-NOT-RUN: build.sh produced no APK"; exit 3; }
 say "built $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
-hook=$(strings "$APK" 2>/dev/null | grep -c 'NOTIFICATION_POSTED\|debug_create_room' || true)
+# Read the hook out of the DEX, not out of the APK file: an APK is a zip and classes.dex is deflated
+# inside it, so strings on the container reports what the container happens to store uncompressed and
+# not what the code contains. The first version of this check did exactly that and failed a build whose
+# hook was compiled in, which is a green turned red by the reader.
+HOOKDEX=$(mktemp -d)
+unzip -o -q "$APK" classes.dex -d "$HOOKDEX" 2>/dev/null || true
+hook=$(strings "$HOOKDEX/classes.dex" 2>/dev/null | grep -c 'NOTIFICATION_POSTED\|debug_create_room' || true)
 say "hook strings in the APK: ${hook:-0} (expect 2 in a debug build)"
-[ "${hook:-0}" -ge 2 ] || fail "the debug hook is not compiled in, so the rows cannot be staged and any green below would be about a different build"
+[ "${hook:-0}" -ge 2 ] || { say "FAIL: the debug hook is not compiled in - strings over the built classes.dex found ${hook:-0} of the two hook strings, so the rows cannot be staged and any green below would be about a different build"; exit 1; }
 
 adb shell svc power stayon true >/dev/null 2>&1
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
