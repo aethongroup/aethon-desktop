@@ -8,6 +8,10 @@
          MANAGE_EXTERNAL_STORAGE), overlay windows, usage stats and battery-optimisation exemption stay absent
          for the same reason, and the last four get an app rejected. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The self-updater: Updater.java opens a PackageInstaller session and falls back to ACTION_VIEW
+         with application/vnd.android.package-archive. Android 8+ refuses both from an app that does not
+         declare this, so without it the updater is code the system will not run. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
 <application
         android:allowBackup="true"

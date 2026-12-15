@@ -26,6 +26,10 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- In the shipped 5.16.3 APK but missing from this file, so the next build
          would have dropped it silently: the gate caught it (run 47817861597). -->
+    <!-- The self-updater: Updater.java opens a PackageInstaller session and falls back to
+         ACTION_VIEW with application/vnd.android.package-archive. Android 8+ refuses both from an app
+         that does not declare this, so without it the updater is code the system will not run. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <uses-feature android:name="android.hardware.touchscreen" />
