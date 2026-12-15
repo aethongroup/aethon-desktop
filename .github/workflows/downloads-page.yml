@@ -1223,21 +1223,8 @@ jobs:
     # !cancelled() so a skipped page job does not skip this one by itself, and the restore disjunct is
     # false on every run that does not name a run: a normal run takes the path it always took.
     if: ${{ !cancelled() && inputs.skip_deploy != 'true' && (inputs.restore_from_run != '' || (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes')) }}
-    # THE GROUP IS KEYED ON THE GENERATION, AND cancel-in-progress WAS NEVER THE PROBLEM.
-    # It was already false here and on every other group in this file; the next reader will look for that
-    # setting, so: the eviction came from GitHub's other rule - a group holds one running and one PENDING
-    # run, and every new arrival takes the pending slot from the one already waiting. With pushes arriving
-    # about once a minute, a queued deploy was evicted before it started, the run reported "cancelled", and
-    # the `edge` job below never got to run at all. Measured 2026-12-15: 49493966584 and 49495162126 both
-    # show a cancelled deploy, and the router deploy that waits on them timed out.
-    #
-    # Keyed on github.sha, the deploy and the `edge` job of ONE generation still serialise with each other,
-    # because they share this key, and two generations no longer evict each other: the earlier one finishes
-    # and the later one runs after it. Cloudflare serialises the project itself and the later generation
-    # still wins, which is what the queue was for. A retry of the same generation keeps the same key, so it
-    # waits behind the first deploy of that tree instead of deploying it twice at once.
     concurrency:
-      group: edge-deploy-${{ github.sha }}
+      group: edge-deploy
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -2033,10 +2020,8 @@ jobs:
     if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # Same generation-keyed group as the deploy job above: the edge check of a generation runs after that
-    # generation's deploy and never alongside it, while another generation's deploy does not evict it.
     concurrency:
-      group: edge-deploy-${{ github.sha }}
+      group: edge-deploy
       cancel-in-progress: false
     env:
       SITE: https://datum-dl.pages.dev
