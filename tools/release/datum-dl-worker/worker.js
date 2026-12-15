@@ -1931,12 +1931,17 @@ async function handle(request, env) {
       if (oneJson && oneJson.error === "lookup_failed") {
         /* Same rule as the aggregate route above: this answer is read by an update check, so an older
            cached row is a lie rather than a degradation. The byte routes keep their last-good. */
+        /* The sentence is the inner one when it has one. A fixed line here flattened two different
+           facts into the same words - "the release list could not be read" and "the list was read and
+           did not reach this family" - and on 2026-12-15 the second was published to the site as "no
+           build has been published yet" about a product with a published APK. An update check reads
+           this answer, so it has to say which of the two it is. */
         return jsonOut({
           error: "could_not_check",
           product: product,
           os: os,
           repo: repoFor(product),
-          message: "the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry.",
+          message: (oneJson.message && String(oneJson.message)) || ("the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry."),
           detail: oneJson
         }, 503);
       }
