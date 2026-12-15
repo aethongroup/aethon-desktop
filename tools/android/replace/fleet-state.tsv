@@ -2,36 +2,40 @@
 # reopen check said about them.
 #
 # The rule for this file: a row is only as good as its last reading. `published` is what the download feed
-# answered, `receiver in the bytes` is apk-facts.py run against the file the feed serves (not a tag, not a
-# source tree, not a manifest edited after the build), and `verdict` is the check's own line - never a summary
-# of it. A row whose published build carries no receiver says so in as many words, because that is the
-# finding, not a gap, and it is a sentence about the build lane rather than a failure of the mechanism.
+# answered. `receiver in the bytes` and `announcer in the bytes` are read out of the file the feed serves (not
+# a tag, not a source tree, not a manifest edited after the build): the receiver with apk-facts.py, the
+# announcer by its own string literals - "update-seen from=", "Updated to ", "package-times first" - which R8
+# keeps whatever it does to class names. `verdict` is the check's own line, never a summary of it.
 #
-# `announcer in the bytes` is the class the standard shape calls from the activity's onResume, the one that
-# says which version the app is on the next open. It reads yes only where that class name is in the dex, so a
-# yes is proof and a no is not: a product could carry the same behaviour written another way. Three builds read
-# yes today (LUCID 1.10.56, CORTEX 5.87.7, STASH 1.1.1); every other published build predates it.
+# AL-HAYAT is the exception to that second reading: its notice is written inline in MainActivity rather than in
+# an UpdateAnnouncer class, so its literals are "__ahUpdated", "AlHayatUpdate" and "seen.versionName". Its row
+# says which reading applies, so a no is never read as a fact when the shape was simply different.
+#
+# A row whose published build carries no receiver, or no announcer, says so in as many words: that is the
+# finding, not a gap, and it is a sentence about the build lane rather than a failure of the mechanism.
+# `announcer on main` answers a different question - whether a rebuild is enough or a commit still has to be
+# applied first - and it was read from the source on main, file by file.
 #
 # The standard receiver (all eleven): AfterUpdateReceiver writes the broadcast down, starts nothing and posts
-# nothing; UpdateAnnouncer, called from the activity's onResume, says which version the app is on the next
-# open. Measured basis: probe run 49538606922 (start refused on API 33 and 35; a notice only reaches a person
-# who granted the notice permission and taps it) and fleet run 49538381114 (six of eleven measured the refusal
+# nothing; the announcer, called from the activity's onResume, says which version the app is on the next open.
+# Measured basis: probe run 49538606922 (start refused on API 33 and 35; a notice only reaches a person who
+# granted the notice permission and taps it) and fleet run 49538381114 (six of eleven measured the refusal
 # naming their own uid, three measured no receiver in the bytes at all).
 
-product	package	receiver commit	published	receiver in the bytes	announcer in the bytes	verdict
-LUCID	com.aethon.lucid	8e5b010	1.10.56	yes (com.aethon.lucid.update.AfterUpdateReceiver)	yes	check 49562119750, expect=updated: updated - the package moved to 1.10.56; the data directory went 24 KB -> 1132 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
-PRISM	dev.aethongroup.prism	edbcdcf	1.0.131	yes (dev.aethongroup.prism.AfterUpdateReceiver)	no	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
-CORTEX	com.aethon.omniverse	8c64d73	5.87.7	yes (com.aethon.omniverse.AfterUpdateReceiver)	yes	check 49569486348, expect=updated: updated - the package moved to 5.87.7; the data directory went 24 KB -> 912 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
-EON	com.aethon.eon	a609d2f	1.12.26	yes (com.aethon.eon.AfterUpdateReceiver)	no	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
-ORION	com.aethon.orion	6b8bcb8	0.5.2	yes (com.aethon.orion.AfterUpdateReceiver)	no	check 49562304102, expect=updated: updated - the package moved to 0.5.2; the data directory went 24 KB -> 576 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
-ALMAHDY	com.aethon.almahdy	b76ab4d	1.0.24	NO - 0 receivers declared, none for MY_PACKAGE_REPLACED	no	check 49540965576, expect=updated: updated - the package moved to 1.0.24; the data directory went 24 KB -> 884 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
-NUR	com.aethon.nur	7ca7bf0	1.0.9	yes (com.aethon.nur.AfterUpdateReceiver)	no	check 49559014071, expect=updated: updated - the package moved to 1.0.9; the data directory went 24 KB -> 836 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
-FORGE	dev.aethongroup.forge	11ffa3e	1.0.42	NO - 0 receivers declared, none for MY_PACKAGE_REPLACED	no	fleet 49538381114, expect=reopened: did-not-come-back, this build declares NO receiver for MY_PACKAGE_REPLACED
-IDENT	app.sentrix	1682a6e	2.2.53	yes (.AfterUpdateReceiver)	no	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
-ALHAYAT	com.datum.alhayat	4c5caff9	2.7.6	only the old shape: com.datum.alhayat.RelaunchReceiver, nothing for MY_PACKAGE_REPLACED	no	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174). The published build predates the log-only receiver.
-STASH	com.aethon.stash	90049bf	1.1.1	yes (.AfterUpdateReceiver)	yes	check 49569580159, expect=updated: updated - the package moved to 1.1.1; the data directory went 24 KB -> 153544 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+product	package	receiver commit	published	receiver in the bytes	announcer in the bytes	announcer on main	verdict
+LUCID	com.aethon.lucid	8e5b010	1.10.56	yes (com.aethon.lucid.update.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49562119750, expect=updated: updated - the package moved to 1.10.56; the data directory went 24 KB -> 1132 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+PRISM	dev.aethongroup.prism	edbcdcf	1.0.131	yes (dev.aethongroup.prism.AfterUpdateReceiver)	no	yes - UpdateAnnouncer.announce() from onResume	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
+CORTEX	com.aethon.omniverse	8c64d73	5.87.7	yes (com.aethon.omniverse.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49569486348, expect=updated: updated - the package moved to 5.87.7; the data directory went 24 KB -> 912 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+EON	com.aethon.eon	a609d2f	1.12.26	yes (com.aethon.eon.AfterUpdateReceiver)	no	yes - UpdateAnnouncer.announce() from onResume	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
+ORION	com.aethon.orion	6b8bcb8	0.5.2	yes (com.aethon.orion.AfterUpdateReceiver)	no	yes - UpdateAnnouncer.announce() from onResume	check 49562304102, expect=updated: updated - the package moved to 0.5.2; the data directory went 24 KB -> 576 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+ALMAHDY	com.aethon.almahdy	b76ab4d	1.0.24	NO - no receiver declared for MY_PACKAGE_REPLACED	no	yes - UpdateAnnouncer.announce() from onResume	check 49540965576, expect=updated: updated - the package moved to 1.0.24; the data directory went 24 KB -> 884 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+NUR	com.aethon.nur	7ca7bf0	1.0.9	yes (com.aethon.nur.AfterUpdateReceiver)	no	yes - UpdateAnnouncer.announce() from onResume	check 49559014071, expect=updated: updated - the package moved to 1.0.9; the data directory went 24 KB -> 836 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
+FORGE	dev.aethongroup.forge	11ffa3e	1.0.42	NO - no receiver declared for MY_PACKAGE_REPLACED	no	yes - UpdateAnnouncer.announce() from onResume	fleet 49538381114, expect=reopened: did-not-come-back, this build declares NO receiver for MY_PACKAGE_REPLACED
+IDENT	app.sentrix	1682a6e	2.2.53	yes (.AfterUpdateReceiver)	no	yes - UpdateAnnouncer.announce() from onResume (android/sentrix)	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
+ALHAYAT	com.datum.alhayat	4c5caff9	2.7.6	yes, but it is the old shape: com.datum.alhayat.RelaunchReceiver	no	yes, written inline - MainActivity.showUpdateNoticeIfAny + window.__ahUpdated	fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174). The published build predates the log-only receiver.
+STASH	com.aethon.stash	90049bf	1.1.1	yes (.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49569580159, expect=updated: updated - the package moved to 1.1.1; the data directory went 24 KB -> 153544 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 
-# How to move a row: when a product's rebuild publishes, read the feed for its version, run apk-facts on the
-# file it serves, run the check on (previous published tag -> new tag) with expect=updated, and replace the
+# How to move a row: when a product's rebuild publishes, read the feed for its version, read both columns out of
+# the served file, run the check on (previous published tag -> new tag) with expect=updated, and replace the
 # verdict cell with the line the check printed. A product that has not published since its receiver commit
 # keeps the sentence it has - that is not a failure and must never be written as one.
