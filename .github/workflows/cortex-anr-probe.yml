@@ -34,7 +34,7 @@ permissions:
   actions: read
 concurrency:
   group: cortex-anr-probe-${{ github.sha }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   anr:
     runs-on: ubuntu-latest

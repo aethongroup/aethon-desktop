@@ -31,7 +31,7 @@ permissions:
 # re-run of its own commit.
 concurrency:
   group: cortex-gate-port-${{ github.sha }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   gate:
