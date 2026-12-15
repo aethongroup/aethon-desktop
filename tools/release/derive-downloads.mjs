@@ -1462,24 +1462,19 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
     const batch = await res.json();
     all.push(...batch);
     if (batch.length < 100) break;
-    if (stopBefore) {
-      /* The boundary has to be sound about PUBLICATION, not about creation, and the first version of this
-         line was not. On 2026-12-15 cortex-desktop-v5.87.4 was created 19:14:53Z on 14 Dec as a draft and
-         published 06:38:50Z on 15 Dec. The read stopped after page 1 because an older *created* release sat
-         on that page, the new release was never read, the cortex linux rows kept 5.87.1, and the site deploy
-         refused for an hour over a release that was correct. Two things make the boundary sound: a published
-         release counts at its published_at, and a draft counts as "could still become newer than the stop",
-         so a page carrying one keeps the read going. The cap below still bounds what that costs. */
-      const drafts = batch.filter((r) => r.draft).length;
-      const oldestPublished = batch.reduce((m, r) => {
-        const t = Date.parse(r.published_at || '');
-        return Number.isFinite(t) ? Math.min(m, t) : m;
-      }, Infinity);
-      if (drafts === 0 && Number.isFinite(oldestPublished) && oldestPublished < stopBefore) {
-        console.log(`release list for ${repo}: stopped at page ${page} of ${CAP} - it carries no draft, and its oldest published release is ${new Date(oldestPublished).toISOString()}, before the stop at ${new Date(stopBefore).toISOString()} (the earlier of the previous generation and the 24h window), so anything published since is already in the pages read`);
-        break;
-      }
-      if (drafts > 0) console.log(`release list for ${repo}: page ${page} carries ${drafts} draft(s), which can still publish into this window, so the read continues`);
+    /* THE READ DOES NOT STOP EARLY ANY MORE, and this is why. The releases list is ordered by creation,
+       and a release here is routinely created as a draft days before it is published: on 2026-12-15
+       cortex-desktop-v5.87.4 was created 19:14:53Z on 14 Dec and published 06:38:50Z on 15 Dec, and
+       cortex-desktop-v5.87.4-r51 was created before 01:29 on 14 Dec and published 20:03 that evening.
+       Both sit past any page whose boundary is drawn by creation, so a stop on "the page's oldest entry
+       is before the previous generation" missed both - once as the original rule, and again as a version
+       that stopped on a page carrying no draft, because the workflow's token cannot see drafts at all.
+       There is no page boundary that is sound for "published since", so the read takes the whole list:
+       the cap bounds it, and the list is five pages today, which is a cost this repository can pay for a
+       feed that cannot silently miss a release. stopBefore is still computed and printed, so a reader can
+       see where a stop would have fallen and what it would have skipped. */
+    if (stopBefore && page === 1) {
+      console.log(`release list for ${repo}: reading every page, because no page boundary is sound for "published since" (a stop would have fallen at ${new Date(stopBefore).toISOString()})`);
     }
     if (page === CAP) {
       if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
