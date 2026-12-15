@@ -39,7 +39,12 @@ for S in 113 109; do
        [ "$VC" = 0 ] && VC=$V ;;
   esac
 done
-[ "$VC" = 1 ] && [ "$RC" = 0 ] && RC=1
+# A MEASURED FAIL OUTRANKS A COULD-NOT-RUN, and this line is where that is decided. Measured 2026-12-15
+# on run 49429311764: the gate returned 3 from a row it could not measure, verse continuity then measured
+# a 51 ms boundary against a 30 ms bar, and this wrapper exited 3 - so the run wore "could not run" while
+# its own log carried a red about the app. A defect that was measured is the strongest thing here; a
+# could-not-run is the weakest. So a measured FAIL sets RC to 1 whatever RC was.
+[ "$VC" = 1 ] && RC=1
 
 # The offline path, in the same session: does "Available offline" mean anything in the packaged app?
 # offline.js checks window.caches and not whether a service worker controls the page, and in the package
@@ -57,7 +62,7 @@ bash "$HERE/offline-path.sh" || OF=$?
 case "$OF" in
   0) echo "PASS [offline path] a downloaded surah played with the phone in flight mode" ;;
   1) echo "FAIL [offline path] nothing played with the network off, so the download card claims what the package cannot do"
-     [ "$RC" = 0 ] && RC=1 ;;
+     RC=1 ;;
   *) echo "NOT MEASURED [offline path] the row could not measure it (exit $OF), named here so it cannot be read as a pass"
      [ "$RC" = 0 ] && RC=$OF ;;
 esac
