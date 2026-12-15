@@ -1636,20 +1636,12 @@ var PAGE_PLATFORMS = [
 /* The name a person reads. The document carries a label per product, and three of them are the route
    name in lower case (nur, alhayat, ferry), so those three are named here rather than shown as they
    are filed. A product added later falls back to the document's label, then to its own name. */
-var PAGE_LABELS = { alhayat: "Al-Hayat", "alhayat-room": "Al-Hayat Room", nur: "NUR", ferry: "FERRY" };
-
-/* One line under the name, because two products can share a family of names and a list of them is a coin
-   toss for whoever is holding the phone. Written from the difference main stated on 2026-12-15: alhayat is
-   the classroom and its code editor, alhayat-room is the room you join with a code. If the document ever
-   carries a description per product, this map goes and the page reads that field instead - the page is
-   allowed its own markup, not its own facts about what a product is. */
-var PAGE_DESCRIPTIONS = {
-  alhayat: "The classroom: lessons, a code editor and your progress.",
-  "alhayat-room": "The room you join with a code: chat, screen share and voice."
-};
-
+/* The name and the one-line description come from the generated document, not from this file. They were
+   here for a day - two products whose names a person could not tell apart needed a line each - and a copy
+   of a fact inside the page is a second place for it to go wrong. The feed carries label and description
+   now; this reads them and nothing else. A product with no description gets no line rather than an
+   invented one, and pageLabel falls back to the product's own name so a new product still has a title. */
 function pageLabel(doc, key) {
-  if (PAGE_LABELS[key]) return PAGE_LABELS[key];
   var p = doc && doc.products && doc.products[key];
   if (p && p.label) return p.label;
   return String(key).toUpperCase();
@@ -1763,7 +1755,8 @@ async function productPage(request, env, product, refresh) {
                      : "Nothing of " + label + " is published for download yet.";
   if (mine === "ios") sub = label + " has no iOS build. The platforms it does build are listed below.";
   var body = "<h1>" + escHtml(label) + "</h1>";
-  if (PAGE_DESCRIPTIONS[key]) body += "<p class=\"what\">" + escHtml(PAGE_DESCRIPTIONS[key]) + "</p>";
+  var described = read.doc.products && read.doc.products[key] && read.doc.products[key].description;
+  if (described) body += "<p class=\"what\">" + escHtml(described) + "</p>";
   body += "<p class=\"sub\">" + escHtml(sub) + "</p>";
 
   if (primary && primary.row) {

@@ -1254,7 +1254,19 @@ const canonical = R.canonical;    // old key -> the key the routes use today
 const LABEL = {
   cortex: 'CORTEX', forge: 'FORGE', eon: 'EON', lucid: 'LUCID', ident: 'IDENT',
   prism: 'PRISM', redline: 'REDLINE', almahdy: 'ALMAHDY', orion: 'ORION', stash: 'STASH',
-  'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)'
+  'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)',
+  /* These four fell through to the product name, so the feed said "alhayat", "nur" and "ferry" and the
+     door's page showed them as filed rather than as named. The name a person reads belongs here, once. */
+  alhayat: 'Al-Hayat', 'alhayat-room': 'Al-Hayat Room', nur: 'NUR', ferry: 'FERRY'
+};
+
+/* What a product is for, in one line, in the feed rather than in the page that shows it. The page carried
+   its own copy of this for two products, which is two facts about one thing; the feed carries it now and
+   the page reads it. A product with no entry shows no line rather than a sentence nobody wrote, and the
+   generation names it in its output so an entry added later is visible rather than silent. */
+const DESCRIPTION = {
+  alhayat: 'The classroom: lessons, a code editor and your progress.',
+  'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -3079,6 +3091,7 @@ for (const product of Object.keys(PRODUCTS)) {
     generated, staleAfter, generator: GENERATOR,
     platforms
   };
+  if (DESCRIPTION[product]) body.description = DESCRIPTION[product];
   if (Object.keys(unavailable).length) body.unavailable = unavailable;
   /* A product with no build has to say so in the feed. Until 2026-12-11 it did not: orion-sim was
      written with "platforms": {} and nothing else, and an empty map is indistinguishable from a typo, a
