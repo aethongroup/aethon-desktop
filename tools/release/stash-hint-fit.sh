@@ -19,7 +19,9 @@ PLAT=${PLAT:?PLAT is android.jar}
 BT=${BT:?BT is the build-tools directory}
 OUT=${OUT:-$PWD/hintfit}
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-LOCALES="ml ta hu el ka ja"
+# fi, hu, el, ta, ml and ja are the six the wrapping question was asked about; ka was already here from the
+# first run and stays, because dropping a locale from a list is how a row stops being measured.
+LOCALES="fi hu el ta ml ja ka"
 FAILS=0; NM=0
 say() { echo "$*" | tee -a "$OUT/probe.txt"; }
 fail() { say "FAIL: $*"; FAILS=$((FAILS+1)); }
@@ -95,6 +97,12 @@ grep -q Success "$OUT/install-harness.txt" || { say "COULD-NOT-RUN: the harness 
 adb uninstall com.aethon.stash >/dev/null 2>&1
 adb install -r "$APK" > "$OUT/install-stash.txt" 2>&1
 grep -q Success "$OUT/install-stash.txt" || { say "COULD-NOT-RUN: the published apk did not install: $(tail -2 "$OUT/install-stash.txt")"; exit 3; }
+# The first run of 1.1.1 measured a permission dialog instead of the field: at scale 1.0 the dump carried
+# ALLOW and DON'T ALLOW and no EditText, so the control row was not a control at all. The dialog is the
+# notification ask, so it is answered before anything is measured - this row is about the field, not about
+# the ask, and the ask has its own gate.
+adb shell pm grant com.aethon.stash android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell appops set com.aethon.stash POST_NOTIFICATION allow >/dev/null 2>&1 || true
 
 # The layout, read off the screen at one scale: the field's own bounds, the screen, and every clickable node
 # that has a label, so the buttons under the field can be compared between the two scales.
@@ -136,6 +144,27 @@ for scale in 1.0 1.3; do
   adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
   sleep 8
   dump_layout "$scale" | tee -a "$OUT/layout-$scale.txt"
+  adb exec-out screencap -p > "$OUT/screen-$scale.png" 2>/dev/null || say "NOT MEASURED: no screenshot at scale $scale"
+  [ -s "$OUT/screen-$scale.png" ] || say "NOT MEASURED: the screenshot at scale $scale is empty"
+  # The same screen in each locale, so the wrap can be looked at and not only computed. Per-app locale is an
+  # API 33 command; where the device refuses it the row is named as not measured rather than skipped quietly.
+  for loc in $LOCALES; do
+    if adb shell cmd locale set-app-locales com.aethon.stash --locales "$loc" >/dev/null 2>&1; then
+      adb shell am force-stop com.aethon.stash >/dev/null 2>&1
+      sleep 1
+      adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
+      sleep 5
+      dump_layout "$scale-$loc" | tee -a "$OUT/layout-$scale-$loc.txt"
+      adb exec-out screencap -p > "$OUT/screen-$scale-$loc.png" 2>/dev/null || true
+    else
+      nm "the device refused a per-app locale ($loc) at scale $scale, so that row was not photographed"
+      break
+    fi
+  done
+  adb shell cmd locale set-app-locales com.aethon.stash --locales "" >/dev/null 2>&1 || true
+  adb shell am force-stop com.aethon.stash >/dev/null 2>&1
+  adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
+  sleep 4
   adb shell am force-stop com.aethon.stash >/dev/null 2>&1
   adb logcat -c >/dev/null 2>&1
   adb shell am start -n app.hintfit/.Measure >/dev/null 2>&1
