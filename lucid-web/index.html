@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="vd16d8b8">
-<meta name="build" content="vd16d8b8">
+<meta name="lucid-build" content="v0080391">
+<meta name="build" content="v0080391">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -585,6 +585,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       check:function(){return P.check().then(unwrap)},
       download:function(){return P.download().then(unwrap)},
       openInstallPermission:function(){return P.openInstallPermission()},
+      /* The system's notification sheet, raised from the page at the moment it is needed. The phone
+         build has carried the method since 10b37fa; a build that predates it simply has nothing to
+         call, which is why this is guarded rather than assumed. */
+      askNotifications:function(){return (P.askNotifications?P.askNotifications():Promise.resolve({}))},
       onState:function(cb){try{P.addListener('state',function(e){cb(unwrap(e))})}catch(e){}}};
   }
   var ANDROID=(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LucidUpdate)
@@ -653,6 +657,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
          asking for a download that was never offered. */
       if(state.status==='unknown'){manual=true;return D.check().then(function(s){var r=adopt(s);manual=false;return r}).catch(function(){manual=false;return snap()})}
       if(state.status==='error'){state.status='applying';return D.check().then(function(s){return (s&&s.status==='available')?D.download():s}).then(adopt).catch(function(){state.status='error';return snap()})}
+      /* Ask for notifications here, where there is a reason to: the notice this update will post is
+         exactly what the grant is for. Fire-and-forget - the download must not wait on a sheet, and a
+         refusal must not stop the install. */
+      try{ if(D&&D.askNotifications) D.askNotifications().catch(function(){}) }catch(e){}
       state.status='applying';return D.download().then(adopt).catch(function(){state.status='error';return snap()})};
     D.onState(function(s){otaNote('pushed');adopt(s)});
     otaNote('listening',{state:typeof D.state,check:typeof D.check});
