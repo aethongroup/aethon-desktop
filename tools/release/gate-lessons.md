@@ -3241,3 +3241,22 @@ values are recorded in `tools/release/i18n-single-reader-written.jsonl`, one lin
 translated it back and kept the source's sense, the instruct reader did not answer, and the cell was NOT proven
 by two readers. The file is append-only because four processes rewriting one JSON object lost an entry on the
 day it was introduced. Count the lines before quoting a total.
+
+## A lock on the write is not a lock on the record (measured 2026-12-15)
+
+Two processes appending to one JSON record lost half the entries. The first fix was a lock around the write,
+and it still lost them: both processes had already read the same copy, so the second one wrote back a stale
+view of a record it thought it owned. The test that proved it is two processes doing forty read-modify-write
+rounds through the helper: twenty survived.
+
+tools/release/record-write.mjs now offers the two shapes that do work, and a record must pick one:
+- appendRecord(): a log, one JSON object per line. No read-modify-write, so concurrent writers cannot lose
+  each other's lines. This is the default for anything several lanes write.
+- updateRecordLocked(): one object that has to stay one object. The lock covers the read, the mutation and the
+  write, then renames a temp file into place. A stale .lock from a crash fails loudly after the bounded wait
+  instead of hanging or clobbering.
+
+The i18n records now in that shape: i18n-single-reader-written.jsonl (append), served-i18n-known.json
+(updateRecordLocked, via the gate's --record-keyset), and the ai-spend ledger (append, already). The parity
+debt records are rewritten only by a deliberate rebuild, so they are a git conflict rather than a silent loss -
+but the same rule applies to anything new.

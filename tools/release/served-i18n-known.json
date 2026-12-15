@@ -5,7 +5,7 @@
  "asked_keys": {
   "count": 332,
   "sha256": "f0e08d7611c2eb5d310ef9bd7b1b5be66759e685eafd005c3561650816848ebd",
-  "recorded_at": "2026-12-15T08:21:22.847Z"
+  "recorded_at": "2026-12-15T10:27:48.340Z"
  },
  "owner": "the language lane",
  "measured": "Integration recheck: held am-ET is byte-identical and still misses both keys; 453 total, of which 48 are in the offered set. 2026-12-15, i18n-served-gate.mjs against a local server over lucid-web/ after the identifier fill (OK, declared in i18n-stays-english.json, 91 packs, no route call) and the instructed fill of \"This build cannot open a name field here\": 41 recorded problem(s), 452 missing string(s). Lowered to what this run measured.",
