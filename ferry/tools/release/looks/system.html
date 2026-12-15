@@ -157,7 +157,8 @@ body[data-state="during"] .corner{border-color:var(--accent)}
 .zone{position:relative; height:320px; border:2px dashed var(--line); border-radius:12px; display:flex; flex-direction:column;
   align-items:center; justify-content:center; gap:var(--s2); overflow:hidden; transition:border-color var(--dur) var(--ease)}
 body[data-state="during"] .zone{border-style:solid; border-color:var(--accent)}
-.zone .liq{position:absolute; inset-inline:0; bottom:0; height:0; background:var(--accent-soft); transition:height 140ms linear}
+.zone .liq{position:absolute; inset-inline:0; bottom:0; height:0; background:rgba(43,75,255,.05);
+  border-top:2px solid var(--accent); transition:height 140ms linear}
 .zone .zlab{position:relative; font-size:15px}
 .zone .zsub{position:relative; font-size:12px; color:var(--muted)}
 
@@ -200,7 +201,7 @@ body[data-state="sending"] .corner{border-color:var(--accent)}
 body[data-state="sending"] .zone{border-style:solid; border-color:var(--accent)}
 /* 10 poster */
 .post{flex:1; display:flex; flex-direction:column; justify-content:center; position:relative}
-.bigaddr{font-size:44px; line-height:1.02; letter-spacing:-.03em; direction:ltr; text-align:right;
+.bigaddr{font-size:38px; line-height:1.02; letter-spacing:-.03em; direction:ltr; text-align:right;
   white-space:nowrap; font-weight:400}
 .bigaddr em{font-style:normal; color:var(--accent)}
 .huge{font-size:96px; line-height:.9; letter-spacing:-.045em; direction:ltr; text-align:start; font-family:var(--f-text)}
@@ -301,7 +302,7 @@ const S = {
   during: `
   <div style="padding-top:var(--s6)"><div class="micro">جارٍ الإرسال إلى Pixel-7</div></div>
   <div class="one">
-    <div style="display:flex;align-items:baseline;gap:var(--s1)"><span class="huge" data-pctnum>0</span>
+    <div style="display:flex;align-items:baseline;gap:var(--s1);direction:ltr"><span class="huge" data-pctnum>0</span>
       <span style="font-size:36px;letter-spacing:-.02em">%</span></div>
     <div class="fill" style="height:2px;width:100%;margin-top:var(--s5)"><i data-fill></i></div>
     <div class="small" style="margin-top:var(--s3)">${num('holiday-clip.mp4')} · باقي <span data-eta></span> ث</div>
@@ -499,8 +500,7 @@ const S = {
   before: `
   <div style="padding-top:var(--s6)"><div class="micro">Ferry · عنوان هذا الهاتف</div></div>
   <div class="post">
-    <div class="bigaddr">192.168.1.42</div>
-    <div class="bigaddr" style="color:var(--accent);margin-top:var(--s1)">:8080</div>
+    <div class="bigaddr">192.168.1.42<em style="font-style:normal;color:var(--accent)">:8080</em></div>
     <div style="height:1px;background:var(--ink);margin-top:var(--s5)"></div>
     <div style="display:flex;justify-content:space-between;margin-top:var(--s3)" class="small">
       <span>واي فاي المنزل</span><span>${num('2')} أجهزة</span></div>
@@ -638,8 +638,7 @@ const SENDING = {
 '10': `
   <div style="padding-top:var(--s6)"><div class="micro">Ferry · بانتظار القبول</div></div>
   <div class="post">
-    <div class="bigaddr">192.168.1.42</div>
-    <div class="bigaddr" style="color:var(--accent);margin-top:var(--s1)">:8080</div>
+    <div class="bigaddr">192.168.1.42<em style="font-style:normal;color:var(--accent)">:8080</em></div>
     <div style="height:1px;background:var(--ink);margin-top:var(--s5);position:relative">
       <span style="position:absolute;inset-block:0;inset-inline-start:0;width:8%;background:var(--accent)"></span></div>
     <div style="display:flex;justify-content:space-between;margin-top:var(--s3)" class="small">
