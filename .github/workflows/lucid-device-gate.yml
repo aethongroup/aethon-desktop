@@ -136,7 +136,13 @@ jobs:
           cat /tmp/verdict.txt
           # The adapter, so a gate that could not measure reads as 3 with its own sentence rather than
           # as an ordinary red: the same translation every other gate in this repo goes through.
-          bash tools/release/gate-exit.sh "the LUCID device gate" "$rc" /tmp/verdict.txt || exit $?
+          #
+          # It is given the GATE'S code, not the summariser's. verdict-summary.sh exits 0 whenever it managed
+          # to print a sentence, so passing its return code told the translator "pass" for every outcome this
+          # gate ever had: run 49592481163 carried "NOT RUN (exit 78)" and, two lines later, "gate: the LUCID
+          # device gate passed". The summariser's own code is used only when the gate wrote none (GATE_EXIT
+          # absent), which is its 3 - nothing was measured.
+          bash tools/release/gate-exit.sh "the LUCID device gate" "${GATE_EXIT:-$rc}" /tmp/verdict.txt || exit $?
 
       - name: Keep the evidence, whatever happened
         if: always()
