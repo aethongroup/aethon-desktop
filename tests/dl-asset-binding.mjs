@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { graphqlResponse, noteGap, reportGaps } from './lib/github-graphql.mjs';
 
 const SRC = 'tools/release/datum-dl-worker/worker.js';
 const REDIRECTS = 'tools/release/datum-dl-worker/public/_redirects';
@@ -37,7 +38,8 @@ const RELEASES = [
 
 let FEED_DOWN = false;
 
-globalThis.fetch = async (input) => {
+const harnessGaps = new Set();
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   if (u.hostname === 'github.com' && u.pathname.includes('/releases/download/')) {
@@ -60,6 +62,8 @@ globalThis.fetch = async (input) => {
   }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (FEED_DOWN) return json({ message: 'upstream is having a moment' }, 500);
+  /* The endpoint the worker actually reads the list from, answered from this fixture's own RELEASES. */
+  if (u.pathname === '/graphql') return graphqlResponse(json, RELEASES, init);
   if (u.pathname.endsWith('/releases')) {
     const page = Number(u.searchParams.get('page') || '1');
     return json(page === 1 ? RELEASES : []);
@@ -73,6 +77,7 @@ globalThis.fetch = async (input) => {
     const r = RELEASES.find((x) => x.tag_name === tag);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
+  noteGap(u, harnessGaps);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 
@@ -216,7 +221,9 @@ ok(unboundRule('/latest/stash/android https://aethon-dl.aethongroup.workers.dev/
 ok(unboundRule('/latest/stash/android https://aethon-dl.aethongroup.workers.dev/gh/' + REPO + '/stash-android-v1.0.13/stash.apk 302') === null, 'and a bound rule passes');
 
 if (failures) {
+  reportGaps(harnessGaps);
   console.log('\nFAIL: ' + failures + ' assertion(s) failed');
   process.exit(1);
 }
+if (reportGaps(harnessGaps)) process.exit(1);
 console.log('\nPASS: the binding rule holds - a name alone is refused, each tag selects its own bytes, and neither the cache nor a static rule can choose by filename');

@@ -26,6 +26,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { graphqlResponse } from './lib/github-graphql.mjs';
 import { pathToFileURL } from 'node:url';
 
 /* --worker points these cases at another version of the file, so the rule they hold can be shown to fail
@@ -50,12 +51,15 @@ let routerDown = false;
 let routerDownDoc = false;
 let calls = [];
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
-globalThis.fetch = async (input) => {
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   calls.push(u.href);
   if (u.href.startsWith(DOC)) return routerDownDoc ? json({ message: 'document down' }, 503) : json(DOCUMENT);
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (routerDown) return json({ message: 'API rate limit exceeded' }, 403, { 'x-ratelimit-remaining': '0' });
+  /* The list is read by cursor over GraphQL now; without this branch every read fell through to the
+     not-stubbed 500 and the cases measured the stub. */
+  if (u.pathname === '/graphql') return graphqlResponse(json, RELEASES, init);
   if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? RELEASES : []);
   if (u.pathname.includes('/git/matching-refs/tags/')) {
     const p = decodeURIComponent(u.pathname.split('/git/matching-refs/tags/')[1]);

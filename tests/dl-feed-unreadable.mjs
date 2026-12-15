@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { graphqlResponse } from './lib/github-graphql.mjs';
 
 const SRC = process.env.DL_WORKER_SRC || 'tools/release/datum-dl-worker/worker.js';
 const FEED_STATUS = Number(process.env.DL_FEED_STATUS || '403');
@@ -66,7 +67,16 @@ ok(sha.json && /not a statement that nothing is published/.test(String(sha.json.
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
-  if (u.hostname === 'api.github.com') return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+  /* A clean read of an empty feed, in the shape the worker asks for: the GraphQL endpoint, since the list
+     is read by cursor now. Answering '[]' here was a REST answer to a GraphQL question, and the worker
+     read it as a feed it could not parse. */
+  if (u.hostname === 'api.github.com') {
+    if (u.pathname === '/graphql') {
+      return new Response(JSON.stringify({ data: { repository: { releases: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+  }
   return new Response('not stubbed', { status: 500 });
 };
 const tmp2 = path.join(os.tmpdir(), 'dl-worker-empty-' + process.pid + '.mjs');
@@ -81,10 +91,11 @@ globalThis.fetch = realFetch;
 // properly - the failure being tested is the cache, not the feed.
 const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.invalid/' + tag, draft: false, prerelease: false, published_at: at, assets: assets.map((n) => ({ name: n, size: 1 })) });
 const GOOD = [rel('lucid-desktop-v1.10.15', ['LUCID.Setup.1.10.15.exe'], '2026-12-11T08:00:00Z')];
-globalThis.fetch = async (input) => {
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (b, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { 'content-type': 'application/json' } });
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  if (u.pathname === '/graphql') return graphqlResponse(json, GOOD, init);
   if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? GOOD : []);
   if (u.pathname.includes('/git/matching-refs/tags/')) return json(GOOD.map((r) => ({ ref: 'refs/tags/' + r.tag_name })));
   if (u.pathname.includes('/releases/tags/')) return json(GOOD[0]);
