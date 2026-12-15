@@ -19,11 +19,11 @@ CORTEX	com.aethon.omniverse	8c64d73			2026-12-15T15:30Z	5.87.4		fleet 4953838111
 EON	com.aethon.eon		a609d2f			2026-12-15T15:30Z	1.12.26		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
 ORION	com.aethon.orion	6b8bcb8			2026-12-15T15:30Z	0.5.2		fleet 49538381114 measured 0.5.0->0.5.1: no receiver in those bytes. 0.5.2 carries one and is published; not yet checked.
 ALMAHDY	com.aethon.almahdy	b76ab4d			2026-12-15T15:30Z	1.0.24		check 49540965576, expect=updated: updated - the package moved to 1.0.24; the data directory went 24 KB -> 884 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
-NUR	com.aethon.nur		7ca7bf0			2026-12-15T15:30Z	1.0.8		fleet 49538381114, expect=reopened: did-not-come-back, this build declares NO receiver for MY_PACKAGE_REPLACED
+NUR	com.aethon.nur		7ca7bf0			2026-12-15T15:30Z	1.0.9		check 49559014071, expect=updated: updated - the package moved to 1.0.9; the data directory went 24 KB -> 836 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 FORGE	dev.aethongroup.forge	11ffa3e			2026-12-15T15:30Z	1.0.42		fleet 49538381114, expect=reopened: did-not-come-back, this build declares NO receiver for MY_PACKAGE_REPLACED
 IDENT	app.sentrix		1682a6e			2026-12-15T15:30Z	2.2.53		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174)
 ALHAYAT	com.datum.alhayat	4c5caff9		2026-12-15T09:59Z	2.7.6		fleet 49538381114, expect=reopened: did-not-come-back, refused (Abort background activity starts from 10174). The published build predates the log-only receiver.
-STASH	com.aethon.stash	90049bf			2026-12-15T12:33Z	1.1.0		fleet 49538381114, expect=reopened: not a verdict - install exit 1, ABI-specific assets would not replace each other. 1.1.1 built from 90049bf and refused by the release's single-ABI guard (run 49551415947); the build lane has it.
+STASH	com.aethon.stash	90049bf			2026-12-15T12:33Z	1.1.0		not a verdict, and not a defect: the bytes the feed serves today (tag stash-android-v1.1.0-r2, stash.apk) carry NO receiver for MY_PACKAGE_REPLACED - read out of the published file, so those bytes predate 90049bf. 1.1.1 built from 90049bf and refused by the release's single-ABI guard (run 49551415947); the build lane has it.
 
 # How to move a row: when a product's rebuild publishes, read the feed for its version, run the check on
 # (previous published tag -> new tag) with expect=updated, and replace the verdict cell with the line the check
