@@ -80,6 +80,7 @@ if (!fs.existsSync('ident-console/dist/worker.mjs')) {
 function sweep() {
   let bad = 0, couldNotRun = 0;
   const failed = [];
+  const details = [];
   for (const c of CHECKS) {
     try {
       const out = c.run();
@@ -89,10 +90,22 @@ function sweep() {
       const out = String((e.stdout || '') + (e.stderr || '')).trim();
       const notRun = e.status === 3 || /COULD-NOT-MEASURE/.test(out);
       if (notRun) { couldNotRun++; console.log(`COULD-NOT-RUN ${c.name}\n${out}`); }
-      else { bad++; failed.push(c); console.log(`FAIL  ${c.name}\n${out || e.message}`); }
+      else {
+        bad++; failed.push(c);
+        /* The generator's own refusal line, kept so the summary at the end can name the copy and both
+           digests again: the last lines of a failed step are what a reader sees first, and "2 stale" on
+           its own says neither which copies nor how far off they are. */
+        const lines = (out || e.message).split('\n').map((l) => l.trim()).filter(Boolean);
+        const first = lines.find((l) => l.startsWith('FAIL')) || lines[0] || '';
+        /* Both digests, always: the copy's and what the generator builds now. They are usually on their
+           own lines under the refusal, so they are carried rather than assumed to be inside it. */
+        const dig = lines.filter((l) => l.includes('sha256')).slice(0, 2).join(' | ');
+        details.push(`${c.name}: ${first}${dig && !first.includes('sha256') ? '\n      ' + dig : ''}`);
+        console.log(`FAIL  ${c.name}\n${out || e.message}`);
+      }
     }
   }
-  return { bad, couldNotRun, failed };
+  return { bad, couldNotRun, failed, details };
 }
 
 function applyFixes(checks) {
@@ -112,7 +125,7 @@ function applyFixes(checks) {
   return { ran, skipped };
 }
 
-let { bad, couldNotRun, failed } = sweep();
+let { bad, couldNotRun, failed, details } = sweep();
 
 if (update && failed.length) {
   const { skipped } = applyFixes(failed);
@@ -121,15 +134,21 @@ if (update && failed.length) {
   }
   /* Two passes at most: a page built from a bundle that was itself stale is the case the order above
      fixes, and if a second pass still fails, the generator is the thing to look at, not the copy. */
-  ({ bad, couldNotRun, failed } = sweep());
+  ({ bad, couldNotRun, failed, details } = sweep());
   if (failed.length) {
     const { skipped: again } = applyFixes(failed);
-    ({ bad, couldNotRun, failed } = sweep());
+    ({ bad, couldNotRun, failed, details } = sweep());
     if (again.length) console.log(`still no regeneration command for: ${again.join(', ')}`);
   }
 }
 
 console.log(`generated copies: ${CHECKS.length} checked, ${bad} stale, ${couldNotRun} could not run`);
 if (couldNotRun) process.exit(3);
-if (bad && !update) console.log('run this again with --update to regenerate the copies whose generator is recorded here.');
+if (bad && !update) {
+  /* Said again, last, because a failed job is read from the bottom: a bare count next to any other line
+     about a file reads like a path problem, and the copies with both digests are the whole answer. */
+  console.log(`STALE COPIES (${bad}): each one is not what its own generator builds now`);
+  for (const d of details) console.log(`  ${d}`);
+  console.log('run this again with --update to regenerate the copies whose generator is recorded here.');
+}
 process.exit(bad ? 1 : 0);
