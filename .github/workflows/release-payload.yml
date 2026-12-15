@@ -450,7 +450,15 @@ jobs:
           {
             echo "Payload for $PRODUCT ${{ inputs.version }}, packed from $WEBDIR in this repo."
             echo
-            echo "Two numbers: the tag $PAYLOAD_TAG is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
+            # The tag means two different things depending on the product, and the body said "counter" to
+            # every product until 2026-12-15 - cortex-payload-v391d1df is the build id the payload holds,
+            # and calling it a counter in its own release page is the kind of sentence that teaches the
+            # next person to read the number wrong. Read which convention this product declares.
+            if [ -n "$(jq -r --arg p "$PRODUCT" '.[$p].payload_tag // empty' tools/release/products.json)" ]; then
+              echo "The tag $PAYLOAD_TAG names the tree this payload holds: it is derived from the build $SITE was serving at pack time, not typed at dispatch. The manifest records the same build as site_build_at_pack and as web_build, and the APK job holds this payload to it."
+            else
+              echo "Two numbers: the tag $PAYLOAD_TAG is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
+            fi
             echo
             cat payload.stamp.txt
           } > notes.txt
