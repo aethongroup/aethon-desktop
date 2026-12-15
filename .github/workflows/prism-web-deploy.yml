@@ -184,6 +184,16 @@ jobs:
           # way past it. It is a word rather than a checkbox so that a rollback is a decision someone made,
           # not a default someone forgot to turn off.
           PRISM_ALLOW_OLDER: ${{ inputs.allow_older }}
+          # The control route that lets the API gate tell an account-wide outage from a missing Functions
+          # bundle. deploy-prism.sh runs that assertion itself, and this step had no line for it: run
+          # 49617547760 promoted the site, then failed COULD-NOT-RUN "ASSERT_PAGES_API_CONTROL is not set"
+          # over a repository variable that has pointed at https://cortex-datum.pages.dev/api/health since
+          # 14 Dec and answers 200 application/json on the same account. A route on a different account
+          # would prove nothing about this one, and datum-dl.aethongroup.workers.dev/version/alhayat-room/linux
+          # was offered as a control on 15 Dec but answers 503 while the room desktop has no published
+          # release, so it is not one today. The variable stays the source: this passes it, it does not
+          # replace it.
+          ASSERT_PAGES_API_CONTROL: ${{ vars.ASSERT_PAGES_API_CONTROL }}
         run: |
           set -euo pipefail
           bash tools/release/deploy-prism.sh "$BUILD"
