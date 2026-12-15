@@ -1,14 +1,14 @@
 {
  "why": "Problems this gate reports as known debt, keyed by locale and kind with the count for each. An entry may only shrink: a locale that is not listed, or one whose count grew by one, is red on the push that does it, and an entry that no longer fails is red until it is removed. That is what keeps a 95th problem from being read as part of the known 94. The fill belongs to the language lane; this file is the count and the owner, not permission to leave the gap. asked_keys is the key set these counts were taken against. A count cannot say whether it is still the same count, so the gate compares the hash first and refuses to compare at all (exit 3, both key sets printed) when the strings the app asks for have moved since. The commit that adds a string re-records it with --record-keyset in the same commit as the fill.",
  "count": 41,
- "deficit": 453,
+ "deficit": 452,
  "asked_keys": {
   "count": 332,
   "sha256": "f0e08d7611c2eb5d310ef9bd7b1b5be66759e685eafd005c3561650816848ebd",
-  "recorded_at": "2026-12-15T10:27:48.340Z"
+  "recorded_at": "2026-12-15T10:54:13.772Z"
  },
  "owner": "the language lane",
- "measured": "Integration recheck: held am-ET is byte-identical and still misses both keys; 453 total, of which 48 are in the offered set. 2026-12-15, i18n-served-gate.mjs against a local server over lucid-web/ after the identifier fill (OK, declared in i18n-stays-english.json, 91 packs, no route call) and the instructed fill of \"This build cannot open a name field here\": 41 recorded problem(s), 452 missing string(s). Lowered to what this run measured.",
+ "measured": "2026-12-15, i18n-served-gate.mjs against a local server over lucid-web/, after the rebase onto main at 8dc709c0: 41 recorded problem(s), 452 missing string(s). Rebuilt from the measurement: main's copy carried one entry that no longer fails.",
  "entries": {
   "pa-IN short": 1,
   "te-IN short": 1,
@@ -44,7 +44,7 @@
   "ceb-PH short": 2,
   "la short": 5,
   "eo short": 2,
-  "am-ET short": 2,
+  "am-ET short": 1,
   "fy-NL short": 83,
   "yi short": 1,
   "haw-US short": 79,
