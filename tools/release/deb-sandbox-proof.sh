@@ -124,6 +124,17 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   tag="$1"
   log="$EV/app-$tag.log"
   png="$EV/frame-$tag.png"
+# A window is the app's window whether or not its title is the product name. The title of this product's
+# window comes from the page it wraps (Arabic "الحياة"), so a search by the product name finds nothing while
+# the frame beside it shows the app - measured 2026-12-15 on room desktop 1.5.16, run 49606655235, where the
+# app's own log said "handover: window shown after 575ms, visible=true" and the shot was the login screen.
+# The class is the executable's own name, which electron sets for every product.
+window_present() {
+  command -v xdotool >/dev/null 2>&1 || return 1
+  [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ] && return 0
+  [ -n "$(xdotool search --class "$(basename "$BIN")" 2>/dev/null | head -1)" ] && return 0
+  return 1
+}
   WINDOW=no; SHOT=no
   # Software rendering, forced, for the same reason LUCID's leg forces it: Xvfb has no GPU, and Electron's GPU
   # process dies on this image with "GPU process launch failed: error_code=1002" and then
@@ -139,7 +150,7 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   local job=$!
   for i in $(seq 1 40); do
     # The window the app sets its own product name on, the way the lane's other check finds it.
-    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
+    if window_present; then WINDOW=yes; break; fi
     if grep -q 'SUID sandbox helper' "$log" 2>/dev/null; then break; fi
     sleep 0.5
   done
@@ -158,7 +169,7 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
     ( setsid dbus-run-session -- "$BIN" --disable-gpu --use-gl=swiftshader --disable-software-rasterizer=0 --in-process-gpu > "$log.rescue" 2>&1; echo $? > "$EV/app-$tag.rc" ) &
     log="$log.rescue"
     for i in $(seq 1 40); do
-      if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then WINDOW=yes; break; fi
+      if window_present; then WINDOW=yes; break; fi
       sleep 0.5
     done
   fi
@@ -181,7 +192,7 @@ launch() { # <tag> -> starts the app, waits for a window, photographs it; sets W
   # nobody can use, so this clears it and says so when it cannot.
   local gone=no
   for i in $(seq 1 20); do
-    if ! command -v xdotool >/dev/null 2>&1 || [ -z "$(xdotool search --name "$PRODUCT" 2>/dev/null | head -1)" ]; then gone=yes; break; fi
+    if ! window_present; then gone=yes; break; fi
     sleep 0.5
   done
   [ "$gone" = yes ] || echo "note: $PRODUCT's window was still on the display 10s after the launch was stopped, so the next launch's window field may describe this one"
