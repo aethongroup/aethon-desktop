@@ -93,7 +93,8 @@ jobs:
         run: |
           set -euo pipefail
           cd ident-console
-          python3 - "$bytes" "$sha" "${{ inputs.deploy_run }}" <<'PY'
+          rc=0
+          python3 - "$bytes" "$sha" "${{ inputs.deploy_run }}" <<'PY' || rc=$?
           import json,sys,datetime
           b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
           d=json.load(open('provenance.json'))
