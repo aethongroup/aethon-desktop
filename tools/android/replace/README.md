@@ -58,4 +58,7 @@ publishes.
 ## exit codes
 
 `0` the build did what the run expected, `1` it did not (the line says which part), `3` could not measure -
-the line names the instrument that failed, and that is never a verdict on the product.
+the line names the instrument that failed, and that is never a verdict on the product, `78` not run - the
+guest would not bring the app to the front, so the state a person updates from was never reached and nothing
+about the product was measured. 78 exists so a run list can tell "the machine would not run it" from "we
+looked and the answer is wrong": the answer to a 78 is another run, not a repair.
