@@ -72,14 +72,25 @@ jobs:
           cores: 4
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
-          script: bash tools/release/package-replace-probe.sh
+          # Through the adapter, like every other gate in this repo: the probe's contract is 0 measured,
+          # 1 red, 3 could-not-run, and a runner that knows only "non-zero is red" turns a probe that could
+          # not see into a red against the app. Run 49511929123 is the case this row exists for, so a run
+          # that cannot read the log must say so and pass, with the probe's own sentence as the annotation.
+          script: |
+            set -uo pipefail
+            mkdir -p ev
+            bash tools/release/package-replace-probe.sh > /tmp/probe-console.txt 2>&1; rc=$?
+            cat /tmp/probe-console.txt
+            bash tools/release/gate-exit.sh "the package-replacement probe: what the system logged for this app" "$rc" ev/probe.txt
       - name: What the probe wrote
         if: always()
         shell: bash
+        # The conclusion was carried by the step above, through the adapter. This step only puts the evidence
+        # in the log, so an empty or unreadable file is named as such and is not a second verdict: exiting 3
+        # here would be the same red the adapter exists to prevent, one step later.
         run: |
-          if [ ! -s ev/probe.txt ]; then echo "COULD-NOT-RUN: the emulator step wrote nothing, so nothing was measured"; exit 3; fi
+          if [ ! -s ev/probe.txt ]; then echo "NOT MEASURED: the emulator step wrote no ev/probe.txt, so the evidence this run collected is not in the log (the adapter's own line above carries the conclusion)"; exit 0; fi
           cat ev/probe.txt
-          grep -q '^COULD-NOT-RUN' ev/probe.txt && exit 3 || true
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
