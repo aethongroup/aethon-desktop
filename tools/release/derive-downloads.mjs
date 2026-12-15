@@ -158,9 +158,13 @@ rmSync(shimPath, { force: true });
 /* The retired-prefix declaration: one list, read by the router and by parity. A generation refuses when
    the two disagree about which names are retired, because a cut under a name neither measures is a lag
    that never heals, and a name only one of them knows is a disagreement nobody can act on. */
-const DECLARED_RETIRED = retiredPrefixesFrom(src);
-if (!DECLARED_RETIRED) {
-  console.error('FAIL: the router carries no RETIRED_PREFIXES declaration, so the retired names the parity table measures have no second list to be checked against. It is data, not code: a cut under a retired prefix has to be a named failure rather than a lag that never heals.');
+/* Read from the module that owns it, not from worker.js: an unused declaration in the worker source is
+   dropped by the bundler, so it never reaches the deployed script and the drift check could never agree
+   with the repo. The declaration is a fact about the router that tooling reads, so it lives with the
+   tooling's data and the thing that ships is compared to the thing that ships. */
+const DECLARED_RETIRED = (await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/retired-prefixes.mjs')).href)).RETIRED_PREFIXES;
+if (!DECLARED_RETIRED || !Object.keys(DECLARED_RETIRED).length) {
+  console.error('FAIL: tools/release/datum-dl-worker/retired-prefixes.mjs exports no retired prefixes, so the retired names the parity table measures have no second list to be checked against');
   process.exit(1);
 }
 {

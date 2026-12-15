@@ -44,7 +44,7 @@ export const PRODUCTS = {
   ident: { desk: ['ident-v', 'sentrix-v'], mac: ['ident-mac-v', 'sentrix-mac-v', 'ident-v', 'sentrix-v'], android: ['ident-android-v', 'sentrix-android-v'], web: ['ident-web-v', 'sentrix-web-v'] },
   prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
   // omniverse-desktop-v is here because the router declares it retired for cortex/desk and cortex/mac
-  // (var RETIRED_PREFIXES in worker.js). On 2026-12-14 this prefix was added to parity alone, the two
+  // (RETIRED_PREFIXES in tools/release/datum-dl-worker/retired-prefixes.mjs, which is tooling data and not part of the shipped script). On 2026-12-14 this prefix was added to parity alone, the two
   // tables then disagreed, and it was reverted; now both read one declaration, and the generator refuses
   // a generation where they differ. Without it a cut under the real retired prefix (omniverse-desktop-v,
   // v3.1.1 on 30 November) was invisible: it read as a lag that never heals.
