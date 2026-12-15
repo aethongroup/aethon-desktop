@@ -1290,7 +1290,12 @@ const DESCRIPTION = {
    product - one sentence, plain English, what a person gets.
    ORION Simulator is the last one and it is here on purpose rather than by omission. */
 const DESCRIPTION_DEBT = {
-  'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."'
+  'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."',
+  /* These two are in the door's table and were in neither the map nor the twelve sentences the lane wrote,
+     which is how a product ends up on a page that says nothing about it. Named here so the gap is visible
+     rather than looking like an omission in this list. */
+  'cortex-full': 'no sentence yet - it was not among the twelve the lane wrote. It is a second CORTEX package that reads your notifications and is unlisted on the site by decision, so whether it needs a public sentence at all is an open question rather than a missing line.',
+  ferry: 'no sentence yet - it was not among the twelve the lane wrote, and it is in the door table with builds on six platforms.'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
