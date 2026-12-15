@@ -217,6 +217,28 @@ What this classification is not: a verdict about the file. A "fix" row may turn 
 reads the step in full, and a "record" row may be a guard that does not cover the branch the clobber is on. It is the
 order to read them in, and it is cheaper than reading 23 files to find out which four need nothing.
 
+## Where the clobber list stands (end of the 2026-12-15 pass)
+
+Of the 23 sites in aethon-desktop's workflows: **13 fixed, 10 recorded as deliberate.** Fixed ones now go through
+tools/release/publish-release-asset.sh, which is the one copy of the immutability rule:
+
+  stash-release.yml, omniverse-apk3.yml, omniverse-desktop20.yml, omniverse-v380.yml, omniverse-v390.yml,
+  prism-apk.yml, nur-android.yml, prism-build-desktop.yml (two sites), prism-desk-1054.yml, prism-desk-1055.yml,
+  retired-eon-android-1125-gate.yml, sentrix-desk-2216.yml
+
+Recorded as deliberate, with the reason:
+
+  alhayat-android-publish.yml, forge-desktop2.yml, lucid-build-android.yml, nur-publish-from-build.yml - the step
+    reads isDraft or creates the release as a draft before the upload, so the clobber is a retry inside a draft.
+  lucid-build-linux.yml, lucid-build-mac.yml, lucid-build-win.yml (three sites) - these upload into the release that
+    lucid-build-mac.yml creates as a draft; the draft is in another workflow, which is why the guard is not visible
+    in the file that clobbers.
+  redline-android-lang.yml, stash-android-emu.yml - the tag is run-scoped (redline-lang-$GITHUB_RUN_ID,
+    stash-captures-$GITHUB_RUN_ID), so a clobber can only replace this run's own upload.
+
+prism's 8 and forge's 1 are untouched: both repositories are private and blocked on billing, so a change there can be
+proved locally only and should say so when it is reported.
+
 ## How to work this list
 
 One product per change, not one sweep. For each: make the create a draft, keep every upload inside the draft, and add
