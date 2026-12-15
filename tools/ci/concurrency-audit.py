@@ -9,7 +9,7 @@ The rule it measures:
   * a workflow that is not a publish sets cancel-in-progress: true;
   * a publish sets cancel-in-progress: false (publishes never cancel each other).
 """
-import os, sys, glob
+import os, re, sys, glob
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if '--root' in sys.argv:
@@ -78,6 +78,16 @@ def load(path):
                 if 'cancel-in-progress:' in l2:
                     conc['cancel'] = l2.split('cancel-in-progress:', 1)[1].split('#')[0].strip()
             break
+    # A workflow whose jobs each carry their own block has declared its groups, just not at the top. One
+    # workflow has one workflow-level group, so a workflow that merged three checks into three jobs keeps a
+    # block per job - and calling that "NO GROUP" hid a deliberate design behind a missing line. Reported as
+    # job-level, with the cancel values it found, so the next reader sees what is there.
+    if conc is None:
+        jobblocks = re.findall(r'^    concurrency:\n((?:[ \t]+.*\n)+)', text, re.M)
+        if jobblocks:
+            cancels = sorted({m.group(1) for b in jobblocks
+                              for m in [re.search(r'cancel-in-progress:\s*(\S+)', b)] if m})
+            return {'group': True, 'cancel': cancels[0] if len(cancels) == 1 else 'mixed(' + '/'.join(cancels) + ')', 'job_level': True}
     return conc
 
 
