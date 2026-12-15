@@ -240,9 +240,39 @@ body_shell_of() {
 #
 # If neither surface names a build, the gate fails. Two sources tried and both silent is not a pass.
 site_shell() {
-  local version site vj sv sb code page pcode keys
-  version="${1:-}"; site="${2:-}"
+  local version site kind vj sv sb code page pcode keys
+  version="${1:-}"; site="${2:-}"; kind="${3:-}"
   [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
+  # The format selector. Empty is the existing behaviour for every product, unchanged. A caller that names a kind
+  # is saying which identity its packages record, and this reads exactly that and nothing else:
+  #   content-id  the page's <meta name="build">, the 12-hex content id every package carries in its app.asar.
+  #               A site's version.json may also carry a display stamp (orion-web-v568) beside "build"; that is
+  #               not the identity the package records, so it is neither compared nor returned. version.json's
+  #               own "build", when there is one, must AGREE with the page - two surfaces naming two ids is a
+  #               site mid-deploy or a wrong writer, and is refused rather than resolved by picking one.
+  case "$kind" in
+    ""|content-id) ;;
+    *) echo "FAIL: site-shell was asked for the kind '$kind', which it does not know; the kinds are: (empty), content-id" >&2; return 2 ;;
+  esac
+  if [ "$kind" = content-id ]; then
+    case "$site" in committed:*) echo "COULD-NOT-RUN: $site is a committed path, so there is no served page to read a content id from" >&2; return 3 ;; esac
+    site="${site%/}"
+    page=$(curl -fsSL -m 30 "$site/" 2>/dev/null) || page=""
+    [ -n "$page" ] || { echo "FAIL: $site did not answer, so the content id it serves was not measured" >&2; return 1; }
+    sb=$(printf '%s' "$page" | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1)
+    printf '%s' "$sb" | grep -qE '^[0-9a-f]{12}$' || {
+      echo "FAIL: $site's page meta build is '${sb:-absent}', which is not a 12-hex content id, so the content-id kind has nothing to compare" >&2; return 1; }
+    vj=$(curl -fsSL -m 30 "$site/version.json" 2>/dev/null) || vj=""
+    if [ -n "$vj" ]; then
+      sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sv=""
+      if [ -n "$sv" ] && [ "$sv" != "$sb" ]; then
+        echo "FAIL: $site's page says content id $sb and its version.json says build $sv - two surfaces, two ids, so which one the packages should carry was not decided" >&2; return 1
+      fi
+    fi
+    echo "NOTE: kind content-id: the page's meta build ($sb) is the identity compared; any display stamp in version.json is not" >&2
+    printf '%s\n' "$sb"
+    return 0
+  fi
   # A product with no site of its own records committed:<path> as the address it came from - FERRY's page is
   # committed into its tree and copied in. Asking that string for /version.json is asking a label to answer
   # HTTP: it curls "committed:ferry/page/version.json", gets 000, and fails closed, so a product built from a
@@ -519,6 +549,34 @@ if [ "${1:-}" = "--self-test" ]; then
   # The case that refused a correct NUR release: a digest in "build", the shell in "stamp". The answer
   # has to be the shell stamp, and the digest must not come back as one.
   ss_run site-shell-stamp-beside-a-digest 0.1.6 "$H/site-digest" 0 'nur-web-v232'
+  # The ORION shape, and the selector that exists for it: version.json carries a content id in "build" AND a display
+  # stamp in "stamp"; the page meta is the content id the packages record. Default behaviour is unchanged
+  # (it returns the stamp); the content-id kind returns the id and never the stamp.
+  mkdir -p "$st/orion-both" "$st/orion-badbuild" "$st/orion-badpage"
+  printf '{"version":"0.5.7","build":"adc30013942b","stamp":"orion-web-v568"}\n' > "$st/orion-both/version.json"
+  printf '<html><head><meta name="build" content="adc30013942b"></head></html>\n' > "$st/orion-both/index.html"
+  printf '{"version":"0.5.7","build":"deadbeef0000","stamp":"orion-web-v568"}\n' > "$st/orion-badbuild/version.json"
+  printf '<html><head><meta name="build" content="adc30013942b"></head></html>\n' > "$st/orion-badbuild/index.html"
+  printf '{"version":"0.5.7","build":"ffffffffffff","stamp":"orion-web-v568"}\n' > "$st/orion-badpage/version.json"
+  printf '<html><head><meta name="build" content="ffffffffffff"></head></html>\n' > "$st/orion-badpage/index.html"
+  sk_run() { # <name> <version> <site> <kind> <expect rc> <expect exact stdout or ''> <expect stderr text or ''>
+    local name=$1 ver=$2 site=$3 kind=$4 want_rc=$5 want_out=$6 want_err=$7 out err rc
+    err=$(mktemp); out=$(bash "$0" site-shell "$ver" "$site" "$kind" 2>"$err") && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; cat "$err" | sed 's/^/    /'
+    elif [ "$out" != "$want_out" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: stdout '$out', wanted '$want_out'"
+    elif [ -n "$want_err" ] && ! grep -qF "$want_err" "$err"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_err'"; cat "$err" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, stdout '$out'"; fi
+    rm -f "$err"
+  }
+  sk_run site-shell-default-keeps-the-stamp 0.5.7 "$H/orion-both" "" 0 'orion-web-v568' ''
+  sk_run site-shell-content-id-returns-the-id-not-the-stamp 0.5.7 "$H/orion-both" content-id 0 'adc30013942b' 'any display stamp in version.json is not'
+  sk_run site-shell-content-id-refuses-a-wrong-build-beside-the-right-stamp 0.5.7 "$H/orion-badbuild" content-id 1 '' 'two surfaces, two ids'
+  # A wrong id served consistently is returned as the id it is, so the caller's comparison to what the packages carry fails.
+  sk_run site-shell-content-id-returns-a-wrong-id-as-wrong 0.5.7 "$H/orion-badpage" content-id 0 'ffffffffffff' ''
+  sk_run site-shell-content-id-needs-a-hex-id 1.12.16 "$H/site" content-id 1 '' 'not a 12-hex content id'
+  sk_run site-shell-unknown-kind-is-refused 0.5.7 "$H/orion-both" digest 2 '' 'does not know'
+  sk_run site-shell-nur-stamp-unchanged 0.1.6 "$H/site-digest" "" 0 'nur-web-v232' ''
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring
   # the live one.
   n=$((n+1)); out=$(env -u FEED_BASE bash "$0" missing eon 1.12.16 mac 2>&1) && rc=0 || rc=$?
@@ -620,5 +678,5 @@ case "${1:-}" in
   body-shell) shift; body_shell_of "${1:-}" ;;
   recorded-address) shift; recorded_address "${1:-}" ;;
   site-shell) shift; site_shell "$@" ;;
-  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE | recorded-address SITE" >&2; exit 2 ;;
+  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE [KIND] | recorded-address SITE" >&2; exit 2 ;;
 esac
