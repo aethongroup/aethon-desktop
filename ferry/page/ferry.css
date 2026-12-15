@@ -266,16 +266,38 @@ body {
   font-weight: 600;
   color: var(--on-accent);
   background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+  box-shadow: 0 1px 0 rgba(0,0,0,.45), 0 3px 6px rgba(0,0,0,.32);
   cursor: pointer;
-  transition: transform .12s var(--ease), filter .18s var(--ease), background .18s var(--ease);
+  transition: transform .07s var(--ease), box-shadow .07s var(--ease), filter .18s var(--ease);
 }
 /* Only the filled button flips to white text in light mode. The ghost button keeps the ink
  * colour, otherwise it is white text on white glass - which is exactly what the desktop capture
  * showed: two empty pills where "QR code" and "Choose folder" should be. */
-html.theme-light { --on-accent: #fff; }
+/* on a light page the shadow has paper to fall on, so it is soft and wide rather than tight and dark */
+html.theme-light .btn:not(.ghost) { box-shadow: 0 1px 1px rgba(6,32,40,.10), 0 2px 4px rgba(6,32,40,.14), 0 7px 14px rgba(6,32,40,.10); }
 html.theme-light .btn:not(.ghost) { color: var(--on-accent); }
+/* A disabled button keeps the ink label in every palette: the theme rule above is more specific than
+ * a plain .btn:disabled, and in the amber daylight palette that left white text on a near-white flat
+ * face - a button that looked empty rather than off. */
+html .btn:disabled:not(.ghost), html .btn.is-disabled:not(.ghost) { color: var(--ink); }
+/* Lift: the button treatment he picked in Al-Hayat, in FERRY's own colours. A filled gradient face,
+ * a dark label, a real shadow under it; pressed travels down 3px and the shadow collapses tight;
+ * disabled is flat, dimmed and casts nothing. The dark label is also the honest one here - measured,
+ * the white label it replaces was 3.0:1 on the light-theme accent and 1.7:1 on the dark-theme one,
+ * where the dark label is 5.5:1 and 10.0:1. */
 .btn:hover { filter: brightness(1.06); }
-.btn:active { transform: scale(.97); }
+.btn:active, .btn.is-pressed {
+  transform: translateY(3px);
+  background-image: linear-gradient(180deg, var(--accent), var(--accent-hi));
+  box-shadow: 0 0 0 rgba(0,0,0,0);
+}
+.btn:disabled, .btn.is-disabled {
+  transform: none;
+  background-image: none;
+  background: var(--glass-2);
+  color: var(--ink);
+  box-shadow: none;
+}
 .btn.ghost {
   background: var(--glass);
   color: var(--ink);
