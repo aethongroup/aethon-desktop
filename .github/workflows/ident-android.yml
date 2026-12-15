@@ -252,11 +252,48 @@ jobs:
             grep -q '^sha256=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no sha256= line"; exit 1; }
             cat /tmp/apk-build.txt
           done
-          # The comparison with the site, printed rather than enforced: this build is not the moment to decide
-          # that the payload's page is older than the web build the site serves, and a check that fails a build
-          # for a fact it did not cause teaches people to ignore it. The sweep that owns this row
-          # (apk-behind-site) is where it belongs, and it can now read the artifact instead of guessing.
-          python3 tools/release/apk-vs-site.py --apk "$APK_FULL" --site ident-web/version.json || true
+      - name: Both APKs carry the phone page derived from the live IDENT console
+        shell: bash
+        run: |
+          set -euo pipefail
+          live=$(mktemp)
+          trap 'rm -f "$live"' EXIT
+          if ! curl -fsSL --max-time 45 https://sentrix.aethongroup.workers.dev/ -o "$live"; then
+            echo "COULD-NOT-RUN: the live IDENT console could not be read; no APK may publish on unverified page parity"
+            exit 3
+          fi
+          bytes=$(wc -c < "$live")
+          if [ "$bytes" -lt 1000 ]; then
+            echo "COULD-NOT-RUN: the live IDENT console returned only $bytes bytes; no page parity could be measured"
+            exit 3
+          fi
+          served=$(sha256sum "$live" | cut -d' ' -f1)
+          printf 'served IDENT Worker HTML: %s bytes, SHA-256 %s\n' "$bytes" "$served"
+          node ident-console/build.mjs
+          worker_rc=0
+          node tools/release/console-page-digest.mjs ident-console/dist/worker.mjs --expect "$served" || worker_rc=$?
+          node ident-web/build.mjs --check
+          node tools/release/build-phone-page.mjs --check
+          expected=android/sentrix/assets/index.html
+          printf 'derived phone HTML: '; sha256sum "$expected"
+          different=0
+          for apk in "$APK_STORE" "$APK_FULL"; do
+            if ! unzip -p "$apk" assets/index.html > "$live" || [ ! -s "$live" ]; then
+              echo "FAIL: $apk carries no readable assets/index.html; refusing to publish"
+              exit 1
+            fi
+            printf 'packaged phone HTML (%s): ' "$(basename "$apk")"; sha256sum "$live"
+            if ! cmp -s "$expected" "$live"; then different=1; fi
+          done
+          if [ "$worker_rc" = 3 ]; then
+            echo "COULD-NOT-RUN: the built Worker page could not be read; no APK may publish on unverified page parity"
+            exit 3
+          fi
+          if [ "$worker_rc" != 0 ] || [ "$different" != 0 ]; then
+            echo "FAIL: an APK would ship a page the site no longer serves, or a phone page not derived from it; refusing to publish"
+            exit 1
+          fi
+          echo "PASS: both APKs package the phone page derived from the Worker HTML served now"
 
       - name: The version inside each APK is the version the tag and the versionName say
         shell: bash
