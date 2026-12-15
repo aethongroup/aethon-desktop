@@ -171,7 +171,12 @@ def main(argv):
     if len(argv) < 2:
         print("COULD-NOT-RUN: no APK given", file=sys.stderr)
         return 3
-    path = argv[1]
+    # The path is the first argument that is not a flag, so `--json <apk>` and `<apk> --json` both work.
+    rest = [a for a in argv[1:] if not a.startswith("--")]
+    if not rest:
+        print("COULD-NOT-RUN: no APK given", file=sys.stderr)
+        return 3
+    path = rest[0]
     want_json = "--json" in argv
     try:
         z = zipfile.ZipFile(path)

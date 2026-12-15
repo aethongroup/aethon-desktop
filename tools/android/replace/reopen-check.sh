@@ -24,6 +24,7 @@
 # exit 3  could not measure - the line names the instrument, and this is never a verdict on the product
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
+[ "${1:-}" = "--selftest" ] && { exec bash "$HERE/selftest.sh"; }
 . "$HERE/device-read.sh"
 
 PKG=${PKG:-}; OLDER=${OLDER:-}; NEWER=${NEWER:-}; EXPECT=${EXPECT:-reopened}; LABEL=${LABEL:-}
@@ -49,7 +50,11 @@ line() { printf '%s\n' "$*" | tee "$OUT/verdict.txt"; }
 # The build's own manifest, read before the device is touched: a build that declares no receiver cannot come
 # back, and that is a fact about the artifact rather than a result about the mechanism. It changes what the
 # verdict MEANS, so it is read first and printed in the line.
-FACTS=$(python3 "$HERE/apk-facts.py" --json "$NEWER" 2>/dev/null || true)
+FACTS_RAW=$(python3 "$HERE/apk-facts.py" --json "$NEWER" 2>/dev/null || true)
+FACTS=""
+# A reader that refused prints a sentence, not a document. Taking that sentence as facts would turn "this
+# artifact could not be read" into "this build declares no receiver", which are different findings.
+if printf '%s' "$FACTS_RAW" | python3 -c 'import json,sys; json.load(sys.stdin)' >/dev/null 2>&1; then FACTS="$FACTS_RAW"; fi
 RECV=""; APKLABEL=""; UPDATER=""
 if [ -n "$FACTS" ]; then
   RECV=$(printf '%s' "$FACTS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("my_package_replaced_receiver",""))' 2>/dev/null || true)
@@ -57,7 +62,11 @@ if [ -n "$FACTS" ]; then
   UPDATER=$(printf '%s' "$FACTS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(",".join(d.get("installer_in_dex",[])))' 2>/dev/null || true)
 fi
 say "newer build: $NEWER"
-say "  receiver for MY_PACKAGE_REPLACED: ${RECV:-NONE DECLARED}"
+if [ -z "$FACTS" ]; then
+  say "  receiver for MY_PACKAGE_REPLACED: <the artifact could not be read>"
+else
+  say "  receiver for MY_PACKAGE_REPLACED: ${RECV:-NONE DECLARED}"
+fi
 say "  installer markers in dex: ${UPDATER:-none}"
 say "  label: ${APKLABEL:-<none>}"
 
@@ -75,13 +84,13 @@ BEFORE=$(pkg_version "$PKG")
 say "installed versionName before: ${BEFORE:-unread}"
 
 launch_app "$PKG"
-BEFORE_FRONT=$(wait_front "$PKG" 90)
+BEFORE_FRONT=$(wait_front "$PKG" ${LAUNCH_SECONDS:-90})
 say "the app in front before the replacement: $BEFORE_FRONT"
 case "$BEFORE_FRONT" in
   yes*) : ;;
   *) line "REOPEN $LABEL $PKG ${BEFORE:-?}: did-not-come-back - the app never came to the front before the replacement ($BEFORE_FRONT), so the state a person updates from was never reached (harness fault, not a verdict)"; exit 3 ;;
 esac
-sleep 8
+sleep "${SETTLE_SECONDS:-8}"
 
 adb logcat -c >/dev/null 2>&1 || true
 adb install -r "$NEWER" > "$OUT/install-newer.txt" 2>&1
@@ -94,7 +103,7 @@ if [ "$IRC" != 0 ] || [ -z "$AFTER" ] || [ "$AFTER" = "$BEFORE" ]; then
   exit 3
 fi
 
-CAME=$(wait_front "$PKG" 45)
+CAME=$(wait_front "$PKG" ${REOPEN_SECONDS:-45})
 adb logcat -d -b all -v threadtime > "$OUT/logcat-all.txt" 2>/dev/null || say "the log could not be read"
 NOTIFS=$(notif_count "$PKG")
 BAL=$(bal_reason "$OUT/logcat-all.txt" "$UID_APP")
@@ -119,7 +128,7 @@ case "$CAME" in
       expand_shade
       TAP=$(tap_node "$PKG" "updated" shade "$OUT/shade.xml")
       collapse_shade
-      case "$TAP" in tapped*) TAP_FRONT=$(wait_front "$PKG" 20) ;; *) TAP_FRONT="not tried ($TAP)" ;; esac
+      case "$TAP" in tapped*) TAP_FRONT=$(wait_front "$PKG" ${TAP_SECONDS:-20}) ;; *) TAP_FRONT="not tried ($TAP)" ;; esac
       say "tap on the notice: $TAP; the app in front after it: $TAP_FRONT"
       VERDICT="notified"
       EVIDENCE="it did not reopen by itself ($CAME); $NOTIFS notice from the package in the shade, tap: $TAP, the app in front after the tap: $TAP_FRONT"
@@ -134,7 +143,11 @@ case "$CAME" in
     fi
     ;;
 esac
-[ -z "$RECV" ] && EVIDENCE="$EVIDENCE; this build declares NO receiver for MY_PACKAGE_REPLACED, so nothing could have come back"
+if [ -z "$FACTS" ]; then
+  EVIDENCE="$EVIDENCE; the newer build's manifest could not be read, so whether it declares a receiver is unknown"
+elif [ -z "$RECV" ]; then
+  EVIDENCE="$EVIDENCE; this build declares NO receiver for MY_PACKAGE_REPLACED, so nothing could have come back"
+fi
 
 # The route a person has, measured rather than assumed: home, then their own icon. Only when nothing came
 # back by itself, because that is the case the fallback exists for.
@@ -142,15 +155,15 @@ TAPWAY="not needed"
 if [ "$VERDICT" != "reopened" ]; then
   go_home
   ICON=""
-  [ -n "$APKLABEL" ] && ICON=$(tap_node "" "$APKLABEL" launcher "$OUT/launcher.xml")
+  if [ -n "$APKLABEL" ]; then ICON=$(tap_node "" "$APKLABEL" launcher "$OUT/launcher.xml"); else ICON="the build's label is not a literal, so its icon cannot be found by name"; fi
   case "$ICON" in
     tapped*)
-      ICON_FRONT=$(wait_front "$PKG" 25)
+      ICON_FRONT=$(wait_front "$PKG" ${TAP_SECONDS:-25})
       TAPWAY="the icon tap $ICON opened it: $ICON_FRONT" ;;
     *)
       launch_app "$PKG"
-      ICON_FRONT=$(wait_front "$PKG" 25)
-      TAPWAY="the app's icon was not found by name ($ICON), so it was opened with monkey instead: $ICON_FRONT" ;;
+      ICON_FRONT=$(wait_front "$PKG" ${TAP_SECONDS:-25})
+      TAPWAY="the app's icon was not found by name ($ICON), so it was opened with monkey instead - opened it: $ICON_FRONT" ;;
   esac
   say "$TAPWAY"
 fi
