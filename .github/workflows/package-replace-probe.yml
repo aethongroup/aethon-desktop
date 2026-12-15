@@ -118,12 +118,10 @@ jobs:
           # 1 red, 3 could-not-run, and a runner that knows only "non-zero is red" turns a probe that could
           # not see into a red against the app. Run 49511929123 is the case this row exists for, so a run
           # that cannot read the log must say so and pass, with the probe's own sentence as the annotation.
-          script: |
-            set -uo pipefail
-            mkdir -p ev
-            bash tools/release/package-replace-probe.sh > /tmp/probe-console.txt 2>&1; rc=$?
-            cat /tmp/probe-console.txt
-            bash tools/release/gate-exit.sh "the package-replacement probe: what the system logged for this app" "$rc" ev/probe.txt
+          # ONE LINE, because the action gives each line of this input to its own /usr/bin/sh -c: on
+          # 2026-12-15 (run 49515559425) the four-line version lost rc between lines and the adapter got an
+          # empty code, so the run failed on the adapter rather than on anything it measured.
+          script: "mkdir -p ev; bash tools/release/package-replace-probe.sh > /tmp/probe-console.txt 2>&1; rc=$?; cat /tmp/probe-console.txt; bash tools/release/gate-exit.sh 'the package-replacement probe: what the system logged for this app' \"$rc\" ev/probe.txt"
       - name: What the probe wrote
         if: always()
         shell: bash

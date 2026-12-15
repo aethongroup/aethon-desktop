@@ -236,12 +236,17 @@ public class MainActivity extends Activity {
     }
 
     /* Whether this package has been replaced since it was first installed. A fresh install has the two
-       times equal; an update leaves the install time where it was. One minute of slack, so a launcher that
-       installs and immediately rewrites the package cannot be read as an update. */
+       times equal; an update leaves the install time where it was.
+       One second of slack, not one minute: the first version of this used a minute, and the emulator proof on
+       2026-12-15 replaced the package 45 seconds after installing it - so the app read a real update as a
+       fresh install and said nothing ("first-run version=2.7.6" in that run's log). A store install sets the
+       two times to the same moment; anything later than a second apart is a replacement. */
     private boolean updatedSinceInstall() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return pi.lastUpdateTime - pi.firstInstallTime > 60000L;
+            long gap = pi.lastUpdateTime - pi.firstInstallTime;
+            Log.i("AlHayatUpdate", "package-times first=" + pi.firstInstallTime + " update=" + pi.lastUpdateTime + " gapMs=" + gap);
+            return gap > 1000L;
         } catch (Exception e) {
             return false;
         }

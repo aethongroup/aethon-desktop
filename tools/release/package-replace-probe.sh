@@ -94,10 +94,18 @@ say ""
 say "--- the notification permission is granted first, so a notification would appear if anything posted one"
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > "$OUT/grant.txt" 2>&1 \
   || say "grant: $(tr '\n' ' ' < "$OUT/grant.txt" | cut -c1-160)"
-GRANT=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 'android.permission.POST_NOTIFICATIONS' | sed 's/^ *//')
-case "$GRANT" in
-  *granted=true*) say "POST_NOTIFICATIONS: $GRANT" ;;
-  *) nm "the notification permission could not be granted on this guest ($(printf '%s' "$GRANT" | cut -c1-120)), so 'nothing in the shade' would be true for the wrong reason" ;;
+# Two readers, because the first version of this grepped the package dump for the permission's NAME and matched
+# the "requested permissions" list - a line that says nothing about whether it was granted. That read reported a
+# granted permission as unreadable on 2026-12-15 (run 49515559425, where pm grant had in fact succeeded).
+GRANT=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -oE 'POST_NOTIFICATIONS: granted=(true|false)' | head -1)
+OPS=$(adb shell appops get "$PKG" POST_NOTIFICATION 2>/dev/null | tr -d '\r' | head -1 | sed 's/^ *//')
+say "POST_NOTIFICATIONS: ${GRANT:-not printed by the package dump}; appops: ${OPS:-unread}"
+case "${GRANT:-}" in
+  *granted=true*) : ;;
+  *) case "${OPS:-}" in
+       *allow*) say "POST_NOTIFICATIONS: the package dump did not print the grant, and appops says $(printf '%s' "$OPS" | cut -c1-60)" ;;
+       *) nm "the notification permission is not granted on this guest (dump: ${GRANT:-nothing}, appops: ${OPS:-unread}), so 'nothing in the shade' would be true for the wrong reason" ;;
+     esac ;;
 esac
 
 say ""
