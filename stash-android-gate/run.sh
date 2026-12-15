@@ -1407,8 +1407,71 @@ PYC
     # screen, and after it the launcher. Identical frames either side then prove nothing, and the row went red
     # about an assertion rather than about the app. The key is only sent when a sheet is actually up.
     if [ "${SHEET_IN_DUMP:-0}" -eq 0 ]; then
-      unmeasured "no sheet was up when the back press was due (the app's own log says ${CLOSED_BEFORE} closed and ${OPEN_BEFORE} open), so whether back closes a sheet was not measured - and the key was not sent, because back with nothing to close exits the app to the launcher"
-      BACK_ROW_MEASURABLE=0
+      # An honest NOT MEASURED is better than a blind key press, but it is still not a measurement of back,
+      # and the sheet that the download opened is usually gone by now: the Play step pressed back out of the
+      # player and took the sheet with it. So the gate opens one on purpose before the key. The link is still
+      # in the field, and the control that asks the engine for formats opens the sheet without starting a
+      # download - the download starts only when a format row is tapped. If that fails, the row is NOT
+      # MEASURED with what the gate read, not a red about an assertion.
+      note "no sheet was up when the back press was due, so the gate opens one on purpose before the key"
+      ui 06a-reopen-home
+      REOPEN_BTN="$BTN"
+      if [ -z "$REOPEN_BTN" ]; then
+        REOPEN_BTN=$(grep -o 'text="[^"]*"' ev/ui-06a-reopen-home.xml | sed 's/text="//;s/"$//' \
+              | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
+      fi
+      HOST_RE=$(printf '%s' "${URL_HOST:-}" | sed 's/[.]/\\./g')
+      if [ -n "$HOST_RE" ] && grep -q "$HOST_RE" ev/ui-06a-reopen-home.xml 2>/dev/null; then
+        note "the field still holds the link's host ($URL_HOST), so the gate did not retype it"
+      else
+        RFIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06a-reopen-home.xml 2>/dev/null | head -1)
+        if [ -n "$RFIELD" ]; then
+          RC=$(printf '%s' "$RFIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+          set -- $RC
+          adb shell input tap "$(( (${1:-0}+${3:-0}) / 2 ))" "$(( (${2:-0}+${4:-0}) / 2 ))" >/dev/null 2>&1
+          sleep 1
+          adb shell input text "$URL_UNDER_TEST"; sleep 2
+          note "the field did not show the host, so the gate tapped the field and typed the link back in"
+        else
+          note "the field did not show the host and no EditText was on the screen, so the link was not retyped"
+        fi
+      fi
+      OPENED=0
+      if [ -n "$REOPEN_BTN" ]; then
+        RCOORD=$(python3 - "ev/ui-06a-reopen-home.xml" "$REOPEN_BTN" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if want in m.group(1):
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+        set -- $RCOORD
+        adb shell input tap "${1:-0}" "${2:-0}" >/dev/null 2>&1
+        for i in 1 2 3 4 5 6 7 8; do
+          sleep 3
+          if [ "$(sheetlog | grep -c 'sheet open')" -gt "$OPEN_BEFORE" ]; then OPENED=1; break; fi
+        done
+        ui 06a-reopen-sheet
+        RSHEET=$(grep -c 'Choose a format' ev/ui-06a-reopen-sheet.xml 2>/dev/null || true)
+        case "${RSHEET:-}" in ''|*[!0-9]*) RSHEET=0 ;; esac
+        [ "$RSHEET" -gt 0 ] && OPENED=1
+        note "reopening the sheet: tapped \"$REOPEN_BTN\", the app's log now says $(sheetlog | grep -c 'sheet open') open (was $OPEN_BEFORE), and the sheet's own title is in the dump $RSHEET time(s)"
+      else
+        note "no control whose text reads as download was on the screen, so there was nothing to tap to open a sheet"
+      fi
+      if [ "$OPENED" = 1 ]; then
+        BACK_ROW_MEASURABLE=1
+        note "the gate opened a sheet on purpose, so the back row has something to close and is a measurement of the app rather than of an empty screen"
+      else
+        unmeasured "no sheet was up when the back press was due and the gate could not open one on purpose (control read as \"${REOPEN_BTN:-none}\", the app's log says ${CLOSED_BEFORE} closed and ${OPEN_BEFORE} open), so whether back closes a sheet was not measured - and the key was not sent, because back with nothing to close exits the app to the launcher"
+        BACK_ROW_MEASURABLE=0
+      fi
     else
       BACK_ROW_MEASURABLE=1
     fi
