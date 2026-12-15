@@ -1604,6 +1604,178 @@ async function artifacts(request, env, runId, file) {
   });
 }
 
+/* ---- the page a person gets ----------------------------------------------------------------
+ *
+ * /dl/<product> is the link that goes into a message: "here, take the app". Until 2026-12-15 it
+ * answered that link the way it answers a client - it sniffed the user agent and redirected to a file.
+ * Measured that day: a browser on Linux asking for /dl/alhayat was handed a 108 MB AppImage with no
+ * page and no question, and a request that named no platform got 400 os_required, which is a JSON
+ * error in the face of a person who tapped a link.
+ *
+ * So: a request that says it will render HTML gets this page, and a request that does not - curl, an
+ * updater, a plain * / * - keeps exactly the behaviour it had. The page never starts a download by
+ * itself. It names every platform the product is built for, states the version each one resolves to,
+ * and puts the build for the device it is being read on at the top as a button a person taps.
+ *
+ * Every fact on it comes from the generated download document, through the same latestFromDocument()
+ * the /latest route reads, and every link points at /latest/<product>/<os> rather than at a file this
+ * page resolved. That is deliberate and it is the whole rule: this page owns markup, layout and copy,
+ * the routes own what a platform resolves to. A page that worked out its own answer could disagree
+ * with the button next to it, and there would be nothing to say which of the two was right.
+ */
+var PAGE_PLATFORMS = [
+  { os: "android", label: "Android", note: "APK" },
+  { os: "windows", label: "Windows", note: "installer" },
+  { os: "linux", label: "Linux", note: "AppImage" },
+  { os: "linux-deb", label: "Linux", note: "Debian package" },
+  { os: "mac", label: "macOS", note: "Apple silicon" },
+  { os: "mac-intel", label: "macOS", note: "Intel" },
+  { os: "web", label: "Web", note: "browser" }
+];
+
+/* The name a person reads. The document carries a label per product, and three of them are the route
+   name in lower case (nur, alhayat, ferry), so those three are named here rather than shown as they
+   are filed. A product added later falls back to the document's label, then to its own name. */
+var PAGE_LABELS = { alhayat: "Al-Hayat", nur: "NUR", ferry: "FERRY" };
+
+function pageLabel(doc, key) {
+  if (PAGE_LABELS[key]) return PAGE_LABELS[key];
+  var p = doc && doc.products && doc.products[key];
+  if (p && p.label) return p.label;
+  return String(key).toUpperCase();
+}
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function humanSize(n) {
+  var b = Number(n);
+  if (!Number.isFinite(b) || b <= 0) return "";
+  if (b >= 1048576) return (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + " MB";
+  return Math.max(1, Math.round(b / 1024)) + " KB";
+}
+
+var PAGE_CSS = [
+  ':root{color-scheme:dark}',
+  '*{box-sizing:border-box}',
+  'body{margin:0;background:#0b0d10;color:#e9edf3;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}',
+  'main{max-width:34rem;margin:0 auto;padding:1.6rem 1.2rem 3rem}',
+  'h1{font-size:1.55rem;line-height:1.2;margin:.4rem 0 .3rem;letter-spacing:-.01em}',
+  '.sub{color:#98a2b0;margin:0 0 1.4rem;font-size:.95rem}',
+  'a.primary{display:block;text-align:center;padding:1rem;border-radius:.8rem;background:#2f6df6;color:#fff;text-decoration:none;font-weight:600;font-size:1.05rem}',
+  'a.primary small{display:block;font-weight:400;font-size:.82rem;opacity:.9;margin-top:.25rem}',
+  'h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:#8b95a3;margin:2rem 0 .2rem;font-weight:600}',
+  'ul{list-style:none;padding:0;margin:0}',
+  'li{border-top:1px solid #1c222a}',
+  'li:first-child{border-top:0}',
+  'li>a.row,li>span.row{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;width:100%;padding:.9rem 0;text-decoration:none}',
+  'li>a.row{color:inherit}',
+  'li b{font-weight:600}',
+  'li em{font-style:normal;color:#8b95a3;font-size:.83rem;margin-left:.4rem}',
+  'li .ver{color:#7fb0ff;white-space:nowrap}',
+  'li>span.row .ver{color:#6d7885;font-size:.83rem;text-align:right;white-space:normal;max-width:62%}',
+  '.note{color:#6d7885;font-size:.83rem;margin:.9rem 0 0}'
+].join("\n");
+
+function pageOut(html, status) {
+  return new Response(html, {
+    status: status || 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      /* A page that names a version ages with the row it was built from, not longer. */
+      "cache-control": "public, max-age=60"
+    }
+  });
+}
+
+function pageShell(title, body) {
+  return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+    "<title>" + escHtml(title) + "</title>\n<style>\n" + PAGE_CSS + "\n</style>\n</head>\n<body>\n<main>\n" +
+    body + "\n</main>\n</body>\n</html>\n";
+}
+
+/* Why a platform has no button, in the document's own words when it has any. A row the generator
+   withheld carries its reason, and a product with no builds at all carries one reason for the whole
+   product; only when neither exists does this fall back to the router's own sentence. */
+function whyNoBuild(doc, key, os) {
+  var un = unavailableFromDocument(doc, key, os);
+  if (un && un.reason) return un.reason;
+  var p = doc && doc.products && doc.products[key];
+  if (p && p.no_builds && p.no_builds.reason && (!p.platforms || !Object.keys(p.platforms).length)) return p.no_builds.reason;
+  return noBuildMessage(key, os);
+}
+
+async function productPage(request, env, product, refresh) {
+  var key = canonical(product);
+  var read = await documentRows(env, refresh);
+  if (!read.ok) {
+    return pageOut(pageShell("Downloads", "<h1>Downloads</h1><p class=\"sub\">The download document could not be read (" + escHtml(read.error) + "), so this page cannot say which builds are current. Try again in a minute.</p>"), 503);
+  }
+  if (!PRODUCTS[key]) {
+    var known = Object.keys(PRODUCTS).map(function (n) {
+      return "<li><a href=\"/dl/" + escHtml(n) + "\">" + escHtml(pageLabel(read.doc, n)) + "</a></li>";
+    }).join("");
+    return pageOut(pageShell("No such product", "<h1>No such product</h1><p class=\"sub\">Nothing here is called \"" + escHtml(product) + "\". These are the products this door serves:</p><ul>" + known + "</ul>"), 404);
+  }
+
+  var label = pageLabel(read.doc, key);
+  var rows = PAGE_PLATFORMS.map(function (pp) {
+    var r = latestFromDocument(read, key, pp.os, repoFor(key));
+    return { pp: pp, row: r.status === 200 ? r.row : null, why: r.status === 200 ? "" : whyNoBuild(read.doc, key, pp.os) };
+  });
+
+  /* What the device reading this page is, in this worker's own words. iOS is named rather than sniffed
+     away: no product here has an iOS build, and a page that shows an iPhone the Android button without
+     saying so is a page that lies to the person holding it. */
+  var mine = normOs(sniffOs(request));
+  var primary = null;
+  for (var i = 0; i < rows.length; i++) if (rows[i].pp.os === mine) primary = rows[i];
+
+  var anyBuild = rows.some(function (x) { return !!x.row; });
+  var sub = anyBuild ? "The newest build we publish, per platform. Pick yours below."
+                     : "Nothing of " + label + " is published for download yet.";
+  if (mine === "ios") sub = label + " has no iOS build. The platforms it does build are listed below.";
+  var body = "<h1>" + escHtml(label) + "</h1><p class=\"sub\">" + escHtml(sub) + "</p>";
+
+  if (primary && primary.row) {
+    var small = [primary.row.version, humanSize(primary.row.size), primary.pp.note].filter(Boolean).join(" · ");
+    body += "<a class=\"primary\" href=\"/latest/" + escHtml(key) + "/" + escHtml(primary.pp.os) + "\">Download for " +
+      escHtml(primary.pp.label) + "<small>" + escHtml(small) + "</small></a>";
+  }
+
+  /* One reason, printed once. A product that builds for one platform and nothing else (STASH, Al-Mahdy)
+     and a product with no release to offer at all (ORION Simulator) both end up with the same sentence on
+     six or seven rows, which reads as six problems instead of one fact. When every platform that has no
+     build shares one reason, that reason is stated once below the list and the rows stay plain. When the
+     reasons differ, each row carries its own. */
+  var distinct = [];
+  rows.forEach(function (x) {
+    if (x.row) return;
+    var w = x.why || "Not offered";
+    if (distinct.indexOf(w) === -1) distinct.push(w);
+  });
+  var sharedWhy = distinct.length === 1 ? distinct[0] : "";
+
+  var items = rows.map(function (x) {
+    var name = "<b>" + escHtml(x.pp.label) + "</b>" + (x.pp.note ? "<em>" + escHtml(x.pp.note) + "</em>" : "");
+    if (!x.row) {
+      return "<li><span class=\"row\"><span>" + name + "</span><span class=\"ver\">" +
+        escHtml(sharedWhy ? "Not offered" : (x.why || "Not offered")) + "</span></span></li>";
+    }
+    var tail = escHtml(x.row.version || "download") + (x === primary ? " · your device" : "");
+    return "<li><a class=\"row\" href=\"/latest/" + escHtml(key) + "/" + escHtml(x.pp.os) + "\"><span>" + name + "</span><span class=\"ver\">" + tail + "</span></a></li>";
+  }).join("");
+
+  body += "<h2>All platforms</h2><ul>" + items + "</ul>";
+  if (sharedWhy) body += "<p class=\"note\">" + escHtml(sharedWhy) + "</p>";
+  if (anyBuild) body += "<p class=\"sub\" style=\"margin-top:2rem\">Every link here is a direct download; nothing starts until you tap it. Files are served from our own download door.</p>";
+  return pageOut(pageShell(label + " downloads", body));
+}
+
 async function handle(request, env) {
     var url = new URL(request.url);
     var refresh = url.searchParams.get("refresh") === "1";
@@ -1858,6 +2030,13 @@ async function handle(request, env) {
     var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z0-9-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (lm) {
       var product2 = lm[1].toLowerCase();
+      /* A person asked for a page: /dl/<product> with no platform named and Accept: text/html. Answered
+         before the user agent is sniffed, because sniffing is the behaviour this replaces. Anything that
+         does not say it renders HTML - an updater, curl, a plain * / * - falls through to the routes
+         below, unchanged: same 302, same file, same headers. Nothing in this branch resolves an asset. */
+      if (!lm[2] && /^\/dl\//.test(url.pathname) && /text\/html/i.test(request.headers.get("accept") || "")) {
+        return await productPage(request, env, product2, refresh);
+      }
       var os2 = normOs(lm[2]) || sniffOs(request);
       if (os2 === "ios") {
         return jsonOut({ error: "not_available", product: product2, os: "ios", message: "No iOS build. Products: " + productNames().join(", ") }, 404);
