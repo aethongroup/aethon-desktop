@@ -1,6 +1,6 @@
-cortex/desk-src/app/index.html vb5e4ffc
-cortex/desk-src/app/sw.js vb5e4ffc
-cortex/desk-src/app/version.json vb5e4ffc
+cortex/desk-src/app/index.html vf84638e
+cortex/desk-src/app/sw.js vf84638e
+cortex/desk-src/app/version.json vf84638e
 cortex/site-src/public/index.html v522f655
 cortex/site-src/public/manifest-files.json v522f655
 cortex/site-src/public/sw.js v522f655
