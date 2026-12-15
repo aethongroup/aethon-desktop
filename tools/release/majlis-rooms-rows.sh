@@ -24,6 +24,9 @@ OUT=$(cd "$OUT" && pwd)   # absolute: the script changes directory to the bundle
                           # it never got to run
 LOG=$OUT/majlis.log
 FAILS=0; NM=0; EXPECTED=0
+# Every room this run creates on the live host is deleted at the end of the same run, through the owner's own
+# control, because the live host is the link he opens and it carries four seeded rooms and nothing else.
+CREATED_CODES=""
 say() { echo "$*" | tee -a "$OUT/probe.txt"; }
 fail() { say "FAIL: $*"; FAILS=$((FAILS+1)); }
 nm() { say "NOT MEASURED: $*"; NM=$((NM+1)); }
@@ -111,6 +114,26 @@ tap_text() {
   return 1
 }
 
+
+# tap_text_last <text> [seconds]: the same, but the last matching node. A dialog is drawn over the control that
+# opened it and both carry the same label, so the confirm has to be the one on top, not the first in the tree.
+tap_text_last() {
+  local want=$1 lim=${2:-20} i xml b x1 y1 x2 y2
+  for i in $(seq 1 $((lim*2))); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r')
+    b=$(printf '%s' "$xml" | tr '>' '\n' | grep -F -- "$want" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tail -1 | grep -oE '[0-9]+' | paste -sd' ' -)
+    if [ -n "$b" ]; then
+      set -- $b; x1=$1; y1=$2; x2=$3; y2=$4
+      adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 )) >/dev/null 2>&1
+      say "    tapped the last \"$want\" at $(( (x1+x2)/2 )),$(( (y1+y2)/2 ))"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
 cd "$MJ/android" || { say "COULD-NOT-RUN: the bundle is not at $MJ"; exit 3; }
 
 say "--- the web build this measures against"
@@ -190,6 +213,7 @@ if waitfor "DEBUG_ROOM_CREATED|ROOM_OPENED" 40; then
   CODE=$(grep -aoE "code=[A-Z0-9]{4,8}" "$LOG" | head -1 | cut -d= -f2)
   say "    $(line 'DEBUG_ROOM_CREATED|ROOM_OPENED')"
   say "room code: ${CODE:-not read}"
+  [ -n "$CODE" ] && CREATED_CODES="$CREATED_CODES $CODE"
 fi
 if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
   # Measured 2026-12-15 on the live host: the create intent made the room and then nothing happened - no
@@ -333,6 +357,7 @@ if waitfor "DEBUG_ROOM_CREATED" 40; then
   CODE2=$(grep -aoE "code=[A-Z0-9]{4,8}" "$LOG" | tail -1 | cut -d= -f2)
   say "    $(line DEBUG_ROOM_CREATED)"
   say "room code: ${CODE2:-not read}"
+  [ -n "$CODE2" ] && CREATED_CODES="$CREATED_CODES $CODE2"
 fi
 if [ -z "$CODE2" ]; then
   nm "the device created no room, so approve and chat were not staged"
@@ -374,6 +399,41 @@ else
     nm "the requests tab was not found in the WebView's accessibility tree"
   fi
 fi
+
+say ""
+say "--- cleanup: the rooms this run created on the live host"
+# The live host is the link he opens, and it carries four seeded rooms. A run that leaves its own rooms behind
+# fills the list he and his students see, so each one is deleted through the owner's own control before the run
+# ends, and a room that is still there afterwards fails the run.
+case "$HOST" in
+  *-live*|*-live.*) : ;;
+  *) say "    $HOST is not the live host, so its rooms are the lane's to fill and nothing is deleted here"; CREATED_CODES="" ;;
+esac
+for c in $CREATED_CODES; do
+  adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$c" >/dev/null 2>&1
+  if ! waitfor "WEB_ROOM_OPENED" 30; then
+    fail "the room $c was created by this run and could not be reopened to delete it, so it is still on the live host"
+    continue
+  fi
+  say "    $c reopened for deletion"
+  # The label is the app's own, in whichever language the WebView reports; both are tried rather than assumed.
+  if tap_text "Delete room" 10 || tap_text "حذف الغرفة" 8; then
+    sleep 2
+    if tap_text_last "Delete room" 12 || tap_text_last "حذف الغرفة" 10; then
+      sleep 3
+      code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "https://$HOST/api/rooms/$c")
+      if [ "$code" = "404" ]; then
+        say "PASS: room $c is gone - the API answers 404 for it"
+      else
+        fail "room $c is still readable after the delete (HTTP $code), so it is still on the live host"
+      fi
+    else
+      fail "the delete confirm did not appear for $c, so the room is still on the live host"
+    fi
+  else
+    fail "the delete control was not found in the room $c, so the room is still on the live host"
+  fi
+done
 
 say ""
 say "--- and the link a person actually receives"
