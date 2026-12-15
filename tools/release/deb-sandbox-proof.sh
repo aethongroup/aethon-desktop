@@ -138,7 +138,7 @@ fi
 SIZE=$(stat -c %s "$EV/frame-first.png")
 # A frame that exists is not a frame that shows anything: an all-black 1280x800 PNG is a few hundred bytes and
 # would pass a size test. The lane's own content checker judges it.
-if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" > "$EV/frame-content.txt" 2>&1; then
+if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" --expect-theme > "$EV/frame-content.txt" 2>&1; then
   echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"
   tail -5 "$EV/frame-content.txt" | sed 's/^/  /'
   exit 1

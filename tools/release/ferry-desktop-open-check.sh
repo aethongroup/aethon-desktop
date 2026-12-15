@@ -350,7 +350,7 @@ if [ "$INSTALLED" = yes ]; then
   echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
   if [ "$FRAME" = yes ]; then
     # The frame is the evidence, and its own content decides: a splash and a blank surface both fail here.
-    if python3 tools/release/frame-content.py --frame "$SHOT" > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
+    if python3 tools/release/frame-content.py --frame "$SHOT" --expect-theme > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
     tail -2 "$EV/frame-content.txt"
   fi
 fi

@@ -1,0 +1,2 @@
+ferry/tools/release/gate-device.sh: line 152: adb: command not found
+ferry/tools/release/gate-device.sh: line 159: adb: command not found
