@@ -1646,8 +1646,14 @@ if [ -s /tmp/start.mp4 ]; then
       # launch. Below API 31 nothing changes.
 # no-fail: an unreadable SDK level fails the -n test and falls to the row that refuses, which names what it could not read
       REC_SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)
-      if [ -n "$REC_SDK" ] && [ "$REC_SDK" -ge 31 ] 2>/dev/null \
-         && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+      # The phrase this used to require - "reveal: no cover on this API level" - is printed by nothing:
+      # launch-record.py has no such line, so this branch was unreachable and every recording on a modern
+      # emulator fell to COULD-NOT-RUN, which is what run 49525282862 reported. The fact the phrase stood
+      # for is the API level itself: from Android 12 the platform draws the launch surface and this app
+      # holds no cover of its own, so the reader's criterion - a run of frames with the cover's flat top
+      # strip - describes nothing on that device. Below 31 the app still draws its own cover and the row
+      # behaves exactly as before.
+      if [ -n "$REC_SDK" ] && [ "$REC_SDK" -ge 31 ] 2>/dev/null; then
         row NOT-APPLICABLE "$(inp "recording frames:read", "SDK level:read")" "the recording cannot settle the launch on API ${REC_SDK}: its criterion is a run of frames with the app's own cover's flat top strip, and from Android 12 the app holds no cover - the launch surface is the platform splash and the window manager's transition is the reveal. ${REC_PNGS} frame(s) were read at ${REC_STEP} ms each and the file is kept in ev/; the strip's own frames are the record of the launch on this device"
       else
         row COULD-NOT-RUN "$(inp "recording frames:refused")" "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen"

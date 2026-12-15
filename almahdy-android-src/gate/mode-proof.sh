@@ -32,10 +32,22 @@ api() { # api <path> <json> [token]
 }
 tokof() { python3 -c 'import json,sys;print(json.load(sys.stdin).get("token","") or "")' 2>/dev/null; }
 
-TOK=$(api fresh "{\"name\":\"$NAME\",\"pin\":\"$PIN\"}" | tokof)
-if [ -z "$TOK" ]; then TOK=$(api login "{\"name\":\"$NAME\",\"pin\":\"$PIN\"}" | tokof); fi
+# The store's own contract, read from its worker rather than guessed: /api/login takes
+# {"id":<user id>,"pin":...} - not a name - and /api/fresh is not a "create a fixture" op at all, it
+# bootstraps a store that has been wiped and refuses (409) on any store with documents in it. This
+# script used to post {"name":...} to both, so it could never get a token on a live store and every run
+# since reported "no fixture session" - the row was measuring the wrong payload. FIX_NAME must carry the
+# fixture user's id, and the account has to exist in his store; nothing here creates one.
+FRESH=$(api fresh "{\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
+LOGIN=$(api login "{\"id\":\"$NAME\",\"pin\":\"$PIN\"}")
+TOK=$(printf '%s' "$LOGIN" | tokof)
+[ -n "$TOK" ] || TOK=$(printf '%s' "$FRESH" | tokof)
 if [ -z "$TOK" ]; then
-  echo "MODE PROOF: NOT MEASURED - no fixture session on $SITE (neither /api/fresh nor /api/login for '$NAME'), so his mode cannot be set through the page's own op and the combinations were not run"
+  # The reason matters: "bad" is no such user, "wrong" is the wrong PIN, "locked" is five failed
+  # attempts and a ten-minute lock that the gate itself would have caused, "no" is /api/fresh on a
+  # store that is not wiped. Naming it is the difference between a fixture that needs creating and a
+  # PIN that needs correcting.
+  echo "MODE PROOF: NOT MEASURED - no fixture session on $SITE for '$NAME'. /api/login answered: $(printf '%s' "$LOGIN" | head -c 120). /api/fresh answered: $(printf '%s' "$FRESH" | head -c 120). The store takes {\"id\":<user id>,\"pin\":...} and /api/fresh only bootstraps a wiped store, so this needs an account that exists - and five wrong PINs lock it for ten minutes, which a gate that retries can do to itself. Nothing about his mode was judged."
   exit 3
 fi
 echo "MODE PROOF: fixture session on $SITE as '$NAME'"
