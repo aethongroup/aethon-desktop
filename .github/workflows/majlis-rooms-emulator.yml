@@ -70,7 +70,7 @@ jobs:
           sed -i "s|^export JAVA_HOME=.*|export JAVA_HOME=${JAVA_HOME}|" "$f"
           # pipefail, so a javac error is not swallowed by the pipe build.sh sends it through and d8 is
           # never handed an empty class directory.
-          sed -i '2s/^set -e$/set -euo pipefail/' "$f"
+          sed -i '2s/^set -e$/set -eo pipefail/' "$f"
           head -3 "$f"
           sed -i "s|^BT=.*|BT=${ANDROID_HOME}/build-tools/34.0.0|" "$f"
           sed -i "s|^PLATFORM=.*|PLATFORM=${ANDROID_HOME}/platforms/android-34/android.jar|" "$f"
