@@ -33,7 +33,31 @@ import contextlib
 import io
 import sys
 
-ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
+# FERRY's accent is not one colour: the page ships twenty palettes and the app picks one, so a check
+# that knows only the base theme's teal reports "the frame has no content" for a window that is
+# drawing perfectly well in amber. On 15 Dec that is exactly what happened to the packaged Linux
+# build: 0 accent pixels against a frame that carried the whole page. The accents are read from the
+# page's own palette file, so the list tracks the product instead of a snapshot of it.
+BASE_ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
+
+
+def palette_accents():
+    import os
+    import re
+    here = os.path.dirname(os.path.abspath(__file__))
+    themes = os.path.join(here, '..', '..', 'ferry', 'page', 'themes.css')
+    found = []
+    try:
+        text = open(themes, encoding='utf-8', errors='ignore').read()
+    except OSError:
+        return found
+    for m in re.finditer(r'--accent(?:-hi)?:\s*(#[0-9a-fA-F]{6})', text):
+        if m.group(1).lower() not in found:
+            found.append(m.group(1).lower())
+    return found
+
+
+ACCENTS = BASE_ACCENTS + [a for a in palette_accents() if a not in BASE_ACCENTS]
 TOLERANCE = 40          # per channel, so the dial's antialiased edges count and a photograph does not
 SAMPLE_STEP = 2         # every second pixel: the same separation at a quarter of the work
 
