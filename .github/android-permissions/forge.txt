@@ -24,3 +24,17 @@ android.permission.INTERNET
 #   nothing and does not ask for the permission. The APK published before that commit still has it,
 #   which is what made run 48923193564 refuse this build as an update that would lose a permission.
 android.permission.REQUEST_INSTALL_PACKAGES
+
+android.permission.CAMERA
+# note: restored 2026-12-15 (after the same-day removal) - MainActivity.onPermissionRequest maps the page's
+#   RESOURCE_VIDEO_CAPTURE to CAMERA and asks the person at the moment of use. A capability the code requests
+#   has to be declared, or Android auto-denies the request and the page's camera never opens.
+android.permission.RECORD_AUDIO
+# note: restored 2026-12-15 - the same handler maps RESOURCE_AUDIO_CAPTURE to RECORD_AUDIO, at the moment of use.
+android.permission.ACCESS_FINE_LOCATION
+# note: restored 2026-12-15 - onGeolocationPermissionsShowPrompt requests it when the page asks for the position.
+android.permission.ACCESS_COARSE_LOCATION
+# note: restored 2026-12-15 - the same location request asks for it beside the fine permission.
+# note: removed android.permission.WRITE_EXTERNAL_STORAGE 2026-12-15 the export path writes to
+#   getExternalFilesDir (the app's own sandbox, which needs no permission) below API 29 and to MediaStore above
+#   it, so nothing in the app ever used this permission. It stays removed.

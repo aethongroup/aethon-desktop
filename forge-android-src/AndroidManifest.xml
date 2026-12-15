@@ -8,6 +8,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- installs the update the app downloaded itself: the page's update button downloads the new APK, the app checks its sha256 and opens the system installer, which Android 8 and newer refuse from an app that does not declare this -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- the page can ask the camera to work with (getUserMedia / <input capture>): MainActivity.onPermissionRequest maps RESOURCE_VIDEO_CAPTURE to this permission and asks the person at the moment of use. Undeclared, Android auto-denies the request and the page's camera silently never opens -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- the same handler maps RESOURCE_AUDIO_CAPTURE to this one, again at the moment of use -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- onGeolocationPermissionsShowPrompt answers the page's geolocation prompt by requesting this at the moment of use; undeclared, the prompt can never be granted -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- the same prompt asks for this beside the fine location, which is what Android requires for a location request to be answered at all -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 <!-- permissions:end -->
   <application android:label="FORGE" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
     <activity android:name="dev.aethongroup.forge.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
