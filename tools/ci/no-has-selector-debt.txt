@@ -17,4 +17,8 @@
 # 2026-12-15, found by this check on its first run over the tree: the LUCID lane's last unguarded one.
 # LUCID's other five are already inside @supports guards. The LUCID lane was asked to fix this line
 # today, and its fix takes this row out.
-lucid-web/styles.css .modal-card:not(:has(*))::after{display:none}
+#
+# 2026-12-15, second row, found by extending the check to inline <style> blocks and style attributes: the
+# LUCID lane fixed styles.css:979 (that row came out, as it must) and the same defect is in the page's own
+# inline block, which is where LUCID's seventh one hid. Two rules on one line, so one row.
+lucid-web/index.html body:has(#otacard.up) .messages,body:has(#otacard.up) .welcome{padding-bottom:84px}
