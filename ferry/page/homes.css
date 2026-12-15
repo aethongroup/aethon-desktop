@@ -22,7 +22,7 @@
 .hmA-board { display: grid; gap: 12px; }
 .hmA-peer { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-dim); }
 .hmA-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-.hmA-chip { margin-left: auto; margin-right: 0; font-family: var(--mono); font-size: 12.5px; color: var(--ink-dim);
+.hmA-chip { margin-inline-start: auto; font-family: var(--mono); font-size: 12.5px; color: var(--ink-dim);
   background: var(--field); border: 1px solid var(--glass-line); border-radius: 999px; padding: 6px 12px; }
 
 /* ---------- shared pieces ---------- */
@@ -46,7 +46,7 @@
 .hmB { display: grid; gap: 14px; }
 .hmB-top { display: flex; align-items: center; gap: 12px; }
 .hmB-top .hm-addr-mini { font-family: var(--mono); font-size: 13px; color: var(--ink-dim); }
-.hmB-fab { margin-left: auto; margin-right: 0; }
+.hmB-fab { margin-inline-start: auto; }
 .hmB-group { margin-top: 4px; }
 .hmB-live { border-color: var(--accent-line); }
 .hmB-live .hm-bar > i { background: var(--accent-hi); }
@@ -68,8 +68,3 @@
   .hmA-pair .hmA-addr { font-size: 34px; }
   .hmB { max-width: 760px; }
 }
-
-/* The phone's WebView is older than the logical properties, so the direction is written out rather
- * than inferred: the base rule is the left-to-right one and the Arabic layout gets its own. */
-html[dir="rtl"] .hmA-chip { margin-left: 0; margin-right: auto; }
-html[dir="rtl"] .hmB-fab { margin-left: 0; margin-right: auto; }

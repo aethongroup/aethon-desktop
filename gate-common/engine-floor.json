@@ -39,7 +39,12 @@
     "min()": 79,
     "max()": 79,
     "clamp()": 79,
-    "position: sticky": 56
+    "position: sticky": 56,
+    "margin-inline-long": 69,
+    "padding-inline-long": 69,
+    "border-inline-long": 69,
+    "inset-inline-long": 87
   },
-  "_rule": "A surface that ships inside an APK may not use a property whose Chrome version is greater than android_webview.max_chrome. A website may; that floor is a product decision and is not recorded here."
+  "_rule": "A surface that ships inside an APK may not use a property whose Chrome version is greater than android_webview.max_chrome. A website may; that floor is a product decision and is not recorded here.",
+  "_longhand_note": "The logical longhands (margin-inline-start, padding-inline-start, border-inline-end) arrived in Chrome 69; the two-value shorthands (margin-inline, padding-inline, border-inline) in 87. Measured on the FERRY gate device, 14 Dec 2026: CSS.supports('margin-inline-start','0') = true while inset = false, which puts the longhands at or below 84. The inset family is 87 for both forms."
 }

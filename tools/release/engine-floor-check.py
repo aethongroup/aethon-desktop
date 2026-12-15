@@ -43,6 +43,10 @@ DAMAGE = {
     'inset': (1, 'a positioned overlay sizes to nothing: the scrim covers nothing and the ring or dial '
                  'that should fill its box is a dot. The screen looks broken and taps go through to '
                  'whatever is behind the overlay.'),
+    'inset-inline': (1, 'the inline insets are ignored, which is the inset failure in one axis: the box sizes to nothing along that axis and whatever it was placed against moves to the corner.'),
+    'margin-inline-long': (6, 'the inline margin or padding is ignored, so the content sits flush to the screen edge and the two directions stop matching.'),
+    'padding-inline-long': (6, 'the inline margin or padding is ignored, so the content sits flush to the screen edge and the two directions stop matching.'),
+    'border-inline-long': (6, 'the inline border is not drawn, so a divider or a focus edge is missing.'),
     'aspect-ratio': (2, 'a square box collapses to a zero-height strip, so the dial or the code frame '
                         'is gone and the thing it held is squeezed out of sight.'),
     'color-mix': (3, 'the declaration is dropped and the property falls back to its inherited or '
@@ -71,10 +75,17 @@ DAMAGE = {
 
 PATTERNS = {
     'inset': r'(?<![\w-])inset\s*:',
-    'inset-inline': r'(?<![\w-])inset-inline[\w-]*\s*:',
-    'margin-inline': r'(?<![\w-])margin-inline[\w-]*\s*:',
-    'padding-inline': r'(?<![\w-])padding-inline[\w-]*\s*:',
-    'border-inline': r'(?<![\w-])border-inline[\w-]*\s*:',
+    # The logical family is two families, and lumping them was wrong: the longhands arrived in
+    # Chrome 69 and the two-value shorthands in 87. A page using margin-inline-start is fine on an
+    # engine that has no margin-inline shorthand, so they are counted separately.
+    'inset-inline': r'(?<![\w-])inset-inline\s*:',
+    'inset-inline-long': r'(?<![\w-])inset-inline-(?:start|end)\s*:',
+    'margin-inline': r'(?<![\w-])margin-inline\s*:',
+    'margin-inline-long': r'(?<![\w-])margin-inline-(?:start|end)\s*:',
+    'padding-inline': r'(?<![\w-])padding-inline\s*:',
+    'padding-inline-long': r'(?<![\w-])padding-inline-(?:start|end)\s*:',
+    'border-inline': r'(?<![\w-])border-inline\s*:',
+    'border-inline-long': r'(?<![\w-])border-inline-(?:start|end)[\w-]*\s*:',
     'aspect-ratio': r'(?<![\w-])aspect-ratio\s*:',
     ':is': r':is\(',
     ':where': r':where\(',
