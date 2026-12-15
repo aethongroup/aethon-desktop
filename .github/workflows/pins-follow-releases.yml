@@ -77,6 +77,20 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           path: site-datum
           fetch-depth: 0
+      - name: The two listings are the same file
+        run: |
+          set -euo pipefail
+          # Both trees carry tools/install-listing.json and both generators read it. They are one
+          # document on purpose: the served file names IDENT as ident and the door's file names it
+          # sentrix, because that key is load-bearing for routes that already answer - but they must
+          # name the same products. On 2026-12-15 they agreed by luck: the page carried eight products
+          # and the door's file carried four, and nothing was comparing them.
+          if ! cmp -s datumhq/tools/install-listing.json site-datum/tools/install-listing.json; then
+            echo "FAIL: the two install listings differ, so the public page and the door would disagree about which products exist. Nothing was written."
+            diff -u site-datum/tools/install-listing.json datumhq/tools/install-listing.json | head -40 || true
+            exit 1
+          fi
+          echo "install listing: the same file in both trees - $(python3 -c "import json;print(', '.join(json.load(open('datumhq/tools/install-listing.json'))['products']))")"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
