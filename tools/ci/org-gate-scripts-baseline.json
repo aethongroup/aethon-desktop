@@ -104,7 +104,6 @@
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/styled-release2.yml|job publish writes a release with github.token",
   "aethongroup/almahdy|release-write-on-default-token|.github/workflows/apk.yml|job apk writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/datumhq|cross-repo-copy|tools/release/assert-pages-api.sh|",
-  "aethongroup/eon|cross-repo-copy|tools/check-a11y-names.mjs|",
   "aethongroup/eon|cross-repo-copy|tools/check-deploy.mjs|",
   "aethongroup/eon|cross-repo-copy|tools/ci/lint-defaulted-inputs.py|",
   "aethongroup/eon|cross-repo-copy|tools/release/ensure-release.sh|",
