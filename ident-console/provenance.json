@@ -386,12 +386,9 @@
   }
  ],
  "page": {
-  "bytes": 434985,
+  "bytes": 394989,
   "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-  "fetched_at": "2026-12-15T20:44:16Z",
-  "fetched_by": "declared, not yet fetched: the page this tree builds after the mark change (the clover in the page's inline marks, ICONS and MARK_B64). Declared ahead of the deploy so the page gate can pass a page that was chosen on purpose; the deploy and console-page-verify replace this with what the host actually serves, and verified goes true only then.",
-  "verified": false,
-  "declared_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-  "served_sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f"
+  "fetched_at": "2026-12-15T20:45:11Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
