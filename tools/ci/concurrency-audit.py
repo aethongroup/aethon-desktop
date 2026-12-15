@@ -39,6 +39,19 @@ PUBLISH_BY_REPO = {
         'build-iso.yml': 'creates the release and uploads the ISO and its screenshots',
         'publish-from-run.yml': 'creates the release for a measured run',
     },
+    'orion-web': {
+        'orion-web-deploy.yml': 'deploys the Pages project and dispatches the orion-os build',
+    },
+    'forge': {
+        'forge-ship.yml': 'creates the release and uploads its assets',
+    },
+    'datumhq': {
+        'deploy-on-push.yml': 'deploys the site through tools/deploy.sh (disabled 2026-12-12, still a publish)',
+        'pull-the-pins.yml': 'moves the pins other repositories read, with a push',
+    },
+    'almahdy': {
+        'apk.yml': 'creates the build-proof release and uploads the APK to it',
+    },
 }
 
 
