@@ -71,7 +71,11 @@ permissions:
   actions: read
 
 concurrency:
-  group: cortex-device-gate
+  # Keyed on the mode, not on the workflow. A perms run and a startup_compare run are two different questions
+  # about the same APK, and on 2026-12-15 dispatching both in one minute cancelled the comparison before it
+  # started - the second dispatch looked like a supersede and was not. Two runs of the SAME mode still cancel,
+  # because that is a re-ask of one question and the newer answer is the one worth waiting for.
+  group: cortex-device-gate-${{ inputs.mode }}
   cancel-in-progress: true
 
 jobs:
