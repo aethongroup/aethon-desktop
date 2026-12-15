@@ -51,6 +51,7 @@
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { stopBefore } from './release-window.mjs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
@@ -1505,7 +1506,16 @@ const FULL_RELEASE_LIST = process.argv.includes('--full-release-list')
 // moment it is published), and a release published that way would be caught by the link check and the
 // family-not-seen carry-forward below rather than published as fresh.
 const previousFeed = await loadPrevious();
-const STOP_BEFORE = FULL_RELEASE_LIST ? null : (previousFeed && previousFeed.generated ? Date.parse(previousFeed.generated) : null);
+/* The stop is the earlier of the previous generation's stamp and a 24h window, so a release published inside
+   that window is read in full on every generation. Without the window, an asset attached to an
+   already-published release is invisible to the feed for ever: AL-HAYAT 2.6.20 published 21:25:46Z on 14 Dec,
+   its dmgs attached at about 01:04Z on 15 Dec, and four generations in a row resolved mac to 2.6.17 while the
+   release and the router were both correct. The rule and its planted cases live in release-window.mjs. */
+const STOP_BEFORE = stopBefore({
+  fullList: FULL_RELEASE_LIST,
+  previousGenerated: previousFeed && previousFeed.generated ? previousFeed.generated : null,
+  now: Date.now(),
+});
 const feeds = {};
 for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
 

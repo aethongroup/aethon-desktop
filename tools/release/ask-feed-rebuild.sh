@@ -97,7 +97,16 @@ if [ -n "$rely_on" ]; then
   echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-$running}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
   out=""
 else
-  if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
+  # A finish attaches assets to a release that is already published, and a generation that stops reading at
+  # the previous stamp would never see them. The caller that attached them says so, so the escape hatch is
+  # not a thing anyone has to remember: --full-release-list makes this generation read the whole list.
+  if [ "${FULL_RELEASE_LIST:-0}" = "1" ]; then
+    dispatch_args=(-f full_release_list=true)
+    echo "asking for a full release list: this run attached assets to a release that was already published"
+  else
+    dispatch_args=()
+  fi
+  if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" "${dispatch_args[@]}" 2>&1); then
     echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
     echo "      The feed stays a version behind until the 03:37 UTC cron or a manual dispatch."
     echo "      gh said: $out"

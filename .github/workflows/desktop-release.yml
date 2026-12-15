@@ -1966,6 +1966,12 @@ jobs:
           # that relies on a queued regeneration and a publish that must add its own are two endings, and
           # a fixture that stops looking must not be able to go green.
           bash tools/release/ask-feed-rebuild.sh --self-test
+          # A run that built one platform attached its assets to a release that was already published. The
+          # feed stops reading at the previous generation's stamp, so without a full read it would never see
+          # them: measured 2026-12-15, AL-HAYAT 2.6.20's dmgs were invisible to four generations and the mac
+          # row stayed on 2.6.17. The finish asks for the full list itself rather than leaving it to whoever
+          # remembers.
+          if [ "${{ inputs.platforms }}" != "all" ]; then export FULL_RELEASE_LIST=1; fi
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
           # that should be on it. A release that is public and a feed that still names the previous
