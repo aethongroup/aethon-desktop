@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
-# Compare three fresh installs of each APK, interleaved on the same guest with no pre-grants.
+# Compare N fresh installs of each APK, interleaved on the same guest with no pre-grants.
+#
+# LAUNCHES sets N (default 3). Measured 2026-12-15: three each said nothing either way when the candidate had
+# stalled twice in five launches and the shipped build none in three - the answer has to be a rate, and a rate
+# needs enough launches to tell 40% from 0%. Strict alternation, baseline first, so neither side is
+# systematically the warm one; the cost is that a guest which settles as it warms favours whichever runs later,
+# and alternating spreads that over both.
 set -euo pipefail
 base=$(realpath startup-baseline/CORTEX-Android-5.87.4-release.apk)
 shopt -s nullglob
@@ -9,7 +15,13 @@ export CORTEX_STARTUP_ONLY=1
 mkdir -p ev-startup
 sha256sum "$base" "${apks[0]}" | tee ev-startup/apks.sha256
 rc=0
-for trial in baseline-1 candidate-1 candidate-2 baseline-2 baseline-3 candidate-3; do
+LAUNCHES=${LAUNCHES:-3}
+case "$LAUNCHES" in ''|*[!0-9]*) echo "NOT MEASURED: LAUNCHES=$LAUNCHES is not a count"; exit 3 ;; esac
+[ "$LAUNCHES" -ge 1 ] || { echo "NOT MEASURED: LAUNCHES=$LAUNCHES asks for no launches"; exit 3; }
+trials=()
+for i in $(seq 1 "$LAUNCHES"); do trials+=("baseline-$i" "candidate-$i"); done
+echo "launches per side: $LAUNCHES (${trials[*]})" | tee ev-startup/plan.txt
+for trial in "${trials[@]}"; do
   case "$trial" in baseline-*) apk=$base ;; *) apk=${apks[0]} ;; esac
   : > ev-startup/"$trial".log
   status=0
