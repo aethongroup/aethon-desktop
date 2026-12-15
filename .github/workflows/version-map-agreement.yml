@@ -1,0 +1,50 @@
+name: The static version map and the router agree
+# The generation writes one document per route - downloads/version/<product>/<os> - and Pages serves
+# it with no worker in front of it; the router answers the same path from the same feed. That is one
+# fact with two writers, which is the defect this repository has spent December removing, and it is
+# worst in this place: a static document that quietly stops matching the router keeps answering after
+# the router has moved. A person gets an older build, or is told they are up to date about a release
+# that exists, and no check notices because both sides return 200.
+#
+# So the comparison runs whenever either side is regenerated. It is a separate workflow on purpose:
+# the download lane owns downloads-page.yml and the router's deploy workflow, and a check that must
+# run after both belongs beside them rather than inside either. A run that failed published nothing,
+# so only a green run is followed.
+on:
+  workflow_run:
+    workflows:
+      - Download page and update feeds
+      - Download router deploys on push, and proves itself after
+    types: [completed]
+  push:
+    branches: [main]
+    # The check itself changing is the one push that must be proved.
+    paths:
+      - 'tools/release/check-version-agreement.mjs'
+      - '.github/workflows/version-map-agreement.yml'
+  # Drift can also arrive from a deploy nobody made through a workflow. One pass a day costs about 230
+  # requests, one per route per side, against a worker that serves tens of thousands a day.
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agree:
+    # A generation that went red published nothing to compare, and comparing the previous pair would
+    # report on a state nobody just changed.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Both hosts are public, so this job holds no token and can read nothing else.
+      - name: Every route the feed names answers the same on the static document and on the router
+        run: node tools/release/check-version-agreement.mjs
