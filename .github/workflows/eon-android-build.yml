@@ -539,6 +539,15 @@ jobs:
           unzip -p "$APK" "classes*.dex" | grep -aq "com/aethon/capacitor/signin/SigninReturnPlugin" \
             || { echo "FAIL: the dex carries no SigninReturnPlugin, so nothing intercepts the callback"; exit 1; }
           echo "sign-in: handler in the packaged index, both hosts allowed, the component in the dex"
+          # And no test entry point. The device harness for the component
+          # (tools/device/signin_return_harness.sh) builds a probe activity and a fixture page; if any of
+          # that ever reaches this APK, the product carries a way in that no user asked for.
+          for marker in AethonProbe SIGNIN-DELIVERED fixture.invalid; do
+            if unzip -p "$APK" "classes*.dex" assets/public/index.html 2>/dev/null | grep -aq "$marker"; then
+              echo "FAIL: the release APK carries a harness marker ($marker)"; exit 1
+            fi
+          done
+          echo "no test entry point in the release APK"
           # The worker inside the APK must be stamped for the APK's own index: its cache
           # name must be eon-<version>-<8 hex>, and its precache list must name the same
           # asset URLs the packaged page asks for. A worker that precaches nothing the page
