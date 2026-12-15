@@ -54,7 +54,18 @@ jobs:
           [ -n "${CF_API_TOKEN:-}" ] || { echo "NOT MEASURED: no CF_API_TOKEN secret, so nothing was read"; exit 3; }
           OUT="sentrix-engine/production-as-found/${LABEL}-worker.mjs"
           mkdir -p "$(dirname "$OUT")"
-          node tools/release/console-drift.mjs --write "$OUT"
+          rc=0
+          node tools/release/console-drift.mjs --write "$OUT" > /tmp/console-drift-read.log 2>&1 || rc=$?
+          if [ "$rc" = 3 ]; then
+            # The gate could not read, and this step exists to read. The adapter turns 3 into a passing
+            # step, which is right for a verdict and wrong for a reader: a record written from a read that
+            # did not happen is a lie, so the gate's own sentence is surfaced and the step still stops.
+            bash tools/release/gate-exit.sh "the live console read" 3 /tmp/console-drift-read.log || true
+            echo "COULD-NOT-RUN: the live console was not read, so nothing below this line is recorded"
+            exit 3
+          fi
+          bash tools/release/gate-exit.sh "the live console read" "$rc" /tmp/console-drift-read.log
+
           bytes=$(stat -c%s "$OUT")
           sha=$(sha256sum "$OUT" | cut -d' ' -f1)
           stamp=$(curl -sS -m 30 https://sentrix.aethongroup.workers.dev/ | grep -o 'name="build" content="[^"]*"' | head -1 | sed 's/.*content="//; s/"$//')

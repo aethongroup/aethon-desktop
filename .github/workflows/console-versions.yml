@@ -171,7 +171,18 @@ jobs:
           ROUTE: ${{ inputs.route }}
         run: |
           set -euo pipefail
-          node tools/release/console-drift.mjs --write /tmp/live.mjs
+          rc=0
+          node tools/release/console-drift.mjs --write /tmp/live.mjs > /tmp/console-drift-read.log 2>&1 || rc=$?
+          if [ "$rc" = 3 ]; then
+            # The gate could not read, and this step exists to read. The adapter turns 3 into a passing
+            # step, which is right for a verdict and wrong for a reader: a record written from a read that
+            # did not happen is a lie, so the gate's own sentence is surfaced and the step still stops.
+            bash tools/release/gate-exit.sh "the live console read" 3 /tmp/console-drift-read.log || true
+            echo "COULD-NOT-RUN: the live console was not read, so nothing below this line is recorded"
+            exit 3
+          fi
+          bash tools/release/gate-exit.sh "the live console read" "$rc" /tmp/console-drift-read.log
+
           echo "live script: $(stat -c%s /tmp/live.mjs) bytes, sha256 $(sha256sum /tmp/live.mjs | cut -d' ' -f1)"
           SITE=https://sentrix.aethongroup.workers.dev
           printf 'live %-28s ' "$ROUTE"; curl -sS -o /dev/null -w 'http %{http_code} bytes %{size_download}\n' --max-time 20 "$SITE$ROUTE" || true

@@ -82,7 +82,18 @@ jobs:
             echo "NOT MEASURED: this repository has no CF_ACCOUNT_ID secret, so the Cloudflare account was not named and nothing was read. Add CF_ACCOUNT_ID, or set it to the same value as CLOUDFLARE_ACCOUNT_ID if that is the same account, then re-run."
             exit 3
           fi
-          node tools/release/console-drift.mjs --write sentrix-engine/deployed/worker.mjs
+          rc=0
+          node tools/release/console-drift.mjs --write sentrix-engine/deployed/worker.mjs > /tmp/console-drift-read.log 2>&1 || rc=$?
+          if [ "$rc" = 3 ]; then
+            # The gate could not read, and this step exists to read. The adapter turns 3 into a passing
+            # step, which is right for a verdict and wrong for a reader: a record written from a read that
+            # did not happen is a lie, so the gate's own sentence is surfaced and the step still stops.
+            bash tools/release/gate-exit.sh "the live console read" 3 /tmp/console-drift-read.log || true
+            echo "COULD-NOT-RUN: the live console was not read, so nothing below this line is recorded"
+            exit 3
+          fi
+          bash tools/release/gate-exit.sh "the live console read" "$rc" /tmp/console-drift-read.log
+
           sha256sum sentrix-engine/deployed/worker.mjs | tee /tmp/record.sha
       - name: Is the console the same artifact as the Worker
         shell: bash
