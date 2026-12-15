@@ -91,6 +91,7 @@ if (NO_CHECK_LINKS && !process.argv.includes('--allow-dropped-fields')) {
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
+import { carryDisagreement, classifyCarriedLong } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 // Whether this run writes a tree somebody will serve, and which of the two trees it is. The answer
 // decides one thing below: whether a missing /latest family is a warning or a refusal. On the page a
@@ -3139,11 +3140,10 @@ if (availabilityGaps.length) {
    claims less than the row it replaces - and the refusal held the whole site's deploy: no new feed, so
    FERRY 0.1.6 and NUR 0.1.7 never reached it and the built-not-served gate then refused the page. A guard
    coupled to a source it does not need turns that source's outage into the site's outage. */
-export function carryDisagreement(prevRow, nextRow, route, answeredRoutes) {
-  if (!prevRow || !prevRow.disagreement || !nextRow) return false;
-  if (nextRow.disagreement) return false;
-  return !answeredRoutes.has(route);
-}
+// The two decisions behind a carried note live in carry-verdict.mjs so their planted cases can run without
+// a generation; they are re-exported here because this file is where the feed's behaviour is read from.
+export { carryDisagreement, classifyCarriedLong };
+
 const DROPPED_OK = process.argv.includes('--allow-dropped-fields');
 const droppedFields = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
@@ -3216,9 +3216,15 @@ if (previousFeed && previousFeed.products) {
           };
           carriedNotes.push(`${product}/${os}`);
           /* Not a refusal and not a field change: a note carried a long time is a measurement problem
-             somebody should see, and a line in the log is the right size of signal for it. */
+             somebody should see, and a line in the log is the right size of signal for it. The route is
+             carried with the sentence because whether this is the edge's fault is decided later: at this
+             point in the run the edge has not been asked yet, and a route nobody asked about is not a
+             route that failed to answer. */
           if (carriedCount > 3) {
-            carriedLong.push(`${product}/${os}: carried ${carriedCount} generations, last measured ${prevRow.disagreement.carried_at || 'unknown'}, and the edge has not answered for /latest/${product}/${os} since`);
+            carriedLong.push({
+              route: `/latest/${product}/${os}`,
+              text: `${product}/${os}: carried ${carriedCount} generations, last measured ${prevRow.disagreement.carried_at || 'unknown'}`
+            });
           }
           continue;
         }
@@ -3346,18 +3352,13 @@ if (carriedNotes.length) {
   for (const d of carriedNotes) console.log('  ' + d);
 }
 if (carriedLong.length) {
-  /* Red, not a warning. Measured 2026-12-15: eon/android carried its disagreement note 121 generations,
-     eon/web 123, because the edge never answered for those routes - and every generation printed a warning
-     nobody acted on. A count that can reach three digits without stopping anything is not a check. Three is
-     the threshold because the generation cadence is hourly: by the third generation the edge has been asked
-     three times over three hours, so "it has not answered" is a route that is missing rather than a read
-     that was slow. */
-  console.log(`FAIL: ${carriedLong.length} note(s) carried more than three generations - the edge has not answered for those routes across three generations, which is a missing route rather than a slow read:`);
-  for (const d of carriedLong) console.log('  ' + d);
-  // Stopping the generation, not collecting a line: the main path has no `failures` array to drain, and a
-  // note that has survived three generations unanswered means a route is missing - the feed should not be
-  // published as if it were current.
-  process.exit(1);
+  /* The verdict waits for the edge: see classifyCarriedLong and its use after the edge is asked. This block
+     used to fail here, on the sentence "the edge has not answered", at a point in the run where the edge had
+     not been asked at all - the set of answered routes is filled after this function has returned. Measured
+     2026-12-15: ferry/linux-deb carried 150 generations on that sentence while /latest/ferry/linux-deb
+     answers 302 to a plain read, and the deploy of the router was stopped by it. */
+  console.log(`${carriedLong.length} note(s) have been carried more than three generations; whether the edge answered for those routes is decided after it is asked`);
+  for (const d of carriedLong) console.log('  ' + d.text);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
@@ -4221,6 +4222,21 @@ if (ASSETS_OUT) {
   });
   for (const r of edge.rules || []) edgeAnsweredRoutes.add(String(r).split(' ')[0]);
   for (const d of edge.disagreements || []) edgeAnsweredRoutes.add(d.route);
+  /* The verdict on a note that has been carried a long time, taken now that the edge has been asked. Only a
+     route the edge was asked for and did not answer is a missing route; a route this generation never asked
+     about is a fact about the feed, and failing on it blamed the edge for a read that never happened. */
+  if (carriedLong.length) {
+    const { unanswered, unasked } = classifyCarriedLong(carriedLong, edgeAnsweredRoutes);
+    if (unasked.length) {
+      console.log(`${unasked.length} note(s) carried more than three generations on routes this generation did NOT ASK: the feed carried no /latest line for them, so nothing read the edge and nothing here says it was silent:`);
+      for (const d of unasked) console.log('  ' + d.text + ' (not asked this generation)');
+    }
+    if (unanswered.length) {
+      console.log(`FAIL: ${unanswered.length} note(s) carried more than three generations on routes the edge WAS asked for and did not answer with a build - a missing route rather than a slow read:`);
+      for (const d of unanswered) console.log('  ' + d.text + ' (asked, no build answered)');
+      process.exit(1);
+    }
+  }
   // Which routes were ASKED at all. A route with no /latest line in the feed is never read, and the carry
   // below used to record that as "the edge has not answered" - a sentence about a subject, for a read that
   // never happened. Measured 2026-12-15: eon/android and eon/web carried 121 and 123 generations on that
