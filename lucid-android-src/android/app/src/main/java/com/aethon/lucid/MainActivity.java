@@ -241,15 +241,15 @@ public class MainActivity extends BridgeActivity {
        singleTask, so asking for the panel while the app is already running lands in onNewIntent and
        onCreate never runs. Without this the panel simply did not open, which is what the gate caught. */
     /**
-     * The update receiver posts a notification before it tries to bring the app back, because Android may
-     * abort a background activity start (measured 14 December: "Abort background activity starts"). This is
-     * the proof that the app really is in front: the notice goes away here and nowhere else, so if it is
-     * still in the shade the person was not brought back and the notice is their way in.
+     * After a replacement the app is the new version, and this is where the person finds out: in the app, on
+     * the next open, with nothing in the shade and nothing running in the background. The notice the receiver
+     * used to post is gone - it could only be posted once the person had allowed notifications, and the
+     * measurement on 2026-12-15 (run 49538606922) showed it was the only thing that ever appeared.
      */
     @Override
     public void onResume() {
         super.onResume();
-        com.aethon.lucid.update.AfterUpdateReceiver.clear(this);
+        com.aethon.lucid.update.UpdateAnnouncer.announce(this);
     }
 
     @Override
