@@ -35,7 +35,7 @@
  */
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { pageOf } from './console-page-digest.mjs';
+import { pageOf, literalOf, resolve } from './console-page-digest.mjs';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : dflt; };
 const BUNDLE = arg('--bundle', 'ident-console/dist/worker.mjs');
@@ -45,9 +45,22 @@ const CHECK = process.argv.includes('--check');
 
 const META = /<meta name="build" content="([^"]*)">/;
 
+/* The digest is taken over the PAGE, not over the source literal that produces it: the literal holds
+ * \uXXXX escapes and the worker resolves them on the way out, so hashing the literal would name a string
+ * nobody is ever served. tools/release/console-page-digest.mjs resolves it the same way the worker does,
+ * and the resolved text is what gets its id field blanked and hashed. Measured on the first stamping this
+ * file did (ident-console/f485746b106f): the host served a7a42320 and the blanked SERVED page hashed
+ * d2422a10, which is how the difference between the literal and the page showed up. */
 export function idFor(pageText) {
   const blanked = pageText.replace(META, '<meta name="build" content="">');
   return 'ident-console/' + crypto.createHash('sha256').update(Buffer.from(blanked, 'utf8')).digest('hex').slice(0, 12);
+}
+
+export function idOfBuiltPage(bundleSource) {
+  const lit = literalOf(bundleSource);
+  if (!lit.ok) return { ok: false, why: lit.why };
+  const page = resolve(lit.literal);
+  return { ok: true, id: idFor(page), page };
 }
 
 if (process.argv.includes('--self-test')) {
@@ -76,7 +89,12 @@ if (!m) {
   process.exit(3);
 }
 const carried = m[1];
-const want = idFor(pageText);
+const builtPage = idOfBuiltPage(fs.readFileSync(BUNDLE, 'utf8'));
+if (!builtPage.ok) {
+  console.log(`COULD-NOT-MEASURE: the page could not be resolved out of ${BUNDLE}: ${builtPage.why}`);
+  process.exit(3);
+}
+const want = builtPage.id;
 const pageSha = built.sha256;
 
 if (CHECK) {
