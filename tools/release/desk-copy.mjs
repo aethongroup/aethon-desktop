@@ -26,7 +26,10 @@ const SITE = join(ROOT, 'cortex/site-src/public');
 const DESK = join(ROOT, 'cortex/desk-src/app');
 const STAMP = join(DESK, 'PAYLOAD-STAMP.json');
 /* Site-only metadata stays at the deploy; desktop generates its own version.json. */
-const SITE_ONLY = new Set(['_routes.json', 'manifest-files.json', 'i18n-src.json', 'version.json']);
+/* build.json joined this list on 2026-12-15, when it stopped being committed: deploy-cortex.sh writes it
+   into the output tree from GITHUB_SHA, so a copy that carried it would carry one deploy's stamp forever.
+   version.json is here for the same reason - it is a build output now, not a source. */
+const SITE_ONLY = new Set(['_routes.json', 'manifest-files.json', 'i18n-src.json', 'version.json', 'build.json']);
 
 function walk(dir, base = dir, out = []) {
   let entries;
@@ -44,9 +47,18 @@ if (!existsSync(DESK)) { console.error(`COULD-NOT-RUN: no desk copy at ${DESK}`)
 
 let siteVersion = {};
 try { siteVersion = JSON.parse(readFileSync(join(SITE, 'version.json'), 'utf8')); } catch { /* named below */ }
-const siteBuild = siteVersion.build || '';
+let siteBuild = siteVersion.build || '';
+if (!siteBuild) {
+  /* version.json is a build output and is not committed (2026-12-15), so on a fresh checkout it is not there.
+     The page carries the same id and IS committed with the build, which is why it is read second rather than
+     first: version.json wins when it exists, and the page is the fallback that always exists. */
+  try {
+    const m = readFileSync(join(SITE, 'index.html'), 'utf8').match(/<meta name="build" content="([^"]+)">/);
+    if (m) siteBuild = m[1];
+  } catch { /* named below */ }
+}
 if (!/^v[0-9a-f]{6,}$/i.test(siteBuild)) {
-  console.error(`COULD-NOT-RUN: ${join(SITE, 'version.json')} names no build id, so there is nothing to compare the copy against`);
+  console.error(`COULD-NOT-RUN: neither ${join(SITE, 'version.json')} nor the page's build meta names a build id, so there is nothing to compare the copy against`);
   process.exit(3);
 }
 
