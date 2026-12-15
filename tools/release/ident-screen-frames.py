@@ -350,8 +350,19 @@ def add_template(query, name, outdir):
             if found:
                 break
         if not found:
-            fail("the template %r is not in this package's library: it was not in two consecutive readings "
-                 "after walking the list from its top to its end" % name, outdir)
+            # Two different findings used to share one sentence here, and the sentence picked the wrong
+            # one: on 2.2.55 "Lead router (hot or cold)" is in the catalogue and renders on the screen,
+            # and the run still reported the library as missing it. The catalogue is the thing to ask
+            # about the catalogue, and the screen is the thing to ask about the screen.
+            if name in TEMPLATE_TITLES:
+                fail("the template %r is in this package's catalogue and was not on the screen after "
+                     "walking the list from its top to its end in two consecutive readings, so nothing "
+                     "was pressed. A catalogue name that never appears is a render finding; a card that "
+                     "appears with no action under it is a different one and is reported where the press "
+                     "is computed." % name, outdir)
+            fail("the template %r is not in this package's catalogue: the library was read out of the "
+                 "package and does not carry that name, so nothing was pressed. The names it does carry: "
+                 "%s" % (name, ", ".join(sorted(TEMPLATE_TITLES)[:14])), outdir)
     # The coordinates are read fresh, immediately before the press, and read again if the card's own
     # button is not on screen: the earlier readings came from a list that was still settling, and one
     # of them tapped the neighbouring card (run 49146484986 added "Webhook to Slack" while asking for
@@ -426,12 +437,29 @@ def add_template(query, name, outdir):
         if title_y is None:
             fail("the %r card left the screen between finding it and pressing it, so nothing was "
                  "pressed" % name, outdir)
-        fail("the %r title is on screen at y=%d and no %r button under it could be read in six "
-             "attempts, so nothing was pressed. The buttons on the screen read: %s"
+        # The card is there and this build gives it no action. That is the template's own answer, not a
+        # missing card: index.html renders "Run here" only when every step of the template has a branch
+        # in the device engine, and says what the card needs instead when one does not. Lead router
+        # (hot or cold) is exactly that on 2.2.55: it starts on a webhook and one more step needs the
+        # server, so its card carries no button at all.
+        fail("the %r card is on screen at y=%d and this build offers no action under it: %r was not read "
+             "in six attempts, so nothing was pressed. A card with no action is a template the device "
+             "engine cannot run, not a card that is missing. The buttons on the screen read: %s"
              % (name, title_y, action, ", ".join(button_texts(xml)) or "none"), outdir)
     tap(*btn)
     xml = dump()
-    expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
+    if not hits(xml, "Your workflows"):
+        # The Templates tab has two lives. Signed in, a card's action adds the template and the app
+        # lands on the workflow list. Signed out, the same tab renders the built-in library, and the
+        # only action a card carries there is "Run here", which runs the template on the device and
+        # adds nothing. So a signed-out build cannot add a template at all, and saying the tap was lost
+        # would send the next person looking for a press that never had anywhere to land.
+        if action == "Run here" or hits(xml, "Log in first."):
+            fail("the %r card was pressed on a signed-out screen, where its only action is %r: that runs "
+                 "the template here and adds nothing to a workflow list. Adding a template needs a "
+                 "signed-in console. Nothing was added and the driving below did not run."
+                 % (name, action), outdir)
+        fail("using %r did not land on the workflow list" % name, outdir)
     # The app says which template it added. Reading that back is the only way to know the tap landed on
     # the card it meant, and a name that differs is a fact about this harness, not about the app.
     added = None
@@ -579,13 +607,36 @@ def read_i18n(apk, code):
     return words, ""
 
 
+def runnable_templates(xml, names):
+    """The cards on this screen that carry their own action, in screen order, as (name, title y).
+
+    The Templates tab renders "Run here" under a card only when every step of that template has a
+    branch in the device engine, and renders what the card needs instead when one does not
+    (index.html, sxDeviceLabel). So the page is the authority on what can be added here, and the
+    catalogue is only the authority on what exists. The two are not the same list, and treating them
+    as one is what made a run report a card it was looking at as missing.
+    """
+    titles = []
+    for n in names:
+        for (x, y) in hits(xml, n):
+            titles.append((y, n))
+    titles.sort()
+    buttons = sorted(hits(xml, "Run here"))
+    out = []
+    for i, (y, n) in enumerate(titles):
+        below = titles[i + 1][0] if i + 1 < len(titles) else y + 100000
+        if any(y < b[1] < below for b in buttons):
+            out.append((n, y))
+    return out
+
+
 def pick_template(names, needle, outdir):
     """The package's own name for the template this run means, or a failure that names the library."""
     for n in names:
         if needle.lower() in n.lower():
             return n
-    fail("this package's template library carries nothing matching %r, so no template was added. "
-         "The library it does carry: %s" % (needle, ", ".join(sorted(names)[:14])), outdir)
+    fail("nothing this device can add matches %r, so no template was added. What it can add: %s"
+         % (needle, ", ".join(sorted(names)[:14])), outdir)
 
 def set_language(current_label, wanted_labels, outdir, why, anchor=None, settings_label="Settings"):
     """Pick a language in the app's own control on Settings, the way a person does.
@@ -863,6 +914,20 @@ def main():
     set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en",
                  settings_label=arabic.get("Settings", "Settings"))
 
+    # A signed-out build has nothing to drive. Adding a template, running a workflow and taking a
+    # decision all need an account, and the Templates tab a signed-out console shows is the built-in
+    # library, where the only action a card carries is "Run here": that runs the template on the device
+    # and adds nothing to a workflow list. So the at-rest frames above are the whole of what this build
+    # can be asked for, and the driving below is skipped with a line that says so. Asking it anyway is
+    # what stopped the run on 2.2.55, and the sentence it stopped with named the library instead of the
+    # screen. A signed-in set needs a session, not a harness change.
+    _probe = dump()
+    if hits(_probe, "Log in first.") or hits(_probe, "Log in first, then pick a workflow."):
+        print("SIGNED OUT: no account on this build, so no workflow, run or decision can be driven and "
+              "the driving steps were not attempted. The at-rest frames are the whole of what a "
+              "signed-out console offers.")
+        return 0
+
     # 2. Drive it. A second workflow is saved and left unrun so the list is not one row, then the
     #    approval template is run, taken to a decision, and run again so that a decision is really
     #    waiting when the queue and the dashboard are photographed.
@@ -873,10 +938,30 @@ def main():
         raise SystemExit(3)
     TEMPLATE_TITLES[:] = list(names)  # the band check below needs every card title, not just the two used
     print("the package carries %d template(s)%s" % (len(names), (" (%s)" % how) if how else ""))
-    lead = pick_template(names, "Lead router", outdir)
-    gate = pick_template(names, "Approval gate", outdir)
-    add_template("Lead router", lead, outdir)
-    add_template("Approval gate", gate, outdir)
+    # Which of those names this device can add is the page's answer, not the catalogue's. A card
+    # carries "Run here" only when the engine has a branch for every step, so a name matched out of the
+    # catalogue can land on a card with no action under it - which is what Lead router is on 2.2.55, and
+    # what made this harness report a card that was on the screen as missing from the library.
+    xml = nav("Templates", outdir)
+    runnable = runnable_templates(xml, names)
+    for _ in range(6):
+        if len(runnable) >= 2:
+            break
+        sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.72), W // 2, int(H * 0.32)))
+        time.sleep(0.9)
+        xml = dump()
+        runnable = runnable_templates(xml, names)
+    runnable_names = [n for n, _ in runnable]
+    if len(runnable_names) < 2:
+        fail("this build offers an action on %d template card(s), so two templates could not be added "
+             "and the driving below did not run. The cards that do carry one: %s"
+             % (len(runnable_names), ", ".join(runnable_names) or "none"), outdir)
+    print("this device can add %d of the %d template(s): %s"
+          % (len(runnable_names), len(names), ", ".join(runnable_names)))
+    gate = pick_template(runnable_names, "Approval gate", outdir)
+    lead = next(n for n in runnable_names if n != gate)
+    add_template(lead, lead, outdir)
+    add_template(gate, gate, outdir)
     known = [gate, lead]
     xml = run_first_workflow(outdir, "the approval workflow", gate, known)
     expect(xml, "status: waiting_approval", "the approval workflow did not stop at its approval", outdir)
