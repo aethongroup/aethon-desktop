@@ -83,6 +83,13 @@ jobs:
       platforms: ${{ inputs.platforms }}
       source_ref: ${{ inputs.source_ref }}
       allow_missing: ${{ inputs.allow_missing }}
+      # The room's Android app is its own product with its own tag family: alhayat-room-android-v1.5.12
+      # was published tonight while this desktop release is alhayat-room-desktop-v1.5.21, because the APK
+      # takes its version from the page at cut time and the desktop climbs its own series. So no .apk
+      # belongs on this tag, and the shared workflow must not demand one for it: without this line run
+      # 49614277327 failed "A version is not released until every platform it claims has an asset" on a
+      # release whose two platforms were both on it.
+      carries_android: none
       others_phrase: ${{ inputs.others_phrase }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
 

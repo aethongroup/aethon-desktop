@@ -147,6 +147,12 @@ on:
         required: false
         default: ''
         type: string
+      carries_android:
+        description: 'Whether this desktop release family also carries Android. auto (default) keeps the rule every lane had: a product with <slug>-android-publish.yml or <slug>-android-release.yml claims Android, and the release must carry an .apk before it is published. none says this family''s Android app is a separate product with its own tag family, so no .apk belongs on this tag; the step then prints that and stops. Any other value fails, so a typo cannot quietly drop the assertion.'
+        required: false
+        default: 'auto'
+        type: string
+
       mac_unrun_note:
         description: 'A sentence the note carries about macOS, passed by the caller that knows it. Empty means none.'
         required: false
@@ -2154,8 +2160,18 @@ jobs:
           # judging had built 0.1.13 correctly. A product that passes its tag explicitly never sees this,
           # which is why it survived every desktop release before FERRY's.
           SLUG: ${{ inputs.slug }}
+          CARRIES_ANDROID: ${{ inputs.carries_android }}
         run: |
           set -uo pipefail
+          case "${CARRIES_ANDROID}" in
+            auto) ;;
+            none)
+              echo "$TAG does not claim Android: this family's Android app publishes under its own tag family, so no .apk belongs on this release"
+              exit 0;;
+            *)
+              echo "FAIL: carries_android is \"${CARRIES_ANDROID}\"; it takes auto or none, and any other value would decide whether this release must carry an .apk by accident"
+              exit 1;;
+          esac
           ANDROID_WF=""
           for f in "${SLUG}-android-release.yml" "${SLUG}-android-publish.yml"; do
             if [ -f ".github/workflows/$f" ]; then ANDROID_WF="$f"; break; fi
