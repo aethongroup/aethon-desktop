@@ -17,8 +17,13 @@ on:
         type: choice
         options: [lucid, prism, cortex, forge]
       tag:
-        description: Payload release tag (a counter, for example prism-payload-v132; LUCID tags are lucide-payload-vNNN)
-        required: true
+        description: >
+          Payload release tag, for a product whose convention is a counter (prism-payload-v132,
+          lucide-payload-vNNN). Ignored for a product that declares a payload_tag format in products.json -
+          CORTEX's tag is the build id the payload holds, derived from the site at pack time, because a name
+          typed at dispatch cannot describe bytes that do not exist yet.
+        required: false
+        default: ''
         type: string
       version:
         description: The product version the payload carries (for example 1.0.94)
@@ -32,7 +37,7 @@ on:
   workflow_call:
     inputs:
       product: {required: true, type: string}
-      tag: {required: true, type: string}
+      tag: {required: false, type: string, default: ''}
       version: {required: true, type: string}
       site: {required: false, type: string, default: ''}
 
@@ -109,6 +114,33 @@ jobs:
             test -d "$WEBDIR" || { echo "FAIL: the web tree $WEBDIR does not exist in this checkout"; exit 1; }
             echo "$P: site $SITE, web tree $WEBDIR, desktop $DESKDIR"
           fi
+
+      - name: The tag names the tree this payload will hold, and it is derived rather than typed
+        shell: bash
+        # The tag used to be an input. On 2026-12-15 that cost two payloads and an hour: the site deployed
+        # between dispatch and pack, so cortex-payload-va1e15fe was created holding vf70cfba's tree. A name
+        # somebody types at dispatch cannot describe bytes that do not exist yet, so for a product whose
+        # convention is the build id the tag is derived here from the build the site is serving, and the input
+        # is ignored rather than trusted. A product whose convention is a counter keeps the input.
+        run: |
+          set -e
+          FMT=$(jq -r --arg p "$PRODUCT" '.[$p].payload_tag // empty' tools/release/products.json)
+          if [ -z "$FMT" ]; then
+            echo "PAYLOAD_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
+            echo "tag: ${{ inputs.tag }} (from the input; $PRODUCT declares no payload_tag format)"
+            exit 0
+          fi
+          SITE_BUILD=$(curl -sf -m 30 "$SITE/version.json" | jq -r '.build // empty')
+          test -n "$SITE_BUILD" || { echo "FAIL: $SITE did not answer a build id, so this payload's tag cannot name the tree it will hold"; exit 1; }
+          TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/")
+          test -n "$TAG" || { echo "FAIL: the payload_tag format '$FMT' produced no tag"; exit 1; }
+          if [ "$TAG" = "${{ inputs.tag }}" ]; then
+            echo "tag: $TAG (derived from the site's build $SITE_BUILD)"
+          else
+            echo "tag: $TAG (derived from the site's build $SITE_BUILD). The input said ${{ inputs.tag }}; that would name a tree this payload does not hold, so it is ignored."
+          fi
+          echo "PAYLOAD_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "SITE_BUILD_DERIVED=$SITE_BUILD" >> "$GITHUB_ENV"
 
       - name: The page comes from the repository that owns it, at a named commit
         shell: bash
@@ -329,7 +361,7 @@ jobs:
         run: |
           set -e
           node tools/release/make-payload.mjs --product "$PRODUCT" --web "$WEBDIR" --desktop "$DESKDIR" \
-            --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload \
+            --version "${{ inputs.version }}" --tag "$PAYLOAD_TAG" --out dist/payload \
             ${PAGE_COMMIT:+--page-commit "$PAGE_COMMIT"} ${PAGE_DIGEST:+--page-digest "$PAGE_DIGEST"} \
             --packer-commit "$GITHUB_SHA"
           jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" --arg fresh "${FRESHNESS:-measured}" \
@@ -345,6 +377,12 @@ jobs:
           jq -e '.site_url_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
             || { echo "FAIL: the manifest did not keep site_url_at_pack"; exit 1; }
           echo "packed against $SITE, which was serving $SITE_BUILD_AT_PACK"
+          # The tag was derived from the build the site served a moment before the pack. If the site deployed
+          # during the pack, the manifest now names a different tree from the tag - the exact mismatch the
+          # derivation exists to make impossible - so it is a refusal and not a note.
+          test "$SITE_BUILD_AT_PACK" = "${SITE_BUILD_DERIVED:-$SITE_BUILD_AT_PACK}" || {
+            echo "FAIL: the tag was derived from $SITE_BUILD_DERIVED and the pack measured $SITE_BUILD_AT_PACK, so the site deployed while this was packing. The tag would name a tree the payload does not hold. Re-dispatch."
+            exit 1; }
           # The payload's own record, in one place every product writes the same way: the version, the web
           # build, and a digest over the payload's own asset lines. It travels as an asset beside the
           # manifest so the next release can be held to it, and it refuses to record a payload with no
@@ -367,7 +405,7 @@ jobs:
         if: ${{ inputs.site != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: payload-${{ inputs.product }}-${{ inputs.tag }}
+          name: payload-${{ inputs.product }}-$PAYLOAD_TAG
           path: dist/payload
           retention-days: 7
 
@@ -383,12 +421,12 @@ jobs:
           # build. The rule is tools/release/payload-provenance.sh: 0 allowed, 1 refused with the reason
           # named, 3 nothing compared. A preview pack is not published and is not guarded here.
           if [ -n "${{ inputs.site }}" ]; then echo "preview pack: nothing is published, so there is no previous release to hold it to"; exit 0; fi
-          PREV=$(bash tools/release/payload-provenance.sh previous --tag "${{ inputs.tag }}" --repo "${{ github.repository }}")
+          PREV=$(bash tools/release/payload-provenance.sh previous --tag "$PAYLOAD_TAG" --repo "${{ github.repository }}")
           if [ -z "$PREV" ]; then
             bash tools/release/payload-provenance.sh guard --current dist/payload/payload.json
             exit 0
           fi
-          echo "the payload release before ${{ inputs.tag }} is $PREV"
+          echo "the payload release before $PAYLOAD_TAG is $PREV"
           # The manifest name comes from products.json for the product being packed, not from the tag:
           # LUCID's tags are lucide-payload-vNNN while its key in products.json is "lucid", so a fetch that
           # derives the product from the tag finds no manifest name and refuses (run 48566331823, 10 Dec
@@ -412,7 +450,7 @@ jobs:
           {
             echo "Payload for $PRODUCT ${{ inputs.version }}, packed from $WEBDIR in this repo."
             echo
-            echo "Two numbers: the tag ${{ inputs.tag }} is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
+            echo "Two numbers: the tag $PAYLOAD_TAG is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
             echo
             cat payload.stamp.txt
           } > notes.txt
@@ -427,8 +465,15 @@ jobs:
             sha256sum "$f" > "$f.sha256"
           done
           echo "digests written: $(ls -1 *.sha256 | wc -l)"
-          gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
-            --title "$PRODUCT payload ${{ inputs.tag }}" \
+          # Two different trees must never share a name. An existing tag is refused by name rather than
+          # overwritten: either this tree is already published under it - in which case this run has nothing to
+          # add - or the derivation named it wrong, and that is the thing to look at, not the release.
+          if gh release view "$PAYLOAD_TAG" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "FAIL: the release $PAYLOAD_TAG already exists, so publishing this payload would put two trees under one name. Nothing is overwritten."
+            exit 1
+          fi
+          gh release create "$PAYLOAD_TAG" --repo "${{ github.repository }}" \
+            --title "$PRODUCT payload $PAYLOAD_TAG" \
             --notes-file notes.txt \
             *.tar.gz *.zip "$MANIFEST" payload.json payload.stamp.txt *.sha256
 
@@ -444,7 +489,7 @@ jobs:
           # (--self-test plants the faults in a box). It reads the exit codes from tools/gate/codes.json:
           # 1 is a measured failure, 3 is a run that measured nothing - an unreachable release, a manifest
           # that is not there - and 0 only when every asset the manifest names reads back with its hash.
-          bash tools/release/payload-readback.sh "${{ inputs.tag }}" "$MANIFEST"
+          bash tools/release/payload-readback.sh "$PAYLOAD_TAG" "$MANIFEST"
 
       # The label moves LAST, and only for a payload that exists and reads back. It used to move before
       # anything was packed, so a pack that refused left the tree advertising a version with no payload
@@ -464,8 +509,8 @@ jobs:
             exit 0
           fi
           git add "$DESKDIR/package.json"
-          git commit -q -m "automated: $DESKDIR/package.json -> $WANT for payload ${{ inputs.tag }}" \
-            -m "Written by the release chain after ${{ inputs.tag }} was published and its assets read back, never before: make-payload refuses to pack a payload whose desktop package disagrees with the version being released, so the bump is a prerequisite of the pack but a commit only once the pack exists."
+          git commit -q -m "automated: $DESKDIR/package.json -> $WANT for payload $PAYLOAD_TAG" \
+            -m "Written by the release chain after $PAYLOAD_TAG was published and its assets read back, never before: make-payload refuses to pack a payload whose desktop package disagrees with the version being released, so the bump is a prerequisite of the pack but a commit only once the pack exists."
           for i in 1 2 3; do
             git fetch -q origin main
             # --autostash, because by this point the tree carries the pack's own leftovers (the stamped
@@ -507,7 +552,7 @@ jobs:
         run: |
           set -e
           REPO="${{ github.repository }}"
-          TAG="${{ inputs.tag }}"
+          TAG="$PAYLOAD_TAG"
           find_run() {
             gh run list --repo "$REPO" --workflow prism-build-desktop.yml --limit 20 \
               --json databaseId,displayTitle -q ".[]|select(.displayTitle|endswith(\" $TAG\"))|.databaseId" | head -1
