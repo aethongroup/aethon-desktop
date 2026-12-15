@@ -1,5 +1,5 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
-const APP_VERSION = "1.5.7";
+const APP_VERSION = "1.5.8";
 
 /* ---------- state ---------- */
 const LS = {
@@ -440,7 +440,7 @@ function connect() {
 function viewRoom() {
   const vals = [1, 4, 9, 16, 25];
   return `
-  <div class="hd"><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
+  <div class="hd"><div class="hbrand"><img class="cmark" src="brand/alhayat-centre.png" alt=""><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div></div>
     <span class="live"><b>${state.room.people.length}</b> ${t("live")}</span></div>
   <div class="ppl">${state.room.people.length
     ? state.room.people.map((p) => {
@@ -684,7 +684,7 @@ function viewSettings() {
       <button class="go" id="checkBtn">${t("check_updates")}</button></div>
   </section>
   <section class="card" style="margin-top:14px">
-    <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><span class="ic" style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:Cairo;font-weight:800;font-size:11px">ح</span></div>
+    <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><img class="cmark sm" src="brand/alhayat-centre.png" alt=""></div>
     <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
   </section>
   ${state.avatars ? avatarSheet() : ""}
@@ -693,7 +693,7 @@ function viewSettings() {
 
 function viewWelcome() {
   return `<div class="wel">
-    <div class="wel-h"><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
+    <div class="wel-h"><img class="cmark" src="brand/alhayat-centre.png" alt=""><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
     <div class="card wel-card">
       <span class="lbl">${t("name_lbl")}</span>
       <b class="cont-t" style="font-size:15px">${t("name_q")}</b>

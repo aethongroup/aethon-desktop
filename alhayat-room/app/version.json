@@ -1,8 +1,8 @@
 {
-  "version": "1.5.7",
+  "version": "1.5.8",
   "date": "2026-12-15",
   "notes": {
-    "ar": "أزرار البرنامج كلها بقت بمعالج واحد: تدرّج من النعناع للتركواز، وبينزل ويخف ظله لما تدوس",
-    "en": "Every button now uses one treatment: a mint-to-teal gradient that drops and loses its shadow when pressed"
+    "ar": "شعار مركز الحياة بقى جوه البرنامج زي ما هو: في الغرفة، وشاشة الدخول، وشاشة البداية، وفي الإعدادات",
+    "en": "The centre's own mark is in the app, untouched: the room, the sign-in screen, the opening screen and settings"
   }
 }
