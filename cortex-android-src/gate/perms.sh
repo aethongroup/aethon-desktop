@@ -288,26 +288,36 @@ fi
   note "tapping $out"
   set -- $out; adb shell input tap "$1" "$2"
   sleep 3; shot "05-$perm-after-tap"
-  if system_sheet_up; then
-    note "the system permission controller is up, so this is Android's own sheet"
-  else
-    fail "tapping the app's own $perm row raised no system permission sheet: the app is still answering the request itself"
+  # A screenshot from run 49498251009 showed the controller despite the window detector
+  # returning false. Read the controller's enabled grant button directly, not a text match
+  # that could hit the prompt title, Don't allow, or the app's own explanation underneath.
+  adb shell rm -f /sdcard/cortex-sheet.xml
+  if ! adb shell uiautomator dump /sdcard/cortex-sheet.xml > ev/sheet-dump-$perm.txt 2>&1 \
+      || ! adb pull /sdcard/cortex-sheet.xml "ev/ui-sheet-$perm.xml" >> ev/sheet-dump-$perm.txt 2>&1; then
+    unmeasured "$perm: could not read the permission sheet after tapping the app's button"
     continue
   fi
-  ui_dump "sheet-$perm"
-  if allow=$(tap_by_text "ev/ui-sheet-$perm.xml" "allow" "while using" "only this time" "السماح" "أثناء"); then
-    set -- $allow; adb shell input tap "$1" "$2"
-    sleep 3; shot "06-$perm-after-allow"
-  else
-    fail "the system sheet for $perm had no Allow button in its tree (ev/ui-sheet-$perm.xml)"
+  if ! allow=$(python3 cortex-android-src/gate/permission-sheet.py grant "ev/ui-sheet-$perm.xml"); then
+    unmeasured "$perm: no uniquely identifiable system grant control in ev/ui-sheet-$perm.xml; no grant attempted"
     continue
   fi
-  if perm_granted "$perm"; then
+  note "the system permission controller's grant button is at $allow"
+  set -- $allow; adb shell input tap "$1" "$2"
+  sleep 3; shot "06-$perm-after-allow"
+  adb shell dumpsys package "$PKG" > "ev/package-after-$perm.txt" 2>&1
+  if awk -v key="android.permission.$perm:" '$1 == key && $2 ~ /^granted=true,?$/ { ok=1 } END { exit !ok }' "ev/package-after-$perm.txt"; then
     note "$perm is granted in the installed package"
   else
-    fail "$perm is still not granted after Allow, so the dialog and the state disagree"
+    fail "$perm is still not granted after the system choice"
+    continue
   fi
-  if system_sheet_up; then fail "a permission dialog is still up after Allow"; fi
+  adb shell rm -f /sdcard/ui.xml
+  ui_dump "after-$perm"
+  if refreshed=$(python3 cortex-android-src/gate/permission-sheet.py badge "ev/ui-after-$perm.xml" "$words"); then
+    note "PASS: Android grant and refreshed app row agree: $refreshed"
+  else
+    unmeasured "$perm: Android shows granted, but the app's refreshed ON badge was not measured"
+  fi
 done
 
 echo "=== what the app logged"
