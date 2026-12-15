@@ -3146,3 +3146,40 @@ The rule: a shared harness may take a product's fact as an INPUT, never carry on
 never read its evidence from a buffer something else empties. When a harness refuses a build, print which fact it
 compared and where that fact came from; a refusal that cannot say where its number came from is the same defect one
 level up.
+
+## A guard that cannot fail and a guard that cannot run look identical from outside
+
+Both read as green, and neither is a check. Measured on 2026-12-15 in three shapes in one morning: a rule with
+no fixture that must fail it, a deploy that went green without deploying, and a step whose `case $? in` was
+dead code because the runner's shell is `bash -e` and the command it read exited non-zero first.
+
+The last one is the cheapest to make and the hardest to see, so it gets its own rule. Every GitHub step here
+runs as `bash -e {0}`. A `set -uo pipefail` inside the step does not turn `-e` off, and `$?` read after a
+command that can fail is dead code: the step has already ended. The two safe forms are
+
+    rc=0; cmd || rc=$?          # the command is in a || list, so -e does not fire
+    set +e; cmd; rc=$?          # -e is off for the region, and must be turned back on
+
+and a fix is proved by running the step's own lines under `bash -e` with the command stubbed to fail, before
+and after: before, the step ends at the command and nothing after it prints; after, the lines print and the
+code arrives where it was meant to go.
+
+When a guard is added, the thing to prove is that it can act, not that it exists.
+
+Debt recorded the same day, read one site at a time rather than batched, because a mechanical fix that reads a
+code from the wrong command is worse than the defect it was chasing:
+
+- Class A (a failure could become something else - a branch, a case, an adapter translation, a "nothing to do"
+  path): fixed in downloads-page.yml (the regenerate branch and the two ask() reads), gate-verdict.yml,
+  hygiene-checks.yml, desk-behind-site.yml (three reads), lucid-spend-report.yml, dl-pages-functions-probe.yml,
+  cortex-desk-583-linux.yml, cortex-desk-linux.yml, feed-on-release.yml, console-provenance-record.yml, and the
+  fourteen prism-desk-10xx files as one shape.
+- Class B (the verdict is right and the evidence is lost - the step exits at the read, so the tail or the log
+  below never prints): still open, four sites, each a red step with a blind log rather than a false green -
+  cortex-desk-511.yml:392, cortex-desk-512.yml:400, desktop-opening-screen.yml:170, dl-pages-routes-probe.yml:75.
+- Class C (read and dismissed, recorded so nobody re-files them): lucid-build-linux.yml:421 and
+  lucid-build-win.yml:534 read `$?` after an `if` condition, which is exempt from `-e` and correct;
+  lucid-build-linux.yml:211 and lucid-build-win.yml:253 read it inside a `trap` handler, which receives the code
+  rather than reading it; downloads-page.yml:2062-2075 sit inside a `case` body, not after a fresh command. A
+  scan that looks only at the preceding line calls all five of those defects, which is why the count fell from
+  41 to 11 once each one was read.
