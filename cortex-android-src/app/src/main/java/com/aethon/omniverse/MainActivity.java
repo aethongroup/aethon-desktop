@@ -438,10 +438,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestPerm(String id) {
+            /* What the row asked for, said out loud before anything happens. The gate tapped the Camera
+               row's Allow on 2026-12-15 and saw no system sheet; with no line here it could not tell a
+               press that never reached the bridge from a request Android answered without showing
+               anything, and those two have different fixes. onRequestPermissionsResult already logs the
+               answer ("first-run permission ... granted="), so this is the other half of the pair. */
             String p = permFor(id);
-            if (p == null || MainActivity.this.checkSelfPermission(p) == 0) {
+            if (p == null) {
+                android.util.Log.i("CORTEX", "perm ask(" + id + ") -> no permission is mapped for this id, so nothing was requested");
                 return;
             }
+            if (MainActivity.this.checkSelfPermission(p) == 0) {
+                android.util.Log.i("CORTEX", "perm ask(" + id + ") -> " + p + " is already granted, so no sheet is raised");
+                return;
+            }
+            android.util.Log.i("CORTEX", "perm ask(" + id + ") -> requestPermissions " + p);
             MainActivity.this.requestPermissions(new String[]{p}, MainActivity.PERM);
         }
 

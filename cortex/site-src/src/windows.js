@@ -210,6 +210,18 @@ export function openApp(appId, opts = {}) {
         const root = document.getElementById('root');
         const dock = document.querySelector('.os-dock');
         const wins = root ? root.querySelectorAll('.window') : [];
+        /* Every element that looks like a dock, not just the first .os-dock: the 2026-12-15 gate line said
+           the first one is display:none while a frame from another instance showed a dock drawn over the
+           sheet, so either a second element carries the same look or that instance's sheet was not a
+           .window. Each is named with its parent and its computed display, which separates the two. */
+        const docks = [];
+        document.querySelectorAll('[class*="dock"]').forEach((d) => {
+          const par = d.parentElement;
+          docks.push((d.id ? '#' + d.id : d.tagName.toLowerCase())
+            + '.' + (typeof d.className === 'string' ? d.className.trim().split(/\s+/).join('.') : '')
+            + '@' + (par ? (par.id ? '#' + par.id : par.tagName.toLowerCase()) : 'none')
+            + ':' + getComputedStyle(d).display);
+        });
         const chain = [];
         for (let n = el.parentElement, i = 0; n && i < 6; i++, n = n.parentElement) {
           chain.push((n.id ? '#' + n.id : '') + (typeof n.className === 'string' && n.className.trim() ? '.' + n.className.trim().split(/\s+/).join('.') : ''));
@@ -220,6 +232,7 @@ export function openApp(appId, opts = {}) {
           + ' rootHasWindow=' + !!document.querySelector('#root:has(.window:not(.min))')
           + ' dockParent=' + (dock && dock.parentElement ? (dock.parentElement.id ? '#' + dock.parentElement.id : dock.parentElement.tagName) : 'none')
           + ' bodyUi="' + (document.body.getAttribute('data-ui') || '') + '"'
+          + ' docks=' + docks.length + '[' + docks.join(' | ') + ']'
           + ' root=' + (root ? (root.hidden ? 'hidden' : 'shown') : 'none')
           + ' chain=' + chain.join('<') + ' vw=' + window.innerWidth + 'x' + window.innerHeight);
       } catch (e) { console.log('dockdiag error ' + e); }
