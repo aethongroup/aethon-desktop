@@ -26,6 +26,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -66,6 +67,20 @@ final class Updater {
     // the field has moved strands every copy that has not.
     private static final String VERSIONS =
             "https://datum-dl.pages.dev/version/orion/android";
+
+    /** The host answered, and it could not answer this question: a rate limit or its own failure.
+     *  Not the same thing as a 404 - that is a platform with no published build - and never "you are
+     *  up to date". Before 2026-12-15 this class did not exist here, because the status was never read:
+     *  the feed was opened with getInputStream(), which throws on any 4xx or 5xx, so a 404 and a 503
+     *  arrived as the same exception and the app could not tell a product with nothing to install from a
+     *  host that could not look. */
+    static final class CouldNotCheck extends Exception {
+        final int code;
+        CouldNotCheck(int code) {
+            super("the update feed answered " + code + ", so whether a newer version exists was not measured");
+            this.code = code;
+        }
+    }
     private static final String PRODUCT = "orion";
     private static final String PLATFORM = "android";
 
@@ -340,6 +355,24 @@ final class Updater {
         c.setRequestProperty("User-Agent", "ORION-Android/" + BuildConfig.VERSION_NAME);
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
+        /* THE STATUS IS READ BEFORE THE BODY, and the three answers are kept apart: 404 means this
+           platform has no published build (null, which the caller reports as "nothing to offer"); 429 and
+           5xx mean the host could not answer (CouldNotCheck, which the caller reports as a failed check
+           and never as being current); anything else that is not 2xx is a refusal named with its code. */
+        final int code = c.getResponseCode();
+        if (code == 404) {
+            c.disconnect();
+            Log.i(TAG, "release list: " + PRODUCT + "/" + PLATFORM + " answered 404, so this platform has no published build");
+            return null;
+        }
+        if (code == 429 || code >= 500) {
+            c.disconnect();
+            throw new CouldNotCheck(code);
+        }
+        if (code < 200 || code >= 300) {
+            c.disconnect();
+            throw new IOException("the update feed answered HTTP " + code);
+        }
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(c.getInputStream(), "UTF-8"))) {
