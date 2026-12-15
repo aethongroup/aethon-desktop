@@ -373,6 +373,10 @@ function menu() {
 // A hash that does not match installs nothing, and every failure is said out loud: an update path that
 // fails quietly is how an app stops updating and nobody finds out.
 const UPDATE_BASE = String(CONFIG.updateBase || '').trim();
+// The two failure messages below name the feed they could not read, and this symbol was never defined -
+// measured 2026-12-15 on room desktop 1.5.16 (run 49606655235), whose log read "UPDATE_FEED is not defined"
+// on the very path that was trying to report a failed update check. One name, defined once.
+const UPDATE_FEED = UPDATE_BASE;
 const SLUG = String(CONFIG.slug || '').trim();
 const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
   : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
@@ -399,8 +403,19 @@ function fetchJson(url, redirects) {
         return;
       }
       if (res.statusCode !== 200) {
-        res.resume();
-        reject(new Error('HTTP ' + res.statusCode + ' from ' + url));
+        // Read the body before giving up on it: the router explains itself in JSON ("document_unreadable",
+        // "feed_unreadable", "no_asset"), and a status alone leaves the reader guessing which instrument
+        // failed. Bounded, because this is a message, not a document.
+        let why = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { if (why.length < 4096) why += c; });
+        res.on('end', () => {
+          let said = '';
+          try { const j = JSON.parse(why); said = j && (j.message || j.error) ? String(j.message || j.error) : ''; } catch (_) { said = why.trim().slice(0, 300); }
+          const err = new Error('HTTP ' + res.statusCode + ' from ' + url + (said ? ' - ' + said : ''));
+          err.body = said;
+          reject(err);
+        });
         return;
       }
       let body = '';
@@ -516,8 +531,12 @@ async function checkForUpdate(opts) {
     const row = await fetchJson(UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY, 0);
     entry = (row && row.version ? row : null) || null;
   } catch (e) {
-    console.log('[update] ' + e.message);
-    return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + '\n' + UPDATE_FEED });
+    // The route answers 503 for "the download document could not be read" and for "the release feed could
+    // not be read", and those are different instruments failing. The status alone cannot say which, so the
+    // body is logged with it - a reader deciding whether the app or the door is broken needs that sentence.
+    const body = (e && e.body) || '';
+    console.log('[update] ' + e.message + (body ? ' :: ' + body : ''));
+    return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + (body ? '\n' + body : '') + '\n' + UPDATE_FEED });
   }
   const current = app.getVersion();
   ulog('feed ' + UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY + ' lists ' + (entry && entry.version ? entry.version : 'nothing') + '; this build is ' + current);
