@@ -70,7 +70,7 @@ jobs:
           gh release create omniverse-v3.8.0 OMNIVERSE-Android.apk --repo ${{ github.repository }} --title "AETHON OMNIVERSE v3.8.0 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK), v3.8.0 (web v3.8: wallpaper and background fix, gallery picker on Android). Download, open, and allow install from unknown sources when asked. Not tested on a real phone or TV."
   mac:
     needs: publish
-    runs-on: macos-13
+    runs-on: macos-15-intel
     steps:
       - uses: actions/setup-node@v4
         with:
