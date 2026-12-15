@@ -71,10 +71,18 @@ bar_visible() { # $1 = StatusBar|NavigationBar -> true|false|absent|unread
 }
 ime_shown() { adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -m1 -o "mInputShown=[a-z]*" | cut -d= -f2; }
 ime_top() { # top edge of the keyboard window, in device px, or empty
+  # Every InputMethod window, not the first one. Measured 2026-12-15 (run 49486974790): the first match was a
+  # window framed [0,0][360,800] - full screen - so this returned 0 and the composer row reported "the keyboard
+  # starts at 0" with the composer at 57-105, a red on a frame where the field sits at the top and the keyboard
+  # occupies the bottom third (ev/04-360-keyboard-up.png). The keyboard is the topmost InputMethod window that
+  # starts below the top of the screen, so the largest such top edge is the one to compare against; when none
+  # starts below the top, this prints nothing and the row says NOT MEASURED rather than inventing 0.
   adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '
     /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ /InputMethod/) }
     inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) {
-      s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ","); print tl[2]; exit } }'
+      s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ",");
+      if (tl[2] + 0 > best) best = tl[2] + 0 } }
+    END { if (best > 0) print best }'
 }
 # How much of a horizontal band of a raw screencap is lit. Raw frames need nothing but python3.
 band_lit() { # $1 = raw frame, $2 = y0, $3 = y1
