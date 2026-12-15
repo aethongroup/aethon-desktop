@@ -69,6 +69,34 @@ const declaredSet = new Set(declared), srcSet = new Set(SRC);
 for (const k of SRC) if (!declaredSet.has(k)) fails.push('slot with no declared key: ' + JSON.stringify(k).slice(0, 90) + ' - no pack can ever hold it, because packs are generated from i18n-src.json');
 if (argv.includes('--fault')) declared.push('A key nothing carries, planted to prove the check goes red');
 
+/* --parse-fault: prove this check goes red on a pack that does not parse.
+   Measured 2026-12-15: LUCID's ar-EG.js carried a trailing comma ("Download" was added to a pack that is
+   JavaScript wrapping JSON - valid JS, invalid JSON), the LUCID deploy refused it at 28191c3, and this check
+   would have named it: "FAIL ar-EG: pack does not parse". Nothing ran it on that path, so the defect reached a
+   deploy. The rule is only worth having if it is proved to fail, so this plants the same shape in a throwaway
+   copy of the tree and requires the child run to name the pack. */
+if (argv.includes('--parse-fault')) {
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'parse-fault-'));
+  fs.cpSync(WEB, tmp, { recursive: true });
+  const packDir = path.join(tmp, path.basename(dir));
+  const victim = fs.readdirSync(packDir).filter((f) => f.endsWith(EXT)).sort()[0];
+  const victimPath = path.join(packDir, victim);
+  const text = fs.readFileSync(victimPath, 'utf8');
+  const close = text.lastIndexOf('}');
+  const head = text.slice(0, close).replace(/,\s*$/, '');
+  fs.writeFileSync(victimPath, head + ',\n' + text.slice(close));
+  let out = '';
+  let rc = 0;
+  try {
+    out = execFileSync(process.execPath, [process.argv[1], '--web', tmp, '--dir', path.join(tmp, path.basename(dir))], { encoding: 'utf8' });
+  } catch (e) { rc = e.status || 1; out = String(e.stdout || '') + String(e.stderr || ''); }
+  const named = /FAIL [^:]+: pack does not parse/.test(out);
+  console.log(rc === 0 ? 'FAIL: a pack with a trailing comma was counted as fine' : named ? `ok: the planted ${victim} was refused as "pack does not parse"` : 'FAIL: the check went red but did not name the pack that does not parse');
+  process.exit(rc !== 0 && named ? 0 : 1);
+}
+
 /* The shortfall is counted per key and compared with the declared debt, not with zero.
    Zero was the wrong target: it made the gate red for a gap the whole fleet already knows about,
    and a gate that stays red for a known reason stops being read - so it cannot report the accidental
