@@ -40,8 +40,13 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: true
+  # A dispatched build is a deliberate act with an artifact somebody is waiting for: on 15 December the
+  # arm64 run for STASH 1.1.0 was cancelled four seconds after it started because the arm+arm64 run was
+  # dispatched behind it on the same sha, and a cancelled release build leaves nothing to publish. So a
+  # dispatch gets its own group and is never cancelled; pushes keep the old behaviour, which is what the
+  # 227-in-progress problem needed.
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 jobs:
   build:
     # The signing keystore lives in the `signing` environment now, not in repository scope: a job that has not
