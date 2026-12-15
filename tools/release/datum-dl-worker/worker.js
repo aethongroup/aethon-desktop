@@ -1939,18 +1939,23 @@ async function handle(request, env) {
       var oneJson = null;
       try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
       if (oneJson && oneJson.error === "lookup_failed") {
-        /* Same rule as the aggregate route above: this answer is read by an update check, so an older
-           cached row is a lie rather than a degradation. The byte routes keep their last-good. */
-        /* The sentence is the inner one when it has one. A fixed line here flattened two different
-           facts into the same words - "the release list could not be read" and "the list was read and
-           did not reach this family" - and on 2026-12-15 the second was published to the site as "no
-           build has been published yet" about a product with a published APK. An update check reads
-           this answer, so it has to say which of the two it is. */
+        /* An update check is the one route where a stale answer is a lie with a cost: told "you are on
+           the newest" from a week-old copy, an app never offers the fix and the person never gets it. So
+           this route refuses rather than serving the last complete answer it holds - the download page
+           and /dl/versions, where a person can read a timestamp and judge for themselves, are the routes
+           that serve last-good stale. The refusal is a state of its own and not a verdict about the
+           product: could_not_check says the read failed, and no_cached_copy says whether a copy existed
+           and was withheld, so a reader is never left guessing which of the two happened.
+           Measured 2026-12-15: three router deploys in thirty minutes answered 500 - from a test stub
+           that had no answer for the endpoint the worker had started calling - and the page read the
+           resulting refusal as "nothing has been published" about a product with a published APK. */
+        var held = await readLastGood("os", product + "/" + os);
         return jsonOut({
           error: "could_not_check",
           product: product,
           os: os,
           repo: repoFor(product),
+          no_cached_copy: !(held && held.version),
           message: (oneJson.message && String(oneJson.message)) || ("the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry."),
           detail: oneJson
         }, 503);
