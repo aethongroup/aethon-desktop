@@ -1,0 +1,5731 @@
+{
+ "map": {
+  "queue.pause": [
+   "fb",
+   "lockscreen_transport_pause_description"
+  ],
+  "player.pause": [
+   "fb",
+   "lockscreen_transport_pause_description"
+  ],
+  "player.play": [
+   "fb",
+   "lockscreen_transport_play_description"
+  ],
+  "player.close": [
+   "fb",
+   "close_button_text"
+  ],
+  "batch.all": [
+   "fb",
+   "selectAll"
+  ],
+  "batch.audio": [
+   "fb",
+   "mime_type_audio"
+  ],
+  "set.on": [
+   "st",
+   "external_display_on"
+  ],
+  "set.off": [
+   "st",
+   "external_display_off"
+  ],
+  "queue.resume": [
+   "st",
+   "wifi_display_resume"
+  ]
+ },
+ "filled": [
+  {
+   "locale": "af",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Wag",
+   "source": "fb values-af name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "am",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "ለአፍታ አቁም",
+   "source": "fb values-am name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "be",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Прыпыніць",
+   "source": "fb values-be name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "bg",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-bg name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "bn",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "বিরাম দিন",
+   "source": "fb values-bn name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "bs",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pauziraj",
+   "source": "fb values-bs name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ca",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Posa en pausa",
+   "source": "fb values-ca name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "cs",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pozastavit",
+   "source": "fb values-cs name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "de",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pausieren",
+   "source": "fb values-de name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "el",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Παύση",
+   "source": "fb values-el name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "es",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pausar",
+   "source": "fb values-es name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "et",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Peata",
+   "source": "fb values-et name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "eu",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pausatu",
+   "source": "fb values-eu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "fa",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "مکث",
+   "source": "fb values-fa name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "fi",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Tauko",
+   "source": "fb values-fi name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "fr",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Interrompre",
+   "source": "fb values-fr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "gl",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pausar",
+   "source": "fb values-gl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "gu",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "થોભો",
+   "source": "fb values-gu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hi",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "रोकें",
+   "source": "fb values-hi name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hr",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pauziraj",
+   "source": "fb values-hr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hu",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Szünet",
+   "source": "fb values-hu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hy",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Դադարեցնել",
+   "source": "fb values-hy name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "is",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Hlé",
+   "source": "fb values-is name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "it",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Metti in pausa",
+   "source": "fb values-it name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ja",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "一時停止",
+   "source": "fb values-ja name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ka",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "პაუზა",
+   "source": "fb values-ka name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "kk",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Кідірту",
+   "source": "fb values-kk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "km",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "ផ្អាក",
+   "source": "fb values-km name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "kn",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "ವಿರಾಮಗೊಳಿಸು",
+   "source": "fb values-kn name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ko",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "일시중지",
+   "source": "fb values-ko name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ky",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Тындыруу",
+   "source": "fb values-ky name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "lo",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "ຢຸດຊົ່ວຄາວ",
+   "source": "fb values-lo name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "lt",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pristabdyti",
+   "source": "fb values-lt name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "lv",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pārtraukt",
+   "source": "fb values-lv name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "mk",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-mk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ml",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "താൽക്കാലികമായി നിർത്തുക",
+   "source": "fb values-ml name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "mn",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Түр зогсоох",
+   "source": "fb values-mn name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "mr",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "विराम द्या",
+   "source": "fb values-mr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ms",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Jeda",
+   "source": "fb values-ms name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "my",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "ခဏရပ်ရန်",
+   "source": "fb values-my name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ne",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "पज गर्नुहोस्",
+   "source": "fb values-ne name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "nl",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Onderbreken",
+   "source": "fb values-nl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "pa",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "ਰੋਕੋ",
+   "source": "fb values-pa name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "pl",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Wstrzymaj",
+   "source": "fb values-pl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "pt",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pausar",
+   "source": "fb values-pt name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ro",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pauză",
+   "source": "fb values-ro name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ru",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Приостановить",
+   "source": "fb values-ru name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "si",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "විරාමය",
+   "source": "fb values-si name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sk",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pozastaviť",
+   "source": "fb values-sk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sl",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Zaustavi",
+   "source": "fb values-sl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sq",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pauzë",
+   "source": "fb values-sq name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sr",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-sr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sv",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pausa",
+   "source": "fb values-sv name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sw",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Sitisha",
+   "source": "fb values-sw name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ta",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "இடைநிறுத்து",
+   "source": "fb values-ta name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "te",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "పాజ్ చేయి",
+   "source": "fb values-te name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "th",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "หยุดชั่วคราว",
+   "source": "fb values-th name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "tl",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "I-pause",
+   "source": "fb values-tl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "tr",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Duraklat",
+   "source": "fb values-tr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "uk",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-uk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ur",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "موقوف کریں",
+   "source": "fb values-ur name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "uz",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "To‘xtatib turish",
+   "source": "fb values-uz name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "vi",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Tạm dừng",
+   "source": "fb values-vi name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "zu",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Misa isikhashana",
+   "source": "fb values-zu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "af",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Wag",
+   "source": "fb values-af name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "am",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "ለአፍታ አቁም",
+   "source": "fb values-am name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "be",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Прыпыніць",
+   "source": "fb values-be name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "bg",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-bg name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "bn",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "বিরাম দিন",
+   "source": "fb values-bn name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "bs",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pauziraj",
+   "source": "fb values-bs name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ca",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Posa en pausa",
+   "source": "fb values-ca name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "cs",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pozastavit",
+   "source": "fb values-cs name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "de",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pausieren",
+   "source": "fb values-de name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "el",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Παύση",
+   "source": "fb values-el name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "es",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pausar",
+   "source": "fb values-es name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "et",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Peata",
+   "source": "fb values-et name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "eu",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pausatu",
+   "source": "fb values-eu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "fa",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "مکث",
+   "source": "fb values-fa name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "fi",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Tauko",
+   "source": "fb values-fi name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "fr",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Interrompre",
+   "source": "fb values-fr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "gl",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pausar",
+   "source": "fb values-gl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "gu",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "થોભો",
+   "source": "fb values-gu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hi",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "रोकें",
+   "source": "fb values-hi name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hr",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pauziraj",
+   "source": "fb values-hr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hu",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Szünet",
+   "source": "fb values-hu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "hy",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Դադարեցնել",
+   "source": "fb values-hy name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "is",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Hlé",
+   "source": "fb values-is name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "it",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Metti in pausa",
+   "source": "fb values-it name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ja",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "一時停止",
+   "source": "fb values-ja name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ka",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "პაუზა",
+   "source": "fb values-ka name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "kk",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Кідірту",
+   "source": "fb values-kk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "km",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "ផ្អាក",
+   "source": "fb values-km name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "kn",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "ವಿರಾಮಗೊಳಿಸು",
+   "source": "fb values-kn name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ko",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "일시중지",
+   "source": "fb values-ko name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ky",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Тындыруу",
+   "source": "fb values-ky name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "lo",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "ຢຸດຊົ່ວຄາວ",
+   "source": "fb values-lo name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "lt",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pristabdyti",
+   "source": "fb values-lt name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "lv",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pārtraukt",
+   "source": "fb values-lv name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "mk",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-mk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ml",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "താൽക്കാലികമായി നിർത്തുക",
+   "source": "fb values-ml name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "mn",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Түр зогсоох",
+   "source": "fb values-mn name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "mr",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "विराम द्या",
+   "source": "fb values-mr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ms",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Jeda",
+   "source": "fb values-ms name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "my",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "ခဏရပ်ရန်",
+   "source": "fb values-my name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ne",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "पज गर्नुहोस्",
+   "source": "fb values-ne name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "nl",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Onderbreken",
+   "source": "fb values-nl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "pa",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "ਰੋਕੋ",
+   "source": "fb values-pa name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "pl",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Wstrzymaj",
+   "source": "fb values-pl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "pt",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pausar",
+   "source": "fb values-pt name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ro",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pauză",
+   "source": "fb values-ro name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ru",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Приостановить",
+   "source": "fb values-ru name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "si",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "විරාමය",
+   "source": "fb values-si name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sk",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pozastaviť",
+   "source": "fb values-sk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sl",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Zaustavi",
+   "source": "fb values-sl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sq",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pauzë",
+   "source": "fb values-sq name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sr",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-sr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sv",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pausa",
+   "source": "fb values-sv name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "sw",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Sitisha",
+   "source": "fb values-sw name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ta",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "இடைநிறுத்து",
+   "source": "fb values-ta name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "te",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "పాజ్ చేయి",
+   "source": "fb values-te name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "th",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "หยุดชั่วคราว",
+   "source": "fb values-th name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "tl",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "I-pause",
+   "source": "fb values-tl name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "tr",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Duraklat",
+   "source": "fb values-tr name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "uk",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Пауза",
+   "source": "fb values-uk name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "ur",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "موقوف کریں",
+   "source": "fb values-ur name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "uz",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "To‘xtatib turish",
+   "source": "fb values-uz name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "vi",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Tạm dừng",
+   "source": "fb values-vi name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "zu",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Misa isikhashana",
+   "source": "fb values-zu name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "af",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Speel",
+   "source": "fb values-af name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "am",
+   "key": "player.play",
+   "english": "Play",
+   "value": "አጫውት",
+   "source": "fb values-am name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "be",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Прайграць",
+   "source": "fb values-be name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "bg",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Пускане",
+   "source": "fb values-bg name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "bn",
+   "key": "player.play",
+   "english": "Play",
+   "value": "প্লে করুন",
+   "source": "fb values-bn name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "bs",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Reproduciraj",
+   "source": "fb values-bs name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ca",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Reprodueix",
+   "source": "fb values-ca name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "cs",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Přehrát",
+   "source": "fb values-cs name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "da",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Afspil",
+   "source": "fb values-da name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "de",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Wiedergabe",
+   "source": "fb values-de name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "el",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Αναπαραγωγή",
+   "source": "fb values-el name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "es",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Reproducir",
+   "source": "fb values-es name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "et",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Esita",
+   "source": "fb values-et name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "eu",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Erreproduzitu",
+   "source": "fb values-eu name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "fa",
+   "key": "player.play",
+   "english": "Play",
+   "value": "پخش",
+   "source": "fb values-fa name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "fi",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Toista",
+   "source": "fb values-fi name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "fr",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Lire",
+   "source": "fb values-fr name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "gl",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Reproducir",
+   "source": "fb values-gl name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "gu",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ચલાવો",
+   "source": "fb values-gu name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "hi",
+   "key": "player.play",
+   "english": "Play",
+   "value": "चलाएं",
+   "source": "fb values-hi name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "hr",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Reproduciraj",
+   "source": "fb values-hr name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "hu",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Lejátszás",
+   "source": "fb values-hu name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "hy",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Նվագարկել",
+   "source": "fb values-hy name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "is",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Spila",
+   "source": "fb values-is name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "it",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Riproduci",
+   "source": "fb values-it name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ja",
+   "key": "player.play",
+   "english": "Play",
+   "value": "再生",
+   "source": "fb values-ja name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ka",
+   "key": "player.play",
+   "english": "Play",
+   "value": "დაკვრა",
+   "source": "fb values-ka name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "kk",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Ойнату",
+   "source": "fb values-kk name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "km",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ចាក់",
+   "source": "fb values-km name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "kn",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ಪ್ಲೇ ಮಾಡು",
+   "source": "fb values-kn name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ko",
+   "key": "player.play",
+   "english": "Play",
+   "value": "재생",
+   "source": "fb values-ko name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ky",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Ойнотуу",
+   "source": "fb values-ky name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "lo",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ຫຼິ້ນ",
+   "source": "fb values-lo name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "lt",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Leisti",
+   "source": "fb values-lt name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "lv",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Atskaņot",
+   "source": "fb values-lv name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "mk",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Пушти",
+   "source": "fb values-mk name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ml",
+   "key": "player.play",
+   "english": "Play",
+   "value": "പ്ലേ ചെയ്യുക",
+   "source": "fb values-ml name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "mn",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Тоглуулах",
+   "source": "fb values-mn name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "mr",
+   "key": "player.play",
+   "english": "Play",
+   "value": "प्ले करा",
+   "source": "fb values-mr name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ms",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Main",
+   "source": "fb values-ms name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "my",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ဖွင့်ရန်",
+   "source": "fb values-my name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ne",
+   "key": "player.play",
+   "english": "Play",
+   "value": "चलाउनुहोस्",
+   "source": "fb values-ne name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "nl",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Afspelen",
+   "source": "fb values-nl name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "pa",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ਪਲੇ ਕਰੋ",
+   "source": "fb values-pa name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "pl",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Odtwórz",
+   "source": "fb values-pl name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "pt",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Reproduzir",
+   "source": "fb values-pt name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ro",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Redă",
+   "source": "fb values-ro name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ru",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Воспроизвести",
+   "source": "fb values-ru name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "si",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ධාවනය කරන්න",
+   "source": "fb values-si name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "sk",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Prehrať",
+   "source": "fb values-sk name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "sl",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Predvajaj",
+   "source": "fb values-sl name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "sq",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Luaj",
+   "source": "fb values-sq name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "sr",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Пусти",
+   "source": "fb values-sr name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "sv",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Spela upp",
+   "source": "fb values-sv name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "sw",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Cheza",
+   "source": "fb values-sw name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ta",
+   "key": "player.play",
+   "english": "Play",
+   "value": "இயக்கு",
+   "source": "fb values-ta name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "te",
+   "key": "player.play",
+   "english": "Play",
+   "value": "ప్లే చేయి",
+   "source": "fb values-te name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "th",
+   "key": "player.play",
+   "english": "Play",
+   "value": "เล่น",
+   "source": "fb values-th name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "tl",
+   "key": "player.play",
+   "english": "Play",
+   "value": "I-play",
+   "source": "fb values-tl name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "tr",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Çal",
+   "source": "fb values-tr name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "uk",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Відтворити",
+   "source": "fb values-uk name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "ur",
+   "key": "player.play",
+   "english": "Play",
+   "value": "چلائیں",
+   "source": "fb values-ur name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "uz",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Ijro qilish",
+   "source": "fb values-uz name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "vi",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Phát",
+   "source": "fb values-vi name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "zu",
+   "key": "player.play",
+   "english": "Play",
+   "value": "Dlala",
+   "source": "fb values-zu name=lockscreen_transport_play_description"
+  },
+  {
+   "locale": "af",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Maak toe",
+   "source": "fb values-af name=close_button_text"
+  },
+  {
+   "locale": "am",
+   "key": "player.close",
+   "english": "Close",
+   "value": "ዝጋ",
+   "source": "fb values-am name=close_button_text"
+  },
+  {
+   "locale": "be",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Закрыць",
+   "source": "fb values-be name=close_button_text"
+  },
+  {
+   "locale": "bg",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Затваряне",
+   "source": "fb values-bg name=close_button_text"
+  },
+  {
+   "locale": "bn",
+   "key": "player.close",
+   "english": "Close",
+   "value": "বন্ধ করুন",
+   "source": "fb values-bn name=close_button_text"
+  },
+  {
+   "locale": "bs",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Zatvori",
+   "source": "fb values-bs name=close_button_text"
+  },
+  {
+   "locale": "ca",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Tanca",
+   "source": "fb values-ca name=close_button_text"
+  },
+  {
+   "locale": "cs",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Zavřít",
+   "source": "fb values-cs name=close_button_text"
+  },
+  {
+   "locale": "da",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Luk",
+   "source": "fb values-da name=close_button_text"
+  },
+  {
+   "locale": "de",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Schließen",
+   "source": "fb values-de name=close_button_text"
+  },
+  {
+   "locale": "el",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Κλείσιμο",
+   "source": "fb values-el name=close_button_text"
+  },
+  {
+   "locale": "es",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Cerrar",
+   "source": "fb values-es name=close_button_text"
+  },
+  {
+   "locale": "et",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Sule",
+   "source": "fb values-et name=close_button_text"
+  },
+  {
+   "locale": "eu",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Itxi",
+   "source": "fb values-eu name=close_button_text"
+  },
+  {
+   "locale": "fa",
+   "key": "player.close",
+   "english": "Close",
+   "value": "بستن",
+   "source": "fb values-fa name=close_button_text"
+  },
+  {
+   "locale": "fi",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Sulje",
+   "source": "fb values-fi name=close_button_text"
+  },
+  {
+   "locale": "fr",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Fermer",
+   "source": "fb values-fr name=close_button_text"
+  },
+  {
+   "locale": "gl",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Pechar",
+   "source": "fb values-gl name=close_button_text"
+  },
+  {
+   "locale": "gu",
+   "key": "player.close",
+   "english": "Close",
+   "value": "બંધ કરો",
+   "source": "fb values-gu name=close_button_text"
+  },
+  {
+   "locale": "hi",
+   "key": "player.close",
+   "english": "Close",
+   "value": "बंद करें",
+   "source": "fb values-hi name=close_button_text"
+  },
+  {
+   "locale": "hr",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Zatvori",
+   "source": "fb values-hr name=close_button_text"
+  },
+  {
+   "locale": "hu",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Bezárás",
+   "source": "fb values-hu name=close_button_text"
+  },
+  {
+   "locale": "hy",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Փակել",
+   "source": "fb values-hy name=close_button_text"
+  },
+  {
+   "locale": "is",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Loka",
+   "source": "fb values-is name=close_button_text"
+  },
+  {
+   "locale": "it",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Chiudi",
+   "source": "fb values-it name=close_button_text"
+  },
+  {
+   "locale": "ja",
+   "key": "player.close",
+   "english": "Close",
+   "value": "閉じる",
+   "source": "fb values-ja name=close_button_text"
+  },
+  {
+   "locale": "ka",
+   "key": "player.close",
+   "english": "Close",
+   "value": "დახურვა",
+   "source": "fb values-ka name=close_button_text"
+  },
+  {
+   "locale": "kk",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Жабу",
+   "source": "fb values-kk name=close_button_text"
+  },
+  {
+   "locale": "km",
+   "key": "player.close",
+   "english": "Close",
+   "value": "បិទ",
+   "source": "fb values-km name=close_button_text"
+  },
+  {
+   "locale": "kn",
+   "key": "player.close",
+   "english": "Close",
+   "value": "ಮುಚ್ಚಿ",
+   "source": "fb values-kn name=close_button_text"
+  },
+  {
+   "locale": "ko",
+   "key": "player.close",
+   "english": "Close",
+   "value": "닫기",
+   "source": "fb values-ko name=close_button_text"
+  },
+  {
+   "locale": "ky",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Жабуу",
+   "source": "fb values-ky name=close_button_text"
+  },
+  {
+   "locale": "lo",
+   "key": "player.close",
+   "english": "Close",
+   "value": "ປິດ",
+   "source": "fb values-lo name=close_button_text"
+  },
+  {
+   "locale": "lt",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Uždaryti",
+   "source": "fb values-lt name=close_button_text"
+  },
+  {
+   "locale": "lv",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Aizvērt",
+   "source": "fb values-lv name=close_button_text"
+  },
+  {
+   "locale": "mk",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Затвори",
+   "source": "fb values-mk name=close_button_text"
+  },
+  {
+   "locale": "ml",
+   "key": "player.close",
+   "english": "Close",
+   "value": "അവസാനിപ്പിക്കുക",
+   "source": "fb values-ml name=close_button_text"
+  },
+  {
+   "locale": "mn",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Хаах",
+   "source": "fb values-mn name=close_button_text"
+  },
+  {
+   "locale": "mr",
+   "key": "player.close",
+   "english": "Close",
+   "value": "बंद करा",
+   "source": "fb values-mr name=close_button_text"
+  },
+  {
+   "locale": "ms",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Tutup",
+   "source": "fb values-ms name=close_button_text"
+  },
+  {
+   "locale": "my",
+   "key": "player.close",
+   "english": "Close",
+   "value": "ပိတ်ရန်",
+   "source": "fb values-my name=close_button_text"
+  },
+  {
+   "locale": "ne",
+   "key": "player.close",
+   "english": "Close",
+   "value": "बन्द गर्नुहोस्",
+   "source": "fb values-ne name=close_button_text"
+  },
+  {
+   "locale": "nl",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Sluiten",
+   "source": "fb values-nl name=close_button_text"
+  },
+  {
+   "locale": "pa",
+   "key": "player.close",
+   "english": "Close",
+   "value": "ਬੰਦ ਕਰੋ",
+   "source": "fb values-pa name=close_button_text"
+  },
+  {
+   "locale": "pl",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Zamknij",
+   "source": "fb values-pl name=close_button_text"
+  },
+  {
+   "locale": "pt",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Fechar",
+   "source": "fb values-pt name=close_button_text"
+  },
+  {
+   "locale": "ro",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Închide",
+   "source": "fb values-ro name=close_button_text"
+  },
+  {
+   "locale": "ru",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Закрыть",
+   "source": "fb values-ru name=close_button_text"
+  },
+  {
+   "locale": "si",
+   "key": "player.close",
+   "english": "Close",
+   "value": "වසන්න",
+   "source": "fb values-si name=close_button_text"
+  },
+  {
+   "locale": "sk",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Zavrieť",
+   "source": "fb values-sk name=close_button_text"
+  },
+  {
+   "locale": "sl",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Zapri",
+   "source": "fb values-sl name=close_button_text"
+  },
+  {
+   "locale": "sq",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Mbyll",
+   "source": "fb values-sq name=close_button_text"
+  },
+  {
+   "locale": "sr",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Затвори",
+   "source": "fb values-sr name=close_button_text"
+  },
+  {
+   "locale": "sv",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Stäng",
+   "source": "fb values-sv name=close_button_text"
+  },
+  {
+   "locale": "sw",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Funga",
+   "source": "fb values-sw name=close_button_text"
+  },
+  {
+   "locale": "ta",
+   "key": "player.close",
+   "english": "Close",
+   "value": "மூடு",
+   "source": "fb values-ta name=close_button_text"
+  },
+  {
+   "locale": "te",
+   "key": "player.close",
+   "english": "Close",
+   "value": "మూసివేయండి",
+   "source": "fb values-te name=close_button_text"
+  },
+  {
+   "locale": "th",
+   "key": "player.close",
+   "english": "Close",
+   "value": "ปิด",
+   "source": "fb values-th name=close_button_text"
+  },
+  {
+   "locale": "tl",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Isara",
+   "source": "fb values-tl name=close_button_text"
+  },
+  {
+   "locale": "tr",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Kapat",
+   "source": "fb values-tr name=close_button_text"
+  },
+  {
+   "locale": "uk",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Закрити",
+   "source": "fb values-uk name=close_button_text"
+  },
+  {
+   "locale": "ur",
+   "key": "player.close",
+   "english": "Close",
+   "value": "بند کریں",
+   "source": "fb values-ur name=close_button_text"
+  },
+  {
+   "locale": "uz",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Yopish",
+   "source": "fb values-uz name=close_button_text"
+  },
+  {
+   "locale": "vi",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Đóng",
+   "source": "fb values-vi name=close_button_text"
+  },
+  {
+   "locale": "zu",
+   "key": "player.close",
+   "english": "Close",
+   "value": "Vala",
+   "source": "fb values-zu name=close_button_text"
+  },
+  {
+   "locale": "af",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Kies alles",
+   "source": "fb values-af name=selectAll"
+  },
+  {
+   "locale": "am",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "ሁሉንም ምረጥ",
+   "source": "fb values-am name=selectAll"
+  },
+  {
+   "locale": "be",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Вылучыць усё",
+   "source": "fb values-be name=selectAll"
+  },
+  {
+   "locale": "bg",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Избиране на всичко",
+   "source": "fb values-bg name=selectAll"
+  },
+  {
+   "locale": "bn",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "সবগুলি বেছে নিন",
+   "source": "fb values-bn name=selectAll"
+  },
+  {
+   "locale": "bs",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Odaberi sve",
+   "source": "fb values-bs name=selectAll"
+  },
+  {
+   "locale": "ca",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Selecciona-ho tot",
+   "source": "fb values-ca name=selectAll"
+  },
+  {
+   "locale": "cs",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Vybrat vše",
+   "source": "fb values-cs name=selectAll"
+  },
+  {
+   "locale": "da",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Markér alt",
+   "source": "fb values-da name=selectAll"
+  },
+  {
+   "locale": "de",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Alles auswählen",
+   "source": "fb values-de name=selectAll"
+  },
+  {
+   "locale": "el",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Επιλογή όλων",
+   "source": "fb values-el name=selectAll"
+  },
+  {
+   "locale": "es",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Seleccionar todo",
+   "source": "fb values-es name=selectAll"
+  },
+  {
+   "locale": "et",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Vali kõik",
+   "source": "fb values-et name=selectAll"
+  },
+  {
+   "locale": "eu",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Hautatu dena",
+   "source": "fb values-eu name=selectAll"
+  },
+  {
+   "locale": "fa",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "انتخاب همه",
+   "source": "fb values-fa name=selectAll"
+  },
+  {
+   "locale": "fi",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Valitse kaikki",
+   "source": "fb values-fi name=selectAll"
+  },
+  {
+   "locale": "fr",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Tout sélectionner",
+   "source": "fb values-fr name=selectAll"
+  },
+  {
+   "locale": "gl",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Seleccionar todo",
+   "source": "fb values-gl name=selectAll"
+  },
+  {
+   "locale": "gu",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "બધા પસંદ કરો",
+   "source": "fb values-gu name=selectAll"
+  },
+  {
+   "locale": "hi",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "पूरा टेक्स्ट चुनें",
+   "source": "fb values-hi name=selectAll"
+  },
+  {
+   "locale": "hr",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Odaberi sve",
+   "source": "fb values-hr name=selectAll"
+  },
+  {
+   "locale": "hu",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Összes kijelölése",
+   "source": "fb values-hu name=selectAll"
+  },
+  {
+   "locale": "hy",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Ընտրել բոլորը",
+   "source": "fb values-hy name=selectAll"
+  },
+  {
+   "locale": "is",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Velja allt",
+   "source": "fb values-is name=selectAll"
+  },
+  {
+   "locale": "it",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Seleziona tutto",
+   "source": "fb values-it name=selectAll"
+  },
+  {
+   "locale": "ja",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "すべて選択",
+   "source": "fb values-ja name=selectAll"
+  },
+  {
+   "locale": "ka",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "ყველას არჩევა",
+   "source": "fb values-ka name=selectAll"
+  },
+  {
+   "locale": "kk",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Барлығын таңдау",
+   "source": "fb values-kk name=selectAll"
+  },
+  {
+   "locale": "km",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "ជ្រើសរើស​ទាំងអស់",
+   "source": "fb values-km name=selectAll"
+  },
+  {
+   "locale": "kn",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆ ಮಾಡಿ",
+   "source": "fb values-kn name=selectAll"
+  },
+  {
+   "locale": "ko",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "모두 선택",
+   "source": "fb values-ko name=selectAll"
+  },
+  {
+   "locale": "ky",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Баарын тандоо",
+   "source": "fb values-ky name=selectAll"
+  },
+  {
+   "locale": "lo",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "ເລືອກທັງໝົດ",
+   "source": "fb values-lo name=selectAll"
+  },
+  {
+   "locale": "lt",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Pasirinkti visus",
+   "source": "fb values-lt name=selectAll"
+  },
+  {
+   "locale": "lv",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Atlasīt visu",
+   "source": "fb values-lv name=selectAll"
+  },
+  {
+   "locale": "mk",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Избери ги сите",
+   "source": "fb values-mk name=selectAll"
+  },
+  {
+   "locale": "ml",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "എല്ലാം തിരഞ്ഞെടുക്കുക",
+   "source": "fb values-ml name=selectAll"
+  },
+  {
+   "locale": "mn",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Бүгдийг сонгох",
+   "source": "fb values-mn name=selectAll"
+  },
+  {
+   "locale": "mr",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "सर्व निवडा",
+   "source": "fb values-mr name=selectAll"
+  },
+  {
+   "locale": "ms",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Pilih semua",
+   "source": "fb values-ms name=selectAll"
+  },
+  {
+   "locale": "my",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "အားလုံးရွေးရန်",
+   "source": "fb values-my name=selectAll"
+  },
+  {
+   "locale": "ne",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "सबैलाई चयन गर्नुहोस्",
+   "source": "fb values-ne name=selectAll"
+  },
+  {
+   "locale": "nl",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Alles selecteren",
+   "source": "fb values-nl name=selectAll"
+  },
+  {
+   "locale": "pa",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "ਸਭ ਚੁਣੋ",
+   "source": "fb values-pa name=selectAll"
+  },
+  {
+   "locale": "pl",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Zaznacz wszystko",
+   "source": "fb values-pl name=selectAll"
+  },
+  {
+   "locale": "pt",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Selecionar tudo",
+   "source": "fb values-pt name=selectAll"
+  },
+  {
+   "locale": "ro",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Selectează tot",
+   "source": "fb values-ro name=selectAll"
+  },
+  {
+   "locale": "ru",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Выбрать все",
+   "source": "fb values-ru name=selectAll"
+  },
+  {
+   "locale": "si",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "සියල්ල තෝරන්න",
+   "source": "fb values-si name=selectAll"
+  },
+  {
+   "locale": "sk",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Vybrať všetko",
+   "source": "fb values-sk name=selectAll"
+  },
+  {
+   "locale": "sl",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Izberi vse",
+   "source": "fb values-sl name=selectAll"
+  },
+  {
+   "locale": "sq",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Përzgjidhi të gjitha",
+   "source": "fb values-sq name=selectAll"
+  },
+  {
+   "locale": "sr",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Изабери све",
+   "source": "fb values-sr name=selectAll"
+  },
+  {
+   "locale": "sv",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Markera allt",
+   "source": "fb values-sv name=selectAll"
+  },
+  {
+   "locale": "sw",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Chagua zote",
+   "source": "fb values-sw name=selectAll"
+  },
+  {
+   "locale": "ta",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "அனைத்தையும் தேர்ந்தெடு",
+   "source": "fb values-ta name=selectAll"
+  },
+  {
+   "locale": "te",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "అన్నింటినీ ఎంచుకోండి",
+   "source": "fb values-te name=selectAll"
+  },
+  {
+   "locale": "th",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "เลือกทั้งหมด",
+   "source": "fb values-th name=selectAll"
+  },
+  {
+   "locale": "tl",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Piliin lahat",
+   "source": "fb values-tl name=selectAll"
+  },
+  {
+   "locale": "tr",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Tümünü seç",
+   "source": "fb values-tr name=selectAll"
+  },
+  {
+   "locale": "uk",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Вибрати все",
+   "source": "fb values-uk name=selectAll"
+  },
+  {
+   "locale": "ur",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "سبھی کو منتخب کریں",
+   "source": "fb values-ur name=selectAll"
+  },
+  {
+   "locale": "uz",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Hammasini belgilash",
+   "source": "fb values-uz name=selectAll"
+  },
+  {
+   "locale": "vi",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Chọn tất cả",
+   "source": "fb values-vi name=selectAll"
+  },
+  {
+   "locale": "zu",
+   "key": "batch.all",
+   "english": "Select all",
+   "value": "Khetha konke",
+   "source": "fb values-zu name=selectAll"
+  },
+  {
+   "locale": "af",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Oudio",
+   "source": "fb values-af name=mime_type_audio"
+  },
+  {
+   "locale": "am",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ኦዲዮ",
+   "source": "fb values-am name=mime_type_audio"
+  },
+  {
+   "locale": "be",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аўдыяфайл",
+   "source": "fb values-be name=mime_type_audio"
+  },
+  {
+   "locale": "bg",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудиофайл",
+   "source": "fb values-bg name=mime_type_audio"
+  },
+  {
+   "locale": "bn",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "অডিও",
+   "source": "fb values-bn name=mime_type_audio"
+  },
+  {
+   "locale": "bs",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Zvučni zapis",
+   "source": "fb values-bs name=mime_type_audio"
+  },
+  {
+   "locale": "ca",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Àudio",
+   "source": "fb values-ca name=mime_type_audio"
+  },
+  {
+   "locale": "cs",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Zvuk",
+   "source": "fb values-cs name=mime_type_audio"
+  },
+  {
+   "locale": "da",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Lyd",
+   "source": "fb values-da name=mime_type_audio"
+  },
+  {
+   "locale": "de",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audiodatei",
+   "source": "fb values-de name=mime_type_audio"
+  },
+  {
+   "locale": "el",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Ήχος",
+   "source": "fb values-el name=mime_type_audio"
+  },
+  {
+   "locale": "et",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Heli",
+   "source": "fb values-et name=mime_type_audio"
+  },
+  {
+   "locale": "eu",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audioa",
+   "source": "fb values-eu name=mime_type_audio"
+  },
+  {
+   "locale": "fa",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "صوتی",
+   "source": "fb values-fa name=mime_type_audio"
+  },
+  {
+   "locale": "fi",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Ääni",
+   "source": "fb values-fi name=mime_type_audio"
+  },
+  {
+   "locale": "gu",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ઑડિયો",
+   "source": "fb values-gu name=mime_type_audio"
+  },
+  {
+   "locale": "hi",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ऑडियो",
+   "source": "fb values-hi name=mime_type_audio"
+  },
+  {
+   "locale": "hr",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Zvuk",
+   "source": "fb values-hr name=mime_type_audio"
+  },
+  {
+   "locale": "hu",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Hang",
+   "source": "fb values-hu name=mime_type_audio"
+  },
+  {
+   "locale": "hy",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Աուդիո ֆայլ",
+   "source": "fb values-hy name=mime_type_audio"
+  },
+  {
+   "locale": "is",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Hljóð",
+   "source": "fb values-is name=mime_type_audio"
+  },
+  {
+   "locale": "ja",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "オーディオ",
+   "source": "fb values-ja name=mime_type_audio"
+  },
+  {
+   "locale": "ka",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "აუდიო",
+   "source": "fb values-ka name=mime_type_audio"
+  },
+  {
+   "locale": "kk",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудио",
+   "source": "fb values-kk name=mime_type_audio"
+  },
+  {
+   "locale": "km",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "សំឡេង",
+   "source": "fb values-km name=mime_type_audio"
+  },
+  {
+   "locale": "kn",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ಆಡಿಯೋ",
+   "source": "fb values-kn name=mime_type_audio"
+  },
+  {
+   "locale": "ko",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "오디오",
+   "source": "fb values-ko name=mime_type_audio"
+  },
+  {
+   "locale": "ky",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудио",
+   "source": "fb values-ky name=mime_type_audio"
+  },
+  {
+   "locale": "lo",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ສຽງ",
+   "source": "fb values-lo name=mime_type_audio"
+  },
+  {
+   "locale": "lt",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Garso įrašas",
+   "source": "fb values-lt name=mime_type_audio"
+  },
+  {
+   "locale": "mk",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудио",
+   "source": "fb values-mk name=mime_type_audio"
+  },
+  {
+   "locale": "ml",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ഓഡിയോ",
+   "source": "fb values-ml name=mime_type_audio"
+  },
+  {
+   "locale": "mn",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудио",
+   "source": "fb values-mn name=mime_type_audio"
+  },
+  {
+   "locale": "mr",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ऑडिओ",
+   "source": "fb values-mr name=mime_type_audio"
+  },
+  {
+   "locale": "my",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "အသံ",
+   "source": "fb values-my name=mime_type_audio"
+  },
+  {
+   "locale": "ne",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "अडियो",
+   "source": "fb values-ne name=mime_type_audio"
+  },
+  {
+   "locale": "pa",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ਆਡੀਓ",
+   "source": "fb values-pa name=mime_type_audio"
+  },
+  {
+   "locale": "pl",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Plik audio",
+   "source": "fb values-pl name=mime_type_audio"
+  },
+  {
+   "locale": "pt",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Áudio",
+   "source": "fb values-pt name=mime_type_audio"
+  },
+  {
+   "locale": "ru",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудио",
+   "source": "fb values-ru name=mime_type_audio"
+  },
+  {
+   "locale": "si",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ශ්‍රව්‍ය",
+   "source": "fb values-si name=mime_type_audio"
+  },
+  {
+   "locale": "sk",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Zvuk",
+   "source": "fb values-sk name=mime_type_audio"
+  },
+  {
+   "locale": "sl",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Zvočna datoteka",
+   "source": "fb values-sl name=mime_type_audio"
+  },
+  {
+   "locale": "sr",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудио датотека",
+   "source": "fb values-sr name=mime_type_audio"
+  },
+  {
+   "locale": "sv",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Ljud",
+   "source": "fb values-sv name=mime_type_audio"
+  },
+  {
+   "locale": "sw",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Faili ya sauti",
+   "source": "fb values-sw name=mime_type_audio"
+  },
+  {
+   "locale": "ta",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ஆடியோ",
+   "source": "fb values-ta name=mime_type_audio"
+  },
+  {
+   "locale": "te",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ఆడియో",
+   "source": "fb values-te name=mime_type_audio"
+  },
+  {
+   "locale": "th",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "ไฟล์เสียง",
+   "source": "fb values-th name=mime_type_audio"
+  },
+  {
+   "locale": "tr",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Ses",
+   "source": "fb values-tr name=mime_type_audio"
+  },
+  {
+   "locale": "uk",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Аудіо",
+   "source": "fb values-uk name=mime_type_audio"
+  },
+  {
+   "locale": "ur",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "آڈیو",
+   "source": "fb values-ur name=mime_type_audio"
+  },
+  {
+   "locale": "vi",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Âm thanh",
+   "source": "fb values-vi name=mime_type_audio"
+  },
+  {
+   "locale": "zu",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Umsindo",
+   "source": "fb values-zu name=mime_type_audio"
+  },
+  {
+   "locale": "af",
+   "key": "set.on",
+   "english": "On",
+   "value": "Aan",
+   "source": "st values-af name=external_display_on"
+  },
+  {
+   "locale": "am",
+   "key": "set.on",
+   "english": "On",
+   "value": "በርቷል",
+   "source": "st values-am name=external_display_on"
+  },
+  {
+   "locale": "be",
+   "key": "set.on",
+   "english": "On",
+   "value": "Уключаны",
+   "source": "st values-be name=external_display_on"
+  },
+  {
+   "locale": "bs",
+   "key": "set.on",
+   "english": "On",
+   "value": "Uključeno",
+   "source": "st values-bs name=external_display_on"
+  },
+  {
+   "locale": "ca",
+   "key": "set.on",
+   "english": "On",
+   "value": "Activat",
+   "source": "st values-ca name=external_display_on"
+  },
+  {
+   "locale": "cs",
+   "key": "set.on",
+   "english": "On",
+   "value": "Zapnuto",
+   "source": "st values-cs name=external_display_on"
+  },
+  {
+   "locale": "da",
+   "key": "set.on",
+   "english": "On",
+   "value": "Til",
+   "source": "st values-da name=external_display_on"
+  },
+  {
+   "locale": "de",
+   "key": "set.on",
+   "english": "On",
+   "value": "An",
+   "source": "st values-de name=external_display_on"
+  },
+  {
+   "locale": "el",
+   "key": "set.on",
+   "english": "On",
+   "value": "Ενεργή",
+   "source": "st values-el name=external_display_on"
+  },
+  {
+   "locale": "es",
+   "key": "set.on",
+   "english": "On",
+   "value": "Activada",
+   "source": "st values-es name=external_display_on"
+  },
+  {
+   "locale": "et",
+   "key": "set.on",
+   "english": "On",
+   "value": "Sees",
+   "source": "st values-et name=external_display_on"
+  },
+  {
+   "locale": "eu",
+   "key": "set.on",
+   "english": "On",
+   "value": "Aktibatuta",
+   "source": "st values-eu name=external_display_on"
+  },
+  {
+   "locale": "fa",
+   "key": "set.on",
+   "english": "On",
+   "value": "روشن",
+   "source": "st values-fa name=external_display_on"
+  },
+  {
+   "locale": "fi",
+   "key": "set.on",
+   "english": "On",
+   "value": "Päällä",
+   "source": "st values-fi name=external_display_on"
+  },
+  {
+   "locale": "fr",
+   "key": "set.on",
+   "english": "On",
+   "value": "Activé",
+   "source": "st values-fr name=external_display_on"
+  },
+  {
+   "locale": "gl",
+   "key": "set.on",
+   "english": "On",
+   "value": "Activada",
+   "source": "st values-gl name=external_display_on"
+  },
+  {
+   "locale": "gu",
+   "key": "set.on",
+   "english": "On",
+   "value": "ચાલુ",
+   "source": "st values-gu name=external_display_on"
+  },
+  {
+   "locale": "hr",
+   "key": "set.on",
+   "english": "On",
+   "value": "Uključeno",
+   "source": "st values-hr name=external_display_on"
+  },
+  {
+   "locale": "hu",
+   "key": "set.on",
+   "english": "On",
+   "value": "Be",
+   "source": "st values-hu name=external_display_on"
+  },
+  {
+   "locale": "is",
+   "key": "set.on",
+   "english": "On",
+   "value": "Kveikt",
+   "source": "st values-is name=external_display_on"
+  },
+  {
+   "locale": "ja",
+   "key": "set.on",
+   "english": "On",
+   "value": "ON",
+   "source": "st values-ja name=external_display_on"
+  },
+  {
+   "locale": "ka",
+   "key": "set.on",
+   "english": "On",
+   "value": "ჩართული",
+   "source": "st values-ka name=external_display_on"
+  },
+  {
+   "locale": "kk",
+   "key": "set.on",
+   "english": "On",
+   "value": "Қосулы",
+   "source": "st values-kk name=external_display_on"
+  },
+  {
+   "locale": "km",
+   "key": "set.on",
+   "english": "On",
+   "value": "បើក",
+   "source": "st values-km name=external_display_on"
+  },
+  {
+   "locale": "ko",
+   "key": "set.on",
+   "english": "On",
+   "value": "사용",
+   "source": "st values-ko name=external_display_on"
+  },
+  {
+   "locale": "ky",
+   "key": "set.on",
+   "english": "On",
+   "value": "Күйүк",
+   "source": "st values-ky name=external_display_on"
+  },
+  {
+   "locale": "lo",
+   "key": "set.on",
+   "english": "On",
+   "value": "ເປີດ",
+   "source": "st values-lo name=external_display_on"
+  },
+  {
+   "locale": "lt",
+   "key": "set.on",
+   "english": "On",
+   "value": "Įjungta",
+   "source": "st values-lt name=external_display_on"
+  },
+  {
+   "locale": "lv",
+   "key": "set.on",
+   "english": "On",
+   "value": "Ieslēgts",
+   "source": "st values-lv name=external_display_on"
+  },
+  {
+   "locale": "mk",
+   "key": "set.on",
+   "english": "On",
+   "value": "Вклучено",
+   "source": "st values-mk name=external_display_on"
+  },
+  {
+   "locale": "ml",
+   "key": "set.on",
+   "english": "On",
+   "value": "ഓണാണ്",
+   "source": "st values-ml name=external_display_on"
+  },
+  {
+   "locale": "mn",
+   "key": "set.on",
+   "english": "On",
+   "value": "Асаалттай",
+   "source": "st values-mn name=external_display_on"
+  },
+  {
+   "locale": "ms",
+   "key": "set.on",
+   "english": "On",
+   "value": "Hidup",
+   "source": "st values-ms name=external_display_on"
+  },
+  {
+   "locale": "my",
+   "key": "set.on",
+   "english": "On",
+   "value": "ဖွင့်",
+   "source": "st values-my name=external_display_on"
+  },
+  {
+   "locale": "nl",
+   "key": "set.on",
+   "english": "On",
+   "value": "Aan",
+   "source": "st values-nl name=external_display_on"
+  },
+  {
+   "locale": "pa",
+   "key": "set.on",
+   "english": "On",
+   "value": "ਚਾਲੂ",
+   "source": "st values-pa name=external_display_on"
+  },
+  {
+   "locale": "pl",
+   "key": "set.on",
+   "english": "On",
+   "value": "Włączony",
+   "source": "st values-pl name=external_display_on"
+  },
+  {
+   "locale": "pt",
+   "key": "set.on",
+   "english": "On",
+   "value": "Ligada",
+   "source": "st values-pt name=external_display_on"
+  },
+  {
+   "locale": "ro",
+   "key": "set.on",
+   "english": "On",
+   "value": "Activat",
+   "source": "st values-ro name=external_display_on"
+  },
+  {
+   "locale": "ru",
+   "key": "set.on",
+   "english": "On",
+   "value": "Включено",
+   "source": "st values-ru name=external_display_on"
+  },
+  {
+   "locale": "si",
+   "key": "set.on",
+   "english": "On",
+   "value": "ක්‍රියාත්මකයි",
+   "source": "st values-si name=external_display_on"
+  },
+  {
+   "locale": "sk",
+   "key": "set.on",
+   "english": "On",
+   "value": "Zapnuté",
+   "source": "st values-sk name=external_display_on"
+  },
+  {
+   "locale": "sl",
+   "key": "set.on",
+   "english": "On",
+   "value": "Vklopljeno",
+   "source": "st values-sl name=external_display_on"
+  },
+  {
+   "locale": "sq",
+   "key": "set.on",
+   "english": "On",
+   "value": "Aktiv",
+   "source": "st values-sq name=external_display_on"
+  },
+  {
+   "locale": "sr",
+   "key": "set.on",
+   "english": "On",
+   "value": "Укључено",
+   "source": "st values-sr name=external_display_on"
+  },
+  {
+   "locale": "sv",
+   "key": "set.on",
+   "english": "On",
+   "value": "På",
+   "source": "st values-sv name=external_display_on"
+  },
+  {
+   "locale": "sw",
+   "key": "set.on",
+   "english": "On",
+   "value": "Imewashwa",
+   "source": "st values-sw name=external_display_on"
+  },
+  {
+   "locale": "th",
+   "key": "set.on",
+   "english": "On",
+   "value": "เปิด",
+   "source": "st values-th name=external_display_on"
+  },
+  {
+   "locale": "tl",
+   "key": "set.on",
+   "english": "On",
+   "value": "Naka-on",
+   "source": "st values-tl name=external_display_on"
+  },
+  {
+   "locale": "tr",
+   "key": "set.on",
+   "english": "On",
+   "value": "Açık",
+   "source": "st values-tr name=external_display_on"
+  },
+  {
+   "locale": "uk",
+   "key": "set.on",
+   "english": "On",
+   "value": "Увімкнено",
+   "source": "st values-uk name=external_display_on"
+  },
+  {
+   "locale": "uz",
+   "key": "set.on",
+   "english": "On",
+   "value": "Yoniq",
+   "source": "st values-uz name=external_display_on"
+  },
+  {
+   "locale": "zu",
+   "key": "set.on",
+   "english": "On",
+   "value": "Kuvuliwe",
+   "source": "st values-zu name=external_display_on"
+  },
+  {
+   "locale": "af",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Af",
+   "source": "st values-af name=external_display_off"
+  },
+  {
+   "locale": "am",
+   "key": "set.off",
+   "english": "Off",
+   "value": "ጠፍቷል",
+   "source": "st values-am name=external_display_off"
+  },
+  {
+   "locale": "be",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Выключаны",
+   "source": "st values-be name=external_display_off"
+  },
+  {
+   "locale": "bs",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Isključeno",
+   "source": "st values-bs name=external_display_off"
+  },
+  {
+   "locale": "ca",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Desactivat",
+   "source": "st values-ca name=external_display_off"
+  },
+  {
+   "locale": "cs",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Vypnuto",
+   "source": "st values-cs name=external_display_off"
+  },
+  {
+   "locale": "da",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Fra",
+   "source": "st values-da name=external_display_off"
+  },
+  {
+   "locale": "de",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Aus",
+   "source": "st values-de name=external_display_off"
+  },
+  {
+   "locale": "el",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Ανενεργή",
+   "source": "st values-el name=external_display_off"
+  },
+  {
+   "locale": "es",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Desactivada",
+   "source": "st values-es name=external_display_off"
+  },
+  {
+   "locale": "et",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Väljas",
+   "source": "st values-et name=external_display_off"
+  },
+  {
+   "locale": "eu",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Desaktibatuta",
+   "source": "st values-eu name=external_display_off"
+  },
+  {
+   "locale": "fa",
+   "key": "set.off",
+   "english": "Off",
+   "value": "خاموش",
+   "source": "st values-fa name=external_display_off"
+  },
+  {
+   "locale": "fr",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Désactivé",
+   "source": "st values-fr name=external_display_off"
+  },
+  {
+   "locale": "gl",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Desactivada",
+   "source": "st values-gl name=external_display_off"
+  },
+  {
+   "locale": "gu",
+   "key": "set.off",
+   "english": "Off",
+   "value": "બંધ",
+   "source": "st values-gu name=external_display_off"
+  },
+  {
+   "locale": "hr",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Isključeno",
+   "source": "st values-hr name=external_display_off"
+  },
+  {
+   "locale": "hu",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Ki",
+   "source": "st values-hu name=external_display_off"
+  },
+  {
+   "locale": "is",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Slökkt",
+   "source": "st values-is name=external_display_off"
+  },
+  {
+   "locale": "ja",
+   "key": "set.off",
+   "english": "Off",
+   "value": "OFF",
+   "source": "st values-ja name=external_display_off"
+  },
+  {
+   "locale": "ka",
+   "key": "set.off",
+   "english": "Off",
+   "value": "გამორთული",
+   "source": "st values-ka name=external_display_off"
+  },
+  {
+   "locale": "kk",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Өшірулі",
+   "source": "st values-kk name=external_display_off"
+  },
+  {
+   "locale": "km",
+   "key": "set.off",
+   "english": "Off",
+   "value": "បិទ",
+   "source": "st values-km name=external_display_off"
+  },
+  {
+   "locale": "ky",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Өчүк",
+   "source": "st values-ky name=external_display_off"
+  },
+  {
+   "locale": "lo",
+   "key": "set.off",
+   "english": "Off",
+   "value": "ປິດ",
+   "source": "st values-lo name=external_display_off"
+  },
+  {
+   "locale": "lt",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Išjungta",
+   "source": "st values-lt name=external_display_off"
+  },
+  {
+   "locale": "lv",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Izslēgts",
+   "source": "st values-lv name=external_display_off"
+  },
+  {
+   "locale": "mk",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Исклучено",
+   "source": "st values-mk name=external_display_off"
+  },
+  {
+   "locale": "ml",
+   "key": "set.off",
+   "english": "Off",
+   "value": "ഓഫാണ്",
+   "source": "st values-ml name=external_display_off"
+  },
+  {
+   "locale": "mn",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Унтраалттай",
+   "source": "st values-mn name=external_display_off"
+  },
+  {
+   "locale": "ms",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Mati",
+   "source": "st values-ms name=external_display_off"
+  },
+  {
+   "locale": "my",
+   "key": "set.off",
+   "english": "Off",
+   "value": "ပိတ်",
+   "source": "st values-my name=external_display_off"
+  },
+  {
+   "locale": "nl",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Uit",
+   "source": "st values-nl name=external_display_off"
+  },
+  {
+   "locale": "pl",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Wyłączony",
+   "source": "st values-pl name=external_display_off"
+  },
+  {
+   "locale": "pt",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Desligada",
+   "source": "st values-pt name=external_display_off"
+  },
+  {
+   "locale": "ro",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Dezactivat",
+   "source": "st values-ro name=external_display_off"
+  },
+  {
+   "locale": "ru",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Отключено",
+   "source": "st values-ru name=external_display_off"
+  },
+  {
+   "locale": "sk",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Vypnuté",
+   "source": "st values-sk name=external_display_off"
+  },
+  {
+   "locale": "sl",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Izklopljeno",
+   "source": "st values-sl name=external_display_off"
+  },
+  {
+   "locale": "sq",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Joaktiv",
+   "source": "st values-sq name=external_display_off"
+  },
+  {
+   "locale": "sr",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Искључено",
+   "source": "st values-sr name=external_display_off"
+  },
+  {
+   "locale": "sv",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Av",
+   "source": "st values-sv name=external_display_off"
+  },
+  {
+   "locale": "sw",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Imezimwa",
+   "source": "st values-sw name=external_display_off"
+  },
+  {
+   "locale": "th",
+   "key": "set.off",
+   "english": "Off",
+   "value": "ปิด",
+   "source": "st values-th name=external_display_off"
+  },
+  {
+   "locale": "tl",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Naka-off",
+   "source": "st values-tl name=external_display_off"
+  },
+  {
+   "locale": "tr",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Kapalı",
+   "source": "st values-tr name=external_display_off"
+  },
+  {
+   "locale": "uk",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Вимкнено",
+   "source": "st values-uk name=external_display_off"
+  },
+  {
+   "locale": "uz",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Yoqilmagan",
+   "source": "st values-uz name=external_display_off"
+  },
+  {
+   "locale": "zu",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Kuvaliwe",
+   "source": "st values-zu name=external_display_off"
+  }
+ ],
+ "platform_says_english": [
+  {
+   "locale": "da",
+   "key": "queue.pause",
+   "english": "Pause",
+   "value": "Pause",
+   "source": "fb values-da name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "da",
+   "key": "player.pause",
+   "english": "Pause",
+   "value": "Pause",
+   "source": "fb values-da name=lockscreen_transport_pause_description"
+  },
+  {
+   "locale": "az",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-az name=mime_type_audio"
+  },
+  {
+   "locale": "es",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-es name=mime_type_audio"
+  },
+  {
+   "locale": "fr",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-fr name=mime_type_audio"
+  },
+  {
+   "locale": "gl",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-gl name=mime_type_audio"
+  },
+  {
+   "locale": "it",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-it name=mime_type_audio"
+  },
+  {
+   "locale": "lv",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-lv name=mime_type_audio"
+  },
+  {
+   "locale": "ms",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-ms name=mime_type_audio"
+  },
+  {
+   "locale": "nl",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-nl name=mime_type_audio"
+  },
+  {
+   "locale": "ro",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-ro name=mime_type_audio"
+  },
+  {
+   "locale": "sq",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-sq name=mime_type_audio"
+  },
+  {
+   "locale": "tl",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-tl name=mime_type_audio"
+  },
+  {
+   "locale": "uz",
+   "key": "batch.audio",
+   "english": "Audio",
+   "value": "Audio",
+   "source": "fb values-uz name=mime_type_audio"
+  },
+  {
+   "locale": "it",
+   "key": "set.on",
+   "english": "On",
+   "value": "On",
+   "source": "st values-it name=external_display_on"
+  },
+  {
+   "locale": "it",
+   "key": "set.off",
+   "english": "Off",
+   "value": "Off",
+   "source": "st values-it name=external_display_off"
+  }
+ ],
+ "uncovered": [
+  {
+   "locale": "cy",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ht",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tg",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "xh",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "cy",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ht",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tg",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "xh",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "cy",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ht",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tg",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "xh",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "player.play",
+   "english": "Play",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "cy",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ht",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tg",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "xh",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "player.close",
+   "english": "Close",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "cy",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ht",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tg",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "xh",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "cy",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ht",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "id",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lb",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mt",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "no",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tg",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "xh",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "batch.audio",
+   "english": "Audio",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "bg",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "bn",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "cy",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ga",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "hi",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "ht",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "hy",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "id",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "kn",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "lb",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mr",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "mt",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ne",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "no",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sm",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ta",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "te",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "tg",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ur",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "vi",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_on"
+  },
+  {
+   "locale": "xh",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "set.on",
+   "english": "On",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "bg",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "bn",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "cy",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "eo",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "fi",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "ga",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ha",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "hi",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "ht",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "hy",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "id",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "jv",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "kn",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "ko",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "lb",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mg",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mr",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "mt",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ne",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "no",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pa",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "rw",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "si",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "sm",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "st",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ta",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "te",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "tg",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ti",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ur",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "vi",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP value is a phrase, not the bare state word: external_display_off"
+  },
+  {
+   "locale": "xh",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "set.off",
+   "english": "Off",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "af",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "am",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "az",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "be",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "bg",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "bn",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "bs",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ca",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "cs",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "cy",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "da",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "de",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "el",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "eo",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "es",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "et",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "eu",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "fa",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "fi",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "fr",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ga",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gd",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "gl",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "gu",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ha",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "haw",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "he",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "hi",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "hr",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ht",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "hu",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "hy",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "id",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ig",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "is",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "it",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ja",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "jv",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ka",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "kk",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "km",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "kn",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ko",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ky",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "lb",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "lo",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "lt",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "lv",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "mg",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mi",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "mk",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ml",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "mn",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "mr",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ms",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "mt",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "my",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ne",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "nl",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "no",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ny",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "pa",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "pl",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "pt",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "pt-BR",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "ro",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ru",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "rw",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "si",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "sk",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "sl",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "sm",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sn",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "so",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sq",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "sr",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "st",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "su",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "sv",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "sw",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ta",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "te",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "tg",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "th",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ti",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "tl",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "tr",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "uk",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "ur",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "uz",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "vi",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "xh",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "yo",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-CN",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zh-TW",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP has no pack for this locale"
+  },
+  {
+   "locale": "zu",
+   "key": "queue.resume",
+   "english": "Resume",
+   "why": "AOSP locale lacks wifi_display_resume"
+  },
+  {
+   "locale": "az",
+   "key": "queue.pause",
+   "english": "Pause",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  },
+  {
+   "locale": "az",
+   "key": "player.pause",
+   "english": "Pause",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  },
+  {
+   "locale": "az",
+   "key": "player.play",
+   "english": "Play",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  },
+  {
+   "locale": "az",
+   "key": "player.close",
+   "english": "Close",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  },
+  {
+   "locale": "az",
+   "key": "batch.all",
+   "english": "Select all",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  },
+  {
+   "locale": "az",
+   "key": "set.on",
+   "english": "On",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  },
+  {
+   "locale": "az",
+   "key": "set.off",
+   "english": "Off",
+   "why": "held: the platform Azerbaijani pack is unreliable for these verbs - play is the noun for game, close is the 2nd-person past; the cell stays English rather than carry a wrong word"
+  }
+ ],
+ "counts": {
+  "filled": 479,
+  "platform_says_english": 16,
+  "uncovered": 369,
+  "held_az": 7
+ }
+}
