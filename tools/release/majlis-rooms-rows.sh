@@ -10,8 +10,11 @@
 set -uo pipefail
 MJ=${MJ:?MJ is not set (the extracted bundle)}
 HOST=majlis-rooms.aethongroup.workers.dev
-OUT=${OUT:-ev}
+OUT=${OUT:-$PWD/ev}
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)   # absolute: the script changes directory to the bundle, and a relative ev/ would
+                          # follow it and vanish - that is what made the first run report a build failure
+                          # it never got to run
 LOG=$OUT/majlis.log
 FAILS=0; NM=0
 say() { echo "$*" | tee -a "$OUT/probe.txt"; }
