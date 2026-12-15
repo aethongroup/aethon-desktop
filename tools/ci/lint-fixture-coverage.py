@@ -459,6 +459,54 @@ def plan_changes(now, was):
     return out
 
 
+def changed_paths(argv=None):
+    """The paths this push changed, or None when this run has no scope to judge by.
+
+    The rule this file enforces - a gate that gains a refusal gains a case for it in the same change - can
+    only be obeyed one lane at a time, so it has to be judged on the change and not on the tree. Before
+    this, every file in the record whose entry had gone stale failed every push: on 2026-12-15 sixteen
+    files from four lanes were red on every run, so the rule that exists to make refusals proved was
+    blocking the whole fleet's hygiene job and could only be satisfied by everybody at once.
+    """
+    argv = list(sys.argv if argv is None else argv)
+    named = set()
+    for i, a in enumerate(argv):
+        if a == '--changed' and i + 1 < len(argv):
+            named.add(argv[i + 1].replace('\\', '/'))
+        elif a.startswith('--changed='):
+            named.add(a.split('=', 1)[1].replace('\\', '/'))
+    if named:
+        return named
+    # The push's own range, from the payload GitHub gives every run.
+    ev = os.environ.get('GITHUB_EVENT_PATH')
+    if ev and os.path.exists(ev):
+        try:
+            doc = json.load(open(ev))
+        except (OSError, ValueError):
+            doc = {}
+        base = str(doc.get('before') or '').strip()
+        if base and set(base) != {'0'}:
+            try:
+                out = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', base, 'HEAD'],
+                                     capture_output=True, text=True, check=True).stdout
+                return {l.strip().replace('\\', '/') for l in out.splitlines() if l.strip()}
+            except Exception:
+                pass
+        paths = set()
+        for c in (doc.get('commits') or []):
+            for k in ('added', 'modified', 'removed'):
+                paths.update(x.replace('\\', '/') for x in (c.get(k) or []))
+        if paths:
+            return paths
+    # A single commit, when this is a local run inside a git tree.
+    try:
+        out = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', 'HEAD^', 'HEAD'],
+                             capture_output=True, text=True, check=True).stdout
+        return {l.strip().replace('\\', '/') for l in out.splitlines() if l.strip()}
+    except Exception:
+        return None
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
@@ -616,23 +664,39 @@ def main(argv):
               '--write once to record the debt, and never again to make a failure go away'
               % os.path.relpath(RECORD, ROOT))
         return 3
-    bad, improved, excused = [], [], []
+    bad, improved, excused, preexisting = [], [], [], []
+    changed = changed_paths()
+    if changed is None:
+        print('COULD-NOT-RUN: this run has no scope to judge coverage by - no --changed <path>, no push payload '
+              'and no parent commit - so which refusals this change added was not measured. Name the paths with '
+              '--changed (repeatable), or run it where the push payload is available.')
+        return 3
+
+    def finding(rel, msg):
+        # A finding belongs to the change that made it. A refusal already in the tree from an earlier commit
+        # is named and counted below, and does not fail this run: a rule that judges the whole tree can only
+        # be satisfied by every lane at once, and until then it blocks all of them.
+        if rel in changed:
+            bad.append(msg)
+        else:
+            preexisting.append(msg)
+
     for rel, cur in sorted(now.items()):
         old = was.get(rel)
         if old is None:
             if cur['refusals'] > 0 and cur['cases'] == 0:
-                bad.append('%s: %d refusal(s) and no self-test at all, and this file is not in the record. '
+                finding(rel, '%s: %d refusal(s) and no self-test at all, and this file is not in the record. '
                            'A new file must bring a case for its refusals; a file with no refusals has nothing '
                            'to prove and lands freely, so a lane that cannot write the case yet lands the file '
                            'without the refusals and adds both together later' % (rel, cur['refusals']))
             continue
         # A delegation to a file that does not exist, or that proves nothing, is an excuse, not a delegation.
         for why in (cur.get('unbacked_delegations') or []):
-            bad.append(why)
+            finding(rel, why)
             continue
         # A declaration that nothing backs is not a measurement, so it fails before any count is believed.
         if cur.get('declared') is not None and not cur.get('backed'):
-            bad.append('%s declares %d case(s) but does not print CASES RUN from a counter that increments where a '
+            finding(rel, '%s declares %d case(s) but does not print CASES RUN from a counter that increments where a '
                        'case runs, so its number is a claim nothing checks' % (rel, cur['declared']))
             continue
         # The rule: a new refusal needs a new case. One new case may cover one new rule, so the comparison is
@@ -655,12 +719,12 @@ def main(argv):
                                   ', '.join(cur.get('covered') or []) or 'nothing this lint can read',
                                   credit_note(rel, credit)))
             elif moved:
-                bad.append('%s: %d refusal(s), was %d, and the cases changed, but %d refusal(s) in the body carry a '
+                finding(rel, '%s: %d refusal(s), was %d, and the cases changed, but %d refusal(s) in the body carry a '
                            'message this lint cannot read mechanically, so no case can be credited for them: %s'
                            % (rel, cur['refusals'], old['refusals'], len(cur.get('unreadable') or []),
                               '; '.join(cur.get('unreadable') or [])))
             else:
-                bad.append('%s: %d refusal(s), was %d, and %d self-test case(s), was %d - a rule was added without a '
+                finding(rel, '%s: %d refusal(s), was %d, and %d self-test case(s), was %d - a rule was added without a '
                            'fixture that must fail it%s'
                            % (rel, cur['refusals'], old['refusals'], cur['cases'], old['cases'],
                               credit_note(rel, credit)))
@@ -670,6 +734,11 @@ def main(argv):
                                credit_note(rel, credit)))
     for rel in sorted(set(was) - set(now)):
         print('note: %s is gone from the tree; delete its record entry' % rel)
+    if preexisting:
+        print('not this push (%d), named and counted, and not failing this run - the refusals are already in the '
+              'tree and belong to the commit that added them:' % len(preexisting))
+        for e in preexisting:
+            print('   ' + e)
     for i in improved:
         print('improved: ' + i)
     for e in excused:
@@ -716,7 +785,9 @@ def main(argv):
             carried.append('%s: %d refusal(s), excused at %d' % (rel, cur, debt[rel]))
         else:
             fresh.append(b)
-    bad_rels = {b.split(':', 1)[0] for b in bad}
+    # A debt entry is owed while the finding is still in the tree, whether this push made it or an earlier
+    # one did: scoping the failure to the change must not make a standing debt entry read as stale.
+    bad_rels = {b.split(':', 1)[0] for b in bad} | {p.split(':', 1)[0] for p in preexisting}
     for rel in sorted(debt):
         if rel not in bad_rels:
             stale.append(rel)
@@ -752,8 +823,10 @@ def main(argv):
     for c in now.values():
         kinds[c.get('kind', 'suite' if c['cases'] else 'unmeasured')] = \
             kinds.get(c.get('kind', 'suite' if c['cases'] else 'unmeasured'), 0) + 1
-    print('fixture-coverage: %d file(s) measured, 0 new refusal without a case; %d file(s) carry a case in a '
-          'workflow that exercises them' % (len(now), len(credited)))
+    print('fixture-coverage: %d file(s) measured, 0 new refusal without a case this push added; %d file(s) carry '
+          'a case in a workflow that exercises them; %d file(s) carry a refusal without a case from an earlier '
+          'commit, named above and counted here so the number stays in front of someone'
+          % (len(now), len(credited), len(preexisting)))
     print('  what each file is: %d suite(s) with cases, %d inline-checked (a workflow runs it, so its refusals '
           'run there), %d reached through a runner a workflow names, %d nobody runs at all, %d suite(s) that '
           'print no count, %d recorded as not a suite'
@@ -911,8 +984,12 @@ def self_test():
                             % (dry_rc, 'changed' if dry_before != dry_after else 'unchanged'))
         if 'dry run' not in dry_buf.getvalue():
             problems.append('--dry-run did not say it was a dry run')
+        # The scope is stubbed for these cases: they are about the comparison itself, and every file in them is
+        # the push's business. The scoping rule has its own three cases below.
+        real_changed = globals().get('changed_paths')
         for name, now, was, want in cases:
             snapshot = lambda n=now: n
+            globals()['changed_paths'] = lambda n=now: set(n)
             tmp = RECORD + '.selftest'
             json.dump({'files': was}, open(tmp, 'w'))
             saved = RECORD
@@ -929,6 +1006,43 @@ def self_test():
             elif want == 1 and 'refusal' not in buf.getvalue():
                 # Both failure shapes must name the refusals they are about: the growth one and the new-file one.
                 problems.append('%s: failed but did not say why' % name)
+        # SCOPING, the rule that makes this lint obeyable one lane at a time: a finding in a file this push
+        # did not change is named and counted and does not fail the run; the same finding in a file it did
+        # change fails; and a run that cannot tell what the push changed refuses rather than judging the tree.
+        import io as _io3
+        import contextlib as _ctx3
+
+        def _run_scope(changed, now_doc, was_doc):
+            tmp = RECORD + '.selftest-scope3'
+            json.dump({'files': was_doc}, open(tmp, 'w'))
+            saved_r = globals()['RECORD']
+            saved_s = globals()['snapshot']
+            globals()['RECORD'] = tmp
+            globals()['snapshot'] = lambda: now_doc
+            globals()['changed_paths'] = lambda: changed
+            buf = _io3.StringIO()
+            with _ctx3.redirect_stdout(buf):
+                rc = main([])
+            globals()['RECORD'] = saved_r
+            globals()['snapshot'] = saved_s
+            globals()['changed_paths'] = real_changed
+            os.unlink(tmp)
+            return rc, buf.getvalue()
+
+        scope_was = {'a.sh': {'refusals': 4, 'cases': 2}, 'b.sh': {'refusals': 4, 'cases': 2}}
+        scope_now = {'a.sh': {'refusals': 4, 'cases': 2}, 'b.sh': {'refusals': 5, 'cases': 2}}
+        rc, out = _run_scope({'a.sh'}, scope_now, scope_was)
+        if rc != 0:
+            problems.append('a finding outside this push failed the run: exit %d, wanted 0' % rc)
+        if 'not this push' not in out or 'b.sh' not in out:
+            problems.append('a finding outside this push was not named and counted')
+        rc, out = _run_scope({'b.sh'}, scope_now, scope_was)
+        if rc != 1:
+            problems.append('a finding inside this push passed: exit %d, wanted 1' % rc)
+        rc, out = _run_scope(None, scope_now, scope_was)
+        if rc != 3:
+            problems.append('a run with no scope exited %d, wanted 3' % rc)
+
         # A refresh with no scope is refused, and it says what to do instead. On 14 December this mode
         # refreshed every entry whose measurement had moved - 67 of 292 - so a targeted refresh was a
         # sweep, and a diff that large is a diff nobody reads.

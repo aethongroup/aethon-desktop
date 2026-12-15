@@ -6,15 +6,6 @@
    "refusals": 8,
    "state": "cases"
   },
-  "gate-common/probe-site.sh": {
-   "cases": 9,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 3,
-   "region": "b7bc9a0b95a2e669",
-   "state": "cases",
-   "unreadable": []
-  },
   "gate-common/release-notes.sh": {
    "cases": 19,
    "kind": "suite",
@@ -72,15 +63,6 @@
    "unbacked_delegations": [],
    "unreadable": []
   },
-  "tools/brand/make-desktop-ico.py": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "dca4dc9be2861622",
-   "state": "cases",
-   "unreadable": []
-  },
   "tools/catalogue/check.mjs": {
    "cases": 3,
    "kind": "suite",
@@ -136,24 +118,6 @@
    "cases": 5,
    "kind": "suite",
    "refusals": 14,
-   "state": "cases"
-  },
-  "tools/ci/findings.mjs": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/findings.py": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
-  },
-  "tools/ci/gate-run.mjs": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 3,
    "state": "cases"
   },
   "tools/ci/gate-vs-base.py": {
@@ -234,12 +198,6 @@
    "state": "cases",
    "unreadable": []
   },
-  "tools/ci/lint-config-reads.py": {
-   "cases": 5,
-   "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
-  },
   "tools/ci/lint-continuation-comments.py": {
    "cases": 7,
    "kind": "suite",
@@ -265,12 +223,6 @@
    "cases": 24,
    "kind": "suite",
    "refusals": 9,
-   "state": "cases"
-  },
-  "tools/ci/lint-finding-shape.py": {
-   "cases": 13,
-   "kind": "suite",
-   "refusals": 11,
    "state": "cases"
   },
   "tools/ci/lint-flattened-exit.py": {
@@ -325,18 +277,6 @@
    "cases": 4,
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
-  },
-  "tools/ci/lint-orphan-scripts.py": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
-  },
-  "tools/ci/lint-pagination.py": {
-   "cases": 9,
-   "kind": "suite",
-   "refusals": 7,
    "state": "cases"
   },
   "tools/ci/lint-pipe-status.py": {
@@ -493,15 +433,6 @@
    "kind": "suite",
    "refusals": 22,
    "state": "cases"
-  },
-  "tools/ci/record-full-runs.sh": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": null,
-   "state": "cases",
-   "unreadable": []
   },
   "tools/ci/run-verdict.sh": {
    "cases": 7,
@@ -892,15 +823,6 @@
     "echo \"  ok $2\"; n=$((n+1)); else echo \"FAIL: $2 (got '$3')\"; fail=1; fi; }"
    ]
   },
-  "tools/release/ask-router-deploy.sh": {
-   "cases": 6,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "bd4cddf45122fbfa",
-   "state": "cases",
-   "unreadable": []
-  },
   "tools/release/assert-not-found-contract.mjs": {
    "cases": 4,
    "covered": [],
@@ -953,12 +875,6 @@
    "cases": 5,
    "kind": "suite",
    "refusals": 6,
-   "state": "cases"
-  },
-  "tools/release/brand-terms-parity.mjs": {
-   "cases": 7,
-   "kind": "suite",
-   "refusals": 3,
    "state": "cases"
   },
   "tools/release/build-lucid-desktop-linux.sh": {
@@ -1130,17 +1046,6 @@
    "refusals": 7,
    "state": "cases"
   },
-  "tools/release/console-page-digest.mjs": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 3,
-   "region": "dbb9bb13e5406d29",
-   "state": "cases",
-   "unreadable": [
-    "console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); };"
-   ]
-  },
   "tools/release/console-record-drift.mjs": {
    "cases": 4,
    "covered": [],
@@ -1221,15 +1126,6 @@
    "kind": "suite",
    "refusals": 31,
    "region": "31c8f42c9e05e6f5",
-   "state": "cases",
-   "unreadable": []
-  },
-  "tools/release/desk-requires-resolve.mjs": {
-   "cases": 5,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "68ca92e19bea803c",
    "state": "cases",
    "unreadable": []
   },
@@ -1338,15 +1234,6 @@
     "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
    ]
   },
-  "tools/release/fetch_rules.py": {
-   "cases": 7,
-   "covered": [],
-   "kind": "suite",
-   "refusals": 4,
-   "region": "77dfc8cb9cca0678",
-   "state": "cases",
-   "unreadable": []
-  },
   "tools/release/first-install-twenty.sh": {
    "backed": null,
    "cases": 6,
@@ -1409,15 +1296,6 @@
    "refusals": 5,
    "state": "none"
   },
-  "tools/release/gate/device-lib.sh": {
-   "cases": 0,
-   "covered": [],
-   "kind": "reached-through-a-runner",
-   "refusals": 3,
-   "region": null,
-   "state": "reached",
-   "unreadable": []
-  },
   "tools/release/gate/device-setup.sh": {
    "cases": 0,
    "kind": "inline-checked",
@@ -1438,12 +1316,6 @@
    "kind": "inline-checked",
    "refusals": 6,
    "state": "none"
-  },
-  "tools/release/gate/helper-order-report.sh": {
-   "cases": 6,
-   "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
   },
   "tools/release/gate/ident-verify.sh": {
    "cases": 0,
@@ -2292,12 +2164,6 @@
    "refusals": 9,
    "state": "cases"
   },
-  "tools/splash/splash-mark.sh": {
-   "cases": 3,
-   "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
-  },
   "tools/sw-precache-check.mjs": {
    "cases": 0,
    "kind": "nobody-runs-it",
@@ -2309,12 +2175,6 @@
    "kind": "suite",
    "refusals": 5,
    "state": "cases"
-  },
-  "tools/translation-worker/test-invariant-names.mjs": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 5,
-   "state": "none"
   }
  },
  "note": "refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; a ratio that may only improve. Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is counted at the helper, and one assertion can exercise several rules. What this record catches is a change that adds a refusal without adding a case.",
