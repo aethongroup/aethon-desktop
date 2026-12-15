@@ -1268,6 +1268,18 @@ const DESCRIPTION = {
   alhayat: 'The classroom: lessons, a code editor and your progress.',
   'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
 };
+
+/* The products whose owner has not yet said, in one sentence, what the product is for. Named here rather
+   than left as an absence, because an absence is invisible: the page shows no line and nothing anywhere
+   says a line is missing. Every name in this list is printed by the generation on every run.
+   The list is the debt, not the plan. When it is empty the check becomes a hard fail, and a product in
+   the door's table with no description then stops the generation instead of shipping a page that says
+   nothing about itself. Nobody writes these from memory: each one comes from the lane that owns the
+   product - one sentence, plain English, what a person gets. */
+const DESCRIPTION_DEBT = [
+  'forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline',
+  'almahdy', 'stash', 'nur', 'orion', 'orion-sim'
+];
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
 // is how someone installs the wrong one.
@@ -4847,6 +4859,18 @@ if (orderReport) {
   console.log(`\nprevious feed: not read${NO_PREVIOUS ? ' (--no-previous)' : ''}, so no row was compared against what is published`);
 }
 console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
+/* The gap, said out loud on every run: a product with no description shows no line on its page, and
+   without this line that is indistinguishable from a product with nothing to say. */
+{
+  const noDescription = Object.keys(PRODUCTS).filter((p) => !DESCRIPTION[p]);
+  if (noDescription.length) {
+    const undeclared = noDescription.filter((p) => !DESCRIPTION_DEBT.includes(p));
+    console.log(`\ndescriptions: ${noDescription.length} of ${Object.keys(PRODUCTS).length} products have none (${noDescription.join(', ')})`);
+    if (undeclared.length) console.log(`  and ${undeclared.join(', ')} is not even in DESCRIPTION_DEBT - a product added without a line, which is what that list exists to make visible`);
+  } else {
+    console.log("\ndescriptions: every product in the door's table carries one");
+  }
+}
 
 // ---- the run still fails, and it fails naming the row ------------------------------------------
 // Everything above was written, redirects included, so the rest of the fleet's doors move. This is the
