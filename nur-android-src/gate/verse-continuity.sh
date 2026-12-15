@@ -87,14 +87,32 @@ START=$(probe "(function(){
             /* Which boundary, which file, and what the element said just before it: a gap with no
                attribution is a number nobody can act on the second time it appears. */
             window.__vc.gapDetail=window.__vc.gapDetail||[];
+            /* Sound or silence? A gap is the distance between two events, and the second one is delivered
+               on the main thread: a player that started the verse and then went on to paint a list would be
+               measured as a hole it never made. The element's own clock says which happened - if it has
+               already run for the length of the gap when 'playing' arrives, the sound began at the seam and
+               only the report was late. Measured on run 49429311764: surah 109's first boundary read 51 ms,
+               the next three 19, 5 and 12, and the trace could not say which of the two this was. */
             window.__vc.gapDetail.push({ms:__g, boundary:window.__vc.verses.length, to:f,
               from:(window.__vc.verses[window.__vc.verses.length-2]||''), el:idx(el),
+              ct:+(this.currentTime*1000).toFixed(1), rs:this.readyState,
+              prim:this.getAttribute('data-priming')?'yes':'no', vol:this.volume,
               src:(this.currentSrc||''), before:window.__vc.trace.slice(-5)});
             window.__vc.endAt=null; }
           /* read the page one second into the verse, when a player that is following would have painted */
           setTimeout(function(){ window.__vc.ui.push({at:window.__vc.verses.length, s:sample()}); }, 1000);
         });
       });
+      /* Whether the main thread was busy at the seam. A 10 ms interval records how late it ever ran, and
+         when: a player that hands over the next verse and then spends 40 ms laying out the verse list is
+         a different defect from one whose decoder starts 40 ms late, and only one of them is silence. */
+      window.__vc.jank={max:0, at:0, samples:0};
+      var jlast=performance.now();
+      window.__vc.jankT=setInterval(function(){
+        var n=performance.now(), d=n-jlast-10;
+        if(d>window.__vc.jank.max){ window.__vc.jank.max=Math.round(d); window.__vc.jank.at=Math.round(n-window.__vc.t0); }
+        jlast=n; window.__vc.jank.samples++;
+      },10);
       var btns=[].slice.call(document.querySelectorAll('button'));
       /* The player bar's own control, found by class, never by shape or position: v237 made the bar a
          full-width opaque panel with rounded top corners, so anything that looks for a floating rounded
@@ -143,7 +161,7 @@ echo "--- letting it run across the verse boundaries (${RUN_S}s)"
 sleep "$RUN_S"
 
 echo "--- what the audio element did"
-READ=$(probe "JSON.stringify({gapDetail:window.__vc?window.__vc.gapDetail||[]:[],gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
+READ=$(probe "JSON.stringify({gapDetail:window.__vc?window.__vc.gapDetail||[]:[],gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),jank:window.__vc?window.__vc.jank||null:null,highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
 printf '%s\n' "$READ"
 
 # The control, not the sound. Its reading is in the payload above: it was pressed one second into the
@@ -168,9 +186,31 @@ print('verse boundary gaps: ' + (', '.join('%d ms' % g for g in gaps) if gaps el
 for g in detail:
     print('  %d ms at boundary %s -> %s (element e%s), file %s'
           % (g.get('ms', -1), g.get('from') or '?', g.get('to') or '?', g.get('el'), (g.get('src') or '').split('/')[-1]))
+    # Silence or a late report: the element's clock at the moment 'playing' arrived settles it.
+    ct = g.get('ct')
+    if ct is None:
+        print('      the element did not report its clock, so whether this was silence or a late event is not measured')
+    else:
+        ms = g.get('ms') or 0
+        started = max(0.0, ms - ct)
+        print('      the element had run %.1f ms of its own clock when the event arrived, so the sound began about '
+              '%.1f ms after the seam and the report was %.1f ms late'
+              % (ct, started, ct))
+        if ct >= 0.6 * ms and ms >= 10:
+            print('      most of this gap is the event being late, not silence: the verse had already started')
+        elif started >= 0.6 * ms and ms >= 10:
+            print('      most of this gap is silence at the seam, not a late event')
+    if g.get('prim') == 'yes':
+        print('      the element was still being primed at the seam (data-priming set, volume %s)' % g.get('vol'))
     before = g.get('before') or []
     if before:
         print('      the element just before it: ' + ' | '.join(before))
+jank = d.get('jank') or {}
+if jank.get('samples'):
+    print('main thread: worst stall %s ms at %s ms into the probe, over %s samples of a 10 ms interval'
+          % (jank.get('max'), jank.get('at'), jank.get('samples')))
+else:
+    print('main thread: no stall samples, so whether the page was busy at a seam is not measured')
 if trace:
     print('element trace: ' + ' | '.join(trace[:40]))
 if len(gaps) < 4:

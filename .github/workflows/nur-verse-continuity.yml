@@ -24,6 +24,11 @@ on:
         required: false
         default: '109'
         type: string
+      run_seconds:
+        description: How long to let it play. Empty is the row's own 34 s. A surah of long verses needs more to cross four boundaries.
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
   actions: read
@@ -64,6 +69,10 @@ jobs:
             adb install -r "$GITHUB_WORKSPACE/candidate.apk"
             adb shell dumpsys package com.aethon.nur | grep -E "versionName|versionCode" | head -2
             mkdir -p ev
+            # A surah whose verses run longer than the row's 34 s default never crosses four boundaries, and
+            # four is what this row needs to say anything. The caller can raise the window without changing
+            # the bar or the probe.
+            if [ -n "${{ inputs.run_seconds }}" ]; then export RUN_S="${{ inputs.run_seconds }}"; echo "RUN_S=$RUN_S"; fi
             # The row opens the app itself with webdebug=true, because the page is what it measures.
             bash nur-android-src/gate/verse-continuity.sh "${{ inputs.surah }}" > ev/verse-continuity.txt 2>&1
             rc=$?
