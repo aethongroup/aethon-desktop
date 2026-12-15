@@ -41,6 +41,13 @@ named.
 That is three separate occasions on one afternoon where a second writer of one fact - a promise, a
 counter, a modal - produced a reading that looked like evidence and was not.
 
+6. "error: network" (run 49570644660). The exchange had reached the stub with a matching verifier and
+   then failed because the stub sent no Access-Control-Allow-Origin header. The handler's vocabulary has
+   one word for every fetch failure, so a missing header and a dead connection read the same. When a
+   handler collapses distinct causes into one error name, the harness inherits the blindness: it can see
+   that something failed and not what, and a reader will supply the wrong cause. The fix here was the
+   header; the lesson is that an error name is part of the instrument.
+
 ## The rule that follows
 
 A probe names its own subject before it draws a verdict: which leg it exercised, with which parts
