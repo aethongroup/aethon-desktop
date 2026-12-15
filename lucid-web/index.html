@@ -303,6 +303,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <button class="tab active" data-tab="general" data-i18n="General">General</button>
       <button class="tab" data-tab="appearance" data-i18n="Appearance">Appearance</button>
       
+      <button class="tab" data-tab="voice" data-i18n="Voice">Voice</button>
       <button class="tab" data-tab="data" data-i18n="Data">Data</button>
       <button class="tab" data-tab="about" data-i18n="About Lucid">About Lucid</button>
     </div>
@@ -338,6 +339,15 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <div class="row col"><span data-i18n="Preview">Preview</span><div class="preview-bubble" id="animPreview"><span class="orb orb-xs"></span><span class="wait-anim" id="waitPreview"></span></div></div>
     </div>
 
+
+    <!-- THE VOICE PICKER. He asked for the choice to live in settings rather than be made for him, so
+         every voice LUCID can speak with is listed here, each with its own preview: choosing a voice from
+         a list of names is choosing blind, and the same short line through every voice is the only way to
+         compare them. The line is the one he approved, unchanged, and it is the same in every preview. -->
+    <div class="tab-body" data-panel="voice" hidden>
+      <div class="row-hint" data-i18n="Lucid speaks with the voice you pick here, in calls and in spoken replies. Each preview plays the same short line, so you are choosing by ear.">Lucid speaks with the voice you pick here, in calls and in spoken replies. Each preview plays the same short line, so you are choosing by ear.</div>
+      <div class="voice-list" id="voiceList"></div>
+    </div>
 
     <div class="tab-body" data-panel="data" hidden>
       <p class="hint" data-i18n="Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.">Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.</p>

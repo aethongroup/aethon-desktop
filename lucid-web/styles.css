@@ -1123,3 +1123,19 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 .confirm-field{width:100%;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);
   background:var(--panel2);color:var(--txt);font:inherit;font-size:15px;margin:0 0 14px}
 .confirm-field:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* The voice picker in settings. Eight rows, each a name, one line about the voice, and its own preview:
+   the preview is the whole point, because a list of names is choosing blind. The selected row is marked
+   with the app's own accent rather than a checkbox, so the list reads the same on a 360px phone as on a
+   desktop and nothing has to be tapped twice to find out what is chosen. */
+.voice-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.voice-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer}
+.voice-row.on{border-color:var(--accent);background:var(--panel2)}
+.voice-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.voice-name{font-weight:600;font-size:14px}
+.voice-desc{font-size:12px;color:var(--muted);line-height:1.35}
+.voice-acts{display:flex;gap:6px;flex:none}
+.voice-play,.voice-pick{font:inherit;font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+.voice-row.on .voice-pick{border-color:var(--accent);color:var(--accent)}
+.voice-play:disabled{opacity:.5}
+@media(max-width:420px){.voice-acts{flex-direction:column}.voice-play,.voice-pick{padding:5px 8px}}

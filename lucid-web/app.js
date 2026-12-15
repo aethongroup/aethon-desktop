@@ -1940,10 +1940,90 @@ function switchTab(name) {
   $$('#settingsTabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $$('.tab-body').forEach(p => p.hidden = p.dataset.panel !== name);
   if (name === 'appearance') renderAnims();
+  if (name === 'voice') renderVoices();
   /* the panel lives in the settings-init scope, the tab switcher does not: reach it through window,
      otherwise opening the tab shows whatever was true when the page loaded. */
   if (name === 'data' && typeof window.renderMemory === 'function') window.renderMemory();
 }
+/* ---------------- the voice picker ----------------
+   The eight voices LUCID can speak with. The ids are the engine's own names, because a name the engine does
+   not know falls through to the next model and the person would be choosing a label that does nothing. The
+   Arabic and English names and the one-line descriptions are what a person reads in settings, and they are
+   the same words he was shown when he picked "the choice belongs in settings" rather than one voice.
+   The preview line is the line he approved, unchanged, and it is identical for every voice: eight clips of
+   eight different lines cannot be compared, and he is judging the voice, not the sentence. */
+const VOICES = [
+  { id: 'Kore',      ar: 'كوري',   en: 'Kore',      dAr: 'صوت ست واثقة، مباشرة.',                        dEn: 'Confident female, direct.' },
+  { id: 'Achird',    ar: 'أتشيرد', en: 'Achird',    dAr: 'صوت راجل ودود ودافي - أقرب واحد لصاحبك.',      dEn: 'Friendly male, warm and approachable.' },
+  { id: 'Fenrir',    ar: 'فينرير', en: 'Fenrir',    dAr: 'صوت شب سريع ومتحمس.',                          dEn: 'Young male, quick and lively.' },
+  { id: 'Charon',    ar: 'كارون',  en: 'Charon',    dAr: 'صوت راجل هادي، بيشرح وهو مطمن.',               dEn: 'Settled male, explains calmly.' },
+  { id: 'Puck',      ar: 'باك',    en: 'Puck',      dAr: 'صوت راجل مرح، خفيف الدم.',                     dEn: 'Playful male, upbeat.' },
+  { id: 'Aoede',     ar: 'أويدي',  en: 'Aoede',     dAr: 'صوت ست هادية، خفيف ومريح.',                    dEn: 'Relaxed female, light and easy.' },
+  { id: 'Leda',      ar: 'ليدا',   en: 'Leda',      dAr: 'صوت بنت صغيرة، مرح.',                          dEn: 'Young female, playful.' },
+  { id: 'Zephyr',    ar: 'زفير',   en: 'Zephyr',    dAr: 'صوت ست مشرق، فيه طاقة من غير مبالغة.',         dEn: 'Bright female, energetic without being chirpy.' }
+];
+const VOICE_LINE = 'بص يا عبد الرحمن، أنا لوسيد. قولي عايز تعمل ايه وأنا أعمله معاك.';
+function voiceIsAr() { try { return /^ar/i.test(String(document.documentElement.lang || S.lang || '')); } catch (e) { return false; } }
+function voiceChosen() { const v = S.voice; return VOICES.some(x => x.id === v) ? v : ''; }
+/* An unset choice sends nothing, so a build that has never been to settings asks the worker for exactly
+   what it asked for before this screen existed. That is what keeps the current voice the current voice. */
+function voiceParam() { const v = voiceChosen(); return v ? '&voice=' + encodeURIComponent(v) : ''; }
+let voicePreviewEl = null;
+async function previewVoice(id, btn) {
+  const ar = voiceIsAr();
+  const old = btn && btn.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  try {
+    const r = await fetch(apiUrl('/api/tts?lang=ar&text=' + encodeURIComponent(VOICE_LINE) + '&voice=' + encodeURIComponent(id)));
+    if (!r.ok) throw new Error('tts ' + r.status);
+    const blob = await r.blob();
+    if (!/audio/.test(blob.type) || blob.size < 500) throw new Error('not audio');
+    const url = URL.createObjectURL(blob);
+    if (!voicePreviewEl) voicePreviewEl = new Audio();
+    voicePreviewEl.pause();
+    voicePreviewEl.src = url;
+    await voicePreviewEl.play().catch(() => { throw new Error('audio did not start'); });
+  } catch (e) {
+    toast(ar ? 'مش قادر أشغل العينة دلوقتي' : 'Could not play that preview');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+function renderVoices() {
+  const box = $('#voiceList');
+  if (!box) return;
+  const ar = voiceIsAr();
+  const chosen = voiceChosen();
+  box.innerHTML = '';
+  VOICES.forEach((v) => {
+    const row = document.createElement('div');
+    row.className = 'voice-row' + (v.id === chosen ? ' on' : '');
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    const name = document.createElement('span'); name.className = 'voice-name';
+    name.textContent = ar ? v.ar : v.en;
+    const desc = document.createElement('span'); desc.className = 'voice-desc';
+    desc.textContent = ar ? v.dAr : v.dEn;
+    const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'voice-pick';
+    pick.textContent = v.id === chosen ? (ar ? 'مختار' : 'Selected') : (ar ? 'اختار' : 'Choose');
+    pick.setAttribute('aria-label', (ar ? 'اختار الصوت ' : 'Choose voice ') + (ar ? v.ar : v.en));
+    pick.onclick = (e) => { e.stopPropagation(); S.voice = v.id; save(); renderVoices(); };
+    const play = document.createElement('button'); play.type = 'button'; play.className = 'voice-play';
+    play.textContent = ar ? 'اسمع' : 'Preview';
+    play.setAttribute('aria-label', (ar ? 'اسمع الصوت ' : 'Preview voice ') + (ar ? v.ar : v.en));
+    play.onclick = (e) => { e.stopPropagation(); previewVoice(v.id, play); };
+    const text = document.createElement('div'); text.className = 'voice-text';
+    text.appendChild(name); text.appendChild(desc);
+    const acts = document.createElement('div'); acts.className = 'voice-acts';
+    acts.appendChild(play); acts.appendChild(pick);
+    row.appendChild(text); row.appendChild(acts);
+    row.onclick = () => { S.voice = v.id; save(); renderVoices(); };
+    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.voice = v.id; save(); renderVoices(); } };
+    box.appendChild(row);
+  });
+}
+window.renderVoices = renderVoices;
+
 function syncSettings() {
   fillLangSelect();
   $('#setName').value = S.name || '';
@@ -1953,6 +2033,9 @@ function syncSettings() {
      so this only marks the plain swatches if a build still has them. */
   const _acc = $('#accents');
   if (_acc) $$('#accents button').forEach(b => b.classList.toggle('on', b.dataset.accent === S.accent));
+  /* The list is drawn from the saved choice every time settings opens, so it cannot show a voice that
+     was picked on another device or in an earlier session. */
+  renderVoices();
 }
 
 /* The order and the English source only: labels are resolved with t() where they are drawn, because
@@ -2423,7 +2506,7 @@ const ttsCache = new Map();
 function ttsFetch(txt, lang) {
   const k = lang + '\u0000' + txt;
   if (!ttsCache.has(k)) {
-    const p = fetch(apiUrl('/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt)))
+    const p = fetch(apiUrl('/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt) + voiceParam()))
       .then((r) => { if (!r.ok) throw new Error('tts ' + r.status); return r.blob(); });
     p.catch(() => ttsCache.delete(k));
     ttsCache.set(k, p);
@@ -2467,7 +2550,7 @@ function stopStream() {
 async function playStream(txt, lang, run) {
   const ctx = ttsAudioCtx();
   if (!ctx || !window.fetch) return false;
-  const u = apiUrl('/api/tts?stream=1&lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt));
+  const u = apiUrl('/api/tts?stream=1&lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt) + voiceParam());
   const r = await fetch(u);
   if (!r.ok || !r.body || !r.body.getReader) return false;
   const ct = r.headers.get('content-type') || '';
