@@ -11,9 +11,11 @@ GRANT_BUTTONS = ('permission_allow_foreground_only_button', 'permission_allow_bu
 def grant(root):
     if root.get('rotation') != '0':
         return
+    # The Google controller uses AOSP resource IDs on the API 34 image.
+    grant_ids = {f'{pkg}:id/{name}' for pkg in CONTROLLERS for name in GRANT_BUTTONS}
     for node in root.iter('node'):
         pkg = node.get('package')
-        if (pkg not in CONTROLLERS or node.get('resource-id') not in {f'{pkg}:id/{s}' for s in GRANT_BUTTONS}
+        if (pkg not in CONTROLLERS or node.get('resource-id') not in grant_ids
                 or node.get('clickable') != 'true' or node.get('enabled') != 'true'
                 or node.get('visible-to-user') == 'false'):
             continue
