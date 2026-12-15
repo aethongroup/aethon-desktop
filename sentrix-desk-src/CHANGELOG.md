@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.54 - 2026-12-15
+- After an update, the app tells you which version you are on the next time it opens, instead of starting into a new number silently. // بعد التحديث، التطبيق بيقولك إنت على أنهي إصدار أول ما تفتحه، بدل ما يبدأ من غير ما تقرا الرقم الجديد.
+- The app no longer asks the system to start it after its package is replaced: that request is refused on Android 13 and later, so it read as working while nothing started. What replaces it is the line above - the app says which version it is when you next open it. // التطبيق مابقاش يطلب من النظام إنه يفتح نفسه بعد ما الحزمة تتغيّر: الطلب ده مرفوض من أندرويد ١٣ وطالع، فكان بيبان شغال وهو مش بيفتح حاجة. اللي حل مكانه هو السطر اللي فوق - التطبيق بيقول إنت على أنهي إصدار لما تفتحه في المرة الجاية.
 ## 2.2.53 - 2026-12-15
 - Sign-up can no longer exhaust the server: there is a limit on how many workspaces one server holds, and sign-up is rate-limited per address, so a loop cannot fill the memory with empty workspaces. // التسجيل مابقاش يقدر يستهلك السيرفر: فيه حد أقصى لعدد مساحات العمل على السيرفر، والتسجيل محدود لكل عنوان، فمفيش لوب يقدر يملا الذاكرة بمساحات فاضية.
 - Signing in with a provider is rate-limited too, and a refused sign-up now leaves nothing behind: no half-made account, no workspace. // تسجيل الدخول بمزوّد برضه محدود، والتسجيل المرفوض مابيسيبش حاجة وراه: لا حساب ناقص ولا مساحة عمل.
