@@ -406,15 +406,27 @@ sleep 2
 ui_dump shade
 adb shell input keyevent 4 >/dev/null 2>&1 || true
 sleep 1
+# A panel that did not open and a panel that opened without the words are different facts, and only the second
+# is a defect in the app. The dump is checked for its own hierarchy before either phrase is judged, so a
+# gesture that missed reads NOT MEASURED and names the dump it could not get.
+if [ -s ev/ui-shade.xml ] && grep -q '<node' ev/ui-shade.xml 2>/dev/null; then
+  PANEL_OPEN=yes
+else
+  PANEL_OPEN=no
+fi
 UI_LOWER=$( { grep -o 'text="[^"]*"' ev/ui-shade.xml ev/ui-perms.xml ev/ui-open.xml ev/ui-listener.xml 2>/dev/null | sed 's/text="//;s/"$//'; } | tr 'A-Z' 'a-z' | tr '\n' '|')
+if [ "$PANEL_OPEN" = "no" ]; then
+  unmeasured "the notification panel did not open (ev/ui-shade.xml carries no hierarchy), so whether the instructions a person needs - the restricted-settings step and Notification access - are where they are supposed to be was never read"
+else
 case "$UI_LOWER" in
-  *"restricted settings"*) note "the setup screen names the restricted-settings step" ;;
+  *"restricted settings"*) note "the notification panel names the restricted-settings step" ;;
   *) fail "neither the notification panel nor Settings > Permissions names 'restricted settings', so a person installing this from a file is never told the step that makes the listener work (dumps: ev/ui-shade.xml, ev/ui-perms.xml)" ;;
 esac
 case "$UI_LOWER" in
-  *"notification access"*) note "the setup screen names Notification access" ;;
+  *"notification access"*) note "the notification panel names Notification access" ;;
   *) fail "neither the notification panel nor Settings > Permissions names Notification access, so the listener can bind and receive nothing while the setup looks complete (dumps: ev/ui-shade.xml, ev/ui-perms.xml)" ;;
 esac
+fi
 RS=$(adb shell appops get "$PKG" ACCESS_RESTRICTED_SETTINGS 2>/dev/null | tr -d '\r')
 note "restricted settings app-op before the walk: ${RS:-none}"
 case "$RS" in
