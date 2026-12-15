@@ -82,8 +82,13 @@ export function permList() {
       canSettings: ns ? (has('openPermSettings') || has('openAppSettings')) : false,
       hint: t('Blocked. Open the site or app settings, allow it, then tap Retry.') });
   };
-  mk('cam', t('Camera'), t('Take photos and scan with the camera.'), 'camera', 'camera', async () => { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach(x => x.stop()); });
-  mk('mic', t('Microphone'), t('Record audio and voice.'), 'microphone', 'microphone', async () => { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(x => x.stop()); });
+  /* What these two rows say is what the app can do: the browser's sites ask, and the system's own sheet
+     decides each time. They used to promise "scan with the camera" and "record audio and voice", and there
+     is no scanner and no recorder in CORTEX - two rows granting a permission for a feature the app did not
+     have, which is the "looks complete" shape. The camera tile on the home screen opens the phone's own
+     camera app through the file picker, and that path needs no permission at all. */
+  mk('cam', t('Camera'), t('Sites you open in the browser can use the camera. Android asks you each time.'), 'camera', 'camera', async () => { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach(x => x.stop()); });
+  mk('mic', t('Microphone'), t('Sites you open in the browser can use the microphone. Android asks you each time.'), 'microphone', 'microphone', async () => { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(x => x.stop()); });
   mk('loc', t('Location'), t('Use your location for maps and weather.'), 'geolocation', 'location', () => new Promise(r => navigator.geolocation.getCurrentPosition(r, r)));
   if (hasNative()) {
     mk('contacts', t('Contacts'), t('Pick people from your contacts.'), null, 'contacts');
