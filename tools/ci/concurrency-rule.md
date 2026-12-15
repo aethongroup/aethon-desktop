@@ -35,3 +35,9 @@ The audit classifies by what the workflow does, not by its name: a workflow whos
 host, upload release assets or deploy is a publish; everything else is a check. When the classification
 is wrong for a workflow, the fix is a line in the audit's `PUBLISH` set with the reason, not a silent
 exception in the workflow.
+
+6. **A family name is a hint for ordering work, never a fact about a file.** Three times on 2026-12-15 a prefix was
+   mistaken for a classification: a PUBLISH set of bare file names read another repository's deploy as a check, a
+   regex over `gh release create` called nineteen real publishers checks and four checks publishers, and a family
+   batch gave a workflow a group it had deliberately not declared. Plan a sweep from the coarse reading, execute it
+   from a per-file check, and say which one produced each line.

@@ -1,0 +1,157 @@
+# Release writes that do not draft
+
+The concurrency rule (tools/ci/concurrency-rule.md) allows a run-scoped publish to cancel its own predecessor on one
+condition: the release is created as a draft and published only at the end, so a cancelled run leaves a draft nobody
+can fetch and no later run has to repair it.
+
+These 123 workflows create or upload release assets without creating the release as a draft. They are NOT a flip list:
+setting cancel-in-progress: true on any of them lets a superseded run die mid-upload, and with the refuse-by-name
+guards now in place a release left behind its assets would refuse its own repair.
+
+Measured on main at 292f97bee with tools/ci/concurrency-audit.py, one row per workflow. The tag column is the expression
+the create names (or "upload only" where the workflow never creates the release); the target is where the assets land;
+the last column is the smallest change that would make the workflow safe to cancel, not a decision about whether it
+should be public at all.
+
+Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, cortex 5, ident 3, lucid 2, nur 2, pub 2, almahdy 1, android 1, desktop 1, eon 1, ferry 1, msix 1, redline 1, retired 1, stash 1.
+
+| workflow | family | tag expression | drafts | assets land in | smallest change |
+|---|---|---|---|---|---|
+| almahdy-android.yml | almahdy | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| android-icons-1.yml | android | `"$tag"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| cortex-android-build.yml | cortex | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| cortex-desk-578.yml | cortex | `cortex-desktop-v5.79.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| cortex-desk-579.yml | cortex | `cortex-desktop-v5.80.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| cortex-desk-581.yml | cortex | `cortex-desktop-v5.81.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| cortex-desk-584.yml | cortex | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| desktop-release.yml | desktop | upload only (no create here) | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| eon-android-build.yml | eon | `eon-android-v$VERSION` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| ferry-android-release.yml | ferry | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| ident-android.yml | ident | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| ident-desktop-release.yml | ident | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| ident-mac-release.yml | ident | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| lucid-build-linux.yml | lucid | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
+| lucid-build-win.yml | lucid | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
+| msix.yml | msix | `"${{` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| nur-android.yml | nur | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| nur-publish-from-build.yml | nur | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| omniverse-apk.yml | omniverse | `omniverse-v1.3` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk10.yml | omniverse | `omniverse-v2.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk11.yml | omniverse | `omniverse-v2.2` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk12.yml | omniverse | `omniverse-v2.3` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk13.yml | omniverse | `omniverse-v2.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk14.yml | omniverse | `omniverse-v2.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk15.yml | omniverse | `omniverse-v2.6` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk16.yml | omniverse | `omniverse-v2.7` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk17.yml | omniverse | `omniverse-desktop-v2.8` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk18.yml | omniverse | `omniverse-v2.9` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk19.yml | omniverse | `omniverse-v3.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk2.yml | omniverse | `omniverse-v1.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk20.yml | omniverse | `omniverse-v3.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk21.yml | omniverse | `omniverse-v3.1.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk22.yml | omniverse | `omniverse-v3.2.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk3.yml | omniverse | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
+| omniverse-apk4.yml | omniverse | `omniverse-v1.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk5.yml | omniverse | `omniverse-v1.6` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk6.yml | omniverse | `omniverse-v1.7` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk7.yml | omniverse | `omniverse-v1.8` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk8.yml | omniverse | `omniverse-v1.9` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-apk9.yml | omniverse | `omniverse-v2.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop.yml | omniverse | `omniverse-desktop-v1.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop10.yml | omniverse | `omniverse-desktop-v2.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop11.yml | omniverse | `omniverse-desktop-v2.6` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop12.yml | omniverse | `omniverse-desktop-v2.7` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop13.yml | omniverse | `omniverse-desktop-v2.8` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop14.yml | omniverse | `omniverse-desktop-v2.9` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop15.yml | omniverse | `omniverse-desktop-v3.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop16.yml | omniverse | `omniverse-desktop-v3.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop17.yml | omniverse | `omniverse-desktop-v3.1.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop18.yml | omniverse | `omniverse-desktop-v3.2.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop19.yml | omniverse | `omniverse-desktop-v3.2.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop2.yml | omniverse | `omniverse-desktop-v1.7` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop20.yml | omniverse | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
+| omniverse-desktop3.yml | omniverse | `omniverse-desktop-v1.8` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop4.yml | omniverse | `omniverse-desktop-v1.9` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop5.yml | omniverse | `omniverse-desktop-v2.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop6.yml | omniverse | `omniverse-desktop-v2.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop7.yml | omniverse | `omniverse-desktop-v2.2` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop8.yml | omniverse | `omniverse-desktop-v2.3` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-desktop9.yml | omniverse | `omniverse-desktop-v2.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-pub461.yml | omniverse | `omniverse-v4.6.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-v330.yml | omniverse | `omniverse-desktop-v3.3.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-v340.yml | omniverse | `omniverse-desktop-v3.4.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-v370.yml | omniverse | `omniverse-desktop-v3.7.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| omniverse-v380.yml | omniverse | `omniverse-desktop-v3.8.0` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| omniverse-v390.yml | omniverse | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
+| prism-apk.yml | prism | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
+| prism-build-desktop.yml | prism | `"$RELTAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| prism-build-mac.yml | prism | `"$REL_TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| prism-v1014.yml | prism | `prism-v1.0.14` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism-v1015.yml | prism | `prism-v1.0.15` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism-v1016.yml | prism | `prism-v1.0.16` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism.yml | prism | `prism-v1.0.3` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism10.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism11.yml | prism | `prism-v1.0.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism13.yml | prism | `prism-v1.0.7` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism14.yml | prism | `prism-v1.0.8` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism15.yml | prism | `prism-v1.0.9` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism16.yml | prism | `prism-v1.0.10` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism17.yml | prism | `prism-v1.0.11` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism18.yml | prism | `prism-v1.0.12` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism5.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism6.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism7.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism8.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| prism9.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| pub-eon-android.yml | pub | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| pub-sentrix-android.yml | pub | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| redline-android-release.yml | redline | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| release.yml | release | `v1.8.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| release10.yml | release | `v1.8.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| release11.yml | release | `v1.8.2` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| release12.yml | release | `v1.8.3` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| release13.yml | release | `v1.8.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| release14.yml | release | `v1.8.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| release15.yml | release | `v1.8.5` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| retired-eon-android-1125-gate.yml | retired | `eon-android-v1.12.5` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| sentrix-215.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-216.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-220.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-221.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-222.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-223.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-224.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-225.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-226.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-227.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-228.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-213.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-214.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-2210.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-2211.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-2212.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-2213.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| sentrix-desk-2216.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| sentrix-desk-229.yml | sentrix | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| stash-release.yml | stash | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
+| styled-aethon.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| styled-lucid-sentrix.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| styled-prism-1018.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| styled-prism-1019.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| styled-release.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+| styled-release2.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
+
+## How to work this list
+
+One product per change, not one sweep. For each: make the create a draft, keep every upload inside the draft, and add
+the single publish step at the end that flips it - the shape `lucid-build-android.yml` and the redline release lanes
+already use. Then the workflow may set cancel-in-progress: true, and a superseded run costs a draft nobody can fetch
+instead of a tag behind its assets.
+
+Two things this list does not answer, and each one is a decision rather than an edit:
+
+- Whether the release should be public at all. Several of these are build proofs (an icon set, a retired lane's
+  artefact) and belong as workflow artifacts rather than as releases people can fetch.
+- Whether the tag should be run-scoped. A tag that embeds the run number can only ever be superseded by a newer run;
+  a tag that names a version is a fixed target and must never cancel, drafting or not.
+
