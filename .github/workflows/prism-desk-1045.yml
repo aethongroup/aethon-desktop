@@ -415,8 +415,8 @@ jobs:
           export AETHON_NOGPU=1
           pkill -if prism || true; sleep 3
           ("$EXE" --remote-debugging-port=9334 --no-sandbox > evidence-linux/app.out 2>&1 &)
-          node uitest.js
-          code=$?
+          code=0
+          node uitest.js || code=$?
           tail -25 evidence-linux/app.out || true
           exit $code
       - uses: actions/upload-artifact@v4
