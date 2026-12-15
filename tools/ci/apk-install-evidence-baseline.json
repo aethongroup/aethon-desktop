@@ -1,6 +1,6 @@
 {
   "why": "Publishers that today ship an APK with no install evidence and no statement that it was not measured. This list may only shrink: fixing a lane means removing its row in the same commit, and a new silent publisher fails tools/ci/lint-apk-install-evidence.py the day it is written. Measured from the workflows themselves, not from memory.",
-  "measured_at": "2026-12-13",
+  "measured_at": "2026-12-15",
   "silent": [
     {
       "workflow": "lucid-build-android.yml",
@@ -67,10 +67,6 @@
       "job": "apk"
     },
     {
-      "workflow": "omniverse-apk3.yml",
-      "job": "apk"
-    },
-    {
       "workflow": "omniverse-apk4.yml",
       "job": "apk"
     },
@@ -113,10 +109,6 @@
     {
       "workflow": "omniverse-v380.yml",
       "job": "publish"
-    },
-    {
-      "workflow": "prism-apk.yml",
-      "job": "apk"
     },
     {
       "workflow": "prism-v1014.yml",
