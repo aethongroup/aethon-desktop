@@ -369,11 +369,7 @@
  "page": {
   "bytes": 434985,
   "sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
-  "fetched_at": "2026-12-15T19:09:11Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": false,
-  "declared_sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
-  "served_sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
-  "note": "the page this tree builds with the console id derived from the page itself (ident-console/d2422a10f374, the digest of the page with its id field blanked): 434985 bytes, sha256 bfbc0a34... . served_sha256 names what production answered before this deploy (a7a42320), and verified is false until the host serves this one."
+  "fetched_at": "2026-12-15T19:12:23Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
