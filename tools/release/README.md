@@ -74,6 +74,37 @@ purpose: the desktop lanes were not being cut with it, and the point of this cut
 the laptop read the same number. **Commitment: the next cut that moves the desktop takes a new number for
 every platform, Android included.** That is what stops this from becoming the permanent arrangement.
 
+## CORTEX: the dock over an open sheet - the finding, and the instrumentation that is live until it is fixed
+
+2026-12-15. On the device the dock was drawn over the lower rows of an open settings sheet - the Microphone
+row sat under it - while every render that can be run locally, at 411x731 and 360x640, normal and
+faked-launcher, hid the page's own dock with `#root:has(.window:not(.min)) .os-dock` (app.css line 354).
+The frame cannot say which selector matched, so the page now says it itself.
+
+**The line is temporary. It ships in the site build named below, and the cut that fixes the dock removes it
+rather than inheriting it.**
+
+- Source: `cortex/site-src/src/windows.js`, in `openApp`, after the sheet is appended - source commit
+  c8c470f, built with `node build.mjs` into `cortex/site-src/public/app.js` in commit 5cadb8b.
+- Site build id: **v734c603** (`public/version.json`), deployed 2026-12-15 05:30Z. CORTEX Android 5.87.5
+  packages it, so the line is inside that APK's web layer.
+- It fires only when a sheet opens (a `.window.sheet`), once, 700ms after the append.
+- What it prints, and nothing else: the sheet's own class list, the number of `.window` elements under
+  `#root`, whether the sheet is inside `#root`, whether a `.os-dock` exists and its computed `display`, its
+  parent's id or tag, whether `#root:has(.window:not(.min))` matches, `body[data-ui]`, whether `#root` is
+  hidden, the sheet's ancestor chain (ids and class names), and the viewport size. No window titles, no
+  sheet text, no account name, nothing a person typed.
+- How to read it: `adb logcat -d -s CORTEX:I | grep dockdiag`. The Android shell forwards every console line
+  (`MainActivity.onConsoleMessage`, tag `CORTEX`, prefix `console `), so the device gate's own logcat carries
+  it. The open proof saves its logcat under `ev/*.logcat.txt` in the `cortex-open-proof-<edition>` artifact.
+- What the fields decide: `rootHasWindow=no` means `:has` has nothing to match, so the open screen is not a
+  `.window` under `#root`; `rootHasWindow=yes` with `dockDisplay=flex` means the rule matched and something
+  later in the cascade wins; `dockPresent=no` means there is no page dock on that screen at all.
+
+The padding rule at app.css ~1922 (`body[data-ui="phone"] .window.sheet .w-body`) stays as the last line of
+defence for the page's own dock while this is open. Do not replace it with an inset until the line says what
+is actually covering the sheet.
+
 ## The release is the truth; a workflow file is a claim
 
 `.github/workflows/sentrix-desk-2213.yml` publishes tag `sentrix-v2.2.13` with assets named
