@@ -52,6 +52,10 @@ PUBLISH_BY_REPO = {
     'almahdy': {
         'apk.yml': 'creates the build-proof release and uploads the APK to it',
     },
+    'overdrive': {
+        'build.yml': 'creates and uploads the release in aethongroup/redline-downloads',
+        'styled-overdrive-061.yml': 'creates the styled release and pushes an evidence branch',
+    },
 }
 
 
