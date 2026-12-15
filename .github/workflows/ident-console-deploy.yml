@@ -32,8 +32,14 @@ on:
       - '.github/workflows/ident-console-deploy.yml'
   workflow_dispatch:
     inputs:
-      expect_sha:
-        description: the sha256 this build is expected to produce (blank means the provenance record)
+      expect_join_sha:
+        # Named for what it is. Until 2026-12-15 this was `expect_sha`, read as the page's digest, and passed
+        # to build.mjs --expect - which compares the JOIN of ident-console/src/ (dist/worker.mjs), a different
+        # artifact with a different digest from the page the host serves. Two deploys were refused with "the
+        # rebuild does not match the sha this run expected (<a page digest>)" before anyone saw why, because
+        # the input's name promised the page and its subject was the join. The page has its own check, below,
+        # against the record.
+        description: the sha256 of the SOURCE JOIN (ident-console/dist/worker.mjs), not of the page - blank means the record decides
         required: false
         default: ''
 permissions:
@@ -99,8 +105,8 @@ jobs:
         run: |
           set -euo pipefail
           cd ident-console
-          if [ -n "${{ inputs.expect_sha }}" ]; then
-            node build.mjs --expect "${{ inputs.expect_sha }}"
+          if [ -n "${{ inputs.expect_join_sha }}" ]; then
+            node build.mjs --expect "${{ inputs.expect_join_sha }}"
           else
             node build.mjs
           fi
@@ -425,7 +431,7 @@ jobs:
           d=json.load(open('provenance.json'))
           d['worker']['bytes']=b
           d['worker']['sha256']=s
-          d['history'].append({'at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'bytes':b,'note':'recorded by deploy run ${{ github.run_id }} after it deployed these bytes; the dispatch carried expect_sha=${{ inputs.expect_sha }}'})
+          d['history'].append({'at':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'bytes':b,'note':'recorded by deploy run ${{ github.run_id }} after it deployed these bytes; the dispatch carried expect_sha=${{ inputs.expect_join_sha }}'})
           open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
           PY
           cd ..

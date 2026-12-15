@@ -370,15 +370,22 @@
    "bytes": 434985,
    "sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
    "note": "verified: the host serves the page the commit declared"
+  },
+  {
+   "at": "2026-12-15T20:44:16Z",
+   "bytes": 394989,
+   "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
+   "kind": "declaration",
+   "note": "the page was declared before the deploy: main built this page and the record still named bfbc0a34 from the last deploy, so the page gate refused a deploy of a page nobody had chosen. Declaring it with verified:false is the record saying we intend this page and have not confirmed it; the deploy makes it true."
   }
  ],
  "page": {
   "bytes": 434985,
-  "sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
-  "fetched_at": "2026-12-15T19:12:23Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f",
+  "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
+  "fetched_at": "2026-12-15T20:44:16Z",
+  "fetched_by": "declared, not yet fetched: the page this tree builds after the mark change (the clover in the page's inline marks, ICONS and MARK_B64). Declared ahead of the deploy so the page gate can pass a page that was chosen on purpose; the deploy and console-page-verify replace this with what the host actually serves, and verified goes true only then.",
+  "verified": false,
+  "declared_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
   "served_sha256": "bfbc0a340552f00519af8cb872a7e6857dae84d5eb2dee7b8832f790a3fb723f"
  }
 }
