@@ -257,11 +257,11 @@ var PRODUCTS = {
   // because the standing goal is a Linux build for every product, so a linux-only family will exist per
   // product rather than once here - and putting it in desk would teach the shared list a tag that answers
   // nothing for windows or mac.
-  // LUCID publishes one desktop tag per platform beside the shared -desktop- one: -linux- carries the
-  // AppImage and the .deb, -win- carries the Setup exe, and neither answers for the other platform. Each
-  // is its own key rather than an entry in desk, because a linux or windows image in the shared list
-  // would be a candidate for the platform it cannot serve.
-  lucid: { desk: ["lucid-desktop-v"], linux: ["lucid-desktop-linux-v"], win: ["lucid-desktop-win-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
+  // The windows and mac legs publish their own scoped tags too - lucid-desktop-win-v1.10.49 and
+  // lucid-desktop-mac-v1.10.44 - and neither family was claimed here, so the download lane stopped dead
+  // each time one appeared: an unclaimed tag shape does not just fail to route itself, it takes the page
+  // down for every product. The linux family was added the same way an hour earlier.
+  lucid: { desk: ["lucid-desktop-v"], linux: ["lucid-desktop-linux-v"], win: ["lucid-desktop-win-v"], mac: ["lucid-mac-v", "lucid-desktop-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
   // Sentrix is IDENT now, and its Android tags are ident-android-v*. The sentrix-android-v* family
   // stays in the list so an install from before the rename is never orphaned; the newest of the two
   // families wins, so the route follows the rename without a second product.
@@ -427,16 +427,18 @@ function prefixesFor(p, os) {
     // is the newer of the two still wins, because the list is date-ordered.
     return (p.mac || []).concat(p.desk || []);
   }
-  if (os === "windows") {
-    // Same shape as linux and mac: the per-platform family is a candidate beside the shared desktop one,
-    // so a windows-only desktop tag routes from it and a product without one still resolves from -desktop-.
-    return (p.win || []).concat(p.desk);
-  }
   if (os === "linux" || os === "linux-deb") {
     // Same shape as mac above: the per-platform family is a candidate beside the shared desktop one, so
     // a product that publishes a linux-only desktop tag routes from it while one that does not still
     // resolves from -desktop-. Date order decides when both exist.
     return (p.linux || []).concat(p.desk);
+  }
+  if (os === "windows") {
+    // LUCID's windows leg publishes its own scoped tag (lucid-desktop-win-v1.10.49), and before this line
+    // existed windows fell through to p.desk alone: the tag was claimed in PRODUCTS and still unreadable,
+    // because a key nothing consults is not a route. Same shape as linux and mac above - the scoped family
+    // is a candidate beside the shared desktop one, and date order decides when both exist.
+    return (p.win || []).concat(p.desk);
   }
   if (os === "web") return p.web;
   return p.desk;
