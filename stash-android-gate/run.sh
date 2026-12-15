@@ -1123,6 +1123,32 @@ else
   # app. Whether the app can download from a service is the only question that matters for a downloader,
   # so the gate takes the link from the run and names the host it used in its evidence, and the default
   # stays the direct MP4 so an ordinary dispatch still measures the pipeline.
+  # The app's own updater card sits over Home when a newer build is published: on 15 December the dump read
+  # "Version 1.1.5 is ready|STASH 1.1.5|CANCEL|INSTALL" and the URL step found no field at all, so the run
+  # reported NOT MEASURED about a screen the card was covering. Dismissed here, before anything is read - the
+  # update card has its own gate, and this run is about the download.
+  if grep -q 'is ready' "$HOME_DUMP" 2>/dev/null; then
+    CD=$(python3 - "$HOME_DUMP" <<'PYC'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except Exception:
+    sys.exit(0)
+for m in re.finditer(r'<node[^>]*text="(CANCEL|Cancel|تجاهل|إلغاء|لاحقًا)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+    x1, y1, x2, y2 = (int(m.group(i)) for i in (2, 3, 4, 5))
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); break
+PYC
+)
+    if [ -n "$CD" ]; then
+      note "the app's update card was over Home (it says a newer version is ready); dismissing it with its own cancel before the download step"
+      adb shell input tap $CD >/dev/null 2>&1; sleep 2
+      ui 02b-home-after-update-card
+      HOME_DUMP=ev/ui-02b-home-after-update-card.xml
+    else
+      unmeasured "the app's update card was over Home and no cancel control was found on it, so the download step had no screen of its own"
+    fi
+  fi
+
   URL_UNDER_TEST="${STASH_VIDEO_URL:-https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4}"
   URL_HOST=$(printf '%s' "$URL_UNDER_TEST" | sed -n 's#^[a-z]*://\([^/]*\)/.*#\1#p')
   note "the URL this run downloads is on ${URL_HOST:-an unreadable host}: $URL_UNDER_TEST"
