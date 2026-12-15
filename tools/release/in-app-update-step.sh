@@ -119,8 +119,19 @@ for t in "${LIST[@]:-}"; do
   fi
 done
 
+# The system's own account of what happened to the app's broadcasts and launches during the update. The
+# update proof reads the installed version and the reopen line reads the resumed activity, and neither says
+# WHY the app did or did not come back: whether Android delivered ACTION_MY_PACKAGE_REPLACED to the new build,
+# and whether the launch the receiver asked for was started or refused. Android writes that to its own log, so
+# the log is cleared here, before anything is installed, and read after. Read-only: nothing is changed on the
+# device and nothing is published.
+adb logcat -c 2>/dev/null || true
+
 bash tools/release/in-app-update-discover.sh "${ARGS[@]}" 2>&1 | tee "$OUT/discover.log"
 rc=${PIPESTATUS[0]}
+
+mkdir -p "$OUT"
+adb logcat -d -b all -v threadtime > "$OUT/logcat-all.txt" 2>/dev/null || echo "logcat could not be read" > "$OUT/logcat-all.txt"
 
 if [ "$MODE" = "prove" ]; then
   # The proof half: the version after, read from the installed package rather than the app's own claim.
@@ -155,6 +166,16 @@ PY2
   REOPEN_LINE=$(bash "$(dirname "$0")/reopen-verdict.sh" "$PKG" "$OUT/verdict.txt" 45 2) \
     || REOPEN_LINE="reopen: not measured - the reader did not run, so whether the app came back is unknown"
   echo "$REOPEN_LINE"
+  # What Android logged about this package's broadcasts and launches, as lines, not as a verdict: the first
+  # run that carries this decides what a reader of them should look for, because the log's own wording is a
+  # fact to read before it is a rule to write. The whole log is in ev/logcat-all.txt. Lines are cut to 220
+  # characters; none of them carries a secret (system tags, component names, process ids).
+  {
+    echo "relaunch evidence for $PKG (system log, $(wc -l < "$OUT/logcat-all.txt" | tr -d ' ') lines read):"
+    grep -aiE "$PKG|MY_PACKAGE_REPLACED|PACKAGE_REPLACED|background activity|Abort background|BAL_|ActivityStarter.*(Abort|block)|RelaunchReceiver|am_proc_start|am_new_intent|START u0" "$OUT/logcat-all.txt" \
+      | grep -aiE "$PKG|PACKAGE_REPLACED|background activity|Abort background|BAL_" | cut -c1-220 | head -60
+    echo "end of relaunch evidence"
+  } | tee "$OUT/relaunch-evidence.txt"
   exit "$VRC"
 fi
 exit $rc
