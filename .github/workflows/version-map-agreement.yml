@@ -16,14 +16,11 @@ on:
       - Download page and update feeds
       - Download router deploys on push, and proves itself after
     types: [completed]
-  push:
-    branches: [main]
-    # The check itself changing is the one push that must be proved.
-    paths:
-      - 'tools/release/check-version-agreement.mjs'
-      - 'tools/release/check-availability-declarations.mjs'
-      - 'tools/release/availability-reasons.json'
-      - '.github/workflows/version-map-agreement.yml'
+  # Deliberately no push trigger. This workflow reads two live hosts, not the tree, so a push cannot tell
+  # it anything a regenerated feed or the daily pass does not - and a push trigger on a whole-tree gate is
+  # what the hygiene lint refuses without an entry in the debt file ("A push gets the diff-scoped check;
+  # the whole-tree gate belongs to the release path"). A change to the check itself is proved by the next
+  # generation, by the daily pass, or by a dispatch, which is soon enough for a report-only gate.
   # Drift can also arrive from a deploy nobody made through a workflow. One pass a day costs about 230
   # requests, one per route per side, against a worker that serves tens of thousands a day.
   schedule:
