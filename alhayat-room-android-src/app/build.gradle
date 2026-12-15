@@ -12,18 +12,25 @@ android {
         versionName '1.6.0'
     }
 
-    signingConfigs {
-        release {
-            storeFile file(System.getenv('AH_KEYSTORE_PATH') ?: '')
-            storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
-            keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
-            keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+    // The keystore comes from the environment, never from a file in this repository. It is declared only
+    // when it is there: a debug build has no keystore to point at, and `file('')` fails the whole project
+    // with "path may not be null or empty string" before anything is compiled (run 49636227320). A release
+    // build always has it - the publish workflow refuses to build without it, by name.
+    def keystorePath = System.getenv('AH_KEYSTORE_PATH')
+    if (keystorePath) {
+        signingConfigs {
+            release {
+                storeFile file(keystorePath)
+                storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+                keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
+                keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (keystorePath) signingConfig signingConfigs.release
             minifyEnabled false
         }
     }
