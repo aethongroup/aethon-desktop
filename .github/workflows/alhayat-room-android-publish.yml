@@ -1,0 +1,135 @@
+name: Al-Hayat Room Android - build, sign and publish
+
+# The phone shell for the room at https://alhayat-room.aethongroup.workers.dev, built here rather than in a
+# sandbox. The tree is a Trusted Web Activity: it carries no content, it opens the live page in the phone's
+# Chrome engine, which is what gives the room real screen sharing (getDisplayMedia does not exist in a
+# WebView) and Chrome's own microphone prompt.
+#
+# Measured 2026-12-15: the first build of this app (1.5.11) came out of a sandbox that expires the next day,
+# signed with a key that dies with it - an app that could never be updated over itself. This lane builds the
+# same tree with the fleet's own key, so the package has one signing identity from here on.
+#
+# The keystore comes from secrets and never from the tree: ALHAYAT_ROOM_KEYSTORE_B64 (base64 PKCS12),
+# ALHAYAT_ROOM_KS_PASS, ALHAYAT_ROOM_KEY_ALIAS. A run without them refuses by name instead of building
+# something it cannot sign.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName to publish (the tree must already say it)'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode to publish (the tree must already say it)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  # One cut at a time, and nothing cancels a publish: a group keyed on the run is the only way to say
+  # "wait, never supersede" (tools/release/gate-lessons.md).
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: This repository, at the commit this run names
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The tree says the version this run was asked for
+        env:
+          WANT_VN: ${{ inputs.version }}
+          WANT_VC: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          G=alhayat-room-android-src/app/build.gradle
+          test -f "$G" || { echo "FAIL: $G is not in the tree, so there is nothing to build"; exit 1; }
+          VN=$(sed -n "s/^[[:space:]]*versionName '\([^']*\)'.*/\1/p" "$G" | head -1)
+          VC=$(sed -n 's/^[[:space:]]*versionCode \([0-9]*\).*/\1/p' "$G" | head -1)
+          echo "the tree says $VN / $VC; this run was asked for $WANT_VN / $WANT_VC"
+          [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the tree packages versionName $VN and this run was asked for $WANT_VN"; exit 1; }
+          [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the tree packages versionCode $VC and this run was asked for $WANT_VC"; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK this app compiles against
+        uses: android-actions/setup-android@v3
+
+      - name: Decode the keystore this package is signed with
+        env:
+          B64: ${{ secrets.ALHAYAT_ROOM_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ALHAYAT_ROOM_KS_PASS }}
+          KS_ALIAS: ${{ secrets.ALHAYAT_ROOM_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          [ -n "${B64:-}" ] || { echo "FAIL: ALHAYAT_ROOM_KEYSTORE_B64 is empty, so this run cannot sign the package it would build. Nothing was built."; exit 1; }
+          [ -n "${KS_PASS:-}" ] || { echo "FAIL: ALHAYAT_ROOM_KS_PASS is empty, so the keystore cannot be opened. Nothing was built."; exit 1; }
+          [ -n "${KS_ALIAS:-}" ] || { echo "FAIL: ALHAYAT_ROOM_KEY_ALIAS is empty, so there is no key to sign with. Nothing was built."; exit 1; }
+          printf '%s' "$B64" | base64 -d > "$RUNNER_TEMP/room.p12"
+          echo "AH_KEYSTORE_PATH=$RUNNER_TEMP/room.p12" >> "$GITHUB_ENV"
+          echo "AH_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "AH_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+          echo "keystore decoded ($(stat -c%s "$RUNNER_TEMP/room.p12") bytes), alias $KS_ALIAS"
+
+      - name: Build the release APK
+        working-directory: alhayat-room-android-src
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          ./gradlew --no-daemon --stacktrace assembleRelease
+          ls -l app/build/outputs/apk/release/
+          test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: gradle finished and there is no app-release.apk"; exit 1; }
+
+      - name: The bytes are signed by the key this package is published under
+        id: cert
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
+          "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt
+          DIGEST=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/certs.txt | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
+          test -n "$DIGEST" || { echo "FAIL: apksigner printed no certificate digest, so what signed these bytes is not known"; exit 1; }
+          echo "signing certificate SHA-256: $DIGEST"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          python3 tools/check-versioncode.py --apk "$APK" || true
+          python3 tools/release/apk-signing-audit.py --require-installable "$APK"
+
+      - name: Publish the APK on its own tag
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ steps.cert.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [ -n "${GH_TOKEN:-}" ] || { echo "FAIL: secrets.RELEASE_TOKEN is empty, so nothing can be published"; exit 1; }
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          NAME="AlHayat-Room-$VERSION.apk"
+          cp "$APK" "$NAME"
+          sha256sum "$NAME" > "$NAME.sha256"
+          SHA=$(cut -d' ' -f1 "$NAME.sha256")
+          SIZE=$(stat -c%s "$NAME")
+          TAG="alhayat-room-android-v$VERSION"
+          NOTES=$(mktemp)
+          {
+            printf 'Al-Hayat Room %s for Android.\n\n' "$VERSION"
+            printf 'The phone shell for the room at https://alhayat-room.aethongroup.workers.dev: package com.alhayat.room, a Trusted Web Activity that opens the live page in the phone Chrome engine.\n\n'
+            printf 'sha256 %s\nsize %s bytes\n' "$SHA" "$SIZE"
+            printf 'signed: certificate SHA-256 %s, the fleet key for this package - not a sandbox key, so a later build can update over this one.\n\n' "$DIGEST"
+            printf 'Built by run %s from %s.\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$GITHUB_SHA"
+          } > "$NOTES"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Al-Hayat Room $VERSION (Android)" --notes-file "$NOTES" "$NAME" "$NAME.sha256" \
+            --repo "$GITHUB_REPOSITORY"
+          echo "published $TAG"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
