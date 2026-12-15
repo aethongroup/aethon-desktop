@@ -539,7 +539,13 @@ jobs:
       # instead of racing to write the same status.
       group: hygiene-coverage-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: false
-    if: github.event_name != 'pull_request'
+    # Not on a push. Measured 2026-12-15: on every push run this job was cancelled within seconds of
+    # starting, which marks the whole run "cancelled" and turns a green push gate into a run that reads as
+    # unmeasured. Its group is keyed on the ref, no other workflow shares the name, cancel-in-progress is
+    # false, and the account's audit log is not readable with this token, so the canceller is unidentified -
+    # and a verdict that can be turned cancelled by an unidentified actor is not a verdict. The hourly full
+    # run records superseded and cancelled runs instead; nothing here depends on a push run recording.
+    if: github.event_name != 'pull_request' && github.event_name != 'push'
     runs-on: ubuntu-latest
     # Ten, not five: since the split this job reads both workflows' runs, and on 2026-12-11 the backlog
     # of unrecorded cancellations took the dry run past two minutes. It settles as the backlog clears.
