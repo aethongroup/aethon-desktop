@@ -67,4 +67,20 @@ case "$OF" in
      [ "$RC" = 0 ] && RC=$OF ;;
 esac
 
+# The evidence for the tap rows' rect, printed rather than assumed. A row that refuses because
+# probe=weborigin is missing is only believable if the run shows whether the app emitted it: measured
+# 2026-12-15, a reader of the job log concluded "the app never reported its origin" from an absence in
+# the log, when the log simply does not echo the device's logcat. So the device is asked here, and the
+# answer is printed either way - "zero in the log" is not "zero on the device", and a row that never ran
+# is not a row that failed.
+echo
+echo "=== the rect the tap rows place a press from, read from the device's own logcat"
+WORIGIN_LINE=$(adb shell logcat -d -v brief 2>/dev/null | grep -o 'probe=weborigin x=-\{0,1\}[0-9]* y=-\{0,1\}[0-9]*' | tail -1)
+if [ -n "$WORIGIN_LINE" ]; then
+  echo "PASS [weborigin evidence] the app reported its page origin: $WORIGIN_LINE"
+else
+  echo "NOT MEASURED [weborigin evidence] the device's logcat carries no probe=weborigin line, so the two tap rows have no rect to press from - the app did not report one on this run"
+  [ "$RC" = 0 ] && RC=3
+fi
+
 exit "$RC"
