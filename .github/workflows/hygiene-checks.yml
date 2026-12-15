@@ -121,6 +121,14 @@ jobs:
         # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
         # script cannot pass.
         run: python3 tools/ci/lint-gate-adapter.py --self-test
+      - name: Every gate-exit call is given a code the gate itself produced
+        # The LUCID device gate handed the translator the return code of verdict-summary.sh for months: the
+        # summariser exits 0 whenever it printed a sentence, so every outcome arrived as "pass", and run
+        # 49592481163 carried "NOT RUN (exit 78)" and "gate: the LUCID device gate passed" two lines apart.
+        run: python3 tools/ci/lint-gate-exit-code.py
+      - name: The gate-exit-code lint itself has been seen to fail, both ways
+        # A call given the summariser's code, and a call given a variable the step never set.
+        run: python3 tools/ci/lint-gate-exit-code.py --self-test
       - name: Nothing turns the adapter's three codes back into a green
         # gate-exit.sh is the one place a 3 becomes a step conclusion, and since 2026-12-15 that conclusion
         # is a failing step. The temptation that follows is to put the green back by wrapping the call - a
