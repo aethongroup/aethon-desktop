@@ -12,6 +12,11 @@ permissions:
   contents: read
 jobs:
   reopen:
+    # The caller's own job needs its own ceiling: the reusable workflow it calls declares one for the work, but
+    # this job is what a queue waits on, and a job with no timeout is a job that can hold a runner for ever.
+    # The lint named it (reopen-fleet.yml::reopen has no timeout-minutes), which is exactly the kind of red
+    # worth closing while it is specific.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 6
