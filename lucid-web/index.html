@@ -30,9 +30,6 @@ html{background:#06060d}</style>
   d.setAttribute('data-theme',th);
   var m=document.querySelector('meta[name=theme-color]');
   if(m)m.setAttribute('content',th==='light'?'#F6F7F9':'#07070c');
-  var look=null;
-  try{look=(new URLSearchParams(location.search)).get('look')||localStorage.getItem('lucid.look')||null}catch(e){}
-  if(look)d.setAttribute('data-look',look);
   var RTL=['ar','ar-SA','fa-IR','he-IL','ur-PK','ps-AF','sd-PK','ug-CN'];
   d.setAttribute('dir',RTL.indexOf(s.lang||'en')>=0?'rtl':'ltr');
   if(s.accent)d.style.setProperty('--accent',s.accent);
@@ -190,7 +187,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 <script src="native.js?v=2384553"></script>
 <script>window.__datumOAuthAuto = true;</script>
 <script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=b627e044" defer></script>
-<script src="looks.js?v=2384553"></script>
+
 <script src="lucid-device.js?v=2384553"></script>
 <script src="lucid-control.js?v=2384553"></script>
 <script src="lucid-extras.js?v=2384553"></script>
