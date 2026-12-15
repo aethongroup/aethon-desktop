@@ -396,6 +396,12 @@ function normOs(os) {
   // row cannot serve both. Until this mapping existed the Worker answered 404 for /dl/<p>/mac-arm64 and
   // mac-x64 while its own asset route served those files perfectly, and the publisher refused 22 rows
   // for it - so the feed could not rebuild and no installed desktop app could see a new release.
+  // Android gets the same treatment the mac builds got, and for the same reason: one row cannot serve
+  // two different files. An x86_64 APK exists for emulators, Chromebooks and the Windows Android layer,
+  // and the generic android route must never hand it to a phone - so the file needs a route of its own
+  // or it has no door at all. Measured 2026-12-15: /latest/stash/android-x86_64 answered 404 while the
+  // file sat on the release, so "served on its explicit route" was only half true.
+  if (v === "android-x86_64" || v === "android-x64" || v === "android-emulator" || v === "android-x86") return "android-x86_64";
   if (v === "mac-arm64" || v === "mac-arm" || v === "macos-arm64" || v === "darwin-arm64") return "mac";
   if (v === "mac-x64" || v === "mac-intel" || v === "macos-x64" || v === "darwin-x64") return "mac-intel";
   return v;
@@ -473,6 +479,9 @@ function scoreAsset(name, os) {
   if (os === "linux") return /\.AppImage$/i.test(n) ? 3 : 0;
   if (os === "linux-deb") return /\.deb$/i.test(n) ? 3 : 0;
   if (os === "android") return /\.apk$/i.test(n) ? 3 : 0;
+  // The explicit x86_64 route scores only x86_64 files, so it can never answer with the build a phone
+  // wants - the two routes are separate answers to separate questions, not one answer with a preference.
+  if (os === "android-x86_64") return /\.apk$/i.test(n) && isEmulatorOnlyName(n) ? 3 : 0;
   if (os === "web") return /\.zip$/i.test(n) ? 3 : 0;
   // Mac ships .dmg today and .zip in some releases. Matching the exact format froze a platform on the
   // newest release that still used the old one, so both are candidates and a dmg still outranks a zip.

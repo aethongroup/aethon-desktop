@@ -87,6 +87,10 @@ check('android, arm64 is not a fallback', R.bestAsset(['stash-arm64.apk', 'stash
 check('android, x86_64 first is demoted', R.bestAsset(['stash-x86_64.apk', 'stash.apk', 'stash-arm.apk'], 'android'), 'stash.apk');
 check('android, x86_64 last is demoted', R.bestAsset(['stash.apk', 'stash-arm.apk', 'stash-x86_64.apk'], 'android'), 'stash.apk');
 check('android, x86_64 alone is still served', R.bestAsset(['stash-x86_64.apk'], 'android'), 'stash-x86_64.apk');
+// 8. The explicit route, 2026-12-15. The x86_64 file needs a route of its own or the demotion above turns
+//    into disappearance: /latest/stash/android-x86_64 answered 404 while the file sat on the release.
+check('x86_64 route answers the x86_64 file', R.bestAsset(['stash.apk', 'stash-arm.apk', 'stash-x86_64.apk'], 'android-x86_64'), 'stash-x86_64.apk');
+check('x86_64 route never answers a phone build', R.bestAsset(['stash.apk', 'stash-arm.apk'], 'android-x86_64'), null);
 //    A word that merely starts with the same letters is not the fallback token: this pair is decided by
 //    the version rule above, which could only happen if "universally" were not read as a fallback.
 check('a name that merely starts with the word is not a fallback', R.bestAsset(['stash-universally.apk', 'stash-1.0.15.apk'], 'android'), 'stash-1.0.15.apk');
