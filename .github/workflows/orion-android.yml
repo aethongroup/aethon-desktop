@@ -686,7 +686,7 @@ jobs:
           SCRIM: ${{ inputs.scrim }}
           # The update feed this gate reads, named here rather than defaulted inside the gate: a host that
           # stands in when nobody named one is a plausible answer to a question nobody asked.
-          LIST_URL: https://${{ vars.DL_WORKER_HOST }}/version/orion/
+          LIST_URL: ${{ vars.DL_WORKER_HOST }}/version/orion/
 
       - name: No check in this lane pipes its verdict into a filter
         # A pipeline's exit status is its last command's, so `check | sed` reads sed's zero and the refusal the
