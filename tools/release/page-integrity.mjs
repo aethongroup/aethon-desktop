@@ -78,7 +78,7 @@ console.log(`inline scripts: ${scripts.length} compiled, ${bad} broken`);
 
 /* The id's shape lives in tools/release/stamp-id.mjs, not in a pattern here: this file read the cache
    name as vNNN and reported a v92be51a build as disagreeing with a cache name that in fact matched. */
-/* The product's own field, from products.json: this runs on PRISM's tree today (deploy-prism.sh,
+/* The product's own field, from products.json: this runs on PRISM's tree today (prism-mirror-deploy.sh,
    prism-page-integrity.yml, pre-push-consistency.sh all pass prism/desk-src/app), but the reader no longer
    assumes PRISM, so pointing it at another product reads that product's field instead of reporting that a
    healthy tree carries no build id. */
