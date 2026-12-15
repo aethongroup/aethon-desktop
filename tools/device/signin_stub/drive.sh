@@ -20,6 +20,16 @@ LOG="$EVID/gate.log"
 mkdir -p "$EVID"
 : > "$LOG"
 
+# The probe names its own subject before it draws a verdict. Three times on 15 December a reading was
+# drawn from a harness that was not measuring what it named - a promise logged instead of its answer, a
+# counter blind to the host that mattered, a modal that took the flow somewhere else. The subject is
+# printed first, and the second line is the part that is NOT measured, because that is the line a
+# reader needs to keep a green from turning into a lie.
+echo "SUBJECT: the handler's authorize-and-return leg, with the provider, the shared auth modal and the"
+echo "         provider list replaced by the local stub on 127.0.0.1."
+echo "NOT THIS: a person signing in through LUCID's own account control, which opens the shared modal;"
+echo "          no run has yet exercised that path with the provider stubbed, or without stubs at all."
+
 rc=0
 case_run() { # name, then the run.sh arguments
   local name="$1"; shift
