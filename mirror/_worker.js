@@ -24,6 +24,15 @@
  */
 const WORKER = 'https://aethon-dl.aethongroup.workers.dev';
 
+/* Where a metadata read goes. /version is a static file on the site - the generation writes one per
+   product and platform - so asking the Worker for it spends an invocation on a file that already exists.
+   Measured 2026-12-15: the two answers carry the same value for every field a client reads (version, tag,
+   file, url, size, sha256, published); the static one carries more (state, door, generated, checkedAt,
+   checkedSha256, disagreement, notes) and lacks only the Worker's own `source` diagnostic.
+   /latest stays on the Worker on purpose: it is the redirect, the ABI pick and the pointer, which is the
+   one thing here that must be computed. */
+const STATIC = 'https://datum-dl.pages.dev';
+
 /* Only these shapes are downloads. Anything else under /dl is a metadata shape the Worker owns. */
 const DOWNLOAD = /^\/dl\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/?$/;
 const ROLLUP = /^\/dl\/([a-z0-9][a-z0-9-]*)\/?$/;
@@ -101,7 +110,8 @@ function uaWith(request, tag) {
 
 async function proxyMetadata(path, url, request) {
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
-  const res = await fetch(WORKER + path + url.search, { method, redirect: 'manual', headers: { 'user-agent': uaWith(request, 'datum-dl-mirror') } });
+  const upstream = /^\/version\//.test(path) ? STATIC : WORKER;
+  const res = await fetch(upstream + path + url.search, { method, redirect: 'manual', headers: { 'user-agent': uaWith(request, 'datum-dl-mirror') } });
   const h = new Headers(REDIRECT_HEADERS);
   const loc = res.headers.get('location');
   const type = res.headers.get('content-type');
@@ -159,7 +169,7 @@ async function serveDocumentAlias(request, env, document) {
 }
 
 async function rowFor(product, os, request) {
-  const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': uaWith(request, 'datum-dl-download') } });
+  const r = await fetch(`${STATIC}/version/${product}/${os}`, { headers: { 'user-agent': uaWith(request, 'datum-dl-download') } });
   let body = null;
   try { body = await r.json(); } catch (e) { body = null; }
   return { status: r.status, ok: r.ok, body };
