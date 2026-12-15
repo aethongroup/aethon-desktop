@@ -42,23 +42,31 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The status goes in a file, not a step output. Measured 2026-12-15 on run 49544829773: the check
+          # printed "FAIL: LUCID 1.10.56 is short its family" and the job still concluded success, because the
+          # step output never reached the step that reads it - a green that cannot go red, which is the exact
+          # class this lane exists to stop. A file cannot fail to propagate.
           rc=0
           node tools/ci/family-completeness.mjs | tee /tmp/families.txt || rc=$?
-          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "$rc" > /tmp/families.rc
           exit 0
 
       - name: Say what it found, where a person reads it
         if: always()
         run: |
           { echo '### Version family completeness'; echo ''; echo '```'; cat /tmp/families.txt 2>/dev/null || echo 'the check produced no output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          case "${{ steps.check.outputs.rc }}" in
+          case "$(cat /tmp/families.rc 2>/dev/null || echo 0)" in
             0) echo 'every declared family is complete' ;;
             3) echo '::warning::at least one family could not be read - unmeasured, not complete; each is named above' ;;
             *) echo 'FAIL: at least one family is short - the lines above name the product, version, platform and asset' ;;
           esac
 
       - name: A short family fails this job
-        if: always() && steps.check.outputs.rc == '1'
+        if: always()
         run: |
-          echo 'FAIL: a version family is missing an asset it declares'
-          exit 1
+          rc="$(cat /tmp/families.rc 2>/dev/null || echo 0)"
+          if [ "$rc" = "1" ]; then
+            echo 'FAIL: a version family is missing an asset it declares - the lines above name the product, version, platform and asset'
+            exit 1
+          fi
+          echo "nothing short (rc=$rc)" 
