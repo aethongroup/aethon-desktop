@@ -130,8 +130,12 @@ jobs:
             echo "tag: ${{ inputs.tag }} (from the input; $PRODUCT declares no payload_tag format)"
             exit 0
           fi
-          SITE_BUILD=$(curl -sf -m 30 "$SITE/version.json" | jq -r '.build // empty')
-          test -n "$SITE_BUILD" || { echo "FAIL: $SITE did not answer a build id, so this payload's tag cannot name the tree it will hold"; exit 1; }
+          # A curl that fails inside a pipeline is a silent death under set -e with pipefail: on
+          # 2026-12-15 this step printed its own script text and then nothing, and the run was red with
+          # no reason in it. The fetch is separate from the parse now, and a failure names what came back.
+          SITE_JSON=$(curl -sS -m 30 "$SITE/version.json" 2>/tmp/site.err || true)
+          SITE_BUILD=$(printf '%s' "$SITE_JSON" | jq -r '.build // empty' 2>/dev/null || true)
+          test -n "$SITE_BUILD" || { echo "FAIL: $SITE/version.json did not answer a build id, so this payload's tag cannot name the tree it will hold. curl said: $(head -c 200 /tmp/site.err 2>/dev/null); the body was: $(printf '%s' "$SITE_JSON" | head -c 200)"; exit 1; }
           # A product whose namespace is a COUNTER gets the next number, not the build id. Measured
           # 2026-12-15: PRISM's format was prism-payload-{site_build}, so a payload was published as
           # prism-payload-v16c2696 - a web build id used as a tag - and the desktop build that consumes

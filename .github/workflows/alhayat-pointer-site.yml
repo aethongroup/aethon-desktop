@@ -92,7 +92,9 @@ jobs:
           # The host is taken into a shell variable and refused there, because a guard on the expression
           # itself is not a guard on the value the script uses.
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set on this repository, so the address of the release lane is unknown and the pointer was not derived}"
-          . tools/release/lane-url.sh
+          # The step runs inside the site checkout, so the helper is sourced from the workspace root by absolute
+          # path: a relative one is a "No such file or directory" that reads like a missing tool.
+          . "$GITHUB_WORKSPACE/tools/release/lane-url.sh"
           # The variable may or may not carry its scheme; lane_url answers a URL either way.
           ROUTE="$(lane_url "$DL_WORKER_HOST" /version/alhayat/android)"
           deadline=$(( $(date +%s) + 600 ))
