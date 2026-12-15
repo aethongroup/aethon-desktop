@@ -1,0 +1,37 @@
+name: Every Android product's reopen verdict
+# One row per product, all of them the same reusable check: install a published build, replace the package
+# with the next published build, print one line saying whether it came back, what is in the shade, and what
+# the system said when it did not. The expectation is "reopened", because that is the promise the update
+# sheet makes to the person ("Updated. The app will reopen on its own") - not a design anyone has chosen yet.
+#
+# A product with no published pair, or with no self-updater in its build, is not listed here: it is named in
+# tools/android/replace/fleet.tsv with the reason, so a missing row is a stated fact rather than a gap.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reopen:
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - { label: LUCID,    package: com.aethon.lucid,           older: lucid-android-v1.10.49,  newer: lucid-android-v1.10.54 }
+          - { label: PRISM,    package: dev.aethongroup.prism,      older: prism-android-v1.0.130,  newer: prism-android-v1.0.131 }
+          - { label: CORTEX,   package: com.aethon.omniverse,       older: cortex-android-v5.87.3,  newer: cortex-android-v5.87.4 }
+          - { label: NUR,      package: com.aethon.nur,             older: nur-android-v1.0.7,      newer: nur-android-v1.0.8 }
+          - { label: EON,      package: com.aethon.eon,             older: eon-android-v1.12.25,    newer: eon-android-v1.12.26 }
+          - { label: FORGE,    package: dev.aethongroup.forge,      older: forge-android-v1.0.40,   newer: forge-android-v1.0.42 }
+          - { label: ALMAHDY,  package: com.aethon.almahdy,         older: almahdy-android-v1.0.23, newer: almahdy-android-v1.0.24 }
+          - { label: ALHAYAT,  package: com.datum.alhayat,          older: alhayat-android-v2.7.5,  newer: alhayat-android-v2.7.6 }
+          - { label: IDENT,    package: app.sentrix,                older: ident-android-v2.2.51,   newer: ident-android-v2.2.53 }
+          - { label: ORION,    package: com.aethon.orion,           older: orion-android-v0.5.0,    newer: orion-android-v0.5.1 }
+          - { label: STASH,    package: com.aethon.stash,           older: stash-android-v1.0.16,   newer: stash-android-v1.1.0 }
+    uses: ./.github/workflows/package-replace-reopen.yml
+    with:
+      label: ${{ matrix.label }}
+      package: ${{ matrix.package }}
+      older_tag: ${{ matrix.older }}
+      newer_tag: ${{ matrix.newer }}
+      expect: reopened
