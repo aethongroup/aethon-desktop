@@ -1,0 +1,27 @@
+# The first measurement of tools/ci/lint-gate-exit-bypass.py, on 2026-12-15, the day gate-exit stopped
+# turning 3 into a pass. One row per file, with the line and what it does. These are NOT fixed and NOT
+# judged: they are what the lint saw the first time it could see. Each needs the same triage as that
+# afternoon's burst - is this a gate that should speak the three codes, or a construction that predates
+# the rule and was written when 3 was green?
+#
+# Two of them are continue-on-error on a step whose last command is the adapter, which is the shape
+# main outlawed that evening (family-completeness.yml, surface-provenance.yml): the adapter says 3, the
+# runner says green, and a later if: always() step turns the code into a warning. Three more are a raw
+# "printed COULD-NOT-MEASURE, exit 0" in a workflow step. At least one - ensure-release.sh:103 - is
+# probably this lint being wrong: it is a self-test asserting that a child exited 3, which is the
+# opposite of a bypass, and the rule needs narrowing rather than the file changing.
+#
+# This list may only shrink. A row whose file stops carrying a finding fails the lint, because a
+# baseline that can grow back is an escape hatch and this lint exists because that hatch was used.
+
+.github/workflows/console-provenance-record.yml  # three-to-zero line 113
+.github/workflows/dl-route-watch.yml  # three-to-zero line 667
+.github/workflows/dl-worker-deploy.yml  # three-to-zero line 438
+.github/workflows/family-completeness.yml  # three-to-zero line 45
+.github/workflows/ident-console-deploy.yml  # three-to-zero line 298
+.github/workflows/lucid-device-gate.yml  # three-to-zero line 118
+.github/workflows/surface-provenance.yml  # three-to-zero line 55
+tools/release/deploy-version-has-release.sh  # three-to-zero line 92
+tools/release/ensure-release.sh  # three-to-zero line 103
+tools/release/payload-freshness.sh  # three-to-zero line 261
+tools/release/verify-release-exact.sh  # three-to-zero line 261

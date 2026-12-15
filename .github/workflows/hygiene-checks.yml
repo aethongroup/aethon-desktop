@@ -112,6 +112,19 @@ jobs:
         # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
         # script cannot pass.
         run: python3 tools/ci/lint-gate-adapter.py --self-test
+      - name: Nothing turns the adapter's three codes back into a green
+        # gate-exit.sh is the one place a 3 becomes a step conclusion, and since 2026-12-15 that conclusion
+        # is a failing step. The temptation that follows is to put the green back by wrapping the call - a
+        # `|| true`, a local copy of the script with the 3 branch edited, a continue-on-error. Each leaves a
+        # log that looks tidy and a gate nobody reads. The rows already in the tree are declared in
+        # tools/ci/gate-exit-bypass-baseline.txt, which may only shrink.
+        run: python3 tools/ci/lint-gate-exit-bypass.py
+      - name: The bypass lint itself has been seen to fail on each thing it forbids
+        # Thirteen planted cases: a clean wrapped call passes; a call followed by || true, || :, || exit 0
+        # and ; true each fail; a copy by name and a copy by text each fail; a 3 that exits 0 fails in its
+        # block form and its one-line form; continue-on-error on a step that runs the adapter fails; and a
+        # 3 that exits 3, a comment about the rule, and a workflow that names the adapter in prose all pass.
+        run: python3 tools/ci/lint-gate-exit-bypass.py --self-test
       - name: A job that writes a release body takes the one-writer group
         # FERRY 0.1.13's body was written twice on 15 December - the Android lane at 07:33 with the install
         # line, desktop finalize at 08:40 with its own sentence - and the install line was gone. The releases
