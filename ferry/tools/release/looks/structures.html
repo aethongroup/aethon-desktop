@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FERRY - ten structures</title>
+<style>
+  :root{
+    --bg:#0b0d12; --ink:#eef1f6; --dim:#98a2b3; --line:#242a36; --card:#12161e;
+    --accent:#f0b24a; --on-accent:#161006; --ok:#7ee0a0;
+    --pad:18px; --r:14px;
+    --mono:ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic",sans-serif;overflow:hidden}
+  #app{height:100%;display:flex;flex-direction:column}
+  .addr{direction:ltr;unicode-bidi:isolate;font-family:var(--mono);letter-spacing:-.01em}
+  .btn{border:0;border-radius:var(--r);padding:14px 16px;font:inherit;font-weight:700;background:var(--accent);color:var(--on-accent);width:100%;text-align:center}
+  .ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .muted{color:var(--dim)}
+  .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--dim)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+  .foot{color:#6b7484;font-size:12px;text-align:center;padding:10px 0 14px}
+
+  /* 01 - radar: one circle, everything inside it */
+  .l01 #app{align-items:center;justify-content:space-between;padding:0 var(--pad)}
+  .l01 .top{display:flex;justify-content:space-between;width:100%;padding:14px 0}
+  .l01 .radar{position:relative;width:88%;aspect-ratio:1;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;text-align:center}
+  .l01 .radar .in{display:flex;flex-direction:column;align-items:center;gap:10px;width:80%}
+  .l01 .radar .a{font-size:26px;font-weight:800}
+  .l01 .acts{width:100%;display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+  .l01 .row2{display:flex;gap:10px}
+  .l01 .row2 .btn{flex:1}
+
+  /* 02 - card stack: three cards, one job each */
+  .l02 #app{padding:0 var(--pad);gap:12px}
+  .l02 .hdr{padding:14px 0 4px;display:flex;justify-content:space-between;align-items:center}
+  .l02 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  .l02 .addr-big{font-size:22px;font-weight:800;margin-top:6px}
+  .l02 .stack{display:flex;flex-direction:column;gap:10px;flex:1}
+  .l02 .dev{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+  .l02 .dev:last-child{border-bottom:0}
+  .l02 .acts{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+
+  /* 03 - ticket: address as a stub at the top, list below */
+  .l03 #app{padding:0}
+  .l03 .stub{background:var(--card);border-bottom:1px dashed var(--line);padding:20px var(--pad) 22px;text-align:center}
+  .l03 .stub .a{font-size:30px;font-weight:800;margin:8px 0 4px}
+  .l03 .stub .k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  .l03 .body{padding:14px var(--pad);flex:1;display:flex;flex-direction:column;gap:10px}
+  .l03 .li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .l03 .li b{font-weight:600}
+  .l03 .bar{position:sticky;bottom:0;background:var(--bg);padding:10px var(--pad) 14px;display:flex;gap:10px}
+  .l03 .bar .btn{flex:1}
+
+  /* 04 - dashboard: four tiles */
+  .l04 #app{padding:0 var(--pad);gap:10px}
+  .l04 .hdr{padding:14px 0 0}
+  .l04 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;align-content:start}
+  .l04 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;justify-content:space-between;min-height:104px}
+  .l04 .tile.wide{grid-column:1/-1;min-height:auto}
+  .l04 .tile .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .l04 .tile .v{font-size:15px;font-weight:700}
+  .l04 .tile .addr{font-size:16px;font-weight:800}
+  .l04 .acts{display:flex;gap:10px;padding-bottom:8px}
+
+  /* 05 - steps: what happens, in order */
+  .l05 #app{padding:0 var(--pad)}
+  .l05 .hdr{padding:14px 0 6px;font-weight:700}
+  .l05 .step{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .l05 .n{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;color:var(--dim);flex:0 0 auto}
+  .l05 .step.on .n{border-color:var(--accent);color:var(--accent)}
+  .l05 .step .t{font-size:13px;color:var(--dim)}
+  .l05 .step .v{font-weight:600}
+  .l05 .spacer{flex:1}
+  .l05 .acts{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+
+  /* 06 - terminal */
+  .l06{--bg:#05070a;--ink:#d7ffe6;--dim:#6f8f7e;--line:#15251c;--card:#08110c;--accent:#4ef08a;--on-accent:#04120a}
+  .l06 body{font-family:var(--mono)}
+  .l06 #app{padding:0 14px}
+  .l06 .hdr{padding:12px 0;color:var(--dim);font-size:12px;border-bottom:1px solid var(--line)}
+  .l06 .log{flex:1;padding:12px 0;font-size:13px;line-height:1.9}
+  .l06 .log .p{color:var(--accent)}
+  .l06 .log .a{font-size:17px;font-weight:700}
+  .l06 .acts{display:flex;flex-direction:column;gap:8px;padding-bottom:10px}
+  .l06 .acts .btn{border-radius:4px;font-family:var(--mono);font-size:14px}
+
+  /* 07 - big type */
+  .l07{--bg:#0d0d0f}
+  .l07 #app{padding:0 20px;justify-content:space-between}
+  .l07 .hdr{padding:16px 0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between}
+  .l07 .hero{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}
+  .l07 .hero .a{font-size:26px;font-weight:800;line-height:1.2;white-space:nowrap}
+  .l07 .hero .s{color:var(--dim);font-size:14px}
+  .l07 .acts{padding-bottom:14px;display:flex;flex-direction:column;gap:12px}
+  .l07 .link{background:none;border:0;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:4px;text-align:right;padding:4px 0}
+
+  /* 08 - sheet */
+  .l08{--bg:#0a0c11}
+  .l08 #app{padding:0}
+  .l08 .back{flex:1;display:grid;place-items:center;color:#2a3140;font-size:12px;letter-spacing:.3em;text-transform:uppercase}
+  .l08 .sheet{background:var(--card);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px var(--pad) 16px;display:flex;flex-direction:column;gap:12px}
+  .l08 .grip{width:44px;height:4px;border-radius:2px;background:#2b3240;margin:2px auto 6px}
+  .l08 .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .l08 .addr-chip{font-size:18px;font-weight:800;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0f131a}
+
+  /* 09 - two panes */
+  .l09{--bg:#0a0e14}
+  .l09 #app{padding:0}
+  .l09 .top{flex:1.1;padding:18px var(--pad);display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,#101722,#0a0e14)}
+  .l09 .top .a{font-size:26px;font-weight:800}
+  .l09 .bottom{flex:1;border-top:1px solid var(--line);padding:14px var(--pad);display:flex;flex-direction:column;gap:10px}
+  .l09 .dev{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+  .l09 .acts{display:flex;gap:10px;margin-top:auto;padding-bottom:6px}
+  .l09 .acts .btn{flex:1}
+
+  /* 10 - poster */
+  .l10{--bg:#111014;--accent:#ff6a3d;--on-accent:#180702}
+  .l10 #app{padding:0 20px}
+  .l10 .mark{padding:18px 0 6px;font-weight:800;letter-spacing:.26em;font-size:13px;color:var(--dim)}
+  .l10 .hero{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .l10 .hero .a{font-size:30px;font-weight:900;line-height:1.1}
+  .l10 .hero .u{color:var(--accent)}
+  .l10 .seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-bottom:12px}
+  .l10 .seg div{flex:1;text-align:center;padding:12px 6px;font-weight:700;font-size:14px}
+  .l10 .seg .on{background:var(--accent);color:var(--on-accent)}
+
+  /* transfer variants */
+  .t .num{font-variant-numeric:tabular-nums}
+  .t01 #app{padding:0 var(--pad)}
+  .t01 .ring{flex:1;display:grid;place-items:center}
+  .t01 .stage{position:relative;width:min(74vw,290px);aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+  .t01 .donut{position:absolute;inset:0;width:100%;height:100%}
+  .t01 .donut .in{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;max-width:72%}
+  .t01 .pct{font-size:40px;font-weight:800}
+  .t01 .strip{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0;color:var(--dim);font-size:13px}
+  .t01 .acts{padding-bottom:10px}
+
+  .t02 #app{padding:0 var(--pad)}
+  .t02 .hdr{padding:14px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+  .t02 .bar{height:10px;border-radius:6px;background:#1b2130;overflow:hidden}
+  .t02 .bar i{display:block;height:100%;background:var(--accent)}
+  .t02 .big{font-size:56px;font-weight:800;line-height:1;padding:16px 0 6px}
+  .t02 .file{font-size:16px;font-weight:700}
+  .t02 .meta{display:flex;gap:16px;color:var(--dim);font-size:13px;padding:8px 0}
+  .t02 .spacer{flex:1}
+  .t02 .acts{padding-bottom:10px;display:flex;flex-direction:column;gap:10px}
+
+  .t03 #app{padding:0 var(--pad)}
+  .t03 .hdr{padding:14px 0 8px;font-weight:700}
+  .t03 .rows{flex:1;display:flex;flex-direction:column;gap:10px}
+  .t03 .r{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+  .t03 .r .n{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}
+  .t03 .r .b{height:6px;border-radius:4px;background:#1b2130;overflow:hidden}
+  .t03 .r .b i{display:block;height:100%;background:var(--accent)}
+  .t03 .r.done .b i{background:var(--ok)}
+  .t03 .acts{padding:10px 0;display:flex;gap:10px}
+  .t03 .acts .btn{flex:1}
+
+  .t04{--bg:#f6f4ef;--ink:#141210;--dim:#6a635a;--line:#d8d2c6;--card:#fff;--accent:#141210;--on-accent:#f6f4ef}
+  .t04 #app{padding:0 22px}
+  .t04 .hdr{padding:18px 0;display:flex;justify-content:space-between;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+  .t04 .hero{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .t04 .pct{font-size:92px;font-weight:900;line-height:.9;letter-spacing:-.04em}
+  .t04 .rule{height:2px;background:#141210;margin:14px 0 10px;transition:none}
+  .t04 .file{font-size:17px;font-weight:700}
+  .t04 .meta{color:var(--dim);font-size:13px;margin-top:4px}
+  .t04 .acts{padding-bottom:16px}
+  .t04 .btn{background:#141210;color:#f6f4ef;border-radius:2px}
+
+  .t05{--bg:#0a0a0a;--accent:#ffe14a;--on-accent:#0a0a0a}
+  .t05 #app{padding:0 16px}
+  .t05 .hdr{padding:14px 0;font-family:var(--mono);font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+  .t05 .blocks{flex:1;display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-content:center}
+  .t05 .blocks i{display:block;height:56px;border-radius:3px;background:#1a1a1a}
+  .t05 .blocks i.on{background:var(--accent)}
+  .t05 .file{font-size:16px;font-weight:800;margin:10px 0 2px}
+  .t05 .meta{color:var(--dim);font-size:13px;font-family:var(--mono)}
+  .t05 .acts{padding:12px 0 10px;display:flex;flex-direction:column;gap:8px}
+
+  .t06{--bg:#0b0f14}
+  .t06 #app{padding:0 var(--pad)}
+  .t06 .hdr{padding:14px 0;display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
+  .t06 .graph{flex:0 0 auto;height:150px;display:flex;align-items:flex-end;gap:3px;padding:14px 0}
+  .t06 .graph i{flex:1;background:var(--accent);opacity:.85;border-radius:2px 2px 0 0}
+  .t06 .row{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0}
+  .t06 .grow{flex:1}
+  .t06 .pct{font-size:30px;font-weight:800}
+  .t06 .file{font-size:15px;font-weight:700}
+  .t06 .meta{color:var(--dim);font-size:13px}
+  .t06 .acts{padding-bottom:10px;display:flex;gap:10px}
+  .t06 .acts .btn{flex:1}
+
+  .t07{--bg:#101216}
+  .t07 #app{padding:0 var(--pad);flex-direction:row;gap:14px}
+  .t07 .left{flex:1.4;display:flex;flex-direction:column;justify-content:center;gap:8px}
+  .t07 .right{width:56px;display:flex;flex-direction:column-reverse;background:#1a1f28;border-radius:10px;overflow:hidden;margin:16px 0}
+  .t07 .right i{display:block;background:var(--accent);width:100%}
+  .t07 .pct{font-size:34px;font-weight:800}
+  .t07 .file{font-size:15px;font-weight:700}
+  .t07 .meta{color:var(--dim);font-size:13px}
+  .t07 .acts{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
+
+  .t08 #app{padding:0 var(--pad)}
+  .t08 .hdr{padding:14px 0 6px}
+  .t08 .step{font-size:13px;color:var(--dim)}
+  .t08 .rows{flex:1;display:flex;flex-direction:column;gap:12px;justify-content:center}
+  .t08 .r .n{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+  .t08 .r .b{height:4px;background:#1b2130;border-radius:2px;overflow:hidden}
+  .t08 .r .b i{display:block;height:100%;background:var(--accent)}
+  .t08 .acts{padding-bottom:12px;display:flex;flex-direction:column;gap:8px}
+
+  .t09{--bg:#fbfbfb;--ink:#0f0f10;--dim:#6b6b70;--line:#e2e2e4;--accent:#0f0f10;--on-accent:#fbfbfb}
+  .t09 #app{padding:0 22px}
+  .t09 .hdr{padding:16px 0;display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+  .t09 .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .t09 .file{font-size:20px;font-weight:800}
+  .t09 .amount{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .t09 .hair{height:1px;background:var(--line);margin:14px 0;position:relative}
+  .t09 .hair i{position:absolute;top:-1px;height:3px;background:#0f0f10}
+  .t09 .acts{padding-bottom:18px;display:flex;flex-direction:column;gap:10px}
+  .t09 .link{background:none;border:0;font:inherit;color:#0f0f10;text-decoration:underline;text-underline-offset:4px;padding:6px 0;text-align:right}
+  .t09 .btn{background:#0f0f10;color:#fbfbfb;border-radius:2px}
+
+  .t10{--bg:#141018;--accent:#c9a7ff;--on-accent:#170a2a}
+  .t10 #app{padding:0 20px}
+  .t10 .mark{padding:16px 0;font-size:12px;letter-spacing:.28em;color:var(--dim)}
+  .t10 .hero{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .t10 .pct{font-size:104px;font-weight:900;line-height:.85;letter-spacing:-.05em}
+  .t10 .file{font-size:16px;font-weight:700;margin-top:10px}
+  .t10 .meta{color:var(--dim);font-size:13px}
+  .t10 .acts{padding-bottom:14px}
+  .t10 .btn{border-radius:999px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var P = new URLSearchParams(location.search);
+var LOOK = P.get('look') || '01';
+var STATE = P.get('state') || 'before';
+document.body.className = 'l' + LOOK + (STATE === 'transfer' ? ' t t' + LOOK : '');
+document.documentElement.setAttribute('data-look', LOOK);
+document.documentElement.setAttribute('data-state', STATE);
+
+var FIX = {
+  addr: '192.168.1.42', port: ':8080', net: 'نفس شبكة الواي فاي',
+  file: 'holiday-clip.mp4', size: 24 * 1024 * 1024, rate: 3.2 * 1024 * 1024, device: 'Pixel-7'
+};
+var sent = Math.round(FIX.size * 0.12);
+
+function fmt(n) {
+  var mb = n / (1024 * 1024);
+  return (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + ' ميجا';
+}
+function pct() { return Math.min(99, Math.round(sent / FIX.size * 100)); }
+function eta() { var left = (FIX.size - sent) / FIX.rate; return Math.max(1, Math.round(left)) + 'ث'; }
+
+var VIEWS = {
+  '01': function () { return STATE === 'transfer' ? t01() : `
+    <div class="top"><span class="pill"><i class="dot"></i>جاهز</span><span class="muted">FERRY</span></div>
+    <div class="radar"><div class="in">
+      <div class="muted" style="font-size:12px">هذا الجهاز</div>
+      <div class="addr a">${FIX.addr}<span style="color:var(--accent)">${FIX.port}</span></div>
+      <div class="muted" style="font-size:12px">${FIX.net}</div>
+    </div></div>
+    <div class="acts">
+      <button class="btn">اختر الملفات</button>
+      <div class="row2"><button class="btn ghost">أظهر الكود</button><button class="btn ghost">اختر المجلد</button></div>
+    </div>`; },
+  '02': function () { return STATE === 'transfer' ? t02() : `
+    <div class="hdr"><span class="pill"><i class="dot"></i>جاهز</span><span class="muted">الأجهزة: 0</span></div>
+    <div class="stack">
+      <div class="card"><div class="muted" style="font-size:12px">العنوان على هذا الهاتف</div>
+        <div class="addr addr-big">${FIX.addr}<span style="color:var(--accent)">${FIX.port}</span></div>
+        <div class="muted" style="font-size:12px">${FIX.net}</div></div>
+      <div class="card"><div class="muted" style="font-size:12px;margin-bottom:6px">الأجهزة</div>
+        <div class="dev muted"><span>لا يوجد جهاز بعد</span><span>—</span></div></div>
+      <div class="card"><div class="muted" style="font-size:12px;margin-bottom:6px">الملفات</div>
+        <div class="dev muted"><span>لا شيء في الطريق</span><span>0</span></div></div>
+    </div>
+    <div class="acts"><button class="btn">اختر الملفات</button><button class="btn ghost">اختر المجلد</button></div>`; },
+  '03': function () { return STATE === 'transfer' ? t03() : `
+    <div class="stub"><div class="k">افتح هذا العنوان على الجهاز الآخر</div>
+      <div class="addr a">${FIX.addr}<span style="color:var(--accent)">${FIX.port}</span></div>
+      <div class="k">${FIX.net}</div></div>
+    <div class="body">
+      <div class="li"><span class="muted">الأجهزة</span><b style="margin-inline-start:auto">0</b></div>
+      <div class="li"><span class="muted">آخر ملف</span><b style="margin-inline-start:auto">—</b></div>
+      <div class="li"><span class="muted">الحالة</span><b style="margin-inline-start:auto">جاهز</b></div>
+    </div>
+    <div class="bar"><button class="btn">اختر الملفات</button><button class="btn ghost">المجلد</button></div>`; },
+  '04': function () { return STATE === 'transfer' ? t04() : `
+    <div class="hdr"><span>FERRY</span><span class="pill"><i class="dot"></i>جاهز</span></div>
+    <div class="grid">
+      <div class="tile wide"><div class="k">العنوان</div><div class="addr">${FIX.addr}${FIX.port}</div></div>
+      <div class="tile"><div class="k">الشبكة</div><div class="v">واي فاي</div></div>
+      <div class="tile"><div class="k">الأجهزة</div><div class="v">0</div></div>
+      <div class="tile"><div class="k">الملفات</div><div class="v">0</div></div>
+      <div class="tile"><div class="k">الكود</div><div class="v">جاهز</div></div>
+    </div>
+    <div class="acts"><button class="btn">اختر الملفات</button><button class="btn ghost">المجلد</button></div>`; },
+  '05': function () { return STATE === 'transfer' ? t05() : `
+    <div class="hdr">كيف ينقل الملف</div>
+    <div class="step on"><div class="n">1</div><div><div class="v">شغّل الهوت سبوت على هذا الهاتف</div><div class="t">${FIX.net}</div></div></div>
+    <div class="step"><div class="n">2</div><div><div class="v addr">${FIX.addr}${FIX.port}</div><div class="t">افتحه على الجهاز الآخر</div></div></div>
+    <div class="step"><div class="n">3</div><div><div class="v">اختر الملفات</div><div class="t">أو اختر مجلدًا كاملًا</div></div></div>
+    <div class="spacer"></div>
+    <div class="acts"><button class="btn">اختر الملفات</button><button class="btn ghost">اختر المجلد</button></div>`; },
+  '06': function () { return STATE === 'transfer' ? t06() : `
+    <div class="hdr"><span>ferry@phone:~$</span><span>جاهز</span></div>
+    <div class="log">
+      <div><span class="p">$</span> ip</div>
+      <div class="addr a">${FIX.addr}${FIX.port}</div>
+      <div><span class="p">$</span> devices</div>
+      <div class="muted">لا يوجد جهاز متصل بعد</div>
+      <div><span class="p">$</span> status</div>
+      <div class="muted">يخدم على ${FIX.net}</div>
+    </div>
+    <div class="acts"><button class="btn">اختر الملفات</button><button class="btn ghost">اختر المجلد</button></div>`; },
+  '07': function () { return STATE === 'transfer' ? t07() : `
+    <div class="hdr"><span>FERRY</span><span>جاهز</span></div>
+    <div class="hero"><div class="muted" style="font-size:13px">افتح على الجهاز الآخر</div>
+      <div class="addr a">${FIX.addr}${FIX.port}</div>
+      <div class="s">${FIX.net} · 0 أجهزة</div></div>
+    <div class="acts"><button class="btn">اختر الملفات</button><button class="link">اختر مجلدًا بدلًا من ذلك</button></div>`; },
+  '08': function () { return STATE === 'transfer' ? t08() : `
+    <div class="back">FERRY</div>
+    <div class="sheet">
+      <div class="grip"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>جاهز للنقل</b><span class="pill"><i class="dot"></i>0 أجهزة</span></div>
+      <div class="addr-chip addr">${FIX.addr}${FIX.port}</div>
+      <div class="chips"><span class="pill">${FIX.net}</span><span class="pill">بلا إنترنت</span></div>
+      <button class="btn">اختر الملفات</button>
+      <button class="btn ghost">اختر المجلد</button>
+    </div>`; },
+  '09': function () { return STATE === 'transfer' ? t09() : `
+    <div class="top"><div style="display:flex;justify-content:space-between"><span class="pill"><i class="dot"></i>جاهز</span><span class="muted">${FIX.net}</span></div>
+      <div><div class="muted" style="font-size:12px">هذا الجهاز</div><div class="addr a">${FIX.addr}${FIX.port}</div></div>
+      <div class="acts"><button class="btn">اختر الملفات</button><button class="btn ghost">المجلد</button></div></div>
+    <div class="bottom"><div class="muted" style="font-size:12px">الأجهزة</div>
+      <div class="dev muted"><span>لا يوجد جهاز بعد</span><span>—</span></div>
+      <div class="dev muted"><span>الملفات المرسلة</span><span>0</span></div></div>`; },
+  '10': function () { return STATE === 'transfer' ? t10() : `
+    <div class="mark">FERRY</div>
+    <div class="hero"><div class="muted" style="font-size:12px;margin-bottom:8px">العنوان على هذا الهاتف</div>
+      <div class="addr a">${FIX.addr}<span class="u">${FIX.port}</span></div>
+      <div class="muted" style="font-size:13px;margin-top:10px">${FIX.net} · 0 أجهزة</div></div>
+    <div class="seg"><div class="on">ملفات</div><div>مجلد</div><div>كود</div></div>`; }
+};
+
+/* An SVG ring, not a conic gradient with a hole punched in it: the gradient version drew a disc and
+ * the percentage sat on top of it, which is a picture of a bug rather than a progress ring. */
+function donut() {
+  var p = pct(), c = 2 * Math.PI * 44;
+  return `<svg class="donut" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="44" fill="none" stroke="#1b2130" stroke-width="9"/>
+    <circle cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round"
+      stroke-dasharray="${(p / 100 * c).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 50 50)"/>
+  </svg>`;
+}
+function t01() { return `
+  <div class="top"><span class="pill"><i class="dot"></i>تتحرك</span><span class="muted">${FIX.device}</span></div>
+  <div class="ring"><div class="stage">${donut()}<div class="in">
+    <div class="pct num">${pct()}%</div><div class="file">${FIX.file}</div>
+    <div class="muted" style="font-size:12px">${fmt(sent)} / ${fmt(FIX.size)}</div></div></div></div>
+  <div class="strip"><span>${(FIX.rate / 1048576).toFixed(1)} ميجا/ث</span><span>باقي ${eta()}</span></div>
+  <div class="acts"><button class="btn">توقف</button></div>`; }
+function t02() { return `
+  <div class="hdr"><span class="pill"><i class="dot"></i>تتحرك</span><span class="muted">إلى ${FIX.device}</span></div>
+  <div class="bar"><i style="width:${pct()}%"></i></div>
+  <div class="big num">${pct()}%</div>
+  <div class="file">${FIX.file}</div>
+  <div class="meta"><span>${fmt(sent)} من ${fmt(FIX.size)}</span><span>${(FIX.rate / 1048576).toFixed(1)} ميجا/ث</span><span>باقي ${eta()}</span></div>
+  <div class="spacer"></div>
+  <div class="acts"><button class="btn">توقف</button><button class="btn ghost">الملفات في الطريق (1)</button></div>`; }
+function t03() { return `
+  <div class="hdr">الملفات في الطريق (2)</div>
+  <div class="rows">
+    <div class="r"><div class="n"><b>${FIX.file}</b><span class="num">${pct()}%</span></div><div class="b"><i style="width:${pct()}%"></i></div></div>
+    <div class="r"><div class="n"><span class="muted">holiday-raw.mov</span><span class="muted">بانتظار</span></div><div class="b"><i style="width:0%"></i></div></div>
+    <div class="r done"><div class="n"><span class="muted">notes.pdf</span><span class="muted">تم</span></div><div class="b"><i style="width:100%"></i></div></div>
+  </div>
+  <div class="acts"><button class="btn">توقف</button><button class="btn ghost">أضف ملفات</button></div>`; }
+function t04() { return `
+  <div class="hdr"><span>نقل</span><span>إلى ${FIX.device}</span></div>
+  <div class="hero"><div class="pct num">${pct()}<span style="font-size:34px">%</span></div>
+    <div class="rule" style="width:${pct()}%"></div>
+    <div class="file">${FIX.file}</div>
+    <div class="meta">${fmt(sent)} من ${fmt(FIX.size)} · ${(FIX.rate / 1048576).toFixed(1)} ميجا/ث · باقي ${eta()}</div></div>
+  <div class="acts"><button class="btn">توقف</button></div>`; }
+function t05() { var n = Math.round(pct() / 10); var s = ''; for (var i = 0; i < 10; i++) s += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return `
+  <div class="hdr"><span>نقل</span><span>${pct()}%</span></div>
+  <div class="blocks">${s}</div>
+  <div class="file">${FIX.file}</div>
+  <div class="meta">${fmt(sent)} / ${fmt(FIX.size)} · ${(FIX.rate / 1048576).toFixed(1)} ميجا/ث · باقي ${eta()}</div>
+  <div class="acts"><button class="btn">توقف</button><button class="btn ghost">أضف ملفات</button></div>`; }
+function t06() { var bars = ''; for (var i = 0; i < 26; i++) { var h = 18 + Math.round(Math.abs(Math.sin(i * 1.7)) * 54); bars += '<i style="height:' + h + 'px"></i>'; } return `
+  <div class="hdr"><span>السرعة</span><span>${(FIX.rate / 1048576).toFixed(1)} ميجا/ث</span></div>
+  <div class="graph">${bars}</div>
+  <div class="row"><span class="pct num">${pct()}%</span><span class="meta">باقي ${eta()}</span></div>
+  <div class="file">${FIX.file}</div>
+  <div class="meta">${fmt(sent)} من ${fmt(FIX.size)}</div>
+  <div class="grow"></div>
+  <div class="acts"><button class="btn">توقف</button><button class="btn ghost">التفاصيل</button></div>`; }
+function t07() { return `
+  <div class="left"><div class="pill"><i class="dot"></i>تتحرك</div>
+    <div class="pct num">${pct()}%</div>
+    <div class="file">${FIX.file}</div>
+    <div class="meta">${fmt(sent)} من ${fmt(FIX.size)}</div>
+    <div class="meta">${(FIX.rate / 1048576).toFixed(1)} ميجا/ث · باقي ${eta()}</div>
+    <div class="acts"><button class="btn">توقف</button></div></div>
+  <div class="right"><i style="height:${pct()}%"></i></div>`; }
+function t08() { return `
+  <div class="hdr"><b>في الطريق</b><div class="step">الملف 1 من 2</div></div>
+  <div class="rows">
+    <div class="r"><div class="n"><b>${FIX.file}</b><span class="num">${pct()}%</span></div><div class="b"><i style="width:${pct()}%"></i></div></div>
+    <div class="r"><div class="n muted"><span>holiday-raw.mov</span><span>0%</span></div><div class="b"><i style="width:0%"></i></div></div>
+  </div>
+  <div class="acts"><button class="btn">توقف</button><button class="btn ghost">أضف ملفات</button></div>`; }
+function t09() { return `
+  <div class="hdr"><span>نقل</span><span>${(FIX.rate / 1048576).toFixed(1)} ميجا/ث</span></div>
+  <div class="mid"><div class="file">${FIX.file}</div>
+    <div class="amount">${fmt(sent)} من ${fmt(FIX.size)} · باقي ${eta()}</div>
+    <div class="hair"><i style="width:${pct()}%"></i></div></div>
+  <div class="acts"><button class="btn">توقف</button><button class="link">أضف ملفات إلى النقل</button></div>`; }
+function t10() { return `
+  <div class="mark">FERRY</div>
+  <div class="hero"><div class="pct num">${pct()}%</div>
+    <div class="file">${FIX.file}</div>
+    <div class="meta">${fmt(sent)} من ${fmt(FIX.size)} · ${(FIX.rate / 1048576).toFixed(1)} ميجا/ث · باقي ${eta()}</div></div>
+  <div class="acts"><button class="btn">توقف</button></div>`; }
+
+function draw() {
+  document.getElementById('app').innerHTML = (VIEWS[LOOK] || VIEWS['01'])();
+}
+window.setProgress = function (p) { sent = Math.round(FIX.size * p); draw(); };
+draw();
+</script>
+</body>
+</html>
