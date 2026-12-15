@@ -64,11 +64,13 @@ jobs:
           target: default
           script: |
             set +e
-            bash tools/device/lucid-composer-frame.sh "$RUNNER_TEMP/apk/${{ inputs.asset }}" /tmp/frames
+            mkdir -p /tmp/frames
+            bash tools/device/lucid-composer-frame.sh "$RUNNER_TEMP/apk/${{ inputs.asset }}" /tmp/frames > /tmp/frames/step.log 2>&1
             rc=$?
-            echo "frames step exit: $rc"
-            ls -l /tmp/frames
-            exit $rc
+            cat /tmp/frames/step.log
+            # The adapter, so a gate that could not look reads as 3 and not as a pass: the same
+            # translation every other gate in this repo goes through.
+            bash tools/release/gate-exit.sh "the composer frames" "$rc" /tmp/frames/step.log || exit $?
 
       - name: Keep the frames
         if: always()
