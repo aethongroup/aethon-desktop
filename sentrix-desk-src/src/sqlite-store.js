@@ -7,7 +7,7 @@ const sig = (r) => [r.status, r.finishedAt, r.resolvedBy, r.resumedBy, r.resumed
 class SqliteStore {
   constructor(db, workspaceId) {
     this.db = db; this.ws = workspaceId; this.timer = null;
-    this.data = { workflows: {}, runs: [] };
+    this.data = { workflows: Object.create(null), runs: [] }; // no prototype: an id like "__proto__" or "constructor" is just a missing key
     this.resetSeen();
     for (const r of db.prepare('SELECT id, json FROM workflows WHERE workspace_id = ?').all(workspaceId)) { this.data.workflows[r.id] = JSON.parse(r.json); this.seen.wf.set(r.id, r.json); }
     for (const r of db.prepare('SELECT id, json FROM runs WHERE workspace_id = ? ORDER BY rowid DESC').all(workspaceId)) { const run = JSON.parse(r.json); this.data.runs.push(run); this.seen.run.set(r.id, { sig: sig(run), json: r.json }); }

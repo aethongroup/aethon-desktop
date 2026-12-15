@@ -21,6 +21,9 @@ const { handleApi } = require('./src/api');
 const env = process.env;
 const PORT = Number(env.PORT || 3000), HOST = env.HOST || '0.0.0.0';
 const SIGNUP = env.SENTRIX_ALLOW_SIGNUP === '1', SELF_SERVE = SIGNUP || env.SENTRIX_SELF_SERVE === '1', TRUST_PROXY = env.SENTRIX_TRUST_PROXY === '1';
+// Each sign-up costs a password hash and a workspace held in memory, so the route is rate-limited per address
+// rather than left open to a loop. A setting, because the right number depends on the machine.
+const SIGNUP_RATE = Number(env.SENTRIX_SIGNUP_RATE) || 5; // sign-ups per address per 10 minutes
 const PUBLIC_URL = (env.SENTRIX_PUBLIC_URL || '').replace(/\/+$/, '');
 const API_KEY = env.SENTRIX_API_KEY || '', HOOK_TOKEN = env.SENTRIX_WEBHOOK_TOKEN || '';
 const DB = env.SENTRIX_DB || path.join(__dirname, 'data', 'sentrix.db');
@@ -35,7 +38,7 @@ const smtp = env.SENTRIX_SMTP_HOST ? {
 } : undefined;
 
 const OFF = new Set(String(env.SENTRIX_FEATURES_OFF || '').split(',').map((x) => x.trim()).filter(Boolean)); // e.g. SENTRIX_FEATURES_OFF=agent,generate: a kill switch for AI features
-const tenants = new Tenants({ featuresOff: OFF, file: DB, legacyJson: LEGACY_JSON, envSecrets: secrets, smtp, retentionDays: env.SENTRIX_RETENTION_DAYS, allowPrivate: env.SENTRIX_ALLOW_PRIVATE === '1', encKey: env.SENTRIX_ENC_KEY, log: (m) => console.log('[sentrix]', m) });
+const tenants = new Tenants({ featuresOff: OFF, maxWorkspaces: Number(env.SENTRIX_MAX_WORKSPACES) || 2000, file: DB, legacyJson: LEGACY_JSON, envSecrets: secrets, smtp, retentionDays: env.SENTRIX_RETENTION_DAYS, allowPrivate: env.SENTRIX_ALLOW_PRIVATE === '1', encKey: env.SENTRIX_ENC_KEY, log: (m) => console.log('[sentrix]', m) });
 const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
 
 const accounts = new Accounts(tenants.db, { sessionDays: Number(env.SENTRIX_SESSION_DAYS) || 30, enc: (v) => tenants.enc(v), dec: (v) => tenants.dec(v) });
@@ -77,6 +80,12 @@ const aud = (t, p, action, target, detail) => t.engine.audit(action, target, det
 
 const SECURITY_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN', ...(PUBLIC_URL.startsWith('https://') ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
 const send = (res, status, body, type, extra) => {
+  /* A response written before the request body has been read leaves an unread stream behind, and Node ends
+     that connection by destroying the socket - which the caller sees as ECONNRESET, not as the 200 it was
+     sent. Measured 2026-12-15: the abuse suite fired 33,122 requests and got one reset on "/" with a body,
+     and "/" answers with the page without ever reading one. Draining here covers every route that answers
+     without a body, in one place, and is a no-op for the routes that did read it. */
+  try { if (res.req && !res.req.readableEnded) res.req.resume(); } catch { /* the request is already gone */ }
   const text = typeof body === 'string' ? body : JSON.stringify(body);
   res.writeHead(status, { ...SECURITY_HEADERS, ...extra, ...(status === 413 ? { connection: 'close' } : {}), 'content-type': type || (typeof body === 'string' ? 'text/html; charset=utf-8' : 'application/json'), 'cache-control': 'no-store' });
   res.end(text);
@@ -142,7 +151,10 @@ const permitted = (role, method, sub) => {
 
 async function api(req, res, url, seg) {
   const m = req.method, sub = seg[1];
-  const readJson = async () => { const t = await readBody(req); if (!t) return {}; try { return JSON.parse(t); } catch { throw httpError(400, 'invalid JSON body'); } };
+  const readJson = async () => { // always an object, so no route has to guard against null, arrays or plain values
+    const t = await readBody(req); if (!t) return {}; let v; try { v = JSON.parse(t); } catch { throw httpError(400, 'invalid JSON body'); }
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) throw httpError(400, 'the body must be a JSON object'); return v;
+  };
   if (sub === 'auth-status' && m === 'GET') return send(res, 200, { usersEnabled: accounts.hasUsers(), apiKeyRequired: !!API_KEY, signupEnabled: SIGNUP, providers: oauth.list(), orgSso: sso.any(), resetAvailable: mailReady });
   if (sub === 'login' && !seg[2] && m === 'POST') { const b = await readJson(); if (mustUseSso(b.email)) throw httpError(403, SSO_MSG); const r = await accounts.login(b.email, b.password, clientIp(req)); return send(res, 200, r.twoFactor ? { twoFactor: true, challenge: r.challenge } : { token: r.token }); }
   if (sub === 'login' && seg[2] === '2fa' && m === 'POST') { // second step of a sign-in
@@ -157,9 +169,10 @@ async function api(req, res, url, seg) {
   }
   if (sub === 'signup' && m === 'POST') {
     if (!SIGNUP) return send(res, 403, { error: 'sign-up is turned off' });
+    accounts.rate('su:ip:' + clientIp(req), SIGNUP_RATE);
     const b = await readJson(); accounts.checkPassword(b.password); if (sso.enforceFor(b.email)) throw httpError(403, SSO_MSG + ' Ask your admin to invite you.');
     const u = await accounts.createUser({ email: b.email, name: b.name, password: b.password, verified: false });
-    accounts.addMember(u.id, tenants.create(`${u.name}'s workspace`).id, 'owner');
+    try { accounts.addMember(u.id, tenants.create(`${u.name}'s workspace`).id, 'owner'); } catch (e) { accounts.deleteUser(u.id); throw e; } // no workspace, no half-made account
     // invites for this email are NOT applied yet: anyone can type any email, so they are claimed only after the address is confirmed
     return send(res, 201, { token: accounts.newSession(u.id), verificationSent: await mailVerify(u) });
   }
@@ -396,6 +409,7 @@ async function api(req, res, url, seg) {
 
 async function oauthRoute(req, res, seg) {
   const fail = (msg) => redirect('/#sxerror=' + encodeURIComponent(msg));
+  accounts.rate('oa:ip:' + clientIp(req), 60);
   const base = PUBLIC_URL || `${(TRUST_PROXY && req.headers['x-forwarded-proto']) || 'http'}://${req.headers.host}`;
   const redirect = (loc) => { res.writeHead(302, { location: loc, 'cache-control': 'no-store' }); res.end(); };
   const url = new URL(req.url, 'http://localhost');
@@ -541,6 +555,15 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { send(res, e.status || 500, { error: e.message, ...(e.details ? { details: e.details } : {}) }); }
 });
 
+/* A request the HTTP parser rejects used to end as a dropped socket, which a caller cannot tell from a
+   crash. Answer it instead: 400 for a malformed request, 408 when the client took too long. */
+server.on('clientError', (err, socket) => {
+  try {
+    if (!socket.writable) return socket.destroy();
+    const code = err && err.code === 'ERR_HTTP_REQUEST_TIMEOUT' ? 408 : 400;
+    socket.end(`HTTP/1.1 ${code} ${code === 408 ? 'Request Timeout' : 'Bad Request'}\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`);
+  } catch { try { socket.destroy(); } catch { /* already gone */ } }
+});
 server.listen(PORT, HOST, () => {
   const n = tenants.list().length;
   console.log(`IDENT running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (database: ${DB}, ${n} workspace${n === 1 ? '' : 's'})`);

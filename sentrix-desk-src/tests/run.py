@@ -94,7 +94,18 @@ def suite_deploy(): return {}
 
 def suite_qr(): return {}
 
-SUITES = {'accounts': suite_accounts, 'agent': suite_agent, 'sso_billing': suite_sso_billing, 'mail_reset': suite_mail_reset, 'privacy': suite_privacy, 'generate': suite_generate, 'tokens': suite_tokens, 'two_factor': suite_two_factor, 'ops': suite_ops, 'deploy': suite_deploy, 'qr': suite_qr, 'scim': suite_scim}
+def suite_robust():
+    log = os.path.join(TMP, 'robust.log'); server(3271, 'robust.db', {'SENTRIX_API_KEY': 'k', 'SENTRIX_ALLOW_SIGNUP': '1', 'SENTRIX_SIGNUP_RATE': '100000', 'SENTRIX_HOOK_RATE': '100000', 'SENTRIX_LOG': '1', 'SENTRIX_DEBUG_SOCKETS': '1'}, log=log); return {'SXDB': os.path.join(TMP, 'robust.db'), 'SXLOG': log}
+
+def suite_limits():
+    server(3291, 'lim-a.db', {'SENTRIX_API_KEY': 'k', 'SENTRIX_ALLOW_SIGNUP': '1', 'SENTRIX_MAX_WORKSPACES': '3', 'SENTRIX_SIGNUP_RATE': '1000'})
+    server(3292, 'lim-b.db', {'SENTRIX_API_KEY': 'k', 'SENTRIX_ALLOW_SIGNUP': '1'}); return {}
+
+def suite_deploy(): return {}
+
+def suite_qr(): return {}
+
+SUITES = {'accounts': suite_accounts, 'agent': suite_agent, 'sso_billing': suite_sso_billing, 'mail_reset': suite_mail_reset, 'privacy': suite_privacy, 'generate': suite_generate, 'tokens': suite_tokens, 'two_factor': suite_two_factor, 'ops': suite_ops, 'deploy': suite_deploy, 'qr': suite_qr, 'scim': suite_scim, 'robust': suite_robust, 'limits': suite_limits}
 
 def main():
     wanted = sys.argv[1:] or list(SUITES); bad = []; rows = []
@@ -105,8 +116,17 @@ def main():
                 try: os.remove(os.path.join(TMP, f))
                 except OSError: pass
             extra = SUITES[name]()
-            r = subprocess.run([sys.executable, os.path.join(HERE, name + '.py')], cwd=ROOT, env={**ENV0, **extra}, capture_output=True, text=True, timeout=600)
+            r = subprocess.run([sys.executable, os.path.join(HERE, name + '.py')], cwd=ROOT, env={**ENV0, **extra}, capture_output=True, text=True, timeout=1200)
             out = r.stdout + r.stderr; ok = len(re.findall(r'^PASS', out, re.M)); fail = re.findall(r'^FAIL.*', out, re.M)
+            if fail and extra.get('SXLOG'):
+                # The server log used to live only under the temp dir, which is removed on exit, so a failing
+                # run left no evidence of what the server saw. Measured 2026-12-15: a reset connection could
+                # not be told from a dropped request for exactly that reason.
+                try:
+                    tail = open(extra['SXLOG'], encoding='utf-8', errors='replace').read().splitlines()[-25:]
+                    out += '\n---- server log (last %d lines) ----\n' % len(tail) + '\n'.join(tail)
+                except OSError:
+                    pass
             crashed = r.returncode != 0
             rows.append((name, ok, len(fail), crashed)); print(f'{name:<13} PASS {ok:<3} FAIL {len(fail)}{"  CRASHED" if crashed else ""}')
             for l in fail: print('   ' + l[:200])

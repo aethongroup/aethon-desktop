@@ -2,6 +2,12 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.53 - 2026-12-15
+- Sign-up can no longer exhaust the server: there is a limit on how many workspaces one server holds, and sign-up is rate-limited per address, so a loop cannot fill the memory with empty workspaces. // التسجيل مابقاش يقدر يستهلك السيرفر: فيه حد أقصى لعدد مساحات العمل على السيرفر، والتسجيل محدود لكل عنوان، فمفيش لوب يقدر يملا الذاكرة بمساحات فاضية.
+- Signing in with a provider is rate-limited too, and a refused sign-up now leaves nothing behind: no half-made account, no workspace. // تسجيل الدخول بمزوّد برضه محدود، والتسجيل المرفوض مابيسيبش حاجة وراه: لا حساب ناقص ولا مساحة عمل.
+- A request whose body is not a JSON object is refused with a clear 400 instead of a server error. // أي طلب جسمه مش JSON object بيترفض بـ400 واضح بدل خطأ سيرفر.
+- Account and workflow names can no longer collide with built-in object keys: a name like __proto__ or constructor is just an unknown name now. // أسماء الحسابات والشغل مابقتش تتصادم مع مفاتيح الكائنات المدمجة: اسم زي __proto__ أو constructor بقى اسم غير معروف عادي.
+- A request that is abandoned or malformed now gets a clear 400 or 408 instead of a dropped connection. // أي طلب متروك أو مشوّه بقى بياخد 400 أو 408 واضح بدل ما الاتصال يتقطع.
 ## 2.2.52 - 2026-12-15
 - In Settings, you can now change your own display name using Your name and Save. This does not change your email, role or account access. // دلوقتي تقدر تغيّر اسم العرض بتاعك من «اسمك» في الإعدادات وتضغط «حفظ»، من غير ما تغيّر بريدك الإلكتروني أو دورك أو صلاحيات حسابك.
 - The Windows and Linux packages include this release note in the app. The Mac and Android builds from the original cut do not include this new changelog entry. // نسخ ويندوز ولينكس فيها ملاحظات الإصدار دي جوه التطبيق. نسخ ماك وأندرويد من البناء الأصلي مش فيها الإضافة دي لسجل التغييرات.

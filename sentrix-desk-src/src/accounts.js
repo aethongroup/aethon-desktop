@@ -5,7 +5,7 @@ const scrypt = promisify(crypto.scrypt);
 const { httpError } = require('./engine');
 const totp = require('./totp');
 
-const RANK = { viewer: 1, editor: 2, admin: 3, owner: 4 };
+const RANK = Object.assign(Object.create(null), { viewer: 1, editor: 2, admin: 3, owner: 4 }); // no prototype: RANK["constructor"] must be undefined
 const ROLES = Object.keys(RANK);
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pass TEXT, is_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);

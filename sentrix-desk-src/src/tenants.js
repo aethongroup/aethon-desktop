@@ -27,10 +27,10 @@ function loadKey(dbFile, envKey) {
 }
 
 class Tenants {
-  constructor({ file, legacyJson, envSecrets = {}, smtp, allowPrivate = false, retentionDays, encKey, featuresOff = new Set(), log = () => {} }) {
+  constructor({ file, legacyJson, envSecrets = {}, smtp, allowPrivate = false, retentionDays, encKey, featuresOff = new Set(), maxWorkspaces = 2000, log = () => {} }) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file); this.db.exec(SCHEMA);
-    this.key = loadKey(file, encKey); this.o = { envSecrets, smtp, allowPrivate, retentionDays, featuresOff, log }; this.map = new Map();
+    this.key = loadKey(file, encKey); this.o = { envSecrets, smtp, allowPrivate, retentionDays, featuresOff, maxWorkspaces, log }; this.map = new Map();
     if (!this.db.prepare('SELECT 1 FROM workspaces LIMIT 1').get()) this.insert('main', 'Main');
     // The rename moves %APPDATA%\Sentrix to %APPDATA%\IDENT, and a build that kept its flows in the JSON
     // file leaves them in that file. This import used to run only when the database had no workspace at
@@ -43,7 +43,7 @@ class Tenants {
       if (!Object.keys(s.data.workflows || {}).length) {
         const old = JSON.parse(fs.readFileSync(legacyJson, 'utf8')), n = Object.keys(old.workflows || {}).length;
         if (n) {
-          s.data.workflows = old.workflows || {}; s.data.runs = old.runs || []; if (old.audit) s.data.audit = old.audit;
+          s.data.workflows = Object.assign(Object.create(null), old.workflows || {}); s.data.runs = old.runs || []; if (old.audit) s.data.audit = old.audit;
           s.flush(); fs.renameSync(legacyJson, legacyJson + '.imported'); log(`imported ${n} workflows from ${legacyJson} into a main workspace that had none`);
         }
       }
@@ -57,6 +57,9 @@ class Tenants {
   create(name) {
     name = String(name || '').trim();
     if (!name || name.length > 60) throw httpError(400, 'name is required (max 60 characters)');
+    // Every workspace keeps an engine in memory, so an unbounded sign-up route is a memory bound with no
+    // ceiling. The limit is a setting, not a constant, because the ceiling is the machine's, not ours.
+    if (this.list().length >= this.o.maxWorkspaces) throw httpError(503, 'this server is not accepting new workspaces right now');
     const id = crypto.randomBytes(6).toString('hex'); this.insert(id, name); this.get(id); return { id, name };
   }
   get(id) {
