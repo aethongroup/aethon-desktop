@@ -5,4 +5,8 @@
     <string name="update_now">حدّث الآن</string>
     <string name="update_later">بعدين</string>
     <string name="install_blocked">اسمح بالتثبيت وارجع للتطبيق، والتحديث هيكمل لوحده.</string>
+    <string name="playback_pause">إيقاف مؤقت</string>
+    <string name="update_failed">التحديث ما نزلش. جرّب تاني بعد شوية.</string>
+    <string name="update_corrupt">الملف اللي اتنزّل مش سليم، فمش هيتسطّب. جرّب تاني.</string>
+    <string name="back_again_to_exit">اضغط رجوع تاني للخروج. الصوت هيقف.</string>
 </resources>

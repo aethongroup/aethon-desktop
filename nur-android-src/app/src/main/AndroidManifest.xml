@@ -8,10 +8,6 @@
          permission; declaring CAMERA here would only make this app required to hold it, and an app
          that declares CAMERA and lacks the grant gets a SecurityException from that intent. A first
          launch that opens on a camera-and-microphone prompt asks for two things nothing uses. -->
-    <!-- Asked for at first open on Android 13+, but it was never declared here,
-         and Android answers a request for an undeclared permission with a refusal
-         that never shows a dialog. That is a permission the app asked for and
-         could never be granted. -->
     <!-- Coarse only, asked at the moment the prayer screen needs it and the device's timezone names no city. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Playback, and only playback. The page owns the sound; the app owns the right to keep the
@@ -49,7 +45,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|locale|layoutDirection|colorMode|navigation"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|locale|layoutDirection|colorMode|navigation|fontWeightAdjustment"
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTask"

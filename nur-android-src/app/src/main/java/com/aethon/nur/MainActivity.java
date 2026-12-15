@@ -38,21 +38,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * نور: the store at nur-store.pages.dev as an app. It opens straight
- * into the site with no browser bar, the back button walks the site's own
- * history, and the app updates itself in place.
+ * نور: the packaged site as an app. The pages are inside the APK and are served from the app's own
+ * https origin (WebViewAssetLoader), so it opens straight into them with no browser bar and works
+ * offline; the back button walks the site's own history, and the app updates itself in place.
  *
- * The microphone and the camera are part of that: the store's pages use them
- * for voice input and for photo uploads. A WebView refuses getUserMedia
- * outright unless the app answers WebChromeClient.onPermissionRequest, and it
- * cannot answer honestly unless it holds the matching Android permission. So
- * the page's request is what triggers the Android dialog, at the moment the
- * page asks, and the page is granted only once that permission is really held.
- * Nothing is sent to Settings.
+ * Permissions are asked for only where a feature needs them. The microphone and the camera are not
+ * declared: a getUserMedia request is denied in Chrome.onPermissionRequest, and the photo button
+ * opens a camera app through ACTION_IMAGE_CAPTURE, which holds its own permission. The one runtime
+ * permission is coarse location, asked at the moment the prayer screen needs it.
  *
  * Cold start: the window is put up and painted before the WebView is built, so
  * the app answers the launcher immediately and never shows an unresponsive
- * window while the store's own page is still coming up.
+ * window while the page is still coming up.
  */
 public class MainActivity extends Activity {
 
@@ -118,8 +115,20 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 4002;
     private static final int REQ_CAMERA = 4003;
     private static final int REQ_GEO = 4011;
-    private String pendingGeoOrigin;
-    private GeolocationPermissions.Callback pendingGeoCallback;
+    /** A location request the page made and Android's dialog has not answered yet. */
+    private static final class GeoAsk {
+        final String origin;
+        final GeolocationPermissions.Callback callback;
+
+        GeoAsk(String origin, GeolocationPermissions.Callback callback) {
+            this.origin = origin;
+            this.callback = callback;
+        }
+    }
+
+    // A second request while the dialog is up used to replace the first, and the replaced one was never
+    // answered: the page's geolocation call waited for ever. Every ask is kept and answered together.
+    private final ArrayList<GeoAsk> pendingGeo = new ArrayList<>();
 
     /**
      * The store page's own background (its --bg). The window, the root view and
@@ -132,7 +141,7 @@ public class MainActivity extends Activity {
        to be this literal, which meant the cover was themed and the two surfaces behind it were not.
        Kept only as the fallback for the case where the resource cannot resolve. */
     static final String PAGE_BG_FALLBACK = "#f4efe8";
-    private String pageBgHex = PAGE_BG_FALLBACK;
+    private volatile String pageBgHex = PAGE_BG_FALLBACK;
 
     private FrameLayout root;
     private WebView web;
@@ -154,12 +163,42 @@ public class MainActivity extends Activity {
     // instead of its black first surface.
     private View cover;
 
-    /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
+    /**
+     * Gate hook: the page's own account of itself - what it painted, how many cards, which build, which
+     * theme it chose against which theme the system reports - and the emulator proofs' way back from the
+     * page's JavaScript. Without a bridge those lines are written into nothing. They are logged under this
+     * app's own tag so a device log can be read without knowing a browser's tags.
+     *
+     * There is exactly one bridge under the name NurProbe. A second one used to be registered further down
+     * in createWeb(), and the later registration replaces the earlier, so one of the two was always dead.
+     * The gates read two spellings of the same line - gate.sh and the theme row look for "probe=audio ...",
+     * page-probe.py looks for "probe home-painted ..." - so each report is written in both.
+     */
     public class Probe {
         @JavascriptInterface
         public void report(String line) {
             Log.i(TAG, "probe=" + line);
+            Log.i(TAG, "probe " + line);
             followPageTheme(line);
+        }
+    }
+
+    /**
+     * The page's colour, as it is painting it right now. The page owns its theme, and the person can
+     * switch it inside the app at any time; the home-painted line above is sent once, at first paint, so a
+     * later switch left the surface and the system bars on the old theme. SURFACE_WATCH (injected on every
+     * page load) reports the computed background whenever the page changes it. The one method takes a CSS
+     * colour string and nothing else: an unreadable value is ignored.
+     */
+    public class PageSurface {
+        @JavascriptInterface
+        public void report(String css) {
+            String hex = parseCssColour(css);
+            if (hex == null) {
+                Log.i(TAG, "surface watch: not a colour this app uses: " + css);
+                return;
+            }
+            followSurface(hex);
         }
     }
 
@@ -179,13 +218,29 @@ public class MainActivity extends Activity {
                 .compile("bodyBg=rgb\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)")
                 .matcher(line);
         if (m.find()) {
-            hex = String.format("#%02X%02X%02X", Integer.parseInt(m.group(1)),
-                    Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+            try {
+                hex = String.format("#%02X%02X%02X", Integer.parseInt(m.group(1)),
+                        Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+            } catch (NumberFormatException tooLong) {
+                Log.i(TAG, "the page named a surface colour this app cannot read: " + m.group());
+                return;
+            }
         } else if (line.contains(" theme=dark")) {
             hex = "#0a0d0b";
         } else if (line.contains(" theme=light")) {
             hex = "#f6f1e6";
         }
+        followSurface(hex);
+    }
+
+    /**
+     * Moves everything the app draws behind or around the page to the colour the page is painting: the
+     * window, the WebView's own background, and - the part that was missing - the system bars' icons. The
+     * bars are transparent and sit over this surface, and their icons were dark or light by the PHONE's
+     * theme alone, so a dark page on a light phone (or the reverse) left the clock and battery dark on
+     * dark, or light on cream.
+     */
+    private void followSurface(String hex) {
         if (hex == null || hex.equals(pageBgHex)) return;
         pageBgHex = hex;
         final String shown = hex;
@@ -201,9 +256,376 @@ public class MainActivity extends Activity {
             public void run() {
                 if (root != null) root.setBackgroundColor(colour);
                 if (web != null) web.setBackgroundColor(colour);
+                applyBarAppearance(colour);
                 Log.i(TAG, "surface followed the page: " + shown);
             }
         });
+    }
+
+    private int surfaceColour() {
+        try {
+            return Color.parseColor(pageBgHex);
+        } catch (Throwable t) {
+            return Color.parseColor(PAGE_BG_FALLBACK);
+        }
+    }
+
+    private Boolean lastBarsLight;
+
+    /**
+     * Status and navigation bar icons that can be read on the surface under them, and no system scrim
+     * between the two. Light surface -> dark icons, dark surface -> light icons.
+     *
+     * Android 10 and later lay a translucent scrim behind a transparent navigation bar (and a status bar)
+     * when it judges the contrast poor; the page's own colour runs under the bar here, so the scrim was a
+     * grey strip across the bottom on three-button navigation. Before Android 8 the navigation bar's icons
+     * cannot be made dark at all, so a light page gets a solid dark bar there instead of white icons on
+     * cream.
+     */
+    private void applyBarAppearance(int surface) {
+        try {
+            boolean light = isLightSurface(surface);
+            WindowInsetsControllerCompat c =
+                    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            c.setAppearanceLightStatusBars(light);
+            c.setAppearanceLightNavigationBars(light);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.O && light ? 0xFF000000 : Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                getWindow().setStatusBarContrastEnforced(false);
+                getWindow().setNavigationBarContrastEnforced(false);
+            }
+            if (lastBarsLight == null || lastBarsLight != light) {
+                lastBarsLight = light;
+                Log.i(TAG, "bars follow the surface: " + (light ? "dark" : "light") + " icons on "
+                        + String.format("#%06X", 0xFFFFFF & surface));
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "bar appearance could not be set: " + t);
+        }
+    }
+
+    /**
+     * Whether dark icons read better than light ones on this colour: the one with the higher WCAG contrast
+     * ratio wins (the crossover is a relative luminance of about 0.18, not the 0.5 that "is it light" would
+     * suggest, which gave white icons on mid-tone surfaces).
+     */
+    static boolean isLightSurface(int argb) {
+        double l = 0.2126 * linear((argb >> 16) & 0xFF) + 0.7152 * linear((argb >> 8) & 0xFF)
+                + 0.0722 * linear(argb & 0xFF);
+        return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05);
+    }
+
+    private static double linear(int c8) {
+        double c = c8 / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    /**
+     * A CSS colour as the browser reports a computed value (rgb(r, g, b), rgba(r, g, b, a), or #rrggbb) to
+     * "#RRGGBB", or null for anything else, a channel over 255, or a colour that is mostly transparent.
+     */
+    static String parseCssColour(String css) {
+        if (css == null) return null;
+        String s = css.trim();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "^rgba?\\(\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})\\s*"
+                + "(?:[,/]\\s*(\\d*\\.?\\d+%?)\\s*)?\\)$").matcher(s);
+        if (m.find()) {
+            int r = Integer.parseInt(m.group(1)), g = Integer.parseInt(m.group(2)),
+                    b = Integer.parseInt(m.group(3));
+            if (r > 255 || g > 255 || b > 255) return null;
+            String a = m.group(4);
+            if (a != null) {
+                try {
+                    double alpha = a.endsWith("%")
+                            ? Double.parseDouble(a.substring(0, a.length() - 1)) / 100.0
+                            : Double.parseDouble(a);
+                    if (alpha < 0.5) return null;
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+            }
+            return String.format("#%02X%02X%02X", r, g, b);
+        }
+        if (s.matches("^#[0-9a-fA-F]{6}$")) return s.toUpperCase(java.util.Locale.ROOT);
+        return null;
+    }
+
+    private static final String SURFACE_WATCH =
+            "(function(){try{"
+          + "if(window.__nurSurface||!window.NurSurface)return;window.__nurSurface=1;"
+          + "var last='',timer=0;"
+          + "function clear(c){return c&&c!=='transparent'&&!/^rgba\\(.*,\\s*0(\\.0+)?\\)$/.test(c);}"
+          + "function pick(){var els=[document.body,document.documentElement];"
+          + "for(var i=0;i<els.length;i++){if(!els[i])continue;var c=getComputedStyle(els[i]).backgroundColor;if(clear(c))return c;}"
+          + "return '';}"
+          + "function send(){timer=0;try{var c=pick();if(c&&c!==last){last=c;window.NurSurface.report(c);}}catch(e){}}"
+          + "function soon(){if(!timer)timer=setTimeout(send,120);}"
+          + "var mo=new MutationObserver(soon);"
+          + "[document.documentElement,document.body].forEach(function(n){if(n)mo.observe(n,{attributes:true});});"
+          + "try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',soon);}catch(e){}"
+          + "document.addEventListener('visibilitychange',soon);"
+          + "send();"
+          + "}catch(e){}})()";
+
+    private void watchSurface(WebView view) {
+        view.evaluateJavascript(SURFACE_WATCH, null);
+    }
+
+    /**
+     * Two things a page can ask a browser for and an Android WebView does not provide: navigator.share
+     * and navigator.wakeLock. PLATFORM_SHIMS (injected on every page load) defines each ONLY when the
+     * WebView has none of its own, and routes it here. Both are things the person does on purpose with
+     * the app open: nothing here runs on its own, holds the device awake in the background, shows
+     * anything in the shade, or asks for a permission.
+     */
+    public class PlatformBridge {
+        /** Opens the system share sheet with the text (and link) the page handed over. */
+        @JavascriptInterface
+        public void share(String title, String text, String url) {
+            final String subject = title == null ? "" : title.trim();
+            String shared = shareBody(text, url);
+            final String body = shared.isEmpty() ? subject : shared;
+            if (body.isEmpty()) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain");
+                        if (!subject.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                        send.putExtra(Intent.EXTRA_TEXT, body);
+                        startActivity(Intent.createChooser(send, null));
+                        Log.i(TAG, "share sheet opened for " + body.length() + " characters");
+                    } catch (Throwable t) {
+                        Log.i(TAG, "share could not start: " + t);
+                    }
+                }
+            });
+        }
+
+        /**
+         * Shares files (a verse card as an image, a PDF) through the system share sheet. The page sends
+         * [{name, type, data: base64}] and nothing else is trusted: the type must be on the short list in
+         * allowedShareType (no SVG, no HTML, nothing a receiver could treat as active content), the name
+         * is rebuilt by safeShareName, and the count and size are capped. The bytes are written under
+         * cache/shared/ and handed out as content:// URIs through the FileProvider, readable once, by the
+         * app the person picks. Runs off the UI thread; only the chooser is started on it.
+         */
+        @JavascriptInterface
+        public void shareFiles(String title, String text, String url, String filesJson) {
+            try {
+                if (filesJson == null || filesJson.length() > 12000000) {
+                    Log.i(TAG, "share of files refused: nothing sent, or more than the cap");
+                    return;
+                }
+                org.json.JSONArray list = new org.json.JSONArray(filesJson);
+                if (list.length() == 0 || list.length() > 10) {
+                    Log.i(TAG, "share of files refused: " + list.length() + " files");
+                    return;
+                }
+                File dir = new File(getCacheDir(), "shared");
+                tidySharedFiles(dir);
+                File batch = new File(dir, String.valueOf(System.currentTimeMillis()));
+                if (!batch.mkdirs() && !batch.isDirectory()) {
+                    throw new java.io.IOException("cannot create " + batch);
+                }
+                final ArrayList<Uri> uris = new ArrayList<>();
+                String common = null;
+                long total = 0;
+                for (int i = 0; i < list.length(); i++) {
+                    org.json.JSONObject o = list.getJSONObject(i);
+                    String type = allowedShareType(o.optString("type", ""));
+                    if (type == null) {
+                        throw new IllegalArgumentException("type not allowed: " + o.optString("type", ""));
+                    }
+                    byte[] bytes = android.util.Base64.decode(o.optString("data", ""), android.util.Base64.DEFAULT);
+                    total += bytes.length;
+                    if (bytes.length == 0 || total > 8L * 1024 * 1024) {
+                        throw new IllegalArgumentException("a file is empty, or the total is over 8 MB");
+                    }
+                    File f = new File(batch, safeShareName(o.optString("name", ""), type));
+                    if (f.exists()) {
+                        f = new File(batch, i + "-" + f.getName());
+                    }
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                        out.write(bytes);
+                    }
+                    uris.add(FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", f));
+                    common = common == null ? type : (common.equals(type) ? common : "*/*");
+                }
+                final Intent send;
+                if (uris.size() == 1) {
+                    send = new Intent(Intent.ACTION_SEND);
+                    send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+                } else {
+                    send = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                    send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                }
+                send.setType(common);
+                String subject = title == null ? "" : title.trim();
+                if (!subject.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                String body = shareBody(text, url);
+                if (!body.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, body);
+                android.content.ClipData clip = android.content.ClipData.newRawUri("", uris.get(0));
+                for (int i = 1; i < uris.size(); i++) {
+                    clip.addItem(new android.content.ClipData.Item(uris.get(i)));
+                }
+                send.setClipData(clip);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final int count = uris.size();
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            startActivity(Intent.createChooser(send, null));
+                            Log.i(TAG, "share sheet opened for " + count + " file(s)");
+                        } catch (Throwable t) {
+                            Log.i(TAG, "share of files could not start: " + t);
+                        }
+                    }
+                });
+            } catch (Throwable t) {
+                Log.i(TAG, "share of files failed: " + t);
+            }
+        }
+
+        /** The screen stays on while the page holds a wake lock, and only while this window is in front. */
+        @JavascriptInterface
+        public void keepScreenOn(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) {
+                        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
+                    Log.i(TAG, "screen " + (on ? "kept on" : "released") + " at the page's request");
+                }
+            });
+        }
+    }
+
+    /**
+     * The text a share carries: the page's text, then its link on a line of its own. A link to a page
+     * inside the app (the app's own origin) is dropped, because it means nothing to the person it is sent
+     * to, and one the text already contains is not repeated. Capped, since an intent extra travels through
+     * a binder transaction of about a megabyte.
+     */
+    /** The MIME type of a file the share sheet may carry, or null. A short list on purpose. */
+    static String allowedShareType(String type) {
+        if (type == null) return null;
+        String t = type.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
+        switch (t) {
+            case "image/png": case "image/jpeg": case "image/webp": case "image/gif":
+            case "application/pdf":
+            case "audio/mpeg": case "audio/mp4": case "audio/ogg": case "audio/wav": case "audio/webm":
+            case "text/plain":
+                return t;
+            default:
+                return null;
+        }
+    }
+
+    private static String extensionFor(String type) {
+        switch (type) {
+            case "image/png": return "png";
+            case "image/jpeg": return "jpg";
+            case "image/webp": return "webp";
+            case "image/gif": return "gif";
+            case "application/pdf": return "pdf";
+            case "audio/mpeg": return "mp3";
+            case "audio/mp4": return "m4a";
+            case "audio/ogg": return "ogg";
+            case "audio/wav": return "wav";
+            case "audio/webm": return "webm";
+            default: return "txt";
+        }
+    }
+
+    /**
+     * A file name that is safe to write and to show: no path (a name like ../../x keeps only x), letters and
+     * digits of any script plus . _ - and space, no leading dots, at most 80 characters, and an extension
+     * rebuilt from the file's allowed type, so a name that says .exe on an image is saved as .png.
+     */
+    static String safeShareName(String name, String type) {
+        String n = name == null ? "" : name;
+        int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
+        if (slash >= 0) n = n.substring(slash + 1);
+        n = n.replaceAll("[^\\p{L}\\p{N}._ -]", "_").trim();
+        int dot = n.lastIndexOf('.');
+        if (dot > 0) n = n.substring(0, dot);
+        while (n.startsWith(".")) n = n.substring(1);
+        if (n.length() > 80) n = n.substring(0, 80);
+        n = n.trim();
+        if (n.isEmpty()) n = "nur";
+        return n + "." + extensionFor(type);
+    }
+
+    /** Shared files older than a day are removed: they are copies the person already sent. */
+    private static void tidySharedFiles(File dir) {
+        File[] batches = dir.listFiles();
+        if (batches == null) return;
+        long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+        for (File b : batches) {
+            if (b.lastModified() >= cutoff) continue;
+            File[] files = b.listFiles();
+            if (files != null) {
+                for (File f : files) f.delete();
+            }
+            b.delete();
+        }
+    }
+
+    static String shareBody(String text, String url) {
+        String t = text == null ? "" : text.trim();
+        String u = url == null ? "" : url.trim();
+        String inside = "https://" + ORIGIN_HOST;
+        if (u.regionMatches(true, 0, inside, 0, inside.length())) u = "";
+        String s = t.isEmpty() ? u : (u.isEmpty() || t.contains(u)) ? t : t + "\n" + u;
+        return s.length() > 50000 ? s.substring(0, 50000) : s;
+    }
+
+    private static final String PLATFORM_SHIMS =
+            "(function(){try{"
+          + "var B=window.NurPlatform;if(!B||window.__nurShims)return;window.__nurShims=1;"
+          + "var nav=window.navigator;"
+          + "if(!nav.share){"
+          + "var TYPES=/^(image\\/(png|jpeg|webp|gif)|application\\/pdf|audio\\/(mpeg|mp4|ogg|wav|webm)|text\\/plain)$/;"
+          + "var typeOf=function(f){return String((f&&f.type)||'').split(';')[0].toLowerCase();};"
+          + "var filesOk=function(fs){if(!fs||!fs.length)return true;if(fs.length>10)return false;var n=0;for(var i=0;i<fs.length;i++){if(!TYPES.test(typeOf(fs[i])))return false;n+=fs[i].size||0;}return n<=8*1024*1024;};"
+          + "var hasData=function(d){return !!d&&!!(d.title||d.text||d.url||(d.files&&d.files.length));};"
+          + "var readFile=function(f){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){var s=String(r.result);ok({name:String(f.name||'file'),type:typeOf(f),data:s.slice(s.indexOf(',')+1)});};r.onerror=function(){no(r.error||new Error('The file could not be read'));};r.readAsDataURL(f);});};"
+          + "nav.canShare=function(d){return hasData(d)&&filesOk(d.files);};"
+          + "nav.share=function(d){return new Promise(function(ok,no){"
+          + "if(!hasData(d)){no(new TypeError('Invalid share data'));return;}"
+          + "if(!filesOk(d.files)){no(new TypeError('These files cannot be shared here'));return;}"
+          + "var T=String(d.title||''),X=String(d.text||''),U=String(d.url||'');"
+          + "if(!d.files||!d.files.length){try{B.share(T,X,U);ok();}catch(e){no(e);}return;}"
+          + "Promise.all(Array.prototype.map.call(d.files,readFile)).then(function(list){B.shareFiles(T,X,U,JSON.stringify(list));ok();},no);});};"
+          + "}"
+          + "if(!('wakeLock' in nav)){"
+          + "var held=[];"
+          + "var on=false;"
+          + "var sync=function(){var want=held.length>0;if(want===on)return;on=want;try{B.keepScreenOn(want);}catch(e){}};"
+          + "var drop=function(s){var i=held.indexOf(s);if(i<0)return false;held.splice(i,1);sync();return true;};"
+          + "var fire=function(s){var ev={type:'release',target:s};try{if(typeof s.onrelease==='function')s.onrelease(ev);}catch(e){}s._l.slice().forEach(function(f){try{f(ev);}catch(e){}});};"
+          + "var make=function(){var s={type:'screen',released:false,onrelease:null,_l:[],"
+          + "addEventListener:function(t,f){if(t==='release')s._l.push(f);},"
+          + "removeEventListener:function(t,f){var i=s._l.indexOf(f);if(i>=0)s._l.splice(i,1);},"
+          + "release:function(){return new Promise(function(ok){if(drop(s)){s.released=true;fire(s);}ok();});}};return s;};"
+          + "nav.wakeLock={request:function(t){return new Promise(function(ok,no){"
+          + "if(t!=='screen'){no(new TypeError(\"The provided value '\"+t+\"' is not a valid enum value of type WakeLockType.\"));return;}"
+          + "if(document.visibilityState==='hidden'){var e=new Error('Wake Lock is only available for visible documents');e.name='NotAllowedError';no(e);return;}"
+          + "var s=make();held.push(s);sync();ok(s);});}};"
+          + "document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){held.slice().forEach(function(s){if(drop(s)){s.released=true;fire(s);}});}});"
+          + "}"
+          + "}catch(e){}})()";
+
+    private void installPlatformShims(WebView view) {
+        view.evaluateJavascript(PLATFORM_SHIMS, null);
     }
 
     /**
@@ -369,9 +791,9 @@ public class MainActivity extends Activity {
                     }
                 });
 
-        // The bars are hidden, so the page gets the whole screen. The one inset
-        // that must still be respected is the keyboard: it takes the bottom of
-        // the screen, so the page is lifted above it instead of being covered.
+        // The bars are shown, transparent, over a window that is laid out edge to edge. The page is kept
+        // clear of them, of a cutout, and of the keyboard: the keyboard takes the bottom of the screen, so
+        // the page is lifted above it instead of being covered.
         ViewCompat.setOnApplyWindowInsetsListener(root, new androidx.core.view.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsetsCompat onApplyWindowInsets(View v, WindowInsetsCompat insets) {
@@ -408,14 +830,14 @@ public class MainActivity extends Activity {
                 // too; nothing in the page has to compute an inset of its own.
                 insetTop = top;
                 insetBottom = bottom;
-                insetLeft = cutoutLeft;
-                insetRight = cutoutRight;
+                // A bar can sit on a side too: the navigation bar does in landscape and in a split window
+                // on a tablet or a foldable, and the page has to clear it there the way it clears a cutout.
+                // (The log line above keeps naming the cutout alone, as the gate reads it.)
+                insetLeft = Math.max(cutoutLeft, insets.getInsets(WindowInsetsCompat.Type.systemBars()).left);
+                insetRight = Math.max(cutoutRight, insets.getInsets(WindowInsetsCompat.Type.systemBars()).right);
                 applyWebInsets();
-                // Nothing hides the bars from here. When a swipe brings them
-                // back, Android draws them over the page for a few seconds and
-                // takes them away itself; hiding them at this point would kill
-                // the swipe before he could reach anything on them. They are
-                // hidden again on the next resume, focus or rotation.
+                // Nothing here hides the bars: they stay shown (see goFullScreen), so there is no swipe to
+                // bring them back and nothing to re-hide.
                 return insets;
             }
         });
@@ -431,6 +853,105 @@ public class MainActivity extends Activity {
     }
 
     private int insetTop = 0, insetBottom = 0, insetLeft = 0, insetRight = 0;
+
+    static final String ORIGIN_HOST = "appassets.androidplatform.net";
+
+    /**
+     * True when this navigation was taken away from the WebView: handed to another app, or dropped. A
+     * page on the app's own origin, and the blob:/data:/about: addresses the site makes for itself, load
+     * here as before.
+     */
+    private boolean keepOutsideLinksOutside(Uri u) {
+        if (u == null) return false;
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if ("https".equals(scheme) && ORIGIN_HOST.equalsIgnoreCase(u.getHost())) return false;
+        if ("blob".equals(scheme) || "data".equals(scheme) || "about".equals(scheme)
+                || "javascript".equals(scheme)) return false;
+        boolean handOff = "http".equals(scheme) || "https".equals(scheme) || "mailto".equals(scheme)
+                || "tel".equals(scheme) || "sms".equals(scheme);
+        if (!handOff) {
+            Log.i(TAG, "navigation dropped: " + scheme + ": is not something this app opens");
+            return true;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
+            Log.i(TAG, "navigation left the app: " + u);
+        } catch (Throwable t) {
+            Log.i(TAG, "navigation to " + u + " had no app to open it: " + t);
+        }
+        return true;
+    }
+
+    /** Throws a WebView away for good: detached first, which destroy() requires, then destroyed. */
+    private void discardWeb(WebView w) {
+        if (w == null) return;
+        try {
+            w.stopLoading();
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (root != null) root.removeView(w);
+        } catch (Throwable ignored) {
+        }
+        try {
+            w.destroy();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The renderer died: nothing in the old WebView can be used again. Build a new one on the next turn. */
+    private void rebuildWeb() {
+        final WebView dead = web;
+        web = null;
+        pageCommitted = false;
+        // A wake lock the dead page held died with it; its flag must not keep the screen on for ever.
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The sound lived in the dead page. A service still holding the CPU and a notification for it
+        // would be carrying nothing.
+        if (PlaybackService.isRunning()) {
+            PlaybackService.stop(this);
+        }
+        discardWeb(dead);
+        if (cover != null && root != null) {
+            try {
+                root.removeView(cover);
+            } catch (Throwable ignored) {
+            }
+            cover = null;
+        }
+        if (root == null) return;
+        root.post(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null && !isFinishing() && !isDestroyed()) {
+                    createWeb();
+                }
+            }
+        });
+    }
+
+    private boolean resumed;
+    private long lastExitAsk;
+
+    /**
+     * The service calls this when playback has ended. The page was left running behind the screen only
+     * so the sound could carry on; if the app is still behind, let it sleep now (onPause() could not,
+     * because the sound was playing then).
+     */
+    void playbackEnded() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (!resumed && web != null) {
+                        web.onPause();
+                        Log.i(TAG, "lifecycle web paused: playback ended behind the screen");
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
 
     /** Puts the bars' space on the WebView itself, where a page cannot paint over it. */
     private void applyWebInsets() {
@@ -460,8 +981,23 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
+        // The site is served from the https origin above, never from file://, so nothing here needs the
+        // WebView to read the phone's files by path. (content:// stays on: the file chooser's results.)
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        try {
+            s.setSaveFormData(false);   // deprecated, and still what stops Android 7 and earlier keeping form entries
+        } catch (Throwable ignored) {
+        }
+        // The page owns its theme. On Android 10-12 a WebView in a dark activity theme can darken a page it
+        // judges to have no dark support of its own, on top of the dark the page already paints; off, the
+        // colours on screen are the colours designed. (Android 13+ has no such default.)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.SDK_INT < 33) {
+            try {
+                s.setForceDark(WebSettings.FORCE_DARK_OFF);
+            } catch (Throwable ignored) {
+            }
+        }
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(s.getUserAgentString() + " Nur/" + BuildConfig.VERSION_NAME);
 
@@ -470,7 +1006,14 @@ public class MainActivity extends Activity {
                         new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)))
                 .build();
         readBundleStamp();
+        // Nur has no sign-in and nothing to fill in. Without this, an autofill service is shown what the person
+        // types into the page (a search, a note), and may draw its own suggestion list over the keyboard.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
         web.addJavascriptInterface(new Probe(), "NurProbe");
+        web.addJavascriptInterface(new PageSurface(), "NurSurface");
+        web.addJavascriptInterface(new PlatformBridge(), "NurPlatform");
         web.addJavascriptInterface(new Prayer(), "NurPrayer");
         web.addJavascriptInterface(new Playback(), "NurPlayback");
         // The service sends the notification's buttons back through this, and reads it to decide
@@ -516,6 +1059,31 @@ public class MainActivity extends Activity {
                 return assetLoader.shouldInterceptRequest(u);
             }
 
+            /* The bridges this WebView carries (NurProbe, NurPrayer, NurPlayback) are visible to whatever page
+               is loaded in it. The site is the only page that should ever be here, so a link that leaves the
+               app's own origin goes to the person's browser (or mail or phone app) instead of replacing the
+               site in this window, bridges and all. Only the main frame is judged; frames inside the site are
+               the site's own business. */
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                if (request == null || !request.isForMainFrame()) return false;
+                return keepOutsideLinksOutside(request.getUrl());
+            }
+
+            /* The renderer is a separate process and Android takes it back whenever memory is short, most
+               often while the app is behind another one. Left unhandled, the host process is killed with it
+               (the default since Android 8), and with the process goes the playback that was carrying on
+               behind the screen. So the dead view is thrown away and a fresh one is pointed at the site. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                Log.i(TAG, "renderer gone: crashed=" + (detail != null && detail.didCrash())
+                        + ", rebuilding the WebView");
+                if (view == web) {
+                    rebuildWeb();
+                }
+                return true;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "loaded=" + url + " innerWidth=" + view.getWidth());
@@ -545,6 +1113,8 @@ public class MainActivity extends Activity {
                         value -> Log.i(TAG, "page build " + value));
                 runGateProbe();
                 runBackProbe(url);
+                watchSurface(view);
+                installPlatformShims(view);
             }
 
             @Override
@@ -570,18 +1140,7 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
         applyWebInsets();
 
-        /* The page's own account of itself: what it painted, how many cards, which build, and which
-           theme it chose against which theme the system reports. Without a bridge those lines are
-           written into nothing, and the question "did the page and the phone agree" can only be
-           answered by looking at a screenshot. Logged under this app's own tag so a device log can
-           be read without knowing a browser's tags. */
-        web.addJavascriptInterface(new Object() {
-            @android.webkit.JavascriptInterface
-            public void report(String line) {
-                Log.i(TAG, "probe " + line);
-                followPageTheme(line);
-            }
-        }, "NurProbe");
+        // NurProbe is registered once, above; see Probe.
         // The sheet that holds the screen until the page has drawn is the
         // launch surface itself, not a flat fill: the mark stays where it was
         // instead of disappearing for the length of the page load.
@@ -643,10 +1202,19 @@ public class MainActivity extends Activity {
                 callback.invoke(origin, true, false);
                 return;
             }
-            pendingGeoOrigin = origin;
-            pendingGeoCallback = callback;
+            pendingGeo.add(new GeoAsk(origin, callback));
+            if (pendingGeo.size() > 1) {
+                Log.i(TAG, "a second location request arrived while Android's dialog is up; it is answered with the first");
+                return;
+            }
             Log.i(TAG, "page asked for the device location; asking Android for coarse location");
             requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION }, REQ_GEO);
+        }
+
+        /** The page withdrew its request (it navigated away, or gave up): nothing is left to answer. */
+        @Override
+        public void onGeolocationPermissionsHidePrompt() {
+            pendingGeo.clear();
         }
 
         /**
@@ -748,6 +1316,17 @@ public class MainActivity extends Activity {
             if (!dir.exists() && !dir.mkdirs()) {
                 throw new java.io.IOException("cannot create " + dir);
             }
+            // The page has had yesterday's photos for a day by now; every one kept is storage the person
+            // cannot see or free from outside the app.
+            File[] old = dir.listFiles();
+            if (old != null) {
+                long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+                for (File f : old) {
+                    if (f.isFile() && f.lastModified() < cutoff && f.delete()) {
+                        Log.i(TAG, "camera=removed an old photo " + f.getName());
+                    }
+                }
+            }
             File photo = new File(dir, "photo-" + System.currentTimeMillis() + ".jpg");
             out = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photo);
         } catch (Throwable t) {
@@ -832,11 +1411,10 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_GEO) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
             Log.i(TAG, "android permission ACCESS_COARSE_LOCATION granted=" + ok);
-            if (pendingGeoCallback != null) {
-                pendingGeoCallback.invoke(pendingGeoOrigin, ok, false);
+            for (GeoAsk ask : pendingGeo) {
+                ask.callback.invoke(ask.origin, ok, false);
             }
-            pendingGeoCallback = null;
-            pendingGeoOrigin = null;
+            pendingGeo.clear();
             return;
         }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
@@ -1194,11 +1772,6 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * The back-button proof: with --ez nur_back_probe true the page is given
-     * one more history entry, the gate presses the system back button, and the
-     * log shows the app walking that entry back instead of closing.
-     */
-    /**
      * The gate can ask for the back-button proof again in the instance that is
      * already running. Without this, a restart between the first push and the
      * press leaves the app with no history to walk, and the press leaves the
@@ -1214,6 +1787,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The back-button proof: with --ez nur_back_probe true the page is given
+     * one more history entry, the gate presses the system back button, and the
+     * log shows the app walking that entry back instead of closing.
+     */
     private void runBackProbe(String url) {
         Intent intent = getIntent();
         if (intent == null || !intent.getBooleanExtra("nur_back_probe", false)) {
@@ -1256,22 +1834,12 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Immersive: both bars hidden, and an edge swipe brings them back for a
-     * moment before they hide themselves again. Applied on every focus change,
-     * so a dialog or the keyboard cannot leave the app in a windowed state.
-     */
-    /**
      * Keep Android 12's splash on screen until the page has drawn its first
      * content. It is the one screen before the app, and without this it hands
      * over to the WebView's black first surface. androidx.core.splashscreen is
      * the only public route to the platform's keep-on-screen condition, so that
      * is what this uses, on API 31 and up only.
-     /**
-     * The opening screen's mark: the fill, and the mark in a square box of
-     * 0.296 of the shorter side, contained. The same rule the page uses, so
-     * the native screen and the page agree on size on any phone.
      */
-
     private void holdSplashUntilPageDraws() {
         if (Build.VERSION.SDK_INT < 31) {
             return;
@@ -1298,14 +1866,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Lays the window out edge to edge with the system bars shown and transparent (see the comment
+     * inside for why they are not hidden). Applied on every focus change, resume and configuration
+     * change, so a dialog or the keyboard cannot leave the window in another state.
+     */
     private void goFullScreen() {
         WindowInsetsControllerCompat c =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        // Both bars are hidden, so the store gets the whole screen. A swipe
-        // from the edge brings them back the way Android does it: as a
-        // temporary overlay that goes away by itself, and never by the app
-        // snatching them off the screen while he is reaching for them. That is
-        // why the inset listener below no longer hides them again.
         // The bars stay visible. Hiding them is what raised Android's "Viewing full screen - to exit,
         // swipe down from the top" hint over the app at launch (frame at +1910 ms in opening run
         // 48048736209), and that hint was the first thing a person saw when opening the app. The store
@@ -1313,8 +1881,8 @@ public class MainActivity extends Activity {
         // exactly what they take, so nothing is drawn under them.
         c.show(WindowInsetsCompat.Type.systemBars());
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
-        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        // Transparent bars, with icons that suit the surface under them (see applyBarAppearance).
+        applyBarAppearance(surfaceColour());
     }
 
     @Override
@@ -1344,6 +1912,17 @@ public class MainActivity extends Activity {
             Log.i(TAG, "back=walking history, url before=" + web.getUrl());
             web.goBack();
         } else {
+            // Leaving ends the recitation (the page is the player, and goes with the activity), so a stray
+            // press on the last screen must not do it. While audio plays, the first press asks and the
+            // second, within two seconds, leaves. With nothing playing, back leaves at once as it always did.
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (PlaybackService.isRunning() && now - lastExitAsk > 2000) {
+                lastExitAsk = now;
+                Log.i(TAG, "exit confirm: asked once because audio is playing");
+                android.widget.Toast.makeText(this, R.string.back_again_to_exit,
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
             Log.i(TAG, "back=no history, leaving the app");
             super.onBackPressed();
         }
@@ -1393,6 +1972,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         Log.i(TAG, "lifecycle resume");
         // Coming back from the camera, the picker or the settings page: the
         // bars are hidden again here, so the store is full screen every time it
@@ -1407,6 +1987,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         Log.i(TAG, "lifecycle pause");
+        resumed = false;
         Updater.onPause();
         // Paired with onResume(), so the WebView's own pause is what the page
         // sees, and its own resume is what brings the page back.
@@ -1437,8 +2018,20 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        // The service outlives this activity while sound is playing, and must not hold a dead one.
-        PlaybackService.host = null;
+        // The page is the player. With this activity gone there is no WebView and no sound left to carry, so
+        // the service must not outlive it holding the CPU and a notification whose buttons reach nothing -
+        // and it must not hold a dead activity. Only the activity that registered itself clears the slot: a
+        // newer one may already have taken it.
+        if (PlaybackService.host == this) {
+            PlaybackService.host = null;
+            if (PlaybackService.isRunning()) {
+                PlaybackService.stop(this);
+            }
+        }
+        // A WebView that is never destroyed keeps its renderer, its audio and the activity that made it.
+        WebView w = web;
+        web = null;
+        discardWeb(w);
         super.onDestroy();
     }
 }

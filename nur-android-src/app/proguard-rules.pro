@@ -1,1 +1,1 @@
-# Almahdy ships no obfuscation.
+# Nur ships no obfuscation.

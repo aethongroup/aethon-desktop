@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The downloaded update, handed to the system installer (Updater). -->
     <external-files-path name="updates" path="Download/" />
-    <cache-path name="cache" path="." />
+    <!-- The camera button's photo, written by the camera app (MainActivity.launchCamera). The provider used
+         to cover the whole cache directory (path="."), which let any URI it ever hands out name any file in
+         the cache; now it covers exactly the folders below. -->
+    <cache-path name="camera" path="camera/" />
+    <!-- Files the page asked the share sheet to carry (MainActivity.PlatformBridge.shareFiles): a verse card,
+         a PDF. One folder per share, removed after a day. -->
+    <cache-path name="shared" path="shared/" />
 </paths>

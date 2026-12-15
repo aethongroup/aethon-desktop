@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -25,9 +26,13 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
+import java.util.Locale;
 
 /**
  * Nur updates itself inside the app. It asks the public release list for the
@@ -59,13 +64,17 @@ final class Updater {
     private static final String PRODUCT = "nur";
     private static final String PLATFORM = "android";
 
-    private static boolean askedThisRun = false;
-    private static boolean checking = false;
+    // These are written from the check's worker thread and read on the main thread, so they are volatile:
+    // a plain static can be read stale on the other thread, and "checking" stuck true means no later check.
+    private static volatile boolean askedThisRun = false;
+    private static volatile boolean checking = false;
     // The install the person already said yes to, waiting for something outside the app: the
     // "install unknown apps" switch, or the app being in front again. Static on purpose, one update at
     // a time; a killed process asks again, which is the honest outcome.
-    private static File pendingApk = null;
-    private static boolean inFront = false;
+    private static volatile File pendingApk = null;
+    private static volatile boolean inFront = false;
+    // A download this run started and has not seen finish. The cleanup of old installers waits for it.
+    private static volatile boolean downloading = false;
 
     private Updater() {
     }
@@ -73,6 +82,8 @@ final class Updater {
     private static final class Release {
         String version;
         String apkUrl;
+        // Hex SHA-256 of the APK, as the row carries it. Empty when the row has none.
+        String sha256 = "";
     }
 
     static void onPause() {
@@ -103,8 +114,13 @@ final class Updater {
             @Override
             public void run() {
                 Release rel = null;
+                boolean newer = false;
                 try {
+                    tidyOldDownloads(act);
                     rel = newestRelease();
+                    // Inside the try on purpose: a version this app cannot read is a check that could not
+                    // measure, not a reason to take the whole process down from a worker thread.
+                    newer = rel != null && isNewer(rel.version, BuildConfig.VERSION_NAME);
                 } catch (Throwable t) {
                     // Not "up to date". A check that read nothing has not measured anything, and it
                     // says which path it looked for rather than leaving a quiet line that reads like a
@@ -113,8 +129,7 @@ final class Updater {
                     Log.i(TAG, "update check could not measure: " + t);
                 }
                 checking = false;
-                if (rel == null) return;
-                if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) return;
+                if (!newer) return;
                 Log.i(TAG, "update available " + rel.version + " (installed "
                         + BuildConfig.VERSION_NAME + ")");
                 final Release found = rel;
@@ -128,6 +143,31 @@ final class Updater {
         }).start();
     }
 
+    /**
+     * Installers this app already used are dead weight in its own storage: every update left its APK
+     * behind, for ever. Anything named Nur-<version>.apk whose version is not newer than the one that is
+     * installed has done its job. Nothing is touched while a download is running or an install is
+     * waiting for the person, because those files are in use.
+     */
+    private static void tidyOldDownloads(Activity act) {
+        try {
+            if (downloading || pendingApk != null) return;
+            File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            File[] files = dir == null ? null : dir.listFiles();
+            if (files == null) return;
+            for (File f : files) {
+                String n = f.getName();
+                if (!n.startsWith("Nur-") || !n.endsWith(".apk")) continue;
+                String v = n.substring(4, n.length() - 4);
+                if (!isNewer(v, BuildConfig.VERSION_NAME) && f.delete()) {
+                    Log.i(TAG, "update cleanup: removed the used installer " + n);
+                }
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "update cleanup skipped: " + t);
+        }
+    }
+
     /** The keys a JSON object actually carries, for a message that says what was there. */
     private static String keys(JSONObject o) {
         StringBuilder sb = new StringBuilder("{");
@@ -137,6 +177,15 @@ final class Updater {
             sb.append(it.next());
         }
         return sb.append("}").toString();
+    }
+
+    /**
+     * A value that ends up in a file name or a download address: letters, digits and . _ + - only, and no
+     * "..". The row comes from a feed this app does not control, and a version of "1.0/../../x" must not
+     * become a path.
+     */
+    private static boolean safeSegment(String s) {
+        return s != null && s.matches("[0-9A-Za-z._+\\-]{1,120}") && !s.contains("..");
     }
 
     private static Release newestRelease() throws Exception {
@@ -172,19 +221,31 @@ final class Updater {
         String tag = entry.optString("tag", "");
         String file = entry.optString("file", "");
         String url = entry.optString("url", "");
+        String sha256 = entry.optString("sha256", "");
         // The release asset, not the router: see RELEASE_BASE. A row that names no tag or no file keeps the
         // url it came with, because a fallback that guesses an address is worse than one that reports the
         // row it cannot use.
         if (!tag.isEmpty() && !file.isEmpty()) {
+            if (!safeSegment(tag) || !safeSegment(file)) {
+                throw new Exception("the router's row names a tag or file this app will not put in an address: "
+                        + tag + " / " + file);
+            }
             url = RELEASE_BASE + tag + "/" + file;
         }
         if (version.isEmpty() || url.isEmpty()) {
             throw new Exception("products." + PRODUCT + ".platforms." + PLATFORM
                     + " carries no version or no url; it has " + keys(entry));
         }
+        if (!safeSegment(version)) {
+            throw new Exception("the router's row names a version this app will not use in a file name: " + version);
+        }
+        if (!url.startsWith("https://")) {
+            throw new Exception("the router's row names a download that is not https: " + url);
+        }
         Release rel = new Release();
         rel.version = version;
         rel.apkUrl = url;
+        rel.sha256 = sha256 == null ? "" : sha256.trim();
         Log.i(TAG, "release list: " + PRODUCT + " " + PLATFORM + " " + version + " at " + url);
         return rel;
     }
@@ -208,12 +269,14 @@ final class Updater {
         for (String b : bits) if (!b.isEmpty()) n++;
         int[] out = new int[n];
         int k = 0;
-        for (String b : bits) if (!b.isEmpty()) out[k++] = Integer.parseInt(b);
+        // A run of digits longer than an int holds used to throw NumberFormatException out of the check's
+        // worker thread, and an uncaught exception on any thread ends the process. It saturates instead.
+        for (String b : bits) if (!b.isEmpty()) out[k++] = b.length() > 9 ? Integer.MAX_VALUE : Integer.parseInt(b);
         return out;
     }
 
     private static void prompt(final Activity act, final Release rel) {
-        if (act.isFinishing()) return;
+        if (act.isFinishing() || act.isDestroyed()) return;
         askedThisRun = true;
         new AlertDialog.Builder(act)
                 .setTitle(act.getString(R.string.update_title))
@@ -230,18 +293,50 @@ final class Updater {
                 .show();
     }
 
+    /** A line on the glass for a failure the person would otherwise never learn about. */
+    private static void tell(Activity act, int message) {
+        try {
+            Toast.makeText(act, message, Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Log.i(TAG, "update message could not be shown: " + t);
+        }
+    }
+
     private static void download(final Activity act, final Release rel) {
         final String fileName = "Nur-" + rel.version + ".apk";
         Log.i(TAG, "update downloading " + rel.apkUrl);
-        DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
-        if (dm == null) return;
-        DownloadManager.Request req = new DownloadManager.Request(Uri.parse(rel.apkUrl));
-        req.setTitle("نور " + rel.version);
-        req.setMimeType("application/vnd.android.package-archive");
-        req.setNotificationVisibility(
-                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, fileName);
-        final long id = dm.enqueue(req);
+        final DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
+        if (dm == null) {
+            tell(act, R.string.update_failed);
+            return;
+        }
+        // DownloadManager will not write over a destination that is already there: it fails the request
+        // with ERROR_FILE_ALREADY_EXISTS. A second try at the same version (the first one cancelled, cut
+        // off, or never installed) then fell through to whatever bytes the first try left. Clear it.
+        File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir != null) {
+            File stale = new File(dir, fileName);
+            if (stale.exists() && !stale.delete()) {
+                Log.i(TAG, "update: could not clear an older " + fileName);
+            }
+        }
+        final long id;
+        try {
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(rel.apkUrl));
+            req.setTitle("نور " + rel.version);
+            req.setMimeType("application/vnd.android.package-archive");
+            req.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, fileName);
+            id = dm.enqueue(req);
+        } catch (Throwable t) {
+            // No external storage, or a download the system refuses to queue: tell the person, because
+            // "update now" followed by nothing looks like a button that does not work.
+            Log.i(TAG, "update download could not start: " + t);
+            tell(act, R.string.update_failed);
+            return;
+        }
+        downloading = true;
 
         BroadcastReceiver done = new BroadcastReceiver() {
             @Override
@@ -251,27 +346,115 @@ final class Updater {
                     context.unregisterReceiver(this);
                 } catch (Throwable ignored) {
                 }
+                downloading = false;
+                // The broadcast is sent when a download fails too, and a failure can leave a half-written
+                // file behind that is not empty. The download's own status is what says it finished.
+                if (!finished(dm, id)) {
+                    Log.i(TAG, "update download did not finish");
+                    tell(act, R.string.update_failed);
+                    return;
+                }
                 File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 File apk = new File(dir, fileName);
                 Log.i(TAG, "update downloaded " + (apk.exists() ? apk.length() : 0) + " bytes");
                 if (!apk.exists() || apk.length() == 0) {
                     Log.i(TAG, "update download produced no file");
+                    tell(act, R.string.update_failed);
                     return;
                 }
-                // Android 10+ refuses to start an activity from an app that is not in front, and the
-                // installer is an activity: started from here with the app in the background it simply
-                // never appears. Keep the file and finish on the next resume.
-                if (!inFront) {
-                    Log.i(TAG, "update downloaded while the app is behind: installer waits for resume");
-                    pendingApk = apk;
-                    return;
-                }
-                install(act, apk);
+                verifyThenInstall(act, apk, rel.sha256);
             }
         };
         ContextCompat.registerReceiver(act, done,
                 new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
                 ContextCompat.RECEIVER_EXPORTED);
+    }
+
+    /**
+     * Did this download end in STATUS_SUCCESSFUL? A query that cannot be answered is not a failure: the
+     * file's own size and digest are still checked after it.
+     */
+    private static boolean finished(DownloadManager dm, long id) {
+        Cursor c = null;
+        try {
+            c = dm.query(new DownloadManager.Query().setFilterById(id));
+            if (c == null || !c.moveToFirst()) return false;
+            int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                Log.i(TAG, "update download status=" + status + " reason="
+                        + c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)));
+            }
+            return status == DownloadManager.STATUS_SUCCESSFUL;
+        } catch (Throwable t) {
+            Log.i(TAG, "update download status could not be read: " + t);
+            return true;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    /**
+     * The digest is read off the main thread (an APK is tens of megabytes), and the install is handed
+     * back to it. A file that is not the bytes the feed named is deleted and never reaches the installer.
+     */
+    private static void verifyThenInstall(final Activity act, final File apk, final String sha256) {
+        final Handler ui = new Handler(Looper.getMainLooper());
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String problem = digestProblem(apk, sha256);
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (problem != null) {
+                            Log.i(TAG, "update refused: " + problem);
+                            if (!apk.delete()) Log.i(TAG, "update: could not remove " + apk.getName());
+                            tell(act, R.string.update_corrupt);
+                            return;
+                        }
+                        // Android 10+ refuses to start an activity from an app that is not in front, and
+                        // the installer is an activity: started from here with the app in the background
+                        // it simply never appears. Keep the file and finish on the next resume.
+                        if (!inFront) {
+                            Log.i(TAG, "update downloaded while the app is behind: installer waits for resume");
+                            pendingApk = apk;
+                            return;
+                        }
+                        install(act, apk);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /**
+     * null when the file is what the feed named, or when the feed named nothing to compare it with (then
+     * Android's own check - an update must be signed by the key of the app it replaces - is the only
+     * guard, and the log says so). Otherwise, the reason the file is refused.
+     */
+    private static String digestProblem(File apk, String sha256) {
+        String want = sha256 == null ? "" : sha256.trim().toLowerCase(Locale.ROOT);
+        if (want.startsWith("sha256:")) want = want.substring(7);
+        if (!want.matches("[0-9a-f]{64}")) {
+            Log.i(TAG, "update: the feed row carries no usable sha256, so the file is not compared with one");
+            return null;
+        }
+        try (InputStream in = new FileInputStream(apk)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : md.digest()) hex.append(String.format("%02x", b));
+            String got = hex.toString();
+            if (got.equals(want)) {
+                Log.i(TAG, "update verified: sha256 " + got);
+                return null;
+            }
+            return "the file's sha256 is " + got + " but the feed names " + want;
+        } catch (Throwable t) {
+            return "the file could not be hashed: " + t;
+        }
     }
 
     private static boolean canInstall(Activity act) {
@@ -290,12 +473,19 @@ final class Updater {
             act.startActivity(settings);
             return;
         }
-        Uri uri = FileProvider.getUriForFile(act,
-                act.getPackageName() + ".fileprovider", apk);
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(uri, "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        Log.i(TAG, "update installer starting for " + apk.getName() + " (" + apk.length() + " bytes)");
-        act.startActivity(i);
+        try {
+            Uri uri = FileProvider.getUriForFile(act,
+                    act.getPackageName() + ".fileprovider", apk);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            Log.i(TAG, "update installer starting for " + apk.getName() + " (" + apk.length() + " bytes)");
+            act.startActivity(i);
+        } catch (Throwable t) {
+            // No installer on the phone, or a file the provider will not name: say so instead of ending
+            // the process from a click handler.
+            Log.i(TAG, "update installer could not start: " + t);
+            tell(act, R.string.update_failed);
+        }
     }
 }

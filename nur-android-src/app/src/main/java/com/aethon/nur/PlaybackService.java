@@ -5,8 +5,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -16,6 +19,7 @@ import android.os.PowerManager;
 import android.util.Log;
 
 import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
 
 /**
  * The one background thing Nur has, and it exists only while audio is playing.
@@ -46,6 +50,15 @@ public class PlaybackService extends Service {
     private static final String ACTION_START = "com.aethon.nur.playback.START";
     private static final String ACTION_UPDATE = "com.aethon.nur.playback.UPDATE";
     private static final String ACTION_STOP = "com.aethon.nur.playback.STOP";
+    // The notification's own button. It is NOT ACTION_STOP: that one is the page telling the service the
+    // sound has stopped (NurPlayback.stop()), and it ends the service. The button has to ask the page to
+    // pause, the same way the lock screen's pause does; wired to ACTION_STOP it ended the service and
+    // left the page playing with nothing holding it.
+    private static final String ACTION_REMOTE_PAUSE = "com.aethon.nur.playback.REMOTE_PAUSE";
+    // The CPU is held for at most this long without a fresh command from the page (every verse sends one).
+    // It only matters if the service is ever orphaned: a wake lock with no timeout is held until the
+    // process dies.
+    private static final long WAKE_LOCK_MS = 6L * 60 * 60 * 1000;
     private static final String EXTRA_TITLE = "title";
     private static final String EXTRA_ARTIST = "artist";
 
@@ -54,6 +67,101 @@ public class PlaybackService extends Service {
     private String title = "نور";
     private String artist = "";
     private static volatile boolean running;
+
+    // Headphones pulled out, a Bluetooth speaker gone: Android announces it with a broadcast and expects the
+    // player to pause, or the recitation comes out of the phone's own speaker, loud, wherever the person is
+    // standing. It is a protected system broadcast, registered only while this service is playing.
+    private final BroadcastReceiver noisy = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null && AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                Log.i(TAG, "audio route lost (headphones or speaker gone); asking the page to pause");
+                transport("pause");
+            }
+        }
+    };
+    private boolean noisyRegistered;
+
+    // A phone call ringing or connected, or a VoIP call (WhatsApp and the like) taking the audio: the
+    // recitation pauses and is NOT resumed on its own - the person presses play when they are done. This
+    // watches the audio MODE, which needs no permission and no audio focus. (Focus was the other way to
+    // hear of a call, and it is not used: if the WebView asks for focus itself, this service would lose it
+    // to the page it is serving and pause the recitation by its own hand.) Android 12 and later only; on
+    // earlier versions there is nothing to listen to and playback carries on as it always did.
+    private Object callWatch;
+
+    private static final class CallWatch implements AudioManager.OnModeChangedListener {
+        private final PlaybackService service;
+
+        CallWatch(PlaybackService service) {
+            this.service = service;
+        }
+
+        @Override
+        public void onModeChanged(int mode) {
+            if (mode != AudioManager.MODE_NORMAL) {
+                Log.i(TAG, "a call took the audio (mode " + mode + "); asking the page to pause");
+                service.transport("pause");
+            }
+        }
+    }
+
+    private void watchCalls() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || callWatch != null) {
+            return;
+        }
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) {
+                return;
+            }
+            CallWatch w = new CallWatch(this);
+            am.addOnModeChangedListener(getMainExecutor(), w);
+            callWatch = w;
+        } catch (Throwable t) {
+            Log.i(TAG, "call watch could not start: " + t);
+        }
+    }
+
+    private void unwatchCalls() {
+        Object w = callWatch;
+        callWatch = null;
+        if (w == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                am.removeOnModeChangedListener((AudioManager.OnModeChangedListener) w);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void watchRoute() {
+        if (noisyRegistered) {
+            return;
+        }
+        try {
+            ContextCompat.registerReceiver(this, noisy,
+                    new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                    ContextCompat.RECEIVER_EXPORTED);
+            noisyRegistered = true;
+        } catch (Throwable t) {
+            Log.i(TAG, "route watch could not start: " + t);
+        }
+    }
+
+    private void unwatchRoute() {
+        if (!noisyRegistered) {
+            return;
+        }
+        noisyRegistered = false;
+        try {
+            unregisterReceiver(noisy);
+        } catch (Throwable ignored) {
+        }
+    }
 
     /** Set by MainActivity while it is alive, cleared when it is destroyed. */
     static volatile MainActivity host;
@@ -141,6 +249,15 @@ public class PlaybackService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (ACTION_REMOTE_PAUSE.equals(action)) {
+            if (running) {
+                transport("pause");
+            } else {
+                // A button on a notification nobody is playing under: there is nothing to pause.
+                stopSelf();
+            }
+            return START_NOT_STICKY;
+        }
         if (intent != null) {
             String t = intent.getStringExtra(EXTRA_TITLE);
             String a = intent.getStringExtra(EXTRA_ARTIST);
@@ -152,27 +269,37 @@ public class PlaybackService extends Service {
             }
         }
         running = true;
-        if (lock != null && !lock.isHeld()) {
-            lock.acquire();
+        // Foreground first: a service started with startForegroundService() has five seconds to call
+        // startForeground(), and everything below it is work that can fail.
+        if (!startInForeground()) {
+            return START_NOT_STICKY;
+        }
+        watchRoute();
+        watchCalls();
+        if (lock != null) {
+            // Not guarded by isHeld(): re-acquiring a non-counted lock restarts its timeout, which is
+            // how a long listening session keeps it alive while a forgotten one lets it go.
+            lock.acquire(WAKE_LOCK_MS);
         }
         setMetadata();
-        startInForeground();
         Log.i(TAG, "playback session running: " + title);
         return START_NOT_STICKY;
     }
 
-    private void startInForeground() {
-        Notification n = build();
+    private boolean startInForeground() {
         try {
+            Notification n = build();
             ServiceCompat.startForeground(this, NOTIFICATION_ID, n,
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                             ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
                             : 0);
+            return true;
         } catch (Throwable e) {
             // A service that cannot come to the foreground must not keep holding a wake lock in the
             // background: that is the shape the product decided against. Stop rather than linger.
             Log.i(TAG, "playback could not be held in the foreground: " + e);
             stopSelf();
+            return false;
         }
     }
 
@@ -206,11 +333,13 @@ public class PlaybackService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Action pause = new Notification.Action.Builder(
                 android.R.drawable.ic_media_pause,
-                getString(R.string.app_name), transportIntent(ACTION_STOP)).build();
+                getString(R.string.playback_pause), transportIntent(ACTION_REMOTE_PAUSE)).build();
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
-        b.setSmallIcon(R.mipmap.ic_launcher)
+        // The status bar draws a small icon from its alpha channel alone, as white. The launcher icon is
+        // an opaque disc, so it came out as a plain white circle; the monochrome layer is the mark itself.
+        b.setSmallIcon(R.mipmap.ic_launcher_monochrome)
                 .setContentTitle(title)
                 .setContentText(artist)
                 .setContentIntent(open)
@@ -248,6 +377,8 @@ public class PlaybackService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        unwatchRoute();
+        unwatchCalls();
         try {
             if (lock != null && lock.isHeld()) {
                 lock.release();
@@ -261,6 +392,12 @@ public class PlaybackService extends Service {
         }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         Log.i(TAG, "playback session stopped");
+        // The page was kept awake behind the screen only for the sake of this service. With it gone,
+        // let the page sleep again instead of running its timers until the person comes back.
+        MainActivity h = host;
+        if (h != null) {
+            h.playbackEnded();
+        }
         super.onDestroy();
     }
 
