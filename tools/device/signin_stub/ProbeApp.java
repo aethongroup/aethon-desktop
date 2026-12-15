@@ -11,6 +11,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 
 import com.getcapacitor.Bridge;
+
+import org.json.JSONObject;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
@@ -158,16 +160,65 @@ public class ProbeApp extends Application {
                             app.getAssets().open("shared" + path));
                 }
                 if (path.startsWith("/api/auth/oauth/datum/authorize")) {
-                    WebResourceResponse r = forward(request.getUrl().toString());
-                    Log.i(TAG, "SIGNIN-STUB answered the authorize navigation from the local stub (status "
-                            + (r == null ? "unreadable" : r.getStatusCode()) + ")");
-                    return r;
+                    // The provider answers with a redirect and commits no page of its own, so the app's
+                    // document is still the current one when the callback arrives - which is the only
+                    // shape the component's handler can work in, and the shape a provider with an
+                    // existing session actually takes. WebResourceResponse refuses a 3xx, so the
+                    // redirect is followed here and the code and state are handed to the page exactly
+                    // where the component would hand them.
+                    String location = authorizeLocation(request.getUrl().toString());
+                    if (location == null) {
+                        Log.i(TAG, "SIGNIN-STUB the stub did not answer the authorize leg with a redirect");
+                        return null;
+                    }
+                    String code = queryParam(location, "code");
+                    String state = queryParam(location, "state");
+                    Log.i(TAG, "SIGNIN-STUB the provider redirected without a page; handing code and state "
+                            + "to the page's own handler (code " + (code == null ? "MISSING" : "present") + ")");
+                    final WebView w = view;
+                    w.post(() -> w.evaluateJavascript(
+                            "window.DatumOAuth&&window.DatumOAuth.finishCode(" + JSONObject.quote(code == null ? "" : code)
+                                    + "," + JSONObject.quote(state == null ? "" : state) + ")",
+                            r -> Log.i(TAG, "SIGNIN-STUB finishCode returned " + r)));
+                    return new WebResourceResponse("text/plain", "UTF-8", 204, "no content",
+                            new HashMap<>(), new ByteArrayInputStream(new byte[0]));
                 }
                 return super.shouldInterceptRequest(view, request);
             } catch (Exception e) {
                 Log.i(TAG, "SIGNIN-STUB could not answer " + request.getUrl() + ": " + e);
                 return super.shouldInterceptRequest(view, request);
             }
+        }
+
+        /** Ask the stub for the authorize leg and read the Location it answers with, following nothing. */
+        private String authorizeLocation(String absolute) throws Exception {
+            String rest = absolute.substring(absolute.indexOf(PRODUCT_HOST) + PRODUCT_HOST.length());
+            HttpURLConnection c = (HttpURLConnection) new URL(STUB + rest).openConnection();
+            c.setRequestMethod("GET");
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            int status = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            Log.i(TAG, "SIGNIN-STUB authorize leg: stub answered " + status
+                    + (loc == null ? " with no Location" : " with a Location"));
+            return (status >= 300 && status < 400) ? loc : null;
+        }
+
+        private static String queryParam(String url, String name) {
+            try {
+                java.net.URI u = java.net.URI.create(url);
+                String q = u.getQuery();
+                if (q == null) return null;
+                for (String part : q.split("&")) {
+                    int eq = part.indexOf('=');
+                    if (eq > 0 && part.substring(0, eq).equals(name)) {
+                        return java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8");
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            return null;
         }
 
         /** A GET with no body, so the stub's own status and Location reach the WebView unchanged. */

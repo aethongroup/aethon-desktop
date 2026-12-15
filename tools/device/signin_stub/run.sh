@@ -112,27 +112,31 @@ fi
 echo "   screen text: $(printf '%s' "${DUMP_TEXT:-UNREADABLE}" | cut -c1-300)"
 
 # ---- the decision -------------------------------------------------------
-python3 - "$WORK/state.json" "$EXPECT" "$EMAIL" "$SIGNED_IN" "$DUMP_TEXT" <<'PY'
+# A planted fault must NAME the failure it planted before it counts as caught. The first version
+# accepted any failure at all, so with a broken pass case both fault cases came back "caught" for the
+# wrong reason - the same lie as a green run that deployed nothing.
+python3 - "$WORK/state.json" "$EXPECT" "$EMAIL" "$FAULT" "$SIGNED_IN" "$DUMP_TEXT" <<'PY'
 import json, sys
 state = json.load(open(sys.argv[1]))
-expect, email, signed_line, dump = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+expect, email, fault, signed_line, dump = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
 local = email.split("@")[0]
-fails = []
-
 auth = state.get("authorize") or []
 tok = state.get("token") or []
 ui = state.get("userinfo") or []
+
 authorize_ok = bool(auth) and auth[0].get("client_id") == "datum_0bcb0c53b9552345" \
     and auth[0].get("redirect_uri") == "https://lucid-aethon.pages.dev/auth" \
     and auth[0].get("code_challenge_method") == "S256" and bool(auth[0].get("code_challenge"))
 token_ok = bool(tok) and tok[0].get("pkce_match") is True
 userinfo_ok = bool(ui) and ui[0].get("ok") is True and ui[0].get("email") == email
-control_ok = ("|%s" % local) in (signed_line or "") or (local in (signed_line or ""))
+control_ok = local in (signed_line or "")
 screen_ok = local in (dump or "")
+session = control_ok or screen_ok
 
 if expect == "pass":
+    fails = []
     if not authorize_ok: fails.append("the authorize leg did not carry LUCID's client id, its registered redirect and an S256 challenge")
-    if not token_ok: fails.append("the token request did not carry a verifier matching the challenge the stub issued")
+    if not token_ok: fails.append("no token request arrived carrying a verifier that matches the challenge the stub issued")
     if not userinfo_ok: fails.append("the stub's userinfo was not asked for the test session's email")
     if not control_ok: fails.append("the account control never showed the signed-in email")
     if not screen_ok: fails.append("the email is not on the screen: %s" % (dump[:160] or "the dump was empty"))
@@ -144,12 +148,39 @@ if expect == "pass":
           "%s for that session" % local)
     sys.exit(0)
 
-# A planted fault: the gate must be able to fail, and must fail for the planted reason.
-if not fails:
-    print("FAIL: %s was planted and the gate still passed - it cannot tell a working return leg "
-          "from a broken one" % ", ".join(sys.argv[2:3]))
+# ---- a planted fault: it is caught only when ITS OWN signature is what happened ----
+if not authorize_ok:
+    print("FAIL: the planted fault %r was never exercised: the flow did not even reach the authorize "
+          "leg, so nothing about the fault was measured" % fault)
     sys.exit(1)
-print("PASS: the planted fault was caught: " + "; ".join(fails))
+if session:
+    print("FAIL: %r was planted and the app ended up signed in as %s anyway - the fault was not caught"
+          % (fault, local))
+    sys.exit(1)
+
+if fault == "no_token":
+    # The exchange happened and the stub answered 200 without a token. The app must refuse to store one.
+    if not (tok and tok[0].get("pkce_match") is True and tok[0].get("refused") == "no_token"):
+        print("FAIL: %r was planted but the token request that carries it never arrived (token "
+              "records: %s), so the planted answer was never exercised" % (fault, json.dumps(tok)[:200]))
+        sys.exit(1)
+elif fault == "state_mismatch":
+    # The page must refuse before it exchanges: no token request at all.
+    if tok:
+        print("FAIL: %r was planted and the page exchanged the code anyway (token records: %s) - its "
+              "state check did not refuse" % (fault, json.dumps(tok)[:200]))
+        sys.exit(1)
+elif fault == "pkce_mismatch":
+    if not (tok and tok[0].get("pkce_match") is False and tok[0].get("refused") == "pkce"):
+        print("FAIL: %r was planted but no token request arrived to be refused (token records: %s)"
+              % (fault, json.dumps(tok)[:200]))
+        sys.exit(1)
+else:
+    print("FAIL: no signature is defined for fault %r, so it cannot be said to have been caught" % fault)
+    sys.exit(1)
+
+print("PASS: the planted fault %r was caught by its own signature: the flow reached the authorize leg, "
+      "and the app did not end up signed in" % fault)
 sys.exit(0)
 PY
 RC=$?
