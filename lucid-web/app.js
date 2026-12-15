@@ -839,15 +839,54 @@ function toastAction(msg, label, fn, ms) {
   setTimeout(() => { n.style.opacity = '0'; n.style.transition = 'opacity .3s'; setTimeout(() => n.remove(), 320); }, ms || 8000);
 }
 
-/* Creating a folder: one field, one button. A folder holds chats that already exist, so there is nothing
-   else to ask for here. */
+/* A folder can be managed before a chat exists. Keep the same rename path here and in Move to. */
+async function renameFolder(f) {
+  const value = await askText(t('rename'), folderLabel(f));
+  const name = value == null ? '' : value.trim().slice(0, 40);
+  if (!name || !S.folders.includes(f)) return false;
+  // Keep the id and chat memberships. A renamed seed now carries the person's own name.
+  f.name = name; delete f.seed;
+  save(); renderAll();
+  return true;
+}
 function openFolderSheet() {
-  const sheet = el('div', 'sheet');
-  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(t('folder'))}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <label class="row"><input id="folderName" type="text" maxlength="40" autocomplete="off" aria-label="${esc(t('folder'))}" placeholder="${esc(t('folder'))}"></label>
-    <div class="row folder-save"><button class="ghost-btn" id="folderSave">${esc(t('Save'))}</button></div></div>`;
+  const sheet = el('div', 'sheet folder-sheet');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-labelledby', 'folderTitle');
+  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2 id="folderTitle">${esc(trText(t('folder')))}</h2><button class="icon-btn" data-x aria-label="${esc(trText('Close'))}"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="row"><input id="folderName" type="text" maxlength="40" autocomplete="off" aria-label="${esc(trText(t('folder')))}" placeholder="${esc(trText(t('folder')))}"></label>
+    <div class="row folder-save"><button class="ghost-btn" id="folderSave">${esc(trText(t('Save')))}</button></div><ul class="folder-manage-list"></ul></div>`;
   const input = sheet.querySelector('#folderName');
-  const close = () => sheet.remove();
+  const close = () => { sheet.remove(); $('.folder-add')?.focus(); };
+  const list = sheet.querySelector('.folder-manage-list');
+  const renderFolders = (focusIndex = -1) => {
+    list.textContent = '';
+    S.folders.forEach((f) => {
+      const label = f.seed ? trText(folderLabel(f)) : folderLabel(f);
+      const row = el('li', 'folder-manage-row');
+      const name = el('bdi', 'folder-manage-name');
+      name.textContent = label;
+      name.dataset.notr = '';
+      row.appendChild(name);
+      const rename = el('button', 'ghost-btn folder-rename');
+      const del = el('button', 'ghost-btn folder-delete');
+      for (const [button, key] of [[rename, 'rename'], [del, 'del']]) {
+        button.type = 'button';
+        button.textContent = trText(t(key));
+        button.setAttribute('aria-label', button.textContent + ' · ' + label);
+        row.appendChild(button);
+      }
+      rename.onclick = async () => {
+        if (await renameFolder(f)) renderFolders(S.folders.indexOf(f));
+        else rename.focus();
+      };
+      del.onclick = () => { deleteFolder(f); close(); };
+      list.appendChild(row);
+    });
+    if (focusIndex >= 0) list.children[focusIndex]?.querySelector('.folder-rename')?.focus();
+  };
+  renderFolders();
   const commit = () => {
     const name = (input.value || '').trim().slice(0, 40);
     if (!name) { input.focus(); return; }
@@ -859,7 +898,9 @@ function openFolderSheet() {
   sheet.querySelector('[data-x]').onclick = close;
   sheet.onclick = (e) => { if (e.target === sheet) close(); };
   document.body.appendChild(sheet);
-  setTimeout(() => input.focus(), 30);
+  sheet.tabIndex = -1;
+  sheet.onkeydown = (e) => { if (e.key === 'Escape') close(); };
+  sheet.focus();
 }
 
 /* Deleting a folder never deletes a chat: its chats go to All, and the whole thing comes back on Undo -
@@ -956,7 +997,8 @@ function chatRow(c) {
      when the conversation last moved, and nothing else. */
   const clock = chatClock(c);
   row.innerHTML = `<span class="row-main"><span class="t">${esc(c.title)}</span>${clock ? `<span class="row-meta">${esc(clock)}</span>` : ''}</span>${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
-  row.onclick = (e) => { if (e.target.classList.contains('more')) { openChatMenu(c.id); } else { setActive(c.id); closeSidebar(); } };
+  row.querySelector('.more').onclick = (e) => { e.stopPropagation(); openChatMenu(c.id); };
+  row.onclick = () => { setActive(c.id); closeSidebar(); };
   return row;
 }
 
@@ -1783,15 +1825,9 @@ function openChatMenu(id) {
   sheet.querySelector('[data-x]').onclick = () => sheet.remove();
   sheet.onclick = (e) => { if (e.target === sheet) sheet.remove(); };
   sheet.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { c.folder = b.dataset.f || null; save(); renderAll(); sheet.remove(); });
-  /* Renaming keeps the chip's id, so every chat already in it stays in it. A seeded chip loses its seed
-     the moment it is renamed: from then on the word is the person's, not the pack's. */
   sheet.querySelectorAll('[data-rn]').forEach(b => b.onclick = async () => {
-    const f = S.folders.find(x => x.id === b.dataset.rn); if (!f) return;
-    const v = await askText(t('rename'), folderLabel(f));
-    if (v === null) return;
-    const name = v.trim().slice(0, 40);
-    if (!name) return;
-    f.name = name; delete f.seed; save(); renderAll(); sheet.remove();
+    const f = S.folders.find(x => x.id === b.dataset.rn);
+    if (f && await renameFolder(f)) sheet.remove();
   });
   sheet.querySelectorAll('[data-df]').forEach(b => b.onclick = () => {
     const f = S.folders.find(x => x.id === b.dataset.df); if (!f) return;

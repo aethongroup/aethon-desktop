@@ -79,6 +79,17 @@ const NAMES = (() => {
   const d = JSON.parse(fs.readFileSync(f, 'utf8'));
   return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
 })();
+/* A declared identifier is the same word in every language: tools/release/i18n-stays-english.json names the
+   tokens (OK, PID, C, 3D, AI, ON) and the ruling behind them, so the identical-to-English refusal - which
+   exists to catch a cell nobody translated - must not fire on one. Writing "OK" as "OK" is that ruling
+   applied, not a hole; the identical check exempts identifiers for the same reason. Seeded without a route
+   call, because asking a translator for a token can only return the token (refused) or a wrong word. */
+const IDENTIFIERS = new Set(((() => {
+  try {
+    const d = JSON.parse(fs.readFileSync('tools/release/i18n-stays-english.json', 'utf8'));
+    return ((d.identifiers && d.identifiers.tokens) || []);
+  } catch { return []; }
+})()).map(t => String(t).toLowerCase()));
 /* A value that dropped a name is not a translation of that string: it renamed the product on that
    person's screen. 205 values in 71 LUCID packs came back that way on 2026-12-11 because this script
    had no check for it and the m2m route has no prompt to carry the rule. */
@@ -177,12 +188,16 @@ for (const f of files) {
     : KEYS.filter(k => !p.map.has(k) || (FILL_ENGLISH && String(p.map.get(k)) === k));
   if (!missing.length) continue;
   const target = targetFor(code);
+  const identKeys = missing.filter(k => IDENTIFIERS.has(String(k).toLowerCase()));
+  const askKeys = missing.filter(k => !IDENTIFIERS.has(String(k).toLowerCase()));
+  const got = new Map(identKeys.map(k => [k, k]));
   if (DRY) { console.log('would  ' + code.padEnd(6) + 'target ' + target.padEnd(4) + ROUTE + '  ' + missing.length + ' key(s)  ' + missing.join(' | ').slice(0, 60)); continue; }
+  let j = { results: [] };
+  if (askKeys.length) {
   const body = ROUTE === 'm2m'
-    ? { source: 'en', target, strings: missing }
-    : { source: 'en', target, strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
+    ? { source: 'en', target, strings: askKeys }
+    : { source: 'en', target, strings: askKeys, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
   calls++;
-  let j;
   try {
     const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (ROUTE === 'm2m' ? 'translate' : 'translate-instruct'), {
       method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body)
@@ -194,9 +209,9 @@ for (const f of files) {
     const t0 = Date.now();
     if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); bookOne({ code, route: ROUTE, model: MODEL_FOR[ROUTE], refused: true, note: 'http ' + r.status, ms: Date.now() - t0 }); continue; }
     j = await r.json();
-    bookOne({ code, route: ROUTE, model: (j && j.model) || MODEL_FOR[ROUTE], inTokens: tokensFromText(missing.join('\n')), outTokens: tokensFromText(((j && j.results) || []).map((x) => x.out || '').join('\n')), note: 'asked ' + missing.length + ', got ' + ((j && j.translated) || 0), ms: Date.now() - t0 });
+    bookOne({ code, route: ROUTE, model: (j && j.model) || MODEL_FOR[ROUTE], inTokens: tokensFromText(askKeys.join('\n')), outTokens: tokensFromText(((j && j.results) || []).map((x) => x.out || '').join('\n')), note: 'asked ' + askKeys.length + ', got ' + ((j && j.translated) || 0), ms: Date.now() - t0 });
   } catch (e) { console.log('skip ' + code + ': ' + String(e.message).slice(0, 60)); continue; }
-  const got = new Map();
+  }
   for (const res of (j.results || [])) {
     const out = res && res.out ? String(res.out).trim() : '';
     /* The route says out loud when it refused a cell or when it flagged a short label. Both are held:
@@ -228,8 +243,8 @@ for (const f of files) {
      until 2026-12-12 and wrote 102 cells on the m2m route that nobody had proved; 13 of them said
      something else entirely. A cell the comparison cannot decide (a short label, a string too long for a
      back-check) is unproven, and unproven is held. */
-  if (got.size) {
-    const vals = [...got.values()];
+  if ([...got.keys()].some(k => !IDENTIFIERS.has(String(k).toLowerCase()))) {
+    const vals = [...got].filter(([k]) => !IDENTIFIERS.has(String(k).toLowerCase())).map(([, v]) => v);
     const ins = new Map(), m2m = new Map();
     const ask = async (route, into) => {
       try {
@@ -246,6 +261,7 @@ for (const f of files) {
     await ask('instruct', ins);
     await ask('m2m', m2m);
     for (const [k, v] of [...got]) {
+      if (IDENTIFIERS.has(String(k).toLowerCase())) continue;
       const ver = verdictTwo(k, code, { out: v }, { instruct: ins.get(v) || null, m2m: m2m.get(v) || null });
       if (ver.state === 'proven') continue;
       got.delete(k);

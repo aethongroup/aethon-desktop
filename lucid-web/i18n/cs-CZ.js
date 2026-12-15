@@ -334,5 +334,7 @@ window.LUCIDTR["cs-CZ"] = {
  "code": "kód",
  "Could not check for updates.": "Nemohl jsem zkontrolovat aktualizace."
 ,"Follow the phone":"Sledujte telefon",
- "The new version is not available yet. What you have still works.": "Nová verze ještě není k dispozici. Co máte stále funguje."
+ "The new version is not available yet. What you have still works.": "Nová verze ještě není k dispozici. Co máte stále funguje.",
+ "This build cannot open a name field here": "Tato stavba zde nemůže otevřít pole s názvem",
+ "OK": "OK"
 };

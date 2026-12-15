@@ -333,5 +333,6 @@ window.LUCIDTR["ga-IE"] = {
  "code": "cód",
  "{n} chats": "{n} chats"
 ,"Follow the phone":"Lean an fón","Could not check for updates.":"Níorbh fhéidir nuashonruithe a sheiceáil.",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "OK": "OK"
 };

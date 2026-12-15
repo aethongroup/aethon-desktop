@@ -331,5 +331,7 @@ window.LUCIDTR["bg-BG"] = {
  "code": "код",
  "Could not check for updates.": "Не можах да проверя за актуализации."
 ,"Follow the phone":"Следвайте телефона",
- "The new version is not available yet. What you have still works.": "Новата версия все още не е налична.Това, което имате все още работи."
+ "The new version is not available yet. What you have still works.": "Новата версия все още не е налична.Това, което имате все още работи.",
+ "This build cannot open a name field here": "Тази конструкция не може да отвори име на поле тук",
+ "OK": "OK"
 };

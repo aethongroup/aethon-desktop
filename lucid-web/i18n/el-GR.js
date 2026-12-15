@@ -334,5 +334,7 @@ window.LUCIDTR["el-GR"] = {
  "code": "κώδικας",
  "Could not check for updates.": "Δεν μπορώ να ελέγξω για ενημερώσεις."
 ,"Follow the phone":"Ακολουθήστε το τηλέφωνο",
- "The new version is not available yet. What you have still works.": "Η νέα έκδοση δεν είναι ακόμα διαθέσιμη. Αυτό που έχετε εξακολουθεί να λειτουργεί."
+ "The new version is not available yet. What you have still works.": "Η νέα έκδοση δεν είναι ακόμα διαθέσιμη. Αυτό που έχετε εξακολουθεί να λειτουργεί.",
+ "OK": "OK",
+ "This build cannot open a name field here": "Αυτή η έκδοση δεν μπορεί να ανοίξει ένα πεδίο ονόματος εδώ"
 };

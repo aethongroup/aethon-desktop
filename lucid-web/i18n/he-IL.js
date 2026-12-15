@@ -333,5 +333,7 @@ window.LUCIDTR["he-IL"] = {
  "code": "קוד",
  "Could not check for updates.": "לא יכולתי לבדוק את העדכונים."
 ,"Follow the phone":"עקוב אחרי הטלפון","{n} chats":"{n} צ'אטים",
- "The new version is not available yet. What you have still works.": "הגרסה החדשה עדיין לא זמינה.מה שיש לך עדיין עובד."
+ "The new version is not available yet. What you have still works.": "הגרסה החדשה עדיין לא זמינה.מה שיש לך עדיין עובד.",
+ "OK": "OK",
+ "This build cannot open a name field here": "בנייה זו אינה יכולה לפתוח שדה שם כאן"
 };

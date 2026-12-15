@@ -11,5 +11,5 @@ eon-android-src/www/version.json v228b68e
 eon-web/sw.js vfeaecd01
 ident-web/index.html v506d94d
 ident-web/version.json v506d94d
-lucid-web/index.html vd4c5601
-lucid-web/version.json vd4c5601
+lucid-web/index.html v2384553
+lucid-web/version.json v2384553
