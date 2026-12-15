@@ -99,8 +99,12 @@ jobs:
             python3 tools/android/tap-text.py "field:pin"
             adb shell input text "1234"
             python3 tools/android/tap-text.py "حساب جديد"
-            sleep 3
-            adb exec-out screencap -p > frames/1-room.png
+            sleep 4
+            # Take the screen whatever it is before asking for the next label: on run 49637754243 the harness
+            # went looking for the subjects label and found nothing, and with no frame of the moment after the
+            # create tap there was no way to tell a refused account from a screen that never moved.
+            adb exec-out screencap -p > frames/1-after-create.png
+            adb logcat -d > frames/logcat-after-create.txt || true
             python3 tools/android/tap-text.py "الدروس"
             sleep 1
             python3 tools/android/tap-text.py "الانجليزي"
@@ -123,6 +127,15 @@ jobs:
             ls -l frames
             # what the app itself says happened, so the frames have a log beside them
             adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
+
+      - name: What the app said, whether or not the drive got through
+        if: always()
+        run: |
+          set -e
+          mkdir -p frames
+          adb logcat -d > frames/logcat-full.txt || echo "COULD-NOT-RUN: no logcat" > frames/logcat-full.txt
+          adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" > frames/focus.txt || true
+          ls -l frames
 
       - name: Keep the frames
         if: always()
