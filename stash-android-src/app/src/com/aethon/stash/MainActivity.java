@@ -82,9 +82,14 @@ public class MainActivity extends Activity {
 
         navBar = UI.row(this);
         navBar.setBackground(Theme.glass(26, 0.9f));
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(64));
+        // The bar sizes to its labels instead of holding them to 64 dp: at a large font scale the labels need a
+        // second line, and a fixed-height bar with MATCH_PARENT items cut that second line in half - Malayalam
+        // and Georgian at 1.3 on 15 December had the bottom of every label sliced off by the pill's edge.
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nlp.setMargins(UI.dp(12), UI.dp(6), UI.dp(12), UI.dp(10));
         navBar.setLayoutParams(nlp);
+        navBar.setMinimumHeight(UI.dp(64));
+        navBar.setGravity(Gravity.CENTER_VERTICAL);
         navBar.setPadding(UI.dp(6), UI.dp(6), UI.dp(6), UI.dp(6));
 
         shell.addView(body);
@@ -326,10 +331,17 @@ public class MainActivity extends Activity {
             final int idx = i;
             LinearLayout item = UI.col(this);
             item.setGravity(Gravity.CENTER);
-            item.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            item.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             ImageView ic = UI.icon(this, navIcons[i], idx == 0 ? Theme.accent() : Theme.dim(), 22);
             TextView tv = UI.text(this, L10n.t(navKeys[i]), 10, idx == 0 ? Theme.accent() : Theme.dim(), false);
             tv.setGravity(Gravity.CENTER);
+            // Two lines are allowed, and a word still too long for the fifth of the bar it owns is ellipsized
+            // inside that fifth instead of drawing over its neighbour - Georgian at 1.3 ran "Library" and
+            // "Statuses" into one word. The label is pinned to its column's width so it cannot spill.
+            tv.setMaxLines(2);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
             item.addView(ic);
             item.addView(tv);
             item.setOnClickListener(new View.OnClickListener() {
