@@ -53,7 +53,7 @@ jobs:
       - name: Take the build run's own commit, so the tools are the ones that built the APK
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the build run's head commit, writes nothing
           RUN: ${{ inputs.run_id }}
         run: |
           set -euo pipefail
@@ -99,7 +99,7 @@ jobs:
       - name: Take the APK from the run that made it
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: downloads the build run's artifact, writes nothing
           RUN: ${{ inputs.run_id }}
         run: |
           set -euo pipefail
@@ -127,9 +127,13 @@ jobs:
       - name: Publish the APK to its release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A release is written by a token that can write one. The default token is an installation
+          # token: it publishes with whatever it happens to hold, so a missing RELEASE_TOKEN used to
+          # fail as a 403 halfway through instead of stopping here by name.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          [ -n "${GH_TOKEN:-}" ] || { echo "FAIL: RELEASE_TOKEN is not set, so this publish has no token that can write a release"; exit 1; }
           TAG="nur-android-v$VERSION"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
           test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
