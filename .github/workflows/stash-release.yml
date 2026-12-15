@@ -278,6 +278,17 @@ jobs:
           if [ -n "${X86_PATH:-}" ]; then ASSETS+=("$X86_PATH"); fi
           gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
           echo "created $TAG"
+          # A digest beside every file. On 2026-12-15 STASH 1.0.16 published three assets with no .sha256
+          # sibling at all, and the CI watch's "a published release is servable" caught it after the release
+          # was public. The sha256 in the notes and in the channel pointer is exactly what a person or a
+          # script checks after downloading, so a digest that cannot be fetched from the release is not a
+          # receipt. Same format every other product uses: "<digest>  <filename>", written from the same
+          # local files that were just uploaded, so it describes the bytes that shipped.
+          for f in "${ASSETS[@]}"; do
+            ( cd "$(dirname "$f")" && sha256sum "$(basename "$f")" > "$(basename "$f").sha256" )
+            gh release upload "$TAG" "$f.sha256" -R "${{ github.repository }}" --clobber
+            echo "digest published: $(basename "$f").sha256 -> $(cut -d' ' -f1 "$f.sha256")"
+          done
           # Read it back the way a person downloads it: the public asset, hashed again. A release that was
           # created is not a release that serves the file.
           rm -rf /tmp/back; mkdir -p /tmp/back
@@ -300,6 +311,19 @@ jobs:
             echo "re-downloaded: $UNAME, $(stat -c%s "/tmp/back/$UNAME") bytes sha256 $UGOT"
           fi
           URL=$(gh release view "$TAG" -R "${{ github.repository }}" --json url --jq .url)
+          # The digests are read back from the release too, not assumed from the upload: an asset that is
+          # listed is not an asset that downloads, and a sibling that says a different digest than the file
+          # beside it is worse than none.
+          for f in "${ASSETS[@]}"; do
+            N=$(basename "$f")
+            [ -f "/tmp/back/$N.sha256" ] || { echo "FAIL: the release serves $N with no $N.sha256 beside it, so its download route hands out a digest nobody can check"; exit 1; }
+            WANT=$(cut -d' ' -f1 "$f.sha256")
+            HAVE=$(cut -d' ' -f1 "/tmp/back/$N.sha256")
+            [ "$WANT" = "$HAVE" ] || { echo "FAIL: $N.sha256 served back says $HAVE, and the file published with it hashes to $WANT"; exit 1; }
+            NAMED=$(sed -n 's/^[0-9a-f]*  //p' "/tmp/back/$N.sha256" | head -1)
+            [ "$NAMED" = "$N" ] || { echo "FAIL: $N.sha256 names [$NAMED] inside it, not $N, so the receipt points at another file"; exit 1; }
+            echo "digest read back: $N.sha256 -> $HAVE, naming $NAMED"
+          done
           echo "PASS: the release serves the exact bytes that were built"
           echo "release: $URL"
           echo "asset:   https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename "$APK_PATH")"
