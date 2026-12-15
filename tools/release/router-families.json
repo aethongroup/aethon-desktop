@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T05:59:29.488Z",
+  "generated": "2026-12-15T15:22:19.041Z",
   "families": {
     "forge": {
       "windows": [
@@ -269,6 +269,27 @@
       ],
       "web": null
     },
+    "alhayat-room": {
+      "windows": [
+        "alhayat-room-desktop-v"
+      ],
+      "linux": [
+        "alhayat-room-desktop-v"
+      ],
+      "linux-deb": [
+        "alhayat-room-desktop-v"
+      ],
+      "mac": [
+        "alhayat-room-desktop-v"
+      ],
+      "mac-intel": [
+        "alhayat-room-desktop-v"
+      ],
+      "android": [
+        "alhayat-room-android-v"
+      ],
+      "web": null
+    },
     "orion": {
       "windows": [
         "orion-desktop-v"
@@ -500,6 +521,18 @@
       ],
       "android": [
         "alhayat-android-v"
+      ],
+      "web": null
+    },
+    "alhayat-room": {
+      "desk": [
+        "alhayat-room-desktop-v"
+      ],
+      "mac": [
+        "alhayat-room-desktop-v"
+      ],
+      "android": [
+        "alhayat-room-android-v"
       ],
       "web": null
     },
