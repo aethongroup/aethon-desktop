@@ -3039,3 +3039,29 @@ What this asks of a gate:
 - When two harnesses disagree by an amount about the size of a text line, look at text metrics before
   looking for a code difference. The reflex to find a defect in one of them costs a night, and the
   night ends with both being right.
+
+## A check that encodes an assumption about a field's format will eventually refuse a correct thing
+
+Three of them in one morning, 2026-12-15, all the same shape: the check compared two values as though they were
+the same kind of value, and the day the field changed kind the check went red on something correct.
+
+- **The `-rN` route check** read a suffix as a counter.
+- **The IDENT desktop probe** asked `/version/IDENT/linux` because it took the product segment from the workflow's
+  matrix label - a display string - instead of from the artifact's own bytes, which name `sentrix`. The worker
+  refused it with `bad_path` and a correct release went red on a route nothing requests.
+- **`check-cache-version.mjs`** read the trailing digits of a content id as a counter: `v147e584` became `584`,
+  compared against live `8733`, and "a deploy must move forward" refused a legitimate deploy.
+
+What each fix has in common, and what to ask of a new check:
+
+- **Ask what kind of value this is before comparing it.** A bare counter has an order; a content hash does not.
+  A display label is not an id. If the answer can be either, the check has to say which it is comparing, and
+  compare only when both sides are the same kind.
+- **Refusing a correct thing and passing a wrong thing are the same defect**, and the refusing direction is the
+  one that gets fixed by loosening, which is how a gate stops existing. Fix the comparison, not the tolerance.
+- **Take the value from the artifact that will be judged, not from the caller's label for it.** The IDENT probe
+  now reads the product out of the bytes and falls back to `--product` only when the bytes name no id, and it
+  prints which of the two it used - so the next wrong answer names its own cause.
+- **A comparison whose failure message cannot tell "wrong" from "unreadable" is not finished.** `mainjs-guard`
+  said "no working update path and no registry entry" when the registry file was simply absent; it now says the
+  registry was not read and names the path.
