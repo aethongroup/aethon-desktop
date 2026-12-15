@@ -1265,21 +1265,33 @@ const LABEL = {
    the page reads it. A product with no entry shows no line rather than a sentence nobody wrote, and the
    generation names it in its output so an entry added later is visible rather than silent. */
 const DESCRIPTION = {
+  forge: 'FORGE turns a description of what you want into a multi-page website you can edit, preview and download.',
+  eon: 'EON lets you create digital entities with a genome, memory and a published identity, talk to them, and put two to four of them on one task as a squad.',
+  lucid: 'LUCID is an AI assistant for chat, code, files and voice that keeps the conversation on the device and needs the internet to answer.',
+  ident: 'IDENT runs automations on your own server: webhooks and schedules start them, steps send email and Slack messages or call an AI model, and each workspace keeps its own secrets and run history.',
+  prism: 'PRISM edits video on a phone: a timeline with effects, keyframes and captions, exported as an MP4 on the device.',
+  cortex: 'CORTEX is a desktop that runs in a browser, with movable windows, a Start menu, its own apps and a cortex:// address.',
+  redline: 'REDLINE shows what your PC is doing while you play: frame rate in an overlay, ready-made looks, a benchmark and saved profiles.',
+  // Arabic because the app is Arabic and it is his workplace's app rather than a DATUM product. On an
+  // English page it reads as the odd one out, which is accurate.
+  almahdy: "المهدي keeps a building-materials yard's accounts: sales and invoices, customers, stock, expenses, and what each worker has taken.",
+  stash: 'STASH takes a link from YouTube, TikTok, Instagram, Facebook or Smule, lets you pick a video or audio format, and keeps the file, and it saves WhatsApp statuses before they go.',
+  nur: 'NUR is a Quran app: read the mushaf, memorise, follow prayer times and adhkar, listen to a reciter, and read the stories of the prophets, inside the app and offline.',
+  orion: 'ORION is a full desktop you install on a PC or a phone, with its own apps and its own look.',
   alhayat: 'The classroom: lessons, a code editor and your progress.',
   'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
 };
 
-/* The products whose owner has not yet said, in one sentence, what the product is for. Named here rather
-   than left as an absence, because an absence is invisible: the page shows no line and nothing anywhere
-   says a line is missing. Every name in this list is printed by the generation on every run.
-   The list is the debt, not the plan. When it is empty the check becomes a hard fail, and a product in
-   the door's table with no description then stops the generation instead of shipping a page that says
+/* The products whose owner has not yet said, in one sentence, what the product is for - with the reason,
+   because a name alone reads as an oversight. Printed by the generation on every run.
+   The list is the debt, not the plan. When it is empty the check below becomes a hard fail, and a product
+   in the door's table with no description then stops the generation instead of shipping a page that says
    nothing about itself. Nobody writes these from memory: each one comes from the lane that owns the
-   product - one sentence, plain English, what a person gets. */
-const DESCRIPTION_DEBT = [
-  'forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline',
-  'almahdy', 'stash', 'nur', 'orion', 'orion-sim'
-];
+   product - one sentence, plain English, what a person gets.
+   ORION Simulator is the last one and it is here on purpose rather than by omission. */
+const DESCRIPTION_DEBT = {
+  'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."'
+};
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
 // is how someone installs the wrong one.
@@ -4864,9 +4876,10 @@ console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-un
 {
   const noDescription = Object.keys(PRODUCTS).filter((p) => !DESCRIPTION[p]);
   if (noDescription.length) {
-    const undeclared = noDescription.filter((p) => !DESCRIPTION_DEBT.includes(p));
-    console.log(`\ndescriptions: ${noDescription.length} of ${Object.keys(PRODUCTS).length} products have none (${noDescription.join(', ')})`);
-    if (undeclared.length) console.log(`  and ${undeclared.join(', ')} is not even in DESCRIPTION_DEBT - a product added without a line, which is what that list exists to make visible`);
+    console.log(`\ndescriptions: ${noDescription.length} of ${Object.keys(PRODUCTS).length} products have none`);
+    for (const p of noDescription) {
+      console.log(`  ${p}: ${DESCRIPTION_DEBT[p] || 'not in DESCRIPTION_DEBT - a product added without a line, which is what that list exists to make visible'}`);
+    }
   } else {
     console.log("\ndescriptions: every product in the door's table carries one");
   }
