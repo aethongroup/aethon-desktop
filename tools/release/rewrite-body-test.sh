@@ -80,8 +80,33 @@ case_ "a body that does not name the required commit fails" 1 "does not name" \
 # 6. no line to write is a usage error, not a no-op that reports success.
 case_ "no --line is refused" 2 "no line to write" --repo o/r --tag t
 
+# 7. the evidence rule, opt-in: an inherited line with no evidence is dropped and named, and a line that
+#    carries its own run survives. This is the FERRY gap - the 0.1.12 sentence and the Android line both lived
+#    in one body, and only one of them was measured for this release.
+printf 'installed: these bytes were installed on an emulator. evidence=run:49488542318\nsomebody typed this sentence by hand.\n' > "$STUB_BODY"
+case_ "the evidence rule drops an inherited line that names no run" 0 "dropped: names no evidence" \
+  --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+grep -qF 'evidence=run:49488542318' "$STUB_BODY" \
+  && echo "PASS self-test: the line that carries its own run survived" \
+  || { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: the evidenced line was dropped too"; }
+n=$((n+1))
+grep -qF 'somebody typed this sentence by hand' "$STUB_BODY" \
+  && { bad=$((bad+1)); echo "SELF-TEST FAIL: a hand-typed sentence was kept under the evidence rule"; } \
+  || echo "PASS self-test: the hand-typed sentence with no run is gone"
+
+# 8. the evidence rule does not keep a line that names another release even when it carries evidence.
+printf 'installed: for 0.1.12 only. evidence=run:49488542318\n' > "$STUB_BODY"
+case_ "a line naming another release is dropped even with evidence" 0 "names another release" \
+  --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+
+# 9. without the flag, today's behaviour is unchanged: an unmarked line is still kept. That is what makes the
+#    rule a migration rather than a change to every lane at once.
+printf 'FERRY desktop 0.1.12, built from the shell v7393a06.\n' > "$STUB_BODY"
+case_ "without the flag an unmarked line is still kept" 0 "kept: all 1 line(s)" \
+  --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13.'
+
 if [ "$bad" = 0 ]; then
-  echo "SELF-TEST PASS: $n cases - another lane's line survives, a re-publish replaces instead of stacking, a line lost by the write is caught by the read-back, an unreadable body is could-not-run, a missing required commit fails, and an empty write is refused"
+  echo "SELF-TEST PASS: $n cases - another lane's line survives, a re-publish replaces instead of stacking, a line lost by the write is caught by the read-back, an unreadable body is could-not-run, a missing required commit fails, an empty write is refused, and the opt-in evidence rule keeps only lines that carry their own run for this release"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"
