@@ -85,7 +85,7 @@ jobs:
         # The promote logic is the product's own deploy script now, so this grades that script - run
         # with stubbed node, npx, curl and clock - rather than lifting a step out of this file. It runs
         # here, where the product is checked out, and before the publish rather than after it.
-        run: bash tools/ci/site-deploy-promote-test.sh almahly/deploy.sh
+        run: bash tools/ci/site-deploy-promote-test.sh almahdy/deploy.sh
 
       - name: The product's own gated deploy
         working-directory: almahdy

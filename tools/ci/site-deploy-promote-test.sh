@@ -6,7 +6,7 @@
 # `bash deploy.sh --publish` - so the lift found nothing and the Hygiene job went red on "the workflow
 # declares no env BASE". Re-pointing the lift at that one line would grade a call, not a decision.
 #
-# So the subject is now almahly/deploy.sh itself, run with stubbed node, npx, curl and clock, and each
+# So the subject is now almahdy/deploy.sh itself, run with stubbed node, npx, curl and clock, and each
 # case is a refusal that script claims. A refusal is only worth having if it can fail, so --self-test
 # takes each one out and requires the case that proves it to go red.
 #
@@ -33,8 +33,8 @@ for a in "$@"; do
     *) ARGS+=("$a") ;;
   esac
 done
-DEPLOY_SH=${DEPLOY_SH:-${ARGS[0]:-$ROOT/almahly/deploy.sh}}
-[ -s "$DEPLOY_SH" ] || DEPLOY_SH="$ROOT/almahly/deploy.sh"
+DEPLOY_SH=${DEPLOY_SH:-${ARGS[0]:-$ROOT/almahdy/deploy.sh}}
+[ -s "$DEPLOY_SH" ] || DEPLOY_SH="$ROOT/almahdy/deploy.sh"
 if [ ! -s "$DEPLOY_SH" ]; then
   echo "COULD-NOT-RUN: no deploy script at ${DEPLOY_SH} - the product is not checked out here, so nothing was graded"
   exit 3
