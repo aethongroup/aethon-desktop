@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.52 - 2026-12-15
+- In Settings, you can now change your own display name using Your name and Save. This does not change your email, role or account access. // دلوقتي تقدر تغيّر اسم العرض بتاعك من «اسمك» في الإعدادات وتضغط «حفظ»، من غير ما تغيّر بريدك الإلكتروني أو دورك أو صلاحيات حسابك.
+- The Windows and Linux packages include this release note in the app. The Mac and Android builds from the original cut do not include this new changelog entry. // نسخ ويندوز ولينكس فيها ملاحظات الإصدار دي جوه التطبيق. نسخ ماك وأندرويد من البناء الأصلي مش فيها الإضافة دي لسجل التغييرات.
+
 ## 2.2.50 - 2026-12-14
 - The app comes back after its own update. Android closes an app when its package is replaced, and nothing reopened it, so an update moved the bytes and left the person on the home screen. It now starts itself again once the package is replaced, and if the start is refused it stays closed instead of crashing. // التطبيق بيرجع بعد تحديث نفسه. أندرويد بيقفل التطبيق لما الحزمة بتتغيّر، ومكانش فيه حاجة بتفتحه تاني، فالتحديث كان بينقل الملفات ويسيب المستخدم على الشاشة الرئيسية. بقى التطبيق بيفتح نفسه تاني بعد ما الحزمة تتغيّر، ولو الفتح اترفض بيفضل مقفول بدل ما يقع.
 - 2.2.48 and the 2.2.49 channel build predate this. Updating to either of them moves the bytes and leaves the app closed; this is the first build that comes back by itself. // ٢.٢.٤٨ وبناء ٢.٢.٤٩ من القناة أقدم من ده. التحديث لأي منهم بينقل الملفات ويسيب التطبيق مقفول؛ البناء ده أول واحد بيرجع لوحده.
