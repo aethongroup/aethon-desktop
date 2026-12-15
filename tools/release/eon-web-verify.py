@@ -17,6 +17,7 @@ Two jobs, one reader:
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -55,18 +56,17 @@ def load():
 
 
 def check_tree(manifest):
-    bad = []
-    for f in manifest['files']:
-        path = os.path.join(TREE, f['path'])
-        if not os.path.exists(path):
-            bad.append((f['path'], 'missing from the tree'))
-            continue
-        data = open(path, 'rb').read()
-        if len(data) != f['bytes']:
-            bad.append((f['path'], 'is %d bytes, the manifest says %d' % (len(data), f['bytes'])))
-        elif hashlib.sha256(data).hexdigest() != f['sha256']:
-            bad.append((f['path'], 'sha256 differs from the manifest'))
-    return bad
+    """The mirror owns the rules for what this tree may contain, so ask it instead of keeping a second,
+    weaker copy of them here.
+
+    That second copy is why the drift went unseen: this reader only looked at the files the manifest
+    named, so a hand-added file was never a finding, and the eight files it did look at had been
+    failing since the tree was kept by hand - with the check's own exit status discarded, so nothing
+    downstream could notice either.
+    """
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eon-web-mirror.py')
+    rc = subprocess.call([sys.executable, tool, '--check'])
+    return [] if rc == 0 else [('eon-web/', 'is not the pinned commit; the mirror named each file above')]
 
 
 def check_site(manifest):

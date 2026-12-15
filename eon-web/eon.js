@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var SK='eon_v1',PK='eon_keys_v1',LK='eon_lang',TK='eon_theme';
+var SK='eon_v1',PK='eon_keys_v1',LK='eon_lang',TK='eon_theme',LOK='eon_look';
 var $=function(s,r){return (r||document).querySelector(s)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 /* No stored choice: the device's own language decides. Exact tag first (ar-EG finds ar-EG if we ship
@@ -100,7 +100,7 @@ function syncLangUrl(c){
     history.replaceState(history.state,'',u.pathname+(s?'?'+s:'')+u.hash);
   }catch(e){}
 }
-function loadLang(c,cb){if(c==='en'||(window.EONTR&&window.EONTR[c])){cb();return}var e=document.createElement('script');e.src='i18n/'+c+'.js?v='+VER;e.onload=cb;e.onerror=cb;document.head.appendChild(e)}
+function loadLang(c,cb){if(c==='en'||(window.EONTR&&window.EONTR[c])){cb();return}var e=document.createElement('script');e.src='i18n/'+c+'.js?v='+((document.querySelector('meta[name=packs]')||{}).content||VER);e.onload=cb;e.onerror=cb;document.head.appendChild(e)}
 function openLangs(){if(document.getElementById('lgdlg'))return;var o=document.createElement('div');o.id='lgdlg';o.className='xo lo';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
  var LG=window.EONLANGS||[['en','English',0],['ar','العربية',1]];
  o.innerHTML='<div class="xs ls"><h3 aria-level="2">'+L('Language')+'</h3><p>'+provNote()+'</p><input id="lgq" type="search" placeholder="'+L('Search languages')+'" aria-label="'+L('Search languages')+'"><div class="ll" id="lgl"></div><div class="xb"><button class="xg" data-x="cancel">'+L('Cancel')+'</button></div></div>';
@@ -112,8 +112,8 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.90';
-var RELEASE='1.12.20';    /* the release number; the build counter above is not one */
+var VER='feaecd01';
+var RELEASE='1.12.26';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -136,7 +136,7 @@ function cnt(n,key){var f=String(L(key)).split('|');if(f.length===4)return f[arF
 function AT(t){var s=String(t);for(var i=0;i<ATRULES.length;i++){var m=s.match(ATRULES[i][0]);if(m){var v=T(ATRULES[i][1]);if(v!==ATRULES[i][1]){v=v.replace(/\{n(\d):([A-Za-z .'-]+)\}/g,function(_,g,k){return cnt(m[+g],k)});for(var j=1;j<m.length;j++)v=v.split('{'+(j-1)+'}').join(m[j]);return v}}}return s}
 function audit(eid,kind,text){DB.audit.unshift({ts:Date.now(),e:eid,k:kind,t:text});if(DB.audit.length>400)DB.audit.length=400}
 function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},2600)}
-function ago(ts){var sp=(lang==='ar'?' ':''),s=(Date.now()-ts)/1000;if(s<60)return L('now');if(s<3600)return Math.floor(s/60)+sp+L('m');if(s<86400)return Math.floor(s/3600)+sp+L('h');return Math.floor(s/86400)+sp+L('d')}
+function ago(ts){var sp=(lang==='ar'?' ':''),s=(Date.now()-ts)/1000;if(s<60)return L('now');if(s<3600)return N(Math.floor(s/60))+sp+L('m');if(s<86400)return N(Math.floor(s/3600))+sp+L('h');return N(Math.floor(s/86400))+sp+L('d')}
 
 /* ---------- account + sync ---------- */
 function tok(){
@@ -334,8 +334,10 @@ async function createEntity(g,parent){
     perms:{read_data:true,modify_data:false,external_actions:false},limits:{daily_calls:30},usage:{day:'',n:0},
     lifecycle:'DRAFT',autonomy:'bounded',mem:[],chat:[],proposals:[],parent:parent||null,created:Date.now()};
   DB.entities[id]=e;audit(id,'genesis',parent?'derived from '+parent:'created');
+  audit(id,'security','identity key created, '+idn.alg+' '+String(idn.fp).slice(0,12));
   setState(e,'INITIALIZED','identity '+idn.alg+' '+idn.fp);
   addMem(e,'semantic','My purpose: '+e.purpose);
+  audit(id,'memory','purpose stored in memory');
   runValidation(e);return e
 }
 function list(){return Object.keys(DB.entities).map(function(k){return DB.entities[k]}).sort(function(a,b){return b.created-a.created})}
@@ -379,7 +381,7 @@ function shell(inner,route){
   var auth=window.AethonAuth;
   var nav=[['#/','home',L('Home')],['#/entities','eon',L('Entities')],['#/new','plus',L('Create')],['#/net','net',L('Network')],['#/about','info',L('About')]];
   return '<div class="sft" aria-hidden="true"></div><div class="wrap" data-r="'+route+'"><header class="top"><div class="logo"></div><div class="brand"><b>EON</b><small><i class="dmk" aria-hidden="true"></i>'+'by DATUM'+'</small></div><div class="sp"></div><span class="dacc" data-datum-account></span>'+
-   '<button class="ib" id="bT" title="'+L('Theme')+'">'+(theme()==='light'?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>':'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 1 1 9.4 3.6a6.9 6.9 0 0 0 11 11z"/></svg>')+'</button><button class="ib'+(langChip().length>2?' s3':'')+'" id="bL" aria-label="'+L('Language')+'">'+langChip()+'</button></header><main class="pg" id="main">'+(/<h1[\s>]/.test(inner)?'':'<h1 class="sr">EON</h1>')+inner+'</main>'
+   '<button class="ib" id="bT" title="'+L('Theme')+'" aria-label="'+esc(theme()==='light'?L('Switch to dark'):L('Switch to light'))+'">'+(theme()==='light'?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>':'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 1 1 9.4 3.6a6.9 6.9 0 0 0 11 11z"/></svg>')+'</button><button class="ib'+(langChip().length>2?' s3':'')+'" id="bL" aria-label="'+L('Language')+'">'+langChip()+'</button></header><main class="pg" id="main">'+(/<h1[\s>]/.test(inner)?'':'<h1 class="sr">EON</h1>')+inner+'</main>'
    +'<footer class="ft"><span data-datum-legal="eon"></span></footer>'
    +'</div>'+
    '<nav class="nav" aria-label="'+L('Main navigation')+'">'+nav.map(function(n){return '<a href="'+n[0]+'" class="'+(route===n[0]?'on':'')+'"'+(route===n[0]?' aria-current="page"':'')+'>'+ic(n[1])+n[2]+'</a>'}).join('')+'</nav>'
@@ -405,26 +407,196 @@ function callsLine(){
   if(!sharedCalls||sharedCalls.expiry<=Date.now())return '';
   return '<div class="mu sm cnt">'+L('Calls left today: {n}').replace('{n}', '<bdi>'+sharedCalls.remaining+'</bdi>')+'</div>';
 }
+/* ---------- the two looks ----------
+   A look is the arrangement of the home screen, not a second app: the same entities, the same audit
+   feed, the same actions, one setting apart. «المظهر» stays what it always was (light/dark); «الشكل»
+   is which of the two arrangements the home screen draws. It applies on the next render, the way the
+   theme already does - no relaunch, because a setting that needs one is a setting people stop using. */
+function look(){try{return localStorage.getItem(LOK)==='1'?'1':'2'}catch(e){return '2'}}
+/* The readings, computed from the store rather than typed. A number printed beside rows has to be the
+   rows' own number, or it is decoration pretending to be a measurement:
+   حمل عصبي - today's brain calls used over today's daily caps, summed over your entities. budget() is
+     the same call the chat path makes, so this is the number that decides whether a turn can be sent.
+   كيانات نشطة - entities in the ACTIVE state.
+   مهام جارية - squad missions that have not produced a result yet: a mission is in flight until its
+     squad runs.
+   بانتظارك - entities that need you: quarantined after a failed validation, or still a draft. */
+function lkData(){
+  var es=list(),act=0,used=0,cap=0,wait=0,tasks=0,sq=0;
+  es.forEach(function(e){
+    budget(e);
+    if(e.lifecycle==='ACTIVE')act++;
+    else if(e.lifecycle==='QUARANTINED'||e.lifecycle==='DRAFT'||e.lifecycle==='VALIDATING')wait++;
+    used+=(e.usage&&e.usage.n)||0;
+    cap+=(e.limits&&e.limits.daily_calls)||0;
+  });
+  Object.keys(DB.squads||{}).forEach(function(k){var q=DB.squads[k];if(!q)return;sq++;if(q.mission&&!(q.runs&&q.runs.length))tasks++});
+  var today=0,dayStart=Date.now()-864e5;
+  DB.audit.forEach(function(a){if(a.ts>=dayStart)today++});
+  return {es:es,n:es.length,act:act,wait:wait,tasks:tasks,sq:sq,load:cap?Math.round(used/cap*100):0,today:today};
+}
+/* One entity's share of its own daily brain budget, which is what its bar and its ring draw. */
+function lkLoad(e){budget(e);var cap=(e.limits&&e.limits.daily_calls)||0,use=(e.usage&&e.usage.n)||0;return cap?Math.max(0,Math.min(100,Math.round(use/cap*100))):0}
+/* A name longer than the ring can hold is cut with an ellipsis: the label stays inside the drawing
+   instead of running under the next node or off the edge of the card. */
+/* Labels are measured, not guessed: the canvas measures the name in the drawing's own font at the
+   drawing's own size, and it is only shortened when the space on its own side of the node cannot hold
+   it. At six entities nothing is shortened; at twenty only the names that truly do not fit are. */
+var _mc=null,_ff='';
+function textW(s,px){if(!_mc)_mc=document.createElement('canvas').getContext('2d');if(!_ff)_ff=getComputedStyle(document.body).fontFamily||'sans-serif';_mc.font=px+'px '+_ff;return _mc.measureText(s).width}
+function fitName(s,px,avail){s=String(s||'');if(textW(s,px)<=avail)return s;var t=s;while(t.length>1&&textW(t+'\u2026',px)>avail)t=t.slice(0,-1);return t.replace(/\s+$/,'')+'\u2026'}
+function clip(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1).trim()+'\u2026':s}
+function N(x){var s=String(x);return lang==='ar'?s.replace(/[0-9]/g,function(c){return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(+c)}):s}
+/* Digits follow the frame: an Arabic screen reads \u0663\u0666, not 36, so every number on it goes through N(). */
+function lkPct(v){return N(v)+(lang==='ar'?'\u066a':'%')}
+/* A ring's arc is that reading's own fraction of its own whole. A count has no whole of its own, so it
+   is drawn against the entities it is drawn beside rather than as a full ring, which would read as
+   100% of something that was never measured. */
+function lkRing(v,whole,big,label,ac){
+  var p=whole>0?Math.max(0,Math.min(1,v/whole)):0,r=30,c=2*Math.PI*r;
+  return '<div class="rg"><div class="rgd"><svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">'+
+    '<circle cx="36" cy="36" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="6"/>'+
+    '<circle cx="36" cy="36" r="'+r+'" fill="none" stroke="'+(ac||'var(--c1)')+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+(c*(1-p)).toFixed(1)+'" transform="rotate(-90 36 36)"/></svg>'+
+    '<b>'+big+'</b></div><span>'+label+'</span></div>'
+}
+/* The live pill reads the connection the app actually has, not a decoration: online says مباشر,
+   offline says غير متصل, which is the state the brain calls fail in. */
+function lkLive(){return '<div class="lk-top"><span class="lklive'+(navigator.onLine?'':' off')+'"><i></i>'+L(navigator.onLine?'LIVE':'OFFLINE')+'</span></div>'}
+function lkFeed(n){
+  /* One row per entity and per kind first, so the feed shows what actually happened across the account
+     instead of the last few events of whichever entity was touched last. Then fill with anything left. */
+  var seenE={},seenK={},picked=[],i,a;
+  for(i=0;i<DB.audit.length&&picked.length<n;i++){a=DB.audit[i];if(seenE[a.e]||seenK[a.k])continue;seenE[a.e]=1;seenK[a.k]=1;picked.push(a)}
+  for(i=0;i<DB.audit.length&&picked.length<n;i++){a=DB.audit[i];if(seenE[a.e])continue;seenE[a.e]=1;picked.push(a)}
+  for(i=0;i<DB.audit.length&&picked.length<n;i++){a=DB.audit[i];if(picked.indexOf(a)<0)picked.push(a)}
+  picked.sort(function(x,y){return y.ts-x.ts});
+  var rows=picked.slice(0,n).map(function(a){
+    var e=DB.entities[a.e];
+    return '<div class="lfi"><b style="color:'+(e?accent(e.id):'var(--mu)')+'">'+esc(e?e.name:'-')+'</b><span class="mu sm">'+esc(AK(a.k))+'</span><em class="mu sm">'+ago(a.ts)+'</em></div>'
+  }).join('');
+  return '<div class="lk-card"><h3 aria-level="2">'+L('Live feed')+'</h3>'+(rows||'<div class="mu sm">'+L('No events yet.')+'</div>')+'</div>'
+}
+/* Both looks end on the same pair of controls, drawn the same way: the solid pill with the top
+   highlight and the bottom shadow, and the square ghost beside it. The pill asks the entity you used
+   last; with nothing created yet it says what the same press will do instead of naming a chat that
+   does not exist. */
+function lkBottom(d){
+  var top=null,i;
+  for(i=0;i<d.es.length;i++){if(d.es[i].lifecycle==='ACTIVE'){top=d.es[i];break}}
+  if(!top)top=d.es[0]||null;
+  var main=top?('<a class="lk-main" href="#/e/'+top.id+'" data-go="'+top.id+':chat">'+L('Ask your entity')+'</a>'):('<a class="lk-main" href="#/new">'+L('Create an EON')+'</a>');
+  var ghost=top?('<a class="lk-ghost" href="#/new" aria-label="'+L('Create an EON')+'" title="'+L('Create an EON')+'">'+ic('plus')+'</a>'):('<a class="lk-ghost" href="#/net" aria-label="'+L('Open network')+'" title="'+L('Open network')+'">'+ic('net')+'</a>');
+  return '<div class="lk-bot">'+main+ghost+'</div>'
+}
+/* Look ١, غرفة العمليات: three rings, one row per entity with its load bar, three events. */
+function lkOne(d){
+  var rows=d.es.map(function(e){
+    var p=lkLoad(e),ac=accent(e.id),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'';
+    return '<a class="lke" href="#/e/'+e.id+'"><span class="lkav" style="color:'+ac+'">'+BRAIN+'</span>'+
+      '<span class="lkeb"><b>'+esc(e.name)+'</b><small>'+esc(String(tr))+'</small></span>'+
+      '<span class="lkbar"><i style="width:'+p+'%;background:'+ac+'"></i></span><em>'+lkPct(p)+'</em></a>'
+  }).join('')||'<div class="mu sm">'+L('No entities yet. Create the first one.')+'</div>';
+  return lkLive()+
+    '<div class="lk-rings">'+lkRing(d.load,100,lkPct(d.load),L('Neural load'))+lkRing(d.act,d.n,N(d.act),L('Active entities'))+lkRing(d.tasks,d.sq,N(d.tasks),L('Running tasks'))+'</div>'+
+    '<div class="lk-card"><h3 aria-level="2">'+L('Entities')+'</h3><div class="lkes">'+rows+'</div></div>'+
+    lkFeed(3)+lkBottom(d)
+}
+/* Look ٢, الميكس, and the default: the readings as three chips, the graph in the middle with each node
+   carrying its own load bar and percentage inside the circle, one line under it, two events. */
+function lkTwo(d){
+  /* Every entity the line under this graph counts is drawn in it, and every node carries its name.
+     One ring holds up to 8; past that an outer ring of 8 and an inner ring of 12 hold 20; past 20 the
+     count line names the rest rather than the graph dropping them without saying so. Labels sit on each
+     node's own outward radius, so the bottom node's name is inside the drawing instead of below it. */
+  var CAP=20,shown=d.es.slice(0,CAP),n=shown.length,cx=200,cy=160,W=400,H=320,edge='',nodes='',i;
+  var outer=n<=8?n:8,inner=n-outer;
+  for(i=0;i<n;i++){
+    var onOuter=i<outer,k=onOuter?i:i-outer,cnt=onOuter?outer:inner,
+        R=onOuter?90:52,rr=onOuter?24:9,fs=onOuter?13:10,lab=onOuter?9.5:8.5,off=onOuter?42:30,bar=onOuter?34:24;
+    var a=(-90+k*(360/Math.max(cnt,1)))*Math.PI/180,
+        ca=Math.cos(a),sa=Math.sin(a),
+        x=cx+R*ca,y=cy+R*sa,
+        p=lkLoad(shown[i]),ac=accent(shown[i].id);
+    /* The name starts at the edge of its own circle and runs away from the hub, so it cannot sit on
+       the node it names or on the next one. Left and right nodes anchor by their outer edge, top and
+       bottom ones centre above and below. */
+    var anch=ca>0.35?'start':(ca<-0.35?'end':'middle'),
+        lx=cx+(R+rr+4)*ca,ly=cy+(R+rr+8)*sa+3.4;
+    var X=x.toFixed(1),Y=y.toFixed(1),barw=(bar*p/100).toFixed(1);
+    edge+='<line x1="'+cx+'" y1="'+cy+'" x2="'+X+'" y2="'+Y+'" stroke="var(--line)" stroke-width="1"/>';
+    /* Past eight entities the outer ring is the eight that are named; the rest are drawn as dots on an
+       inner ring, so the graph holds every entity it counts without stacking names on top of each other.
+       The line under it says how many are named. */
+    nodes+='<a href="#/e/'+shown[i].id+'" aria-label="'+esc(shown[i].name)+' '+lkPct(p)+'"><circle cx="'+X+'" cy="'+Y+'" r="'+rr+'" fill="var(--bg2)" stroke="'+ac+'" stroke-width="1.5"/>'+
+      (onOuter?('<text x="'+X+'" y="'+(y-1).toFixed(1)+'" text-anchor="middle" fill="'+ac+'" font-size="'+fs+'" font-weight="700">'+lkPct(p)+'</text>'+
+      '<rect x="'+(x-bar/2).toFixed(1)+'" y="'+(y+5).toFixed(1)+'" width="'+bar+'" height="3.5" rx="1.75" fill="var(--line)"/>'+
+      '<rect x="'+(x-bar/2).toFixed(1)+'" y="'+(y+5).toFixed(1)+'" width="'+barw+'" height="3.5" rx="1.75" fill="'+ac+'"/>'+
+      '<text x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="'+anch+'" direction="ltr" fill="var(--tx)" font-size="'+lab+'">'+esc(fitName(shown[i].name,lab,anch==='start'?(W-2-lx):(anch==='end'?(lx-2):(2*Math.min(lx,W-lx)-4))))+'</text>'):'')+'</a>';
+  }
+  var hub='<circle cx="'+cx+'" cy="'+cy+'" r="26" fill="none" stroke="var(--c1)" stroke-width="1.5"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" fill="var(--c1)" font-size="11" letter-spacing="2">EON</text>';
+  var line=L('Entities')+' '+N(d.n)+' · '+L('Swarm tasks')+' '+N(d.tasks)+' · '+L('Neural load')+' '+lkPct(d.load);
+  var chips=[['Neural load',lkPct(d.load)],['Events today',N(d.today)],['Running tasks',N(d.tasks)],['Waiting for you',N(d.wait)]].map(function(c){
+    return '<div class="lkc"><span>'+L(c[0])+'</span><b>'+c[1]+'</b></div>'
+  }).join('');
+  var badge=inner>0?'<text x="'+(W-6)+'" y="'+(H-10)+'" text-anchor="end" font-size="9.5" fill="var(--mu)">+'+N(inner)+'</text>':'';
+  return lkLive()+'<div class="lk-chips">'+chips+'</div>'+
+    '<div class="lk-graph"><svg viewBox="0 0 '+W+' '+H+'" width="100%" role="group" aria-label="'+esc(line)+(inner>0?', '+N(inner)+' '+L('not named'):'')+'">'+edge+hub+nodes+badge+'</svg></div>'+
+    '<div class="lk-line mu sm">'+esc(line)+'</div>'+
+    lkFeed(4)+lkBottom(d)
+}
+/* The first screen a person ever sees. It used to be lkTwo's graph with no nodes in it: a ring in the middle
+   of an empty panel, four zero counts above it, and the starter gallery - the one thing that says what the app
+   is for - starting below the fold because the graph is taller than a 1280x800 window. Measured on 2026-12-14
+   from a photographed first-run window: four zeros and an empty ring, which reads as a product that does not
+   work even though the gallery was there, off-screen. So with nothing to draw, the page says so in a line and
+   puts the gallery first; the graph comes back the moment there is an entity to put in it. */
+function lkEmpty(d){
+  var chips=[['Neural load',lkPct(d.load)],['Events today',N(d.today)],['Running tasks',N(d.tasks)],['Waiting for you',N(d.wait)]].map(function(c){
+    return '<div class="lkc"><span>'+L(c[0])+'</span><b>'+c[1]+'</b></div>'
+  }).join('');
+  return lkLive()+'<div class="lk-chips">'+chips+'</div>'+
+    '<div class="sm" style="margin-top:12px">'+L('No entities yet, so there is no graph to draw. Start from a starter EON below - one tap creates a real entity with its own keys - or create one from scratch.')+'</div>'+
+    '<div class="row" style="margin-top:10px"><a class="btn" href="#/new">'+L('Create a new entity')+'</a><a class="btn g" href="#/entities">'+L('What an entity is')+'</a></div>';
+}
+/* Two-press confirm. confirm() is blocked inside a WebView: it returns false without drawing anything, so on
+   the phone these buttons did nothing at all - no dialog, no error, nothing to read - and the app looked
+   broken at the one moment it most needs to be clear. So the control itself carries the question: the first
+   press turns the button into "Press again to delete ...", the second press does it, and it goes back to its
+   own label after six seconds or when the page re-renders. The armed state lives on the control, not in a
+   toast, because a toast can vanish before the WebView has painted it. */
+var PRESSARM={};
+function armPress(btn,key,armedLabel,run){
+  if(!btn)return;
+  var now=Date.now(),held=PRESSARM[key];
+  if(held&&now-held.at<6000){
+    clearTimeout(held.timer);delete PRESSARM[key];
+    /* Put the control back to its own label before acting. The page usually re-renders and the label goes
+       with it, but a control whose action does not re-render was left reading "Press again to ..." after it
+       had already acted - the one state that says "do it again" about something that is already done. */
+    var back=btn.getAttribute('data-idle');
+    if(back!=null){btn.textContent=back;btn.setAttribute('aria-label',back)}
+    run();return}
+  if(held)clearTimeout(held.timer);
+  var idle=btn.getAttribute('data-idle')||btn.textContent;
+  btn.setAttribute('data-idle',idle);
+  btn.textContent=armedLabel;
+  btn.setAttribute('aria-label',armedLabel);
+  PRESSARM[key]={at:now,timer:setTimeout(function(){delete PRESSARM[key];if(btn.getAttribute('data-idle')===idle){btn.textContent=idle;btn.setAttribute('aria-label',idle)}},6000)};
+}
 function vHome(){
-  var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
-  var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
+  var d=lkData(),one=look()==='1',firstRun=!d.n;
+  var mems=d.es.reduce(function(a,e){return a+e.mem.length},0);
   var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
-  var cards=es.slice(0,6).map(agentCard).join('');
-  /* First run: a person who opens this with nothing yet used to see four zeroes and "No entities
-     yet. Create the first one." before anything that showed what the app is for. The starter
-     gallery was already on the page, one scroll down. Nothing is created for them and no look
-     changes - the gallery simply comes first when there is nothing else to show. */
-  var firstRun=!es.length;
-  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="clk" id="clk">--:--</span></div>'+
-   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · <bdi>'+RELEASE+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
-   (firstRun?'':'<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div>')+'</div>'+
-   (firstRun?starterCards():'')+
-   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Entities')+'</h3></div>'+(cards||(firstRun?'':'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'))+
-   '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
-   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Audit')+'</h3></div><p class="mu sm" style="margin:0 0 8px">'+L('Entities')+': '+[L('Lifecycle'),L('Permissions'),L('Memory')].join(lang==='ar'?'، ':', ')+'</p>'+feed+'</div>'+
-   dlCard()+'<div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+'<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+
-   '</div><div class="dh-c"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3><a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a></div>'+
-   acct()+'</div></div>'
+  var qc='<a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a>';
+  /* First run keeps the starter gallery first: a person who opens this with nothing yet gets something
+     that shows what the app is for, and both looks keep it in the same place. */
+  var graph='<div class="lk lk'+(one?'1':'2')+'">'+(firstRun?lkEmpty(d):(one?lkOne(d):lkTwo(d)))+'</div>';
+  return '<div class="dh">'+(firstRun?starterCards()+graph:graph)+
+   (firstRun?'':'')+
+   '<div class="dh-a"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3>'+qc+'</div></div>'+
+   '<div class="dh-b"><div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+
+   '<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+dlCard()+'</div>'+
+   '<div class="dh-c"><div class="card">'+dlHero()+'<div class="mu sm">'+L('Memories')+': '+N(mems)+' · '+L('EONP messages')+': '+N(DB.msgs.length)+'</div></div>'+acct()+'</div></div>'
 }
 function acct(){
   var si=!!tok();
@@ -601,12 +773,21 @@ function vEntity(id){
   var body='';
   if(tab==='chat'){
     var can=e.lifecycle==='ACTIVE';
-    body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.')+'</div>')+'</div>'+
+    body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'" dir="auto">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.')+'</div>')+'</div>'+
      (can?'<div class="composer">'+callsLine()+'<div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
   }
   if(tab==='mem'){
     var order=['semantic','episodic','procedural','working'];
-    body=order.map(function(ty){var ms=e.mem.filter(function(m){return m.type===ty});return '<div class="card"><h3 aria-level="2">'+T(ty)+' ('+ms.length+')</h3>'+(ms.slice(0,12).map(function(m){return '<div class="tg"><span class="sm">'+esc(m.text)+'</span><button class="ib" data-delm="'+m.id+'">✕</button></div>'}).join('')||'<span class="mu sm">-</span>')+'</div>'}).join('')+
+    /* An empty section says what would be here, in one line, instead of a dash. A dash is what a screen shows
+       when nobody decided what the empty state says, and beside Delete all memory it reads as broken data
+       rather than as an empty list. Each line is what the code actually writes into that type: semantic is
+       the entity's own purpose, episodic is what you said and the tasks it finished, procedural is the
+       changes it has made to how it works, and working is what it holds while a task is running. */
+    var none={semantic:L('Nothing kept yet. Facts it is told about itself and its world are kept here.'),
+              episodic:L('Nothing yet. What you say to it and the tasks it finishes are kept here.'),
+              procedural:L('Nothing yet. Changes it has made to how it works are kept here.'),
+              working:L('Nothing held right now. What it keeps in mind while a task runs appears here.')};
+    body=order.map(function(ty){var ms=e.mem.filter(function(m){return m.type===ty});return '<div class="card"><h3 aria-level="2">'+T(ty)+' ('+ms.length+')</h3>'+(ms.slice(0,12).map(function(m){return '<div class="tg"><span class="sm" dir="auto">'+esc(m.text)+'</span><button class="ib" data-delm="'+m.id+'">✕</button></div>'}).join('')||'<div class="mu sm">'+none[ty]+'</div>')+'</div>'}).join('')+
      '<div class="row"><button class="btn g" id="mx">'+L('Export memory')+'</button><button class="btn d" id="mw">'+L('Delete all memory')+'</button></div>'
   }
   if(tab==='gen'){
@@ -667,7 +848,7 @@ function bindEntity(id){
     busy=false;save();render()};
     $('#cs').onclick=go;$('#cm').onkeydown=function(k){if(k.key==='Enter')go()}}
   document.querySelectorAll('[data-delm]').forEach(function(b){b.onclick=function(){e.mem=e.mem.filter(function(m){return m.id!==b.dataset.delm});audit(e.id,'memory','item deleted');save();render()}});
-  if($('#mw'))$('#mw').onclick=function(){if(confirm(L('Delete all memory?'))){e.mem=[];e.chat=[];audit(e.id,'memory','all memory deleted by owner');save();render()}};
+  if($('#mw'))$('#mw').onclick=function(){var b=this;armPress(b,'mem:'+e.id,L('Press again to delete all memory'),function(){e.mem=[];e.chat=[];audit(e.id,'memory','all memory deleted by owner');save();render()})};
   if($('#mx'))$('#mx').onclick=function(){dl(e.name+'-memory.json',e.mem)};
   if($('#gx'))$('#gx').onclick=function(){dl(e.name+'-genome.json',{entity_id:e.id,species:e.species,genome_version:e.genome.version,identity:{name:e.name,public_key:e.pub},purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,governance:{autonomy:e.autonomy,permissions:e.perms,limits:e.limits},lineage:e.parent})};
   if($('#dv'))$('#dv').onclick=async function(){var g={name:(e.name+' II').slice(0,24),purpose:e.purpose,traits:e.traits.slice(),skills:e.skills.slice(),goals:e.goals.slice()};var c=await createEntity(g,e.id);audit(e.id,'lineage','derived '+c.id);save();toast(L('Derived entity created'));location.hash='#/e/'+c.id};
@@ -689,7 +870,7 @@ function bindEntity(id){
   if($('#lim')){$('#lim').oninput=function(){$('#lv').textContent=this.value};$('#lim').onchange=function(){e.limits.daily_calls=+this.value;audit(e.id,'governance','daily limit '+this.value);save()}}
   document.querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){setState(e,b.dataset.st,'by owner');save();render()}});
   if($('#rv'))$('#rv').onclick=function(){var f=runValidation(e);toast(f.length?L('Still failing: ')+f.join(', '):stT(stateKey('ACTIVE')));render()};
-  if($('#del'))$('#del').onclick=function(){if(!confirm(L('Delete this entity permanently?')))return;var k=keys();delete k[e.id];saveKeys(k);Object.keys(DB.entities).forEach(function(i){if(DB.entities[i].parent===e.id)DB.entities[i].parent=null});delete DB.entities[e.id];delete SIGS[e.id];DB.tomb[e.id]=Date.now();audit(e.id,'delete','entity deleted');save();location.hash='#/entities'}
+  if($('#del'))$('#del').onclick=function(){var b=this;armPress(b,'del:'+e.id,L('Press again to delete')+' '+e.name,function(){var k=keys();delete k[e.id];saveKeys(k);Object.keys(DB.entities).forEach(function(i){if(DB.entities[i].parent===e.id)DB.entities[i].parent=null});delete DB.entities[e.id];delete SIGS[e.id];DB.tomb[e.id]=Date.now();audit(e.id,'delete','entity deleted');save();location.hash='#/entities'})};
 }
 function dl(name,obj){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name.replace(/[^\w.-]+/g,'_');a.click()}
 /* network */
@@ -769,9 +950,39 @@ function instBind(){
    NETWORK, EVOLUTION and GOVERNANCE in English in every language. Try the key as written, then the same word in
    its one-key form, and put the capitals back on the translation. */
 function layerT(k){var v=T(k);if(v!==k&&v!==fb(k))return v;var c=k.charAt(0)+k.slice(1).toLowerCase();var w=T(c);if(w===c||w===fb(c))return v;try{return w.toLocaleUpperCase(lang)}catch(e){return w.toUpperCase()}}
+/* «الشكل» and «المظهر» as two rows in one settings card. The theme already had a header button, and
+   that button is the first control the header drops when the row runs out of room, so the row is not a
+   second way to do the same thing - it is the way that survives a narrow screen. Both rows write and
+   re-render, so a switch lands on the screen it changes, without a relaunch. */
+function vAppear(){
+  var seg=function(id,opts,cur){
+    return '<div class="seg" id="'+id+'" role="group">'+opts.map(function(o){
+      return '<button type="button" data-v="'+o[0]+'" aria-pressed="'+(o[0]===cur?'true':'false')+'"'+(o[0]===cur?' class="on"':'')+'>'+o[1]+'</button>'
+    }).join('')+'</div>'
+  };
+  return '<div class="card" id="apc"><h3 aria-level="2">'+L('Settings')+'</h3>'+
+    '<div class="tg"><div><b class="sm">'+L('Theme')+'</b></div>'+seg('apTh',[['dark',L('Dark')],['light',L('Light')]],theme())+'</div>'+
+    '<div class="tg"><div><b class="sm">'+L('Look')+'</b><div class="mu sm">'+L('The arrangement of the home screen. Same entities, same feed, same actions.')+'</div></div>'+seg('apLk',[['1',L('Operations room')],['2',L('The mix')]],look())+'</div>'+
+    '</div>'
+}
+function lookBind(){
+  var i,th=document.getElementById('apTh'),lk=document.getElementById('apLk');
+  var wire=function(box,key,named){
+    if(!box)return;
+    var b=box.querySelectorAll('[data-v]');
+    for(i=0;i<b.length;i++)(function(el){
+      el.onclick=function(){
+        try{localStorage.setItem(key,el.getAttribute('data-v'))}catch(e){}
+        if(named)toast(L(el.getAttribute('data-v')==='1'?'Operations room':'The mix'));
+        render()
+      }
+    })(b[i])
+  };
+  wire(th,TK,false);wire(lk,LOK,true)
+}
 function vAbout(){
   var layers=[['EXPERIENCE','dashboard, chat, network map','live'],['IDENTITY','Ed25519 keys, signed messages','live'],['GENESIS','genome, validation, lineage','live'],['COGNITION','free AI chain, bounded','live'],['MEMORY','4 types, export and delete','live'],['RUNTIME','per-entity limits, pause, quarantine','partial'],['NETWORK','EONP/1.0 tasks and results','live'],['EVOLUTION','proposals, tests, rollback','live'],['GOVERNANCE','permissions, audit, human approval','live'],['RELATIONSHIPS','account-scoped entity links and requests','live'],['FEDERATION','signed cross-server connection requests','partial']];
-  return '<h1>'+L('What is v0')+'</h1><div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
+  return '<h1>'+L('What is v0')+'</h1>'+vAppear()+'<div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+layerT(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+stT(l[2])+'</span></div>'}).join('')+'</div>'+
   '<div class="card"><h3 aria-level="2">'+L('Not yet')+'</h3><div class="sm mu">'+L('Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()+vInstall()
@@ -810,8 +1021,8 @@ function bindRelations(){
   if($('#rel-refresh'))$('#rel-refresh').onclick=async function(){await relLoad();render()};
   if($('#rel-create'))$('#rel-create').onclick=async function(){var actor=$('#rel-from').value,peer=$('#rel-to').value,st=$('#rel-status');if(!actor||!peer||actor===peer){st.textContent=L('Choose two different entities.');return}var b=$('#rel-create');b.disabled=true;st.textContent=L('Sending…');try{var r=await fetch('/api/relations',{method:'POST',headers:hdr(),body:JSON.stringify({action:'create',actor:actor,peer:peer,type:$('#rel-type').value,note:$('#rel-note').value})});var d=await r.json();if(!r.ok)throw new Error(d.error||'request_failed');audit(actor,'relationship','requested '+$('#rel-type').value+' relationship with '+relName(peer));await relLoad();render();toast(L('Relationship request saved.'))}catch(e){st.textContent=String(e.message||'error');b.disabled=false}};
   document.querySelectorAll('[data-rel-accept]').forEach(function(b){b.onclick=async function(){await relAction({action:'accept',actor:b.dataset.relActor,peer:b.dataset.relPeer},b)}});
-  document.querySelectorAll('[data-rel-block]').forEach(function(b){b.onclick=async function(){if(!confirm(L('Block this relationship?')))return;await relAction({action:'block',actor:b.dataset.relActor,peer:b.dataset.relPeer},b)}});
-  document.querySelectorAll('[data-rel-delete]').forEach(function(b){b.onclick=async function(){if(!confirm(L('Remove this relationship?')))return;try{var r=await fetch('/api/relations',{method:'DELETE',headers:hdr(),body:JSON.stringify({id:b.dataset.relDelete})});var d=await r.json();if(!r.ok)throw new Error(d.error||'request_failed');await relLoad();render()}catch(e){toast(String(e.message||'error'))}}});
+  document.querySelectorAll('[data-rel-block]').forEach(function(b){b.onclick=function(){armPress(b,'relblock:'+b.dataset.relPeer,L('Press again to block this relationship'),function(){relAction({action:'block',actor:b.dataset.relActor,peer:b.dataset.relPeer},b)})}});
+  document.querySelectorAll('[data-rel-delete]').forEach(function(b){b.onclick=function(){armPress(b,'reldel:'+b.dataset.relDelete,L('Press again to remove this relationship'),async function(){try{var r=await fetch('/api/relations',{method:'DELETE',headers:hdr(),body:JSON.stringify({id:b.dataset.relDelete})});var d=await r.json();if(!r.ok)throw new Error(d.error||'request_failed');await relLoad();render()}catch(e){toast(String(e.message||'error'))}})}});
 }
 async function relAction(payload,button){button.disabled=true;try{var r=await fetch('/api/relations',{method:'POST',headers:hdr(),body:JSON.stringify(payload)});var d=await r.json();if(!r.ok)throw new Error(d.error||'request_failed');await relLoad();render()}catch(e){button.disabled=false;toast(String(e.message||'error'))}}
 async function openRelations(){await relLoad();render()}
@@ -854,7 +1065,7 @@ var govState={reports:[],appeals:[],loading:false,error:''};
 async function govLoad(){if(!tok()){govState.reports=[];govState.appeals=[];govState.error='auth';return}govState.loading=true;govState.error='';try{var r=await fetch('/api/governance',{headers:hdr()}),d=await r.json();if(!r.ok)throw new Error(d.error||'request_failed');govState.reports=Array.isArray(d.reports)?d.reports:[];govState.appeals=Array.isArray(d.appeals)?d.appeals:[]}catch(e){govState.error=String(e.message||'network')}govState.loading=false}
 function govName(id){var e=DB.entities[id];return e?e.name:id}
 function vGovernance(){var es=list(),opts=es.map(function(e){return '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>'}).join('');var rows=govState.reports.map(function(x){return '<div class="card"><div class="row"><b>'+esc(govName(x.subject_id))+'</b><span class="sp"></span><span class="pill">'+esc(stT(x.status))+'</span></div><div class="sm mu">'+esc(x.category)+' · '+new Date(x.created_at).toLocaleString()+'</div><p>'+esc(x.details)+'</p>'+(x.resolution?'<div class="note">'+esc(x.resolution)+'</div>':'')+(x.status==='OPEN'||x.status==='UNDER_REVIEW'?'<label>'+L('Human review note')+'</label><input data-gov-note="'+esc(x.id)+'" maxlength="1000" placeholder="'+L('Explain the decision…')+'"><div class="row" style="margin-top:8px"><button class="btn g" data-gov-action="resolve" data-gov-id="'+esc(x.id)+'">'+L('Resolve')+'</button><button class="btn g" data-gov-action="dismiss" data-gov-id="'+esc(x.id)+'">'+L('Dismiss')+'</button></div>':(x.status==='RESOLVED'||x.status==='DISMISSED'?'<label>'+L('Appeal details')+'</label><textarea data-gov-appeal-note="'+esc(x.id)+'" maxlength="1500" rows="2"></textarea><button class="btn g" data-gov-appeal="'+esc(x.id)+'" data-gov-subject="'+esc(x.subject_id)+'">'+L('Submit appeal as subject')+'</button>':''))+'</div>'}).join('');return '<h1>'+L('Governance Center')+'</h1><p class="mu sm">'+L('Reports, appeals and explicit human review. No entity is automatically punished.')+'</p>'+(govState.error&&govState.error!=='auth'?'<div class="note">'+esc(govState.error)+'</div>':'')+(!tok()?'<div class="card"><h3 aria-level="2">'+L('Sign in required')+'</h3><button class="btn" id="gov-sign">'+L('Sign in')+'</button></div>':'')+'<div class="card"><h3 aria-level="2">'+L('Submit a report')+'</h3>'+(es.length<2?'<div class="note">'+L('Create at least two entities first.')+'</div>':'<label>'+L('Reporting entity')+'</label><select id="gov-reporter">'+opts+'</select><label>'+L('Reported entity')+'</label><select id="gov-subject">'+opts+'</select><label>'+L('Category')+'</label><select id="gov-category"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="unsafe_behavior">Unsafe behavior</option><option value="fraud">Fraud</option><option value="other">Other</option></select><label>'+L('Details (10–1500 characters)')+'</label><textarea id="gov-details" maxlength="1500" rows="3"></textarea><button class="btn" id="gov-submit" style="margin-top:8px">'+L('Submit report')+'</button>')+'</div><div class="row"><h3 aria-level="2">'+L('Reports and review')+'</h3><span class="sp"></span><button class="btn g" id="gov-refresh">'+L('Refresh')+'</button></div>'+(govState.loading?'<div class="note">Loading…</div>':rows||'<div class="note">'+L('No reports yet.')+'</div>')+'<div class="card"><h3 aria-level="2">'+L('Appeals')+'</h3>'+(govState.appeals.map(function(a){return '<div class="sm">'+esc(a.report_id)+' · '+esc(a.status)+' · '+esc(a.details)+'</div>'}).join('')||'<span class="mu sm">'+L('No appeals yet.')+'</span>')+'</div>'}
-function bindGovernance(){if($('#gov-sign'))$('#gov-sign').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#gov-refresh'))$('#gov-refresh').onclick=async function(){await govLoad();render()};if($('#gov-submit'))$('#gov-submit').onclick=async function(){var b=$('#gov-submit');b.disabled=true;try{var r=await fetch('/api/governance',{method:'POST',headers:hdr(),body:JSON.stringify({action:'report',reporter:$('#gov-reporter').value,subject:$('#gov-subject').value,category:$('#gov-category').value,details:$('#gov-details').value})}),d=await r.json();if(!r.ok)throw new Error(d.error||'report_failed');await govLoad();render();toast(L('Report submitted for human review.'))}catch(e){toast(String(e.message||'error'));b.disabled=false}};document.querySelectorAll('[data-gov-action]').forEach(function(b){b.onclick=async function(){var id=b.dataset.govId,n=document.querySelector('[data-gov-note="'+id+'"]'),note=n&&n.value;if(!note||note.trim().length<5){toast(L('Enter a review note first.'));return}if(!confirm(L('Confirm this human review decision?')))return;b.disabled=true;try{var r=await fetch('/api/governance',{method:'POST',headers:hdr(),body:JSON.stringify({action:b.dataset.govAction,report_id:id,resolution:note})}),d=await r.json();if(!r.ok)throw new Error(d.error||'review_failed');await govLoad();render()}catch(e){toast(String(e.message||'error'));b.disabled=false}}});document.querySelectorAll('[data-gov-appeal]').forEach(function(b){b.onclick=async function(){var id=b.dataset.govAppeal,n=document.querySelector('[data-gov-appeal-note=\"'+id+'\"]');if(!n||n.value.trim().length<10){toast(L('Appeal must contain at least 10 characters.'));return}b.disabled=true;try{var r=await fetch('/api/governance',{method:'POST',headers:hdr(),body:JSON.stringify({action:'appeal',report_id:id,appellant:b.dataset.govSubject,details:n.value})}),d=await r.json();if(!r.ok)throw new Error(d.error||'appeal_failed');await govLoad();render();toast(L('Appeal submitted.'))}catch(e){toast(String(e.message||'error'));b.disabled=false}}})}
+function bindGovernance(){if($('#gov-sign'))$('#gov-sign').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#gov-refresh'))$('#gov-refresh').onclick=async function(){await govLoad();render()};if($('#gov-submit'))$('#gov-submit').onclick=async function(){var b=$('#gov-submit');b.disabled=true;try{var r=await fetch('/api/governance',{method:'POST',headers:hdr(),body:JSON.stringify({action:'report',reporter:$('#gov-reporter').value,subject:$('#gov-subject').value,category:$('#gov-category').value,details:$('#gov-details').value})}),d=await r.json();if(!r.ok)throw new Error(d.error||'report_failed');await govLoad();render();toast(L('Report submitted for human review.'))}catch(e){toast(String(e.message||'error'));b.disabled=false}};document.querySelectorAll('[data-gov-action]').forEach(function(b){b.onclick=async function(){var id=b.dataset.govId,n=document.querySelector('[data-gov-note="'+id+'"]'),note=n&&n.value;if(!note||note.trim().length<5){toast(L('Enter a review note first.'));return}armPress(b,'gov:'+b.dataset.govAction+':'+id,L('Press again to record this review decision'),async function(){b.disabled=true;try{var r=await fetch('/api/governance',{method:'POST',headers:hdr(),body:JSON.stringify({action:b.dataset.govAction,report_id:id,resolution:note})}),d=await r.json();if(!r.ok)throw new Error(d.error||'review_failed');await govLoad();render()}catch(e){toast(String(e.message||'error'));b.disabled=false}})}});document.querySelectorAll('[data-gov-appeal]').forEach(function(b){b.onclick=async function(){var id=b.dataset.govAppeal,n=document.querySelector('[data-gov-appeal-note=\"'+id+'\"]');if(!n||n.value.trim().length<10){toast(L('Appeal must contain at least 10 characters.'));return}b.disabled=true;try{var r=await fetch('/api/governance',{method:'POST',headers:hdr(),body:JSON.stringify({action:'appeal',report_id:id,appellant:b.dataset.govSubject,details:n.value})}),d=await r.json();if(!r.ok)throw new Error(d.error||'appeal_failed');await govLoad();render();toast(L('Appeal submitted.'))}catch(e){toast(String(e.message||'error'));b.disabled=false}}})}
 
 /* ---------- device access (notifications, durable storage, network) ---------- */
 var PS={n:'default',st:'unknown'};
@@ -1046,7 +1257,7 @@ async function fedSendRequest(){var entity=DB.entities[fedState.entity],profile=
 function vFederation(){var es=list(),opts=es.map(function(e){return '<option value="'+esc(e.id)+'" '+(e.id===fedState.entity?'selected':'')+'>'+esc(e.name)+'</option>'}).join('');var profile=fedState.profiles.find(function(x){return x.entity_id===fedState.entity});var peers=[];fedState.connections.filter(function(x){return x.status==='ACCEPTED'&&x.remote_origin}).forEach(function(x){peers.push({id:x.initiator_public_id,origin:x.remote_origin,name:x.initiator_name||x.initiator_public_id})});fedState.outgoing.filter(function(x){return x.status==='ACCEPTED'&&x.target_origin}).forEach(function(x){if(!peers.some(function(p){return p.id===x.recipient_public_id}))peers.push({id:x.recipient_public_id,origin:x.target_origin,name:x.recipient_public_id})});var peerOpts=peers.map(function(p){return '<option value="'+esc(p.id)+'" data-origin="'+esc(p.origin)+'">'+esc(p.name)+'</option>'}).join('');var rows=fedState.connections.map(function(x){return '<div class="card"><div class="row"><b>'+esc(x.initiator_name||x.initiator_public_id)+'</b><span class="sp"></span><span class="pill">'+esc(stT(x.status))+'</span></div><div class="sm mu">'+esc(x.initiator_public_id)+' · '+new Date(x.created_at).toLocaleString()+'</div>'+(x.status==='PENDING'?'<div class="row" style="margin-top:10px"><button class="btn" data-fed-decision="ACCEPTED" data-fed-id="'+esc(x.remote_connection_id)+'">'+L('Accept')+'</button><button class="btn g" data-fed-decision="REJECTED" data-fed-id="'+esc(x.remote_connection_id)+'">'+L('Reject')+'</button></div>':'')+'</div>'}).join('');return '<h1>'+L('Federation inbox')+'</h1><p class="mu sm">'+L('Review signed connection requests from trusted remote nodes. Decisions are signed and queued for delivery.')+'</p>'+(!tok()?'<div class="card"><h3 aria-level="2">'+L('Sign in required')+'</h3><button class="btn" id="fed-sign">'+L('Sign in')+'</button></div>':'')+(fedState.error&&fedState.error!=='auth'?'<div class="note">'+esc(fedState.error)+'</div>':'')+'<div class="card"><label>'+L('Local entity')+'</label><select id="fed-entity">'+opts+'</select><div class="row" style="margin-top:10px"><button class="btn g" id="fed-refresh">'+L('Refresh')+'</button><span class="sp"></span><span class="sm mu">'+fedState.connections.length+' '+L('requests')+'</span></div><div class="divider"></div>'+(profile?'<div class="sm">'+L('Published identity')+': <code>'+esc(profile.public_id)+'</code></div>':'<div class="note">'+L('This entity has no published federation identity yet.')+'</div>')+'<button class="btn" id="fed-publish" '+(!fedState.entity?'disabled':'')+'>'+L('Publish and verify identity')+'</button></div><div class="card"><h3 aria-level="2">'+L('Encryption key vault')+'</h3><p class="sm mu">'+L('Create a non-exportable P-256 private key stored locally in this browser. The public key is registered and announced to accepted peers.')+'</p><button class="btn" id="fed-create-key" '+(!profile?'disabled':'')+'>'+L('Create and publish encryption key')+'</button></div><div class="card"><h3 aria-level="2">'+L('Send a connection request')+'</h3><label>'+L('Remote node HTTPS origin')+'</label><input id="fed-target-node" placeholder="https://node.example"><label>'+L('Remote public ID')+'</label><input id="fed-target-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"><button class="btn" id="fed-request" '+(!profile?'disabled':'')+'>'+L('Sign and send request')+'</button></div><h3 aria-level="2">'+L('Outgoing requests')+'</h3>'+(fedState.outgoing.length?fedState.outgoing.map(function(x){return '<div class="card"><div class="row"><b>'+esc(x.recipient_public_id)+'</b><span class="sp"></span><span class="pill">'+esc(stT(x.status))+'</span></div><div class="sm mu">'+esc(x.target_origin)+' · '+new Date(x.created_at).toLocaleString()+'</div></div>'}).join(''):'<div class="note">'+L('No outgoing requests yet.')+'</div>')+'<h3 aria-level="2">'+L('Incoming remote requests')+'</h3>'+(fedState.loading?'<div class="note">'+L('Loading…')+'</div>':rows||'<div class="note">'+L('No incoming remote requests.')+'</div>')+'<div class="card"><h3 aria-level="2">'+L('Send a federated message')+'</h3><label>'+L('Connected remote entity')+'</label><select id="fed-message-peer">'+peerOpts+'</select><label>'+L('Message')+'</label><textarea id="fed-message-body" maxlength="2000" rows="3" placeholder="'+L('Write a message…')+'"></textarea><button class="btn" id="fed-message-send" '+(!peers.length?'disabled':'')+'>'+L('Sign and queue message')+'</button></div><h3 aria-level="2">'+L('Federated messages')+'</h3>'+(fedState.messages.length?fedState.messages.map(function(m){return '<div class="card"><div class="row"><b>'+esc(m.remote_name||m.remote_public_id)+'</b><span class="sp"></span><span class="pill">'+esc(stT(m.direction==='OUTBOUND'?(m.delivery_status||'QUEUED'):m.direction))+'</span></div><div class="sm mu">'+esc(m.remote_origin)+' · '+new Date(m.created_at).toLocaleString()+'</div><p>'+esc(m.body)+'</p></div>'}).join(''):'<div class="note">'+L('No federated messages yet.')+'</div>')+'<div class="note sm">'+L('Only Ed25519 identities are supported for cross-server signing. Remote nodes must be allowlisted and their signed event must include a valid HTTPS node_origin.')+'</div>'}
 async function fedCreateEncryptionKey(){if(!window.AETHONE2E)throw new Error('crypto_module_unavailable');var profile=fedState.profiles.find(function(x){return x.entity_id===fedState.entity});if(!profile)throw new Error('verified_local_identity_required');var existing=await window.AETHONE2E.getVaultPublicKey(profile.public_id),created=existing||await window.AETHONE2E.createVaultKeyPair(profile.public_id);var reg=await fetch('/api/federation/encryption-keys',{method:'POST',headers:hdr(),body:JSON.stringify({entity_id:fedState.entity,public_jwk:created.publicJwk})}),rd=await reg.json();if(!reg.ok)throw new Error(rd.error||'key_registry_failed');var peers=[];fedState.connections.filter(function(x){return x.status==='ACCEPTED'&&x.remote_origin}).forEach(function(x){peers.push({id:x.initiator_public_id,origin:x.remote_origin})});fedState.outgoing.filter(function(x){return x.status==='ACCEPTED'&&x.target_origin}).forEach(function(x){if(!peers.some(function(p){return p.id===x.recipient_public_id}))peers.push({id:x.recipient_public_id,origin:x.target_origin})});var sent=0;for(var i=0;i<peers.length;i++){var payload={public_id:profile.public_id,public_jwk:created.publicJwk,node_origin:location.origin},eventId=crypto.randomUUID(),timestamp=Date.now(),nonce=fedB64u(crypto.getRandomValues(new Uint8Array(24))),hash=await fedHexDigest(fedCanonical(payload)),message='AETHON-FED/0.3\nPOST\n/api/federation/inbox\n'+profile.public_id+'\n'+timestamp+'\n'+nonce+'\n'+eventId+'\nencryption.key.published\n'+hash,signature=await sign(fedState.entity,message);signature=signature.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');var envelope={sender_public_id:profile.public_id,event_id:eventId,event_type:'encryption.key.published',timestamp:timestamp,nonce:nonce,payload:payload,signature:signature};var q=await fetch('/api/federation/outbox',{method:'POST',headers:hdr(),body:JSON.stringify({entity_id:fedState.entity,target_node:peers[i].origin,envelope:envelope})});if(q.ok)sent++;}return {fingerprint:rd.fingerprint,sent:sent,total:peers.length};}
 async function fedSendMessage(){var entity=DB.entities[fedState.entity],profile=fedState.profiles.find(function(x){return x.entity_id===fedState.entity}),sel=$('#fed-message-peer'),remote=sel&&sel.options[sel.selectedIndex],recipient=sel&&sel.value,body=$('#fed-message-body').value.trim();if(!entity||entity.alg!=='Ed25519'||!profile)throw new Error('verified_local_identity_required');if(!recipient||!remote||!body||body.length>2000)throw new Error('select_recipient_and_message');var messageId=crypto.randomUUID(),eventId=crypto.randomUUID(),timestamp=Date.now(),nonce=fedB64u(crypto.getRandomValues(new Uint8Array(24))),payload={message_id:messageId,recipient_public_id:recipient,body:body,node_origin:location.origin},hash=await fedHexDigest(fedCanonical(payload)),signed='AETHON-FED/0.3\nPOST\n/api/federation/inbox\n'+profile.public_id+'\n'+timestamp+'\n'+nonce+'\n'+eventId+'\nmessage.created\n'+hash,signature=await sign(fedState.entity,signed);signature=signature.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');var envelope={sender_public_id:profile.public_id,event_id:eventId,event_type:'message.created',timestamp:timestamp,nonce:nonce,payload:payload,signature:signature};var r=await fetch('/api/federation/send-message',{method:'POST',headers:hdr(),body:JSON.stringify({entity_id:fedState.entity,target_node:remote.dataset.origin,remote_public_id:recipient,message_id:messageId,body:body,envelope:envelope})}),d=await r.json();if(!r.ok)throw new Error(d.error||'message_send_failed');return d}
-function bindFederation(){if($('#fed-create-key'))$('#fed-create-key').onclick=async function(){var b=$('#fed-create-key');b.disabled=true;try{var result=await fedCreateEncryptionKey();toast(L('Encryption key created. Fingerprint: ')+result.fingerprint+' · '+isoV(result.sent+'/'+result.total));await fedLoad();render()}catch(e){toast(String(e.message||'key_creation_failed'));b.disabled=false}};if($('#fed-sign'))$('#fed-sign').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#fed-entity'))$('#fed-entity').onchange=async function(){fedState.entity=this.value;await fedLoad();render()};if($('#fed-refresh'))$('#fed-refresh').onclick=async function(){await fedLoad();render()};if($('#fed-publish'))$('#fed-publish').onclick=async function(){var b=$('#fed-publish');b.disabled=true;try{await fedPublishAndVerify(fedState.entity);await fedLoad();render();toast(L('Federation identity published and verified.'))}catch(e){toast(String(e.message||'publish_failed'));b.disabled=false}};if($('#fed-message-send'))$('#fed-message-send').onclick=async function(){var b=$('#fed-message-send');b.disabled=true;try{await fedSendMessage();await fedLoad();render();toast(L('Message signed and queued for delivery.'))}catch(e){toast(String(e.message||'message_send_failed'));b.disabled=false}};if($('#fed-request'))$('#fed-request').onclick=async function(){var b=$('#fed-request');b.disabled=true;try{await fedSendRequest();await fedLoad();render();toast(L('Signed connection request queued.'))}catch(e){toast(String(e.message||'request_failed'));b.disabled=false}};document.querySelectorAll('[data-fed-decision]').forEach(function(b){b.onclick=async function(){var row=fedState.connections.find(function(x){return x.remote_connection_id===b.dataset.fedId});if(!row)return;if(!confirm(L('Sign and send this decision to the remote node?')))return;b.disabled=true;try{await fedSendDecision(row,b.dataset.fedDecision);await fedLoad();render();toast(L('Signed response queued for delivery.'))}catch(e){toast(String(e.message||'decision_failed'));b.disabled=false}}})}
+function bindFederation(){if($('#fed-create-key'))$('#fed-create-key').onclick=async function(){var b=$('#fed-create-key');b.disabled=true;try{var result=await fedCreateEncryptionKey();toast(L('Encryption key created. Fingerprint: ')+result.fingerprint+' · '+isoV(result.sent+'/'+result.total));await fedLoad();render()}catch(e){toast(String(e.message||'key_creation_failed'));b.disabled=false}};if($('#fed-sign'))$('#fed-sign').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#fed-entity'))$('#fed-entity').onchange=async function(){fedState.entity=this.value;await fedLoad();render()};if($('#fed-refresh'))$('#fed-refresh').onclick=async function(){await fedLoad();render()};if($('#fed-publish'))$('#fed-publish').onclick=async function(){var b=$('#fed-publish');b.disabled=true;try{await fedPublishAndVerify(fedState.entity);await fedLoad();render();toast(L('Federation identity published and verified.'))}catch(e){toast(String(e.message||'publish_failed'));b.disabled=false}};if($('#fed-message-send'))$('#fed-message-send').onclick=async function(){var b=$('#fed-message-send');b.disabled=true;try{await fedSendMessage();await fedLoad();render();toast(L('Message signed and queued for delivery.'))}catch(e){toast(String(e.message||'message_send_failed'));b.disabled=false}};if($('#fed-request'))$('#fed-request').onclick=async function(){var b=$('#fed-request');b.disabled=true;try{await fedSendRequest();await fedLoad();render();toast(L('Signed connection request queued.'))}catch(e){toast(String(e.message||'request_failed'));b.disabled=false}};document.querySelectorAll('[data-fed-decision]').forEach(function(b){b.onclick=async function(){var row=fedState.connections.find(function(x){return x.remote_connection_id===b.dataset.fedId});if(!row)return;armPress(b,'feddec:'+b.dataset.fedId+':'+b.dataset.fedDecision,L('Press again to sign and send this decision'),async function(){b.disabled=true;try{await fedSendDecision(row,b.dataset.fedDecision);await fedLoad();render();toast(L('Signed response queued for delivery.'))}catch(e){toast(String(e.message||'decision_failed'));b.disabled=false}})}})}
 
 /* ---------- one-time first-open: once per device, survives app updates ---------- */
 var FILMK='eon_open_film';
@@ -1095,12 +1306,44 @@ function otaClose(){var c=document.getElementById('otac');if(c){c.classList.add(
 function otaDismiss(){OTA.dismissed=true;try{localStorage.setItem(OTAK,OTA.latest||'1')}catch(e){}return otaClose()}
 function otaAction(){
   if(OTA.platform==='web'){location.reload();return}
+  /* On the phone the app installs its own update. Before this, Android went to a browser at /get?os=android:
+     the check was right and the action threw the person out of the app to fetch a file by hand. The wrapper
+     answers with one JSON line and the bar it is already drawing becomes the progress. */
+  if(window.eonAndroid&&window.eonAndroid.updateApply){
+    var started=false;
+    try{ var r=JSON.parse(window.eonAndroid.updateApply()||'{}'); started=!!(r&&r.ok) }catch(e){ started=false }
+    if(!started){ otaProgress('', 0, true); return }
+    otaPoll();
+    return;
+  }
   var u=OTA.url||('/get?os='+OTA.platform);
   if(window.aethonDesktop&&window.aethonDesktop.openExternal){window.aethonDesktop.openExternal(u);return}
   var B=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Browser;
   if(B){try{B.open({url:u});return}catch(e){}}
   try{window.open(u,'_blank')}catch(e){}
 }
+/* The card is the progress. No dialog, no shade entry, nothing that leaves the app. */
+function otaProgress(text,pct,failed){
+  var d=document.getElementById('otac');if(!d)return;
+  var t=d.querySelector('.otat b'),g=d.querySelector('#otago');
+  if(t&&text)t.textContent=text;
+  if(g){ g.disabled=!!pct&&pct<100; g.textContent=failed?L('Retry'):(pct?(pct+'%'):L('Install')) }
+}
+var OTA_POLL=null;
+function otaPoll(){
+  if(OTA_POLL)clearInterval(OTA_POLL);
+  var ticks=0;
+  OTA_POLL=setInterval(function(){
+    ticks++;
+    var st={};try{ st=JSON.parse(window.eonAndroid.updateState()||'{}') }catch(e){}
+    var p=typeof st.pct==='number'?st.pct:0;
+    if(st.state==='downloading'){ otaProgress('EON '+esc(VER)+' → '+esc(st.version||OTA.latest)+' · '+p+'%', p||1, false) }
+    else if(st.state==='ready'){ otaProgress('EON '+esc(VER)+' → '+esc(st.version||OTA.latest)+' · '+L('Install'), 100, false); clearInterval(OTA_POLL); OTA_POLL=null }
+    else if(st.state==='failed'){ otaProgress(L('Install failed'), 0, true); clearInterval(OTA_POLL); OTA_POLL=null }
+    else if(ticks>900){ clearInterval(OTA_POLL); OTA_POLL=null }
+  },700);
+}
+
 function otaShow(latest,url){
   latest=latest||OTA.latest||'9.9.9';url=url||OTA.url||'';
   OTA.latest=latest;OTA.url=url;OTA.available=otaNewer(otaInstalled(),latest);
@@ -1127,6 +1370,16 @@ function otaInstalled(){ return otaProduct()||VER }
 async function otaCheck(opts){
   opts=opts||{};OTA.platform=otaPlatform();OTA.checking=true;otaSync();
   var latest=opts.latest,url=opts.url;
+  /* On the phone the row comes from the wrapper, which asks the router for this product and platform. The
+     packaged page has no /api/version of its own, so the old path answered nothing and the card never
+     appeared - a check that could not ask, reading as nothing to say. */
+  if(!latest&&window.eonAndroid&&window.eonAndroid.updateCheck){
+    try{ var w=JSON.parse(window.eonAndroid.updateCheck()||'{}');
+      OTA.checking=false;OTA.checkedAt=Date.now();
+      if(w&&w.available){ OTA.latest=w.version||'';OTA.url='';OTA.available=true;OTA.dismissed=false;return otaShow(OTA.latest,'') }
+      OTA.latest=(w&&w.version)||'';OTA.available=false;var c0=document.getElementById('otac');if(c0)c0.remove();OTA.visible=false;return otaSync()
+    }catch(e){ OTA.checking=false;return otaSync() }
+  }
   if(!latest){
     try{var r=await fetch('/api/version',{headers:{accept:'application/json'}});if(!r.ok)throw 0;var d=await r.json();
       /* a packaged app compares product versions; the browser has no product version, only its build
@@ -1180,7 +1433,7 @@ function render(){
   var sc=window.scrollY;takeAccount();app.innerHTML=shell(inner,route);a11yFix(app);mountAccount();
   $('#bT').onclick=function(){var c=localStorage.getItem(TK)||'system';localStorage.setItem(TK,theme()==='light'?'dark':'light');render()};
   $('#bL').onclick=openLangs;
-  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
+  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind();lookBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
   if(h==='#/relations'&&tok()&&!relState.loaded&&!relState.loading){relState.loading=true;relLoad().then(render)}if(h==='#/messages'&&tok()&&!msgState.loading&&!msgState.items.length){msgState.loading=true;msgLoad().then(render)}if(h==='#/governance'&&tok()&&!govState.loading&&!govState.reports.length){govState.loading=true;govLoad().then(render)}if(h==='#/federation'&&tok()&&!fedState.loading&&!fedState.profiles.length){fedState.loading=true;fedLoad().then(render)}
   window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc);try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}try{syncHasContainers()}catch(e){}
 }
@@ -1362,7 +1615,10 @@ new MutationObserver(function(){fix()}).observe(document.documentElement,{childL
    told, or its recovery path waits on a mark that never comes. The parse-time floor below covers that. */
 function eonAnnounceUp(){if(window.__eonAppUpAt)return;try{window.__eonAppUpAt=Math.round(performance.now())}catch(e){}
 try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
-try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}}
+try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}
+/* A real app tells you it has an update without being asked. Once per launch, after the first paint, and
+   only where the wrapper can answer. Silence when there is nothing to say - the bar exists only when there is. */
+try{if(window.eonAndroid&&window.eonAndroid.updateCheck){setTimeout(function(){try{window.__aethonOtaState.check()}catch(e){}},1500)}}catch(e){}}
 loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};
 /* The opening screen leaves when the app reports it is up. The report must not depend on a frame: during the
    Android launch hand-off the WebView stops producing frames while timers keep running, so a report that

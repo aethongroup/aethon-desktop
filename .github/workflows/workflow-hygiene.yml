@@ -1873,6 +1873,29 @@ jobs:
         if: always()
         run: node tools/release/no-has-selector.mjs
 
+  eon-web-mirror:
+    name: eon-web is the pinned aethongroup/eon commit, not a hand-kept copy
+    # On 2026-12-15 eon-web was a reconstruction kept by hand, and it had drifted from its own manifest on
+    # eight files - index.html, eon.css, eon.js, eon-open.js, i18n/ar.js, sw.js and version.json - so the tree
+    # the i18n gates graded was not the tree the host serves. aethongroup/eon owns web/ and owns the deploy,
+    # so this directory is a copy of that commit and only the mirror writes it. An edit here reads as a fix
+    # and publishes nothing, which is the whole failure mode: a tree that looks like a source, and is graded
+    # like one.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The mirror reader still fails a changed byte, an extra file and a missing file
+        if: always()
+        run: python3 tools/release/eon-web-mirror.py --self-test
+      - name: eon-web is the pinned commit's bytes, and the manifest names the commit
+        if: always()
+        run: python3 tools/release/eon-web-mirror.py --check
+
   release-stamp:
     name: The stamp reader measures the page, and names the file it read
     # ORION 0.5.4's linux and mac legs failed with "carries more than one build stamp: ... f74c6e0ac03b"

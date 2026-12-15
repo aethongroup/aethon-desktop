@@ -51,7 +51,7 @@ const eonCtx = { window: {} }; vm.createContext(eonCtx); vm.runInContext(read('e
 const PRODUCTS = [
   ['PRISM', (prismIdx.languages || []), jsonPacks('prism/desk-src/app/i18n', ['index.json']), 'tools/release/prism-i18n-origin.json'],
   ['LUCID', (lucidCtx.window.LUCID_LANGS || []).map((x) => x[0]), jsPacks('lucid-web/i18n', 'LUCIDTR', ['folder-seeds.js', 'en.js']), 'lucid-web/i18n/origin.json'],
-  ['EON', (eonCtx.window.EONLANGS || []).map((x) => x[0]), jsPacks('eon-web/i18n', 'EONTR', ['index.js', 'provenance.js']), 'eon-web/i18n-origin.json'],
+  ['EON', (eonCtx.window.EONLANGS || []).map((x) => x[0]), jsPacks('eon-web/i18n', 'EONTR', ['index.js', 'provenance.js']), 'tools/release/eon-web-i18n-origin.json'],
   ['FORGE site', fs.readdirSync(path.join(ROOT, 'forge-site/i18n')).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', '')), jsonPacks('forge-site/i18n'), 'forge-site/i18n-origin.json'],
   ['CORTEX desk', fs.readdirSync(path.join(ROOT, 'cortex/desk-src/app/i18n')).filter((f) => f.endsWith('.json') && !['index.json', 'notice.json', 'origin.json'].includes(f)).map((f) => f.replace('.json', '')), jsonPacks('cortex/desk-src/app/i18n', ['index.json', 'notice.json', 'origin.json']), 'cortex/desk-src/app/i18n-origin.json'],
 ];
