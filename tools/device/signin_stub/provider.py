@@ -257,6 +257,7 @@ class Handler(BaseHTTPRequestHandler):
         with self.state.lock:
             self.state.tokens[token] = row["client_id"]
             self.state.token.append(rec)
+            rec["held_from"] = len(self.state.token)  # the token exists from this record onward
         return self._json(200, {"access_token": token, "token_type": "Bearer", "expires_in": 3600})
 
     def _userinfo(self):
@@ -275,9 +276,16 @@ class Handler(BaseHTTPRequestHandler):
             email = "someone-else@signin.test"
         rec["ok"] = True
         rec["email"] = email
+        # The record says what was answered, and the answer carries ok - the handler's who() keeps a
+        # response only when d.ok is true, so a body without that field is a refusal with a 200. The
+        # record used to say ok:true while the body had no such key, which is how a stub that "held the
+        # email" sat beside a handler that reported email "" for five runs (49573764117 to 49580378166).
+        body = {"ok": True, "email": email, "sub": "stub-subject-1", "name": "Sign-in probe"}
+        rec["answered_keys"] = sorted(body.keys())
+        rec["token_held_when_asked"] = known
         with self.state.lock:
             self.state.userinfo.append(rec)
-        return self._json(200, {"email": email, "sub": "stub-subject-1", "name": "Sign-in probe"})
+        return self._json(200, body)
 
 
 def serve(port, opts):
