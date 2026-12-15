@@ -1,7 +1,11 @@
 // CORTEX service worker — v5.27 cloud sync foundation and offline/cache hardening.
 // Cache keys intentionally ignore query strings so versioned HTML URLs
 // (for example /app.js?v=527) still resolve to the pre-cached /app.js offline.
+<<<<<<< HEAD
 const CACHE = 'cortex-v8ceacd8';
+=======
+const CACHE = 'cortex-v84c1885';
+>>>>>>> 9a6992315 (colour names: direction 3 applied to every colour name the interface shows)
 const SHELL = [
   '/', '/index.html', '/app.css', '/cortex-mix.css', '/app.js', '/aethon-splash.js',
   '/cortex-open.js', '/cortex-mark.png',

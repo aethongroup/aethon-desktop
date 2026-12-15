@@ -1,8 +1,14 @@
 {
   "product": "cortex",
+<<<<<<< HEAD
   "build": "v8ceacd8",
   "version": "5.161.0",
   "source_commit": "01b8848cf07cb3c0400a426c3d1af7ffb63aef60",
+=======
+  "build": "v84c1885",
+  "version": "5.161.0",
+  "source_commit": "84463cd41beeb147584772f9be86177e513749d0",
+>>>>>>> 9a6992315 (colour names: direction 3 applied to every colour name the interface shows)
   "server": "vf20e0e8",
   "id_def": 4
 }
