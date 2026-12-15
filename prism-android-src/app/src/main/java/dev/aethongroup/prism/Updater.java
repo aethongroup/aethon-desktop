@@ -25,6 +25,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -238,6 +239,18 @@ final class Updater {
      * releases for every product, so a single page stopped being enough to see
      * this product at all; the walk stops at the first page that has it.
      */
+    /** The host answered, and it could not answer this question: a rate limit or its own failure.
+     *  Its caller already treats every failure as "could not reach the release list, so whether there is
+     *  an update was not measured", which is honest; what this adds is the code, and the difference
+     *  between being refused for asking too often and the host being broken. */
+    static final class CouldNotCheck extends Exception {
+        final int code;
+        CouldNotCheck(int code) {
+            super("the release list answered " + code + ", so whether there is an update was not measured");
+            this.code = code;
+        }
+    }
+
     private static JSONArray releasesPage(int page) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(
                 API + "?per_page=" + PER_PAGE + "&page=" + page).openConnection();
@@ -245,6 +258,20 @@ final class Updater {
         c.setRequestProperty("User-Agent", "PRISM-Android/" + BuildConfig.VERSION_NAME);
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
+        /* THE STATUS IS READ BEFORE THE BODY. Without it getInputStream() threw and every refusal arrived
+           as the same anonymous exception: a 403 or a 429 - this app asking too often - read exactly like
+           the host being broken, and neither carried the code into the log. A 404 is not "no build for
+           this OS" here: this app walks the release list and chooses its own asset, so a page that does
+           not exist is a failure and says so. */
+        final int code = c.getResponseCode();
+        if (code == 403 || code == 429) {
+            c.disconnect();
+            throw new CouldNotCheck(code);
+        }
+        if (code < 200 || code >= 300) {
+            c.disconnect();
+            throw new IOException("the release list answered HTTP " + code);
+        }
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(c.getInputStream(), "UTF-8"))) {
