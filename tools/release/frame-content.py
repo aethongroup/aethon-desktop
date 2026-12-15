@@ -202,6 +202,20 @@ def self_test():
     case("the same amber page, judged by the shared teal default", amber_page, 1)
     case("a flat field in an allowed accent still fails", flat_amber, 1, accents=derived)
     case("a splash still fails against the derived accents", splash, 1, accents=derived)
+    # FERRY's own floors (see ferry-desktop-open-check.sh): accent 1000, colours 300.
+    def splash_logo(path):
+        # a wordmark and a small amber logo on a near-flat field: ~100 accent pixels, a few hundred colours
+        im = Image.new("RGB", (400, 700), (244, 244, 244))
+        d = ImageDraw.Draw(im)
+        for i in range(150):
+            d.point((190 + i % 20, 330 + i // 20), fill=(143 + i % 3, 92, 18))
+        for i in range(400):
+            d.point((i, 0), fill=(240 + i % 5, 240 + i % 7, 240 + i % 3))
+            d.ellipse((i % 300, 600, i % 300 + 2, 602), fill=(100 + i % 150, 100 + i % 90, 100 + i % 40))
+        im.save(path)
+    case("FERRY floors: a splash with a small amber logo fails", splash_logo, 1, 1000, 300, derived)
+    case("FERRY floors: a flat amber field fails on colours", flat_amber, 1, 1000, 300, derived)
+    case("FERRY floors: an amber page passes", amber_page, 0, 1000, 300, derived)
     os.unlink(css)
     print("self-test: %d/%d cases behaved as they must (no line above is a verdict on any frame)" % (ok, total))
     return 0 if ok == total else 1

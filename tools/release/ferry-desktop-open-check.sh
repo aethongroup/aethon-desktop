@@ -356,7 +356,15 @@ if [ "$INSTALLED" = yes ]; then
     # stylesheet that package was built from. Every other product keeps the shared default, unchanged.
     ACCENT_ARGS=()
     if [ "${PRODUCT:-}" = FERRY ] && [ -f ferry/page/themes.css ]; then
-      ACCENT_ARGS=(--accents-from ferry/page/themes.css --style mix)
+      # The floors are FERRY's own, measured on 1280x800 frames (this tool's shared 800 colours / 100 accent
+      # are untouched for everyone else):
+      #   real page, mix light, run 49494959521   15979 accent px, 771 colours (sampled every 2nd pixel)
+      #   FERRY's own splash, chrome 1280x800        94 accent px, 552 colours  <- passes 100 by 6, so 100 is no wall
+      #   blank / flat field                          0 accent px,   1 colour
+      # Colours cannot separate the page from the splash (771 vs 552, one real page frame), so the colour
+      # floor is only a flat-field guard (300) and the accent count carries the decision: 1000 sits 10x above
+      # the splash and 16x below the page.
+      ACCENT_ARGS=(--accents-from ferry/page/themes.css --style mix --min-accent 1000 --min-colours 300)
     fi
     if python3 tools/release/frame-content.py --frame "$SHOT" ${ACCENT_ARGS[@]+"${ACCENT_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
     tail -2 "$EV/frame-content.txt"
