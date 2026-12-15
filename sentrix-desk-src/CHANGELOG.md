@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.55 - 2026-12-15
+- The desktop app carries the same number as the phone again: 2.2.55, so the version a person reads in the app is the version the release lists. // تطبيق الكمبيوتر بقى شايل نفس رقم الموبايل تاني: ٢.٢.٥٥، فالرقم اللي أي حد يقراه في التطبيق هو نفسه اللي الإصدار بيقول عليه.
 ## 2.2.54 - 2026-12-15
 - After an update, the app tells you which version you are on the next time it opens, instead of starting into a new number silently. // بعد التحديث، التطبيق بيقولك إنت على أنهي إصدار أول ما تفتحه، بدل ما يبدأ من غير ما تقرا الرقم الجديد.
 - The app no longer asks the system to start it after its package is replaced: that request is refused on Android 13 and later, so it read as working while nothing started. What replaces it is the line above - the app says which version it is when you next open it. // التطبيق مابقاش يطلب من النظام إنه يفتح نفسه بعد ما الحزمة تتغيّر: الطلب ده مرفوض من أندرويد ١٣ وطالع، فكان بيبان شغال وهو مش بيفتح حاجة. اللي حل مكانه هو السطر اللي فوق - التطبيق بيقول إنت على أنهي إصدار لما تفتحه في المرة الجاية.
