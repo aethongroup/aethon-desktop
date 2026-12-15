@@ -9,45 +9,47 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 if [ "${1:-}" = "--self-test" ]; then
-  # Prove the red branch every time the green one runs. This script exists to catch a check that cannot
-  # go red, and its own first version could not go red: it compared sums that never changed and printed
-  # PASS while the build inside it had failed. A guard whose negative branch is a memory is not a guard.
+  # Prove both branches every time the green one runs: a red on a tree whose id hashes itself, and a pass on
+  # the clean tree. This script exists to catch a check that cannot go red, and its own first version could
+  # not go red - it compared sums that never changed and printed PASS while the build inside it had failed.
   #
-  # The break is the defect it is built for: stop the derivation from leaving the id out of its own
-  # hash, and the second build writes different bytes. What that rule is has moved twice, and both times
-  # this self-test went red saying its rule was gone rather than proving the check could go red - the same
-  # trap as a pattern that only knows an old shape. The rule that matters now is the exclusion of
-  # manifest-files.json: the manifest carries the id, so a derivation that includes it hashes the id it is
-  # about to write. It lives in products.json's `excluded` list, beside the product's other declarations,
-  # not in build-id.py - so this breaks the declaration and names what to do if it moves again.
+  # It used to break products.json's `excluded` list. On 2026-12-15 (run 49480682072) that proved nothing:
+  # build-id.py's tree_id says in its own comment that the product's "excluded" entry is read by nothing on
+  # purpose, so removing manifest-files.json from it changed no byte, the inner check passed, and this
+  # self-test reported FAIL - correctly, about itself. The rule that actually keeps the id out of its own
+  # hash is in build-id.py's _hash_files, which blanks version.json and manifest-files.json whole and blanks
+  # the id-bearing fields in sw.js and index.html. The break below removes the manifest-files.json blank, so
+  # the second build hashes the build field it just wrote and the id moves.
   #
-  # Both files are restored immediately, not by a trap, so an interrupt cannot leave the derivation broken.
+  # If that rule moves again, the break cannot find it and says so by name instead of passing on a tree it
+  # never broke. Both files are restored immediately, not by a trap, so an interrupt cannot leave the
+  # derivation broken.
   bid=../../tools/release/build-id.py
-  spec=../../tools/release/products.json
   cp "$bid" /tmp/build-id.bak || { echo "self-test: FAIL - cannot copy $bid"; exit 1; }
-  cp "$spec" /tmp/products.bak || { echo "self-test: FAIL - cannot copy $spec"; exit 1; }
-  python3 - "$spec" <<'PYB'
-import json, sys
+  python3 - "$bid" <<'PYB' || exit 1
+import sys
 p = sys.argv[1]
-d = json.load(open(p, encoding='utf-8'))
-b = d['cortex']['web']['build']
-before = list(b.get('excluded') or [])
-b['excluded'] = [x for x in before if x != 'manifest-files.json']
-assert len(b['excluded']) == len(before) - 1, (
-    "the rule this self-test removes (manifest-files.json in cortex's web.build.excluded, products.json) is "
-    "not there any more - point this self-test at whatever rule now keeps the id out of its own hash, or it "
-    "stops being a test")
-json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
-open(p, 'a', encoding='utf-8').write('\n')
+s = open(p, encoding='utf-8').read()
+marker = 'elif os.path.basename(rel) == "manifest-files.json":'
+i = s.find(marker)
+if i < 0:
+    sys.exit("self-test: FAIL - the rule this self-test breaks (the whole-file blank of manifest-files.json in "
+             "build-id.py _hash_files) is not there any more. Point this self-test at whatever rule now keeps "
+             "the id out of its own hash, or it stops being a test")
+j = s.find('data = b"vID"', i)
+if j < 0:
+    sys.exit("self-test: FAIL - the manifest-files.json branch no longer blanks the file whole, so this break "
+             "would remove nothing. Re-point it at the rule that is there now")
+s = s[:j] + 'data = data  # self-test: the blank removed on purpose' + s[j + len('data = b"vID"'):]
+open(p, 'w', encoding='utf-8').write(s)
+print('self-test: broke the manifest-files.json blank in build-id.py')
 PYB
   rc=0
   # CORTEX_ALLOW_DIRTY because this self-test makes the tree dirty on purpose: without it the inner build
-  # refuses, the refusal looks like a red, and the self-test would report a pass it never earned. That is
-  # how it first passed here while the rule it broke changed nothing.
+  # refuses, the refusal looks like a red, and the self-test would report a pass it never earned.
   out=$(CORTEX_ALLOW_DIRTY=1 ./tools/stamp-twice.sh 2>&1) || rc=$?
   cp /tmp/build-id.bak "$bid"
-  cp /tmp/products.bak "$spec"
-  cmp -s /tmp/products.bak "$spec" || { echo "self-test: FAIL - products.json was not restored"; exit 1; }
+  cmp -s /tmp/build-id.bak "$bid" || { echo "self-test: FAIL - build-id.py was not restored"; exit 1; }
   # A build that hashes its own stamp stops before it writes the id, so public/ can be left carrying the
   # placeholder. Restamp with the real rule, or the next person's tree says its build is one nobody made.
   CORTEX_ALLOW_DIRTY=1 node build.mjs >/tmp/stamp-twice-self-test-restamp.log 2>&1 || {
@@ -57,7 +59,24 @@ PYB
     echo "$out" | tail -3
     exit 1
   fi
-  echo "self-test: PASS - the check went red on a tree whose id hashes itself"
+  # The red has to be the one this break causes, not any red at all: a build that refused to run would also
+  # exit non-zero and would prove nothing about the id.
+  case "$out" in
+    *"the id moved between builds"*|*"the second build changed the bytes"*)
+      echo "self-test: PASS - the check went red on a tree whose id hashes itself, for the id and not for some other reason" ;;
+    *) echo "self-test: FAIL - the check went red, but not because the id hashed itself:"
+       echo "$out" | tail -4; exit 1 ;;
+  esac
+  # And the clean tree still passes. A self-test that only ever sees the red branch cannot tell a working
+  # check from one that reds on everything.
+  clean_rc=0
+  clean=$(CORTEX_ALLOW_DIRTY=1 ./tools/stamp-twice.sh 2>&1) || clean_rc=$?
+  if [ "$clean_rc" != 0 ]; then
+    echo "self-test: FAIL - the clean tree does not pass, so the red above may be a check that reds on everything:"
+    echo "$clean" | tail -4
+    exit 1
+  fi
+  echo "self-test: PASS - and the clean tree still passes: $(printf '%s\n' "$clean" | grep -m1 'stamp-twice: PASS')"
   exit 0
 fi
 sums() { find public -type f | sort | xargs sha256sum; }
