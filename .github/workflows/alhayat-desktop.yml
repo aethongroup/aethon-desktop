@@ -22,6 +22,24 @@ on:
         required: false
         default: 'false'
         type: string
+      platforms:
+        # Additive, and the reason it exists: 2.6.20 went out for windows and linux while the mac leg was
+        # the only thing standing between the Sheikh's centre and a Mac download, and the way to finish it
+        # was to run the whole release again. A leg that already published is not re-uploaded (one version
+        # names one artifact), so the finish has to be a run that builds only the missing leg.
+        description: 'all, mac, windows, linux or none. Default all. A finish for one platform names that platform.'
+        required: false
+        default: 'all'
+        type: string
+      source_ref:
+        # Additive. Empty builds the commit this dispatch was created for, which is the normal cut. A branch
+        # name builds that branch's tip. A full commit builds exactly that commit - and the shared workflow
+        # asks origin for it rather than believing the string, so a release can be cut from the commit a
+        # build measured after the branch moved on.
+        description: 'What to build: empty for this run''s commit, a branch name, or a full 40-character commit'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -66,6 +84,8 @@ jobs:
       fetcher: alhayat-desktop/fetch-alhayat-web.py
       background: '#0a0d12'
       publish: ${{ inputs.publish }}
+      platforms: ${{ inputs.platforms }}
+      source_ref: ${{ inputs.source_ref }}
 
   payload-vs-deployment:
     # The page inside the package must be the page the deployment serves. The release reads the packaged
@@ -79,9 +99,12 @@ jobs:
     # The linux asset is the one read because all three legs assemble from the same fetched page, so the
     # payload question has one answer per release, not three.
     needs: release
-    # No platform condition: this caller declares no `platforms` input, so a condition on one would read
-    # an undefined property and this job would be skipped in every run - a check wired to nothing, which
-    # is the failure it exists to catch. The linux leg always runs for this product.
+    # The platform condition is on the input this caller now declares, not on a property it does not have:
+    # a condition reading an undefined input would be false in every run and this check would be wired to
+    # nothing, which is the failure it exists to catch. The linux leg is where the page is read back, so a
+    # run that does not build it - the mac-only finish of 2.6.20, for one - has no package here to compare,
+    # and says so by being skipped rather than by failing on an artifact that was never meant to exist.
+    if: ${{ inputs.platforms == 'all' || inputs.platforms == 'linux' }}
     #
     # Ten minutes, measured rather than rounded. This job has no runs of its own yet, so the figures are
     # from running its two steps here against the published 2.6.17 asset: unpacking the 75 MB deb and

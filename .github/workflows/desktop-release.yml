@@ -302,8 +302,22 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
@@ -742,8 +756,22 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
@@ -1103,8 +1131,22 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
@@ -1450,8 +1492,22 @@ jobs:
           # named one, otherwise the commit the run was created for. Asked of the remote rather than
           # assumed, so the check still proves something instead of comparing the tree to itself.
           if [ -n "${SOURCE_REF:-}" ]; then
-            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
-            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            # source_ref names what to build. Usually a branch, and its tip is asked of the remote rather
+            # than assumed. It may also be a commit, which is how a release is cut from the exact commit a
+            # previous run measured after the branch has moved on. A commit is never taken at its word: a
+            # 40-character string is not a commit, so the remote is asked for it and has to hand it back.
+            if printf '%s' "$SOURCE_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              if ! git fetch -q --no-tags origin "$SOURCE_REF" 2>/dev/null; then
+                echo "FAIL: $SOURCE_REF is a commit and origin would not hand it back, so nothing proves it exists there. Asked: git fetch origin $SOURCE_REF. A commit that cannot be fetched from the remote is a string, not a commit."
+                exit 1
+              fi
+              WANT_SHA=$(git rev-parse --verify "$SOURCE_REF^{commit}" 2>/dev/null || true)
+              test -n "$WANT_SHA" || { echo "FAIL: origin answered the fetch for $SOURCE_REF but no commit object came back, so the tree cannot be checked against it"; exit 1; }
+              echo "source_ref is a commit, and origin handed it back: $WANT_SHA"
+            else
+              WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+              test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+            fi
           else
             WANT_SHA="$GITHUB_SHA"
           fi
