@@ -1,0 +1,1245 @@
+/* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
+const APP_VERSION = "1.5.6";
+
+/* ---------- state ---------- */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const state = {
+  lang: LS.get("ah.lang", "ar"),
+  progress: LS.get("ah.progress", {}),          // {lessonId:{ex:{i:true},done:true}}
+  recent: LS.get("ah.recent", []),              // [{id, at}] newest first, the lessons he actually opened
+  room: { connected: false, people: [], messages: [], me: null, beat: null,
+          sharer: null, sharing: false, micOn: false, remote: false, note: null, degraded: false },
+  authMode: LS.get("ah.authMode", "login"),
+  view: LS.get("ah.view", {}),            // {section: {route, scroll}} - where he was in each section
+  pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
+  picAt: LS.get("ah.picAt", 0),
+  cam: null, camBusy: false, picMsg: "", avatars: false,
+  code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false },
+  colour: LS.get("ah.colour", { mode: "cycle", pos: 0, dir: 1, seg: 30000 }),
+  route: "room",
+  banner: null,                                  // {version, notes}
+  updateState: "idle"                            // idle | checking | ready | applying
+};
+const t = (k) => (window.I18N[state.lang] || window.I18N.ar)[k] || k;
+/* Latin runs inside Arabic text get isolated so punctuation does not jump */
+const LATIN = /([A-Za-z][A-Za-z0-9'\u2019]*(?:[ \t]+[A-Za-z][A-Za-z0-9'\u2019]*)*)/g;
+const bidi = (x) => String(x == null ? "" : x).replace(LATIN, '<bdi dir="ltr">$1</bdi>');
+const tt = (o) => bidi((o && (o[state.lang] || o.ar || o.en)) || "");
+
+/* The rotation walks this order, one curated hue after the next, and turns back
+   at each end. Only hue and the lightness needed to hold its brightness move;
+   saturation is fixed, so the accent keeps the same contrast at every point. */
+const PALETTE = [
+  { id: "mint",   h: 165, s: 65, l: 70.0, ar: "نعناع",  en: "Mint" },
+  { id: "green",  h: 142, s: 58, l: 68.0, ar: "أخضر",   en: "Green" },
+  { id: "teal",   h: 190, s: 65, l: 70.0, ar: "تركواز", en: "Teal" },
+  { id: "sky",    h: 214, s: 65, l: 76.5, ar: "سماوي",  en: "Sky" },
+  { id: "steel",  h: 210, s: 9,  l: 74.0, ar: "رصاصي",  en: "Gunmetal" },
+  { id: "violet", h: 268, s: 65, l: 81.0, ar: "بنفسجي", en: "Violet" }
+];
+const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+const shortDelta = (from, to) => ((to - from) % 360 + 540) % 360 - 180;
+
+/* hue + lightness at a fractional position along the palette */
+function at(pos) {
+  const n = PALETTE.length;
+  const p = Math.max(0, Math.min(pos, n - 1));
+  const i = Math.min(Math.floor(p), n - 2);
+  const f = p - i;
+  const a = PALETTE[i], b = PALETTE[i + 1];
+  return { h: (a.h + (b.h - a.h) * f + 360) % 360, s: a.s + (b.s - a.s) * f, l: a.l + (b.l - a.l) * f };
+}
+let pos = state.colour.pos || 0;                  // where the rotation is
+let dir = state.colour.dir || 1;                  // it walks the hues and turns back
+let cur = at(pos);                                // what is on screen
+let anim = null;                                  // manual transition
+let last = performance.now();
+const root = document.documentElement;
+/* the ground stays in the design's own teal-to-violet band; the accent carries the rotation */
+const GROUND = 215, GROUND_PULL = 0.12;   // the ground barely follows the accent: no frame should look like another screen
+const PASS_MS = 150000;                   // one pass of the whole palette takes two and a half minutes
+const N_STEPS = PALETTE.length - 1;
+/* speed eases to a stop at each end and is fastest in the middle, so the turn is never a jerk */
+function speedFactor(pos) {
+  const u = Math.max(0, Math.min(1, pos / N_STEPS));
+  return 0.35 + 0.65 * Math.sin(Math.PI * u);
+}
+function paint(c) {
+  root.style.setProperty("--h", c.h.toFixed(2));
+  root.style.setProperty("--s", c.s.toFixed(1) + "%");
+  root.style.setProperty("--l", c.l.toFixed(2) + "%");
+  root.style.setProperty("--bh", (GROUND + GROUND_PULL * shortDelta(GROUND, c.h)).toFixed(2));
+}
+
+function tick(now) {
+  const dt = Math.min(now - last, 100); last = now;
+  if (anim) {
+    const k = Math.min((now - anim.start) / anim.dur, 1), e = easeInOut(k);
+    cur = { h: (anim.fromH + shortDelta(anim.fromH, anim.toH) * e + 360) % 360,
+            s: anim.fromS + (anim.toS - anim.fromS) * e,
+            l: anim.fromL + (anim.toL - anim.fromL) * e };
+    if (k >= 1) {
+      const end = anim.pos; anim = null;
+      pos = end; state.colour.pos = pos; state.colour.dir = dir; LS.set("ah.colour", state.colour);
+    }
+  } else if (state.colour.mode === "cycle") {
+    const base = N_STEPS / PASS_MS;                       // palette steps per millisecond
+    pos += dir * base * speedFactor(pos) * dt;
+    if (pos >= PALETTE.length - 1) { pos = PALETTE.length - 1; dir = -1; }
+    if (pos <= 0) { pos = 0; dir = 1; }
+    cur = at(pos);
+    state.colour.pos = pos; state.colour.dir = dir;
+  }
+  paint(cur);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function setColour(id) {
+  const idx = PALETTE.findIndex((x) => x.id === id);
+  if (idx < 0) return;
+  const target = PALETTE[idx];
+  anim = { fromH: cur.h, toH: target.h, fromS: cur.s, toS: target.s, fromL: cur.l, toL: target.l, start: performance.now(), dur: 700, pos: idx };
+  state.colour.pick = id;
+  state.colour.pos = idx;
+  dir = idx >= PALETTE.length - 1 ? -1 : 1;
+  state.colour.dir = dir;
+  LS.set("ah.colour", state.colour);
+  if (state.route === "settings") render();
+}
+function setCycle(on) {
+  state.colour.mode = on ? "cycle" : "fixed";
+  if (!on) state.colour.pos = pos;
+  LS.set("ah.colour", state.colour);
+  if (state.route === "settings") render();
+}
+
+/* ---------- progress ---------- */
+const lessonList = () => window.CONTENT.subjects.flatMap((s) => s.units.flatMap((u) => u.lessons.map((l) => ({ ...l, subject: s.id }))));
+const getLesson = (id) => lessonList().find((l) => l.id === id);
+function lessonDone(l) {
+  const p = state.progress[l.id];
+  if (!p) return 0;
+  const ok = l.ex.filter((_, i) => p.ex && p.ex[i]).length;
+  return l.ex.length ? ok / l.ex.length : 0;
+}
+function subjectStats(subj) {
+  const ls = subj.units.flatMap((u) => u.lessons);
+  const done = ls.filter((l) => lessonDone(l) === 1).length;
+  return { total: ls.length, done, pct: ls.length ? Math.round((done / ls.length) * 100) : 0,
+           next: ls.find((l) => lessonDone(l) < 1) || ls[ls.length - 1] };
+}
+function subjLessons(s) { return s.units.flatMap((u) => u.lessons); }
+function subjDetail(s) {
+  const ls = subjLessons(s);
+  const done = ls.filter((l) => lessonDone(l) === 1).length;
+  const exTotal = ls.reduce((a, l) => a + l.ex.length, 0);
+  const exDone = ls.reduce((a, l) => a + Object.keys((state.progress[l.id] || {}).ex || {}).length, 0);
+  const next = ls.find((l) => lessonDone(l) < 1) || null;
+  const lastRef = state.recent.find((r) => ls.some((l) => l.id === r.id));
+  const last = lastRef ? ls.find((l) => l.id === lastRef.id) : null;
+  const minsLeft = ls.filter((l) => lessonDone(l) < 1).reduce((a, l) => a + l.mins, 0);
+  const opened = ls.filter((l) => state.progress[l.id]).length;
+  return { total: ls.length, done, exTotal, exDone, next, last, minsLeft, opened,
+           pct: ls.length ? Math.round((done / ls.length) * 100) : 0 };
+}
+function overall() {
+  const d = window.CONTENT.subjects.map(subjDetail);
+  return {
+    total: d.reduce((a, x) => a + x.total, 0),
+    done: d.reduce((a, x) => a + x.done, 0),
+    exTotal: d.reduce((a, x) => a + x.exTotal, 0),
+    exDone: d.reduce((a, x) => a + x.exDone, 0),
+    minsLeft: d.reduce((a, x) => a + x.minsLeft, 0)
+  };
+}
+/* what "continue" means: the lesson he opened last, else the first one he has not finished */
+function resumeTarget() {
+  for (const r of state.recent) {
+    const l = getLesson(r.id);
+    if (l) return { lesson: l, subject: window.CONTENT.subjects.find((s) => s.id === l.subject) };
+  }
+  for (const s of window.CONTENT.subjects) {
+    const l = subjLessons(s).find((x) => lessonDone(x) < 1);
+    if (l) return { lesson: l, subject: s };
+  }
+  return null;
+}
+function lessonLine(l) {
+  const p = state.progress[l.id] || { ex: {} };
+  const got = Object.keys(p.ex || {}).length;
+  return `${got} ${t("of")} ${l.ex.length} ${t("exercises")}`;
+}
+function statStrip() {
+  const o = overall();
+  return `<div class="stats">
+    <div class="st"><b>${o.done}<span>/${o.total}</span></b><small>${t("stat_lessons")}</small></div>
+    <div class="st"><b>${o.exDone}<span>/${o.exTotal}</span></b><small>${t("ex_solved")}</small></div>
+    <div class="st"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
+  </div>`;
+}
+function markAnswer(lessonId, i) {
+  const p = state.progress[lessonId] || { ex: {} };
+  p.ex = p.ex || {}; p.ex[i] = true;
+  const l = getLesson(lessonId);
+  p.done = l.ex.every((_, k) => p.ex[k]);
+  state.progress[lessonId] = p;
+  LS.set("ah.progress", state.progress);
+  pushProgress();
+}
+
+/* The programs' own icons: Microsoft's Office artwork, fetched from Wikimedia Commons
+   (see ICONS.md for the source of each file). English gets a globe of our own drawn at
+   the same weight, since there is no vendor icon for a language. */
+const PROGRAM = {
+  word:       { file: "icons/word.svg" },
+  excel:      { file: "icons/excel.svg" },
+  powerpoint: { file: "icons/powerpoint.svg" },
+  access:     { file: "icons/access.svg" },
+  outlook:    { file: "icons/outlook.svg" }
+};
+function appIcon(id, size) {
+  const s = size || 30;
+  if (PROGRAM[id]) {
+    return `<img class="pico" src="${PROGRAM[id].file}" width="${s}" height="${s}" alt="" draggable="false">`;
+  }
+  if (id === "english") {
+    return `<span class="pico globe" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.24)}px">
+      <svg viewBox="0 0 24 24" width="${Math.round(s * 0.62)}" height="${Math.round(s * 0.62)}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round">
+        <circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4"/><path d="M12 3.8c2.6 2.4 2.6 13.6 0 16.4M12 3.8c-2.6 2.4-2.6 13.6 0 16.4"/>
+      </svg></span>`;
+  }
+  return "";
+}
+window.APPICON = appIcon;
+
+/* ---------- icons ---------- */
+const I = {
+  room: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 20V9.5L12 4l9 5.5V20"/><path d="M9 20v-6h6v6"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h7M8 11h7"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M14 6l-6 6 6 6"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 6l6 6-6 6"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>',
+  code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
+  send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 21 3l-6.5 18-3.2-7.3z"/></svg>'
+};
+const dirArrow = () => (state.lang === "ar" ? I.back : I.chev);
+
+/* ---------- shell ---------- */
+function clock() {
+  const d = new Date();
+  let h = d.getHours() % 12 || 12;
+  const m = String(d.getMinutes()).padStart(2, "0");
+  document.getElementById("clock").textContent = `${h}:${m}`;
+}
+function nav() {
+  const items = [
+    ["room", I.room, "nav_room"],
+    ["subjects", I.book, "nav_subjects"],
+    ["code", I.code, "nav_code"],
+    ["progress", I.chart, "nav_progress"],
+    ["settings", I.gear, "nav_settings"]
+  ];
+  const active = state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects" : state.route;
+  document.getElementById("nav").innerHTML = items.map(([r, ic, k]) =>
+    `<button data-nav="${r}" class="${active === r ? "on" : ""}">${ic}<span>${t(k)}</span></button>`).join("");
+}
+
+/* ---------- his picture: the account owns it, the device keeps the fast copy ---------- */
+function adoptPic(data, at) {
+  if (!data || typeof data !== "string") return;
+  if ((Number(at) || 0) < (Number(state.picAt) || 0)) return;   // the server wins on conflict
+  state.pic = data; state.picAt = Number(at) || Date.now();
+  LS.set("ah.pic", state.pic); LS.set("ah.picAt", state.picAt);
+}
+function setPic(data) {
+  state.pic = data; state.picAt = Date.now(); state.picMsg = "";
+  LS.set("ah.pic", data); LS.set("ah.picAt", state.picAt);
+  const token = LS.get("ah.token", null);
+  if (token) fetch(ROOM + "/pic", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token, pic: { data, at: state.picAt } }) }).catch(() => {});
+  render();
+}
+/* a phone photo must not become a 6 MB avatar: square crop, 144 px, JPEG */
+function shrinkToSquare(src, size) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const w = src.width || src.videoWidth, h = src.height || src.videoHeight;
+  const s = Math.min(w, h);
+  g.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+  return c.toDataURL("image/jpeg", 0.72);
+}
+async function picFromFile(file) {
+  state.picMsg = ""; state.camBusy = true; render();
+  try {
+    const bmp = await createImageBitmap(file);
+    setPic(shrinkToSquare(bmp, 144));
+  } catch { state.picMsg = t("pic_photos_fail"); }
+  state.camBusy = false; render();
+}
+async function openCamera() {
+  state.picMsg = "";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    state.picMsg = t("pic_cam_fail"); return render();
+  }
+  state.camBusy = true; render();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 } }, audio: false });
+    state.cam = stream; state.camBusy = false; render();
+  } catch (e) {
+    state.cam = null; state.camBusy = false;
+    state.picMsg = (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) ? t("pic_cam_denied") : t("pic_cam_fail");
+    render();
+  }
+}
+function shootPhoto() {
+  const v = document.getElementById("camVid");
+  if (!v) return;
+  try { setPic(shrinkToSquare(v, 144)); } catch { state.picMsg = t("pic_cam_fail"); }
+  closeCamera();
+}
+function closeCamera() {
+  if (state.cam) { try { state.cam.getTracks().forEach((x) => x.stop()); } catch {} }
+  state.cam = null; render();
+}
+/* avatars drawn in the app's own language: mint geometry on the room's deep navy */
+const AVATARS = (() => {
+  const bg = "#16263A";
+  const wrap = (inner) => "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="#D7F5E8"/><stop offset=".55" stop-color="#8FE6C6"/>' +
+    '<stop offset="1" stop-color="#3FB9A0"/></linearGradient></defs>' +
+    '<circle cx="48" cy="48" r="48" fill="' + bg + '"/>' +
+    '<circle cx="48" cy="48" r="45" fill="none" stroke="#2B4055" stroke-width="2"/>' + inner + '</svg>');
+  return [
+    wrap('<path d="M63 27a22 22 0 1 0 0 42 26 26 0 0 1 0-42z" fill="url(#g)"/>'),
+    wrap('<g fill="url(#g)"><rect x="25" y="53" width="10" height="19" rx="4"/><rect x="43" y="41" width="10" height="31" rx="4"/><rect x="61" y="29" width="10" height="43" rx="4"/></g>'),
+    wrap('<path d="M24 37c8-6 16-6 24 0v29c-8-6-16-6-24 0z" fill="url(#g)"/>' +
+         '<path d="M72 37c-8-6-16-6-24 0v29c8-6 16-6 24 0z" fill="url(#g)" opacity=".62"/>'),
+    wrap('<path d="M48 21l7.4 17.6L74 39.4l-14 12.2L64.4 70 48 59.6 31.6 70 36 51.6 22 39.4l18.6-.8z" fill="url(#g)"/>'),
+    wrap('<g fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round">' +
+         '<path d="M19 58c9.7-10.5 19.3-10.5 29 0s19.3 10.5 29 0"/>' +
+         '<path d="M19 38c9.7-10.5 19.3-10.5 29 0s19.3 10.5 29 0" opacity=".6"/></g>'),
+    wrap('<g fill="url(#g)"><rect x="24" y="24" width="20" height="20" rx="7"/>' +
+         '<rect x="52" y="24" width="20" height="20" rx="7" opacity=".68"/>' +
+         '<rect x="24" y="52" width="20" height="20" rx="7" opacity=".68"/>' +
+         '<rect x="52" y="52" width="20" height="20" rx="7" opacity=".42"/></g>')
+  ];
+})();
+function avatarSheet() {
+  return `<div class="modal"><div class="modal-in">
+    <span class="mt">${t("pic_avatars_title")}</span>
+    <div class="avgrid">${AVATARS.map((a, i) => `<button class="avpick ${state.pic === a ? "on" : ""}" data-av="${i}"><img src="${a}" alt=""></button>`).join("")}</div>
+    <div class="modal-row"><button class="btn-sm ghost" id="avCancel">${t("pic_cancel")}</button></div>
+  </div></div>`;
+}
+function camSheet() {
+  return `<div class="modal"><div class="modal-in">
+    <span class="mt">${t("pic_camera")}</span>
+    <video id="camVid" autoplay playsinline muted></video>
+    <div class="modal-row"><button class="btn-sm" id="camShot">${t("pic_take")}</button>
+      <button class="btn-sm ghost" id="camCancel">${t("pic_cancel")}</button></div>
+  </div></div>`;
+}
+function picCard() {
+  const nm = (LS.get("ah.name", "") || "?").trim();
+  return `<section class="card" style="margin-top:14px">
+    <div class="row" style="border-bottom:0">
+      <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
+      <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : nm.charAt(0)}</span>
+    </div>
+    <div class="picbtns">
+      <button class="btn-sm" id="picPhotos">${t("pic_photos")}</button>
+      <button class="btn-sm" id="picCamera">${t("pic_camera")}</button>
+      <button class="btn-sm ghost" id="picAvatars">${t("pic_avatars")}</button>
+    </div>
+    <input type="file" id="picFile" accept="image/*" style="display:none">
+    ${state.picMsg ? `<div class="why" style="color:var(--danger);margin-top:9px">${state.picMsg}</div>` : ""}
+    ${state.camBusy ? `<div class="why" style="margin-top:9px;color:var(--txt-70)">${t("pic_working")}</div>` : ""}
+  </section>`;
+}
+function wirePic() {
+  const fileIn = document.getElementById("picFile");
+  if (fileIn) {
+    fileIn.onchange = () => { if (fileIn.files && fileIn.files[0]) picFromFile(fileIn.files[0]); };
+    fileIn.addEventListener("cancel", () => { state.camBusy = false; render(); });   // the picker closed with nothing: no spinner left behind
+  }
+  const photos = document.getElementById("picPhotos");
+  if (photos) photos.onclick = () => {
+    state.picMsg = "";
+    const f = document.getElementById("picFile");
+    if (!f) { state.picMsg = t("pic_photos_fail"); return render(); }
+    try { f.click(); } catch { state.picMsg = t("pic_photos_fail"); render(); }
+  };
+  const cam = document.getElementById("picCamera");
+  if (cam) cam.onclick = openCamera;
+  const avs = document.getElementById("picAvatars");
+  if (avs) avs.onclick = () => { state.avatars = true; state.picMsg = ""; render(); };
+  const avCancel = document.getElementById("avCancel");
+  if (avCancel) avCancel.onclick = () => { state.avatars = false; render(); };
+  document.querySelectorAll("[data-av]").forEach((b) => b.onclick = () => {
+    state.avatars = false;
+    setPic(AVATARS[Number(b.dataset.av)]);
+  });
+  const camCancel = document.getElementById("camCancel");
+  if (camCancel) camCancel.onclick = closeCamera;
+  const camShot = document.getElementById("camShot");
+  if (camShot) camShot.onclick = shootPhoto;
+  const v = document.getElementById("camVid");
+  if (v && state.cam) { v.srcObject = state.cam; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+}
+
+/* ---------- views ---------- */
+/* The room is a real room: presence and chat come from the room server. */
+const ROOM = LS.get("ah.room", location.protocol === "https:" ? location.origin + "/room/hayat" : "http://127.0.0.1:8100");
+const DEVICE = (() => { let d = LS.get("ah.device", null); if (!d) { d = Math.random().toString(36).slice(2, 8); LS.set("ah.device", d); } return d; })();
+const MY_NAME = () => LS.get("ah.name", null) || ("طالب " + DEVICE.slice(0, 2));
+let es = null;
+function connect() {
+  if (es) { try { es.close(); } catch {} }
+  const tok = LS.get("ah.token", null);
+  es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(MY_NAME()) + "&device=" + DEVICE +
+    (tok ? "&token=" + encodeURIComponent(tok) : ""));
+  es.addEventListener("hello", (e) => {
+    const d = JSON.parse(e.data);
+    state.room.me = d.you;
+    state.room.people = d.people;
+    state.room.messages = d.history || [];
+    state.room.connected = true;
+    if (state.route === "room") render(); else if (state.route !== "welcome") nav();
+  });
+  es.addEventListener("presence", (e) => {
+    const d = JSON.parse(e.data);
+    state.room.people = d.people;
+    state.room.connected = true;
+    if (state.route === "room") render(); else if (state.route !== "welcome") nav();
+  });
+  es.addEventListener("signal", async (e) => {
+    const m = JSON.parse(e.data);
+    await rtcOnSignal(m.from, m.data);
+  });
+  es.addEventListener("message", (e) => {
+    state.room.messages = state.room.messages.concat([JSON.parse(e.data)]).slice(-60);
+    if (state.route === "room") render();
+  });
+  es.onerror = () => { state.room.connected = false; if (state.route === "room") render(); };
+  if (state.room.beat) clearInterval(state.room.beat);
+  state.room.beat = setInterval(() => {
+    fetch(ROOM + "/ping", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ device: DEVICE }) }).catch(() => {});
+  }, 15000);
+}
+
+function viewRoom() {
+  const vals = [1, 4, 9, 16, 25];
+  return `
+  <div class="hd"><div><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
+    <span class="live"><b>${state.room.people.length}</b> ${t("live")}</span></div>
+  <div class="ppl">${state.room.people.length
+    ? state.room.people.map((p) => {
+        const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
+        return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : (p.name || "?").trim().charAt(0)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
+      }).join("")
+    : `<span class="pn">${t(state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
+  <section class="card">
+    <div class="tabs"><span class="on">main.js</span><span>index.html</span><span class="sp"></span>
+      <span class="run" id="runBtn">${I.play}${t("run")}</span></div>
+    <div class="code" dir="ltr">
+      <div class="cl"><span class="ln">1</span><span class="ct"><span class="k">const</span> n = <span class="num">5</span>;</span></div>
+      <div class="cl"><span class="ln">2</span><span class="ct"><span class="k">for</span> (<span class="k">let</span> i = <span class="num">1</span>; i &lt;= n; i++) {</span></div>
+      <div class="cl"><span class="ln">3</span><span class="ct">  console.<span class="fn">log</span>(i * i);</span></div>
+      <div class="cl"><span class="ln">4</span><span class="ct">}</span></div>
+      <div class="typing"><span class="tdot"></span>${t("typing")}</div>
+    </div>
+  </section>
+  <section class="expl"><span class="lbl">${t("explain")}</span>
+    <p>${state.lang === "ar"
+      ? 'الـ <span style="color:var(--accent)">for</span> بتلف خمس مرات، وكل مرة تطبع مربع الرقم في الكونسول.'
+      : 'The <span style="color:var(--accent)">for</span> loop runs five times and prints the square of each number to the console.'}</p></section>
+  <div class="out"><span class="lbl">${t("console")}</span><div class="vals" id="vals"><span class="hint">${t("console_idle")}</span></div></div>
+  ${(() => {
+    const tg = resumeTarget();
+    if (!tg) return "";
+    const got = Object.keys((state.progress[tg.lesson.id] || {}).ex || {}).length;
+    return `<section class="card" style="margin-top:12px">
+      <div class="cont-h"><span class="lbl">${t("class_lesson")}</span><span class="chip">${tt(tg.subject.name)}</span></div>
+      <b class="cont-t" dir="auto" style="font-size:14px">${tt(tg.lesson.title)}</b>
+      <div class="cont-m"><span>${got} ${t("of")} ${tg.lesson.ex.length} ${t("exercises")}</span><span>${tg.lesson.mins} ${t("minutes")}</span></div>
+      <div class="bar"><i style="width:${Math.round((got / tg.lesson.ex.length) * 100)}%"></i></div>
+      <button class="btn-sm" style="width:100%;margin-top:10px" data-go="lesson/${tg.lesson.id}">${t("open_lesson")}</button>
+    </section>`;
+  })()}
+  <section class="sect">
+    <div class="sect-h"><h2>${t("subjects")}</h2><span>${t("subjects_hint")}</span></div>
+    ${window.CONTENT.subjects.map((s) => {
+      const st = subjectStats(s);
+      return `<button class="subj" data-go="subject/${s.id}">
+        <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
+        <span class="tx"><b dir="auto">${tt(s.name)}</b><small dir="auto">${tt(s.desc)}</small>
+          <span class="bar"><i style="width:${st.pct}%"></i></span>
+          <small class="snext">${st.done}/${st.total} ${t("lessons")} · ${t("next_lesson")}: <b dir="auto">${tt(st.next.title)}</b></small></span>
+        <span class="ar">${I.chev}</span></button>`;
+    }).join("")}
+  </section>
+  <section class="card share">
+    <div class="share-h">
+      <span class="lbl">${t("screen")}</span>
+      ${state.room.sharer && !state.room.sharing ? `<span class="chip">${state.room.remote ? t("watching") : t("connecting")}</span>` : ""}
+    </div>
+    <div class="share-row">
+      ${state.room.sharing
+        ? `<button class="btn-sm stop" id="stopShare">${t("stop_share")}</button>`
+        : `<button class="btn-sm" id="startShare">${t("share_screen")}</button>`}
+      <button class="btn-sm ghost" id="micBtn">${state.room.micOn ? t("mic_on") : t("mic_off")}</button>
+    </div>
+    ${state.room.remote || state.room.sharing ? `<div class="stage"><video id="remoteVid" autoplay playsinline muted></video>${state.room.degraded ? `<div class="stage-note">${t("degraded")}</div>` : ""}</div>` : `<div class="stage-empty">${state.room.sharer ? t("waiting_stream") : t("nobody_sharing")}</div>`}
+    ${state.room.note ? `<div class="why" style="color:var(--danger)">${state.room.note}</div>` : ""}
+  </section>
+
+  <section class="sect">
+    <div class="sect-h"><h2>${t("chat")}</h2><span>${state.room.messages.length}</span></div>
+    <div id="chat">${state.room.messages.length
+      ? state.room.messages.map((m) => {
+          const mp = (m.from === (LS.get("ah.name", "") || "") && state.pic) || m.pic || null;
+          return `<div class="card" style="margin-top:8px;padding:10px 12px"><div class="cm"><span class="av sm ${mp ? "has" : ""}">${mp ? `<img src="${mp}" alt="">` : (m.from || "?").charAt(0)}</span><div class="cbody"><b style="font-size:11.5px;color:var(--accent)" dir="auto">${m.from}</b><p class="p-ar" style="margin-top:4px" dir="auto">${bidi(m.text)}</p></div></div></div>`;
+        }).join("")
+      : `<div class="pn" style="margin-top:6px">${t(state.room.connected ? "chat_empty" : "room_offline")}</div>`}</div>
+    <div class="comp"><input id="msg" placeholder="${t("type_msg")}"><button class="send" id="sendBtn">${I.send}</button></div>
+  </section>`;
+}
+
+
+function viewSubjects() {
+  const o = overall();
+  const target = resumeTarget();
+  const cont = target ? `<section class="card cont">
+    <div class="cont-h"><span class="lbl">${state.recent.length ? t("continue_where") : t("start_here")}</span>
+      <span class="chip">${tt(target.subject.name)}</span></div>
+    <b class="cont-t" dir="auto">${tt(target.lesson.title)}</b>
+    <div class="cont-m"><span>${lessonLine(target.lesson)}</span><span>${target.lesson.mins} ${t("minutes")}</span></div>
+    <div class="bar"><i style="width:${Math.round((Object.keys((state.progress[target.lesson.id] || {}).ex || {}).length / target.lesson.ex.length) * 100)}%"></i></div>
+    <button class="btn" data-go="lesson/${target.lesson.id}">${state.recent.length ? t("resume") : t("start")} · ${tt(target.lesson.title)}</button>
+  </section>` : `<section class="card cont"><b class="cont-t">${t("all_done")}</b></section>`;
+  return `<div class="hd" style="padding-bottom:2px"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
+  ${cont}
+  ${statStrip()}
+  <section class="sect subgrid"><div class="sect-h"><h2>${t("subjects")}</h2><span>${window.CONTENT.subjects.length} ${t("subjects")}</span></div>
+  ${window.CONTENT.subjects.map((s) => {
+    const d = subjDetail(s);
+    return `<div class="subcard">
+      <div class="subcard-h">
+        <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
+        <div class="tx"><b dir="auto">${tt(s.name)}</b><small dir="auto">${tt(s.desc)}</small></div>
+        <span class="pct">${d.pct}%</span>
+      </div>
+      <div class="bar"><i style="width:${d.pct}%"></i></div>
+      <div class="smeta">
+        <span class="chip">${d.done} ${t("of")} ${d.total} ${t("lessons")}</span>
+        <span class="chip">${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</span>
+        <span class="chip">${d.minsLeft ? d.minsLeft + " " + t("minutes") : t("done")}</span>
+      </div>
+      <div class="sline"><span>${t("next_lesson")}</span><b dir="auto">${d.next ? tt(d.next.title) : t("all_done")}</b></div>
+      <div class="sline"><span>${t("last_opened")}</span><b dir="auto">${d.last ? tt(d.last.title) : t("not_started")}</b></div>
+      <div class="sbtns">
+        ${d.next ? `<button class="btn-sm" data-go="lesson/${d.last && lessonDone(d.last) < 1 ? d.last.id : d.next.id}">${d.last ? t("resume") : t("start")}</button>` : ""}
+        <button class="btn-sm ghost" data-go="subject/${s.id}">${t("all_lessons")} · ${d.total}</button>
+      </div>
+    </div>`;
+  }).join("")}</section>`;
+}
+
+function viewSubject(id) {
+  const s = window.CONTENT.subjects.find((x) => x.id === id);
+  if (!s) return `<div class="empty">—</div>`;
+  const st = subjectStats(s);
+  const sd = subjDetail(s);
+  return `<button class="back" data-go="subjects">${dirArrow()}${t("back")}</button>
+  <div class="hd"><div><h1>${tt(s.name)}</h1><span class="lic">${tt(s.desc)}</span></div></div>
+  <div class="stats" style="margin-top:12px">
+    <div class="st"><b>${st.done}<span>/${st.total}</span></b><small>${t("stat_lessons")}</small></div>
+    <div class="st"><b>${sd.exDone}<span>/${sd.exTotal}</span></b><small>${t("ex_solved")}</small></div>
+    <div class="st"><b>${sd.minsLeft}</b><small>${t("mins_left")}</small></div>
+  </div>
+  ${sd.next ? `<button class="btn-sm" style="width:100%;margin-top:10px" data-go="lesson/${sd.next.id}">${t("next_lesson")} · ${tt(sd.next.title)}</button>` : ""}
+  ${s.units.map((u) => `<div class="unit"><h3 class="unit-h">${tt(u.title)}</h3>
+    ${u.lessons.map((l, i) => {
+      const d = lessonDone(l);
+      const got = Object.keys((state.progress[l.id] || {}).ex || {}).length;
+      return `<button class="les ${d === 1 ? "done" : ""}" data-go="lesson/${l.id}">
+        <span class="no">${d === 1 ? "✓" : i + 1}</span>
+        <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}${got ? " · " + got + " " + t("answered") : ""}</small>
+          <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
+        <span class="go">${I.chev}</span></button>`;
+    }).join("")}</div>`).join("")}`;
+}
+
+function viewLesson(id) {
+  const l = getLesson(id);
+  if (!l) return `<div class="empty">${t("err_lesson")}</div>`;
+  const p = state.progress[id] || { ex: {} };
+  return `<button class="back" data-go="subject/${l.subject}">${dirArrow()}${t("back")}</button>
+  <div class="les-hd"><h2 dir="auto">${tt(l.title)}</h2>
+    <div class="meta"><span class="chip">${l.mins} ${t("minutes")}</span><span class="chip">${l.ex.length} ${t("exercises")}</span></div>
+    <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
+  </div>
+  <div class="lgrid"><div class="lbody">
+  ${l.blocks.map((b) => {
+    if (b.t === "p") return `<div class="blk"><p class="p-en" dir="ltr">${b.en || ""}</p>${b.ar ? `<p class="p-ar" dir="rtl">${bidi(b.ar)}</p>` : ""}</div>`;
+    if (b.t === "words") return `<div class="blk"><div class="words">${b.items.map(([en, ar]) => `<div><b>${en}</b><span>${ar}</span></div>`).join("")}</div></div>`;
+    if (b.t === "ex") return `<div class="ex"><span class="lbl">${t("example")}</span>${b.lines.map((x, i) => `<div class="exli"><span class="n">${i + 1}</span><div>${x.en ? `<p class="p-en" dir="ltr">${x.en}</p>` : ""}${x.ar ? `<p class="p-ar" dir="rtl">${bidi(x.ar)}</p>` : ""}</div></div>`).join("")}</div>`;
+    if (b.t === "note") return `<div class="note"><span class="lbl">${t("note")}</span>${tt(b)}</div>`;
+    if (b.t === "tbl") return `<div class="blk"><table class="tbl"><thead><tr>${b.head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return "";
+  }).join("")}
+  </div><div class="lex">
+  <section class="sect" style="margin-top:0"><div class="sect-h"><h2>${t("exercises")}</h2><span>${Object.keys(p.ex || {}).length}/${l.ex.length}</span></div>
+    ${l.ex.map((e, i) => exerciseHtml(l.id, e, i, p.ex && p.ex[i])).join("")}
+  </section></div></div>`;
+}
+
+function exerciseHtml(lessonId, e, i, done) {
+  const head = `<div class="qn">${String(i + 1).padStart(2, "0")}</div><div class="qh" dir="auto">${tt(e.q)}</div>`;
+  if (e.type === "task") {
+    const key = lessonId + ":" + i;
+    return `<div class="exq" data-ex="${key}" data-task="1">${head}
+      <div class="simwrap">${window.SIM.html(e, key, state.lang, done)}</div>
+      <div class="why" ${done ? "" : "hidden"}><b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}</div></div>`;
+  }
+  if (e.type === "choice") {
+    return `<div class="exq" data-ex="${lessonId}:${i}">${head}
+      <div class="opts">${e.opts.map((o, k) => `<button class="opt ${done && k === e.a ? "ok" : ""}" data-opt="${k}"><span class="mk">✓</span><span>${o}</span></button>`).join("")}</div>
+      <div class="why" ${done ? "" : "hidden"}><b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}</div></div>`;
+  }
+  return `<div class="exq" data-ex="${lessonId}:${i}">${head}
+    <div class="fill"><input data-fill placeholder="${t("your_answer")}" ${done ? "disabled" : ""}><button data-check>${t("check")}</button></div>
+    <div class="why" ${done ? "" : "hidden"}><b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}</div></div>`;
+}
+
+
+function viewProgress() {
+  const o = overall();
+  const doneAll = lessonList().filter((l) => lessonDone(l) === 1);
+  return `<div class="hd"><div><h1>${t("progress")}</h1><span class="lic">${t("progress_hint")}</span></div></div>
+  ${statStrip()}
+  <section class="sect subgrid"><div class="sect-h"><h2>${t("subjects")}</h2><span>${o.done}/${o.total} ${t("lessons")}</span></div>
+  ${window.CONTENT.subjects.map((s) => {
+    const d = subjDetail(s);
+    return `<div class="subcard">
+      <div class="subcard-h">
+        <span class="ic p${s.id}">${window.APPICON(s.id, 30) || s.code}</span>
+        <div class="tx"><b dir="auto">${tt(s.name)}</b><small>${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</small></div>
+        <span class="pct">${d.pct}%</span>
+      </div>
+      <div class="bar"><i style="width:${d.pct}%"></i></div>
+      ${s.units.map((u) => {
+        const ls = u.lessons;
+        const dn = ls.filter((l) => lessonDone(l) === 1).length;
+        const pc = Math.round((dn / ls.length) * 100);
+        return `<div class="urow"><span class="ut" dir="auto">${tt(u.title)}</span>
+          <span class="ubar"><i style="width:${pc}%"></i></span>
+          <span class="un">${dn}/${ls.length}</span></div>`;
+      }).join("")}
+      <div class="sline"><span>${t("next_lesson")}</span><b dir="auto">${d.next ? tt(d.next.title) : t("all_done")}</b></div>
+      ${d.next ? `<div class="sbtns"><button class="btn-sm" data-go="lesson/${d.next.id}">${t("resume")}</button>
+        <button class="btn-sm ghost" data-go="subject/${s.id}">${t("all_lessons")}</button></div>` : ""}
+    </div>`;
+  }).join("")}</section>
+  <section class="sect"><div class="sect-h"><h2>${t("lessons_done")}</h2><span>${doneAll.length}</span></div>
+    ${doneAll.length ? doneAll.map((l) => `<div class="les done" style="margin-top:8px" data-go="lesson/${l.id}"><span class="no">✓</span><span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}</small></span></div>`).join("")
+      : `<div class="card"><b class="cont-t" style="font-size:13px">${t("nothing_done")}</b>
+         <small style="display:block;margin-top:4px;font-size:11px;color:var(--txt-55)">${t("nothing_done_hint")}</small></div>`}
+  </section>`;
+}
+
+function viewSettings() {
+  const c = state.colour;
+  const upTxt = state.banner ? `${t("update_ready")} · ${state.banner.version}`
+    : state.updateState === "checking" ? t("check_updates") + "…" : t("up_to_date");
+  return `<div class="hd"><div><h1>${t("settings")}</h1><span class="lic">${t("about")}</span></div></div>
+  ${picCard()}
+  <section class="card" style="margin-top:14px">
+    <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
+      <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
+  </section>
+  <section class="card">
+    <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${t("cycle_hint")}</small></div>
+      <div class="sw ${c.mode === "cycle" ? "on" : ""}" id="cycleSw"><i></i></div></div>
+    <div class="row" style="border-bottom:0;display:block">
+      <b style="font-size:12.5px;color:#fff">${t("pick_colour")}</b>
+      <small style="display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px">${t("pick_colour_hint")}</small>
+      <div class="swatches">${PALETTE.map((p) => `<button class="sw2 ${c.pick === p.id ? "on" : ""}" data-colour="${p.id}">
+        <span class="dot" style="background:hsl(${p.h} ${p.s}% ${p.l}%);color:hsl(${p.h} ${p.s}% ${p.l}%)"></span><span>${state.lang === "ar" ? p.ar : p.en}</span></button>`).join("")}</div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="row"><div class="tx"><b>${t("version")}</b><small>${upTxt}</small></div><span class="v" id="verLabel">${APP_VERSION}</span></div>
+    <div class="row" style="border-bottom:0"><div class="tx"><b>${t("check_updates")}</b><small>${t("update_available_hint")}</small></div>
+      <button class="go" id="checkBtn" style="background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:11px;padding:8px 12px;font-size:11.5px;font-weight:700">${t("check_updates")}</button></div>
+  </section>
+  <section class="card" style="margin-top:14px">
+    <div class="row"><div class="tx"><b>${t("about_name")}</b><small>${t("licence")}</small></div><span class="ic" style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:Cairo;font-weight:800;font-size:11px">ح</span></div>
+    <div class="row" style="border-bottom:0"><div class="tx"><b>${t("updates")}</b><small>${t("about_hint")}</small></div></div>
+  </section>
+  ${state.avatars ? avatarSheet() : ""}
+  ${state.cam ? camSheet() : ""}`;
+}
+
+function viewWelcome() {
+  return `<div class="wel">
+    <div class="wel-h"><h1>الحياة</h1><span class="lic">${t("licence")}</span></div>
+    <div class="card wel-card">
+      <span class="lbl">${t("name_lbl")}</span>
+      <b class="cont-t" style="font-size:15px">${t("name_q")}</b>
+      <small style="display:block;margin-top:6px;font-size:11px;color:var(--txt-55);line-height:1.6">${t("name_hint")}</small>
+      <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
+      <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
+      <div class="wel-modes">
+        <button class="btn-sm ${state.authMode === "login" ? "" : "ghost"}" data-mode="login">${t("sign_in")}</button>
+        <button class="btn-sm ${state.authMode === "create" ? "" : "ghost"}" data-mode="create">${t("create_account")}</button>
+      </div>
+      <div class="why" id="nameErr" hidden></div>
+      <button class="btn" id="nameBtn">${state.authMode === "create" ? t("create_and_enter") : t("enter_room")}</button>
+    </div>
+  </div>`;
+}
+async function submitName() {
+  const name = (document.getElementById("nameIn").value || "").trim();
+  const pin = (document.getElementById("pinIn").value || "").trim();
+  const err = document.getElementById("nameErr");
+  const fail = (msg) => { err.hidden = false; err.textContent = msg; };
+  if (name.length < 2) return fail(t("name_short"));
+  if (!/^[0-9]{4,8}$/.test(pin)) return fail(t("pin_bad"));
+  const btn = document.getElementById("nameBtn");
+  btn.disabled = true; btn.textContent = t("saving");
+  try {
+    const r = await fetch(ROOM + "/account", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name, pin, mode: state.authMode }) });
+    const d = await r.json();
+    if (!d.ok) {
+      btn.disabled = false; btn.textContent = state.authMode === "create" ? t("create_and_enter") : t("enter_room");
+      if (d.error === "taken") return fail(t("name_taken"));
+      if (d.error === "wrong_pin") return fail(t("pin_wrong"));
+      if (d.error === "no_account") return fail(t("no_account"));
+      return fail(t("name_fail"));
+    }
+    LS.set("ah.token", d.token);
+    LS.set("ah.name", d.name);
+    state.progress = d.progress || {};
+    if (d.view && typeof d.view === "object") { state.view = mergeView(state.view, d.view); LS.set("ah.view", state.view); }
+    LS.set("ah.progress", state.progress);
+    adoptPic(d.pic, d.picAt);
+    connect();
+    go("room");
+  } catch {
+    btn.disabled = false; btn.textContent = t("enter_room");
+    fail(t("name_fail"));
+  }
+}
+
+/* progress belongs to the account on the server; local storage is only the cache */
+let pushTimer = null;   // eslint-disable-next-line no-use-before-define
+function pushProgress() {
+  const token = LS.get("ah.token", null);
+  if (!token) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    fetch(ROOM + "/progress", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, progress: state.progress, view: state.view }) }).catch(() => {});
+  }, 700);
+}
+
+function viewCode() {
+  const cur = window.CODE.lang(state.code.lang);
+  const src = state.code.src[cur.id] !== undefined ? state.code.src[cur.id] : cur.starter;
+  const ar = state.lang === "ar";
+  return `<div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
+  <div class="langs">${window.CODE.L.map((l) => `<button class="lchip ${l.id === cur.id ? "on" : ""}" data-clang="${l.id}">${l.name}</button>`).join("")}</div>
+  <div class="codebar"><span class="cwhere">${window.CODE.badge(cur, ar)}</span>
+    <button class="runbtn" id="codeRun">${I.play}${t("run")}</button></div>
+  <textarea id="codeEd" class="codeed" dir="ltr" spellcheck="false">${src.replace(/</g, "&lt;")}</textarea>
+  ${state.code.frame ? `<div class="preview"><span class="lbl">${t("preview")}</span><iframe id="prev" sandbox="allow-scripts" srcdoc="${state.code.frame.replace(/"/g, "&quot;")}"></iframe></div>` : ""}
+  <div class="pane"><span class="lbl">${t("output")}</span>
+    <pre class="out-pre" dir="ltr">${state.code.busy ? t("running") : (state.code.out || t("no_output"))}</pre></div>
+  ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}`;
+}
+async function runCodeNow() {
+  const ed = document.getElementById("codeEd");
+  const langId = state.code.lang;
+  state.code.src[langId] = ed.value;
+  LS.set("ah.code.src", state.code.src);
+  state.code.busy = true; state.code.out = null; state.code.err = null; state.code.frame = null;
+  render();
+  const res = await window.CODE.run(langId, ed.value, ROOM);
+  state.code.busy = false;
+  state.code.out = res.out || null;
+  state.code.err = res.err || null;
+  state.code.frame = res.frame || null;
+  render();
+}
+
+/* ---------- render ---------- */
+function render() {
+  const [route, arg] = state.route.split("/");
+  document.documentElement.setAttribute("data-simstyle", LS.get("ah.simstyle", "t1"));
+  document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "3"));
+  const view = document.getElementById("view");
+  let html = "";
+  if (route === "room") html = viewRoom();
+  else if (route === "subjects") html = viewSubjects();
+  else if (route === "subject") html = viewSubject(arg);
+  else if (route === "lesson") html = viewLesson(arg);
+  else if (route === "progress") html = viewProgress();
+  else if (route === "settings") html = viewSettings();
+  else if (route === "code") html = viewCode();
+  else if (route === "welcome") html = viewWelcome();
+  view.innerHTML = html;
+  const target = pendingScroll !== null ? pendingScroll : 0;
+  view.style.scrollBehavior = "auto";
+  view.scrollTop = target;
+  pendingScroll = null;
+  document.documentElement.dir = t("dir");
+  document.documentElement.lang = state.lang;
+  nav();
+  wire();
+  wirePic();
+  if (!state.viewScrollBound) {
+    state.viewScrollBound = true;
+    document.getElementById("view").addEventListener("scroll", () => {
+      const v = document.getElementById("view");
+      const sec = sectionOf(state.route);
+      if (sec === "welcome") return;
+      state.view[sec] = { route: state.route, scroll: v.scrollTop, at: Date.now() };
+    }, { passive: true });
+  }
+  document.body.classList.toggle("gated", route === "welcome");
+  if (route === "welcome") {
+    document.getElementById("nav").innerHTML = "";
+    const b = document.getElementById("nameBtn");
+    if (b) b.onclick = submitName;
+    const i2 = document.getElementById("nameIn");
+    if (i2) { i2.onkeydown = (e) => { if (e.key === "Enter") submitName(); }; i2.focus(); }
+    const p2 = document.getElementById("pinIn");
+    if (p2) p2.onkeydown = (e) => { if (e.key === "Enter") submitName(); };
+    document.querySelectorAll("[data-mode]").forEach((m) => m.onclick = () => { state.authMode = m.dataset.mode; render(); });
+  }
+  drawBanner();
+}
+
+function go(r) {
+  const from = sectionOf(state.route), to = sectionOf(r);
+  let jump = null;
+  if (to === r && from !== to) {                    // entering a section by its own nav button
+    const saved = state.view[to];                   // read before the leave writes, so nothing is clobbered
+    if (saved && saved.route && saved.route !== r) jump = saved;
+  }
+  if (from !== "welcome") saveView(from);           // leave the section as he left it
+  if (jump) { r = jump.route; pendingScroll = jump.scroll || 0; }
+  state.route = r;
+  if (r.startsWith("lesson/")) {
+    const id = r.slice(7);
+    state.recent = [{ id, at: Date.now() }].concat(state.recent.filter((x) => x.id !== id)).slice(0, 6);
+    LS.set("ah.recent", state.recent);
+  }
+  if (location.hash !== "#/" + r) location.hash = "#/" + r;
+  render();
+}
+
+/* ---------- interaction ---------- */
+function wire() {
+  document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => go(b.dataset.nav));
+  document.querySelectorAll("[data-clang]").forEach((b) => b.onclick = () => {
+    const ed = document.getElementById("codeEd");
+    if (ed) { state.code.src[state.code.lang] = ed.value; LS.set("ah.code.src", state.code.src); }
+    state.code.lang = b.dataset.clang; LS.set("ah.code.lang", state.code.lang);
+    state.code.out = null; state.code.err = null; state.code.frame = null;
+    render();
+  });
+  const ss = document.getElementById("startShare");
+  if (ss) ss.onclick = startShare;
+  const stp = document.getElementById("stopShare");
+  if (stp) stp.onclick = stopShare;
+  const mb = document.getElementById("micBtn");
+  if (mb) mb.onclick = toggleMic;
+  const rv = document.getElementById("remoteVid");
+  if (rv && state.room.remoteStream && rv.srcObject !== state.room.remoteStream) {
+    rv.srcObject = state.room.remoteStream;
+    rv.play().catch(() => {});
+  }
+  const cr = document.getElementById("codeRun");
+  if (cr) cr.onclick = runCodeNow;
+  const ce = document.getElementById("codeEd");
+  if (ce) ce.onkeydown = (e) => {
+    if (e.key === "Tab") { e.preventDefault(); const p = ce.selectionStart; ce.value = ce.value.slice(0, p) + "  " + ce.value.slice(ce.selectionEnd); ce.selectionStart = ce.selectionEnd = p + 2; }
+  };
+  document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
+    state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();
+  });
+  const sw = document.getElementById("cycleSw");
+  if (sw) sw.onclick = () => { setCycle(state.colour.mode !== "cycle"); };
+  document.querySelectorAll("[data-colour]").forEach((b) => b.onclick = () => setColour(b.dataset.colour));
+  const run = document.getElementById("runBtn");
+  if (run) run.onclick = runCode;
+  const send = document.getElementById("sendBtn");
+  if (send) send.onclick = sendMsg;
+  const msg = document.getElementById("msg");
+  if (msg) msg.onkeydown = (e) => { if (e.key === "Enter") sendMsg(); };
+  const chk = document.getElementById("checkBtn");
+  if (chk) chk.onclick = () => checkForUpdate(true);
+
+  document.querySelectorAll("[data-task]").forEach((box) => {
+    const [lessonId, idx] = box.dataset.ex.split(":");
+    const i = Number(idx);
+    const l = getLesson(lessonId);
+    const e = l.ex[i];
+    const wrap = box.querySelector(".simwrap");
+    const why = box.querySelector(".why");
+    box.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-tool],[data-tab]");
+      if (!b) return;
+      const res = window.SIM.click(e, box.dataset.ex, b.dataset, state.lang);
+      wrap.innerHTML = window.SIM.html(e, box.dataset.ex, state.lang, res.ok || !!e.done);
+      if (res.ok) {
+        why.hidden = false;
+        why.innerHTML = `<b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}`;
+        markAnswer(lessonId, i);
+      } else if (res.msg) {
+        why.hidden = false;
+        why.innerHTML = `<b style="color:var(--danger)">${t("wrong")}</b> — ${res.msg}`;
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-ex]:not([data-task])").forEach((box) => {
+    const [lessonId, idx] = box.dataset.ex.split(":");
+    const i = Number(idx);
+    const l = getLesson(lessonId);
+    const e = l.ex[i];
+    if (e.type === "choice") {
+      box.querySelectorAll("[data-opt]").forEach((btn) => btn.onclick = () => {
+        const k = Number(btn.dataset.opt);
+        const ok = k === e.a;
+        btn.classList.add(ok ? "ok" : "bad");
+        if (ok) {
+          box.querySelector(".why").hidden = false;
+          markAnswer(lessonId, i);
+        } else {
+          const why = box.querySelector(".why");
+          why.hidden = false; why.innerHTML = `<b style="color:var(--danger)">${t("wrong")}</b>`;
+          setTimeout(() => { btn.classList.remove("bad"); if (!box.querySelector(".opt.ok")) why.hidden = true; }, 1600);
+        }
+      });
+    } else {
+      const input = box.querySelector("[data-fill]");
+      const check = () => {
+        const v = (input.value || "").trim().toLowerCase().replace(/[.!؟?]/g, "");
+        const ok = e.a.some((x) => x.toLowerCase() === v);
+        const why = box.querySelector(".why");
+        if (ok) { input.disabled = true; why.hidden = false; markAnswer(lessonId, i); input.style.borderColor = "var(--accent-line)"; }
+        else { why.hidden = false; why.innerHTML = `<b style="color:var(--danger)">${t("wrong")}</b>`; input.style.borderColor = "rgba(255,154,154,.6)"; }
+      };
+      box.querySelector("[data-check]").onclick = check;
+      input.onkeydown = (ev) => { if (ev.key === "Enter") check(); };
+    }
+  });
+}
+
+function runCode() {
+  const vals = document.getElementById("vals");
+  if (!vals) return;
+  const out = [1, 4, 9, 16, 25];
+  vals.innerHTML = out.map(() => "<span>·</span>").join("");
+  out.forEach((v, i) => setTimeout(() => {
+    const cells = vals.children;
+    if (cells[i]) cells[i].textContent = v;
+  }, 180 * (i + 1)));
+}
+async function sendMsg() {
+  const inp = document.getElementById("msg");
+  if (!inp || !inp.value.trim()) return;
+  const text = inp.value.trim();
+  inp.value = "";
+  try {
+    await fetch(ROOM + "/send", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: MY_NAME(), device: DEVICE, text, token: LS.get("ah.token", null) })
+    });
+  } catch { toast(t("room_offline")); }
+}
+
+/* ---------- screen share and voice over WebRTC ---------- */
+const RTC_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+const peers = new Map();          // peer device -> RTCPeerConnection
+let localStream = null;           // screen (and mic when on)
+
+function myDevice() { return DEVICE; }
+function otherDevices() { return state.room.people.filter((p) => p.id !== state.room.me); }
+
+async function signalSend(to, data) {
+  try {
+    await fetch(ROOM + "/signal", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ from: myDevice(), to, data }) });
+  } catch {}
+}
+
+function newPeer(peerDevice) {
+  if (peers.has(peerDevice)) return peers.get(peerDevice);
+  const pc = new RTCPeerConnection(RTC_CFG);
+  pc.onicecandidate = (ev) => { if (ev.candidate) signalSend(peerDevice, { type: "ice", candidate: ev.candidate }); };
+  pc.ontrack = (ev) => {
+    state.room.remoteStream = ev.streams[0];
+    state.room.remote = true;
+    if (state.route === "room") render();
+    const v = document.getElementById("remoteVid");
+    if (v) { v.srcObject = ev.streams[0]; v.play().catch(() => {}); }
+  };
+  pc.onconnectionstatechange = () => {
+    const bad = ["disconnected", "failed", "closed"].includes(pc.connectionState);
+    if (bad) { state.room.degraded = true; if (state.route === "room") render(); }
+  };
+  peers.set(peerDevice, pc);
+  return pc;
+}
+
+async function startShare() {
+  try {
+    /* the real browser and system picker, every time */
+    localStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+    state.room.sharing = true;
+    state.room.note = null;
+    state.room.degraded = false;
+    localStream.getVideoTracks()[0].onended = () => stopShare();
+    if (state.route === "room") render();
+    signalSend(null, { type: "share-start", name: MY_NAME() });
+    for (const p of otherDevices()) {
+      const pc = newPeer(p.id);
+      localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      signalSend(p.id, { type: "offer", sdp: pc.localDescription });
+    }
+  } catch (err) {
+    state.room.sharing = false;
+    state.room.note = (err && err.name === "NotAllowedError")
+      ? "مشاركة الشاشة مرفوضة. المتصفح أو النظام رفض، والشاشة مش بتتشارك. تقدر تسمح بيها من إعدادات الموقع وتجرّب تاني."
+      : "مشاركة الشاشة مش متاحة على الجهاز ده.";
+    if (state.route === "room") render();
+  }
+}
+
+function stopShare() {
+  if (localStream) localStream.getTracks().forEach((t) => t.stop());
+  localStream = null;
+  state.room.sharing = false;
+  for (const [id, pc] of peers) { try { pc.close(); } catch {} peers.delete(id); }
+  signalSend(null, { type: "share-stop" });
+  if (state.route === "room") render();
+}
+
+async function toggleMic() {
+  if (state.room.micOn) {
+    state.room.micOn = false;
+    for (const pc of peers.values()) for (const t of pc.getSenders()) if (t.track && t.track.kind === "audio") { try { pc.removeTrack(t); } catch {} }
+    if (state.room.micStream) { state.room.micStream.getTracks().forEach((t) => t.stop()); state.room.micStream = null; }
+    if (state.route === "room") render();
+    return;
+  }
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });   // the real prompt
+    state.room.micStream = mic;
+    state.room.micOn = true;
+    state.room.note = null;
+    for (const p of otherDevices()) {
+      const pc = newPeer(p.id);
+      mic.getTracks().forEach((t) => pc.addTrack(t, mic));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      signalSend(p.id, { type: "offer", sdp: pc.localDescription });
+    }
+  } catch (err) {
+    state.room.micOn = false;
+    state.room.note = (err && err.name === "NotAllowedError")
+      ? "المايك مرفوض. الغرفة شغالة عادي، بس الصوت مش هيتنقل لحد ما تسمح بالمايك من إعدادات المتصفح."
+      : "المايك مش متاح على الجهاز ده.";
+  }
+  if (state.route === "room") render();
+}
+
+async function rtcOnSignal(from, data) {
+  if (!data) return;
+  if (data.type === "share-start") { state.room.sharer = from; state.room.degraded = false; if (state.route === "room") render(); return; }
+  if (data.type === "share-stop") {
+    state.room.sharer = null; state.room.remote = false;
+    for (const [id, pc] of peers) { try { pc.close(); } catch {} peers.delete(id); }
+    if (state.route === "room") render();
+    return;
+  }
+  if (data.type === "offer") {
+    const pc = newPeer(from);
+    await pc.setRemoteDescription(data.sdp);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    signalSend(from, { type: "answer", sdp: pc.localDescription });
+    return;
+  }
+  if (data.type === "answer") {
+    const pc = peers.get(from);
+    if (pc) await pc.setRemoteDescription(data.sdp);
+    return;
+  }
+  if (data.type === "ice") {
+    const pc = peers.get(from) || newPeer(from);
+    try { await pc.addIceCandidate(data.candidate); } catch {}
+  }
+}
+
+/* ---------- where he was in each section ---------- */
+function mergeView(local, server) {
+  const out = Object.assign({}, local || {});
+  for (const [sec, sv] of Object.entries(server || {})) {
+    if (!sv || typeof sv !== "object") continue;
+    const lv = out[sec];
+    if (!lv || (Number(sv.at) || 0) >= (Number(lv.at) || 0)) out[sec] = sv;   // the server wins a tie
+  }
+  return out;
+}
+function sectionOf(route) {
+  if (!route) return "room";
+  if (route.startsWith("lesson") || route.startsWith("subject")) return "subjects";
+  return route.split("/")[0];
+}
+function saveView(section) {
+  if (!section || section === "welcome") return;
+  const v = document.getElementById("view");
+  state.view[section] = { route: state.route, scroll: v ? v.scrollTop : 0, at: Date.now() };
+  LS.set("ah.view", state.view);
+  pushProgress();                     // one call carries progress and place together
+}
+let pendingScroll = null;                 // applied inside render, before the first paint
+function restoreFor(route) {
+  const saved = state.view[sectionOf(route)];
+  if (!saved) return { route, scroll: 0 };
+  if (saved.route === route) return { route, scroll: saved.scroll || 0 };
+  return { route, scroll: 0 };
+}
+
+/* ---------- who is this ---------- */
+async function resolveIdentity() {
+  const token = LS.get("ah.token", null);
+  if (token) {
+    let reached = false;
+    try {
+      const r = await fetch(ROOM + "/progress?token=" + encodeURIComponent(token));
+      const d = await r.json();
+      reached = true;
+      if (d && d.ok) {
+        LS.set("ah.name", d.name);
+        state.progress = d.progress || {};
+        LS.set("ah.progress", state.progress);
+        adoptPic(d.pic, d.picAt);
+        if (d.view && typeof d.view === "object") {      // the server wins on where he was
+          state.view = mergeView(state.view, d.view);
+          LS.set("ah.view", state.view);
+        }
+        return;                                        // same account, same progress, any device
+      }
+    } catch {}
+    if (!reached) return;   // no network: stay signed in on the device's own copy, the server catches up
+    LS.set("ah.token", null);
+  }
+  state.route = "welcome";
+  render();
+}
+
+/* ---------- update flow ---------- */
+async function serverVersion() {
+  try {
+    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+async function checkForUpdate(manual) {
+  state.updateState = "checking";
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (reg) { try { await reg.update(); } catch {} }
+  const v = await serverVersion();
+  if (v && v.version && v.version !== APP_VERSION) {
+    state.banner = v;
+    state.updateState = "ready";
+  } else {
+    state.banner = null;
+    state.updateState = "idle";
+    if (manual) toast(t("up_to_date") + " · " + APP_VERSION);
+  }
+  if (state.route === "settings") render(); else drawBanner();
+}
+async function applyUpdate() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  state.updateState = "applying";
+  const btn = document.querySelector("#bannerSlot .go");
+  if (btn) btn.textContent = t("updating");
+  const activate = (w) => w && w.postMessage({ type: "SKIP_WAITING" });
+  if (reg && reg.waiting) activate(reg.waiting);
+  else if (reg && reg.installing) {
+    reg.installing.addEventListener("statechange", () => { if (reg.waiting) activate(reg.waiting); });
+  }
+  navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+  setTimeout(() => location.reload(), 2500);
+}
+
+function drawBanner() {
+  const slot = document.getElementById("bannerSlot");
+  document.body.classList.toggle("has-banner", !!state.banner);
+  if (!state.banner) { slot.innerHTML = ""; return; }
+  const v = state.banner;
+  slot.innerHTML = `<div class="banner"><div class="tx"><b>${t("update_ready")} · ${v.version}</b>
+    <small>${tt(v.notes || {})}</small></div><button class="go" id="doUpdate">${t("update_now")}</button></div>`;
+  document.getElementById("doUpdate").onclick = applyUpdate;
+}
+function toast(msg) {
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = msg;
+  document.getElementById("app").appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/* ---------- boot ---------- */
+function boot() {
+  if (location.hash) state.route = location.hash.replace(/^#\//, "") || "room";
+  clock(); setInterval(clock, 20000);
+  const savedView = state.view[sectionOf(state.route)];
+  if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
+  render();
+  setTimeout(() => document.getElementById("splash").classList.add("gone"), 900);
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      reg.addEventListener("updatefound", () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener("statechange", () => {
+          if (w.state === "installed" && navigator.serviceWorker.controller) checkForUpdate(false);
+        });
+      });
+    }).catch(() => {});
+  }
+  resolveIdentity().then(() => { if (LS.get("ah.token", null)) connect(); });
+  setTimeout(() => checkForUpdate(false), 1200);
+  setInterval(() => checkForUpdate(false), 20000);
+}
+window.addEventListener("beforeunload", () => {
+  saveView(sectionOf(state.route));
+  LS.set("ah.view", state.view);
+});
+window.addEventListener("hashchange", () => {
+  const r = location.hash.replace(/^#\//, "") || "room";
+  if (r !== state.route) { state.route = r; render(); }
+});
+document.addEventListener("DOMContentLoaded", boot);
