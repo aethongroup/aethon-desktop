@@ -215,7 +215,7 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -399,9 +399,13 @@ jobs:
       # name what it compared instead of asserting a match nobody can check afterwards.
       live: ${{ steps.newer.outputs.live }}
     steps:
+      # The run's own commit, not main. This job checked out main, so a run created for one commit
+      # reported on whatever main held when the job started: run 49578235312 was named for b18e9617 and
+      # its page job, starting two minutes after 9076d4d landed, ran the new mirror against the old test
+      # and failed on a tree its own run never named. A verdict has to describe its subject.
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -1231,7 +1235,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -2076,7 +2080,11 @@ jobs:
           decide --first 1 --dispatched 1 --second "$second"
           exit $?
 
+  # This job deploys aethongroup/site-datum from that repository's own main, not from this run's commit,
+  # so its result is not a verdict on the commit the run names: it says what the company site's tree
+  # deploys as. The job's name carries that, because the name is what a person reads in the run summary.
   site:
+    name: site (site-datum main, not this run's commit)
     # Page success, not deploy success. The site job is the one that carries the pin table, and the pins
     # move on a release even when the generated page is byte-identical to live - which is exactly the run
     # that skips `deploy`. On 2026-12-11 that made the whole workflow green while the site job, the only
