@@ -158,11 +158,26 @@ jobs:
             # not told otherwise, and main can move between the build run and this publish - which is
             # exactly what happened on 49040354286, where the tag named the publish workflow's own commit
             # and the APK inside it named the build run's, and the provenance step refused it.
-            gh release create "$TAG" --repo ${{ github.repository }} --target "$BUILD_SHA" --title "نور Android $VERSION" --notes-file "$NOTES"
+            gh release create "$TAG" --draft --repo ${{ github.repository }} --target "$BUILD_SHA" --title "نور Android $VERSION" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
+      - name: Publish the draft, now that its assets are up
+        # The release is created as a draft so a run cancelled mid-upload leaves a draft nobody can fetch rather
+        # than a tag behind its assets - which, with the refuse-by-name guards in the release paths, would be a tag
+        # that refuses its own repair. Everything after this step may rely on the release being public.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
+          if [ "$STATE" != "false" ]; then
+            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so nothing below measures a public release"
+            exit 1
+          fi
+          echo "published $TAG; isDraft=$STATE"
       - name: The release's provenance, read back from the release itself
         shell: bash
         env:
