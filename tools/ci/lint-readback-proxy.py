@@ -33,33 +33,48 @@ DOC = re.compile(r"\b(curl|wget)\b")  # the grade reads the network, not a local
 LOOP = re.compile(r"\b(while|until)\b|for i in \$\(seq|retry|attempt")
 
 
+def _loop_blocks(lines):
+    """Yield (start_index, end_index, body_text) for each shell loop, by matching a loop opener to its `done`."""
+    for i, line in enumerate(lines):
+        if re.search(r"\b(while|until)\b", line) or re.search(r"\bfor \w+ in \$\(seq", line):
+            depth = 1
+            for j in range(i + 1, len(lines)):
+                if re.search(r"\b(while|until)\b", lines[j]) or re.search(r"\bfor \w+ in \$\(seq", lines[j]):
+                    depth += 1
+                if re.match(r"\s*done\b", lines[j]):
+                    depth -= 1
+                    if depth == 0:
+                        yield i, j, "\n".join(lines[i:j + 1])
+                        break
+
+
 def scan_text(text):
-    """Return findings as (line_no, poll_artifact, grade_artifact). Pure, so the self-test proves it."""
+    """Return findings as (line_no, poll_artifact, graded_line).
+
+    The question is asked of one loop at a time, which is what the incident was: a loop that watches one
+    artifact and, once it is satisfied, a grade of another. A loop that fetches the graded artifact itself is
+    the rule satisfied, whatever else it also reads - deploy-cortex.sh's app.css loop reads app.css and hashes
+    app.css, and the first version of this check flagged it because a sw.js mention sat nearby.
+    """
     lines = text.split("\n")
     findings = []
-    poll = None
-    poll_line = 0
-    for i, line in enumerate(lines):
-        if POLL_PLACEHOLDER not in line:
-            pass
-        if LOOP.search(line) or (poll and not GRADE.search(line)):
-            window = "\n".join(lines[i:i + 6])
-            m = PROXY.search(window)
-            if m and poll is None:
-                poll = m.group(1)
-                poll_line = i + 1
-        if poll and GRADE.search(line):
-            # What is being hashed: the same fetch as the poll, or a different one? A hash of a LOCAL file is
-            # not this defect - a build script that hashes its own output while polling a remote id is
-            # comparing the two on purpose. Only a graded read that goes to the network can be a proxy-poll.
-            same = PROXY.search(line) is not None
-            if not same and DOC.search(line):
-                findings.append((poll_line, poll, line.strip()[:110]))
-                poll = None
+    for start, end, body in _loop_blocks(lines):
+        proxy = PROXY.search(body)
+        if not proxy:
+            continue
+        # The grade follows the loop: the loop waits, then the next read judges. Look forward a bounded way
+        # and stop at the next loop, because a grade inside another loop is that loop's question.
+        for k in range(end + 1, min(end + 25, len(lines))):
+            line = lines[k]
+            if re.search(r"\b(while|until)\b", line) or re.search(r"\bfor \w+ in \$\(seq", line):
+                break
+            if not (GRADE.search(line) and DOC.search(line)):
+                continue
+            if PROXY.search(line):
+                continue  # the grade reads the same artifact the loop waited on
+            findings.append((start + 1, proxy.group(1), line.strip()[:110]))
+            break
     return findings
-
-
-POLL_PLACEHOLDER = "\x00"  # never matches; kept so the loop body reads as written
 
 
 def read_files(paths):
