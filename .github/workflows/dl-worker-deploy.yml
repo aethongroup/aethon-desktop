@@ -222,7 +222,7 @@ jobs:
           # after another one with [code: 10013], which reads to anyone looking at the log as a bad
           # script; the adapter names it for what it is and retries once. This is the first of the pair in
           # this job, so no pause before it.
-          bash ../../tools/release/deploy-worker.sh aethon-dl 0 --assets ./public
+          bash ../deploy-worker.sh aethon-dl 0 --assets ./public
 
       - name: Give the worker a GitHub token, and read a route back to prove it took
         # This step requires a fully deployed Worker: Cloudflare refuses a secret edit with "you
@@ -309,7 +309,7 @@ jobs:
           # under that name is what lets a stranded install update itself instead of waiting for a hand install.
           # The second deployment in this job, and the one Cloudflare throttles: 45s after the aethon-dl
           # deploy so the two do not arrive back to back, and one retry if the refusal comes anyway.
-          bash ../../tools/release/deploy-worker.sh datum-dl 45 -c wrangler.datum-dl.toml
+          bash ../deploy-worker.sh datum-dl 45 -c wrangler.datum-dl.toml
           sleep 5
           echo "== the route an IDENT 2.2.15 install asks (its own update check)"
           curl -sS "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/old-host.json
