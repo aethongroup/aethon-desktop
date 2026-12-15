@@ -37,3 +37,4 @@ FERRY        62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045   
 # is 62a3b71f, before and after. Note also that tools/release/signing-identity.md cites v3ef9d64 as the
 # source of the 62a3b71f row, and that file carries the other key - the value is right, its provenance
 # is not.
+ALHAYAT-ROOM b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf    alhayat-room-android-v1.5.12
