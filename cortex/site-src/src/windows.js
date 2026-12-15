@@ -151,6 +151,33 @@ function queueOpen(appId, opts) {
   }, 100);
 }
 
+/* THE DOCK'S VISIBILITY MUST NOT DEPEND ON :has(). A WebView older than Chrome 105 drops any rule whose
+   selector it cannot parse, and `#root:has(.window:not(.min))` is one of those - measured 2026-12-15, the
+   open-proof emulator's own console said "Failed to execute 'querySelector' on 'Document':
+   '#root:has(.window:not(.min))' is not a valid selector", and on that device the dock was drawn across an
+   open settings sheet while the same build hid it on a newer WebView. So the page keeps one attribute,
+   body[data-win], and the stylesheet reads that instead. One writer, every path: open, close, minimise,
+   restore, and the desk's own sync, because the observer below watches the class of every element and the
+   setter is the only thing that writes it. */
+export function syncWinState() {
+  try {
+    const open = !!document.querySelector('.window:not(.min)');
+    if (document.body) document.body.setAttribute('data-win', open ? 'open' : 'closed');
+  } catch (e) { /* no body yet: the observer fires again once there is one */ }
+}
+
+if (typeof document !== 'undefined') {
+  const boot = () => {
+    syncWinState();
+    try {
+      new MutationObserver(syncWinState).observe(document.documentElement,
+        { subtree: true, attributes: true, attributeFilter: ['class'] });
+    } catch (e) { /* no observer: openApp and closeWindow still write it */ }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}
+
 export function openApp(appId, opts = {}) {
   const APPS = window.__omni?.APPS;
   const app = APPS?.[appId];
@@ -199,6 +226,7 @@ export function openApp(appId, opts = {}) {
     <div class="w-body"></div>
     <div class="w-resize"></div>`;
   (D0 ? D0.host() : document.getElementById('screen')).appendChild(el);
+  syncWinState();
 
   /* DIAGNOSTIC 2026-12-15. On the phone the dock was drawn over the lower rows of an open sheet, while every
      local render at 411x731 and 360x640 hid it. The two facts that separate the candidates are here: whether
@@ -229,7 +257,7 @@ export function openApp(appId, opts = {}) {
         console.log('dockdiag sheet="' + el.className + '" windowsUnderRoot=' + wins.length
           + ' sheetInRoot=' + !!(root && el.closest('#root'))
           + ' dockPresent=' + !!dock + ' dockDisplay=' + (dock ? getComputedStyle(dock).display : 'absent')
-          + ' rootHasWindow=' + !!document.querySelector('#root:has(.window:not(.min))')
+          + ' hasSupported=' + (() => { try { document.querySelector('#root:has(.window:not(.min))'); return true; } catch (e) { return false; } })()
           + ' dockParent=' + (dock && dock.parentElement ? (dock.parentElement.id ? '#' + dock.parentElement.id : dock.parentElement.tagName) : 'none')
           + ' bodyUi="' + (document.body.getAttribute('data-ui') || '') + '"'
           + ' docks=' + docks.length + '[' + docks.join(' | ') + ']'
