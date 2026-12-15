@@ -48,13 +48,11 @@ case_run pass --expect pass --answer redirect || rc=1
 case_run no-token --expect fail --fault no_token --answer redirect || rc=1
 case_run state-mismatch --expect fail --fault state_mismatch --answer redirect || rc=1
 
-echo "== recorded, not gated: a provider that answers with a 302 instead of a scripted navigation" | tee -a "$LOG"
-if OUT="$EVID/redirect-shape" bash "$HERE/run.sh" "$APK" --expect pass --answer redirect >> "$LOG" 2>&1; then
-  echo "   the 302 shape delivered the callback" | tee -a "$LOG"
-else
-  echo "   the 302 shape did not deliver the callback (rc=$?); recorded, not a verdict on this build" | tee -a "$LOG"
-fi
-
+# The 302 shape had its own recorded-not-gated block because the pass case used the script answer and
+# could not reach the handler. Both cases use the redirect shape now, so that block measured the same
+# thing a second time - and it ran outside the interception the cases get, so it left the device for the
+# token endpoint and stopped a run whose whole claim is egress zero (run 49580378166).
+# One case, one shape, one place.
 echo "NOT COVERED: the provider exchange, a real DATUM account, a real credential. No production" | tee -a "$LOG"
 echo "request was made by any of these runs." | tee -a "$LOG"
 
