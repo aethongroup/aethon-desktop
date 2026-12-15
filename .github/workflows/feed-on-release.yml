@@ -386,8 +386,8 @@ jobs:
               # gh's own sentence went to /dev/null: a rate limit, a token that cannot read runs, and a
               # transient API error all arrived as the same empty string. Keep it and print its first line.
               err=$(mktemp)
-              s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>"$err")
-              rc=$?
+              rc=0
+              s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>"$err") || rc=$?
               if [ -z "$s" ]; then
                 fails=$((fails+1))
                 READ_ERR=$(head -1 "$err" 2>/dev/null || true)
