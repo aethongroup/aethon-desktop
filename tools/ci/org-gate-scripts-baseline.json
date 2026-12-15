@@ -129,7 +129,6 @@
   "aethongroup/prism|cross-repo-copy|tools/release/mirror-live.mjs|",
   "aethongroup/prism|cross-repo-copy|tools/release/stamp-build.mjs|",
   "aethongroup/prism|cross-repo-copy|tools/release/verify-published.mjs|",
-  "aethongroup/prism|cross-repo-copy|tools/release/verify-site.mjs|",
   "aethongroup/prism|cross-repo-copy|tools/release/window-dots.mjs|",
   "aethongroup/prism|release-write-on-default-token|.github/workflows/prism-android-1060-gate.yml|job gate writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/prism|release-write-on-default-token|.github/workflows/prism-apk-1035.yml|job test writes a release with secrets.GITHUB_TOKEN",
