@@ -72,6 +72,26 @@ if [ -n "$FACTS" ]; then
   APKLABEL=$(printf '%s' "$FACTS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("label",""))' 2>/dev/null || true)
   UPDATER=$(printf '%s' "$FACTS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(",".join(d.get("installer_in_dex",[])))' 2>/dev/null || true)
 fi
+# Both artifacts' own versions, read before the device is touched. A pair whose two sides are the same build
+# installs the version that is already installed and then measures a replacement that never happened: on
+# 15 December a run titled 1.1.2 -> 1.1.3 measured 1.1.2 -> 1.1.2 and its verdict was worth nothing. The
+# versions in the line below are the artifacts' own, never the labels the caller asked for.
+facts_of() { python3 "$HERE/apk-facts.py" --json "$1" 2>/dev/null; }
+O_F=$(facts_of "$OLDER"); N_F=$(facts_of "$NEWER")
+ovn=$(printf '%s' "$O_F" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("versionName",""))' 2>/dev/null || true)
+ovc=$(printf '%s' "$O_F" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("versionCode",""))' 2>/dev/null || true)
+nvn=$(printf '%s' "$N_F" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("versionName",""))' 2>/dev/null || true)
+nvc=$(printf '%s' "$N_F" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("versionCode",""))' 2>/dev/null || true)
+say "the pair, read from the two artifacts: older ${ovn:-unread} (${ovc:-?}) -> newer ${nvn:-unread} (${nvc:-?})"
+# Identical bytes are the one case that cannot be a replacement: the caller resolved both tags to the same
+# asset. Equal versionCodes are left alone on purpose - the self-test's fixtures, and a legitimate rebuild of
+# one version, both carry them - but the measured pair is printed above and in the verdict line, so a run that
+# installs what it already had shows 1.1.2->1.1.2 in its own words instead of in a label.
+if [ "$(sha256sum "$OLDER" | cut -d' ' -f1)" = "$(sha256sum "$NEWER" | cut -d' ' -f1)" ]; then
+  line "REOPEN $LABEL $PKG ${ovn:-?}->${nvn:-?}: did-not-come-back - the two APKs are the same file byte for byte, so installing the newer one replaces nothing and coming back cannot be measured (harness fault, not a verdict)"
+  exit 3
+fi
+
 say "newer build: $NEWER"
 if [ -z "$FACTS" ]; then
   say "  receiver for MY_PACKAGE_REPLACED: <the artifact could not be read>"
@@ -115,7 +135,10 @@ AFTER=$(pkg_version "$PKG")
 UID_APP=$(pkg_uid "$PKG")
 say "adb install -r newer: exit $IRC; versionName after: ${AFTER:-unread}; uid: ${UID_APP:-unread}"
 if [ "$IRC" != 0 ] || [ -z "$AFTER" ] || [ "$AFTER" = "$BEFORE" ]; then
-  line "REOPEN $LABEL $PKG ${BEFORE:-?}->${AFTER:-unread}: did-not-come-back - the package was not replaced (install exit $IRC), so coming back was not measured (harness fault, not a verdict)"
+  # adb's own output, not just its exit code: "install exit 1" alone cannot say whether it was a signature
+  # mismatch against the build already on the device, a downgrade refusal, or the file never arriving, and
+  # on 15 December that cost a look at a red that named nothing.
+  line "REOPEN $LABEL $PKG ${BEFORE:-?}->${AFTER:-unread}: did-not-come-back - the package was not replaced (install exit $IRC: $(tr '\n' ' ' < "$OUT/install-newer.txt" 2>/dev/null | cut -c1-200)), so coming back was not measured (harness fault, not a verdict)"
   exit 3
 fi
 

@@ -93,11 +93,11 @@ plant() { # <case dir> - a guest in the "before" state, with nothing in the shad
   printf '%s\n' "$ICON_XML" > "$1/launcher.xml"
 }
 
-run() { # <case dir> <newer apk> <expect> -> sets LINE and RC
-  local dir="$1" newer="$2" expect="$3"
+run() { # <case dir> <newer apk> <expect> [older apk] -> sets LINE and RC
+  local dir="$1" newer="$2" expect="$3" older="${4:-$HERE/probe-old.apk}"
   export STUB_DIR="$dir"
   ( cd "$T/run" && rm -rf ev && \
-    PKG=com.example.app LABEL=CASE OLDER="$HERE/probe-old.apk" NEWER="$newer" EXPECT="$expect" \
+    PKG=com.example.app LABEL=CASE OLDER="$older" NEWER="$newer" EXPECT="$expect" \
     bash "$HERE/reopen-check.sh" > "$dir/stdout.txt" 2>&1 )
   RC=$?
   LINE=$(cat "$dir/stdout.txt" | tail -1)
@@ -127,8 +127,16 @@ if [ -z "${APK:-}" ] || [ ! -f "$APK" ]; then
   echo "COULD-NOT-RUN: no APK in this repository to read a manifest from, so the facts half cannot be exercised"
   exit 3
 fi
-cp "$APK" "$HERE/probe-old.apk" 2>/dev/null || true
+# A byte different from $APK on purpose: the check refuses a pair whose two files are identical, because
+# installing the build that is already installed measures no replacement. Bytes appended after the zip are
+# legal for a zip reader and make this a distinct file that still reads as an APK.
+cp "$APK" "$HERE/probe-old.apk" 2>/dev/null && printf 'old-build' >> "$HERE/probe-old.apk" || true
 trap 'rm -rf "$T"; rm -f "$HERE/probe-old.apk"' EXIT
+
+# 0. the same file twice is not a replacement, and the line says so rather than measuring nothing
+plant "$T/c0"
+run "$T/c0" "$APK" reopened "$APK"
+expect_case "the same APK on both sides is refused, naming the reason" 3 "same file byte for byte" "reopened"
 
 # 1. it comes back by itself
 plant "$T/c1"
