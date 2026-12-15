@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v6436274">
-<meta name="build" content="v6436274">
+<meta name="lucid-build" content="v0dc2c61">
+<meta name="build" content="v0dc2c61">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -398,7 +398,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      an update, and the release workflows that read this value saw a web build 680 releases old. */
   var bm=document.querySelector('meta[name=lucid-build]');
   var BUILD=(bm&&bm.content)?bm.content:"v73";
-  var state=window.__lucidOtaState={app:'lucid',build:BUILD,status:'idle',visible:false,dismissed:false,version:null,checks:0,lastCheck:null,source:null,supported:false,errorKind:null};
+  var state=window.__lucidOtaState={app:'lucid',build:BUILD,status:'idle',visible:false,dismissed:false,version:null,checks:0,lastCheck:null,source:null,supported:false,errorKind:null,pkg:null};
   window.__aethonOtaState=state;
   var node=null,pending=false,reg=null,auto=null;
   function lang(){var l='en';try{l=(JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang)||'en'}catch(e){}return l}
@@ -424,7 +424,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     /* Update wherever there is a bridge that can actually install - the desktop shell or the phone's
        LucidUpdate plugin - and Refresh where the only path is the service worker. typeof, because the
        card's own gate lifts these functions out of the page and runs them with no bridge variables. */
-    return {go:tr((typeof D!=='undefined'&&D)||(window.aethonDesktop&&window.aethonDesktop.update)?'Update':'Refresh'),x:tr('Close'),again:tr('Try again'),fail:tr('Could not install the update.'),cant:tr('Could not check for updates.')};
+    return {go:tr((typeof D!=='undefined'&&D)||(window.aethonDesktop&&window.aethonDesktop.update)?'Update':'Refresh'),x:tr('Close'),again:tr('Try again'),fail:tr('Could not install the update.'),cant:tr('Could not check for updates.'),get:tr('Download')};
   }
   /* Three card shapes, and the third is the one that was missing. A check nobody could answer is
      not a failed install and it is not "you are up to date": it gets its own sentence and its own
@@ -491,8 +491,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     var retry=(err||mode==='unknown');
     var name=err?String(state.target||state.file||'').split(/[\\/]/).pop():'';
     why.textContent=perm?tr('Open settings'):name;why.style.display=(perm||name)?'':'none';
-    go.textContent=perm?tr('Open settings'):(retry?w.again:w.go);
-    go.setAttribute('aria-label',retry?w.again:w.go);
+    /* A package that cannot replace itself does not get a button that says it will. The AppImage, the
+       Windows installer and the Mac dmg install from inside; a .deb cannot without a privilege prompt,
+       so its button says what it actually does - gets the new package - and opens the download. */
+    var deb=(state.pkg==='deb');
+    go.textContent=perm?tr('Open settings'):(deb?w.get:(retry?w.again:w.go));
+    go.setAttribute('aria-label',perm?tr('Open settings'):(deb?w.get:(retry?w.again:w.go)));
     /* nothing to press while the download is running or the installer is starting: a second press
        would download and launch the same artifact again */
     go.style.display=(state.status==='applying')?'none':'';
@@ -597,7 +601,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     var adopt=function(s){
       otaNote('state',s?{status:s.status,version:s.version,current:s.current,errorKind:s.errorKind,error:s.error}:null);
       if(!s)return snap();
-      state.current=s.current||state.current;state.error=s.error||null;state.target=s.target||null;state.file=s.file||null;
+      state.current=s.current||state.current;state.error=s.error||null;state.target=s.target||null;state.file=s.file||null;state.pkg=s.pkg||state.pkg||null;
       if(s.version)state.version=s.version;
       /* handed is terminal: the installer or the new AppImage is already running, so the card goes
          away and its button cannot be pressed a second time */
@@ -640,6 +644,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
            person is still in Settings, and the card would look as if the permission had been granted. */
         return D.openInstallPermission().then(function(){return snap()}).catch(function(){return snap()});
       }
+      /* The one action a .deb can honestly offer: take the person to the new package. Nothing is
+         downloaded here and nothing is installed - a .deb that replaced itself would need a root
+         prompt, and an update that asks for a password is not the update he asked for. */
+      if(state.pkg==='deb'&&D&&D.open){return D.open().then(function(s){return s?adopt(s):snap()}).catch(function(){return snap()})}
       wasApplying=true;
       /* On "could not check" the button says Try again, so it asks the route again rather than
          asking for a download that was never offered. */

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('aethonDesktop', {
     state: () => ipcRenderer.invoke('lucid:update:state'),
     check: () => ipcRenderer.invoke('lucid:update:check'),
     download: () => ipcRenderer.invoke('lucid:update:download'),
+    open: () => ipcRenderer.invoke('lucid:update:open'),
     onState: (cb) => { ipcRenderer.on('lucid:update:state', (_e, s) => { try { cb(s); } catch (e) {} }); }
   },
   /* The desk agent: the part of LUCID that operates the machine. state() says whether it is running,

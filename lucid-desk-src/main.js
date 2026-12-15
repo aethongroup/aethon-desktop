@@ -192,6 +192,15 @@ const UPD_DRYRUN = !UPD_PACKAGED && process.env.LUCID_UPDATE_DRYRUN === '1';
 const updOS = () => process.platform === 'win32' ? 'windows'
   : process.platform === 'darwin' ? (process.arch === 'arm64' ? 'mac' : 'mac-intel')
   : (process.env.APPIMAGE ? 'linux' : 'linux-deb');
+/* Which package this process is running inside, so the page never offers an action the format cannot
+   deliver. An AppImage replaces its own file and reopens; a .deb cannot replace itself without a
+   privilege prompt, which is the opposite of an update that arrives without him doing anything; a
+   Windows build hands off to NSIS; a Mac dmg is mounted by the user. The card reads this and says
+   something true for each. */
+const UPD_PKG = process.platform === 'win32' ? 'exe'
+  : process.platform === 'darwin' ? 'dmg'
+  : (process.env.APPIMAGE ? 'appimage' : 'deb');
+
 /* What the updater did, in the app's own words, in its own data directory.
    An app that cannot say what it did when updating cannot be debugged from a user's machine: on
    1.10.17 a Windows proof could only read the shared shell's update.log, which this product does not
@@ -207,7 +216,8 @@ function updLog(line) { lucidLog.write(line); }
 
 const upd = { app: 'lucid', os: null, current: null, status: 'idle', version: null, url: null,
   sha256Url: null, checks: 0, lastCheck: null, error: null, errorKind: null, target: null, file: null, sha256: null,
-  verified: false, handed: false, progress: 0, base: UPD_BASE, packaged: UPD_PACKAGED, dryrun: UPD_DRYRUN };
+  verified: false, handed: false, progress: 0, base: UPD_BASE, packaged: UPD_PACKAGED, dryrun: UPD_DRYRUN,
+  pkg: UPD_PKG };
 
 function updPush() { if (win && !win.isDestroyed()) { try { win.webContents.send('lucid:update:state', Object.assign({}, upd)); } catch (e) {} } }
 function verParts(v) { return String(v || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0); }
@@ -335,6 +345,13 @@ async function updDownload() {
 ipcMain.handle('lucid:update:state', () => Object.assign({}, upd));
 ipcMain.handle('lucid:update:check', () => updCheck());
 ipcMain.handle('lucid:update:download', () => updDownload());
+/* A package that cannot install itself still has to be able to say where the new one is. This opens
+   the route's own download in the system browser and does nothing else: no file is fetched here, no
+   installer is started, and nothing claims the update happened. */
+ipcMain.handle('lucid:update:open', () => {
+  try { if (upd.url) shell.openExternal(upd.url); } catch (e) { updLog('open: could not open ' + upd.url + ': ' + ((e && e.message) || e)); }
+  return Object.assign({}, upd);
+});
 
 ipcMain.handle('lucid:agent:state', () => (agentClient ? agentClient.state() : { connected: false, started: false, reason: 'not_created' }));
 ipcMain.handle('lucid:agent:start', async () => {
