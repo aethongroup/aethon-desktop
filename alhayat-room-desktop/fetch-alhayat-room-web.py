@@ -59,7 +59,9 @@ excluded, report_exclusions = _fetch_rules()
 # a wrapper that lies about what it carries. Re-measured 2026-12-15 for the record: 200, 2,012 bytes, sha256
 # cc4fdb01e04da86c755e69ea327b4a826d63da9a719dac43350d010b1ef9b09e - that is what was served then, not a pin.
 # When the page carries its stamp, PINNED_SHA256, PINNED_BYTES and PINNED_STAMP move together in the commit
-# that records the new digest, and the fetch below starts working with no other change.
+# that records the new digest, and the fetch below starts working with no other change. The stamp will read
+# alhayat-room-web-1.5.11: the version moved with the stamp release on purpose, so do not expect 1.5.10 here -
+# pin whatever the host serves once it serves it, and let the number be the page's rather than a wish.
 PINNED_SHA256 = ''
 PINNED_BYTES = 0
 PINNED_STAMP = ''
