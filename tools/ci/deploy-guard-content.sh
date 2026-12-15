@@ -75,7 +75,7 @@ decide() { # <repo> <sha>
   # The stamp's own record, when the caller named one. Asked first because it is the generator's answer rather
   # than a second list kept beside the generator.
   if [ -n "$LEDGER" ]; then
-    local ledger_json entry
+    local ledger_json entry hashes
     ledger_json=$(git -C "$repo" show "$sha:$LEDGER" 2>/dev/null) || ledger_json=""
     if [ -z "$ledger_json" ]; then
       echo "ledger: $LEDGER is not in this commit, so it cannot say what the stamp wrote; falling back to the list."
@@ -95,6 +95,22 @@ for r in rows:
             print("\n".join(str(x) for x in f))
         break
 ' 2>/dev/null || true)
+      hashes=$(printf '%s\n' "$ledger_json" | BUILD_ID=$(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p') python3 -c '
+import json, os, sys
+bid = os.environ.get("BUILD_ID", "")
+try:
+    doc = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+rows = doc if isinstance(doc, list) else doc.get("stamps", [])
+for r in rows:
+    if isinstance(r, dict) and r.get("build") == bid:
+        h = r.get("hashes")
+        if isinstance(h, dict):
+            for k in sorted(h):
+                print("%s %s" % (k, h[k]))
+        break
+' 2>/dev/null || true)
       if [ -n "$entry" ]; then
         echo "ledger: this build's entry lists $(printf '%s\n' "$entry" | grep -c .) file(s)"
         uncovered=$(printf '%s\n' "$files" | grep -vxF -f <(printf '%s\n' "$entry") | grep -c . || true)
@@ -104,27 +120,31 @@ for r in rows:
           printf '%s\n' "$files" | grep -vxF -f <(printf '%s\n' "$entry") | sed 's/^/  /'
           return 0
         fi
-        # Every changed path being listed is not enough on its own: index.html is listed by every real
-        # stamp, so a commit that edits the page and keeps the id satisfies that check. Run the same
-        # id-only comparison the list route runs, whenever the page is one of the changed paths.
-        if printf '%s\n' "$files" | grep -qxE "^($ID_FILES)$"; then
-          local lold lnew
-          lold=$(git -C "$repo" show "$sha^:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p' || true)
-          lnew=$(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p' || true)
-          if [ -z "$lold" ] || [ -z "$lnew" ]; then
+        # Every changed path being listed is not enough on its own, and a shape rule over index.html is
+        # not enough either: the stamped page carries a meta build, a meta stamp and sixteen ?v= hrefs,
+        # so a rule that strips only the build id refused tonight's real ship (9d0b03d / 6cdcd9311844)
+        # by name while the same rule accepted a planted title change on a one-line fixture. The
+        # question is not "did this commit change lines outside a set of shapes", it is "is this
+        # commit's tree the tree the ship wrote" - and the ledger entry answers that with one hash per
+        # file it wrote, which the ship records at stamp time.
+        if [ -z "$hashes" ]; then
+          echo "skip=false"
+          echo "DEPLOY: this ledger entry records no hashes for the files it wrote, so whether this commit's tree is the tree the ship wrote was not measured. An entry from before the hashes were recorded cannot answer."
+          return 0
+        fi
+        local hpath hwant hgot
+        while read -r hpath hwant; do
+          [ -n "$hpath" ] || continue
+          hgot=$(git -C "$repo" rev-parse "$sha:$hpath" 2>/dev/null || true)
+          if [ "$hgot" != "$hwant" ]; then
             echo "skip=false"
-            echo "DEPLOY: this commit lists index.html and its build id could not be read on one side, so whether the page changed beyond the id was not measured."
+            echo "DEPLOY: $hpath in this commit is not the file the ship wrote (this commit carries ${hgot:-no such file}, the ledger records $hwant), so this is not a stamp commit."
             return 0
           fi
-          for f in $(printf '%s\n' "$files" | grep -E "^($ID_FILES)$" || true); do
-            if ! id_only "$repo" "$sha" "$lold" "$lnew" "$f"; then
-              echo "skip=false"
-              echo "DEPLOY: $f changed beyond the build id, so this is not a stamp commit."
-              return 0
-            fi
-          done
-          echo "ledger: index.html differs from its parent only where the build id differs, so the page this commit ships is the page that was already live."
-        fi
+        done <<HASHES
+$hashes
+HASHES
+        echo "ledger: every file the ship listed is the file this commit carries, by hash. The ledger itself cannot record its own hash, so it is checked for being listed and not for its bytes."
         echo "skip=true"
         echo "SKIP: every path this commit changed is listed by the build's own ledger entry for $(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p')."
         return 0
@@ -215,11 +235,20 @@ if [ "${1:-}" = "--self-test" ]; then
     sed -i 's/boot.html?v=1/boot.html?v=2/' "$1/boot.html"
     printf '{"build":"v2","files":%s}\n' "$2" >> "$1/tools/build-stamps.json.entry"
     python3 - "$1" "$2" <<'PY2'
-import json, sys
+import json, subprocess, sys
 d, files = sys.argv[1], json.loads(sys.argv[2])
 p = d + "/tools/build-stamps.json"
 rows = json.load(open(p))
-rows.append({"n": 2, "build": "v2", "by": "deploy", "at": "2026-01-02T00:00:00Z", "files": files})
+hashes = {}
+for f in files:
+    if f == "tools/build-stamps.json":
+        continue
+    r = subprocess.run(["git", "-C", d, "hash-object", "--", f], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit("the fixture could not hash %s" % f)
+    hashes[f] = r.stdout.strip()
+rows.append({"n": 2, "build": "v2", "by": "deploy", "at": "2026-01-02T00:00:00Z", "files": files,
+             "hashes": hashes})
 json.dump(rows, open(p, "w"), indent=1)
 PY2
     rm -f "$1/tools/build-stamps.json.entry"
@@ -245,9 +274,73 @@ PY2
   git -C "$d" -c user.name=ci -c user.email=dev@aethongroup.example commit -q --amend --no-edit
   s=$(git -C "$d" rev-parse HEAD)
   LEDGER=tools/build-stamps.json case_it false "a ledger stamp whose index.html changed beyond the id deploys" "$d" "$s"
-  named=$(LEDGER=tools/build-stamps.json decide "$d" "$s" 2>&1 | grep -c 'index.html changed beyond the build id' || true)
-  [ "$named" = "1" ] && echo "PASS self-test: the deploy names index.html as changed beyond the id" \
-    || { echo "SELF-TEST FAIL: the deploy did not name index.html as changed beyond the id"; bad=1; }
+  named=$(LEDGER=tools/build-stamps.json decide "$d" "$s" 2>&1 | grep -c 'index.html in this commit is not the file the ship wrote' || true)
+  [ "$named" = "1" ] && echo "PASS self-test: the deploy names index.html and both hashes" \
+    || { echo "SELF-TEST FAIL: the deploy did not name index.html and its hashes"; bad=1; }
+
+  # CASE A AND CASE C ON THE REAL SHAPE. Tonight's ship 9d0b03d (build 6cdcd9311844) writes a page that
+  # carries a meta build, a meta stamp and ten ?v= lines: a shape rule that strips only the build id refused
+  # it by name, which is the mirror image of the hole this file was fixed for. The route is by hash now, so
+  # the shape cannot matter - these two cases prove it on a page built from those exact lines.
+  real_stamp(){ # <dir> <build id> <stamp number> -> commits and echoes the sha
+    python3 - "$1" "$2" "$3" <<'PYREAL'
+import json, os, subprocess, sys
+d, bid, n = sys.argv[1], sys.argv[2], sys.argv[3]
+page = ('<html><head>\n'
+        '<meta name="build" content="%s">\n'
+        '<meta name="stamp" content="orion-web-v%s">\n'
+        '<link rel="manifest" href="manifest.webmanifest?v=%s">\n'
+        '<link rel="icon" href="favicon-32.png?v=%s" sizes="32x32" type="image/png">\n'
+        '<link rel="icon" href="favicon-16.png?v=%s" sizes="16x16" type="image/png">\n'
+        '<link rel="icon" href="icon-256.png?v=%s" sizes="256x256" type="image/png">\n'
+        '<link rel="apple-touch-icon" href="apple-touch-icon.png?v=%s">\n'
+        '<script src="orion-open.js?v=%s"></script>\n'
+        '<script src="wallmotion.js?v=%s"></script>\n'
+        '<script src="orion-icons.js?v=%s"></script>\n'
+        '<title>ORION</title>\n</head><body>%s</body></html>\n') % ((bid, n) + (n,) * 8 + (d,))
+open(os.path.join(d, "index.html"), "w").write(page)
+json.dump({"build": bid}, open(os.path.join(d, "build.json"), "w"))
+files = ["boot.html", "build.json", "index.html", "manifest-files.json", "motion.html",
+         "opening.html", "sw.js", "tools/build-stamps.json", "version.json"]
+hashes = {}
+for f in files:
+    if f == "tools/build-stamps.json":
+        continue
+    p = os.path.join(d, f)
+    if not os.path.exists(p):
+        open(p, "w").write(f + "\n")
+    hashes[f] = subprocess.run(["git", "-C", d, "hash-object", "--", f],
+                               capture_output=True, text=True).stdout.strip()
+rows = json.load(open(os.path.join(d, "tools/build-stamps.json")))
+rows.append({"n": int(n), "build": bid, "by": "deploy", "at": "2026-01-02T00:00:00Z",
+             "files": files, "hashes": hashes})
+json.dump(rows, open(os.path.join(d, "tools/build-stamps.json"), "w"), indent=1)
+PYREAL
+    git -C "$1" add -A
+    git -C "$1" -c user.name=ci -c user.email=dev@aethongroup.example commit -q -m "real shape stamp $2"
+    git -C "$1" rev-parse HEAD
+  }
+  d=$(mk ledgerReal); ledger_repo "$d"; s=$(real_stamp "$d" 6cdcd9311844 565)
+  LEDGER=tools/build-stamps.json case_it true "case A: the real ship's shape skips, by hash" "$d" "$s"
+  sed -i 's|<title>ORION</title>|<title>ORION 2</title>|' "$d/index.html"
+  s=$(ci_commit "$d" title-on-real-shape)
+  LEDGER=tools/build-stamps.json case_it false "case C: a title change on that same real-shaped page refuses" "$d" "$s"
+  named=$(LEDGER=tools/build-stamps.json decide "$d" "$s" 2>&1 | grep -c 'index.html in this commit is not the file the ship wrote' || true)
+  [ "$named" = "1" ] && echo "PASS self-test: the refusal names index.html and both hashes" \
+    || { echo "SELF-TEST FAIL: the refusal did not name index.html and its hashes"; bad=1; }
+  # An entry with no hashes cannot answer the question at all, so it must not skip.
+  d=$(mk ledgerE); ledger_repo "$d"; s=$(ledger_stamp "$d" "$ALL")
+  python3 - "$d" <<'PYE'
+import json, sys
+p = sys.argv[1] + "/tools/build-stamps.json"
+rows = json.load(open(p))
+for r in rows:
+    if r.get("build") == "v2":
+        r.pop("hashes", None)
+json.dump(rows, open(p, "w"), indent=1)
+PYE
+  s=$(ci_commit "$d" strip-hashes)
+  LEDGER=tools/build-stamps.json case_it false "an entry that records no hashes deploys" "$d" "$s"
   # A ledger entry without a file list cannot answer, so the old rule must still decide: here a commit that only
   # moves the build id and the page's own id, which the list route skips.
   # A ledger entry without a file list cannot answer, so the old rule must still decide: here the commit only
@@ -261,7 +354,7 @@ PY2
   LEDGER=tools/build-stamps.json case_it true "an entry with no file list falls back to the list route, which still skips a build-id stamp" "$d" "$s"
   LEDGER=
   rm -rf "$T" "$d2"
-  [ "$bad" = 0 ] && { echo "deploy-guard-content: 11 cases"; exit 0; }
+  [ "$bad" = 0 ] && { echo "deploy-guard-content: 14 cases"; exit 0; }
   exit 1
 fi
 
