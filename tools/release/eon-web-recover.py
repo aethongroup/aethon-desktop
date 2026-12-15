@@ -76,6 +76,16 @@ def norm(base, ref):
 
 
 def main():
+    # This crawler was the only writer of eon-web while the directory was a reconstruction. It is not
+    # one now: the tree is a mirror of a pinned aethongroup/eon commit, and a crawl of the host would
+    # rewrite it with whatever the host happens to serve, with no commit to answer for it. Crawl into a
+    # scratch directory to compare, and re-mirror to change the tree.
+    if os.path.abspath(DEST) == os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))), 'eon-web'):
+        print('refusing to write into eon-web/: it is a mirror of a pinned aethongroup/eon commit '
+              '(see eon-web-MIRROR.md). Crawl into a scratch directory instead, or re-mirror with '
+              'tools/release/eon-web-mirror.py --source <clone> --commit <sha>.')
+        return 2
     seen, got, missing = set(), {}, []
     queue = list(SEEDS)
     while queue and len(got) < MAX_FILES:
@@ -112,14 +122,18 @@ def main():
 
     manifest = {
         'site': SITE,
-        'note': ('recovered from the live origin by tools/release/eon-web-recover.py; this tree is what '
-                 'eon-web-deploy.yml publishes, and a file removed here is removed from the site'),
+        'note': ('recovered from the live origin by tools/release/eon-web-recover.py, for comparison. '
+                 'This is not the repository manifest: eon-web is a mirror of a pinned aethongroup/eon '
+                 'commit and its manifest is written by tools/release/eon-web-mirror.py'),
         'dropped': sorted(DROP),
         'count': len(files),
         'bytes': sum(f['bytes'] for f in files),
         'files': files,
     }
-    with open('eon-web-manifest.json', 'w', encoding='utf-8') as f:
+    # Next to the crawl, never at the repository root: the root manifest belongs to the mirror, and a
+    # crawl that overwrote it would erase the pin the tree is checked against. It did exactly that once.
+    manifest_path = os.path.abspath(DEST).rstrip('/') + '-manifest.json'
+    with open(manifest_path, 'w', encoding='utf-8') as f:
         json.dump(manifest, f, indent=1, sort_keys=True)
         f.write('\n')
 
@@ -129,7 +143,9 @@ def main():
     if missing:
         print('not served (%d): %s' % (len(missing), ', '.join(p for p, _ in missing[:20])))
     print('dropped: %s' % (', '.join(sorted(DROP)) or 'nothing'))
+    print('manifest: %s' % manifest_path)
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

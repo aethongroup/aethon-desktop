@@ -14,7 +14,7 @@ const dirs = [
   ['LUCID', ['lucid-web/i18n', 'js']],
 ];
 const skip = { skip: new Set(), cannotTell: new Set(), unreliable: {} };
-for (const origin of ['prism-i18n-origin.json', 'cortex/desk-src/app/i18n-origin.json', 'forge-site/i18n-origin.json', 'eon-web/i18n-origin.json', 'lucid-web/i18n/origin.json']) {
+for (const origin of ['prism-i18n-origin.json', 'cortex/desk-src/app/i18n-origin.json', 'forge-site/i18n-origin.json', 'tools/release/eon-web-i18n-origin.json', 'lucid-web/i18n/origin.json']) {
   const p = origin.includes('/') ? origin : `tools/release/${origin}`;
   if (!fs.existsSync(p)) continue;
   const d = JSON.parse(fs.readFileSync(p, 'utf8'));
