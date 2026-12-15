@@ -1,26 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- loads the Qur'an page the app runs from and fetches recitation audio and translations while someone reads -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- installs the update the app downloaded itself: Updater.java verifies the file and opens the system installer, which Android 8 and newer refuse from an app that does not declare this -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Neither the microphone nor the camera is declared. The page makes no getUserMedia call, and
-         its photo button opens a camera app through ACTION_IMAGE_CAPTURE, which holds its own
-         permission; declaring CAMERA here would only make this app required to hold it, and an app
-         that declares CAMERA and lacks the grant gets a SecurityException from that intent. A first
-         launch that opens on a camera-and-microphone prompt asks for two things nothing uses. -->
-    <!-- Coarse only, asked at the moment the prayer screen needs it and the device's timezone names no city. -->
+    <!-- asks for an approximate location only when the prayer screen needs a city and the device's timezone names none, so prayer times match the place the person is in -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Playback, and only playback. The page owns the sound; the app owns the right to keep the
-         process alive while the screen is locked, which a page cannot. These three are the one
-         exception to "nothing of ours idles in the background": the service is started by the
-         person pressing play, it exists only while audio is playing, and it stops when playback
-         stops or the sleep timer fires. There is no boot receiver and no alarm, so nothing of
-         ours starts itself. POST_NOTIFICATIONS is deliberately absent: the media session's
-         notification is exempt from it on Android 13+, and a plain foreground-service
-         notification would not be. See .github/android-permissions/nur.txt for the six decisions. -->
+    <!-- keeps a recitation playing with the screen locked: the service is started by the person pressing play, exists only while audio plays, and stops when playback stops or the sleep timer fires -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- the type Android 14 and newer require beside FOREGROUND_SERVICE for a service that plays audio in the background; neither works without the other and its runtime prerequisites are none -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- holds the device awake while a recitation plays with the screen off, and releases it when playback stops -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+<!-- permissions:end -->
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

@@ -382,6 +382,12 @@ jobs:
           PY
           jq -e --slurpfile i "$A/build-identity.json" '.build==$i[0].build and .version==$i[0].versionName and .source_commit==$i[0].commit and .product==$i[0].product' "$A/version.json" >/dev/null \
             || { echo "FAIL: assets/version.json disagrees with assets/build-identity.json"; cat "$A/version.json"; exit 1; }
+      - name: The permission file and the manifest agree, before anything is built
+        # PRISM's permission block is generated from prism-android-src/gate/permissions.json, and the APK gate at
+        # the end of this run reads its own expected list from .github/android-permissions/prism.txt. Three lists
+        # that had to agree by memory is how a release failed on 15 December; the file is now where a permission
+        # and its reason are written together, and this refuses a manifest that moved without it.
+        run: node tools/android/permissions-agree.mjs --spec prism-android-src/gate/permissions.json --manifest prism-android-src/app/src/main/AndroidManifest.xml
       - name: Build the APK
         shell: bash
         id: build

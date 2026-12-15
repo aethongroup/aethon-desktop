@@ -381,6 +381,11 @@ jobs:
           test "$AR" -eq "$EN" || { echo "FAIL: the Arabic pack carries $AR keys against the English pack's $EN"; exit 1; }
           echo "page: the payload's own bytes, no listener row, every sibling present, every pack present"
 
+      - name: The permission file and the manifest agree, before anything is built
+        # FORGE's permission block is generated from forge-android-src/permissions.json. The step below this one
+        # holds a hardcoded list of the six the web app asks for; that list and the manifest were two copies of
+        # one decision. The file is now the place the decision is written with the feature behind each permission.
+        run: node tools/android/permissions-agree.mjs --spec forge-android-src/permissions.json --manifest forge-android-src/AndroidManifest.xml
       - name: Build the signed APK
         id: build
         shell: bash

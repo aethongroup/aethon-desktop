@@ -392,6 +392,12 @@ jobs:
           printf '{"commit":"%s","version":"%s","versionCode":%s,"run":"%s"}\n' \
             "$GITHUB_SHA" "$VERSION" "$VCODE" "$GITHUB_RUN_ID" > "$ID"
           cat "$ID"
+      - name: The permission file and the manifest agree, before anything is built
+        # NUR's permission block is generated from nur-android-src/permissions.json, and the APK gate at the end of
+        # this run reads .github/android-permissions/nur.txt, which is the post-merge list. The file is where a
+        # permission and the feature that needs it are written together, so a declaration without a reason and a
+        # reason without a declaration both stop the build instead of one of them quietly winning.
+        run: node tools/android/permissions-agree.mjs --spec nur-android-src/permissions.json --manifest nur-android-src/app/src/main/AndroidManifest.xml
       - name: Build the APK
         id: build
         shell: bash

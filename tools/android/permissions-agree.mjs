@@ -46,6 +46,16 @@ const manifest = readFileSync(MANIFEST, 'utf8');
 const declared = (spec.declared || []).map((e) => e.permission);
 const merged = (spec.merged || []).map((e) => e.permission);
 const inManifest = [...manifest.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map((m) => m[1]);
+/* The line's other attributes are part of the decision, not decoration: `android:maxSdkVersion="28"` says the
+   app asks for this permission only on Android 9 and older. A generator that wrote the name alone would widen
+   the ask on every newer phone without anyone choosing to, so the attribute is carried in the file and
+   compared. Absent on both sides means no ceiling; absent on one side only is a disagreement. */
+const attrsInManifest = new Map([...manifest.matchAll(/<uses-permission([^>]*)\/?>/g)].map((m) => {
+  const name = /android:name="([^"]+)"/.exec(m[1]);
+  const max = /android:maxSdkVersion="([^"]+)"/.exec(m[1]);
+  return [name ? name[1] : '', max ? max[1] : null];
+}));
+const ceiling = (e) => (e && e.maxSdkVersion !== undefined && e.maxSdkVersion !== null ? String(e.maxSdkVersion) : null);
 
 /* Both empty is the vacuous case: nothing declared, nothing to compare, and a pass would mean nothing. One side
    empty is a real disagreement, reported permission by permission below - and the write path needs it that way,
@@ -67,6 +77,12 @@ const blocking = [];
 for (const p of inManifest) if (!declared.includes(p)) blocking.push(`${p} is declared in ${MANIFEST} and has no entry in ${SPEC} - nothing says what it is for, and no gate expects it`);
 for (const e of thin) blocking.push(`${e.permission} has no usable reason (${e.why ? String(e.why).trim().length + ' characters' : 'none'}) - a reason is what the feature does, in words a person could read in a store listing`);
 for (const p of [...new Set(twice)]) blocking.push(`${p} is listed twice`);
+/* A ceiling that lives on only one side is the same drift as a permission that lives on only one side. */
+for (const e of spec.declared || []) {
+  if (!inManifest.includes(e.permission)) continue;
+  const want = ceiling(e), got = attrsInManifest.has(e.permission) ? attrsInManifest.get(e.permission) : null;
+  if (want !== got) blocking.push(`${e.permission} says maxSdkVersion=${want === null ? 'none' : want} in ${SPEC} and ${got === null ? 'none' : got} in ${MANIFEST} - which Android versions are asked for this is part of the decision`);
+}
 const problems = [...blocking, ...toGenerate.map((p) => `${p} is in ${SPEC} and not in ${MANIFEST} - the file says the app asks for it and the app does not`)];
 
 if (process.argv.includes('--write')) {
@@ -84,7 +100,8 @@ if (process.argv.includes('--write')) {
   const block = [BEGIN,
     '    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides',
     '         move together. Do not edit the lines below by hand. -->',
-    ...(spec.declared || []).flatMap((e) => [`    <!-- ${e.why} -->`, `    <uses-permission android:name="${e.permission}" />`]),
+    ...(spec.declared || []).flatMap((e) => [`    <!-- ${e.why} -->`,
+      `    <uses-permission android:name="${e.permission}"${ceiling(e) === null ? '' : ` android:maxSdkVersion="${ceiling(e)}"`} />`]),
     END].join('\n');
   const out = manifest.slice(0, manifest.indexOf(BEGIN)) + block + manifest.slice(manifest.indexOf(END) + END.length);
   writeFileSync(MANIFEST, out);

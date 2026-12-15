@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.aethongroup.forge" android:versionCode="10043" android:versionName="1.0.43">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
-  <uses-permission android:name="android.permission.INTERNET"/>
-  <uses-permission android:name="android.permission.CAMERA"/>
-  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- loads the FORGE page the app runs from and reaches the services that page uses, so the app is a working builder rather than a blank screen -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- takes a photo for the page when a capture or a form asks for the camera, at the moment it is asked for; the camera is optional hardware, so the app installs on a phone without one -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- records a voice note for the page when someone presses record in a form that asks for one, and asks for the microphone at that moment rather than at launch -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- gives the page a precise location when a form asks for a place, after the person allows it at that moment -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- the approximate location Android 12 and newer let a person choose instead of a precise fix; declared beside the fine permission so that answer still works -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- saves a file the page exported into shared storage on Android 9 and older; from Android 10 on the app writes through MediaStore, which needs no permission, so the ask stops at API 28 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+<!-- permissions:end -->
   <application android:label="FORGE" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
     <activity android:name="dev.aethongroup.forge.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>

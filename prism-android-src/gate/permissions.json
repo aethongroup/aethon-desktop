@@ -1,0 +1,35 @@
+{
+  "product": "PRISM",
+  "note": "The one place PRISM's Android permissions are decided. 'declared' is what prism-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode, so a permission cannot be declared in one place and expected in another. Every entry needs a reason a person could read in a store listing: what the app does with the permission, not the permission restated. ACCESS_NETWORK_STATE and POST_NOTIFICATIONS were declared once with no call site (nothing asks the connectivity manager; the app has no NotificationManager, channel or builder) and are not declared now.",
+  "namespace": "dev.aethongroup.prism",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the PRISM editor page the app runs from and reaches the DATUM account service, so the editor works instead of showing a blank screen"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "installs the update the app downloaded itself: Updater.java checks the file's sha256 and hands it to the system installer, which Android 8 and newer refuse from an app that does not declare this"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "records a voiceover or a voice take in the editor through the page's microphone request, only after someone taps Record or Voiceover, and asks at that moment rather than at launch"
+    },
+    {
+      "permission": "android.permission.CAMERA",
+      "why": "takes a camera clip or a screen-with-camera bubble in the editor through the page's camera request, only when someone chooses a camera take; the camera is optional hardware, so the app still installs on a phone without one"
+    },
+    {
+      "permission": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "maxSdkVersion": "28",
+      "why": "writes an exported video into the public Movies or Downloads folder on Android 9 and older; from Android 10 on SaveBridge writes through MediaStore, which needs no permission, so the ask stops at API 28"
+    }
+  ],
+  "merged": [
+    {
+      "permission": "dev.aethongroup.prism.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+      "why": "androidx.core declares this beside every non-exported runtime receiver it registers, and it is generated into the merged manifest at build time rather than written by PRISM",
+      "by": "androidx.core"
+    }
+  ]
+}

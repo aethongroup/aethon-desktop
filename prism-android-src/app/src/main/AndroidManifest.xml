@@ -5,20 +5,22 @@
          ACCESS_NETWORK_STATE (nothing asks the connectivity manager) and POST_NOTIFICATIONS (the app has no
          NotificationManager, channel or builder at all). What is left is what the app does: load the page and
          the account script, and hand a downloaded APK to the system installer for the in-app update. -->
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- loads the PRISM editor page the app runs from and reaches the DATUM account service, so the editor works instead of showing a blank screen -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- installs the update the app downloaded itself: Updater.java checks the file's sha256 and hands it to the system installer, which Android 8 and newer refuse from an app that does not declare this -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Recording a voiceover, a camera take or a screen-with-camera bubble is a real feature of the
-         editor, so the app asks the system for the microphone and the camera at the moment someone taps
-         Record or Voiceover. Declared here and requested at runtime: a permission declared but never
-         requested is a feature that silently fails, which is what this app had. Both are optional
-         hardware, so the app still installs on a device without a camera. -->
+    <!-- records a voiceover or a voice take in the editor through the page's microphone request, only after someone taps Record or Voiceover, and asks at that moment rather than at launch -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- takes a camera clip or a screen-with-camera bubble in the editor through the page's camera request, only when someone chooses a camera take; the camera is optional hardware, so the app still installs on a phone without one -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- writes an exported video into the public Movies or Downloads folder on Android 9 and older; from Android 10 on SaveBridge writes through MediaStore, which needs no permission, so the ask stops at API 28 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+<!-- permissions:end -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <!-- Saving an export into the public Movies or Downloads folder needs this before Android 10; from
-         Android 10 on, MediaStore writes there without any permission. -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <application
         android:allowBackup="true"

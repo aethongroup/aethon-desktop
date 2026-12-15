@@ -1,0 +1,33 @@
+{
+  "product": "FORGE",
+  "note": "The one place FORGE's Android permissions are decided. 'declared' is what forge-android-src/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. FORGE links this manifest with aapt2 rather than merging library manifests, so the APK carries exactly this list and there is nothing merged. FINDING, recorded 15 December 2026 and left for the lane that owns FORGE: AethonUpdate.java downloads an update, checks its sha256 and fires ACTION_VIEW with application/vnd.android.package-archive, but no REQUEST_INSTALL_PACKAGES is declared and the build's manifest check pins the list to these six, so the in-app update cannot install on Android 8 or newer. Nothing was changed to hide it; the permission stays absent until this product decides to declare it.",
+  "namespace": "dev.aethongroup.forge",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the FORGE page the app runs from and reaches the services that page uses, so the app is a working builder rather than a blank screen"
+    },
+    {
+      "permission": "android.permission.CAMERA",
+      "why": "takes a photo for the page when a capture or a form asks for the camera, at the moment it is asked for; the camera is optional hardware, so the app installs on a phone without one"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "records a voice note for the page when someone presses record in a form that asks for one, and asks for the microphone at that moment rather than at launch"
+    },
+    {
+      "permission": "android.permission.ACCESS_FINE_LOCATION",
+      "why": "gives the page a precise location when a form asks for a place, after the person allows it at that moment"
+    },
+    {
+      "permission": "android.permission.ACCESS_COARSE_LOCATION",
+      "why": "the approximate location Android 12 and newer let a person choose instead of a precise fix; declared beside the fine permission so that answer still works"
+    },
+    {
+      "permission": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "maxSdkVersion": "28",
+      "why": "saves a file the page exported into shared storage on Android 9 and older; from Android 10 on the app writes through MediaStore, which needs no permission, so the ask stops at API 28"
+    }
+  ],
+  "merged": []
+}
