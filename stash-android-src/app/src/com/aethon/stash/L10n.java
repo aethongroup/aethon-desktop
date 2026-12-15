@@ -101,7 +101,10 @@ public final class L10n {
     }
 
     public static Context wrap(Context base) {
-        String cc = Prefs.lang(base);
+        /* The language this app resolved in init, not the raw stored preference: after 15 December the phone's
+           own language is asked first, so a wrapped Context that still said "en" would carry the wrong locale
+           and the wrong layout direction for every phone that never had a choice made in the app. */
+        String cc = code != null && code.length() > 0 ? code : Prefs.lang(base);
         Configuration cfg = new Configuration(base.getResources().getConfiguration());
         Locale l = locale(cc);
         cfg.setLocale(l);
