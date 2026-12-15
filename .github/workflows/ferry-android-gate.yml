@@ -15,6 +15,11 @@ on:
       # The harness is part of what is being measured: a gate whose own reading changed without the
       # gate running is a check nobody ran, which is how a stale start line passed for four runs.
       - 'ferry/tools/release/**'
+      # The floor and its enforcement list are inputs to the floor job: a change to either has to
+      # run the gate, or the gate's own rules could change without it ever running.
+      - 'gate-common/engine-floor*.json'
+      - 'gate-common/engine-floor.md'
+      - 'tools/release/engine-floor-check.py'
       - '.github/workflows/ferry-android-gate.yml'
   pull_request:
     paths:
