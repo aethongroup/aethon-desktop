@@ -401,7 +401,19 @@ if (winIcon) {
  * - only the executable, and the directory named after it, lose the space. A product whose name has no
  * space is assembled byte for byte as it was before this line existed. */
 if (/\s/.test(product) && slug) {
+  /* The executable name was not enough: measured 2026-12-15 on room desktop 1.5.15 (run 49603049039), the
+   * binary became /opt/Al-Hayat Room/alhayat-room and the DIRECTORY was still named after productName, so
+   * the launch still split at the space - "failed to execvp: /opt/Al-Hayat". app-builder names that
+   * directory after the product, and the .desktop Exec line and the after-install hook are written from the
+   * same value, so passing fpm a prefix would desynchronise the three. The product's packaged name becomes
+   * the slug; the menu entry keeps the name a person reads, and the window title comes from the page. The
+   * one thing that moves is Electron's own data directory, which is named after productName - said plainly
+   * here because it is a real consequence, not a detail. File names are unaffected: artifactName is filled
+   * with the display name at assemble time, not with ${productName}. */
   pkgJson.build.linux = { ...(pkgJson.build.linux || {}), executableName: slug };
+  pkgJson.build.productName = slug;
+  pkgJson.productName = slug;
+  pkgJson.build.linux.desktop = { ...(pkgJson.build.linux.desktop || {}), Name: product };
 }
 
 if (pkgJson.author && !pkgJson.author.email) {
