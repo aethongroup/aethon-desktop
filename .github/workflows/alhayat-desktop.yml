@@ -41,6 +41,25 @@ on:
         default: ''
         type: string
 
+      allow_missing:
+        # Added 2026-12-15, after 2.6.21's windows leg built and the finalize step refused to publish it
+        # because no dmg and no AppImage were on the release: the shared workflow can publish a release that
+        # says plainly which platforms it carries, but this caller had no way to ask for that, so a Windows
+        # build could not reach the centre until a macOS runner had finished. Only mac may be named here.
+        description: 'The one platform that may be absent from the release (only mac), or empty for none.'
+        required: false
+        default: ''
+        type: string
+      others_phrase:
+        description: 'What the release does carry, as the missing-macOS sentence reads it, e.g. "Windows and Linux".'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'A sentence the release note carries about macOS when its leg has not published yet.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: write
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
@@ -86,6 +105,9 @@ jobs:
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
       source_ref: ${{ inputs.source_ref }}
+      allow_missing: ${{ inputs.allow_missing }}
+      others_phrase: ${{ inputs.others_phrase }}
+      mac_unrun_note: ${{ inputs.mac_unrun_note }}
 
   payload-vs-deployment:
     # The page inside the package must be the page the deployment serves. The release reads the packaged
