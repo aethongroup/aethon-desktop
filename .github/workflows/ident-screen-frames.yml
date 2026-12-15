@@ -22,6 +22,13 @@ on:
         description: "Asset name inside that release (blank = the first .apk)"
         required: false
         default: ''
+      release_id:
+        # A draft release has no tag yet, so it cannot be addressed by one: gh release download <tag> answers
+        # "release not found" for every draft (measured 2026-12-15, run 49612241698). This is how a build that
+        # must stay unpublished is still photographed - by id, through the API, with the job's own token.
+        description: "Numeric release id, for a draft that has no tag yet (blank = use tag)"
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -51,13 +58,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p apk
-          if [ -n "$ASSET" ]; then
+          RID='${{ inputs.release_id }}'
+          if [ -n "$RID" ]; then
+            # A draft is addressed by id, not by tag: it has no tag until it is published.
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RID" --jq '.tag_name, .draft' | sed 's/^/release: /'
+            for url in $(gh api "repos/$GITHUB_REPOSITORY/releases/$RID/assets" --jq '.[] | select(.name|test("\\.apk$")) | .url'); do
+              name=$(basename "$url")
+              curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$url" -o "apk/$name"
+            done
+          elif [ -n "$ASSET" ]; then
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir apk
           else
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
           fi
           ls -l apk
-          test -n "$(ls apk/*.apk 2>/dev/null)" || { echo "FAIL: no APK in $TAG"; exit 1; }
+          test -n "$(ls apk/*.apk 2>/dev/null)" || { echo "FAIL: no APK in ${RID:+release id $RID}${RID:-$TAG}"; exit 1; }
 
       - name: Enable KVM for the device
         run: |
