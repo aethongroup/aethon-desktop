@@ -25,7 +25,14 @@ jobs:
           path: harness
       - name: The package carries today's live web
         run: |
-          bash tools/live-web-guard.sh cortex 577
+          rc=0
+          log=$(mktemp)
+          bash harness/tools/live-web-guard.sh cortex 577 > "$log" 2>&1 || rc=$?
+          cat "$log"
+          bash harness/tools/release/gate-exit.sh "CORTEX Android 5.16.2 live web" "$rc" "$log" || exit $?
+          # An unavailable live site leaves this comparison unverified. Keep the independent
+          # package/device checks, but do not fetch or compare the live bytes on that verdict.
+          if [ "$rc" -ne 0 ]; then exit 0; fi
           bash tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex tools/live-web/cortex.list --strict
           rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
           unzip -q -o cx5162/CORTEX-Android-5.16.2.apk 'assets/*' -d /tmp/apk-assets

@@ -139,7 +139,5 @@ android-migration-gate.yml       # wrapper lane, 2026-12-15, runs tools/release/
 android-opening-gate.yml         # wrapper lane, 2026-12-15, runs tools/release/gate/opening.sh raw
 android-opening-triple.yml       # wrapper lane, 2026-12-15, runs tools/release/gate/opening-ms.sh raw
 android-web-parity.yml           # wrapper lane, 2026-12-15, runs tools/release/gate/web-parity-device.sh raw
-cortex-apk-5161.yml              # cortex lane, 2026-12-15, runs tools/live-web-guard.sh raw
-cortex-apk-5162.yml              # cortex lane, 2026-12-15, runs tools/live-web-guard.sh raw
 prism-device-gate.yml            # prism lane, 2026-12-15, runs tools/release/gate/prism-device.sh raw
 sentrix-live-snapshot.yml        # sentrix lane, 2026-12-15, runs tools/catalogue/build.mjs raw
