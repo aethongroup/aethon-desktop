@@ -73,6 +73,11 @@ echo "== the probe app"
 adb install -r "$APK" > "$WORK/install.txt" 2>&1 || { echo "FAIL: the probe APK would not install"; cat "$WORK/install.txt"; exit 1; }
 adb shell pm list packages | grep -qx "package:$PKG" || { echo "FAIL: $PKG is not installed"; exit 1; }
 
+# Every case starts from a cleared app. Without this the pass case's token survived into the next case,
+# which then began signed in, took the check() path instead of the exchange, and reached the real token
+# endpoint - one uncontained request in a gate whose claim is egress zero (run 49587035757, no_token case).
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+
 echo "== the permissions this run settles before the app starts"
 # An OS dialog on top of the app is a condition of the device, not a finding about LUCID. Android 13
 # asks for notifications the first time an app runs; left up, it covers the page this gate reads and

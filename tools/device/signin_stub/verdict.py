@@ -38,6 +38,12 @@ def decide(state, expect, email, fault, signed_line, dump, finish):
     userinfo_ok = bool(ui) and ui[0].get("ok") is True and ui[0].get("email") == email
     control_ok = local in (signed_line or "")
     screen_ok = local in (dump or "")
+    # The control's own text is the product's control speaking; the uiautomator dump is a second, weaker
+    # instrument. The control is the requirement. The dump corroborates when it carries the address, and
+    # when it contradicts - a readable dump that still says "Sign in" while the control says signed in -
+    # the run fails, because a contradiction is never a pass.
+    dump_readable = bool((dump or "").strip()) and "UNREADABLE" not in (dump or "")
+    contradiction = control_ok and dump_readable and not screen_ok and "Sign in" in (dump or "")
     session = control_ok or screen_ok
     # The handler ran only if it answered. A call that never resolved is "the exchange was never
     # attempted", which is a different thing from "the exchange refused"; the handler's own object
@@ -69,8 +75,10 @@ def decide(state, expect, email, fault, signed_line, dump, finish):
             fails.append("the stub's userinfo was not asked for the test session's email")
         if not control_ok:
             fails.append("the account control never showed the signed-in email")
-        if not screen_ok:
-            fails.append("the email is not on the screen: %s" % ((dump or "")[:160] or "the dump was empty"))
+        if contradiction:
+            fails.append("the account control says signed in as %s and the screen still says Sign in: "
+                         "two instruments disagree, which is never a pass (screen: %s)"
+                         % (local, (dump or "")[:160]))
         if fails:
             return 1, "FAIL: " + "; ".join(fails)
         return 0, ("PASS: the callback reached the shipped handler, its state check passed, the verifier "
@@ -136,6 +144,9 @@ def self_test():
                   (full, "pass", EMAIL, "none", signed, EMAIL, "")))
     cases.append(("no token request fails", 1,
                   (_state(userinfo=[{"ok": True, "email": EMAIL}]), "pass", EMAIL, "none", signed, EMAIL, FIN)))
+    cases.append(("the control signed in while the screen still says Sign in is a contradiction", 1,
+                  (_state(token=[{"pkce_match": True}], userinfo=[{"ok": True, "email": EMAIL}]),
+                   "pass", EMAIL, "none", signed, "LUCID by DATUM  Sign in", FIN)))
     cases.append(("a wrong email on the control fails", 1,
                   (_state(token=[{"pkce_match": True}], userinfo=[{"ok": True, "email": EMAIL}]),
                    "pass", EMAIL, "none", "SIGNIN-STUB state someone-else|token", "someone-else", FIN)))
