@@ -132,7 +132,21 @@ jobs:
           fi
           SITE_BUILD=$(curl -sf -m 30 "$SITE/version.json" | jq -r '.build // empty')
           test -n "$SITE_BUILD" || { echo "FAIL: $SITE did not answer a build id, so this payload's tag cannot name the tree it will hold"; exit 1; }
-          TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/")
+          # A product whose namespace is a COUNTER gets the next number, not the build id. Measured
+          # 2026-12-15: PRISM's format was prism-payload-{site_build}, so a payload was published as
+          # prism-payload-v16c2696 - a web build id used as a tag - and the desktop build that consumes
+          # payloads accepts prism-payload-v<digits>, so it refused the name and the chain reported a
+          # green about a payload nobody could use. The build id still lives in the manifest as web_build.
+          case "$FMT" in
+            *"{next}"*)
+              PREFIX=${FMT%%\{next\}*}
+              LAST=$(git ls-remote --tags origin "refs/tags/${PREFIX}v*" 2>/dev/null | sed 's#.*refs/tags/##' | grep -oE '[0-9]+$' | sort -n | tail -1)
+              [ -n "$LAST" ] || { echo "FAIL: $PRODUCT's payload tags are counted, and no ${PREFIX}v<N> tag exists to count from, so this payload would start the counter at 1 under a product that already has payloads"; exit 1; }
+              TAG="${PREFIX}v$(( LAST + 1 ))"
+              echo "tag: $TAG (the next counter after $LAST)" ;;
+            *)
+              TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/") ;;
+          esac
           test -n "$TAG" || { echo "FAIL: the payload_tag format '$FMT' produced no tag"; exit 1; }
           if [ "$TAG" = "${{ inputs.tag }}" ]; then
             echo "tag: $TAG (derived from the site's build $SITE_BUILD)"
@@ -568,6 +582,12 @@ jobs:
           ID=""
           for i in $(seq 1 12); do ID=$(find_run); [ -n "$ID" ] && break; sleep 10; done
           if [ -n "$ID" ]; then echo "the release started desktop run $ID for $TAG"; exit 0; fi
+          # A dispatch is only useful if the tag it names exists. On 2026-12-15 the chain dispatched the
+          # desktop build for prism-payload-v16c2696, which the consumer refused as "not a prism payload
+          # tag", and this run still concluded success. Asking whether the tag is there costs one call and
+          # turns that green into a red at the point of dispatch.
+          git ls-remote --exit-code --refs origin "refs/tags/$TAG" > /dev/null 2>&1 \
+            || { echo "FAIL: $TAG is not a tag in this repository, so a desktop build dispatched for it would be dispatched for a name nobody can fetch. Nothing was dispatched."; exit 1; }
           echo "the release started no desktop run for $TAG in two minutes; dispatching it"
           gh workflow run prism-build-desktop.yml --repo "$REPO" --ref "${{ github.ref_name }}" \
             -f payload_tag="$TAG" -f tag="prism-desktop-v${{ inputs.version }}" -f version="${{ inputs.version }}" -f publish=true \

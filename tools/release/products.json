@@ -195,7 +195,7 @@
       "desktop": "{tag}-desktop"
     },
     "site": "https://prism-axd.pages.dev",
-    "payload_tag": "prism-payload-{site_build}"
+    "payload_tag": "prism-payload-v{next}"
   },
   "cortex": {
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
