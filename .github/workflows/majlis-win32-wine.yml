@@ -90,7 +90,7 @@ jobs:
             echo "FAIL: $(basename "$EXE") exited within 45s, so no window stayed on the screen"; FAIL=1
           fi
           if [ "$FAIL" = 0 ]; then
-            echo "PASS: $(basename "$EXE") is running under Wine and drew a window ($COLOURS colours on screen)" | tee -a ev/result.txt
+            echo "PASS: $(basename "$EXE") is running under Wine and drew a window ($COLOURS colours on screen). It does NOT prove real Windows, SmartScreen, or the notification path - Wine has no Action Center, so an AppUserModelID toast cannot be measured here at all." | tee -a ev/result.txt
           fi
           echo "--- what this does not prove: real Windows, SmartScreen, and the Windows notification path (Wine has no Action Center, so the AppUserModelID toast cannot be measured here)" | tee -a ev/result.txt
           exit $FAIL
