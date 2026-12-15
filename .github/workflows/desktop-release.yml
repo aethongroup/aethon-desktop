@@ -1425,6 +1425,16 @@ jobs:
   # this is the only thing that publishes it - after the assets every platform owes are there.
   finalize:
     needs: [linux, windows, mac]
+    # ONE WRITER PER RELEASE FAMILY. This job writes the release body, and so does the Android lane that
+    # publishes to the same tag; the releases API has no conditional write, so two writers at once read the
+    # same body and the second write drops the first lane's sentence - which is exactly how FERRY 0.1.13's
+    # install line disappeared at 08:40 on 15 December. A concurrency group name is repo-wide in GitHub, so
+    # this queues against ferry-android-release.yml's release job (group release-body-ferry) and not only
+    # against another desktop finalize. Keyed on the family rather than the tag because the tag can be
+    # computed from VERSION-ORDER inside a job, and a group expression cannot see that.
+    concurrency:
+      group: release-body-${{ inputs.slug }}
+      cancel-in-progress: false
     # always(): a leg that did not run is not a leg that failed, and this job's own checks are what decide
     # whether the tag carries every platform. Without it, finishing a release with one leg skipped the one
     # job that can publish it.
