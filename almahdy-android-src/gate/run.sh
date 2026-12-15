@@ -2188,6 +2188,12 @@ else
     grep -q "probe=login=ok" /tmp/almahdy-login-log.txt && { SESSION=1; break; }
     grep -q "probe=login=fail" /tmp/almahdy-login-log.txt && break
   done
+  # A gate that retries a wrong PIN locks the very fixture it needs: five failures lock the account for
+  # ten minutes in the store's own worker. One attempt per run is the whole of this row's budget, and a
+  # lock is reported as a lock rather than as another failed sign-in.
+  if grep -q "probe=login=fail reason=locked" /tmp/almahdy-login-log.txt 2>/dev/null; then
+    echo "    the store says the fixture account is LOCKED (five wrong PINs, ten minutes): this run spends no further attempt, because retrying is what locked it"
+  fi
   grep -o "probe=login=[a-z]*\( reason=[a-z-]*\)\?" /tmp/almahdy-login-log.txt 2>/dev/null | tail -2 || true
   if [ "$SESSION" = "1" ]; then
     row PASS "$(inp "login log:read")" "the gate signed in through the page's own form and the session is live"

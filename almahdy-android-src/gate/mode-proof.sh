@@ -47,6 +47,9 @@ if [ -z "$TOK" ]; then
   # attempts and a ten-minute lock that the gate itself would have caused, "no" is /api/fresh on a
   # store that is not wiped. Naming it is the difference between a fixture that needs creating and a
   # PIN that needs correcting.
+  case "$LOGIN" in
+    *locked*) echo "MODE PROOF: NOT MEASURED - the fixture account '$NAME' is LOCKED by the store (five wrong PINs, ten minutes). No further attempt is spent here: a gate that retries is what locks it, and a locked fixture measures nothing." ; exit 3 ;;
+  esac
   echo "MODE PROOF: NOT MEASURED - no fixture session on $SITE for '$NAME'. /api/login answered: $(printf '%s' "$LOGIN" | head -c 120). /api/fresh answered: $(printf '%s' "$FRESH" | head -c 120). The store takes {\"id\":<user id>,\"pin\":...} and /api/fresh only bootstraps a wiped store, so this needs an account that exists - and five wrong PINs lock it for ten minutes, which a gate that retries can do to itself. Nothing about his mode was judged."
   exit 3
 fi
