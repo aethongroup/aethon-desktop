@@ -20,6 +20,12 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'provenance (default) or projects, which lists what the account actually serves'
+        required: false
+        default: 'provenance'
+        type: string
 
 permissions:
   contents: read
@@ -49,7 +55,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           rc=0
-          node tools/ci/provenance-check.mjs | tee /tmp/provenance.txt || rc=$?
+          if [ "${{ inputs.mode }}" = "projects" ]; then
+            node tools/ci/provenance-check.mjs --projects | tee /tmp/provenance.txt || rc=$?
+          else
+            node tools/ci/provenance-check.mjs | tee /tmp/provenance.txt || rc=$?
+          fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit 0
 

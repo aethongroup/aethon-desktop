@@ -215,6 +215,19 @@ async function main() {
     process.exit(bad ? 1 : 0);
   }
 
+  /* --projects asks the account what it actually serves. The surface list is a hand-kept list of names, and a
+     name that is not a project is indistinguishable from a token that cannot read one: both answer 404. This
+     prints the account's own answer - project name and its pages.dev subdomain - so the list can be corrected
+     from the host rather than from memory. */
+  if (has('projects')) {
+    if (!CF_TOKEN || !CF_ACCOUNT) { console.log('COULD-NOT-RUN: --projects needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID'); process.exit(3); }
+    const r = await http(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects?per_page=50`, { Authorization: `Bearer ${CF_TOKEN}` });
+    if (!r.ok) { console.log(`COULD-NOT-RUN: the account answered ${r.status || 'nothing'}: ${short(r.body)}`); process.exit(3); }
+    for (const p of (r.body.result || [])) console.log(`${p.name}\t${p.subdomain || '(no subdomain)'}\t${(p.domains || []).join(',')}`);
+    console.log(`${(r.body.result || []).length} project(s) on the account`);
+    process.exit(0);
+  }
+
   const declared = JSON.parse(fs.readFileSync(SURFACES, 'utf8'));
   let list = declared.surfaces || [];
   if (ONLY) list = list.filter((s) => s.surface === ONLY || s.project === ONLY);
