@@ -50,12 +50,28 @@ rely_decision() {
   return 0
 }
 
+# What the feed does name for this release's family, so the red says what it saw instead of only what it
+# wanted. "the feed still names ident-android-v2.2.51 after 900s" is a measurement; "does not carry the tag"
+# leaves the reader to go and look. The family is the tag minus its -v... suffix, which is how the feed names
+# a product's releases (ident-android-v2.2.53, ident-mac-v2.2.52, ...).
+family_seen() { # <document json> <wanted tag> -> the newest few tags in the same family, comma separated
+  local doc="$1" tag="$2" fam
+  fam="${tag%-v*}-"
+  [ "$fam" = "$tag" ] && { printf ''; return 0; }
+  printf '%s' "$doc" | jq -r --arg f "$fam" '[.. | strings | select(startswith($f))] | unique | .[0:6] | join(", ")' 2>/dev/null || printf ''
+}
+
 self_test() {
   local n=0 fail=0
   ok() { if [ "$1" = "0" ]; then echo "  ok $2"; n=$((n+1)); else echo "FAIL: $2 (got '$3')"; fail=1; fi; }
   local got
   got=$(rely_decision "901 queued" "" 0)
   [ "$got" = "901" ] && ok 0 "a queued regeneration is relied on even when the caller named nothing" "$got" || ok 1 "a queued regeneration is relied on even when the caller named nothing" "$got"
+  local fam
+  fam=$(family_seen '{"products":{"ident":{"platforms":{"android":{"tag":"ident-android-v2.2.51"}}}}}' 'ident-android-v2.2.53')
+  [ "$fam" = "ident-android-v2.2.51" ] && ok 0 "the red names the tag the feed does carry" "$fam" || ok 1 "the red names the tag the feed does carry" "$fam"
+  fam=$(family_seen 'not json at all' 'ident-android-v2.2.53')
+  [ -z "$fam" ] && ok 0 "an unreadable document names nothing rather than a guess" "$fam" || ok 1 "an unreadable document names nothing rather than a guess" "$fam"
   got=$(rely_decision "902 queued" "" 1)
   [ "$got" = "902" ] && ok 0 "a queued regeneration is relied on when the caller named what it published" "$got" || ok 1 "a queued regeneration is relied on when the caller named what it published" "$got"
   got=$(rely_decision "" "903 in_progress" 1)
@@ -254,6 +270,7 @@ if [ -n "${FEED_TAG:-}" ]; then
         exit 3
       fi
       echo "FAIL: NO-ANSWER-YET - the feed at $FEED_BASE does not carry $FEED_TAG after ${FEED_WAIT_SECONDS:-900}s."
+      echo "      What it does name in that family: $(seen=$(family_seen "$last" "$FEED_TAG"); echo "${seen:-nothing}")"
       echo "      The release is public and nothing on the feed names it, so no app reading the feed can see this version."
       echo "      Read the publisher's newest run: a green one that yielded did not deploy."
       exit 1

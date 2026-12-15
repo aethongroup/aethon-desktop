@@ -566,6 +566,16 @@ jobs:
           # and will carry the release either way; the route is the outcome, not the run.
           FEED_TAG: ${{ env.TAG_FULL }}
           FEED_BASE: https://datum-dl.pages.dev
+          # 900 + 600, not 1500 + 900. The step's own patience has to fit inside the job that contains it,
+          # or the job ceiling reports instead of the step: measured 2026-12-15 on run 49475837299, the
+          # build job spent about 37 minutes on build and install, the feed's queue was backed up, and the
+          # step's 40 minutes of waiting ran into the 45-minute ceiling at 06:50:20Z. The run ended
+          # `cancelled` - the one verdict that says nothing about the app, the instrument or the feed - and
+          # four steps after it were skipped, even though the feed had caught up by then from the queued
+          # rebuilds. So the release was fine and only its report was missing, which is the case this
+          # number exists to make impossible.
+          FEED_REBUILD_WAIT_SECONDS: 900
+          FEED_WAIT_SECONDS: 600
         run: bash tools/release/ask-feed-rebuild.sh
 
       - name: The feed names the version the APK carries
