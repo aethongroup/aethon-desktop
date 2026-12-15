@@ -157,8 +157,10 @@ public final class Updater {
         if (u == null) throw new UpdateException(UpdateException.DOWNLOAD, "no update");
         if (!Verify.validHash(u.sha256) || u.size <= 0) throw new UpdateException(UpdateException.HASH, "feed gave no hash");
         File dir = c.getExternalFilesDir(null);
-        File part = new File(dir, "stash-" + u.versionName + ".apk.part");
-        File out = new File(dir, "stash-" + u.versionName + ".apk");
+        // The version comes from a file on the network; only plain characters may reach a file name.
+        String safeVer = u.versionName == null ? "update" : u.versionName.replaceAll("[^A-Za-z0-9._-]", "_");
+        File part = new File(dir, "stash-" + safeVer + ".apk.part");
+        File out = new File(dir, "stash-" + safeVer + ".apk");
         int attempt = 0;
         while (true) {
             if (flag != null && flag.cancelled) throw new UpdateException(UpdateException.CANCELLED, "cancelled");
@@ -397,5 +399,23 @@ public final class Updater {
         while ((line = r.readLine()) != null) sb.append(line).append('\n');
         r.close();
         return sb.toString();
+    }
+
+    /**
+     * Removes update files left behind. An installed update's package stays in the app's storage otherwise, and
+     * each one is tens of megabytes. Anything older than two days is no longer a pending download.
+     */
+    public static void cleanup(Context c) {
+        try {
+            File dir = c.getExternalFilesDir(null);
+            File[] fs = dir == null ? null : dir.listFiles();
+            if (fs == null) return;
+            long cutoff = System.currentTimeMillis() - 2L * 24 * 3600 * 1000;
+            for (int i = 0; i < fs.length; i++) {
+                String n = fs[i].getName();
+                boolean ours = n.startsWith("stash-") && (n.endsWith(".apk") || n.endsWith(".apk.part"));
+                if (ours && fs[i].lastModified() < cutoff) fs[i].delete();
+            }
+        } catch (Throwable t) { }
     }
 }

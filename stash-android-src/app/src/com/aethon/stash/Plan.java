@@ -39,17 +39,25 @@ public final class Plan {
         if (whole != null) out.add(whole);
         boolean audio = hasAudio(formats);
 
+        // A tall video (Shorts, Reels, TikTok) is 1080 wide and 1920 high. Its quality is its short side,
+        // and the engine filters on width for it, so a row is matched and requested by that side.
+        boolean portrait = portraitOf(formats);
+        String dim = portrait ? "width" : "height";
+
         if (!ffmpeg) {
             // No ffmpeg binary. A height served as separate video and audio streams is still
             // reachable: download both and join the tracks with the platform muxer, which copies
             // them. A height served as one finished file needs nothing at all.
             for (int i = 0; i < HEIGHTS.length; i++) {
-                int h = HEIGHTS[i];
                 boolean videoOnly = false, single = false;
                 long vSize = 0, sSize = 0;
+                int cap = 0;
                 for (int k = 0; k < formats.size(); k++) {
                     VideoFormat f = formats.get(k);
-                    if (f == null || f.getHeight() != h || !isVideo(f)) continue;
+                    if (f == null || !isVideo(f)) continue;
+                    int s = shortSide(f, portrait);
+                    if (tierIndex(s) != i) continue;
+                    if (s > cap) cap = s;
                     long sz = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
                     String a = f.getAcodec();
                     if (a == null || "none".equals(a)) {
@@ -62,18 +70,18 @@ public final class Plan {
                 }
                 if (!videoOnly && !single) continue;
                 Option o = new Option();
-                o.height = h; o.tag = h + "p"; o.label = h + "p";
+                o.height = cap; o.tag = cap + "p"; o.label = cap + "p";
                 o.container = "mp4";
                 if (single) {
-                    o.format = "best[height<=" + h + "]/best";
+                    o.format = "best[" + dim + "<=" + cap + "]/best";
                     o.approxBytes = sSize;
                 } else if (!audio) {
                     // Nothing to join the video to: ask for the video stream itself, not a pair.
-                    o.format = "bestvideo[height<=" + h + "]/best";
+                    o.format = "bestvideo[" + dim + "<=" + cap + "]/best";
                     o.approxBytes = vSize;
                 } else {
                     o.merge = true;
-                    o.videoFormat = "bestvideo[height<=" + h + "][ext=mp4]/bestvideo[height<=" + h + "]";
+                    o.videoFormat = "bestvideo[" + dim + "<=" + cap + "][ext=mp4]/bestvideo[" + dim + "<=" + cap + "]";
                     o.audioFormat = "bestaudio[ext=m4a]/bestaudio";
                     o.format = o.videoFormat;
                     o.approxBytes = vSize + approxAudio(formats, 128);
@@ -93,18 +101,19 @@ public final class Plan {
         }
 
         for (int i = 0; i < HEIGHTS.length; i++) {
-            int h = HEIGHTS[i];
             long vSize = 0;
             boolean has = false;
             long bestAudio = 0;
+            int cap = 0;
             for (int k = 0; k < formats.size(); k++) {
                 VideoFormat f = formats.get(k);
-                if (f == null) continue;
-                if (f.getHeight() == h && isVideo(f)) {
-                    has = true;
-                    long s = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
-                    if (s > vSize) vSize = s;
-                }
+                if (f == null || !isVideo(f)) continue;
+                int s = shortSide(f, portrait);
+                if (tierIndex(s) != i) continue;
+                has = true;
+                if (s > cap) cap = s;
+                long sz = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+                if (sz > vSize) vSize = sz;
             }
             if (!has) continue;
             for (int k = 0; k < formats.size(); k++) {
@@ -116,11 +125,11 @@ public final class Plan {
                 }
             }
             Option o = new Option();
-            o.height = h;
-            o.tag = h + "p";
-            o.label = h + "p";
+            o.height = cap;
+            o.tag = cap + "p";
+            o.label = cap + "p";
             o.container = "mp4";
-            o.format = "bestvideo[height<=" + h + "]+bestaudio/best[height<=" + h + "]/best";
+            o.format = "bestvideo[" + dim + "<=" + cap + "]+bestaudio/best[" + dim + "<=" + cap + "]/best";
             o.approxBytes = vSize > 0 ? vSize + Math.max(bestAudio, 0) : 0;
             out.add(o);
         }
@@ -143,6 +152,46 @@ public final class Plan {
             out.add(m4a);
         }
         return out;
+    }
+
+    /** The width the extractor reported, read without depending on the mapper class having the getter. */
+    private static java.lang.reflect.Method widthGetter;
+    private static boolean widthTried = false;
+
+    static int widthOf(VideoFormat f) {
+        try {
+            if (!widthTried) {
+                widthTried = true;
+                try { widthGetter = VideoFormat.class.getMethod("getWidth"); } catch (Throwable t) { widthGetter = null; }
+            }
+            if (widthGetter == null || f == null) return 0;
+            Object v = widthGetter.invoke(f);
+            return v instanceof Number ? ((Number) v).intValue() : 0;
+        } catch (Throwable t) { return 0; }
+    }
+
+    /** True when most of the sized video streams are taller than wide. Unknown widths count as not tall. */
+    static boolean portraitOf(List<VideoFormat> formats) {
+        int tall = 0, wide = 0;
+        for (int k = 0; k < formats.size(); k++) {
+            VideoFormat f = formats.get(k);
+            if (f == null) continue;
+            int w = widthOf(f), h = f.getHeight();
+            if (w <= 0 || h <= 0) continue;
+            if (w < h) tall++; else wide++;
+        }
+        return tall > wide;
+    }
+
+    /** The side that names the quality: the height of a wide video, the width of a tall one. */
+    static int shortSide(VideoFormat f, boolean portrait) {
+        return portrait ? widthOf(f) : f.getHeight();
+    }
+
+    /** Which row a stream belongs to: the largest standard step it reaches, within a few pixels. */
+    static int tierIndex(int side) {
+        for (int i = 0; i < HEIGHTS.length; i++) if (side >= HEIGHTS[i] - 16) return i;
+        return -1;
     }
 
     /**

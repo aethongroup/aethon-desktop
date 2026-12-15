@@ -48,14 +48,25 @@ public final class StatusScanner {
 
     public static File save(Context c, File src) throws Exception {
         File dir = Library.sub(c, "Statuses");
-        File dst = new File(dir, NameCleaner.uniqueName(dir, NameCleaner.clean(stripPrefix(src.getName())), Library.ext(src)));
-        FileInputStream in = new FileInputStream(src);
-        FileOutputStream out = new FileOutputStream(dst);
-        byte[] buf = new byte[64 * 1024];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        out.close();
-        in.close();
+        // The source name already ends in .mp4 or .jpg: take it off before the name is cleaned, or the
+        // saved file ends up as name.mp4.mp4.
+        File dst = new File(dir, NameCleaner.uniqueName(dir, NameCleaner.clean(NameCleaner.stripExt(stripPrefix(src.getName()))), Library.ext(src)));
+        FileInputStream in = null;
+        FileOutputStream out = null;
+        boolean ok = false;
+        try {
+            in = new FileInputStream(src);
+            out = new FileOutputStream(dst);
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.flush();
+            ok = true;
+        } finally {
+            try { if (out != null) out.close(); } catch (Exception e) { }
+            try { if (in != null) in.close(); } catch (Exception e) { }
+            if (!ok) dst.delete();
+        }
         return dst;
     }
 

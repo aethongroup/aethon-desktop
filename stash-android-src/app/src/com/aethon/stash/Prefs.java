@@ -25,4 +25,16 @@ public final class Prefs {
     public static void lastCheck(Context c, long v) { sp(c).edit().putLong("lastcheck", v).apply(); }
     public static boolean askedAllFiles(Context c) { return sp(c).getBoolean("asked", false); }
     public static void askedAllFiles(Context c, boolean v) { sp(c).edit().putBoolean("asked", v).apply(); }
+    public static boolean wifiOnly(Context c) { return sp(c).getBoolean("wifionly", false); }
+    public static void wifiOnly(Context c, boolean v) { sp(c).edit().putBoolean("wifionly", v).apply(); }
+    public static boolean autoRetry(Context c) { return sp(c).getBoolean("autoretry", true); }
+    public static void autoRetry(Context c, boolean v) { sp(c).edit().putBoolean("autoretry", v).apply(); }
+    public static boolean embedMeta(Context c) { return sp(c).getBoolean("embedmeta", true); }
+    public static void embedMeta(Context c, boolean v) { sp(c).edit().putBoolean("embedmeta", v).apply(); }
+    public static boolean embedThumb(Context c) { return sp(c).getBoolean("embedthumb", true); }
+    public static void embedThumb(Context c, boolean v) { sp(c).edit().putBoolean("embedthumb", v).apply(); }
+    public static boolean subs(Context c) { return sp(c).getBoolean("subs", false); }
+    public static void subs(Context c, boolean v) { sp(c).edit().putBoolean("subs", v).apply(); }
+    public static boolean askedNotifications(Context c) { return sp(c).getBoolean("askednotif", false); }
+    public static void askedNotifications(Context c, boolean v) { sp(c).edit().putBoolean("askednotif", v).apply(); }
 }

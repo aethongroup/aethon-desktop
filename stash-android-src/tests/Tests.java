@@ -340,6 +340,61 @@ public class Tests {
         ok("carries-entry-no", !Feed.carriesEntry(noOurs, "stash-android-v"), "ours absent");
         ok("carries-entry-empty", !Feed.carriesEntry("", "stash-android-v"), "empty body");
         ok("carries-entry-flat", Feed.carriesEntry(flat, "stash-android-v"), "a flat channel is one entry");
+        // 9. the additions in this release: names, links, errors, retries, playlists, tall videos
+        eq("pct-arabic", NameCleaner.clean("%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86"), "القرآن");
+        eq("pct-mixed", NameCleaner.clean("a%20%D8%A7%20b"), "a ا b");
+        StringBuilder cjk = new StringBuilder(); for (int i = 0; i < 90; i++) cjk.append('日');
+        String cjkName = NameCleaner.clean(cjk.toString());
+        ok("cjk-bytes", (cjkName + " [1080p].f137.mp4.part").getBytes("UTF-8").length <= 255, "bytes=" + (cjkName + " [1080p].f137.mp4.part").getBytes("UTF-8").length);
+        eq("strip-ext", NameCleaner.stripExt("abc123.mp4"), "abc123");
+        eq("strip-ext-none", NameCleaner.stripExt("abc123"), "abc123");
+        eq("status-name", NameCleaner.uniqueName(new File("/nonexistent-dir"), NameCleaner.clean(NameCleaner.stripExt("20231214-WA0001.mp4")), "mp4"), "20231214-WA0001.mp4");
+        eq("site-notfb", Site.of("https://notfb.com/x"), "other");
+        eq("site-query", Site.of("https://example.com/?next=youtube.com"), "other");
+        eq("site-ytm", Site.of("https://music.youtube.com/watch?v=1"), "youtube");
+        eq("extract-bang", Site.extract("look https://youtu.be/abc123! wow"), "https://youtu.be/abc123");
+        eq("extract-crlf", Site.extract("https://youtu.be/abc123\r\nnext"), "https://youtu.be/abc123");
+        List<String> allLinks = Site.extractAll("a https://youtu.be/aaaaaaaaaaa b\nhttps://www.tiktok.com/@x/video/1\r\nhttps://youtu.be/aaaaaaaaaaa, http://example.com/q?u=https://y.com/z");
+        ok("extractAll-count", allLinks.size() == 3, "n=" + allLinks.size() + " " + allLinks);
+        ok("extractAll-empty", Site.extractAll("nothing").isEmpty(), "empty");
+        eq("err-last-error", ErrorText.pick("[debug] Command-line config: ['--no-playlist']\n[debug] Encodings: x\nERROR: [youtube] abc: Sign in to confirm you're not a bot\n"), "[youtube] abc: Sign in to confirm you're not a bot");
+        eq("err-plain", ErrorText.pick("boom"), "boom");
+        eq("err-null", ErrorText.pick(null), "");
+        ok("retry-net", RetryPolicy.shouldRetry("Read timed out", 0, true), "timeout");
+        ok("retry-5xx", RetryPolicy.shouldRetry("HTTP Error 503: Service Unavailable", 1, true), "5xx");
+        ok("retry-private", !RetryPolicy.shouldRetry("Private video. Sign in", 0, true), "private");
+        ok("retry-bot", !RetryPolicy.shouldRetry("Sign in to confirm you're not a bot (timed out)", 0, true), "bot");
+        ok("retry-404", !RetryPolicy.shouldRetry("HTTP Error 404: Not Found", 0, true), "404");
+        ok("retry-max", !RetryPolicy.shouldRetry("Connection reset by peer", 3, true), "max");
+        ok("retry-off", !RetryPolicy.shouldRetry("Connection reset by peer", 0, false), "off");
+        ok("retry-delay", RetryPolicy.delayMs(0) == 20000 && RetryPolicy.delayMs(1) == 60000 && RetryPolicy.delayMs(2) == 180000, "delays");
+        ok("pl-url", PlaylistLogic.isPlaylistUrl("https://www.youtube.com/playlist?list=PL123"), "playlist");
+        ok("pl-watch-not", !PlaylistLogic.isPlaylistUrl("https://www.youtube.com/watch?v=abc&list=PL123"), "watch");
+        ok("pl-watch-both", PlaylistLogic.isVideoInPlaylist("https://www.youtube.com/watch?v=abc&list=PL123"), "both");
+        eq("pl-list-url", PlaylistLogic.listUrl("https://www.youtube.com/watch?v=abc&list=PL123&index=2"), "https://www.youtube.com/playlist?list=PL123");
+        String plOut = "abc\tFirst video\thttps://www.youtube.com/watch?v=abc\t3:21\nxyz\tNA\thttps://www.youtube.com/watch?v=xyz\tNA\nbad line\nabc\tDup\thttps://www.youtube.com/watch?v=abc\t1:00\n";
+        List<PlaylistLogic.Item> plItems = PlaylistLogic.parse(plOut);
+        ok("pl-parse-count", plItems.size() == 2, "n=" + plItems.size());
+        eq("pl-parse-title", plItems.get(0).title, "First video");
+        eq("pl-parse-na", plItems.get(1).title, "");
+        // A tall video is named by its short side and asked for by width. If the mapper had no width getter this
+        // would fall back to the old height-only rows, and this assertion says so.
+        String shortsJson = "{\"id\":\"s\",\"title\":\"Short\",\"formats\":["
+            + "{\"format_id\":\"1\",\"ext\":\"mp4\",\"width\":1080,\"height\":1920,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":9000000},"
+            + "{\"format_id\":\"2\",\"ext\":\"mp4\",\"width\":720,\"height\":1280,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":5000000},"
+            + "{\"format_id\":\"3\",\"ext\":\"mp4\",\"width\":360,\"height\":640,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":2000000},"
+            + "{\"format_id\":\"140\",\"ext\":\"m4a\",\"vcodec\":\"none\",\"acodec\":\"mp4a\",\"filesize\":1000000}]}";
+        List<Plan.Option> shortOpts = Plan.options(new ObjectMapper().readValue(shortsJson, VideoInfo.class), true);
+        StringBuilder shortTags = new StringBuilder();
+        for (Plan.Option o : shortOpts) shortTags.append(o.tag).append(",");
+        ok("tall-rows", shortTags.toString().startsWith("1080p,720p,360p,"), shortTags.toString());
+        ok("tall-width-filter", !shortOpts.isEmpty() && shortOpts.get(0).format.contains("width<=1080") && !shortOpts.get(0).format.contains("height<="), shortOpts.isEmpty() ? "none" : shortOpts.get(0).format);
+        ok("tall-noff-merge", Plan.options(new ObjectMapper().readValue(shortsJson, VideoInfo.class), false).get(0).videoFormat.contains("bestvideo[width<=1080]"), "no-ffmpeg tall row");
+        String tiktokJson = "{\"id\":\"t\",\"title\":\"T\",\"formats\":["
+            + "{\"format_id\":\"a\",\"ext\":\"mp4\",\"width\":576,\"height\":1024,\"vcodec\":\"h264\",\"acodec\":\"aac\",\"filesize\":900000},"
+            + "{\"format_id\":\"b\",\"ext\":\"mp4\",\"width\":540,\"height\":960,\"vcodec\":\"h264\",\"acodec\":\"aac\",\"filesize\":700000}]}";
+        List<Plan.Option> ttOpts = Plan.options(new ObjectMapper().readValue(tiktokJson, VideoInfo.class), false);
+        ok("tiktok-one-row", ttOpts.size() == 1 && "576p".equals(ttOpts.get(0).tag) && "best[width<=576]/best".equals(ttOpts.get(0).format), ttOpts.isEmpty() ? "none" : ttOpts.get(0).tag + " " + ttOpts.get(0).format);
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

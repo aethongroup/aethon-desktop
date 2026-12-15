@@ -39,7 +39,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         // Closing the app must not leave its sheet on screen for the next launch.
-        if (isFinishing()) FormatSheet.clearStale();
+        if (isFinishing()) { FormatSheet.clearStale(); BatchSheet.clearStale(); }
+        if (cur == this) cur = null;
         super.onDestroy();
     }
 
@@ -97,6 +98,30 @@ public class MainActivity extends Activity {
         splash();
 
         handleIntent(getIntent());
+        if (b == null) {
+            askNotifications();
+            resumeQueue();
+            new Thread(new Runnable() {
+                public void run() { Updater.cleanup(MainActivity.this); }
+            }).start();
+        }
+    }
+
+    /** Android 13 and later show a notification only after the person allows it, and downloads live in one. */
+    private void askNotifications() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && !Prefs.askedNotifications(this)) {
+                Prefs.askedNotifications(this, true);
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 12);
+            }
+        } catch (Throwable t) { }
+    }
+
+    /** Downloads that were running when the app was closed carry on, if there are any. */
+    private void resumeQueue() {
+        try {
+            if (Store.activeCount() > 0) DownloadService.start(this, "");
+        } catch (Throwable t) { }
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -111,21 +136,72 @@ public class MainActivity extends Activity {
     }
 
     private void handleIntentInner(Intent i) {
-        String url = "";
+        String text = "";
         if (Intent.ACTION_SEND.equals(i.getAction())) {
-            String text = i.getStringExtra(Intent.EXTRA_TEXT);
-            Log.d("STASH", "share intent text=" + text);
-            url = Site.extract(text);
+            text = i.getStringExtra(Intent.EXTRA_TEXT);
+            Log.d("STASH", "share intent received");
         } else if (i.hasExtra(EXTRA_URL)) {
-            url = Site.extract(i.getStringExtra(EXTRA_URL));
+            text = i.getStringExtra(EXTRA_URL);
         }
-        if (Site.valid(url)) {
-            pendingUrl = url;
-            show(0);
-            root.post(new Runnable() {
-                public void run() { openSheet(pendingUrl); }
-            });
+        final java.util.List<String> urls = Site.extractAll(text);
+        if (urls.isEmpty()) return;
+        show(0);
+        root.post(new Runnable() {
+            public void run() { openLinks(urls); }
+        });
+    }
+
+    private FormatSheet.Done goToQueue() {
+        return new FormatSheet.Done() {
+            public void onQueued(Store.Task t) { show(1); }
+        };
+    }
+
+    private void hideKeyboard() {
+        try {
+            View focused = getCurrentFocus();
+            if (focused != null) focused.clearFocus();
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+        } catch (Throwable t) { }
+    }
+
+    /** One or many links from the paste box or from a share: a list is a batch, a single link is the usual sheet. */
+    public void openLinks(java.util.List<String> urls) {
+        if (urls == null || urls.isEmpty()) { toast(L10n.t("err_link")); return; }
+        if (urls.size() > 1) {
+            hideKeyboard();
+            BatchSheet.showLinks(this, urls, goToQueue());
+            return;
         }
+        openLink(urls.get(0));
+    }
+
+    /** A playlist link opens the list; a video that sits in a playlist asks which one was meant. */
+    public void openLink(final String url) {
+        if (!Site.valid(url)) { toast(L10n.t("err_link")); return; }
+        if (PlaylistLogic.isPlaylistUrl(url)) {
+            hideKeyboard();
+            BatchSheet.showPlaylist(this, url, goToQueue());
+            return;
+        }
+        if (PlaylistLogic.isVideoInPlaylist(url)) {
+            hideKeyboard();
+            new android.app.AlertDialog.Builder(this)
+                    .setMessage(L10n.t("batch.ask"))
+                    .setPositiveButton(L10n.t("batch.just_video"), new android.content.DialogInterface.OnClickListener() {
+                        public void onClick(android.content.DialogInterface d, int which) { openSheet(url); }
+                    })
+                    .setNegativeButton(L10n.t("batch.whole_list"), new android.content.DialogInterface.OnClickListener() {
+                        public void onClick(android.content.DialogInterface d, int which) {
+                            BatchSheet.showPlaylist(MainActivity.this, PlaylistLogic.listUrl(url), goToQueue());
+                        }
+                    })
+                    .show();
+            return;
+        }
+        openSheet(url);
     }
 
     public void openSheet(String url) {

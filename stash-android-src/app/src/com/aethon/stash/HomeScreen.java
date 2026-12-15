@@ -53,13 +53,15 @@ public class HomeScreen {
 
         LinearLayout card = UI.card(a);
         final EditText in = new EditText(a);
-        UI.fitHint(in, L10n.t("home.paste_hint"));
+        in.setHint(L10n.t("home.paste_hint"));
         in.setHintTextColor(Theme.dim());
         in.setTextColor(Theme.text());
         in.setTextSize(15);
         in.setBackgroundColor(Color.TRANSPARENT);
         in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        in.setSingleLine(true);
+        in.setSingleLine(false);
+        in.setMaxLines(4);
+        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         // Who holds the cursor is the one fact the gate could not read: a focused field blinks about
         // twice a second, a window that keeps drawing is a window accessibility services refuse to dump,
         // and "could not get idle state" was all the gate could say about it. So the field says so itself,
@@ -103,23 +105,27 @@ public class HomeScreen {
                     ClipData cd = cm.getPrimaryClip();
                     if (cd != null && cd.getItemCount() > 0) {
                         CharSequence txt = cd.getItemAt(0).coerceToText(a);
-                        String url = Site.extract(String.valueOf(txt));
-                        in.setText(url.length() > 0 ? url : String.valueOf(txt));
+                        java.util.List<String> all = Site.extractAll(String.valueOf(txt));
+                        StringBuilder joined = new StringBuilder();
+                        for (int i = 0; i < all.size(); i++) { if (i > 0) joined.append('\n'); joined.append(all.get(i)); }
+                        in.setText(joined.length() > 0 ? joined.toString() : String.valueOf(txt));
                     }
                 }
             }
         });
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                String url = Site.extract(in.getText().toString());
-                if (!Site.valid(url)) { a.toast(L10n.t("err_link")); return; }
-                a.openSheet(url);
+                java.util.List<String> urls = Site.extractAll(in.getText().toString());
+                if (urls.isEmpty()) { a.toast(L10n.t("err_link")); return; }
+                a.openLinks(urls);
             }
         });
         btns.addView(paste);
         btns.addView(go);
         card.addView(btns);
         c.addView(card);
+        c.addView(UI.spacer(a, 6));
+        c.addView(UI.text(a, L10n.t("home.multi_tip"), 11, Theme.dim(), false));
 
         c.addView(UI.spacer(a, 14));
         LinearLayout sites = UI.row(a);

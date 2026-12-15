@@ -44,7 +44,11 @@ public final class Library {
     public static List<File> files(File dir, int sort, boolean desc) {
         List<File> out = new ArrayList<File>();
         File[] fs = dir == null ? null : dir.listFiles();
-        if (fs != null) for (int i = 0; i < fs.length; i++) if (!fs[i].getName().startsWith(".")) out.add(fs[i]);
+        if (fs != null) for (int i = 0; i < fs.length; i++) {
+            String nm = fs[i].getName();
+            if (nm.startsWith(".") || nm.endsWith(".part") || nm.endsWith(".ytdl") || nm.endsWith(".temp")) continue;
+            out.add(fs[i]);
+        }
         final int s = sort;
         Collections.sort(out, new Comparator<File>() {
             public int compare(File a, File b) {

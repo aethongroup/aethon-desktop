@@ -22,8 +22,29 @@ public class FileProviderLite extends ContentProvider {
     private File fileFor(Uri uri) {
         String p = uri.getPath();
         if (p == null) return null;
+        // The path has been decoded once already by Uri. Decoding it again changed any name that contains a %.
         if (p.startsWith("/")) p = p.substring(1);
-        return new File(Uri.decode(p));
+        File f = new File(p);
+        return allowed(f) ? f : null;
+    }
+
+    /** Only what the app itself owns or saves is served: its downloads folder, its own storage, public Downloads. */
+    private boolean allowed(File f) {
+        try {
+            android.content.Context c = getContext();
+            if (c == null) return false;
+            String cp = f.getCanonicalPath();
+            File[] roots = {
+                c.getExternalFilesDir(null), c.getFilesDir(), c.getCacheDir(), Library.root(c),
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            };
+            for (int i = 0; i < roots.length; i++) {
+                if (roots[i] == null) continue;
+                String r = roots[i].getCanonicalPath();
+                if (cp.equals(r) || cp.startsWith(r + "/")) return true;
+            }
+        } catch (Throwable t) { }
+        return false;
     }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {

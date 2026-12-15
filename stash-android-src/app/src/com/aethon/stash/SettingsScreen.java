@@ -71,6 +71,29 @@ public class SettingsScreen {
         c.addView(g1);
 
         c.addView(UI.spacer(a, 14));
+        LinearLayout g3 = UI.card(a);
+        g3.addView(toggle(R.drawable.ic_status, L10n.t("set.wifi_only"), Prefs.wifiOnly(a), new Runnable() {
+            public void run() { Prefs.wifiOnly(a, !Prefs.wifiOnly(a)); }
+        }));
+        g3.addView(divider());
+        g3.addView(toggle(R.drawable.ic_download, L10n.t("set.auto_retry"), Prefs.autoRetry(a), new Runnable() {
+            public void run() { Prefs.autoRetry(a, !Prefs.autoRetry(a)); }
+        }));
+        g3.addView(divider());
+        g3.addView(toggle(R.drawable.ic_sliders, L10n.t("set.embed_meta"), Prefs.embedMeta(a), new Runnable() {
+            public void run() { Prefs.embedMeta(a, !Prefs.embedMeta(a)); }
+        }));
+        g3.addView(divider());
+        g3.addView(toggle(R.drawable.ic_video, L10n.t("set.embed_thumb"), Prefs.embedThumb(a), new Runnable() {
+            public void run() { Prefs.embedThumb(a, !Prefs.embedThumb(a)); }
+        }));
+        g3.addView(divider());
+        g3.addView(toggle(R.drawable.ic_globe, L10n.t("set.subs"), Prefs.subs(a), new Runnable() {
+            public void run() { Prefs.subs(a, !Prefs.subs(a)); }
+        }));
+        c.addView(g3);
+
+        c.addView(UI.spacer(a, 14));
         LinearLayout g2 = UI.card(a);
         g2.addView(row(R.drawable.ic_status, L10n.t("set.engine"), Engine.ready() ? Engine.version() : L10n.t("home.engine_starting"), new View.OnClickListener() {
             public void onClick(View v) { updateEngine(); }
@@ -113,6 +136,17 @@ public class SettingsScreen {
         r.setOnClickListener(click);
         UI.press(r);
         return r;
+    }
+
+    /** A row that flips a setting on tap and says whether it is on. Waiting downloads are woken so the change applies now. */
+    private View toggle(int icon, String title, boolean on, final Runnable flip) {
+        return row(icon, title, on ? L10n.t("set.on") : L10n.t("set.off"), new View.OnClickListener() {
+            public void onClick(View v) {
+                flip.run();
+                try { if (Store.activeCount() > 0) DownloadService.start(a, ""); } catch (Throwable t) { }
+                a.show(4);
+            }
+        });
     }
 
     private void languages() {

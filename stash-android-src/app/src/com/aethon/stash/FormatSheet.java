@@ -252,6 +252,7 @@ public class FormatSheet {
 
     static String shortErr(String e) {
         if (e == null) return "";
+        // The checks read the whole message; what is shown is the one line that says what went wrong.
         String low = e.toLowerCase(java.util.Locale.ROOT);
         // YouTube refuses shared and datacentre addresses with this, and a person on a mobile
         // network will meet it too. Say what it is instead of "something went wrong".
@@ -261,8 +262,9 @@ public class FormatSheet {
         if (low.contains("video unavailable") || low.contains("private video")) {
             return L10n.t("err_unavailable");
         }
-        if (e.length() > 220) return e.substring(0, 220) + "...";
-        return e;
+        String one = ErrorText.pick(e);
+        if (one.length() > 220) return one.substring(0, 220) + "...";
+        return one;
     }
 
     static View row(final MainActivity a, final LinearLayout card, final Plan.Option o, final String title,
@@ -293,6 +295,11 @@ public class FormatSheet {
     }
 
     public static Store.Task queue(MainActivity a, String url, String site, String title, Plan.Option o) {
+        return queue(a, url, site, title, o, false);
+    }
+
+    /** late: the link's title is not known yet (a pasted batch) and is read just before its download starts. */
+    public static Store.Task queue(MainActivity a, String url, String site, String title, Plan.Option o, boolean late) {
         Store.Task t = new Store.Task();
         t.id = UUID.randomUUID().toString();
         t.url = url;
@@ -308,7 +315,8 @@ public class FormatSheet {
         File dir = Library.root(a);
         t.dir = dir.getAbsolutePath();
         String base = NameCleaner.withTag(NameCleaner.clean(t.title.length() > 0 ? t.title : site), o.tag);
-        t.base = uniqueBase(dir, base);
+        t.late = late && t.title.length() == 0;
+        t.base = uniqueBase(dir, base, t.id);
         t.created = System.currentTimeMillis();
         Store.add(t);
         DownloadService.start(a, t.id);
@@ -316,9 +324,14 @@ public class FormatSheet {
     }
 
     static String uniqueBase(File dir, String base) {
+        return uniqueBase(dir, base, null);
+    }
+
+    /** selfId is the task being named, so it does not collide with itself. */
+    static String uniqueBase(File dir, String base, String selfId) {
         String b = base;
         int n = 1;
-        while (taken(dir, b) && n < 500) {
+        while (taken(dir, b, selfId) && n < 500) {
             n++;
             b = base + " (" + n + ")";
         }
@@ -326,10 +339,22 @@ public class FormatSheet {
     }
 
     static boolean taken(File dir, String base) {
+        return taken(dir, base, null);
+    }
+
+    /** A name is taken by a file on disk, and also by another task that has not written its file yet. */
+    static boolean taken(File dir, String base, String selfId) {
         String[] names = dir.list();
-        if (names == null) return false;
-        for (int i = 0; i < names.length; i++) {
-            if (names[i].startsWith(base + ".") || names[i].equals(base)) return true;
+        if (names != null) {
+            for (int i = 0; i < names.length; i++) {
+                if (names[i].startsWith(base + ".") || names[i].equals(base)) return true;
+            }
+        }
+        String where = dir.getAbsolutePath();
+        for (Store.Task o : Store.tasks) {
+            if (selfId != null && selfId.equals(o.id)) continue;
+            if (o.state == Store.FAILED) continue;
+            if (base.equals(o.base) && where.equals(o.dir)) return true;
         }
         return false;
     }

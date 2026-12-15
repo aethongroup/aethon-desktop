@@ -12,11 +12,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.TextPaint;
-import android.text.style.AbsoluteSizeSpan;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -202,99 +197,5 @@ public final class UI {
             box.addView(b);
         }
         return box;
-    }
-
-    /** A hint that fits the field instead of being cut in half.
-     *
-     * Measured on the first-screen sweep, 15 Dec, on the 804 px window: the English hint read
-     * "Link from YouTube, TikTok, Instagram, Facebook or S" - the last word cut at the field edge - because a
-     * single-line EditText clips its hint and nothing guarantees a locale is short enough (the German and
-     * Greek hints are longer than the English one). The hint is the first sentence a new user reads, so it is
-     * not allowed to be half a sentence.
-     *
-     * The hint is measured with the field's own paint at the field's own text size and stepped down in half
-     * points only if it does not fit, to a floor of 9sp. No word is dropped and the field's text size,
-     * colours, padding and box are untouched; on a wide window nothing changes at all. The chosen size is kept
-     * in the view's tag so a second layout pass does not re-run the fit and re-measure forever.
-     *
-     * Measured on the device, 15 Dec, 804 px window, all 98 locales that carry the hint: at a floor of 11sp
-     * seven still clipped there - Hungarian 994 px, Greek 978, Tamil 1008, Malayalam 1098, Armenian 922,
-     * Georgian 1034, isiZulu 937, against 912 px available - so the floor was the defect, not the copy.
-     * Malayalam is the widest and needs 9.1sp, which is why the floor is 9sp: the smallest size that lets every
-     * locale show its whole sentence on the narrowest window we ship.
-     */
-    public static void fitHint(final EditText in, final String hint) {
-        in.setHint(hint);
-        in.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            public void onLayoutChange(View v, int left, int top, int right, int bottom, int ol, int ot, int or, int ob) {
-                int avail = in.getWidth() - in.getPaddingLeft() - in.getPaddingRight();
-                if (avail <= 0) return;
-                float density = in.getResources().getDisplayMetrics().scaledDensity;
-                float own = in.getTextSize();
-                TextPaint p = new TextPaint(in.getPaint());
-                float px = own;
-                while (px > 9f * density) {
-                    p.setTextSize(px);
-                    if (p.measureText(hint) <= avail) break;
-                    px -= 0.5f * density;
-                }
-                if (px > own) px = own;
-                if (in.getTag() != null && in.getTag() instanceof Integer && ((Integer) in.getTag()).intValue() == Math.round(px)) return;
-                in.setTag(Integer.valueOf(Math.round(px)));
-                if (px >= own - 0.01f) { in.setHint(hint); }
-                else {
-                    SpannableString ss = new SpannableString(hint);
-                    ss.setSpan(new AbsoluteSizeSpan(Math.round(px), false), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    in.setHint(ss);
-                }
-                reportEveryHint(in, avail, density, own);
-            }
-        });
-    }
-
-    /** Debug builds only: every locale's hint, measured on this device at this field's width.
-     *
-     * The fix above only proves the locale that happens to be showing. The German and Greek hints are longer
-     * than the English one, and the honest question is not "does English fit" but "does any of them clip at the
-     * 11sp floor on the narrowest window we ship". This measures all of them with the field's own paint on the
-     * device and writes one line per locale to the STASH log, which the smoke run already captures in full.
-     * It renders nothing and changes no view: a diagnostic that only speaks.
-     */
-    private static boolean hintReported = false;
-
-    private static void reportEveryHint(EditText in, int avail, float density, float own) {
-        try {
-            if (hintReported) return;
-            if ((in.getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
-            hintReported = true;
-            TextPaint p = new TextPaint(in.getPaint());
-            // Android sets text size in sp, and a person can raise the system font size: the same 15sp field
-            // becomes 15 x scaledDensity x fontScale pixels. So the same fit is asked at the system's largest
-            // setting and past it, from the same paint on the same field, rather than assumed to hold.
-            // 1.0 is the default, 1.3 is Android's Largest, 2.0 is past the setting on most builds and is
-            // recorded here for the case an OEM allows it.
-            float[] scales = new float[]{1f, 1.3f, 2f};
-            for (int si = 0; si < scales.length; si++) {
-                float scale = scales[si];
-                float ownS = own * scale;
-                float floorPx = 9f * density * scale;
-                for (String[] lang : L10n.LANGS) {
-                    String hint = L10n.load(in.getContext(), lang[0]).getProperty("home.paste_hint");
-                    if (hint == null || hint.length() == 0) hint = L10n.load(in.getContext(), "en").getProperty("home.paste_hint");
-                    float px = ownS;
-                    while (px > floorPx) {
-                        p.setTextSize(px);
-                        if (p.measureText(hint) <= avail) break;
-                        px -= 0.5f * density * scale;
-                    }
-                    p.setTextSize(px);
-                    float measured = p.measureText(hint);
-                    boolean fits = measured <= avail;
-                    android.util.Log.d("STASH", "hint fit " + lang[0] + " @font" + scale + ": " + (Math.round(px / (density * scale) * 10f) / 10f) + "sp of " + (Math.round(ownS / (density * scale) * 10f) / 10f) + "sp, measured " + Math.round(measured) + "px of " + avail + "px - " + (fits ? "FITS" : "CLIPPED-AT-FLOOR"));
-                }
-            }
-        } catch (Throwable t) {
-            android.util.Log.d("STASH", "hint fit report could not run: " + t);
-        }
     }
 }

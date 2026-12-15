@@ -3,7 +3,6 @@ package com.aethon.stash;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
-import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.Gravity;
@@ -20,9 +19,9 @@ import android.widget.VideoView;
 import java.io.File;
 
 public class PlayerActivity extends Activity {
-    private MediaPlayer mp;
-    private boolean playing = false;
     private final Handler h = new Handler();
+    private Runnable ticking;
+    private boolean gone = false;
     private SeekBar seek;
     private TextView time;
 
@@ -76,39 +75,39 @@ public class PlayerActivity extends Activity {
             pp.gravity = Gravity.CENTER_HORIZONTAL;
             play.setLayoutParams(pp);
             col.addView(play);
-            mp = new MediaPlayer();
-            try {
-                mp.setDataSource(f.getAbsolutePath());
-                mp.prepare();
-            } catch (Exception e) { finish(); return; }
-            seek.setMax(mp.getDuration());
+            // The sound is played by a service, so it carries on with the screen off or the app closed, with
+            // controls in the notification. This screen only shows what the service is doing and steers it.
+            final File playing = f;
+            AudioService.play(this, f);
             play.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (mp == null) return;
-                    if (mp.isPlaying()) { mp.pause(); play.setImageResource(R.drawable.ic_play); }
-                    else { mp.start(); play.setImageResource(R.drawable.ic_pause); }
+                    AudioService s = AudioService.get();
+                    if (s != null && playing.getAbsolutePath().equals(AudioService.currentPath())) s.toggle();
+                    else AudioService.play(PlayerActivity.this, playing);
                 }
             });
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                    if (fromUser && mp != null) mp.seekTo(p);
+                public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                    AudioService s = AudioService.get();
+                    if (fromUser && s != null && playing.getAbsolutePath().equals(AudioService.currentPath())) s.seekTo(p);
                 }
-                public void onStartTrackingTouch(SeekBar s) { }
-                public void onStopTrackingTouch(SeekBar s) { }
+                public void onStartTrackingTouch(SeekBar sb) { }
+                public void onStopTrackingTouch(SeekBar sb) { }
             });
-            mp.start();
-            play.setImageResource(R.drawable.ic_pause);
-            h.postDelayed(new Runnable() {
+            ticking = new Runnable() {
                 public void run() {
-                    if (mp != null) {
-                        try {
-                            seek.setProgress(mp.getCurrentPosition());
-                            time.setText(Fmt.duration(mp.getCurrentPosition() / 1000) + " / " + Fmt.duration(mp.getDuration() / 1000));
-                        } catch (Exception e) { }
+                    AudioService s = AudioService.get();
+                    if (s != null && playing.getAbsolutePath().equals(AudioService.currentPath())) {
+                        int dur = s.duration();
+                        if (dur > 0 && seek.getMax() != dur) seek.setMax(dur);
+                        seek.setProgress(s.position());
+                        time.setText(Fmt.duration(s.position() / 1000) + " / " + Fmt.duration(dur / 1000));
+                        play.setImageResource(s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play);
                     }
-                    h.postDelayed(this, 500);
+                    if (!gone) h.postDelayed(this, 500);
                 }
-            }, 500);
+            };
+            h.postDelayed(ticking, 300);
         }
 
         ImageView close = UI.icon(this, R.drawable.ic_close, Theme.onBackdrop(), 20);
@@ -125,10 +124,10 @@ public class PlayerActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        // The refresh loop must end with the screen. Audio is not stopped here on purpose: it belongs to the
+        // service, and the notification has the control that closes it.
+        gone = true;
+        h.removeCallbacksAndMessages(null);
         super.onDestroy();
-        if (mp != null) {
-            try { mp.stop(); mp.release(); } catch (Exception e) { }
-            mp = null;
-        }
     }
 }

@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'versionName to build (must contain "test" - a test build may not look like a shipping one)'
+        description: 'versionName to build. A name containing "test" makes build.sh produce a debuggable test APK, which the release workflow refuses; a shipping build carries no "test". Nothing in this workflow enforces either way - the rule lives in build.sh and in stash-release.yml, which is why this line now says what they do instead of the opposite.'
         required: true
         default: '1.0.5-test'
       version_code:

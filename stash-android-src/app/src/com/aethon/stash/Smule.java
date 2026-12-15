@@ -35,6 +35,8 @@ public final class Smule {
         c.setReadTimeout(20000);
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
         c.setInstanceFollowRedirects(true);
+        int code = c.getResponseCode();
+        if (code >= 400) { c.disconnect(); throw new Exception("HTTP Error " + code); }
         String html = readAll(c.getInputStream());
         c.disconnect();
 
@@ -49,6 +51,8 @@ public final class Smule {
         }
         if (t.url.length() == 0) throw new Exception(L10n.t("err_smule_format"));
         t.url = t.url.replace("\\/", "/");
+        // Cleartext traffic is off in this app, so a page that hands out an http link would fail on it.
+        if (t.url.startsWith("http://")) t.url = "https://" + t.url.substring(7);
         if (t.url.contains(".mp3")) t.ext = "mp3";
 
         Matcher om = OG_TITLE.matcher(html);
@@ -62,30 +66,56 @@ public final class Smule {
     }
 
     public static void download(Track t, File dir, String base, Engine.Tick tick) throws Exception {
+        download(t, dir, base, tick, null);
+    }
+
+    /**
+     * Writes to a ".part" file and renames it when it is whole, so a failed or stopped download leaves nothing
+     * that the library would show as a finished file. The task is checked on every block so Stop really stops.
+     */
+    public static void download(Track t, File dir, String base, Engine.Tick tick, Store.Task task) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(t.url).openConnection();
         c.setConnectTimeout(20000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13)");
-        c.connect();
-        long total = c.getContentLength();
-        InputStream in = c.getInputStream();
         File out = new File(dir, base + "." + t.ext);
-        FileOutputStream fos = new FileOutputStream(out);
-        byte[] buf = new byte[64 * 1024];
-        long got = 0;
-        int n;
-        int lastPct = -1;
-        while ((n = in.read(buf)) > 0) {
-            fos.write(buf, 0, n);
-            got += n;
-            if (total > 0 && tick != null) {
-                int p = (int) (got * 100 / total);
-                if (p != lastPct) { lastPct = p; tick.onTick(p, -1, ""); }
+        File part = new File(dir, base + "." + t.ext + ".part");
+        InputStream in = null;
+        FileOutputStream fos = null;
+        boolean ok = false;
+        try {
+            c.connect();
+            int code = c.getResponseCode();
+            if (code >= 400) throw new Exception("HTTP Error " + code);
+            long total = c.getContentLength();
+            in = c.getInputStream();
+            if (!dir.exists()) dir.mkdirs();
+            fos = new FileOutputStream(part);
+            byte[] buf = new byte[64 * 1024];
+            long got = 0;
+            int n;
+            int lastPct = -1;
+            while ((n = in.read(buf)) > 0) {
+                if (task != null && task.stop) throw new Exception("stopped");
+                fos.write(buf, 0, n);
+                got += n;
+                if (total > 0 && tick != null) {
+                    int p = (int) (got * 100 / total);
+                    if (p != lastPct) { lastPct = p; tick.onTick(p, -1, ""); }
+                }
             }
+            fos.flush();
+            fos.close();
+            fos = null;
+            if (out.exists()) out.delete();
+            if (!part.renameTo(out)) throw new Exception("could not save the file");
+            ok = true;
+        } finally {
+            try { if (fos != null) fos.close(); } catch (Exception e) { }
+            try { if (in != null) in.close(); } catch (Exception e) { }
+            c.disconnect();
+            if (!ok) part.delete();
         }
-        fos.close();
-        in.close();
-        c.disconnect();
         if (tick != null) tick.onTick(100, -1, "");
     }
 

@@ -126,11 +126,11 @@ public final class SheetStates {
             live.line.setMaxLines(2);
             card.addView(live.line);
             card.addView(UI.spacer(a, 14));
-            TextView stop = UI.button(a, L10n.t("queue.cancel"), false);
+            TextView stop = UI.button(a, L10n.t("queue.pause"), false);
             stop.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    Engine.cancel(t.id);
                     t.state = Store.STOPPED;
+                    Engine.stop(t);
                     Store.save();
                     h.postDelayed(loop[0], 50);
                 }
@@ -184,16 +184,21 @@ public final class SheetStates {
             acts.addView(share);
             card.addView(acts);
         } else {
-            String why = t.error == null || t.error.length() == 0 ? L10n.t("err_generic") : FormatSheet.shortErr(t.error);
+            final boolean paused = st == SheetLogic.STOPPED;
+            String why = paused ? L10n.t("queue.stopped")
+                    : (t.error == null || t.error.length() == 0 ? L10n.t("err_generic") : FormatSheet.shortErr(t.error));
             TextView err = UI.text(a, why, 12, Theme.danger(), false);
             err.setMaxLines(4);
             card.addView(err);
             card.addView(UI.spacer(a, 14));
-            TextView retry = UI.button(a, L10n.t("queue.retry"), true);
+            TextView retry = UI.button(a, paused ? L10n.t("queue.resume") : L10n.t("queue.retry"), true);
             retry.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     t.state = Store.QUEUED;
-                    t.pct = 0;
+                    if (!paused) t.pct = 0;
+                    t.stop = false;
+                    t.attempts = 0;
+                    t.retryAt = 0;
                     t.error = "";
                     t.line = "";
                     Store.save();

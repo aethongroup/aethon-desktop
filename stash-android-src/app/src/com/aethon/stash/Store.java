@@ -4,13 +4,14 @@ import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class Store {
     public static final int QUEUED = 0, RUNNING = 1, DONE = 2, FAILED = 3, STOPPED = 4;
 
-    public static final List<Task> tasks = new ArrayList<Task>();
+    /** Read by the screens and written by the download threads, so a plain list is not safe here. */
+    public static final List<Task> tasks = new CopyOnWriteArrayList<Task>();
     private static Context app;
 
     public static class Task {
@@ -24,20 +25,27 @@ public final class Store {
         public boolean audio = false;
         public boolean merge = false;
         public String videoFormat = "";
-        public String line = "";
+        public volatile String line = "";
         /** Which stage the engine last said it was in: downloading, converting, or nothing yet. */
-        public String phase = "";
+        public volatile String phase = "";
         /** When the engine last said anything. Zero means "no word yet", not "ancient". */
-        public long touched = 0;
+        public volatile long touched = 0;
         public String audioFormat = "";
         public String dir = "";
         public String base = "";
-        public String path = "";
-        public long total = 0;
-        public float pct = 0f;
-        public int state = QUEUED;
-        public String error = "";
+        public volatile String path = "";
+        public volatile long total = 0;
+        public volatile float pct = 0f;
+        public volatile int state = QUEUED;
+        public volatile String error = "";
         public long created = 0;
+        /** How many times a failure has been retried by itself, and when the next try may start. */
+        public int attempts = 0;
+        public long retryAt = 0;
+        /** The name is not known yet (a pasted batch): the title is read just before the download starts. */
+        public boolean late = false;
+        /** Set when the person or the network policy stops this task, so every download path can see it. Not saved. */
+        public volatile boolean stop = false;
 
         public JSONObject toJson() {
             JSONObject o = new JSONObject();
@@ -49,6 +57,7 @@ public final class Store {
                 o.put("error", error); o.put("created", created); o.put("audio", audio);
                 o.put("merge", merge); o.put("videoFormat", videoFormat); o.put("audioFormat", audioFormat);
                 o.put("line", line);
+                o.put("attempts", attempts); o.put("retryAt", retryAt); o.put("late", late);
             } catch (Exception e) { }
             return o;
         }
@@ -63,6 +72,7 @@ public final class Store {
             t.error = o.optString("error"); t.created = o.optLong("created"); t.audio = o.optBoolean("audio", false);
             t.merge = o.optBoolean("merge", false); t.videoFormat = o.optString("videoFormat");
             t.audioFormat = o.optString("audioFormat"); t.line = o.optString("line");
+            t.attempts = o.optInt("attempts", 0); t.retryAt = o.optLong("retryAt", 0); t.late = o.optBoolean("late", false);
             return t;
         }
     }
@@ -72,12 +82,28 @@ public final class Store {
         tasks.clear();
         try {
             JSONArray a = new JSONArray(Prefs.queue(c));
-            for (int i = 0; i < a.length(); i++) tasks.add(Task.fromJson(a.getJSONObject(i)));
+            for (int i = 0; i < a.length(); i++) {
+                Task t = Task.fromJson(a.getJSONObject(i));
+                // A task saved as running belongs to a process that no longer exists. Left as it was, it
+                // would show as downloading for ever and keep the service and its notification alive.
+                if (t.state == RUNNING) t.state = QUEUED;
+                tasks.add(t);
+            }
         } catch (Exception e) { }
     }
 
-    public static void save() {
+    private static volatile long lastSave = 0;
+
+    /** For progress ticks: the queue is written at most every two seconds, not on every line the engine prints. */
+    public static void saveThrottled() {
+        long now = System.currentTimeMillis();
+        if (now - lastSave < 2000) return;
+        save();
+    }
+
+    public static synchronized void save() {
         if (app == null) return;
+        lastSave = System.currentTimeMillis();
         JSONArray a = new JSONArray();
         for (int i = 0; i < tasks.size(); i++) a.put(tasks.get(i).toJson());
         Prefs.queue(app, a.toString());

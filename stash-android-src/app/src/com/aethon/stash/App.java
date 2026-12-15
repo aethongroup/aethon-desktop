@@ -21,6 +21,9 @@ public class App extends Application {
                 NotificationChannel ch = new NotificationChannel("downloads", getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW);
                 ch.setShowBadge(false);
                 nm.createNotificationChannel(ch);
+                NotificationChannel pb = new NotificationChannel("playback", getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW);
+                pb.setShowBadge(false);
+                nm.createNotificationChannel(pb);
             }
         }
         try { Store.load(this); } catch (Throwable t) { }

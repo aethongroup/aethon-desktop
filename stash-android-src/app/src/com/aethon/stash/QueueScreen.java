@@ -108,6 +108,8 @@ public class QueueScreen {
         String meta = t.tag + " · " + state;
         if (t.total > 0) meta += " · " + Fmt.bytes(t.total);
         if (t.state == Store.FAILED && t.error != null && t.error.length() > 0) meta += "\n" + FormatSheet.shortErr(t.error);
+        if (t.state == Store.QUEUED && t.line != null && t.line.length() > 0
+                && (t.retryAt > System.currentTimeMillis() || t.line.equals(L10n.t("queue.wait_wifi")))) meta += "\n" + t.line;
         return meta;
     }
 
@@ -184,11 +186,11 @@ public class QueueScreen {
             LinearLayout acts = UI.row(a);
             acts.setPadding(0, UI.dp(10), 0, 0);
             if (t.state == Store.RUNNING || t.state == Store.QUEUED) {
-                TextView stop = UI.button(a, L10n.t("queue.cancel"), false);
+                TextView stop = UI.button(a, L10n.t("queue.pause"), false);
                 stop.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
-                        Engine.cancel(t.id);
                         t.state = Store.STOPPED;
+                        Engine.stop(t);
                         Store.save();
                         lastSig = null;
                         render();
@@ -204,11 +206,16 @@ public class QueueScreen {
                 });
                 acts.addView(open);
             } else {
-                TextView retry = UI.button(a, L10n.t("queue.retry"), false);
+                final boolean paused = t.state == Store.STOPPED;
+                TextView retry = UI.button(a, paused ? L10n.t("queue.resume") : L10n.t("queue.retry"), paused);
                 retry.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         t.state = Store.QUEUED;
-                        t.pct = 0;
+                        // A paused download carries on from the part already on disk; a failed one starts clean.
+                        if (!paused) t.pct = 0;
+                        t.stop = false;
+                        t.attempts = 0;
+                        t.retryAt = 0;
                         t.error = "";
                         Store.save();
                         DownloadService.start(a, t.id);

@@ -36,12 +36,15 @@ public final class Engine {
     private static volatile String version = "";
     private static volatile String ffmpegPath = "";
     private static volatile String step = "not started";
+    /** The engine's own debug output is for builds that can be debugged; a release prints only what a person needs. */
+    private static volatile boolean verbose = false;
 
     /** Returns true only when the engine has answered for itself. */
     public static synchronized boolean init(Context c) {
         if (ready) return true;
         if (error.length() > 0) return false;
         error = "";
+        try { verbose = (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; } catch (Throwable t) { verbose = false; }
         version = "";
         ffmpegPath = "";
 
@@ -99,6 +102,8 @@ public final class Engine {
         Log.d(TAG, "ffmpeg: " + (ff == null ? "no executable in the payload - conversion formats are off" : ff.getAbsolutePath()));
 
         step = "ready";
+        // A timeout may have written an error while the unpack was still running; it did finish.
+        error = "";
         ready = true;
         Log.d(TAG, "engine ready, version=" + version + " after " + (System.currentTimeMillis() - tv) + "ms of version probing");
         return true;
@@ -232,7 +237,7 @@ public final class Engine {
         r.addOption("--no-progress");
         // Verbose on purpose while nothing has been proven on a device: with it the engine says
         // what it is doing line by line, and a stall names its own step instead of going silent.
-        r.addOption("--verbose");
+        if (verbose) r.addOption("--verbose");
         r.addOption("--dump-single-json");
         killProbe();
         final String pid = "probe-" + System.currentTimeMillis();
@@ -265,7 +270,8 @@ public final class Engine {
         } catch (Throwable t) {
             // The call threw while the child may still be running: do not leave it behind.
             killProbe();
-            throw t;
+            String m = t.getMessage();
+            throw new Exception(m == null || m.length() == 0 ? t.toString() : ErrorText.pick(m));
         } finally {
             done.set(true);
             if (pid.equals(probeId)) probeId = "";
@@ -274,7 +280,7 @@ public final class Engine {
         String err = resp.getErr() == null ? "" : resp.getErr();
         Log.d(TAG, "probe exit=" + resp.getExitCode() + " out=" + out.length() + "B err=[" + firstLine(err) + "]");
         if (resp.getExitCode() != 0) {
-            String why = firstLine(err);
+            String why = ErrorText.pick(err);
             throw new Exception(why.length() > 0 ? why : "the engine exited " + resp.getExitCode());
         }
         VideoInfo info = parseInfo(out);
@@ -311,6 +317,7 @@ public final class Engine {
         // Audio first: the audio container decides which video container can be joined to it.
         Log.d(TAG, "merge audio: " + t.audioFormat);
         runOne(t.url, t.audioFormat, dir, aBase, t.id + "-a", scale(tick, 0f, 30f));
+        if (t.stop) throw new Exception("stopped");
         File a = find(dir, aBase);
         if (a == null) throw new Exception("the audio stream did not download");
         Log.d(TAG, "audio ok: " + a.getName() + " " + a.length() + " bytes, file says " + Remux.describe(a));
@@ -320,6 +327,7 @@ public final class Engine {
         Log.d(TAG, "merge video: " + vFormat);
         runOne(t.url, vFormat, dir, vBase, t.id + "-v", scale(tick, 30f, 85f));
         File v = find(dir, vBase);
+        if (t.stop) { a.delete(); if (v != null) v.delete(); throw new Exception("stopped"); }
         if (v == null) {
             a.delete();
             throw new Exception("the video stream did not download");
@@ -406,7 +414,117 @@ public final class Engine {
         return best;
     }
 
+    private static boolean extrasWanted(Context c, Store.Task t) {
+        if (!ffmpegAvailable()) return false;
+        return Prefs.embedMeta(c) || Prefs.embedThumb(c) || (Prefs.subs(c) && !t.audio);
+    }
+
+    /** Subtitle languages: the app's own language and English, as patterns so "en" also takes "en-US". */
+    static String subLangs(String appCode) {
+        String base = appCode == null || appCode.length() == 0 ? "en" : appCode.split("-")[0];
+        return "en".equals(base) ? "en.*" : base + ".*,en.*";
+    }
+
+    private static boolean embedFailure(String m) {
+        if (m == null) return false;
+        String low = m.toLowerCase(java.util.Locale.ROOT);
+        return low.contains("ffmpeg") || low.contains("thumbnail") || low.contains("embed") || low.contains("subtitle")
+                || low.contains("postprocess") || low.contains("conversion failed") || low.contains("atomicparsley") || low.contains("mutagen");
+    }
+
+    /**
+     * Downloads with the extras the person turned on. If the extras are what broke it (a thumbnail the container
+     * cannot hold, a subtitle track it cannot take), the file is fetched again without them rather than lost.
+     */
     public static void download(Context c, Store.Task t, final Tick tick) throws Exception {
+        boolean extras = extrasWanted(c, t);
+        try {
+            downloadOnce(c, t, tick, extras);
+        } catch (Throwable e) {
+            String m = e.getMessage();
+            if (t.stop || !extras || !embedFailure(m)) {
+                if (e instanceof Exception && (m == null || m.length() == 0 || m.indexOf('\n') < 0)) throw (Exception) e;
+                throw new Exception(m == null || m.length() == 0 ? e.toString() : ErrorText.pick(m));
+            }
+            Log.d(TAG, "extras failed, trying again without them: " + ErrorText.pick(m));
+            downloadOnce(c, t, tick, false);
+        }
+    }
+
+    /** Stops every process this task may have started: the plain download and both halves of a joined one. */
+    public static void stop(Store.Task t) {
+        if (t == null) return;
+        t.stop = true;
+        cancel(t.id);
+        cancel(t.id + "-a");
+        cancel(t.id + "-v");
+    }
+
+    /** The title of one link, read before its download starts. Empty when it cannot be had. */
+    public static String quickTitle(String url) {
+        if (!ready) return "";
+        try {
+            YoutubeDLRequest r = new YoutubeDLRequest(url);
+            r.addOption("--no-playlist");
+            r.addOption("--no-warnings");
+            r.addOption("--socket-timeout", "20");
+            r.addOption("--retries", "2");
+            r.addOption("--print", "%(title)s");
+            YoutubeDLResponse resp = YoutubeDL.getInstance().execute(r);
+            if (resp.getExitCode() != 0) return "";
+            String out = resp.getOut() == null ? "" : resp.getOut().trim();
+            int nl = out.indexOf('\n');
+            if (nl > 0) out = out.substring(0, nl);
+            out = out.trim();
+            return "NA".equals(out) ? "" : out;
+        } catch (Throwable t) {
+            Log.d(TAG, "quick title failed: " + msg(t));
+            return "";
+        }
+    }
+
+    private static volatile String playlistId = "";
+
+    public static void killPlaylist() {
+        String id = playlistId;
+        if (id.length() == 0) return;
+        playlistId = "";
+        cancel(id);
+    }
+
+    /** The entries of a playlist link, without opening each one. */
+    public static java.util.List<PlaylistLogic.Item> probePlaylist(String url) throws Exception {
+        if (!ready) throw new Exception(L10n.t("err_engine") + " " + error);
+        YoutubeDLRequest r = new YoutubeDLRequest(url);
+        r.addOption("--flat-playlist");
+        r.addOption("--no-warnings");
+        r.addOption("--playlist-end", "200");
+        r.addOption("--socket-timeout", "20");
+        r.addOption("--retries", "2");
+        r.addOption("--print", PlaylistLogic.PRINT);
+        killPlaylist();
+        final String pid = "plist-" + System.currentTimeMillis();
+        playlistId = pid;
+        YoutubeDLResponse resp;
+        try {
+            resp = YoutubeDL.getInstance().execute(r, pid, new Function3<Float, Long, String, Unit>() {
+                public Unit invoke(Float pct, Long eta, String line) { return Unit.INSTANCE; }
+            });
+        } catch (Throwable t) {
+            String m = t.getMessage();
+            throw new Exception(m == null || m.length() == 0 ? t.toString() : ErrorText.pick(m));
+        } finally {
+            if (pid.equals(playlistId)) playlistId = "";
+        }
+        java.util.List<PlaylistLogic.Item> items = PlaylistLogic.parse(resp.getOut());
+        if (items.isEmpty()) {
+            String why = ErrorText.pick(resp.getErr());
+            throw new Exception(why.length() > 0 ? why : "nothing was found in this list");
+        }
+        return items;
+    }
+
+    private static void downloadOnce(Context c, Store.Task t, final Tick tick, boolean extras) throws Exception {
         if (!ready) throw new Exception(L10n.t("err_engine") + " " + error);
         File dir = new File(t.dir);
         if (!dir.exists()) dir.mkdirs();
@@ -426,6 +544,26 @@ public final class Engine {
             } else if (t.audio && "m4a".equals(t.container)) {
                 r.addOption("-x");
                 r.addOption("--audio-format", "m4a");
+            }
+            // A pair of streams is joined into an MP4 the phone and WhatsApp can play, and the sort prefers
+            // H.264 and AAC at the chosen size, because VP9 and Opus would otherwise end up in WebM or MKV.
+            if (!t.audio && "mp4".equals(t.container) && t.format != null && t.format.indexOf('+') > 0) {
+                r.addOption("--merge-output-format", "mp4");
+                r.addOption("-S", "res,vcodec:h264,acodec:m4a");
+            }
+            if (extras) {
+                if (Prefs.embedMeta(c)) r.addOption("--embed-metadata");
+                String ct = t.container == null ? "" : t.container;
+                boolean holdsArt = "mp4".equals(ct) || "m4a".equals(ct) || "mp3".equals(ct);
+                if (Prefs.embedThumb(c) && holdsArt) {
+                    r.addOption("--embed-thumbnail");
+                    r.addOption("--convert-thumbnails", "jpg");
+                }
+                if (Prefs.subs(c) && !t.audio) {
+                    r.addOption("--write-subs");
+                    r.addOption("--sub-langs", subLangs(L10n.code()));
+                    r.addOption("--embed-subs");
+                }
             }
         }
         Function3<Float, Long, String, Unit> cb = new Function3<Float, Long, String, Unit>() {
@@ -470,7 +608,8 @@ public final class Engine {
 
     public static String update(Context c) throws Exception {
         Object st = YoutubeDL.getInstance().updateYoutubeDL(c, YoutubeDL.UpdateChannel._STABLE);
-        version = YoutubeDL.getInstance().versionName(c);
+        String v = YoutubeDL.getInstance().versionName(c);
+        if (v != null && v.length() > 0) version = v;
         return String.valueOf(st);
     }
 }
