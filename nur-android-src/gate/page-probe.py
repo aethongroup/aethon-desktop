@@ -522,6 +522,29 @@ THEME_SWITCH = r"""
 })()
 """
 
+# The player's own clock. The gate used to wait for a "probe=player" line in logcat and nothing has
+# ever written one: the page's only report through NurProbe is home-painted, so the row that measures
+# playback could only ever end COULD-NOT-RUN. This asks the page the two questions the logcat form
+# expected - currentTime and Date.now(), three seconds apart - of the audio element carrying a source.
+# It judges nothing; the gate keeps its own bar.
+PLAYER = r"""
+(() => {
+  const pick = () => Array.from(document.querySelectorAll('audio'))
+    .filter(a => a && (a.currentSrc || a.src))[0] || null;
+  const a = pick();
+  if (!a) {
+    return { found: false, why: 'no audio element in the page carries a source',
+             audios: document.querySelectorAll('audio').length };
+  }
+  const t0 = a.currentTime, w0 = Date.now();
+  return new Promise(res => setTimeout(() => {
+    res({ found: true, src: String(a.currentSrc || a.src || ''), paused: !!a.paused,
+          ready: a.readyState, t0: t0, at0: w0, t1: a.currentTime, at1: Date.now(),
+          err: (a.error && a.error.code) || null });
+  }, 3000));
+})()
+"""
+
 
 def main():
     args = sys.argv[1:]
@@ -531,7 +554,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print("usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|press-download|eval JS")
+        print("usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|player|press-download|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -565,6 +588,8 @@ def main():
         out = page.ev(LANG_SWITCH)
     elif cmd == "play":
         out = page.ev(PLAY)
+    elif cmd == "player":
+        out = page.ev(PLAYER)
     elif cmd == "press-download":
         out = page.ev(PRESS_DOWNLOAD)
     elif cmd == "lang-set":

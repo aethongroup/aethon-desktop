@@ -580,54 +580,48 @@ if [ "$QROUTE" = 1 ]; then
           adb shell input tap "$1" "$2"
         fi ;;
     esac
-    # Polled after either path pressed something: the page's own press and a tap at the tree's
-    # coordinates land in the same place, and the reading that matters is the player's clock either way.
-    for i in $(seq 1 12); do
-      adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
-      if grep -q "probe=player t1=" "$LOG"; then QPLAY=1; break; fi
-      sleep 2
+    # The page's own clock, asked of the page. Until 2026-12-15 this row waited for a
+    # "probe=player t1=" line in logcat, and nothing in this tree or in nur-web has ever
+    # emitted one: the page's only report through NurProbe is home-painted (app.js:2964),
+    # so this row could only ever end COULD-NOT-RUN on every build, whatever the app did.
+    # page-probe.py reads the audio element's currentTime twice over the same window the
+    # logcat form used, so the numbers and the bar below are unchanged.
+    QPL=""
+    for i in 1 2 3; do
+      QPL=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" player 2>/dev/null) || true
+      case "$QPL" in *'"found": true'*|*'"found":true'*) QPLAY=1; break ;; esac
+      sleep 4
     done
   fi
 fi
-grep -E "probe=player" "$LOG" | tail -6 || true
 if [ -n "$QPLAY" ]; then
-  # Both numbers are the page's own: the player's clock at two moments, and Date.now() at those same
-  # moments. A clock that advanced by a fraction of the wall time it took is a player stalling, and that
-  # is the one reading this row is allowed to call a failure.
-  T0=$(grep -o "probe=player t0=[0-9.]* at=[0-9]*" "$LOG" | tail -1)
-  T1=$(grep -o "probe=player t1=[0-9.]* at=[0-9]*" "$LOG" | tail -1)
-  QSRC=$(grep "probe=player t1=" "$LOG" | tail -1 | grep -o "src=[^ ]*" | cut -d= -f2-)
-  READ=$(printf '%s\n%s\n' "$T0" "$T1" | awk '
-    { v=""; w=""
-      for (i=1;i<=NF;i++) { if ($i ~ /^t[01]=/) { split($i,a,"="); v=a[2] } if ($i ~ /^at=/) { split($i,b,"="); w=b[2] } }
-      if (NR==1) { a0=v; w0=w } else { a1=v; w1=w } }
-    END { if (a0=="" || a1=="") print "nan nan"; else printf "%.0f %.0f\n", (a1-a0)*1000, (w1-w0) }')
-  set -- $READ
-  A=${1:-nan}; W=${2:-nan}
+  printf '%s' "$QPL" > /tmp/nur-player.json
+  QREAD=$(python3 - /tmp/nur-player.json <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    print('%.0f %.0f %s %s %s %s' % ((d['t1'] - d['t0']) * 1000, d['at1'] - d['at0'],
+          (d.get('src') or '-')[:90], d.get('paused'), d.get('ready'), d.get('err')))
+except Exception as e:
+    print('nan nan - - - %s' % e)
+PY
+)
+  read -r A W QSRC QPAUSED QREADY QERR <<< "$QREAD"
+  A=${A:-nan}; W=${W:-nan}
   if [ "$A" = "nan" ]; then
-    echo "NOT MEASURED: the player reported a source but not two clock readings, so nothing here measures playback"
+    echo "NOT MEASURED: the page answered with a player that carries no two clock readings, so nothing here measures playback: $QREAD"
   elif [ "$(awk -v a="$A" -v w="$W" 'BEGIN{print (a>=1500 && w>0)?1:0}')" = 1 ]; then
-    echo "PASS: the player's clock moved ${A}ms while ${W}ms of wall time passed, from ${QSRC:-no src reported}"
+    echo "PASS: the player's clock moved ${A}ms while ${W}ms of wall time passed, from ${QSRC}"
     echo "      that is the player advancing, not a person hearing it - this row measures the clock, because an emulator with no audio device has nothing else to offer"
   elif [ "$(awk -v w="$W" 'BEGIN{print (w>=3000)?1:0}')" = 1 ]; then
-    fail "the player held a source and its clock did not move: ${A}ms of audio in ${W}ms of wall time, from ${QSRC:-no src reported}"
+    fail "the player held a source and its clock did not move: ${A}ms of audio in ${W}ms of wall time, from ${QSRC} (paused=${QPAUSED} readyState=${QREADY} err=${QERR})"
   else
     echo "NOT MEASURED: the player's clock moved ${A}ms in only ${W}ms of wall time, too short a window to judge"
   fi
 else
-  # Read the line once, then ask it two questions. The old form compared QERR against a 'none'
-  # fallback, so a log that carried no err= at all looked like a log that carried an error, and the
-  # run failed a row for a player that had simply not said anything yet.
-  QLINE=$(grep -E "probe=player=waiting" "$LOG" | tail -1)
-  QERR=$(printf '%s' "$QLINE" | grep -o "err=[^ ]*" | cut -d= -f2-)
-  if [ -n "$QLINE" ] && [ -n "$QERR" ]; then
-    echo "NOT MEASURED: the ayah was pressed and the player took a source, but it reported err=$QERR before it played, so this run cannot say whether the recitation decodes"
-  elif [ -n "$QLINE" ]; then
-    fail "the ayah's listen button was pressed and the player took a source, but it never started: $QLINE"
-  else
-    echo "NOT MEASURED: the page's player never took a source after an ayah was pressed - on a run with no network that is expected for a surah the APK does not carry - so there was nothing to measure. What the page said instead:"
-    grep -E "probe=player|probe=audio" "$LOG" | tail -4 || true
-  fi
+  echo "NOT MEASURED: the page named no player carrying a source after an ayah was pressed - on a run with no network that is expected for a surah the APK does not carry - so there was nothing to measure. What the page said instead:"
+  printf '%s\n' "$QPL" | head -2
+  grep -E "probe=audio|probe=player" "$LOG" 2>/dev/null | tail -4 || true
 fi
 
 echo "--- back: from a story, twice, and then at the root"
