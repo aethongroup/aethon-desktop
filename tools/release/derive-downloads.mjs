@@ -2510,7 +2510,7 @@ function productSection(product) {
    «مترفعش في الموقع» about the first and held the second off the store until he says.
    So the page carries exactly the products named here. A route with no entry here is reachable and is
    named nowhere on this page - no row, no heading, no note. Adding a product to the store is this line. */
-const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
+const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat', 'alhayat-room', 'stash', 'orion', 'ferry'];
 /* A name here that the router does not know is a typo that would silently drop a product from the
    store, so it stops the run instead. The test is a function because --self-test drives it: a refusal
    nobody has seen fire is a refusal that may not work. */
