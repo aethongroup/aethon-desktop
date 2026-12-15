@@ -280,7 +280,24 @@ fi
     unmeasured "$perm was not driven: the app's own permission rows were never reached"
     continue
   fi
-  ui_dump "before-$perm"
+  # The previous permission can leave Android's dialog on screen. Prove we are back
+  # on CORTEX Settings before evaluating a different app row, using a fresh dump.
+  if ! adb shell rm -f /sdcard/cortex-before.xml \
+      || ! adb shell uiautomator dump /sdcard/cortex-before.xml > "ev/before-dump-$perm.txt" 2>&1 \
+      || ! adb pull /sdcard/cortex-before.xml "ev/ui-before-$perm.xml" >> "ev/before-dump-$perm.txt" 2>&1; then
+    unmeasured "$perm was not driven: could not read the current screen"
+    continue
+  fi
+  screen_rc=0
+  python3 cortex-android-src/gate/permission-sheet.py screen "ev/ui-before-$perm.xml" || screen_rc=$?
+  if [ "$screen_rc" = 3 ]; then
+    unmeasured "$perm was not driven: Android's previous permission dialog still covers CORTEX"
+    continue
+  elif [ "$screen_rc" != 0 ]; then
+    unmeasured "$perm was not driven: CORTEX's own Permissions screen was not visible in the fresh dump"
+    continue
+  fi
+  note "CORTEX Permissions is visible before $perm"
   if ! out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts"); then
     unmeasured "$perm was not driven: no row labelled '$words' with an action of its own in ev/ui-before-$perm.xml"
     continue

@@ -41,6 +41,13 @@ try:
     root = ET.parse(sys.argv[2]).getroot()
 except (OSError, ET.ParseError):
     sys.exit(2)
+if sys.argv[1] == 'screen':
+    nodes = list(root.iter('node'))
+    if any(n.get('package') in CONTROLLERS and rect(n) for n in nodes):
+        sys.exit(3)
+    visible = any(n.get('package') == 'com.aethon.omniverse' and rect(n)
+                  and labels(n) & {'permissions', 'الأذونات', 'الاذونات'} for n in nodes)
+    sys.exit(0 if visible else 1)
 if sys.argv[1] == 'grant':
     result = list(grant(root))
 else:
