@@ -313,12 +313,15 @@
   }
  ],
  "page": {
-  "bytes": 432420,
-  "sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
+  "bytes": 432719,
+  "sha256": "13dddd877ebfcd0152b7532601a67f1ace58af8dc0301e25aeaef367f70cada0",
   "fetched_at": "2026-12-15T00:39:59Z",
   "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
-  "served_sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9"
+  "verified": false,
+  "declared_sha256": "13dddd877ebfcd0152b7532601a67f1ace58af8dc0301e25aeaef367f70cada0",
+  "served_sha256": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
+  "served_sha256_before_deploy": "44be8de1c5ede36912b2eece66fd5ab99447976a339156bdd873da10e63b92b9",
+  "declared_by": "clean console build with only the account rename field added",
+  "note": "sha256 and declared_sha256 name the page this tree builds; served_sha256 remains the last HTTPS measurement until deploy verifies the new page"
  }
 }
