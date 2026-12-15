@@ -37,7 +37,9 @@ export async function derive(routerPath = ROUTER) {
   try {
     const R = await import(pathToFileURL(shimPath).href + '?v=' + process.pid);
     const out = {};
+    const raw = {};
     for (const [product, fam] of Object.entries(R.PRODUCTS)) {
+      raw[product] = Object.fromEntries(Object.entries(fam).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
       const row = {};
       for (const os of PLATFORMS) {
         const p = R.prefixesFor(fam, os);
@@ -45,7 +47,7 @@ export async function derive(routerPath = ROUTER) {
       }
       out[product] = row;
     }
-    return out;
+    return { families: out, raw };
   } finally {
     try { writeFileSync(shimPath, ''); } catch { /* best effort */ }
   }
@@ -70,9 +72,9 @@ export function compare(record, router) {
 const FIX = 'regenerate it with: node tools/release/router-families.mjs --write';
 
 async function main() {
-  const router = await derive();
+  const { families: router, raw } = await derive();
   if (process.argv.includes('--write')) {
-    writeFileSync(RECORD, JSON.stringify({ generated: new Date().toISOString(), families: router }, null, 2) + '\n');
+    writeFileSync(RECORD, JSON.stringify({ generated: new Date().toISOString(), families: router, raw }, null, 2) + '\n');
     console.log(`wrote ${Object.keys(router).length} product(s) to ${RECORD}`);
     return 0;
   }

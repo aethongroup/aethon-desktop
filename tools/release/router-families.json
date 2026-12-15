@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15T05:58:25.899Z",
+  "generated": "2026-12-15T05:59:29.488Z",
   "families": {
     "forge": {
       "windows": [
@@ -347,6 +347,203 @@
         "ferry-v"
       ],
       "web": null
+    }
+  },
+  "raw": {
+    "forge": {
+      "desk": [
+        "forge-desktop-v"
+      ],
+      "mac": [
+        "forge-mac-v"
+      ],
+      "android": [
+        "forge-android-v",
+        "forge-v"
+      ],
+      "web": [
+        "forge-web-v"
+      ]
+    },
+    "eon": {
+      "desk": [
+        "eon-desktop-v"
+      ],
+      "mac": [
+        "eon-mac-v",
+        "eon-desktop-v"
+      ],
+      "android": [
+        "eon-android-v"
+      ],
+      "web": [
+        "eon-web-v"
+      ]
+    },
+    "lucid": {
+      "desk": [
+        "lucid-desktop-v"
+      ],
+      "linux": [
+        "lucid-desktop-linux-v"
+      ],
+      "win": [
+        "lucid-desktop-win-v"
+      ],
+      "mac": [
+        "lucid-mac-v",
+        "lucid-desktop-mac-v"
+      ],
+      "android": [
+        "lucid-android-v"
+      ],
+      "web": [
+        "lucid-web-v"
+      ]
+    },
+    "ident": {
+      "desk": [
+        "ident-v",
+        "sentrix-v"
+      ],
+      "mac": [
+        "ident-mac-v",
+        "sentrix-mac-v",
+        "ident-v",
+        "sentrix-v"
+      ],
+      "android": [
+        "ident-android-v",
+        "sentrix-android-v"
+      ],
+      "web": [
+        "ident-web-v",
+        "sentrix-web-v"
+      ]
+    },
+    "prism": {
+      "desk": [
+        "prism-v",
+        "prism-desktop-v"
+      ],
+      "mac": [
+        "prism-mac-v"
+      ],
+      "android": [
+        "prism-android-v"
+      ],
+      "web": [
+        "prism-web-v"
+      ]
+    },
+    "cortex": {
+      "desk": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "mac": [
+        "cortex-desktop-v",
+        "omniverse-v"
+      ],
+      "android": [
+        "cortex-android-v"
+      ],
+      "web": null
+    },
+    "redline": {
+      "repo": "aethongroup/redline-downloads",
+      "desk": [
+        "v"
+      ],
+      "mac": [
+        "v"
+      ],
+      "android": [
+        "v"
+      ],
+      "web": null
+    },
+    "almahdy": {
+      "desk": null,
+      "mac": null,
+      "android": [
+        "almahdy-android-v"
+      ],
+      "web": null
+    },
+    "stash": {
+      "desk": null,
+      "mac": null,
+      "android": [
+        "stash-android-v"
+      ],
+      "web": null
+    },
+    "nur": {
+      "desk": [
+        "nur-desktop-v"
+      ],
+      "mac": [
+        "nur-desktop-v"
+      ],
+      "android": [
+        "nur-android-v"
+      ],
+      "web": null
+    },
+    "alhayat": {
+      "desk": [
+        "alhayat-desktop-v"
+      ],
+      "mac": [
+        "alhayat-desktop-v"
+      ],
+      "android": [
+        "alhayat-android-v"
+      ],
+      "web": null
+    },
+    "orion": {
+      "desk": [
+        "orion-desktop-v"
+      ],
+      "mac": [
+        "orion-desktop-v"
+      ],
+      "android": [
+        "orion-android-v"
+      ],
+      "web": null
+    },
+    "orion-sim": {
+      "desk": [
+        "orion-sim-v"
+      ],
+      "mac": null,
+      "android": null,
+      "web": null,
+      "hidden": true
+    },
+    "cortex-full": {
+      "desk": null,
+      "mac": null,
+      "android": [
+        "cortex-full-android-v"
+      ],
+      "web": null,
+      "hidden": true
+    },
+    "ferry": {
+      "desk": [
+        "ferry-v"
+      ],
+      "mac": null,
+      "android": [
+        "ferry-android-v",
+        "ferry-v"
+      ],
+      "web": null,
+      "hidden": true
     }
   }
 }
