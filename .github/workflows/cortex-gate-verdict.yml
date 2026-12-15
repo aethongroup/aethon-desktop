@@ -32,6 +32,10 @@ permissions:
 jobs:
   verdict:
     runs-on: ubuntu-latest
+    # A job with no timeout can sit in progress forever, and a run in progress looks exactly like a run
+    # that is working. This one waits on a device gate it dispatches, so the ceiling is the gate's own
+    # 30-minute wait plus the artifact download and the dispatch itself.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: The device gate judges this APK before anything public is created
@@ -42,4 +46,14 @@ jobs:
           ARTIFACT: ${{ inputs.artifact }}
           VERSION: ${{ inputs.version }}
           BASELINE_TAG: ${{ inputs.baseline_tag }}
-        run: bash tools/release/cortex-gate-verdict.sh
+        # Through the adapter, like every other gate caller: cortex-gate-verdict.sh answers 0 pass, 1 fail
+        # and 3 could-not-run, and GitHub's runner reads any non-zero as a red step - so a gate that
+        # honestly says "I could not see" would blame the APK. gate-exit.sh is the one place that
+        # translates, and a 3 arrives as a warning annotation carrying the gate's own sentence.
+        # The publish decision still reads the verdict, not the colour of this step: nothing ships on a 3.
+        run: |
+          set +e
+          bash tools/release/cortex-gate-verdict.sh > /tmp/verdict.txt 2>&1
+          rc=$?
+          cat /tmp/verdict.txt
+          bash tools/release/gate-exit.sh "the publish gate cortex-gate-verdict" "$rc" /tmp/verdict.txt || exit $?
