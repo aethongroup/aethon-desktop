@@ -75,3 +75,18 @@ a device, and signs nobody in. Real-provider exchange stays unverified until mea
 The fourth step above (the page must load the handler, or `window.DatumOAuth` is absent and the guard
 makes the interception a silent no-op) is not optional and is not in "Adopting it" above: EON shipped
 without it and would have blocked the callback for nothing.
+
+**Scope: DATUM only, and not every product.** ORION is out of the Android sign-in rollout entirely: the
+user said on 14 Dec 2026 at 10:21 Cairo that ORION OS is computer-only. Its Android phone wrapper is not
+to be changed or published, so it takes no part in this component. Desktop ORION and EON Android are
+unaffected.
+
+**The provider list stays as it is** pending the per-provider availability review in `PROVIDERS.md`. A
+provider that is listed but cannot complete is not a working sign-in, and none of them is counted as one.
+
+**Device proof.** `tools/device/signin_return_harness.sh` builds an isolated harness APK (its own
+applicationId, `com.aethon.signinprobe`) from a throwaway copy of the Android project with a fixture page
+and a probe activity, and `.github/workflows/signin-return-gate.yml` drives it on the emulator harness:
+a fixed fixture callback (`fixture.invalid/auth`, synthetic code and state), no provider contacted, and
+the gate passes only if the fixture handler received the code. It proves callback delivery in a packaged
+Capacitor app. It does not prove a real account session.

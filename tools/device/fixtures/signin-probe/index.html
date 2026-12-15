@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>signin return fixture</title></head>
+<body>
+<p id="s">waiting</p>
+<script>
+/* The fixture handler, standing where datum-oauth.v1.js stands in a product: it defines the one entry the
+   component calls and records delivery through the probe interface. No server, no production call, and the
+   code and state are synthetic. */
+window.DatumOAuth = {
+  finishCode: function (code, state) {
+    document.getElementById('s').textContent = 'delivered';
+    if (window.AethonProbe) window.AethonProbe.record(code, state);
+  },
+  finishFailed: function (d) {
+    if (window.AethonProbe) window.AethonProbe.failed(JSON.stringify(d));
+  }
+};
+/* The navigation a provider would make. fixture.invalid is deliberately NOT in allowNavigation: if the
+   component does not intercept, Capacitor hands the navigation to the system browser and nothing is
+   recorded here - which is the failure this gate is built to catch. */
+setTimeout(function () {
+  location.href = 'https://fixture.invalid/auth?code=SYNTH-CODE-1&state=SYNTH-STATE-1';
+}, 1500);
+</script>
+</body></html>
