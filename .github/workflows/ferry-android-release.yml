@@ -61,6 +61,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
+    # ONE WRITER PER RELEASE FAMILY, the same group desktop finalize takes. This job writes the release body
+    # through gh release create --notes-file, and the desktop lane rewrites that body after it; with no shared
+    # group both could write at once and one lane's measured sentence would be lost - FERRY 0.1.13 lost its
+    # install line that way on 15 December. A concurrency group name is repo-wide, so this queues against
+    # desktop-release.yml's finalize job (group release-body-<slug>) rather than only against another
+    # Android dispatch. cancel-in-progress is false: a publish that has started is never killed, it queues.
+    concurrency:
+      group: release-body-ferry
+      cancel-in-progress: false
     environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 45
