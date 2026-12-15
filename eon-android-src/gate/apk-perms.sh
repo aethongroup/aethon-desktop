@@ -22,7 +22,15 @@ APK=${1:-${APK:-}}
 AAPT=${AAPT:-}
 # A set-but-blank EXPECTED has to reach the guard below, so this is a default, not a fallback.
   # defaulted-input-ok: a set-but-blank EXPECTED is refused by the guard above this line, which is the point of the default form
-EXPECTED=${EXPECTED-"android.permission.INTERNET android.permission.POST_NOTIFICATIONS"}
+# REQUEST_INSTALL_PACKAGES is ours, and it is the one permission on this list that exists to let the app
+  # install the APK it just downloaded: Updater.java opens a PackageInstaller session and falls back to
+  # ACTION_VIEW with application/vnd.android.package-archive, and Android 8+ refuses both from an app that
+  # does not declare it. aa9f8423 added it to the manifest with that feature behind it; this list was not
+  # moved with it, so every EON Android build since has failed here - 1.12.27 at 13:36 today among them -
+  # on a permission the app genuinely uses. It belongs in EXPECTED, not MERGED: it is declared by EON's own
+  # manifest, not merged in by a library.
+  # defaulted-input-ok: this is the declared list, and the guard below refuses it if a caller blanks it
+EXPECTED=${EXPECTED-"android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.REQUEST_INSTALL_PACKAGES"}
   # defaulted-input-ok: a blank merged list fails closed: the merges it removes then read as extras and the build is refused
 MERGED=${MERGED:-"android.permission.DUMP android.permission.RECEIVE_BOOT_COMPLETED android.permission.WAKE_LOCK"}
 
