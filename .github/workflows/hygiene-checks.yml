@@ -160,8 +160,8 @@ jobs:
               rc=3
             else
               echo "baseline: $recorded file(s) recorded, sha256 $(sha256sum tools/ci/child-failure-baseline.json | cut -d" " -f1)" > "$OUT"
-              python3 tools/ci/lint-child-failures.py >> "$OUT" 2>&1
-              rc=$?
+              rc=0
+              python3 tools/ci/lint-child-failures.py >> "$OUT" 2>&1 || rc=$?
             fi
             rm -f "$why"
           fi
