@@ -4,8 +4,8 @@
 <<<<<<< HEAD
 const CACHE = 'cortex-v8ceacd8';
 =======
-const CACHE = 'cortex-v84c1885';
->>>>>>> 9a6992315 (colour names: direction 3 applied to every colour name the interface shows)
+const CACHE = 'cortex-v754266f';
+>>>>>>> 3801955c2 (CORTEX: first fill against the parity check that can now read it)
 const SHELL = [
   '/', '/index.html', '/app.css', '/cortex-mix.css', '/app.js', '/aethon-splash.js',
   '/cortex-open.js', '/cortex-mark.png',

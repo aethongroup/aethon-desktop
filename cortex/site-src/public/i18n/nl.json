@@ -1160,5 +1160,6 @@
  "Press again to erase everything on this device": "Druk opnieuw om alles op dit apparaat te verwijderen",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Dit overslaan en het paneel blijft leeg: CORTEX toont alleen zijn eigen meldingen en niets van uw telefoon bereikt het.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Het privacybeleid en de gebruiksvoorwaarden, in het Engels en Arabisch. ze openen in een nieuw tabblad.",
- "Turn on phone notifications - two screens": "Schakel telefoonmeldingen in - twee schermen"
+ "Turn on phone notifications - two screens": "Schakel telefoonmeldingen in - twee schermen",
+ "This build of CORTEX cannot ask for this permission.": "Deze constructie van CORTEX kan deze toestemming niet aanvragen."
 }
