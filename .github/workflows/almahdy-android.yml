@@ -727,6 +727,21 @@ jobs:
           if [ "$END" = "$PAGE_MD5" ]; then
             echo "PASS: the page the app opens is the page this build was made against"
           else
+            # "the page moved" and "the page became a different build" are different facts, and only the
+            # second one is a deploy. A page whose bytes changed while its content id stayed put was
+            # edited in place; a page whose id moved is a different page. The refusal is the same either
+            # way - the APK opens a page nobody checked - but which of the two happened is printed, so
+            # the next reader is not left to guess whether a person needs to look at the site.
+            END_STAMP=$(curl -fsS "$SITE/version.json" 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or d.get("b") or "")' 2>/dev/null) || END_STAMP=""
+            echo "content id at the end of this run: ${END_STAMP:-could not be read}"
+            echo "content id this build was ordered with: ${PAGE_STAMP:-not recorded}"
+            if [ -z "$END_STAMP" ]; then
+              echo "  the page moved and its content id could not be read, so which of the two it is was not measured"
+            elif [ "$END_STAMP" = "${PAGE_STAMP:-}" ]; then
+              echo "  the content id did not move ($END_STAMP): the served bytes changed under the same id, so the page was edited in place rather than replaced by a new build"
+            else
+              echo "  the page is a different build: ${PAGE_STAMP:-none} -> $END_STAMP, so a deploy published while this run was going"
+            fi
             echo "FAIL: the store now serves $END, not the $PAGE_MD5 this build was ordered with - the app opens a page nobody checked"
             exit 1
           fi
