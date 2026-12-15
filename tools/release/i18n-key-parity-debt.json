@@ -370,5 +370,18 @@
    "packs": 1,
    "class": "keyset_drift"
   }
+ },
+ "native_review": {
+  "count": 334,
+  "oldest_undecided": "2026-12-11",
+  "by_product": {
+   "LUCID": 32,
+   "FORGE": 17,
+   "CORTEX": 12,
+   "CORTEX site": 47,
+   "CORTEX desk": 47,
+   "ORION": 179
+  },
+  "note": "Cells only a native speaker can settle, from tools/release/i18n_native_review_queue.json. Counted here so the number is visible beside the mechanical debt, and NOT a gate: nothing fails on it, because 334 entries with no reader would make every push red on the first day and a gate that is red for a month is a gate nobody reads. It gets a clock when it is the biggest thing left."
  }
 }
