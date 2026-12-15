@@ -797,6 +797,64 @@ adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
 # frame below gets one beside it.
 dumpui() { adb shell uiautomator dump /sdcard/tp.xml >/dev/null 2>&1 && adb pull /sdcard/tp.xml "$1" >/dev/null 2>&1 || echo "  (no UI dump at $1)"; }
 dumpui ev/twopress-settings.xml
+# THE SAME SHEET AT 360 WIDE. The row that hid the dock was proven at 411 this morning and 360 was asked for as
+# well: the rule it exercises (body[data-win]) does not know the width, but a proof that only ever ran at one
+# width cannot say that. The tile is found by its own words rather than by a fraction, for the reason the press
+# point is: a stored coordinate is a measurement of a layout, and layouts change.
+tap_word() { # $1 = dump; $2.. = words to match, case-insensitive; taps the centre of the first match
+  local xy
+  xy=$(python3 - "$@" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+want = [w.lower() for w in sys.argv[2:]]
+for node in re.findall(r'<node[^>]*>', xml):
+    t = ((re.search(r'text="([^"]*)"', node) or [None, ''])[1] or '').strip().lower()
+    d = ((re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or '').strip().lower()
+    if not t and not d:
+        continue
+    if not any(w and (w == t or w == d) for w in want):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    raise SystemExit
+PYINNER
+)
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+}
+
+adb shell wm size 360x800 >/dev/null 2>&1 || true
+adb shell wm density 160 >/dev/null 2>&1 || true
+sleep 3
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 4
+adb logcat -c >/dev/null 2>&1 || true
+dumpui ev/ui-360-home.xml
+tap_word ev/ui-360-home.xml settings "الإعدادات" "الاعدادات" || note "no Settings tile by its own words at 360"
+sleep 3
+adb exec-out screencap -p > ev/twopress-settings-360.png 2>/dev/null || true
+dumpui ev/twopress-settings-360.xml
+adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
+grep -m1 "dockdiag" ev/dockdiag-360.logcat.txt | sed 's/^/    360: /' || echo "    360: (the page printed no dockdiag line for this sheet)"
+adb shell wm size reset >/dev/null 2>&1 || true
+adb shell wm density reset >/dev/null 2>&1 || true
+sleep 3
+# Back to the panel size and to Settings, because the presses below were measured here and need this page.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 4
+adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
+dumpui ev/twopress-settings.xml
 # The page's own account of what the dock did when the sheet opened, taken here and not later: every
 # attempt below clears the buffer with `logcat -c`, so a line printed 700ms after the sheet appeared is
 # gone before the first press. Measured 2026-12-15: the gate's own log carried the line and this proof's
@@ -821,35 +879,63 @@ for i in $(seq 1 40); do
 done
 adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
 dumpui ev/twopress-before.xml
-# The measured point first, then the same point a little up and down, because a control 44 CSS pixels tall
-# survives a small error but a scroll that stopped one swipe short does not. A tap that lands on nothing
-# logs nothing and is not evidence of anything, so the loop keeps going rather than reading a blank as a
-# pass; and after each miss it presses elsewhere, so nothing is left armed.
-#
-# The control's centre is at 33.8% of the width and, now that the sheet's scroller reserves the dock's
-# measured height, at 82.5% of the height - above the dock, which starts at 87%. This presses the centre,
-# because the point of the fix is that the centre is reachable; a press that dodged the dock would leave the
-# bug in place. The small sweep is for the height, which moves with the safe-area inset, and every attempt
-# keeps its own frame.
+# THE PRESS POINT COMES FROM THE CONTROL'S OWN RECT, at the moment of the press. The percentages that were
+# here - 33.8% across, 82.5% down - were measured against a page whose sheet was covered by the dock, so they
+# were the coordinates of the defect. When the dock was hidden on 2026-12-15 the sheet scrolled to a different
+# end, every one of them pointed at nothing, and this row failed on a fix that worked. A point read from the
+# node whose own words name the control cannot be invalidated by a layout change, and a test that fails because
+# the bug was fixed is a test somebody will eventually "fix" by putting the bug back.
+tap_erase() { # $1 = dump; taps the centre of a node whose text names the erase control; 1 when there is none
+  local xy
+  xy=$(python3 - "$1" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+for node in re.findall(r'<node[^>]*>', xml):
+    t = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'erase' not in t.lower():
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    raise SystemExit
+PYINNER
+)
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  TP_X="$1"; TP_Y="$2"
+  adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
+}
+
 ELSEWHERE_X=$((DW*30/1000)); ELSEWHERE_Y=$((DH*313/1000))
-TP_ARMED=""; TP_POINT=""; TP_X="$((DW*338/1000))"; n=0
-for dy in 0 -40 40 -80 80; do
+TP_ARMED=""; TP_POINT=""; TP_X=""; TP_Y=""; n=0
+for attempt in 1 2 3 4 5 6; do
   n=$((n+1))
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$TP_X" "$((DH*825/1000 + dy))" >/dev/null 2>&1 || true
+  if ! tap_erase ev/twopress-before.xml; then
+    adb shell input swipe "$((DW*92/100))" "$((DH*72/100))" "$((DW*92/100))" "$((DH*26/100))" 60 >/dev/null 2>&1 || true
+    sleep 0.6
+    adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
+    dumpui ev/twopress-before.xml
+    continue
+  fi
+  TP_POINT="$TP_X,$TP_Y from the control's own rect, attempt $n"
   sleep 1.6
   adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
   adb exec-out screencap -p > "ev/twopress-try-$n.png" 2>/dev/null || true
   dumpui "ev/twopress-try-$n.xml"
   if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
-    TP_POINT="$((DH*825/1000 + dy))"
     TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
     break
   fi
   adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
 done
 if [ -z "$TP_ARMED" ]; then
-  fail "no destructive control armed on any pressed point, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png; hierarchies: ev/twopress-settings.xml, ev/twopress-before.xml, ev/twopress-try-*.xml)"
+  fail "no destructive control armed: no node whose text names the erase control was in ev/twopress-before.xml, or the press on its own centre did not arm it, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png; hierarchies: ev/twopress-settings.xml, ev/twopress-before.xml, ev/twopress-try-*.xml)"
 else
   echo "PASS: the first press armed the control: $TP_ARMED"
   adb exec-out screencap -p > ev/twopress-armed.png 2>/dev/null || true
