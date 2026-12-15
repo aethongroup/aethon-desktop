@@ -45,7 +45,11 @@ const RELEASES = [
   { ...rel('orion-android-v9.9.9', ['ORION-Android-9.9.9-release.apk'], '2026-12-08T13:30:00Z'), prerelease: true },
 ];
 
-globalThis.fetch = async (input) => {
+/* Every endpoint this harness was not told about. An answer it invents for the outside world is how a
+   gate fails on its own blind spot and reports it as the worker's fault, so a gap is collected here and
+   printed at the end as a harness failure - loudly, by name, and with the exit code. */
+const harnessGaps = new Set();
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   /* The generated document, which /latest now reads and nothing else. Its rows are the ones the routes
@@ -67,7 +71,35 @@ globalThis.fetch = async (input) => {
       },
     });
   }
-  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  if (u.hostname !== 'api.github.com') { harnessGaps.add(u.hostname + u.pathname); return json({ message: 'not stubbed: ' + u.href }, 500); }
+  /* The release list is read by cursor over GraphQL since fff0044, and this stub knew only the REST
+     paths. Every release read therefore fell through to the not-stubbed 500 below, and the router
+     recorded it verbatim: feed_error "release feed answered 500" on all seven platforms of /dl/versions
+     and on the resolver cases. Three router deploys on 2026-12-15 went red on this stub rather than on
+     the worker - the gate was measuring its own blind spot. So the endpoint the worker actually calls is
+     answered here, in the shape the query asks for, with the cursor honoured so paging can be judged. */
+  if (u.pathname === '/graphql') {
+    let vars = {};
+    try { vars = (JSON.parse(String((init && init.body) || '{}')).variables) || {}; } catch (e) { vars = {}; }
+    const after = vars.cursor ? Number(String(vars.cursor).replace(/[^0-9]/g, '')) || 0 : 0;
+    const PAGE = 100;
+    const slice = RELEASES.slice(after, after + PAGE);
+    const next = after + PAGE < RELEASES.length ? String(after + PAGE) : null;
+    const node = (r) => ({
+      tagName: r.tag_name,
+      isDraft: !!r.draft,
+      isPrerelease: !!r.prerelease,
+      publishedAt: r.published_at || null,
+      createdAt: r.created_at || r.published_at || null,
+      description: r.body || '',
+      url: r.html_url,
+      releaseAssets: {
+        pageInfo: { hasNextPage: false },
+        nodes: (r.assets || []).map((a) => ({ name: a, digest: 'sha256:' + '0'.repeat(64) })),
+      },
+    });
+    return json({ data: { repository: { releases: { pageInfo: { hasNextPage: !!next, endCursor: next }, nodes: slice.map(node) } } } });
+  }
   if (u.pathname.endsWith('/releases')) {
     const page = Number(u.searchParams.get('page') || '1');
     return json(page === 1 ? RELEASES : []);
@@ -81,6 +113,7 @@ globalThis.fetch = async (input) => {
     const r = RELEASES.find((x) => x.tag_name === tag);
     return r ? json(r) : json({ message: 'Not Found' }, 404);
   }
+  harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 globalThis.caches = { default: { match: async () => undefined, put: async () => undefined } };
@@ -220,5 +253,9 @@ ok(table.ident && !table.sentrix, '/dl/versions names the family ident, not sent
 ok(!JSON.stringify(table).includes('orion-sim'), '/dl/versions offers the Simulator to nobody', JSON.stringify(table).slice(0, 200));
 
 fs.unlinkSync(tmp);
+if (harnessGaps.size) {
+  console.log('\nHARNESS GAP: this stub had no answer for ' + harnessGaps.size + ' endpoint(s), so the cases above measured the stub and not the worker:');
+  for (const g of harnessGaps) console.log('  not stubbed: ' + g);
+}
 console.log(failures ? '\n' + failures + ' FAILED' : '\nall download-route family checks passed');
-process.exit(failures ? 1 : 0);
+process.exit(failures || harnessGaps.size ? 1 : 0);
