@@ -3065,3 +3065,20 @@ What each fix has in common, and what to ask of a new check:
 - **A comparison whose failure message cannot tell "wrong" from "unreadable" is not finished.** `mainjs-guard`
   said "no working update path and no registry entry" when the registry file was simply absent; it now says the
   registry was not read and names the path.
+
+## A stub can hide the branch it was meant to exercise
+
+Proving a fix for eon-android-build's "the release carries the APK but not its sidecar" branch, the harness came back
+green in both directions and was wrong: the stub answered every `--json assets` query with the same list, ignoring the
+`-q` selector, so the query for the sidecar returned the APK and the new branch never ran. The test passed because the
+code it was testing had not executed - the same shape as the defect, reproduced inside the instrument.
+
+What to do about it:
+
+- **A stub must answer the question it was asked, not the question you had in mind.** If the caller passes a selector,
+  the stub applies it, or the case it is meant to exercise is dead.
+- **Prove the branch was reached, not that the output looked right.** The third attempt only became trustworthy when
+  each case printed which branch it took - "identical bytes ... nothing to upload" against "carries the APK but not its
+  sidecar" - rather than a shared exit code.
+- **Plant the fault the branch exists for.** The sidecar-absent fixture is what made the first two attempts visibly
+  wrong; without it, a stub that always answered "both present" would have passed forever.
