@@ -64,7 +64,14 @@ What remains is not mechanical, which is why it stopped there:
 2. **color-mix**, 13 in eon.css. The mixes are of variables (`color-mix(in srgb, var(--c1) 22%,
    transparent)`), so a literal freezes a themed colour and looks right in one theme and wrong in the
    other. It needs a token per theme.
-3. **`:has()`**, 11 in eon.css - a selector rewrite, not a property swap.
+3. **`:has()`**, 11 in eon.css - a selector rewrite, not a property swap. It has three shapes only
+   (`.tg:has(.sw)`, `.dacc:has(.datum-account-btn.compact)`, and `.pg:has(.composer)` with its
+   sibling and descendant forms), so a small class-setting shim is the obvious route. It is not done
+   because it cannot be proved where it was measured: on 15 Dec the signed-out page renders one `.pg`
+   and one `.dacc` and no `.composer`, `.tg`, `.sw` or `.chat` at all, so every one of the five
+   selectors matches zero elements. Rewriting them and "proving" it against a fixture would prove the
+   fixture. It needs a state with a composer open and a switch on screen, and that state needs the app's
+   own backend.
 4. **The last `aspect-ratio`**, `.scan-box video` in ferry.css - it needs a wrapper to keep its square
    on an engine without the property.
 
