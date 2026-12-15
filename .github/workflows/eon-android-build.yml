@@ -755,7 +755,7 @@ jobs:
             # --target pins the tag to the commit this APK was built from. Without it GitHub tags whatever
             # main was when the release was created, and a tag that names another commit is a label on a
             # range: 1.12.17's tag named 3c5e4000 while the APK was built from ad9ed7e2, for this reason.
-            gh release create eon-android-v$VERSION --repo ${{ github.repository }} --target "$GITHUB_SHA" \
+            gh release create eon-android-v$VERSION --draft --repo ${{ github.repository }} --target "$GITHUB_SHA" \
               --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app $(cat /tmp/webver.txt | sed -E "s/VER=.//;s/.$//")."
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
@@ -846,6 +846,23 @@ jobs:
               fi
             done
             echo "floor now $VCODE"
+          fi
+
+      - name: Publish the draft, now that its asset is up and its tag names the build
+        # The create carries --draft, so a run cancelled between creating the release and uploading its asset leaves
+        # a draft nobody can fetch instead of a tag behind its assets. The publish sits here, after the upload and
+        # the tag check and before anything reads the release through its public URL.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          STATE=$(gh release view "eon-android-v$VERSION" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft' 2>/dev/null) \
+            || { echo "COULD-NOT-RUN: could not read whether eon-android-v$VERSION is a draft, so nothing was published"; exit 3; }
+          if [ "$STATE" = "true" ]; then
+            gh release edit "eon-android-v$VERSION" --repo "${{ github.repository }}" --draft=false
+            echo "published the draft eon-android-v$VERSION"
+          else
+            echo "eon-android-v$VERSION was already public (isDraft=$STATE); nothing to publish"
           fi
 
       - name: The release's provenance, read back from the release itself
