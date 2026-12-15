@@ -98,10 +98,27 @@ if [ -z "$req" ]; then
 fi
 echo "--- requested by the installed app:"
 printf '%s\n' "$req" | sed 's/^/    /'
-extra=$(printf '%s\n' "$req" | grep -vE "^android\.permission\.(INTERNET|POST_NOTIFICATIONS|DUMP|RECEIVE_BOOT_COMPLETED|WAKE_LOCK)$" || true)
+# The allowed set is read from gate/permissions.json, the same file the manifest's block is generated
+# from, so this gate cannot hold a list of its own. It did until 15 December: a hand-typed regex of five
+# names here missed REQUEST_INSTALL_PACKAGES when the updater landed, and the emulator gate refused a
+# correct build on the device while every other check was green. One file, every reader.
+SPEC="$HERE/permissions.json"
+[ -f "$SPEC" ] || gate_could_not_run "no permissions.json beside this gate ($SPEC), so the allowed set cannot be read and nothing was compared"
+allowed=$(python3 - "$SPEC" <<'PY' || true
+import json, sys
+spec = json.load(open(sys.argv[1], encoding='utf-8'))
+print(' '.join(e['permission'] for e in spec.get('declared', []) + spec.get('merged', [])))
+PY
+)
+[ -n "${allowed// /}" ] || gate_could_not_run "the permission file lists nothing, so every permission the app asks for would read as extra - nothing was compared"
+extra=$(printf '%s\n' "$req" | while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  case " $allowed " in *" $p "*) ;; *) printf '%s\n' "$p" ;; esac
+done)
 if [ -n "$extra" ]; then
   echo "FAIL: the installed app requests permissions EON does not use: $(printf '%s' "$extra" | tr '\n' ' ')"
+  echo "      the allowed set is gate/permissions.json: $allowed"
   exit 1
 fi
-echo "PASS: a cleared install asks for nothing in 25s, the installed app requests only the five permissions it uses, and the moment-of-use ask is the smoke harness's to measure (named above)"
+echo "PASS: a cleared install asks for nothing in 25s, the installed app requests only the $(printf '%s' "$allowed" | wc -w | tr -d ' ') permissions it uses (read from gate/permissions.json), and the moment-of-use ask is the smoke harness's to measure (named above)"
 exit 0
