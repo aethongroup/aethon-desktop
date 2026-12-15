@@ -269,7 +269,11 @@ if [ "$PAINTED" = yes ]; then
   fi
 fi
 
-for want in "CAMERA:camera,كاميرا:CAMERA,allow,ask,طلب,سماح,تفعيل" "ACCESS_FINE_LOCATION:location,الموقع:allow,ask,طلب,سماح,تفعيل"; do
+# The row's action is whatever the row actually offers: a permission the app has never been granted renders
+  # BLOCKED with Retry, not Allow (perms.js BADGE/ask), so a search that only knows "allow" taps nothing and the
+  # row reports "no system permission sheet" about a button it never pressed. Measured 2026-12-15 (run
+  # 49491852247): the before-dump carried text="Retry" in the camera row while this list held only allow/ask.
+  for want in "CAMERA:camera,كاميرا:CAMERA,allow,ask,retry,إعادة,طلب,سماح,تفعيل" "ACCESS_FINE_LOCATION:location,الموقع:allow,ask,retry,إعادة,طلب,سماح,تفعيل"; do
   perm="${want%%:*}"; rest="${want#*:}"; words="${rest%%:*}"; acts="${rest#*:}"
   echo "=== $perm"
   if [ "$REACHED" != yes ]; then
