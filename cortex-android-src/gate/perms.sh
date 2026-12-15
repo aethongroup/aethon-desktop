@@ -250,11 +250,43 @@ else
   note "no system permission dialog at open, as intended"
 fi
 
+anr_trace() {
+  mkdir -p ev/anr
+  {
+    echo "=== ANR trace capture for $PKG"
+    adb root >/dev/null 2>&1 || true
+    sleep 2
+    echo "--- /data/anr"
+    adb shell ls -l /data/anr 2>&1 || echo "  not listable on this image"
+  } > ev/anr/README.txt 2>&1
+  adb pull /data/anr ev/anr/files >> ev/anr/README.txt 2>&1 || echo "  /data/anr not pullable (no root on this image)" >> ev/anr/README.txt
+  for tag in data_app_anr system_app_anr; do
+    adb shell dumpsys dropbox --print "$tag" > "ev/anr/dropbox-$tag.txt" 2>/dev/null || true
+  done
+  grep -l "$PKG" ev/anr/files/* ev/anr/dropbox-*.txt 2>/dev/null > ev/anr/naming-the-app.txt || true
+  if [ -s ev/anr/naming-the-app.txt ]; then
+    note "ANR trace taken; these files name $PKG: $(tr '\n' ' ' < ev/anr/naming-the-app.txt)"
+    f=$(head -1 ev/anr/naming-the-app.txt)
+    awk '/^"main"/{p=1} p{print; n++} n>25{exit}' "$f" > ev/anr/main-thread.txt 2>/dev/null || true
+    if [ -s ev/anr/main-thread.txt ]; then
+      note "the main thread as the trace recorded it:"
+      sed 's/^/    /' ev/anr/main-thread.txt | head -25
+    fi
+  else
+    note "ANR trace attempted and no file under /data/anr or in the dropbox entry names $PKG, so this refusal says the app stalled and does not say where - unexplained, not explained"
+  fi
+}
+
 if [ "${CORTEX_STARTUP_ONLY:-}" = 1 ]; then
   adb logcat -d > ev/logcat.txt || exit 3
   adb shell dumpsys activity lastanr > ev/lastanr.txt 2>&1 || true
   [ -s ev/logcat.txt ] || exit 3
   if grep -E 'ANR in com\.aethon\.omniverse([ (]|$)' ev/logcat.txt; then
+    # This path used to fail here and return, and the trace was never taken: the startup comparison ran
+    # ten launches, two of them stalled, and both came back "no frames" because anr_trace() sits below
+    # this early exit and was never reached. A stall with no stack is the one thing the comparison
+    # cannot decide with, so the trace comes off the device before this line goes red.
+    anr_trace
     fail "Android reported a CORTEX ANR in this launch"
   fi
   if [ "$FAILS" -ne 0 ]; then exit 1; fi
@@ -390,32 +422,6 @@ if grep -qE "ANR in $PKG" ev/logcat.txt; then CRASH=yes; grep -n "ANR in $PKG" e
 # cannot say what the main thread was doing is half a measurement. On any refusal that saw an ANR or an input
 # dispatch timeout, the trace comes off the device before the row goes red. /data/anr needs root, which the
 # google_apis image allows; the dropbox entry does not, so one of the two is readable on either image.
-anr_trace() {
-  mkdir -p ev/anr
-  {
-    echo "=== ANR trace capture for $PKG"
-    adb root >/dev/null 2>&1 || true
-    sleep 2
-    echo "--- /data/anr"
-    adb shell ls -l /data/anr 2>&1 || echo "  not listable on this image"
-  } > ev/anr/README.txt 2>&1
-  adb pull /data/anr ev/anr/files >> ev/anr/README.txt 2>&1 || echo "  /data/anr not pullable (no root on this image)" >> ev/anr/README.txt
-  for tag in data_app_anr system_app_anr; do
-    adb shell dumpsys dropbox --print "$tag" > "ev/anr/dropbox-$tag.txt" 2>/dev/null || true
-  done
-  grep -l "$PKG" ev/anr/files/* ev/anr/dropbox-*.txt 2>/dev/null > ev/anr/naming-the-app.txt || true
-  if [ -s ev/anr/naming-the-app.txt ]; then
-    note "ANR trace taken; these files name $PKG: $(tr '\n' ' ' < ev/anr/naming-the-app.txt)"
-    f=$(head -1 ev/anr/naming-the-app.txt)
-    awk '/^"main"/{p=1} p{print; n++} n>25{exit}' "$f" > ev/anr/main-thread.txt 2>/dev/null || true
-    if [ -s ev/anr/main-thread.txt ]; then
-      note "the main thread as the trace recorded it:"
-      sed 's/^/    /' ev/anr/main-thread.txt | head -25
-    fi
-  else
-    note "ANR trace attempted and no file under /data/anr or in the dropbox entry names $PKG, so this refusal says the app stalled and does not say where - unexplained, not explained"
-  fi
-}
 
 TIMEOUT=no
 if grep -qE "Input dispatching timed out" ev/logcat.txt 2>/dev/null; then TIMEOUT=yes; fi
