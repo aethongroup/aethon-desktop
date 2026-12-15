@@ -1610,7 +1610,7 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
         pageInfo{hasNextPage endCursor}
         nodes{
           tagName isDraft isPrerelease publishedAt createdAt description
-          assets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }
+          releaseAssets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }
         }
       }
     }
@@ -1653,8 +1653,8 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
       throw new Error(`release list for ${repo} answered without a releases connection, so nothing about the releases was read: ${why}`);
     }
     for (const n of rels.nodes) {
-      const assets = (n.assets && n.assets.nodes) || [];
-      if (n.assets && n.assets.pageInfo && n.assets.pageInfo.hasNextPage) {
+      const assets = (n.releaseAssets && n.releaseAssets.nodes) || [];
+      if (n.releaseAssets && n.releaseAssets.pageInfo && n.releaseAssets.pageInfo.hasNextPage) {
         throw new Error(`release ${n.tagName} carries more than 100 assets, so its file list would be built from part of the release. The feed is never built from part of a list, so this run stops here rather than publishing a row that cannot see the rest of that release.`);
       }
       all.push({
