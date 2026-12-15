@@ -1,0 +1,64 @@
+name: Version family completeness
+
+# Is the newest version family of each product complete?
+#
+# Nothing publishes a family atomically: each platform's workflow cuts its own tag and uploads its own assets, so a
+# family is complete only if every sibling workflow happened to run for the same version. FERRY 0.1.13 went public
+# with its APK while the desktop assets arrived an hour later, and no per-workflow check could see that.
+#
+# The expected set is declared by hand in tools/ci/family-assets.json - a set inferred from what a release holds can
+# never be short, so it could never refuse. A family is the union of every release matching the product's declared
+# tag patterns for the newest version, because LUCID and CORTEX ship one version across several releases while
+# FERRY ships one tag. Only the newest family per product is judged.
+#
+# Exit 1 fails this job (product, version, platform and asset named). Exit 3 is a warning: a repository that cannot
+# be read is unmeasured, never complete, and it must not page anyone at night.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family-completeness-${{ github.run_id }}
+
+jobs:
+  families:
+    name: Every declared family is complete, or says what it is missing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The check's own verdicts are proved before it judges a family
+        run: node tools/ci/family-completeness.mjs --self-test
+
+      - name: Judge the newest family of each product
+        id: check
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rc=0
+          node tools/ci/family-completeness.mjs | tee /tmp/families.txt || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Say what it found, where a person reads it
+        if: always()
+        run: |
+          { echo '### Version family completeness'; echo ''; echo '```'; cat /tmp/families.txt 2>/dev/null || echo 'the check produced no output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case "${{ steps.check.outputs.rc }}" in
+            0) echo 'every declared family is complete' ;;
+            3) echo '::warning::at least one family could not be read - unmeasured, not complete; each is named above' ;;
+            *) echo 'FAIL: at least one family is short - the lines above name the product, version, platform and asset' ;;
+          esac
+
+      - name: A short family fails this job
+        if: always() && steps.check.outputs.rc == '1'
+        run: |
+          echo 'FAIL: a version family is missing an asset it declares'
+          exit 1
