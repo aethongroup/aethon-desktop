@@ -106,6 +106,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        # The page is served from the app's origin and the stub answers on 127.0.0.1, so every response
+        # is cross-origin. Without this the fetch fails as a network error and the handler reports
+        # "network" - which is what run 49570644660 printed while the stub held the token request with a
+        # matching verifier. The allowlist is the two origins this harness runs on, not a wildcard.
+        origin = self.headers.get("Origin") or ""
+        if origin in ("https://lucid-aethon.pages.dev", "http://127.0.0.1:8787"):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
