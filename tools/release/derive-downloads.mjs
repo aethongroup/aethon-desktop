@@ -1676,10 +1676,19 @@ const doorFromUrl = (u) => {
 const directHref = (repo, tag, file, row) => (repo && tag && file && (!row || row.visibility !== 'private')
   ? githubTarget(repo, tag, file)
   : null);
+/* The button a person clicks names the door, and the release asset is only its fallback.
+ *
+ * Until 2026-12-15 this preferred the asset whenever the repository was public, because on 2026-12-13
+ * the Worker's allowance ran out and every door link answered 1027 - a page whose links are all dead is
+ * worse than a page with a stale number. That trade was made for a page nobody forwarded; the owner's
+ * rule is about a link a person forwards, which has to say DATUM and open on a phone, and a
+ * github.com/aethongroup address is neither. So the door is what a person is handed, and the risk it
+ * re-takes is answered by a gate rather than by the link: check-download-links.py now asks the door for
+ * every row, so a spent allowance or a dead route refuses the generation instead of shipping a page of
+ * links that answer 1027. */
 const doorHref = (row, repo) => {
   if (!row) return '';
-  const direct = directHref(repo || row.repo, row.tag, row.file, row);
-  return direct || doorFromUrl(row.url);
+  return doorFromUrl(row.url) || directHref(repo || row.repo, row.tag, row.file, row);
 };
 
 // Newest release for one product and one platform, by the router's own rules.

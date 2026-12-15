@@ -667,7 +667,12 @@ jobs:
           # usable size, a part with no usable sha256, a /dl rule naming a part the record does not carry, a
           # part whose url moved, and a part key that is also a product key all go red.
           python3 tools/release/check-download-links.py --self-test
-          python3 tools/release/check-download-links.py downloads
+          # --check-doors: every door the page hands out is asked, not a sample. Since 2026-12-15 the
+          # page names the door rather than the release asset (a link he forwards says DATUM), and the
+          # door's cost is the Worker's allowance - on 2026-12-13 a spent allowance answered 1027 on
+          # every door while the files behind them were fine. One request per row per generation is
+          # affordable where a page of dead links is not.
+          python3 tools/release/check-download-links.py downloads --check-doors
 
       - name: The feed URL rule, proved on planted shapes before it judges a real one
         run: |

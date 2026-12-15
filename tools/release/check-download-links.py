@@ -25,7 +25,9 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.parse
+import urllib.request
 
 GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(?:download|latest/download)/[^"\s]*')
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
@@ -34,7 +36,7 @@ ROLLUP_RULE = re.compile(r'^/dl/[a-z0-9][a-z0-9-]*$')
 UPDATE_RULE = re.compile(r'^/(?:version|sha256)/([^/]+)/([^/]+)$')
 # A rule whose target is the router host itself rather than the /gh door - the /artifacts splat today.
 ROUTER_RULE = re.compile(r'^https://[a-z0-9.-]*(?:workers\.dev|pages\.dev)/')
-PAGE_ANCHOR = re.compile(r'href="(https://github\.com/[^"]*releases/download/[^"]*)"')
+PAGE_ANCHOR = re.compile(r'href="(https://(?:github\.com/[^"]*releases/download/[^"]*|datum-dl\.pages\.dev/gh/[^"]*|aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*))"')
 
 # Two names for one row, both of them true and neither of them a drift:
 #   * SENTRIX is IDENT's former name, and its /dl and /latest rules still answer under it;
@@ -116,9 +118,20 @@ def load_feed(out):
             m = re.match(r'^https://[^/]+/gh/([^/]+/[^/]+)/([^/]+)/(.+)$', url)
             asset = ('https://github.com/%s/releases/download/%s/%s'
                      % (m.group(1), urllib.parse.unquote(m.group(2)), m.group(3))) if m else url
+            # Both shapes belong to the row, whichever one the feed publishes and whichever one a page
+            # links to. Since 2026-12-15 the page hands a person the door while the row names the asset
+            # (the owner's rule: a link he forwards says DATUM), so the door is derived from the asset
+            # the same way the asset is derived from a door, and either shape matches its own row.
+            door = ('https://datum-dl.pages.dev/gh/%s/%s/%s'
+                    % (m.group(1), m.group(2), m.group(3))) if m else (
+                'https://datum-dl.pages.dev/gh/%s/%s/%s' % (
+                    re.match(r'^https://github\.com/([^/]+/[^/]+)/releases/download/', asset).group(1),
+                    urllib.parse.quote(re.search(r'/releases/download/([^/]+)/', asset).group(1), safe=''),
+                    asset.split('/releases/download/', 1)[1].split('/', 1)[1])
+                if re.match(r'^https://github\.com/[^/]+/[^/]+/releases/download/', asset) else asset)
             rows[(product, os_name)] = (url, asset)
-            urls[shape(url)] = (product, os_name)
-            urls[shape(asset)] = (product, os_name)
+            for u in (url, asset, door):
+                urls[shape(u)] = (product, os_name)
     parts = d.get('parts') or {}
     for path, part in parts.items():
         u = (part or {}).get('url') or ''
@@ -141,8 +154,8 @@ def main(out=None):
     page = open(out + '/index.html', encoding='utf8').read()
     anchors = PAGE_ANCHOR.findall(page)
     if not anchors:
-        print('FAIL: the page carries no release-asset download anchor, so this check proved nothing '
-              'about the links a person clicks')
+        print('FAIL: the page carries no download anchor - neither a release asset nor our /gh door - so '
+              'this check proved nothing about the links a person clicks')
         return 1
     for url in anchors:
         if shape(url) in urls:
@@ -279,12 +292,59 @@ def main(out=None):
     for where, dst, key in direct[:3]:
         print('  direct   %s -> %s   (%s/%s)' % (where, dst, key[0], key[1]))
 
+    # Every door the page hands out has to answer, not a sample of them. Since 2026-12-15 the page
+    # names the door (the owner's rule: a link he forwards says DATUM), and the door's cost is the
+    # Worker's allowance - on 2026-12-13 a spent allowance answered 1027 on every door while every file
+    # behind it was fine, and the page became a list of dead links. A sample cannot see that; the whole
+    # set can, and one request per row per generation is affordable where a page of dead links is not.
+    door_problems, door_ok, door_unmeasured = [], 0, []
+    # Off by default so a fixture tree is not asked to reach the network; the publisher passes
+    # --check-doors, which is where the page's own links are proved row by row.
+    for (product, os_name), (url, asset) in (sorted(rows.items()) if '--check-doors' in sys.argv else []):
+        door = url if re.match(r'^https://[^/]+/gh/', url) else (
+            'https://datum-dl.pages.dev/gh/%s/%s/%s' % (
+                re.match(r'^https://github\.com/([^/]+/[^/]+)/releases/download/', asset).group(1),
+                re.search(r'/releases/download/([^/]+)/', asset).group(1),
+                asset.split('/releases/download/', 1)[1].split('/', 1)[1]))
+        # Only our own door is ours to ask. A fixture row names example.invalid, and a self-test that
+        # reaches the network is a self-test that fails in a sandbox for a reason it is not testing.
+        if not re.match(r'^https://(datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/', door):
+            continue
+        try:
+            req = urllib.request.Request(door, method='HEAD', headers={'user-agent': 'datum-link-check'})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                code, final = r.status, r.geturl()
+        except urllib.error.HTTPError as e:
+            code, final = e.code, door
+        except Exception as e:  # noqa: BLE001 - a network that cannot answer is not a dead link
+            door_unmeasured.append((product, os_name, str(e)[:80]))
+            continue
+        if code in (200, 206):
+            door_ok += 1
+        elif code in (301, 302, 303, 307, 308) or 'release-assets' in final or 'github' in final:
+            door_ok += 1
+        else:
+            door_problems.append(('%s/%s' % (product, os_name), door, 'answers %d' % code))
+    print('%d of %d door(s) answered; %d could not be measured; %d did not answer'
+          % (door_ok, len(rows), len(door_unmeasured), len(door_problems)))
+    for row, door, why in door_problems[:10]:
+        print('  door %s -> %s  -- %s' % (row, door, why))
+
     if bad:
         print('FAIL: %d link(s) are not the asset the feed names' % len(bad))
         for where, what, why in bad[:20]:
             print('  %s  %s  -- %s' % (where, what, why))
         return 1
-    print('every download link is the release asset the feed names for that product and platform')
+    if door_problems:
+        print('FAIL: %d door(s) the page hands out did not answer, so a person clicking them gets an error '
+              'instead of a file' % len(door_problems))
+        return 1
+    if door_unmeasured:
+        print('COULD-NOT-MEASURE: %d door(s) could not be asked (the network did not answer), so this run '
+              'says nothing about them' % len(door_unmeasured))
+        return 3
+    print('every download link is the release asset the feed names for that product and platform, and '
+          'every door the page hands out answered')
     return 0
 
 
