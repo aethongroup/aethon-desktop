@@ -143,29 +143,51 @@ for n in root.iter('node'):
     t = (n.get('text') or '').strip()
     if t == 'Recent':
         print('RECENT %d %d %d %d' % bb)
-    if t.startswith('One link'):
-        print('EMPTYLINE %d %d %d %d' % bb)
 parent = {c: p for p in root.iter() for c in p}
-for n in root.iter('node'):
+nodes = list(root.iter('node'))
+# The line under the Recent heading: the next labelled TextView below it, taken by document order. Matching the
+# English words of the empty state was the reason this row read ABSENT in every non-English locale.
+for i, n in enumerate(nodes):
+    if (n.get('text') or '').strip() != 'Recent':
+        continue
+    rbb = bounds(n)
+    for m in nodes[i + 1:]:
+        mbb = bounds(m)
+        if (m.get('class') == 'android.widget.TextView' and (m.get('text') or '').strip() and mbb
+                and rbb and mbb[1] >= rbb[3]):
+            print('EMPTYLINE %d %d %d %d' % mbb)
+            break
+    break
+for n in nodes:
     if (n.get('text') or '').strip() == 'Home':
         p2 = parent.get(parent.get(n))
         bb2 = bounds(p2) if p2 is not None else None
         if bb2:
             print('NAV %d %d %d %d' % bb2)
         break
-# The chips: a wrapping Flow since 15 December (they used to be a HorizontalScrollView). Found by class, and
-# if the row is a scroll view again the old shape is read instead, so the row measures whichever it finds.
-for n in root.iter('node'):
-    cls = n.get('class', '')
-    if cls.endswith('Flow') or cls == 'android.widget.HorizontalScrollView':
-        vbb = bounds(n)
-        kids = [c for c in n if bounds(c)]
-        if vbb and kids:
-            right = max(bounds(c)[2] for c in kids)
-            lbb = bounds(kids[-1])
-            print('CHIPS view %d %d content %d %d last %d %d'
-                  % (vbb[0], vbb[2], vbb[0], right, lbb[0], lbb[2]))
+# The column the content scrolls in and the floor it stops at: since 15 December the content column scrolls
+# above the navigation bar instead of running into it, so the bar's top edge is a hard floor for the content.
+for n in nodes:
+    sbb = bounds(n)
+    if n.get('class') == 'android.widget.ScrollView' and sbb:
+        print('SCROLLVIEW %d %d %d %d' % sbb)
         break
+# The chips: five platform names in a Flow that wraps since 15 December. They are found by their own labels,
+# which no locale translates. Matching the custom class name was the instrument's own fault on the 18:18 run:
+# the group reports itself as android.view.ViewGroup, nothing was found, and two rows went unmeasured.
+CHIPNAMES = ('YouTube', 'TikTok', 'Instagram', 'Facebook', 'Smule')
+chips = []
+for n in nodes:
+    ct = (n.get('text') or '').strip()
+    cbb = bounds(n)
+    if cbb and ct in CHIPNAMES:
+        chips.append((ct, cbb, n))
+        print('CHIP %s %d %d %d %d' % (ct, cbb[0], cbb[1], cbb[2], cbb[3]))
+if chips:
+    box = parent.get(chips[0][2])
+    bbx = bounds(box) if box is not None else None
+    if bbx:
+        print('CHIPBOX %d %d %d %d' % bbx)
 PY
 }
 
@@ -228,7 +250,27 @@ for scale in 1.0 1.3; do
   sleep 4
   # After the locale is cleared the app is back on its default screen, and this is the dump the pairs use:
   # the earlier one ran before the per-locale pass and could catch a dialog instead of the app.
-  dump_layout "$scale" | tee -a "$OUT/layout-$scale.txt"
+  dump_layout "$scale" > "$OUT/layout-$scale-plain.raw"
+  cp "$OUT/layout-$scale-plain.raw" "$OUT/layout-$scale.txt"
+  # At 1.3 the content column scrolls, so the Recent block sits below the fold and a dump taken without
+  # scrolling cannot see it - which is how the 18:31 run reported "no navigation bar or no Recent row" for a
+  # screen that was laid out correctly. A row that cannot see the block is not a pass: the column is swiped
+  # until the block is in the dump, and the dump that carries it is the one those rows are read from.
+  SWIPES=0
+  if grep -q '^RECENT ' "$OUT/layout-$scale-plain.raw"; then
+    cp "$OUT/layout-$scale-plain.raw" "$OUT/layout-$scale-scrolled.raw"
+  else
+    while [ "$SWIPES" -lt 3 ]; do
+      SWIPES=$((SWIPES + 1))
+      adb shell input swipe 540 1560 540 800 250 >/dev/null 2>&1
+      sleep 1
+      dump_layout "$scale-s$SWIPES" > "$OUT/layout-$scale-scrolled.raw"
+      grep -q '^RECENT ' "$OUT/layout-$scale-scrolled.raw" && break
+    done
+    adb exec-out screencap -p > "$OUT/screen-$scale-scrolled.png" 2>/dev/null || true
+  fi
+  { echo "SCROLLED $SWIPES"; cat "$OUT/layout-$scale-scrolled.raw"; } > "$OUT/layout-$scale-scrolled.txt"
+  say "  at $scale the Recent block was reached after $SWIPES swipe(s) of the content column"
   adb exec-out screencap -p > "$OUT/screen-$scale.png" 2>/dev/null || true
   adb shell am force-stop com.aethon.stash >/dev/null 2>&1
   adb logcat -c >/dev/null 2>&1
@@ -313,61 +355,97 @@ printf '%s\n' "$PAIRS" | tee -a "$OUT/probe.txt"
 BELOW=$(python3 - "$OUT" <<'PY'
 import sys, os
 out = sys.argv[1]
-def rows(scale):
-    d = {}
-    p = os.path.join(out, 'layout-%s.txt' % scale)
-    if not os.path.exists(p):
+
+def read(path):
+    d = {'chips': []}
+    if not os.path.exists(path):
         return None
-    for line in open(p, encoding='utf-8', errors='replace'):
+    for line in open(path, encoding='utf-8', errors='replace'):
         f = line.split()
-        if not f: continue
-        if f[0] in ('RECENT', 'NAV', 'EMPTYLINE'):
+        if not f:
+            continue
+        if f[0] in ('RECENT', 'NAV', 'EMPTYLINE', 'SCROLLVIEW', 'CHIPBOX'):
             d[f[0]] = tuple(int(x) for x in f[1:5])
-        elif f[0] == 'CHIPS' and len(f) >= 10:
-            # CHIPS view <x1> <x2> content <x1> <x2> last <x1> <x2> - read by position in the line, and a
-            # line that does not carry all six numbers is not a chips row.
-            d['CHIPS'] = {'view': (int(f[2]), int(f[3])), 'content': (int(f[5]), int(f[6])),
-                          'last': (int(f[8]), int(f[9]))}
-        elif f[0] == 'SCREEN':
-            d['SCREEN'] = (int(f[1]), int(f[2]))
+        elif f[0] == 'CHIP' and len(f) >= 6:
+            d['chips'].append((f[1], tuple(int(x) for x in f[2:6])))
+        elif f[0] == 'SCROLLED' and len(f) >= 2:
+            d['scrolled'] = int(f[1])
+        elif f[0] == 'SCREEN' and len(f) >= 3:
+            d['screen'] = (int(f[1]), int(f[2]))
     return d
-a, b = rows('1.0'), rows('1.3')
+
+a = read(os.path.join(out, 'layout-1.0-scrolled.txt'))
+b = read(os.path.join(out, 'layout-1.3-scrolled.txt'))
+ap = read(os.path.join(out, 'layout-1.0-plain.raw'))
+bp = read(os.path.join(out, 'layout-1.3-plain.raw'))
 if a is None or b is None:
     print('NOT MEASURED: a layout dump is missing, so nothing below the field was compared')
     sys.exit(3)
 bad = 0
 print('below the field, at 1.0 and at 1.3:')
-for s, d in (('1.0', a), ('1.3', b)):
-    nav = d.get('NAV'); rec = d.get('RECENT'); emp = d.get('EMPTYLINE')
+for s, d, p in (('1.0', a, ap), ('1.3', b, bp)):
+    nav = d.get('NAV'); rec = d.get('RECENT'); emp = d.get('EMPTYLINE'); sv = d.get('SCROLLVIEW')
     if not nav or not rec:
-        print('  %s: NOT MEASURED - no navigation bar or no Recent row in the dump' % s); bad += 1; continue
-    print('  %s: Recent ends y=%d, navigation bar starts y=%d, gap %d px; the line under Recent: %s'
-          % (s, rec[3], nav[1], nav[1] - rec[3], ('y %d..%d' % (emp[1], emp[3])) if emp else 'ABSENT'))
-nav13 = b.get('NAV'); rec13 = b.get('RECENT')
-if nav13 and rec13:
-    if nav13[1] - rec13[3] < 0:
-        print('FAIL: at 1.3 the Recent block runs under the navigation bar (%d px past its top)' % (rec13[3] - nav13[1])); bad += 1
-    elif a.get('EMPTYLINE') and not b.get('EMPTYLINE'):
-        print('FAIL: at 1.3 the line under the Recent heading is gone (it is at y %d..%d at 1.0), so the block was pushed into the bar'
-              % (a['EMPTYLINE'][1], a['EMPTYLINE'][3])); bad += 1
+        print('  %s: NOT MEASURED - no navigation bar or no Recent row in the dump, even after %d swipe(s)'
+              % (s, d.get('scrolled', 0)))
+        bad += 1
+        continue
+    print('  %s: content column %s, Recent ends y=%d, navigation bar starts y=%d, gap %d px; the line under'
+          ' Recent: %s; reached after %d swipe(s)'
+          % (s, ('y %d..%d' % (sv[1], sv[3])) if sv else 'not in the dump', rec[3], nav[1], nav[1] - rec[3],
+             ('y %d..%d' % (emp[1], emp[3])) if emp else 'ABSENT', d.get('scrolled', 0)))
+    if nav[1] - rec[3] < 0:
+        print('FAIL: at %s the Recent block runs %d px under the navigation bar' % (s, rec[3] - nav[1]))
+        bad += 1
+    elif not emp:
+        print('FAIL: at %s the line under the Recent heading is gone, so the block lost content rather than'
+              ' moving' % s)
+        bad += 1
+    elif emp[3] > nav[1]:
+        print('FAIL: at %s the line under the Recent heading ends at y=%d, %d px past the bar top y=%d'
+              % (s, emp[3], emp[3] - nav[1], nav[1]))
+        bad += 1
     else:
-        print('ok: the Recent block clears the navigation bar at 1.3')
+        print('    ok: the Recent block and its line clear the bar at %s' % s)
+    # The bar is a fixed floor: it must not move between the unscrolled screen and the scrolled one, or what
+    # was measured is the bar sliding rather than the content scrolling under it.
+    pnav = (p or {}).get('NAV')
+    if pnav and pnav[1] != nav[1]:
+        print('FAIL: at %s the navigation bar moved from y=%d to y=%d between the two dumps'
+              % (s, pnav[1], nav[1]))
+        bad += 1
 for s, d in (('1.0', a), ('1.3', b)):
-    c = d.get('CHIPS')
-    if not c:
-        print('  %s: NOT MEASURED - no chips row in the dump' % s); continue
-    v1, v2 = c['view']; k1, k2 = c['content']; l1, l2 = c['last']
-    print('  %s: chips viewport %d..%d (%d px), content %d..%d (%d px), last chip %d..%d (%d px)'
-          % (s, v1, v2, v2 - v1, k1, k2, k2 - k1, l1, l2, l2 - l1))
-    # Cut, not merely full: the content reaches the viewport's own right edge and the last chip ends exactly
-    # there. At 1.0 the content stops 79 px short of that edge and the last chip is whole; at 1.3 the same
-    # chip is narrower than at 1.0 while its text is larger, which is a chip with its right side taken off.
-    if k2 >= v2 and l2 >= v2:
-        prev = a.get('CHIPS') or b.get('CHIPS')
-        was = prev['last'][1] - prev['last'][0] if prev else None
-        print('FAIL: at %s the chips content is full to its %d px viewport and the last chip ends exactly at the edge,'
-              ' %d px wide%s - cut mid-chip, and the row gives no sign it scrolls'
-              % (s, v2 - v1, l2 - l1, (' (it was %d px at 1.0)' % was) if was else '')); bad += 1
+    chips = d['chips']; box = d.get('CHIPBOX')
+    if len(chips) != 5 or not box:
+        print('  %s: NOT MEASURED - %d of the 5 chips and %s chips container in the dump'
+              % (s, len(chips), 'a' if box else 'no'))
+        bad += 1
+        continue
+    bands = []
+    for name, bb in chips:
+        if not bands or bb[1] >= bands[-1][0] + 40:
+            bands.append([bb[1], []])
+        bands[-1][1].append(name)
+    right = max(bb[2] for _, bb in chips)
+    lastname, lastbb = chips[-1][0], chips[-1][1]
+    print('  %s: chips container %d..%d (%d px), 5 chips in %d row(s) %s, content right edge %d (%d px inside'
+          ' the container), last chip %s %d..%d (%d px)'
+          % (s, box[0], box[2], box[2] - box[0], len(bands),
+             ' / '.join('+'.join(names) for _, names in bands), right, box[2] - right,
+             lastname, lastbb[0], lastbb[2], lastbb[2] - lastbb[0]))
+    if right > box[2]:
+        print('FAIL: at %s a chip runs %d px past the chips container' % (s, right - box[2]))
+        bad += 1
+    scr = d.get('screen')
+    if scr and right > scr[0]:
+        print('FAIL: at %s a chip runs %d px past the %d px screen' % (s, right - scr[0], scr[0]))
+        bad += 1
+b10 = a['chips']; b13 = b['chips']
+if len(b10) == 5 and len(b13) == 5:
+    if b13[-1][1][2] <= (b.get('CHIPBOX') or (0, 0, 0, 0))[2] and len({bb[1] for _, bb in b13}) > 1:
+        print('    ok: at 1.3 the five chips wrap to a second row inside the container instead of being cut')
+    elif len({bb[1] for _, bb in b13}) == 1:
+        print('    ok: at 1.3 the five chips still fit on one row inside the container')
 sys.exit(1 if bad else 0)
 PY
 ); BELOW_RC=$?
