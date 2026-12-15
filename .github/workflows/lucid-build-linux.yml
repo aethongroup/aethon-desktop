@@ -192,7 +192,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; returning the release to draft so nothing unverified is servable"; gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=true || gh release delete "$TAG" --repo aethongroup/aethon-desktop --cleanup-tag --yes || true; fi; exit $rc' EXIT
+          # A verification failure does not delete anything and does not move the release back to draft.
+          # A published tag and its bytes are evidence: deleting the release and the tag so a retry looks clean
+          # destroys the first attempt's record, and the tag can come back pointing at a different sha with
+          # nothing saying it moved. So this refuses, names the tag, the asset and the mismatch, and leaves
+          # everything where a person can look at it.
+          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes did not verify for $TAG. Nothing is deleted, nothing is re-drafted, and no tag is moved - the bytes stay where they are for a person to read. The mismatch is in /tmp/verify-published.txt above."; fi' EXIT
           # The expectations come from the payload that was just packaged, not from a literal:
           # a hand-written digest goes stale the moment the payload is re-cut.
           EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
@@ -205,12 +210,14 @@ jobs:
             --only '(AppImage|\.deb)$' > /tmp/verify-published.txt 2>&1 || rc=$?
           cat /tmp/verify-published.txt
           if [ "$rc" != 0 ]; then
-            # The release goes back to draft on any non-zero, because the bytes were not verified and that
-            # does not depend on why the gate could not see. What changes is the step's conclusion: the trap
-            # above said "the published bytes do not match" for a 3 as well, and a 3 means nothing was
-            # compared. A gate that could not measure is not a product fault, and it must not be dressed as one.
-            echo "returning the release to draft so nothing unverified is servable"
-            gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=true || gh release delete "$TAG" --repo aethongroup/aethon-desktop --cleanup-tag --yes || true
+            # The step's conclusion still depends on why the gate could not see: a 3 means nothing was
+            # compared, and a gate that could not measure is not a product fault. What the failure does to
+            # the release changed - it used to be re-drafted, and that is a state change on published
+            # evidence too, so it now only refuses and says what it saw.
+            # Nothing is deleted and nothing is re-drafted. The refusal is the whole action: the tag, the
+            # asset and the mismatch are already named in the line above, and the bytes stay published so the
+            # next reader sees what actually shipped rather than a clean-looking retry.
+            echo "refusing: $TAG keeps its bytes and its tag; read /tmp/verify-published.txt for the mismatch"
           fi
           trap - EXIT
           bash tools/release/gate-exit.sh "the published bytes against the payload that was just packaged" "$rc" /tmp/verify-published.txt || exit $?
