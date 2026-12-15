@@ -290,6 +290,66 @@
           "route_error": "not_available"
         }
       }
+    },
+    "alhayat-room": {
+      "unavailable": {
+        "web": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/web",
+          "route_error": "not_available"
+        },
+        "windows": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/windows",
+          "route_error": "not_available"
+        },
+        "linux": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/linux",
+          "route_error": "not_available"
+        },
+        "linux-deb": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/linux-deb",
+          "route_error": "not_available"
+        },
+        "mac": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/mac",
+          "route_error": "not_available"
+        },
+        "mac-intel": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/mac-intel",
+          "route_error": "not_available"
+        },
+        "android": {
+          "status": "not_available",
+          "code": "not_published",
+          "kind": "product_decision",
+          "reason": "No build of Al-Hayat Room has been published yet.",
+          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/android",
+          "route_error": "not_available"
+        }
+      }
     }
   },
   "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",
