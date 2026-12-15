@@ -1463,14 +1463,23 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
     all.push(...batch);
     if (batch.length < 100) break;
     if (stopBefore) {
-      const oldest = batch.reduce((m, r) => {
-        const t = Date.parse(r.created_at || r.published_at || 0);
+      /* The boundary has to be sound about PUBLICATION, not about creation, and the first version of this
+         line was not. On 2026-12-15 cortex-desktop-v5.87.4 was created 19:14:53Z on 14 Dec as a draft and
+         published 06:38:50Z on 15 Dec. The read stopped after page 1 because an older *created* release sat
+         on that page, the new release was never read, the cortex linux rows kept 5.87.1, and the site deploy
+         refused for an hour over a release that was correct. Two things make the boundary sound: a published
+         release counts at its published_at, and a draft counts as "could still become newer than the stop",
+         so a page carrying one keeps the read going. The cap below still bounds what that costs. */
+      const drafts = batch.filter((r) => r.draft).length;
+      const oldestPublished = batch.reduce((m, r) => {
+        const t = Date.parse(r.published_at || '');
         return Number.isFinite(t) ? Math.min(m, t) : m;
       }, Infinity);
-      if (Number.isFinite(oldest) && oldest < stopBefore) {
-        console.log(`release list for ${repo}: stopped at page ${page} of ${CAP} - its oldest release is ${new Date(oldest).toISOString()}, before the previous generation at ${new Date(stopBefore).toISOString()}, so anything published since is already in the pages read`);
+      if (drafts === 0 && Number.isFinite(oldestPublished) && oldestPublished < stopBefore) {
+        console.log(`release list for ${repo}: stopped at page ${page} of ${CAP} - it carries no draft, and its oldest published release is ${new Date(oldestPublished).toISOString()}, before the stop at ${new Date(stopBefore).toISOString()} (the earlier of the previous generation and the 24h window), so anything published since is already in the pages read`);
         break;
       }
+      if (drafts > 0) console.log(`release list for ${repo}: page ${page} carries ${drafts} draft(s), which can still publish into this window, so the read continues`);
     }
     if (page === CAP) {
       if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
@@ -1500,11 +1509,12 @@ const FULL_RELEASE_LIST = process.argv.includes('--full-release-list')
 // before the list rather than after it. Anything published since that generation is on the pages read
 // below; anything older is already in that feed, row for row.
 //
-// THE ASSUMPTION, and the one thing that would break this silently: the releases list is ordered by
-// creation date, so a release published with an OLD creation date would sit past the stop and be missed
-// by a run that stopped early. Nothing in this repository does that today (every tag is cut at the
-// moment it is published), and a release published that way would be caught by the link check and the
-// family-not-seen carry-forward below rather than published as fresh.
+// THE ASSUMPTION, and it was wrong in this repository within a day of being written: that every tag is
+// cut at the moment it is published, so a page's oldest CREATED release is a sound place to stop. On
+// 2026-12-15 cortex-desktop-v5.87.4 was created at 19:14:53Z on 14 Dec as a draft and published at
+// 06:38:50Z on 15 Dec, sat past the stop, and the feed never read it. The page loop below now stops on
+// PUBLISHED dates and refuses to stop on a page that carries a draft; this note stays because the
+// assumption is the reason the stop is written the way it is.
 const previousFeed = await loadPrevious();
 /* The stop is the earlier of the previous generation's stamp and a 24h window, so a release published inside
    that window is read in full on every generation. Without the window, an asset attached to an
