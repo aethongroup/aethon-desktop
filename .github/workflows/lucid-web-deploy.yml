@@ -332,7 +332,11 @@ jobs:
         # build behind it. (The old note here said version.json is not part of the hashed tree. Under
         # id_def 3 it IS: on 12 December the live commit f9e4127f and the next one differed in lucid-web
         # by version.json alone and derived v12331d5 and vd13408c.) So one build id carried both
-        # labels and nothing in the deploy noticed. A label may lag the app - old is visible. It may not
+        # labels and nothing in the deploy noticed. Measured again on 15 December: version.json's own
+        # bytes are not in the hash - stamping a commit and a generated time into a copy derived the same
+        # id - while a version change still moves it, because from definition 3 the version is mixed into
+        # the id from the desk package. So the conclusion below holds, and it holds for that reason.
+        # A label may lag the app - old is visible. It may not
         # run ahead, because that is a claim about a release nobody can install. The check is a script
         # with its own self-test (tools/release/version-has-release.sh --selftest) so it can be seen to
         # refuse, and it exits 3 when the release list cannot be read rather than calling that a pass.
@@ -386,7 +390,27 @@ jobs:
           # not a disagreement about the tree, they are an unanswerable question. Recorded here so the live
           # side can be compared at all - tree-drift refuses to call a definition-3 derivation "drift" against
           # a site that does not say which definition stamped it.
-          d['id_def'] = 3
+          #
+          # THE NUMBER IS READ, NOT TYPED. This line used to be `d['id_def'] = 3`, a literal, and on 15
+          # December that literal re-stamped 3 into the live version.json for a build whose derivation was
+          # definition 4 - the same build the tree stamps as 4 - so the live site and the tree disagreed about
+          # one fact and the record could not say which rule had produced the id. The product's declaration in
+          # products.json is the value the derivation itself reads, so it is what this deploy records; and a
+          # declaration that disagrees with the tool's own definition is refused rather than written down,
+          # because a literal that drifts is how this happened.
+          import subprocess, sys
+          _spec = json.load(open('tools/release/products.json', encoding='utf-8'))
+          _declared = (((_spec.get('lucid') or {}).get('web') or {}).get('build') or {}).get('id_def')
+          _cur = subprocess.run(['python3', 'tools/release/build-id.py', 'lucid', '--current-def'],
+                                capture_output=True, text=True)
+          _cur_def = (_cur.stdout or '').strip()
+          if _declared is None or _cur_def != str(_declared):
+            sys.exit('FAIL: lucid declares id_def %r in products.json and build-id.py is at %r, so which '
+                     'definition stamped this build cannot be answered. Refusing to write a number that '
+                     'disagrees with the derivation (stderr: %s)'
+                     % (_declared, _cur_def or '<unreadable>', (_cur.stderr or '').strip()))
+          d['id_def'] = int(_declared)
+          print('version.json records id_def', d['id_def'], 'which is what products.json declares and what the derivation is at')
           open(p, 'w').write(json.dumps(d, indent=2) + '\n')
           print('version.json now names commit', d['commit'])
           PY
