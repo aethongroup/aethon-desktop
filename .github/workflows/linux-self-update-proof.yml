@@ -167,6 +167,8 @@ jobs:
           PKG: ${{ inputs.package }}
           WANT: ${{ inputs.to_version }}
           WAIT: ${{ inputs.wait_seconds }}
+          # The format decides what is possible, so the row needs to know which one it installed.
+          FROM_URL: ${{ inputs.from_url }}
         run: |
           set -uo pipefail
           echo "waiting ${WAIT}s for the app to check its feed and act"
@@ -188,13 +190,27 @@ jobs:
             *"$WANT"*)
               echo "PASS: column 3 - the installed package is now $WANT, so the app updated itself on Linux" ;;
             *)
-              # Not a green and not silently a red: say which of the two honest answers this is.
-              if grep -qiE "download|downloaded|handed|install" ev/update.log 2>/dev/null; then
-                echo "FAIL: the app noticed the newer release but the installed package is still $VER - on Linux a .deb cannot replace itself without a privileged step, so this is a real limitation to report, not a pass"
-              else
-                echo "FAIL: the installed package is still $VER and the app's log shows no download, so the app did not act on the newer release"
-              fi
-              exit 1 ;;
+              # The format decides what is possible, so ask the format (15 Dec, main's ruling): an AppImage
+              # replaces itself with no privilege, and a .deb cannot replace itself at all without a
+              # privileged step - and a password prompt on every update is exactly what this work exists to
+              # remove. So a .deb that notices a newer release and stays put is not a failed update: it is
+              # the .deb being a .deb. What the app owes the person in that case is the truth - "there is a
+              # newer version, here is where to get it" - and this row cannot say whether it did that,
+              # because it never read what the app showed. Saying so is the honest verdict; calling it a
+              # pass would be the lie, and calling it a product bug would be the harness inventing one.
+              case "$FROM_URL" in
+                *.deb)
+                  if grep -qiE "download|downloaded|handed|install" ev/update.log 2>/dev/null; then
+                    echo "COULD-NOT-RUN: the .deb noticed the newer release and stayed on $VER, which is the format's own limit and not a failed update. Whether the app then told the person that $WANT exists and where to get it was not measured: this leg never read what the app showed. The updating Linux package is the AppImage, and that is the leg that measures updating."
+                  else
+                    echo "FAIL: the installed package is still $VER and the app's log shows no download, so the app did not act on the newer release at all - not even to notice it"
+                  fi
+                  ;;
+                *)
+                  echo "FAIL: the installed package is still $VER after the app noticed $WANT, and this is not a .deb, so nothing about the format explains it"
+                  ;;
+              esac
+              exit 3 ;;
           esac
 
       - name: Keep the evidence
