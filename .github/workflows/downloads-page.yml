@@ -531,20 +531,108 @@ jobs:
             echo "quarantined=$Q" >> "$GITHUB_OUTPUT"
           fi
           set -euo pipefail
-          # A page with no links is not a page. Count what was emitted and refuse an empty result.
-          # Counted on the DATUM host, because that is the address a person is handed now (2026-12-12).
-          # The `|| true` is load-bearing: under `set -e` with `pipefail` a grep that matches nothing makes
-          # the assignment fail and the step exits before it can print why. That is how three runs today
-          # ended on a success summary with no FAIL line: the page had moved to the DATUM host and this
-          # line still counted the old one.
-          # Counted on the shape a person is handed since 2026-12-13: the release asset itself. The
-          # DATUM-host count that stood here required every link to go through our own /gh/ route, which
-          # is the dependency that took every download down with the Workers allowance at 12:18Z.
-          ASSETS=$(grep -o 'https://github\.com/aethongroup/[^"]*releases/download/[^"]*' downloads/index.html | sort -u | wc -l || true)
-          DOOR=$(grep -o 'https://datum-dl\.pages\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          # A page with no links is not a page, and a link with no way out is a hedge wearing the shape of
+          # one. Since 2026-12-15 a download row is BOTH: the href a person clicks is the DATUM door, and
+          # the same anchor carries data-fallback naming that row's own release asset, which the page's
+          # handler uses when the door does not answer. So what is counted below is rows that carry both
+          # and agree with each other, not raw asset links: counting those counted the hedge, and a page
+          # whose links all went through one metered host passed it while being the failure it exists to
+          # catch. Every door is then asked once, because a door that does not answer is a download that
+          # does not happen, and this run is where that has to be found rather than by a person.
+          # The `|| true`s stay load-bearing: under `set -e` with `pipefail` a grep that matches nothing
+          # makes the assignment fail and the step exits before it can print why (three runs on 12 Dec).
+          python3 - downloads/index.html /tmp/rows.txt /tmp/doors.txt <<'PY'
+          import html.parser, sys, urllib.parse
+
+          DOOR_HOST = 'datum-dl.pages.dev'
+
+          def door_parts(u):
+              p = urllib.parse.urlparse(u)
+              if p.scheme != 'https' or p.netloc != DOOR_HOST:
+                  return None
+              seg = p.path.strip('/').split('/')
+              if len(seg) < 5 or seg[0] != 'gh':
+                  return None
+              return (seg[3], seg[2], '/'.join(seg[4:]))       # tag, repo, file
+
+          def asset_parts(u):
+              p = urllib.parse.urlparse(u)
+              if p.scheme != 'https' or p.netloc != 'github.com':
+                  return None
+              seg = p.path.strip('/').split('/')
+              if len(seg) < 6 or seg[2] != 'releases' or seg[3] != 'download':
+                  return None
+              return (seg[4], seg[1], '/'.join(seg[5:]))       # tag, repo, file
+
+          class Rows(html.parser.HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.anchors = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'a':
+                      d = dict(attrs)
+                      if 'href' in d:
+                          self.anchors.append(d)
+
+          rows = Rows()
+          rows.feed(open(sys.argv[1], encoding='utf-8', errors='replace').read())
+
+          both, doors, findings = 0, set(), []
+          for a in rows.anchors:
+              href, fb = a.get('href', ''), a.get('data-fallback')
+              dp = door_parts(href)
+              if not dp:
+                  # An asset link on its own is now the fault this block exists for: it is the hedge the door
+                  # replaced, and it says DATUM to nobody. The router-host rule below still names the old company.
+                  if asset_parts(href) and not fb:
+                      findings.append('an anchor hands out the release asset itself with no door: ' + href)
+                  continue
+              doors.add(href)
+              if not fb:
+                  findings.append('a door carries no data-fallback, so a door that fails has no way out: ' + href)
+                  continue
+              ap = asset_parts(fb)
+              if not ap:
+                  findings.append('data-fallback is not a release asset: %s (on %s)' % (fb, href))
+                  continue
+              if ap != dp:
+
+                  findings.append('data-fallback names %s %s/%s while its door names %s %s/%s' % (ap[1], ap[0], ap[2], dp[1], dp[0], dp[2]))
+                  continue
+              both += 1
+
+          with open(sys.argv[2], 'w') as f:
+              f.write('rows=%d\n' % both)
+              for x in findings:
+                  f.write('finding=%s\n' % x)
+          open(sys.argv[3], 'w').write('\n'.join(sorted(doors)) + '\n')
+          PY
+          ROWS=$(sed -n 's/^rows=//p' /tmp/rows.txt)
+          DOOR=$(grep -c . /tmp/doors.txt || true)
           OLD=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
-          echo "distinct download links on the page: $ASSETS release assets, $DOOR through the /gh/ door, $OLD on the router host"
-          test "$ASSETS" -ge 20 || { echo "FAIL: only $ASSETS links on the page name a release asset, which is fewer than the fleet has platforms - a page whose links all go through one metered host is the failure this shape exists to remove"; exit 1; }
+          echo "distinct download rows on the page: ${ROWS:-0} carrying both a door and a data-fallback, over ${DOOR:-0} distinct doors, $OLD on the router host"
+          if grep -q '^finding=' /tmp/rows.txt; then
+            echo "FAIL: $(grep -c '^finding=' /tmp/rows.txt) download row(s) are not both a door and a way out:"
+            sed -n 's/^finding=/  /p' /tmp/rows.txt | head -20
+            exit 1
+          fi
+          test "${ROWS:-0}" -ge 20 || { echo "FAIL: only ${ROWS:-0} download row(s) carry both a door and a data-fallback, which is fewer than the fleet has platforms - a page that renders fewer rows than the fleet has platforms is a page missing downloads"; exit 1; }
+          # Every door asked once. A door that answers nothing is a download that does not happen, and the
+          # page's fallback is for the person, not for this check: this run has to find it.
+          DEAD=0; ASKED=0; UNMEASURED=0
+          while read -r u; do
+            [ -n "$u" ] || continue
+            ASKED=$((ASKED+1))
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -I --max-time 8 "$u" || echo 000)
+            case "$CODE" in
+              2*|3*) : ;;
+              000) UNMEASURED=$((UNMEASURED+1)); echo "  could not measure $u (no answer within 8s)" ;;
+              *) DEAD=$((DEAD+1)); echo "  door answered $CODE: $u" ;;
+            esac
+          done < /tmp/doors.txt
+          echo "doors asked: $ASKED; answered nothing: $DEAD; could not be measured: $UNMEASURED"
+          test "$DEAD" -eq 0 || { echo "FAIL: $DEAD door(s) on the page do not answer, so the download a person taps does not happen"; exit 1; }
+          test "$UNMEASURED" -eq 0 || { echo "COULD-NOT-MEASURE: $UNMEASURED door(s) gave no answer within 8s, so whether they serve a file was not measured - this is not a pass"; exit 3; }
           test "$OLD" -eq 0 || { echo "FAIL: $OLD download link(s) on the page still name the router host, so a person clicking one sees the old company name"; exit 1; }
 
       - name: Is this generation already what the site serves?
