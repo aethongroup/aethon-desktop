@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "30595da6b7010522bdaeb8c7e810556276fe8e294abec6f2dd3c743dcbb4a4c3",
-  "bytes": 1446605,
-  "fetched_at": "2026-12-15T19:12:02Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49624114870; this is the script production serves",
+  "sha256": "9219d03c578f695c000f328835ee0d3ae2df7fe74a4edc7bee90cb2d39145dc1",
+  "bytes": 1338863,
+  "fetched_at": "2026-12-15T20:45:05Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49643061603; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -377,6 +377,12 @@
    "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
    "kind": "declaration",
    "note": "the page was declared before the deploy: main built this page and the record still named bfbc0a34 from the last deploy, so the page gate refused a deploy of a page nobody had chosen. Declaring it with verified:false is the record saying we intend this page and have not confirmed it; the deploy makes it true."
+  },
+  {
+   "at": "2026-12-15T20:45:05Z",
+   "bytes": 1338863,
+   "sha256": "9219d03c578f695c000f328835ee0d3ae2df7fe74a4edc7bee90cb2d39145dc1",
+   "note": "recorded at upload time by deploy run 49643061603"
   }
  ],
  "page": {
