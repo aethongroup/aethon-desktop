@@ -8,3 +8,10 @@ node_modules/
 # edits, and it is tracked and hashed into the build id, so every pack is covered through its source. This
 # file lives outside public/ on purpose - a .gitignore inside a served tree is itself a served file.
 public/i18n/*.js
+
+# build.json is the deploy's own stamp: deploy-cortex.sh writes it into the output tree from GITHUB_SHA,
+# after the id is derived from these bytes. One was committed by accident in 51874f1 with a fixed commit
+# and timestamp, so the tree was never its own commit - the build refused ("this tree is not its commit
+# (51874f1) ... public/_routes.json", run 49582005033) and gen-routes wanted a path that only exists once
+# something has been stamped. A generated file is not tracked; the deploy is what writes it.
+public/build.json
