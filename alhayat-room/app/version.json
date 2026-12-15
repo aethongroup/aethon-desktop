@@ -1,8 +1,8 @@
 {
-  "version": "1.5.15",
+  "version": "1.5.16",
   "date": "2026-12-15",
   "notes": {
-    "ar": "لون الازرار بقى من لون البرنامج نفسه، ولوحة النتيجة بقت تقول الحقيقة لما تشغّل",
-    "en": "Buttons take the app's own accent colour, and the output panel tells the truth about what a run produced"
+    "ar": "وضع نهاري كامل: أسطح فاتحة، كروت مرتفعة، ونصوص وأزرار بتفضل مقروءة في الوضعين. لسه متجربش على تليفون حقيقي.",
+    "en": "A full day mode: light surfaces, raised cards, and text and buttons that stay readable in both modes. Not yet tried on a real phone."
   }
 }

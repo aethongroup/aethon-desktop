@@ -19,6 +19,7 @@ const state = {
   cam: null, camBusy: false, picMsg: "", avatars: false,
   code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false, ran: false, explain: null },
   colour: LS.get("ah.colour", { mode: "cycle", pos: 0, dir: 1, seg: 30000 }),
+  theme: LS.get("ah.theme", "system"),          // system | light | dark
   route: "room",
   banner: null,                                  // {version, notes}
   updateState: "idle"                            // idle | checking | ready | applying
@@ -663,6 +664,10 @@ function viewSettings() {
   return `<div class="hd"><div><h1>${t("settings")}</h1><span class="lic">${t("about")}</span></div></div>
   ${picCard()}
   <section class="card" style="margin-top:14px">
+    <div class="row"><div class="tx"><b>${t("theme")}</b><small>${t("theme_hint")}</small></div>
+      <div class="seg" style="width:186px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
+  </section>
+  <section class="card" style="margin-top:14px">
     <div class="row"><div class="tx"><b>${t("lang")}</b><small>${t("lang_hint")}</small></div>
       <div class="seg" style="width:132px"><button data-lang="ar" class="${state.lang === "ar" ? "on" : ""}">${t("ar")}</button><button data-lang="en" class="${state.lang === "en" ? "on" : ""}">${t("en")}</button></div></div>
   </section>
@@ -670,7 +675,7 @@ function viewSettings() {
     <div class="row"><div class="tx"><b>${t("cycle")}</b><small>${t("cycle_hint")}</small></div>
       <div class="sw ${c.mode === "cycle" ? "on" : ""}" id="cycleSw"><i></i></div></div>
     <div class="row" style="border-bottom:0;display:block">
-      <b style="font-size:12.5px;color:#fff">${t("pick_colour")}</b>
+      <b style="font-size:12.5px;color:var(--ink-text)">${t("pick_colour")}</b>
       <small style="display:block;font-size:10.5px;color:var(--txt-55);margin-top:2px">${t("pick_colour_hint")}</small>
       <div class="swatches">${PALETTE.map((p) => `<button class="sw2 ${c.pick === p.id ? "on" : ""}" data-colour="${p.id}">
         <span class="dot" style="background:hsl(${p.h} ${p.s}% ${p.l}%);color:hsl(${p.h} ${p.s}% ${p.l}%)"></span><span>${state.lang === "ar" ? p.ar : p.en}</span></button>`).join("")}</div>
@@ -952,6 +957,26 @@ async function runCodeNow() {
   render();
 }
 
+/* The theme: system by default, and a real choice either way. It is an attribute on <html> rather
+   than a class on a subtree, so every rule in styles.css can answer to it. */
+function resolvedTheme() {
+  if (state.theme === "light" || state.theme === "dark") return state.theme;
+  try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+  catch { return "dark"; }
+}
+function applyTheme() {
+  const mode = resolvedTheme();
+  document.documentElement.setAttribute("data-theme", mode);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", mode === "light" ? "#E9EDF5" : "#0F1620");
+}
+function setTheme(mode) {
+  state.theme = mode;
+  LS.set("ah.theme", mode);
+  applyTheme();
+  render();
+}
+
 /* ---------- render ---------- */
 function render() {
   const [route, arg] = state.route.split("/");
@@ -1047,6 +1072,7 @@ function wire() {
   const ce = document.getElementById("codeEd");
   if (ce) wireEditor();
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  document.querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
     state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();
   });
@@ -1406,6 +1432,8 @@ window.addEventListener("beforeunload", () => {
   saveView(sectionOf(state.route));
   LS.set("ah.view", state.view);
 });
+applyTheme();
+try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (state.theme === "system") { applyTheme(); render(); } }); } catch {}
 window.addEventListener("hashchange", () => {
   const r = location.hash.replace(/^#\//, "") || "room";
   if (r !== state.route) { state.route = r; render(); }
