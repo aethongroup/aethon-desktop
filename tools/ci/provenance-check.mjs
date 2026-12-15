@@ -128,7 +128,14 @@ function short(v) {
 /* One surface, one verdict: {surface, verdict: pass|red|could-not-run, line}. */
 async function checkSurface(ctx, s) {
   const host = await newestDeployment(ctx, s.project);
-  if (host.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the host - ${host.unreadable}` };
+  if (host.unreadable) {
+    /* A surface on another Cloudflare account is not a failure of this check and not a pass either: this token
+       cannot see it, and saying so is the only honest answer until that account has a token here. */
+    if (s.not_on_this_account) {
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: not readable from this account - ${s.note || 'declared as living on another Cloudflare account'}` };
+    }
+    return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the host - ${host.unreadable}` };
+  }
   const rec = await readRecord(ctx, s.repo, s.record || ctx.recordDefault);
   if (rec.missing) {
     return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${rec.missing}, so the deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}) cannot be traced to a run - the deploy path does not write its record yet` };

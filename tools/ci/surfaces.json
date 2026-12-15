@@ -23,9 +23,10 @@
     },
     {
       "surface": "prism-axd",
-      "project": "prism-axd",
+      "project": "prism",
       "repo": "aethongroup/aethon-desktop",
-      "workflow": "prism-web-deploy.yml"
+      "workflow": "prism-web-deploy.yml",
+      "host": "prism-axd.pages.dev"
     },
     {
       "surface": "cortex-datum",
@@ -37,13 +38,17 @@
       "surface": "aethongroup",
       "project": "aethongroup",
       "repo": "aethongroup/site-datum",
-      "workflow": ""
+      "workflow": "",
+      "not_on_this_account": true,
+      "note": "not one of the ten projects on the account CF_API_TOKEN reads (measured 2026-12-15); it lives on another Cloudflare account, so this check cannot see it until that account has a token here"
     },
     {
       "surface": "aethonforge",
       "project": "aethonforge",
       "repo": "aethongroup/forge",
-      "workflow": ""
+      "workflow": "",
+      "not_on_this_account": true,
+      "note": "not one of the ten projects on the account CF_API_TOKEN reads (measured 2026-12-15); it lives on another Cloudflare account, so this check cannot see it until that account has a token here"
     },
     {
       "surface": "aethon-eon",
@@ -53,33 +58,40 @@
     },
     {
       "surface": "alhayat-789",
-      "project": "alhayat-789",
+      "project": "alhayat",
       "repo": "aethongroup/aethon-desktop",
-      "workflow": "alhayat-pointer-site.yml"
+      "workflow": "alhayat-pointer-site.yml",
+      "host": "alhayat-789.pages.dev"
     },
     {
       "surface": "nur-bpc",
-      "project": "nur-bpc",
+      "project": "nur",
       "repo": "aethongroup/nur-web",
-      "workflow": ""
+      "workflow": "",
+      "host": "nur-bpc.pages.dev"
     },
     {
       "surface": "omniverse-6av",
       "project": "omniverse-6av",
       "repo": "aethongroup/aethon-desktop",
-      "workflow": ""
+      "workflow": "",
+      "not_on_this_account": true,
+      "note": "not one of the ten projects on the account CF_API_TOKEN reads (measured 2026-12-15); it lives on another Cloudflare account, so this check cannot see it until that account has a token here"
     },
     {
       "surface": "almahdy-store",
       "project": "almahdy-store",
       "repo": "aethongroup/almahdy",
-      "workflow": ""
+      "workflow": "",
+      "not_on_this_account": true,
+      "note": "not one of the ten projects on the account CF_API_TOKEN reads (measured 2026-12-15); it lives on another Cloudflare account, so this check cannot see it until that account has a token here"
     },
     {
       "surface": "orion-2t5",
-      "project": "orion-2t5",
+      "project": "orion",
       "repo": "aethongroup/orion-web",
-      "workflow": "orion-web-deploy.yml"
+      "workflow": "orion-web-deploy.yml",
+      "host": "orion-2t5.pages.dev"
     },
     {
       "surface": "datum-legal",
@@ -87,5 +99,6 @@
       "repo": "aethongroup/site-datum",
       "workflow": ""
     }
-  ]
+  ],
+  "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one."
 }
