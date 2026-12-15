@@ -28,6 +28,11 @@ const commit = opt('commit', process.env.GITHUB_SHA || '');
 const runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
 const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '');
 const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
+/* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
+   reports it as could-not-run with the operator's name rather than passing it - the honest middle between
+   refusing a product its only deploy path and letting a hand deploy look like a workflow's. */
+const BY = opt('by', '');
+const OPERATOR = opt('operator', process.env.USER || process.env.LOGNAME || '');
 /* Ask the host which deployment it just took, instead of parsing wrangler's output. The newest production
    deployment is only accepted as this run's when the host names the commit this run is for: a deploy that
    failed, or a run that shipped nothing, leaves someone else's deployment at the top of that list, and
@@ -38,10 +43,11 @@ const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const cfToken = process.env.CF_API_TOKEN || '';
 
 const missing = [];
+if (BY === 'local' && !OPERATOR) missing.push('--operator (a local deploy must name who made it)');
 if (!surface) missing.push('--surface');
 if (!deployment && !FROM_HOST) missing.push('--deployment-id');
 if (!commit) missing.push('--commit (or GITHUB_SHA)');
-if (!runId) missing.push('--run-id (or GITHUB_RUN_ID)');
+if (!runId && BY !== 'local') missing.push('--run-id (or GITHUB_RUN_ID)');
 if (missing.length) {
   console.log(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
   process.exit(3);
@@ -80,11 +86,11 @@ const line = JSON.stringify({
   surface,
   deployment_id: deploymentId,
   commit: deploymentCommit,
-  run_id: Number(runId),
+  ...(BY === 'local' ? { by: 'local', operator: OPERATOR } : { run_id: Number(runId) }),
   workflow,
   at: new Date().toISOString(),
 });
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.appendFileSync(file, line + '\n');
-console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (run ${runId}) in ${file}`);
+console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (${BY === 'local' ? `local deploy by ${OPERATOR}` : `run ${runId}`}) in ${file}`);
 console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');

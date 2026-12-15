@@ -91,7 +91,16 @@ async function readRecord(ctx, repo, recordPath) {
 
 /* Does the record line's run exist, succeed, and belong to this commit? */
 async function verifyRun(ctx, repo, row) {
-  if (!row.run_id) return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
+  /* A line that says it was a local deploy is not a line pretending to be a workflow's. It is reported as
+     could-not-run, never as a pass: the deployment exists, the record knows about it, and no run proves it -
+     which is exactly the state a product whose Actions are blocked is in, and hiding that would be worse than
+     naming it. A line with no run_id and no such label is the case the rule was written for and still fails. */
+  if (!row.run_id) {
+    if (row.by === 'local') {
+      return { unreadable: `recorded as a local deploy by ${row.operator || 'an unnamed operator'} at ${row.at || 'an unrecorded time'}, so it is not proved to be a workflow's - that is a surface deployed by hand, and it is named rather than passed` };
+    }
+    return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
+  }
   const url = `https://api.github.com/repos/${repo}/actions/runs/${row.run_id}`;
   const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
   if (r.status === 404) return `recorded, but the run it names (${row.run_id}) does not exist in ${repo}`;
@@ -149,7 +158,8 @@ function selfTest() {
     { surface: 's-deadrun', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-norecord', project: 'p', repo: 'o/r', record: 'missing.jsonl', workflow: 'w.yml' },
     { surface: 's-nohost', project: 'down', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
@@ -160,7 +170,8 @@ function selfTest() {
     JSON.stringify({ surface: 's-norun', deployment_id: 'dep-1', commit: 'c0ffee123456', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-deadrun', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 999, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-wrongsha', deployment_id: 'dep-1', commit: 'beef00000000', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
-    JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' })
+    JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
+    JSON.stringify({ surface: 's-local', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'local', operator: 'a person', at: '2026-12-15T10:24:25Z' })
   ].join('\n');
   const ctx = {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
@@ -176,7 +187,9 @@ function selfTest() {
   };
   const expect = {
     's-pass': 'pass', 's-absent': 'red', 's-norun': 'red', 's-deadrun': 'red',
-    's-norecord': 'could-not-run', 's-nohost': 'could-not-run', 's-wrongsha': 'red'
+    's-norecord': 'could-not-run', 's-nohost': 'could-not-run', 's-wrongsha': 'red',
+    /* A local deploy is named, not passed: it is a deployment no run proves, and saying so is the point. */
+    's-local': 'could-not-run'
   };
   return { cfg, ctx, expect };
 }
