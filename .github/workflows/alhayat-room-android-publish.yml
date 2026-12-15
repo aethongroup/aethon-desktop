@@ -112,9 +112,16 @@ jobs:
           APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
-          "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt
+          # apksigner's own words are printed whether or not it produced a digest: on 2026-12-15 (run
+          # 49602363588) this step failed on an empty file and the log held the script, not the answer, so the
+          # next reader could not tell an unsigned APK from a changed output format. It also must not take the
+          # step down before the audit below has said what it thinks.
+          "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt 2>/tmp/certs.err || echo "apksigner exited non-zero"
+          echo "--- apksigner stdout ---"; cat /tmp/certs.txt || true
+          echo "--- apksigner stderr ---"; cat /tmp/certs.err || true
+          echo "--- what the APK carries under META-INF ---"; unzip -l "$APK" 'META-INF/*' | tail -8 || true
           DIGEST=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/certs.txt | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
-          test -n "$DIGEST" || { echo "FAIL: apksigner printed no certificate digest, so what signed these bytes is not known"; exit 1; }
+          test -n "$DIGEST" || { echo "FAIL: apksigner printed no certificate digest, so what signed these bytes is not known - the output above is what it did say"; exit 1; }
           echo "signing certificate SHA-256: $DIGEST"
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
           python3 tools/check-versioncode.py --apk "$APK" || true
