@@ -2174,9 +2174,18 @@ jobs:
           # next and missed REFUSED too. The words were never the property: the deploy records which gate
           # stopped it, so the reader now uses that record, and it lives in tools/release/deploy-log-reason.sh
           # with its own cases instead of being re-invented inside this step.
-          bash tools/release/deploy-log-reason.sh --self-test
+          # The script lives in this repository, but this job stands in the site-datum checkout, so a
+          # relative path resolved to a file that is not there and bash exited 127 before the case below
+          # could classify anything: a gate that refused, explained by nothing. Resolved from the
+          # workspace instead, and a missing explainer is could-not-measure (3), never a deploy that ran.
+          REASON_SH="$GITHUB_WORKSPACE/tools/release/deploy-log-reason.sh"
+          if [ ! -f "$REASON_SH" ]; then
+            echo "::error::the site deploy failed and the explainer $REASON_SH is not in this checkout, so the reason was not read. Could not measure, not a deploy that ran."
+            exit 3
+          fi
+          bash "$REASON_SH" --self-test
           rc=0
-          reason=$(bash tools/release/deploy-log-reason.sh reason "$log" 2>&1) || rc=$?
+          reason=$(bash "$REASON_SH" reason "$log" 2>&1) || rc=$?
           case "$rc" in
             0) echo "::error::site deploy: $reason" ;;
             3) echo "::error::site deploy failed, and $reason" ;;
