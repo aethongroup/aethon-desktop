@@ -67,7 +67,15 @@ esac
 # The pattern is built from the variable rather than typed, so the host this reads for is the
 # same host the rest of the lane uses. The bytes it looks for are unchanged: the direct
 # flavour compiles https://<host>/version/lucid/android into BuildConfig.
-FEED_IN_DEX="${DL_WORKER_HOST#https://}/version/lucid/android"
+# The expectation comes from the app's own build config, not from the workflow's variable: the dex
+# carries whatever build.gradle compiles into SELF_UPDATE_FEED, and the repository variable names a
+# different host (the workers.dev one), so reading the variable made a correct APK look wrong - run
+# 49583682317 built app-direct-release.apk and then reported "feed in dex: no" because the two hosts
+# are two different facts. One fact, read from the place that produces the bytes.
+FEED_EXPECTED=$(grep -o 'https://[^"'"'"']*version/lucid/android' app/build.gradle | head -1)
+test -n "$FEED_EXPECTED" || { echo "FAIL: app/build.gradle names no self-update feed, so this check has nothing to look for"; exit 1; }
+FEED_IN_DEX="${FEED_EXPECTED#https://}"
+echo "the feed this build compiles: $FEED_EXPECTED"
 if unzip -p "$APK" 'classes*.dex' 2>/dev/null | strings -a | grep -q "$FEED_IN_DEX"; then
   DEX_FEED=yes
 else
