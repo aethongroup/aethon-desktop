@@ -1278,6 +1278,7 @@ const DESCRIPTION = {
   stash: 'STASH takes a link from YouTube, TikTok, Instagram, Facebook or Smule, lets you pick a video or audio format, and keeps the file, and it saves WhatsApp statuses before they go.',
   nur: 'NUR is a Quran app: read the mushaf, memorise, follow prayer times and adhkar, listen to a reciter, and read the stories of the prophets, inside the app and offline.',
   orion: 'ORION is a full desktop you install on a PC or a phone, with its own apps and its own look.',
+  ferry: 'FERRY serves a page from your phone over its own hotspot, so any other device can open the address it shows and send files and folders both ways in a browser - no internet, no account, no cable, and nothing to install on the other side.',
   alhayat: 'The classroom: lessons, a code editor and your progress.',
   'alhayat-room': 'The room you join with a code: chat, screen share and voice.'
 };
@@ -1290,8 +1291,7 @@ const DESCRIPTION = {
    product - one sentence, plain English, what a person gets.
    ORION Simulator is the last one and it is here on purpose rather than by omission. */
 const DESCRIPTION_DEBT = {
-  'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."',
-  ferry: 'no sentence yet - it was not among the twelve the lane wrote. It is a public product with builds on six platforms, so it needs one, and it is being written from the current build rather than remembered.'
+  'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."'
 };
 
 /* Not the same fact as a missing sentence, and not a satisfied one either: a product with no public page
