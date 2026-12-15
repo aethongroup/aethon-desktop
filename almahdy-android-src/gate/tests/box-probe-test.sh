@@ -29,12 +29,17 @@ EOF
 check() { # check <name> <expected 0|1> <load> <memkB> <nproc> <sleep>
   local name=$1 want=$2
   stub "$3" "$4" "$5" "$6"
-  PATH="$TMP/bin:$PATH" bash -c '. "$1"; box_probe test >/dev/null; echo "$BOX_SLOW"' _ "$TMP/probe.sh" > "$TMP/got" 2>/dev/null
-  local got; got=$(tail -1 "$TMP/got")
+  # The probe's own reading line is kept, not sent to /dev/null. On 2026-12-15 this test failed in CI on
+  # the memory case while passing on the same bytes locally, and the discarded line was the one thing that
+  # would have said which field came back unread - a red that cannot explain itself costs a whole run.
+  PATH="$TMP/bin:$PATH" bash -c '. "$1"; box_probe test; echo "SLOW=$BOX_SLOW"' _ "$TMP/probe.sh" > "$TMP/got" 2>/dev/null
+  local got line; got=$(sed -n 's/^SLOW=//p' "$TMP/got" | tail -1); line=$(grep -m1 '^box probe (' "$TMP/got")
   if [ "$got" = "$want" ]; then
     echo "PASS: $name reads $got"
   else
     echo "FAIL: $name should read $want and read ${got:-nothing}"
+    echo "      the probe said: ${line:-<no reading line>}"
+    echo "      stubbed: load=$3 memkB=$4 nproc=$5 sleep=$6"
     FAILED=1
   fi
 }
