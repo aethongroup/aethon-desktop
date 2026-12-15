@@ -152,6 +152,54 @@ BASELINES = {
     'job-writers-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is <workflow>:<job>'),
+    'body-writers-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is <workflow>::<job> - the writer, which is the defect; the reader matches on that pair'),
+    'build-id-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is the served file path, and the id beside it is the value that file holds. The path is the '
+             'thing; a line number would move under every edit above the stamp'),
+    'child-failure-baseline.json': dict(
+        parts=[('records', 'files')],
+        note='key is the file that catches a failed child, which is the defect'),
+    'defaulted-inputs-debt.txt': dict(
+        parts=[('lines', None)],
+        note='key is <file> and the count of defaulted inputs in it; the file is the thing and the count is '
+             'the size, never a line'),
+    'evidence-exceptions.txt': dict(
+        parts=[('lines', None)],
+        note='key is <evidence id> and the reason beside it; the id names the committed evidence, not where it sits'),
+    'family-assets.json': dict(
+        parts=[('nested', 'families')],
+        note='key is the product family; each entry names the assets it must carry'),
+    'fixture-coverage-debt.txt': dict(
+        parts=[('lines', None)],
+        note='key is <file> and the count of refusals with no case; the file is the thing'),
+    'gate-exit-bypass-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is the file that wraps, copies or flattens the adapter - the file is the defect, and the '
+             'finding inside it is re-derived on every run'),
+    'gates-without-adapter.txt': dict(
+        parts=[('lines', None)],
+        note='key is the workflow that runs a gate without gate-exit.sh - the workflow is the debt'),
+    'job-timeouts-baseline.json': dict(
+        parts=[('records', 'jobs')],
+        note='key is <workflow>:<job>, which is the job that has no timeout; the count is the size'),
+    'no-has-selector-debt.txt': dict(
+        parts=[('lines', None)],
+        note='key is the file that carries a :has() selector, which is the defect; empty today'),
+    'push-gates-debt.json': dict(
+        parts=[('records', None)],
+        note='key is the workflow file and its recorded reason; the file is the thing'),
+    'selftest-suites.json': dict(
+        parts=[('nested', 'runs'), ('nested', 'skip')],
+        note='key is the script path in each bucket; a script in none of the three is the finding'),
+    'surfaces.json': dict(
+        parts=[('nested', 'surfaces')],
+        note='key is the surface name; each entry names where it is served and who deploys it'),
+    'swallowed-failures-debt.txt': dict(
+        parts=[('lines', None)],
+        note='key is <file> and the count of swallowed failures in it; the file is the thing'),
     'worker-host-debt.txt': dict(
         parts=[('lines', None)],
         note='key is "<check> <file>" - the rule letter and the file that carries the host literal, which is '
@@ -235,7 +283,10 @@ def keys_of(doc, kind, where, identity_fields=None):
             ln = ln.strip()
             if not ln or ln.startswith('#'):
                 continue
-            out.append((ln.partition('#')[0].strip(), 'line'))
+            # A tab starts the reason too: evidence-exceptions.txt writes `<evidence id>\t<why it is
+            # excepted>`, and the why legitimately names the commit and the date the exception was taken.
+            # The same principle as the comment - the key is what sits before the prose, not the prose.
+            out.append((ln.partition('#')[0].split('\t')[0].strip(), 'line'))
         return out
     part = doc if where == '.' else (doc.get(where) if isinstance(doc, dict) else None)
     if part is None:
