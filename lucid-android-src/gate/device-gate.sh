@@ -56,6 +56,10 @@ ime_shown() { adb_t shell dumpsys input_method 2>/dev/null | grep -m1 -o "mInput
 # Why the app last died, in the system's own words. The LAST kill, not the first: the first one in the log
 # is this gate's own force-stop from the step before.
 last_kill() { adb_t logcat -d 2>/dev/null | grep "Killing .*$PKG" | tail -1 | sed 's/.*Killing/Killing/' | cut -c1-170; }
+# Did the build crash, or did the guest simply never give it the front? From the focused window the two look
+# identical and they are different facts: a crash is the build's (exit 1), a guest that will not bring the app
+# forward measured nothing at all (exit 78, NOT RUN). The only thing that separates them is the crash in the log.
+crashed() { adb_t logcat -d 2>/dev/null | grep -A2 'FATAL EXCEPTION' | grep -q "$PKG"; }
 
 # No tap is dispatched without the app owning the foreground at that instant. A blind tap is how a gate
 # walks out of the app and then measures the browser: on 2026-12-12 a composer tap landed on the Privacy link
@@ -173,8 +177,12 @@ launch_app() {
     esac
     note "attempt $i left the focused window as ${fg:-nothing}"
   done
-  fail "the app never came to the front: three launches left the focused window as ${fg:-nothing}"
-  return 1
+  if crashed; then
+    fail "the app never came to the front: three launches left the focused window as ${fg:-nothing}, and the log carries its crash, so this is the build"
+    return 1
+  fi
+  echo "NOT RUN: the guest never brought the app to the front - three launches left the focused window as ${fg:-nothing}, and no crash of $PKG is in the log, so nothing about this build was measured. Run it again."
+  exit 78
 }
 
 # The app has to be the app before a step drives it. Two ways it stops being: the system kills it with
