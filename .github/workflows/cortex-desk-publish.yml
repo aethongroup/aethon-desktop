@@ -103,8 +103,17 @@ jobs:
           REDRAFT_ON_FAIL: ${{ steps.gate.outputs.undrafted_by_run }}
           GH_REPO: ${{ github.repository }}
           ROUTE_HOST: ${{ vars.DL_WORKER_HOST }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
           set -euo pipefail
+          # The poll below exists to wait out the document lag after a publish. In verify_only this run
+          # published nothing, so there is no lag to wait for: the routes are read twice, for the record.
+          # Spent at full length it took the job's whole 60-minute timeout on 2026-12-15 (run 49471694278,
+          # 119 windows polls) and a run whose gate was fine read as cancelled.
+          if [ "${VERIFY_ONLY:-}" = "true" ]; then
+            export ROUTE_TRIES=2 ROUTE_SLEEP=0
+            echo "verify_only: the routes are read twice with no wait, because this run published nothing"
+          fi
           VERSION="${{ inputs.version }}"
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"

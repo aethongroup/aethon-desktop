@@ -29,17 +29,31 @@ case "$*" in *"--json isDraft"*) if grep -q -- '--draft=true' "$STUBDIR/gh.log";
 exit 0
 STUB
   chmod +x "$T/bin/curl" "$T/bin/gh"
-  scen() { # scen <linux version> <windows version>
+  # ST is the tag the route serves, VT the tag the gate verified. They differ in the case below.
+  ST=cortex-desktop-v9.9.9-r4; VT=cortex-desktop-v9.9.9-r4
+  scenw() { # scenw <windows tag the route serves> <linux version>
     : > "$T/gh.log"
-    printf '{"version":"9.9.9-r4","tag":"cortex-desktop-v9.9.9-r4","file":"w.exe"}' > "$T/windows.json"
-    printf '{"version":"%s","tag":"cortex-desktop-v9.9.9","file":"l.AppImage"}' "$1" > "$T/linux.json"
+    # The version field carries no rebuild suffix, because derive-downloads.mjs versionOf() strips it on
+    # purpose: the feed is what an app compares, and a route saying "9.9.9" and a feed row saying
+    # "9.9.9-r4" are two answers to one question. The build lives in the tag.
+    printf '{"version":"9.9.9","tag":"%s","file":"w.exe"}' "$1" > "$T/windows.json"
+    printf '{"version":"%s","tag":"cortex-desktop-v9.9.9","file":"l.AppImage"}' "$2" > "$T/linux.json"
     printf '{"version":"9.9.8","tag":"cortex-desktop-v9.9.8","file":"m.dmg"}' > "$T/mac.json"
   }
-  go() { STUBDIR="$T" PATH="$T/bin:$PATH" ROUTE_HOST=https://route.invalid ROUTE_TRIES=2 ROUTE_SLEEP=0 WIN_TAG=cortex-desktop-v9.9.9-r4 "$@" bash "$me" cortex-desktop-v9.9.9 9.9.9 mac 2>&1; }
+  scen() { scenw "$ST" "$1"; }
+  go() { STUBDIR="$T" PATH="$T/bin:$PATH" ROUTE_HOST=https://route.invalid ROUTE_TRIES=2 ROUTE_SLEEP=0 WIN_TAG="$VT" "$@" bash "$me" cortex-desktop-v9.9.9 9.9.9 mac 2>&1; }
   scen 9.9.9
   out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
   if [ "$rc" = 0 ] && grep -q 'all three routes agree' <<<"$out" && ! grep -q -- '--draft=true' "$T/gh.log"; then echo "self-test ok: routes that agree pass, and the release is left public"
   else bad=$((bad+1)); echo "self-test FAIL: agreeing routes (exit $rc): $out"; fi
+  # The version alone is not enough: an older rebuild of the same version is not the build the gate
+  # verified, so a windows route on -r3 must fail even though it reports 9.9.9.
+  ST=cortex-desktop-v9.9.9-r3; scen 9.9.9
+  out=$(go env REDRAFT_ON_FAIL=) && rc=0 || rc=$?
+  if [ "$rc" = 1 ] && grep -q 'FAIL: /version/cortex/windows never reported 9.9.9 on cortex-desktop-v9.9.9-r4' <<<"$out" && ! grep -q 'FAIL: /version/cortex/linux' <<<"$out"; then
+    echo "self-test ok: an older rebuild of the same version on the windows route fails and names the tag the gate verified"
+  else bad=$((bad+1)); echo "self-test FAIL: older windows rebuild not handled (exit $rc): $out"; fi
+  ST=cortex-desktop-v9.9.9-r4
   scen 9.9.8
   out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
   if [ "$rc" = 1 ] && grep -q 'FAIL: /version/cortex/linux never reported 9.9.9' <<<"$out" && grep -q 'last answer was 9.9.8' <<<"$out" && ! grep -q 'FAIL: /version/cortex/windows' <<<"$out" \
@@ -78,7 +92,14 @@ read_route() {  # os -> the route's JSON on stdout, empty when it does not answe
 # WIN_TAG is the exact tag the gate verified; an older -r build of the same version is not accepted.
 WIN_TAG="${WIN_TAG:-}"
 test -n "$WIN_TAG" || { echo "FAIL: WIN_TAG is required: the route check has to know which Windows build the gate verified"; exit 1; }
-WIN_VERSION="$VERSION-r${WIN_TAG##*-r}"
+# The route's version field carries no rebuild suffix. derive-downloads.mjs versionOf() strips "-r<N>" on
+# purpose, because the feed is the document an app compares its own version against, and the build number
+# belongs in the tag. This check required "<version>-r<N>" in the version field until 2026-12-15, which the
+# route has never served since the feed began stripping it: run 49471694278 polled the windows route 119
+# times over its full bound and the job hit its 60-minute timeout, so a release whose gate was fine read as
+# a cancelled run. The strictness that mattered is kept - the tag must be the exact build the gate verified,
+# so an older -r build of the same version still fails.
+WIN_VERSION="$VERSION"
 fail=0
 for os in windows linux mac; do
   want_v="$VERSION"; want_t="$TAG"
