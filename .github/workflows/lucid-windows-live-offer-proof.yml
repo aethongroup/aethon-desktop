@@ -1,0 +1,60 @@
+name: LUCID Windows offer from the published installer
+on:
+  push:
+    branches: ['qa/lucid-windows-live-offer']
+    paths: ['.github/workflows/lucid-windows-live-offer-proof.yml', 'tools/qa/lucid-windows-live-offer.mjs']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and install the older public release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path proof | Out-Null
+          $repo='aethongroup/aethon-desktop'
+          $tag='lucid-desktop-win-v1.10.49'
+          $asset='LUCID.Setup.1.10.49.exe'
+          $r=Invoke-RestMethod "https://api.github.com/repos/$repo/releases/tags/$tag"
+          $a=@($r.assets | Where-Object { $_.name -ceq $asset })
+          if ($r.draft -or $a.Count -ne 1 -or $a[0].digest -cnotmatch '^sha256:[a-f0-9]{64}$') { throw "Could not verify one published asset $tag/$asset" }
+          $exe=Join-Path $pwd $asset
+          Invoke-WebRequest $a[0].browser_download_url -OutFile $exe
+          $actual=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $want=$a[0].digest.Substring(7)
+          if ($actual -cne $want) { throw "Installer SHA-256 $actual != published $want" }
+          "Verified older installer $tag/$asset SHA-256 $actual"
+          $p=Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer failed: $($p.ExitCode)" }
+          $app=@("$env:LOCALAPPDATA\Programs\LUCID\LUCID.exe","$env:ProgramFiles\LUCID\LUCID.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$app) { throw 'Installer exited 0 but no installed LUCID.exe was found' }
+          "APP_EXE=$app" >> $env:GITHUB_ENV
+      - name: Launch the installed app and observe the real offer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $profile=Join-Path $env:RUNNER_TEMP 'lucid-offer-disposable'
+          $p=Start-Process -FilePath $env:APP_EXE -ArgumentList @("--user-data-dir=`"$profile`"",'--remote-debugging-port=9338','--remote-debugging-address=127.0.0.1') -PassThru
+          try {
+            node tools/qa/lucid-windows-live-offer.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Offer probe exited $LASTEXITCODE" }
+          } finally {
+            @("$profile\update.log","$env:APPDATA\LUCID\update.log") | Select-Object -Unique | ForEach-Object { if (Test-Path -LiteralPath $_) { Copy-Item -LiteralPath $_ proof/update.log; Get-Content -LiteralPath $_ | Select-Object -Last 12 } }
+            Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-windows-released-offer
+          path: proof/
+          if-no-files-found: warn
+          retention-days: 3
