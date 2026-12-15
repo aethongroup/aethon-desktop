@@ -1154,5 +1154,10 @@
  "visits on this device": "الزيارات على هذا الجهاز",
  "☁️ CORTEX Cloud Identity & Sync": "☁️ هوية CORTEX السحابية",
  "More actions": "المزيد من الإجراءات",
- "More": "أكثر"
+ "More": "أكثر",
+ "Press again to erase everything on this device": "اضغط مرة أخرى لمحو كل البيانات على هذا الجهاز",
+ "The browser refused it. Allow it in the site settings, then tap Retry.": "رفض المتصفح الطلب. اسمح به من إعدادات الموقع، ثم اضغط على \"إعادة المحاولة\".",
+ "This device offers no {0} to the browser, so nothing was granted.": "هذا الجهاز لا يوفّر {0} للمتصفح، فلم يُمنح أي إذن.",
+ "The browser could not answer the request ({0}), so nothing was granted.": "لم يستطع المتصفح تنفيذ الطلب ({0})، فلم يُمنح أي إذن.",
+ "Press again to delete": "اضغط مرة أخرى للحذف"
 }
