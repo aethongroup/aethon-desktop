@@ -789,7 +789,14 @@ function releases(env, repo, refresh, maxPages) {
        What is refused rather than half-read: a release whose asset list is itself truncated at 100. */
     var pair = String(repo).split("/");
     var q = "query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){releases(first:100,after:$cursor,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}nodes{tagName isDraft isPrerelease publishedAt createdAt description url releaseAssets(first:100){pageInfo{hasNextPage}nodes{name digest}}}}}}";
-    var pageCap = (maxPages || 10);
+    /* The loop ends when the cursor says there is nothing after this page - not on a count. A count is
+       a window, and a window that silently truncates is the same defect as the 1,000-result ceiling this
+       read replaced, one layer down: measured 2026-12-15, this worker held 952 releases under a ten-page
+       cap while the repository carried more, so a product whose newest release fell outside it had no
+       rows and the site said nothing had been published about it. The number below is a runaway guard,
+       not a window: 6,000 releases, and reaching it stops the read instead of answering from part of it.
+       maxPages is accepted and ignored for that reason - a caller cannot ask for a short list by accident. */
+    var RUNAWAY_PAGES = 60;
     function page(cursor, n) {
       return fetch("https://api.github.com/graphql", {
         method: "POST",
@@ -819,7 +826,10 @@ function releases(env, repo, refresh, maxPages) {
               assets: (nd.releaseAssets && nd.releaseAssets.nodes ? nd.releaseAssets.nodes : []).map(function (a) { return { name: a.name, digest: a.digest || null }; })
             });
           }
-          if (conn.pageInfo && conn.pageInfo.hasNextPage && n < pageCap) return page(conn.pageInfo.endCursor, n + 1);
+          if (conn.pageInfo && conn.pageInfo.hasNextPage) {
+            if (n >= RUNAWAY_PAGES) throw new Error("the release list for " + repo + " did not end after " + RUNAWAY_PAGES + " pages (" + (RUNAWAY_PAGES * 100) + " releases), so this read stopped short of the whole list rather than answering from part of it");
+            return page(conn.pageInfo.endCursor, n + 1);
+          }
           return null;
         });
     }
