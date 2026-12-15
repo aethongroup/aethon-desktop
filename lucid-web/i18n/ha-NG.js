@@ -333,5 +333,7 @@ window.LUCIDTR["ha-NG"] = {
  "Saved to codes": "An ajiye a lambobi",
  "code": "lamba"
 ,"Follow the phone":"Bi wayar","Could not check for updates.":"An kasa bincika sabuntawa.",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "OK": "OK",
+ "This build cannot open a name field here": "Ginin wannan ba zai iya bude filin suna a nan"
 };

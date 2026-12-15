@@ -332,5 +332,7 @@ window.LUCIDTR["be-BY"] = {
  "Saved to codes": "Захавана ў коды",
  "code": "код"
 ,"Follow the phone":"Сачыце за тэлефонам","Could not check for updates.":"Немагчыма праверыць наяўнасць абнаўленняў.",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "This build cannot open a name field here": "Гэтая будынак не можа адкрыць назву поля тут",
+ "OK": "OK"
 };

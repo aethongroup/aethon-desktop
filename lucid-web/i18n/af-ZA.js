@@ -333,5 +333,7 @@ window.LUCIDTR["af-ZA"] = {
  "code": "kode",
  "Could not check for updates.": "Ek kon nie vir updates kyk nie."
 ,"Follow the phone":"Volg die telefoon",
- "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog."
+ "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog.",
+ "This build cannot open a name field here": "Hierdie bou kan nie 'n naamveld hier oopmaak nie",
+ "OK": "OK"
 };

@@ -336,5 +336,7 @@ window.LUCIDTR["hi-IN"] = {
  "code": "कोड",
  "Could not check for updates.": "अपडेट की जाँच नहीं कर पाई।"
 ,"Follow the phone":"फ़ोन का पालन करें",
- "The new version is not available yet. What you have still works.": "नया संस्करण अभी तक उपलब्ध नहीं है. आपके पास क्या है अभी भी काम करता है।"
+ "The new version is not available yet. What you have still works.": "नया संस्करण अभी तक उपलब्ध नहीं है. आपके पास क्या है अभी भी काम करता है।",
+ "OK": "OK",
+ "This build cannot open a name field here": "इस निर्माण में यहाँ नाम क्षेत्र नहीं खोला जा सकता"
 };

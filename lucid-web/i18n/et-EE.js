@@ -334,5 +334,7 @@ window.LUCIDTR["et-EE"] = {
  "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida.",
  "No project open. Start one in Code Canvas.": "Ei ole avatud projekti. Alusta üht Code Canvas-is."
 ,"Follow the phone":"Jälgi telefoni",
- "The new version is not available yet. What you have still works.": "Uus versioon pole veel saadaval.See, mis teil on, töötab ikka veel."
+ "The new version is not available yet. What you have still works.": "Uus versioon pole veel saadaval.See, mis teil on, töötab ikka veel.",
+ "This build cannot open a name field here": "See ülesehitus ei saa siin avada nime",
+ "OK": "OK"
 };

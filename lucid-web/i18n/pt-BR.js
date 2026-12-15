@@ -318,5 +318,7 @@ window.LUCIDTR["pt-BR"] = {
  "Not a valid backup": "Não há backup válido",
  "Projects group chats. Deleting a project only removes its name; the chats stay.": "Excluir um projeto remove apenas o seu nome; os chats permanecem."
 ,"Follow the phone":"Siga o telefone","{n} chats":"{n} bate-papos","Attachments not ready":"Anexos não prontos","Audio saved ✓":"Áudio salvo ✓","Full backup exported ✓":"Backup completo exportado ✓","Kept on your device, and not removed when a chat is deleted.":"Mantido no seu dispositivo e não removido quando um bate-papo é excluído.","No conversation":"Sem conversa","No saved code yet. In any reply with code, tap “Save code”.":"Nenhum código salvo ainda. Em qualquer resposta com código, toque em “Salvar código”.","Nothing to read":"Nada para ler","Popup blocked":"Pop-up bloqueado","Preparing…":"Preparando…","Project name":"Nome do projeto","Removed; chats kept":"Removido; bate-papos mantidos","Restored — reloading":"Restaurado – recarregando","Save audio":"Salvar áudio","Saved to codes":"Salvo em códigos","code":"código",
- "The new version is not available yet. What you have still works.": "A nova versão ainda não está disponível.O que você tem ainda funciona."
+ "The new version is not available yet. What you have still works.": "A nova versão ainda não está disponível.O que você tem ainda funciona.",
+ "This build cannot open a name field here": "Este build não pode abrir um campo de nome aqui",
+ "OK": "OK"
 };

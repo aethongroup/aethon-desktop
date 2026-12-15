@@ -313,5 +313,7 @@ window.LUCIDTR["ko-KR"] = {
  "Small offline games that run inside the app.": "앱 내에서 실행되는 소규모 오프라인 게임입니다.",
  "The preview did not open. Try again.": "미리보기가 열리지 않았습니다. 다시 시도해 보세요."
 ,"Follow the phone":"전화를 따라가세요","Could not check for updates.":"업데이트를 확인할 수 없습니다.","{n} chats":"{n}개의 채팅","Attachments not ready":"첨부파일이 준비되지 않았습니다.","Audio saved ✓":"오디오가 저장됨 ✓","Could not add the photo":"사진을 추가할 수 없습니다.","Full backup exported ✓":"전체 백업 내보내기 ✓","Kept on your device, and not removed when a chat is deleted.":"기기에 보관되며 채팅이 삭제되어도 제거되지 않습니다.","Needs internet once to fetch the 3D library. After that it runs from cache.":"3D 라이브러리를 가져오려면 인터넷이 한 번 필요합니다. 그 후에는 캐시에서 실행됩니다.","No conversation":"대화 없음","No projects yet":"아직 프로젝트가 없습니다.","No saved attachments yet":"아직 저장된 첨부파일이 없습니다.","No saved code yet. In any reply with code, tap “Save code”.":"아직 저장된 코드가 없습니다. 코드가 포함된 답장에서 '코드 저장'을 탭하세요.","Not a valid backup":"유효한 백업이 아닙니다.","Nothing to read":"읽을 내용 없음","Popup blocked":"팝업이 차단되었습니다.","Preparing…":"준비 중…","Project name":"프로젝트 이름","Projects group chats. Deleting a project only removes its name; the chats stay.":"프로젝트 그룹 채팅. 프로젝트를 삭제하면 해당 이름만 제거됩니다. 채팅은 그대로 유지됩니다.","Removed; chats kept":"제거됨; 보관된 채팅","Restored — reloading":"복원됨 - 다시 로드 중","Save audio":"오디오 저장","Saved to codes":"코드에 저장됨","code":"암호",
- "The new version is not available yet. What you have still works.": "새 버전은 아직 사용할 수 없습니다.당신이 가지고있는 것은 여전히 작동합니다."
+ "The new version is not available yet. What you have still works.": "새 버전은 아직 사용할 수 없습니다.당신이 가지고있는 것은 여전히 작동합니다.",
+ "OK": "OK",
+ "This build cannot open a name field here": "이 빌드는 이름 필드를 여기에 열 수 없습니다"
 };

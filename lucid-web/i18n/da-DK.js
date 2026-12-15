@@ -316,5 +316,7 @@ window.LUCIDTR["da-DK"] = {
  "No projects yet": "Ingen projekter endnu",
  "Not a valid backup": "Ikke en gyldig backup"
 ,"Follow the phone":"Følg telefonen","Attachments not ready":"Vedhæftede filer er ikke klar","Audio saved ✓":"Lyden er gemt ✓","Could not add the photo":"Billedet kunne ikke tilføjes","Full backup exported ✓":"Fuld backup eksporteret ✓","Needs internet once to fetch the 3D library. After that it runs from cache.":"Har brug for internet én gang for at hente 3D-biblioteket. Derefter kører det fra cachen.","No conversation":"Ingen samtale","No saved attachments yet":"Ingen gemte vedhæftede filer endnu","No saved code yet. In any reply with code, tap “Save code”.":"Ingen gemt kode endnu. I ethvert svar med kode skal du trykke på \"Gem kode\".","Nothing to read":"Intet at læse","Popup blocked":"Popup blokeret","Preparing…":"Forbereder...","Project name":"Projektnavn","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projekter gruppechat. Sletning af et projekt fjerner kun dets navn; chatterne bliver ved.","Removed; chats kept":"Fjernet; chats holdt","Restored — reloading":"Gendannet — genindlæser","Save audio":"Gem lyd","Saved to codes":"Gemt i koder","code":"kode",
- "The new version is not available yet. What you have still works.": "Den nye version er ikke tilgængelig endnu."
+ "The new version is not available yet. What you have still works.": "Den nye version er ikke tilgængelig endnu.",
+ "This build cannot open a name field here": "Denne build kan ikke åbne et navnefelt her",
+ "OK": "OK"
 };

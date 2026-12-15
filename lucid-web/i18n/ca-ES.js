@@ -334,5 +334,7 @@ window.LUCIDTR["ca-ES"] = {
  "code": "codi",
  "Could not check for updates.": "No puc comprovar les actualitzacions."
 ,"Follow the phone":"Seguiu el telèfon",
- "The new version is not available yet. What you have still works.": "La nova versió encara no està disponible.El que teniu encara funciona."
+ "The new version is not available yet. What you have still works.": "La nova versió encara no està disponible.El que teniu encara funciona.",
+ "This build cannot open a name field here": "Aquesta construcció no pot obrir un camp de nom aquí",
+ "OK": "OK"
 };

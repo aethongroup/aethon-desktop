@@ -333,5 +333,7 @@ window.LUCIDTR["it-IT"] = {
  "code": "codice",
  "Could not check for updates.": "Non riesco a controllare gli aggiornamenti."
 ,"Follow the phone":"Segui il telefono",
- "The new version is not available yet. What you have still works.": "La nuova versione non è ancora disponibile.Quello che hai ancora funziona."
+ "The new version is not available yet. What you have still works.": "La nuova versione non è ancora disponibile.Quello che hai ancora funziona.",
+ "This build cannot open a name field here": "Questo build non può aprire un campo di nome qui",
+ "OK": "OK"
 };

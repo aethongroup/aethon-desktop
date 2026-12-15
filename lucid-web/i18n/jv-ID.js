@@ -333,5 +333,6 @@ window.LUCIDTR["jv-ID"] = {
  "Saved to codes": "Disimpen menyang kode",
  "code": "kode"
 ,"Follow the phone":"Tindakake telpon","Could not check for updates.":"Ora bisa mriksa nganyari.",
- "The new version is not available yet. What you have still works.": "Versi anyar durung tersedia. Apa sing sampeyan duwe isih karya."
+ "The new version is not available yet. What you have still works.": "Versi anyar durung tersedia. Apa sing sampeyan duwe isih karya.",
+ "OK": "OK"
 };

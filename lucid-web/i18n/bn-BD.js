@@ -330,5 +330,7 @@ window.LUCIDTR["bn-BD"] = {
  "Saved to codes": "কোডে সংরক্ষিত",
  "code": "কোড"
 ,"Follow the phone":"ফোন অনুসরণ করুন","Could not check for updates.":"আপডেটের জন্য চেক করা যায়নি.",
- "The new version is not available yet. What you have still works.": "নতুন সংস্করণটি এখনও উপলব্ধ নয়. আপনার যা আছে তা এখনও কাজ করে।"
+ "The new version is not available yet. What you have still works.": "নতুন সংস্করণটি এখনও উপলব্ধ নয়. আপনার যা আছে তা এখনও কাজ করে।",
+ "OK": "OK",
+ "This build cannot open a name field here": "এই বিল্ড এখানে একটি নাম ক্ষেত্র খুলতে পারে না"
 };

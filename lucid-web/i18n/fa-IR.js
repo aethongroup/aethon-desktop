@@ -335,5 +335,7 @@ window.LUCIDTR["fa-IR"] = {
  "Saved to codes": "ذخیره‌شده در کدها",
  "code": "code"
 ,"Follow the phone":"تلفن را دنبال کنید","Could not check for updates.":"نمی‌توان به‌روزرسانی‌ها را بررسی کرد.",
- "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند."
+ "The new version is not available yet. What you have still works.": "نسخه جدید هنوز در دسترس نیست. آنچه شما دارید هنوز کار می کند.",
+ "This build cannot open a name field here": "این ساختمان نمی تواند یک زمینه نام را در اینجا باز کند.",
+ "OK": "OK"
 };

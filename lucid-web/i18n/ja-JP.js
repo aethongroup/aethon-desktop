@@ -335,5 +335,6 @@ window.LUCIDTR["ja-JP"] = {
  "code": "コード",
  "No saved code yet. In any reply with code, tap “Save code”.": "保存されたコードはまだありません。コードを含む返信では、「コードを保存」をタップしてください。"
 ,"Follow the phone":"電話に従ってください","Could not check for updates.":"アップデートを確認できませんでした。",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "OK": "OK"
 };

@@ -333,5 +333,7 @@ window.LUCIDTR["fr-FR"] = {
  "No saved code yet. In any reply with code, tap “Save code”.": "Pas encore de code enregistré. Dans toute réponse contenant du code, appuyez sur « Enregistrer le code ».",
  "code": "code"
 ,"Follow the phone":"Suivez le téléphone",
- "The new version is not available yet. What you have still works.": "La nouvelle version n'est pas encore disponible.Ce que vous avez fonctionne encore."
+ "The new version is not available yet. What you have still works.": "La nouvelle version n'est pas encore disponible.Ce que vous avez fonctionne encore.",
+ "This build cannot open a name field here": "Cette construction ne peut pas ouvrir un champ de nom ici",
+ "OK": "OK"
 };
