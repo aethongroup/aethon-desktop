@@ -343,6 +343,15 @@ var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android",
 // live site IS the web version of CORTEX, and a second package would pretend to be something it is
 // not. Same for ORION on Windows: the Simulator is a different product with its own route.
 var NO_BUILD_REASON = {
+  /* ORION Simulator is in the table because ORION OS is active and the simulator may be built; nothing of it
+     has shipped. Measured 2026-12-15: all four /latest/orion-sim/<platform> routes answer 404, the feed
+     carries an orion-sim document with zero platforms, and neither the site root nor the install page
+     mentions it. So it is planned, not shipped - and it stays out of every download surface until it has a
+     build, rather than reading either as a defect or as a mystery to whoever opens this table next. */
+  "orion-sim:desk": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  "orion-sim:windows": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  "orion-sim:mac": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  "orion-sim:android": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
   "cortex:web": "CORTEX's web version is the live site itself, which the desktop package mirrors at build time. There is no separate web package to download, on purpose."
 };
 
