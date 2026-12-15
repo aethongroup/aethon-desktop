@@ -3,32 +3,30 @@ package com.aethon.orion;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.util.Log;
 
-/**
- * Android kills the app when its own package is replaced, and nothing brought it back.
- *
- * Found in LUCID first (77f126311): the update worked, the package moved, and the person was left on the home
- * screen - "reopen: no - 90s of reading, the app was never the resumed activity". There was no relaunch path
- * anywhere in the app. His standing rule is that a fix found in one app applies to all of them, so this is the
- * same receiver, in this product's own package.
- *
- * ACTION_MY_PACKAGE_REPLACED is sent by the system to the package that has just been replaced, and it arrives in
- * the NEW process, so the launch from here is a launch of the new build. A system broadcast reaches a receiver
- * declared exported="false", which is why this one is not exported: only the system may start it.
- */
+/* What ORION is told when its own package is replaced, and everything it does about it: writes it down.
+
+   It starts nothing and it posts nothing. Measured on real guests on 2026-12-15 (probe run 49538606922, fleet
+   run 49538381114): Android refuses a background activity start from the receiver - "Abort background activity
+   starts from <uid>", naming the app's own uid, on both API 33 and 35 - and a notice only ever reaches a person
+   who has already granted the notice permission, and only when they tap it. The owner of these apps has ruled
+   that nothing of ours sits in the shade, so a notice is not a route either.
+
+   What is left is the shape Al-Hayat had and measured: the person opens the app, and the app says which
+   version it is now (UpdateAnnouncer, from MainActivity.onResume). This receiver stays so the system's side of
+   an update is in the log where a harness can read it, and so anything ORION needs to do on a replacement has
+   one honest place to live. */
 public final class AfterUpdateReceiver extends BroadcastReceiver {
-    @Override
-    public void onReceive(Context ctx, Intent intent) {
-        if (ctx == null || intent == null) return;
-        if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
-        Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
-        if (open == null) return;
-        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        try {
-            ctx.startActivity(open);
-        } catch (RuntimeException ignored) {
-            // A background start Android refuses is a refusal, not a crash: the app stays closed and the
-            // next launch is the person's own.
+
+    static final String TAG = "ORIONUpdate";
+
+    @Override public void onReceive(Context c, Intent i) {
+        String action = i == null ? "" : String.valueOf(i.getAction());
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            Log.i(TAG, "package-replaced delivered to " + (c == null ? "<no context>" : c.getPackageName()));
+        } else {
+            Log.i(TAG, "unrelated action=" + action);
         }
     }
 }

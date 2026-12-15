@@ -1013,6 +1013,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        UpdateAnnouncer.announce(this); // the app is the new version; say so here
         bringPageBack("resume");
         Updater.resumePendingInstall(this);
         Updater.checkQuietly(this);
