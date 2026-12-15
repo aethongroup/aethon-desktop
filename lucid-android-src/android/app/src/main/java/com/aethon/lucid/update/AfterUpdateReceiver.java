@@ -86,8 +86,11 @@ public final class AfterUpdateReceiver extends BroadcastReceiver {
              .setAutoCancel(true)
              .setOnlyAlertOnce(true);
             m.notify(NOTICE_ID, b.build());
-        } catch (Throwable ignored) {
-            // A notification the system refuses is not a crash, and the start above still ran.
+            android.util.Log.i("LUCID", "probe=notice posted id=" + NOTICE_ID + " channel=" + CHANNEL);
+        } catch (Throwable t) {
+            // A notification the system refuses is not a crash, and the start above still ran - but it must be
+            // sayable, because a notice nobody sees and a notice never posted look identical from outside.
+            android.util.Log.w("LUCID", "the update notice could not be posted: " + t);
         }
     }
 }

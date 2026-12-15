@@ -271,6 +271,16 @@ echo "installed versionName at the end: $(ver)"
 # the splash screen: something reloaded the page, and a screenshot cannot name it. The app writes every OTA
 # event through console.log (otaNote), which the WebView forwards to logcat under the chromium tag, so the
 # console lines are pulled out here and kept beside the frames.
+# Whether the notice actually reached the shade, asked of the system rather than inferred from a log line:
+# the update proof exists to show that a person is told, and "no line in logcat" is not the same answer as
+# "not in the shade".
+$ADB shell dumpsys notification --noredact 2>/dev/null | grep -iE 'pkg=com.aethon.lucid|android.title=|android.text=' > "$OUT/notifications.txt" 2>/dev/null || true
+if [ -s "$OUT/notifications.txt" ]; then
+  echo "notifications: the app has $(grep -ci 'pkg=com.aethon.lucid' "$OUT/notifications.txt") notification record(s) in the shade"
+  grep -iE 'android.title=|android.text=' "$OUT/notifications.txt" | head -4 | sed 's/^/  /'
+else
+  echo "notifications: no notification record for the app was found in the shade"
+fi
 $ADB logcat -d -t 6000 > "$OUT/logcat.txt" 2>/dev/null || true
 if [ -s "$OUT/logcat.txt" ]; then
   grep -iE 'chromium|console' "$OUT/logcat.txt" > "$OUT/console.txt" 2>/dev/null || true
