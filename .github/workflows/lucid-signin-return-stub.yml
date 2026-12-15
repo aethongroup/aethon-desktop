@@ -55,6 +55,13 @@ jobs:
       - name: The stub can say no
         run: python3 tools/device/signin_stub/selftest.py
 
+      # The gate's own proof, before any device is asked anything: the same states planted in
+      # fabricated evidence must come back as different verdicts. Run 49515072010 printed "the
+      # planted fault was caught" for a fault that was never exercised, because a missing step read
+      # as a satisfied check. This is where that cannot happen again silently.
+      - name: The verdict can tell a working return leg from a broken one
+        run: python3 tools/device/signin_stub/verdict.py --self-test
+
       - name: Install the Capacitor packages the probe links against
         run: cd lucid-android-src && npm ci --no-audit --no-fund
 

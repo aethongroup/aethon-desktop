@@ -70,8 +70,39 @@ adb reverse --list | grep -q "tcp:$PORT" || { echo "COULD-NOT-RUN: adb reverse d
 echo "== the probe app"
 adb install -r "$APK" > "$WORK/install.txt" 2>&1 || { echo "FAIL: the probe APK would not install"; cat "$WORK/install.txt"; exit 1; }
 adb shell pm list packages | grep -qx "package:$PKG" || { echo "FAIL: $PKG is not installed"; exit 1; }
+
+echo "== the permissions this run settles before the app starts"
+# An OS dialog on top of the app is a condition of the device, not a finding about LUCID. Android 13
+# asks for notifications the first time an app runs; left up, it covers the page this gate reads and
+# the run then reports the app as broken for a question the OS asked (run 49515072010 did exactly
+# that: "Allow LUCID to send you notifications?" was the whole screen). Granting it here is the
+# harness owning the condition, and the dismissal below is the fallback for any other dialog.
+for P in android.permission.POST_NOTIFICATIONS; do
+  if adb shell pm grant "$PKG" "$P" > "$WORK/grant.txt" 2>&1; then
+    echo "   granted $P before the app started"
+  else
+    echo "   could not grant $P ($(tr -d '\r' < "$WORK/grant.txt" | head -1)); a dialog it raises is dismissed below"
+  fi
+done
+
+# A system dialog is met and answered, not waited out, and the run records that it did it.
+dialog_words() { # the words of a system dialog on top, empty when there is none
+  adb shell uiautomator dump /sdcard/stub-dialog.xml >/dev/null 2>&1 || return 0
+  adb pull /sdcard/stub-dialog.xml "$WORK/dialog.xml" >/dev/null 2>&1 || return 0
+  grep -q 'permissioncontroller' "$WORK/dialog.xml" || return 0
+  grep -o 'text="[^"]*"' "$WORK/dialog.xml" | sed 's/text="//;s/"$//' | tr '\n' ' '
+}
+clear_system_dialog() { # <when it was met>
+  local words; words=$(dialog_words)
+  [ -n "$words" ] || return 0
+  echo "   a system dialog was on top $1: $words"
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+  sleep 1
+  echo "   dismissed it with BACK - a permission dialog dismissed is a refusal, and reading this page needs no permission"
+}
 adb logcat -c
 adb shell am start -n "$ACT" > "$WORK/start.txt" 2>&1 || { echo "FAIL: the probe activity would not start"; cat "$WORK/start.txt"; exit 1; }
+clear_system_dialog "when the app had just started"
 
 echo "== waiting for the return leg"
 SIGNED_IN=""
@@ -84,6 +115,12 @@ for i in $(seq 1 120); do
 done
 adb logcat -d -s signin-stub:* > "$WORK/probe.log" 2>/dev/null || true
 sed -n '1,40p' "$WORK/probe.log"
+
+# The handler's own answer is the positive mark that the exchange was attempted at all. Without it a
+# fault that never ran and a fault that was correctly refused both read as "no token request", and the
+# planted-fault control passes on nothing - which is what run 49515072010 printed twice.
+FINISH=$(grep 'SIGNIN-STUB finishCode returned' "$WORK/probe.log" 2>/dev/null | tail -1)
+echo "== the shipped handler's own answer: ${FINISH:-no finishCode line at all}"
 curl -fsS --max-time 3 "http://127.0.0.1:$PORT/__state" > "$WORK/state.json" 2>/dev/null || echo '{}' > "$WORK/state.json"
 
 echo "== what the stub saw"
@@ -104,6 +141,7 @@ if not s.get("authorize"):
 PY
 
 echo "== what the screen says"
+clear_system_dialog "when the screen was about to be read"
 if adb shell uiautomator dump /sdcard/stub-dump.xml >/dev/null 2>&1 && adb pull /sdcard/stub-dump.xml "$WORK/dump.xml" >/dev/null 2>&1; then
   DUMP_TEXT=$(grep -o 'text="[^"]*"' "$WORK/dump.xml" | sed 's/text="//;s/"$//' | tr '\n' ' ')
 else
@@ -112,77 +150,10 @@ fi
 echo "   screen text: $(printf '%s' "${DUMP_TEXT:-UNREADABLE}" | cut -c1-300)"
 
 # ---- the decision -------------------------------------------------------
-# A planted fault must NAME the failure it planted before it counts as caught. The first version
-# accepted any failure at all, so with a broken pass case both fault cases came back "caught" for the
-# wrong reason - the same lie as a green run that deployed nothing.
-python3 - "$WORK/state.json" "$EXPECT" "$EMAIL" "$FAULT" "$SIGNED_IN" "$DUMP_TEXT" <<'PY'
-import json, sys
-state = json.load(open(sys.argv[1]))
-expect, email, fault, signed_line, dump = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
-local = email.split("@")[0]
-auth = state.get("authorize") or []
-tok = state.get("token") or []
-ui = state.get("userinfo") or []
-
-authorize_ok = bool(auth) and auth[0].get("client_id") == "datum_0bcb0c53b9552345" \
-    and auth[0].get("redirect_uri") == "https://lucid-aethon.pages.dev/auth" \
-    and auth[0].get("code_challenge_method") == "S256" and bool(auth[0].get("code_challenge"))
-token_ok = bool(tok) and tok[0].get("pkce_match") is True
-userinfo_ok = bool(ui) and ui[0].get("ok") is True and ui[0].get("email") == email
-control_ok = local in (signed_line or "")
-screen_ok = local in (dump or "")
-session = control_ok or screen_ok
-
-if expect == "pass":
-    fails = []
-    if not authorize_ok: fails.append("the authorize leg did not carry LUCID's client id, its registered redirect and an S256 challenge")
-    if not token_ok: fails.append("no token request arrived carrying a verifier that matches the challenge the stub issued")
-    if not userinfo_ok: fails.append("the stub's userinfo was not asked for the test session's email")
-    if not control_ok: fails.append("the account control never showed the signed-in email")
-    if not screen_ok: fails.append("the email is not on the screen: %s" % (dump[:160] or "the dump was empty"))
-    if fails:
-        print("FAIL: " + "; ".join(fails))
-        sys.exit(1)
-    print("PASS: the callback reached the shipped handler, its state check passed, the verifier it "
-          "sent matched the challenge, the token was stored, and the shared account control shows "
-          "%s for that session" % local)
-    sys.exit(0)
-
-# ---- a planted fault: it is caught only when ITS OWN signature is what happened ----
-if not authorize_ok:
-    print("FAIL: the planted fault %r was never exercised: the flow did not even reach the authorize "
-          "leg, so nothing about the fault was measured" % fault)
-    sys.exit(1)
-if session:
-    print("FAIL: %r was planted and the app ended up signed in as %s anyway - the fault was not caught"
-          % (fault, local))
-    sys.exit(1)
-
-if fault == "no_token":
-    # The exchange happened and the stub answered 200 without a token. The app must refuse to store one.
-    if not (tok and tok[0].get("pkce_match") is True and tok[0].get("refused") == "no_token"):
-        print("FAIL: %r was planted but the token request that carries it never arrived (token "
-              "records: %s), so the planted answer was never exercised" % (fault, json.dumps(tok)[:200]))
-        sys.exit(1)
-elif fault == "state_mismatch":
-    # The page must refuse before it exchanges: no token request at all.
-    if tok:
-        print("FAIL: %r was planted and the page exchanged the code anyway (token records: %s) - its "
-              "state check did not refuse" % (fault, json.dumps(tok)[:200]))
-        sys.exit(1)
-elif fault == "pkce_mismatch":
-    if not (tok and tok[0].get("pkce_match") is False and tok[0].get("refused") == "pkce"):
-        print("FAIL: %r was planted but no token request arrived to be refused (token records: %s)"
-              % (fault, json.dumps(tok)[:200]))
-        sys.exit(1)
-else:
-    print("FAIL: no signature is defined for fault %r, so it cannot be said to have been caught" % fault)
-    sys.exit(1)
-
-print("PASS: the planted fault %r was caught by its own signature: the flow reached the authorize leg, "
-      "and the app did not end up signed in" % fault)
-sys.exit(0)
-PY
+# The verdict lives in verdict.py so its control can be proved without a device: the same states,
+# planted in fabricated evidence, must come back as different verdicts. A control that can only be
+# exercised on a phone is a control nobody can check.
+python3 "$HERE/verdict.py" "$WORK/state.json" "$EXPECT" "$EMAIL" "$FAULT" "$SIGNED_IN" "$DUMP_TEXT" "${FINISH:-}"
 RC=$?
 
 echo
