@@ -58,6 +58,9 @@ public class MainActivity extends Activity {
 
     /** The view the platform insets are padded onto: the root, so the WebView shrinks inside it. */
     private View padTarget;
+    /* The version line this activity draws over the WebView. Held so the gate can ask where it is: the line
+       is a native view, so no page probe can report it. */
+    private volatile TextView versionLine;
 
     // A phone browser identity, so anything in the shell that sniffs the user
     // agent gets a phone and serves the page's own mobile layout. It has to say
@@ -353,6 +356,41 @@ public class MainActivity extends Activity {
                 return "{\"top\":" + hostTop + ",\"bottom\":" + hostBottom
                         + ",\"left\":" + hostLeft + ",\"right\":" + hostRight + "}";
             }
+            /* window.ORION_HOST.versionLineRect() -> where the version line is on the screen, in device pixels.
+               ORION draws that line as a TextView over the WebView (below), not as a page element, so the page
+               cannot answer this: a DOM probe reports "no ORION version line on the page" for a line a person
+               can see, which is what left the manual-update row NOT MEASURED on 2026-12-14. A width or height
+               of 0 means the view is not on screen, and the gate must say it did not measure rather than tap
+               at a point it guessed. */
+            @JavascriptInterface
+            public String versionLineRect() {
+                final int[] r = new int[4];
+                final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            TextView v = versionLine;
+                            if (v != null && v.isShown()) {
+                                int[] xy = new int[2];
+                                v.getLocationOnScreen(xy);
+                                r[0] = xy[0];
+                                r[1] = xy[1];
+                                r[2] = v.getWidth();
+                                r[3] = v.getHeight();
+                            }
+                        } finally {
+                            latch.countDown();
+                        }
+                    }
+                });
+                try {
+                    latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return "{\"x\":" + r[0] + ",\"y\":" + r[1] + ",\"w\":" + r[2] + ",\"h\":" + r[3] + "}";
+            }
             /* window.ORION_HOST.perfJson() -> what this device's kernel says about its processor, in
                the shape the shell's Performance panel already parses: cpu.online_count,
                cpu.present_count, cpu.logical_total, cpu.why, cpufreq.policies[] and turbo. The page
@@ -581,6 +619,7 @@ public class MainActivity extends Activity {
         rootView.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         TextView ver = new TextView(this);
+        versionLine = ver;
         ver.setText(getString(R.string.version_line, BuildConfig.VERSION_NAME));
         Updater.watchVersionLine(ver, getString(R.string.version_line, BuildConfig.VERSION_NAME));
         ver.setTextColor(Color.parseColor("#c8d0e0"));

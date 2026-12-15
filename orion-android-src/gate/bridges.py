@@ -519,31 +519,68 @@ JS = {
     # pixels and the page does not start at the top of the screen: MainActivity pads the root by the platform
     # insets and the WebView shrinks inside it, so a tap aimed from the rect alone lands above the control -
     # FERRY lost two verdicts to a 2-pixel miss on a 48-pixel origin. ORION_HOST.insets() is the wrapper's own
-    # measurement in px (MainActivity.java:347), so it is added after the density factor, not before it.
+    # measurement in px (MainActivity.java:355, insets()), so it is added after the density factor, not before it.
     # `hit` is the page naming what is at that point, because a near miss and a wrong control look identical
     # afterwards.
-    'version-line-rect': ("(function(){try{"
-                          "var best=null,bestA=1e18;"
-                          "var all=document.querySelectorAll('span,div,b,strong');"
-                          "for(var i=0;i<all.length;i++){var e=all[i];var tx=(e.textContent||'').trim();"
-                          "if(!/^ORION\\s+\\d+\\.\\d+/.test(tx))continue;"
-                          "var r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;"
-                          "var ar=r.width*r.height;if(ar<bestA){bestA=ar;best=e}}"
-                          "if(!best)return JSON.stringify({err:'no ORION version line on the page'});"
-                          "var q=best.getBoundingClientRect();var dpr=window.devicePixelRatio||1;"
-                          "var vv=window.visualViewport||{offsetLeft:0,offsetTop:0};"
-                          "var ox=0,oy=0,src='none';"
-                          "try{var ins=JSON.parse(window.ORION_HOST.insets());"
-                          "if(ins&&typeof ins.left==='number'&&typeof ins.top==='number'){"
-                          "ox=ins.left;oy=ins.top;src='host-insets'}}catch(e){}"
-                          "var cx=Math.round((q.left+q.width/2+(vv.offsetLeft||0))*dpr+ox);"
-                          "var cy=Math.round((q.top+q.height/2+(vv.offsetTop||0))*dpr+oy);"
-                          "var hitEl=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2);"
-                          "return JSON.stringify({cx:cx,cy:cy,dpr:dpr,origin:[ox,oy],originSource:src,"
-                          "hit:hitEl?((hitEl.id||hitEl.className||hitEl.tagName||'')+' '+(hitEl.textContent||'').trim().slice(0,30)):'nothing at that point',"
-                          "text:(best.textContent||'').trim().slice(0,40),"
-                          "css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height)]})"
-                          "}catch(e){return JSON.stringify({err:''+e})}})()"),
+    'version-line-rect': (r'''(function(){try{
+var dpr=window.devicePixelRatio||1;
+/* THE LINE IS NATIVE. MainActivity builds a TextView over the WebView and gives it the tap handler
+   (MainActivity.java:621-632), so the page
+   can never report where it is: a DOM probe answers "no ORION version line on the page" for a line that is
+   plainly on screen. The wrapper is the authority on its own view, so ask it first. */
+try{
+  var raw=window.ORION_HOST.versionLineRect();
+  var d=JSON.parse(raw);
+  if(d&&d.w>1&&d.h>1){
+    return JSON.stringify({cx:Math.round(d.x+d.w/2),cy:Math.round(d.y+d.h/2),dpr:dpr,
+      origin:[0,0],originSource:'wrapper-view',hit:'native version line',
+      text:'native view '+d.w+'x'+d.h+' at '+d.x+','+d.y,
+      css:[d.x,d.y,d.w,d.h]});
+  }
+  if(d)return JSON.stringify({err:'the wrapper reports its version line at '+d.x+','+d.y+' with size '+d.w+'x'+d.h+', so it is not on screen to tap',wrapper:d});
+}catch(e){}
+/* A product whose line is drawn by the page still answers through this fallback. */
+var re=/ORION\s+\d+\.\d+/;
+var cands=[];
+function walk(root){
+  var all=root.querySelectorAll('*');
+  for(var i=0;i<all.length;i++){
+    var e=all[i];
+    if(e.shadowRoot){try{walk(e.shadowRoot)}catch(x){}}
+    var tx=(e.textContent||'').trim();
+    if(!re.test(tx))continue;
+    var deeper=false;
+    for(var j=0;j<e.children.length;j++){
+      var c=e.children[j];
+      if(re.test((c.textContent||'').trim())){deeper=true;break}
+    }
+    if(deeper)continue;
+    cands.push(e);
+  }
+}
+walk(document);
+if(!cands.length)return JSON.stringify({err:'no ORION version line in the page DOM and the wrapper reported none (ORION draws it as a native view, so this is expected on a wrapper without versionLineRect())',candidates:0});
+var best=null,bestA=1e18;
+for(var k=0;k<cands.length;k++){
+  var r0=cands[k].getBoundingClientRect();
+  if(r0.width<2||r0.height<2)continue;
+  var a0=r0.width*r0.height;
+  if(a0<bestA){bestA=a0;best=cands[k]}
+}
+if(!best)return JSON.stringify({err:'the page carries '+cands.length+' element(s) with the version text and none is laid out with a size',candidates:cands.length});
+var q=best.getBoundingClientRect();
+var vv=window.visualViewport||{offsetLeft:0,offsetTop:0};
+var ox=0,oy=0,src='none';
+try{var ins=JSON.parse(window.ORION_HOST.insets());
+if(ins&&typeof ins.left==='number'&&typeof ins.top==='number'){ox=ins.left;oy=ins.top;src='host-insets'}}catch(e){}
+var cx=Math.round((q.left+q.width/2+(vv.offsetLeft||0))*dpr+ox);
+var cy=Math.round((q.top+q.height/2+(vv.offsetTop||0))*dpr+oy);
+var hitEl=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2);
+return JSON.stringify({cx:cx,cy:cy,dpr:dpr,origin:[ox,oy],originSource:src,
+hit:hitEl?((hitEl.id||hitEl.className||hitEl.tagName||'')+' '+(hitEl.textContent||'').trim().slice(0,30)):'nothing at that point',
+text:(best.textContent||'').trim().slice(0,40),
+css:[Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height)]})
+}catch(e){return JSON.stringify({err:''+e})}})()'''),
     'pin-all': ("(function(){try{var ids=(typeof appIds==='function')?appIds():Object.keys(APPDEF);"
                 "if(!ids||!ids.length)return JSON.stringify({err:'the page offers no app ids'});"
                 "if(!S.settings)S.settings={};if(!S.settings.mx)S.settings.mx={};"
