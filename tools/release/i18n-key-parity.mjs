@@ -29,8 +29,20 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const WEB = opt('web', 'lucid-web');
 const dir = path.join(WEB, 'i18n');
+/* Two pack shapes ship in this fleet, and the question is the same in both: does every string the interface
+   asks for have a slot and an entry in every pack? LUCID's packs are .js files wrapping a window.LUCIDTR
+   object, and its key space is i18n-src.json with the positional LUCID_SRC beside it. CORTEX and PRISM serve
+   plain .json packs keyed by the English sentence, and the tree's own English pack (i18n/en.json) is the key
+   space; there are no positional slots there, so the two slot checks do not apply and the run says so
+   instead of reporting an empty pass. The shape is detected from the tree and can be forced with
+   --shape lucid|json, because a check that guesses wrong has to be easy to overrule. */
+const SHAPE = opt('shape', fs.existsSync(path.join(WEB, 'i18n', 'en.json')) && !fs.existsSync(path.join(WEB, 'i18n.js')) ? 'json' : 'lucid');
+const EXT = SHAPE === 'json' ? '.json' : '.js';
 
 function loadPack(code) {
+  if (SHAPE === 'json') {
+    try { return JSON.parse(fs.readFileSync(path.join(dir, code + '.json'), 'utf8')); } catch (e) { return null; }
+  }
   const t = fs.readFileSync(path.join(dir, code + '.js'), 'utf8');
   const m = t.indexOf('window.LUCIDTR[');
   if (m < 0) return null;
@@ -39,12 +51,18 @@ function loadPack(code) {
   while (j < t.length) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (!d) break; } j++; }
   try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
 }
-const declared = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n-src.json'), 'utf8')).keys;
-const ij = fs.readFileSync(path.join(WEB, 'i18n.js'), 'utf8');
-const m = ij.match(/window\.LUCID_SRC\s*=\s*(\[[\s\S]*?\]);/);
-const SRC = m ? JSON.parse(m[1]) : [];
-const codes = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3))
-  .filter((c) => c !== 'en' && fs.readFileSync(path.join(dir, c + '.js'), 'utf8').includes('window.LUCIDTR[')).sort();
+let declared, SRC = [];
+if (SHAPE === 'json') {
+  declared = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8')));
+} else {
+  declared = JSON.parse(fs.readFileSync(path.join(WEB, 'i18n-src.json'), 'utf8')).keys;
+  const ij = fs.readFileSync(path.join(WEB, 'i18n.js'), 'utf8');
+  const m = ij.match(/window\.LUCID_SRC\s*=\s*(\[[\s\S]*?\]);/);
+  SRC = m ? JSON.parse(m[1]) : [];
+}
+const filesFound = fs.readdirSync(dir).filter((f) => f.endsWith(EXT));
+const codes = filesFound.map((f) => f.slice(0, -EXT.length))
+  .filter((c) => c !== 'en' && (SHAPE === 'json' ? true : fs.readFileSync(path.join(dir, c + '.js'), 'utf8').includes('window.LUCIDTR['))).sort();
 
 const fails = [];
 const declaredSet = new Set(declared), srcSet = new Set(SRC);
@@ -56,10 +74,17 @@ if (argv.includes('--fault')) declared.push('A key nothing carries, planted to p
    and a gate that stays red for a known reason stops being read - so it cannot report the accidental
    gap it exists to catch. The debt record is the count, so an accident still fails and a fix moves
    the number in the same commit that moves the packs. */
-const DEBT_PATH = path.join('tools', 'release', 'i18n-key-parity-debt.json');
+const DEBT_PATH = opt('debt', path.join('tools', 'release', 'i18n-key-parity-debt.json'));
 let debt = { entries: {} };
-try { debt = JSON.parse(fs.readFileSync(DEBT_PATH, 'utf8')); }
-catch (e) { fails.push('debt record unreadable at ' + DEBT_PATH + ': ' + e.message); }
+/* A tree this check has never been pointed at has no record yet. That is not a failure and it is not a
+   pass either: a missing record starts empty, so every short key is reported as absent from it - the
+   honest first-run answer - while a record that exists and does not parse is still a failure. */
+if (fs.existsSync(DEBT_PATH)) {
+  try { debt = JSON.parse(fs.readFileSync(DEBT_PATH, 'utf8')); }
+  catch (e) { fails.push('debt record unreadable at ' + DEBT_PATH + ': ' + e.message); }
+} else {
+  console.log('note: no debt record at ' + DEBT_PATH + ', so this run measures the gap with nothing recorded');
+}
 const recorded = debt.entries || {};
 
 const measured = {};
@@ -72,6 +97,10 @@ for (const code of codes) {
   for (const k of missing) measured[k] = (measured[k] || 0) + 1;
 }
 
+/* The counts a reader needs before any per-key list: how much is short, over how many strings, in how many
+   packs read. A list of keys without this line is a shape without a size. */
+const totalCells = Object.values(measured).reduce((a, b) => a + b, 0);
+console.log('measured: ' + totalCells + ' cell(s) short across ' + Object.keys(measured).length + ' key(s) in ' + checked + ' pack(s) read');
 const grown = [], shrunk = [], added = [];
 for (const [k, n] of Object.entries(measured)) {
   const was = recorded[k] ? recorded[k].packs : 0;
@@ -90,7 +119,9 @@ const decisionCells = sumBy((k) => cls(k) === 'decision');
 const driftCells = sumBy((k) => cls(k) === 'keyset_drift');
 
 /* A green has to name its coverage, or "0 problems" and "0 packs checked" read the same. */
-console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir);
+console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir
+  + ' (' + SHAPE + ' shape, ' + checked + ' of ' + codes.length + ' pack file(s) read of ' + filesFound.length + ' found)'
+  + (SHAPE === 'json' ? ' - keyed packs, so the slot checks do not apply to this tree' : ''));
 if (!checked) { console.log('FAIL: no pack was checked, so a green here would mean nothing'); process.exit(2); }
 console.log('known debt, counted: ' + decisionCells + ' cell(s) on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'decision')).size + ' untranslated string(s) that need a person, and ' + driftCells + ' cell(s) of keyset drift on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'keyset_drift')).size + ' string(s) that older packs never received (mechanical top-up)');
 if (shrunk.length) {

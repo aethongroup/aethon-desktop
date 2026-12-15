@@ -1,7 +1,7 @@
 {
  "id": "i18n-key-parity-debt",
  "what": "The known shortfall between the declared key space and the packs, counted per key. The parity gate reads this file on every run and compares it with what it measures: the run passes only when the two agree exactly. A key that goes missing by accident, or one that goes missing in more packs than this record says, fails the run. A number that gets better also fails the run, with the instruction to rebuild this record in the same commit - so a fix cannot be quietly absorbed by a stale count.",
- "measured": "2026-12-13",
+ "measured": "2026-12-15, i18n-key-parity.mjs --web lucid-web after 84463cd41 added the two keys app.js asks for: \"OK\" is a declared identifier and short in the 10 packs that are not mine to fill (the eight English-by-decision packs, am-ET, yi); \"This build cannot open a name field here\" is short in 37 because 18 answers could not be proved and the rest are those same packs. Both are recorded as decision, not drift, so a further shortfall is still red.",
  "packs_measured": 104,
  "declared_keys": 329,
  "classes": {
@@ -9,24 +9,18 @@
   "keyset_drift": "Strings that most packs carry and older packs never received, because those packs were written against an earlier declared keyset. Mechanical: a pack that predates the current key list can be topped up without asking anyone."
  },
  "totals": {
-  "cells": 405,
-  "keys": 87,
-  "decision_cells": 1,
-  "keyset_drift_cells": 404
+  "decision": 3,
+  "keyset_drift": 86
  },
  "reason": "Two strings were added to the declared space after most packs were cut (2026-12-10, the union bundle, 22 strings and nothing failed), and the packs written before that carry neither them nor the other newest feature strings. The machine fill is exhausted at 32 of 104 packs for \"Could not check for updates.\" and at 4 of 104 for \"Follow the phone\"; the read-back route refuses short labels, so the remainder is hand work, and the drift is a mechanical top-up. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand.",
  "entries": {
-  "Could not check for updates.": {
-   "packs": 1,
+  "This build cannot open a name field here": {
+   "packs": 37,
    "class": "decision"
   },
-  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
-  "No saved code yet. In any reply with code, tap “Save code”.": {
-   "packs": 1,
-   "class": "keyset_drift"
+  "OK": {
+   "packs": 10,
+   "class": "decision"
   },
   "{n} chats": {
    "packs": 6,
@@ -44,24 +38,8 @@
    "packs": 5,
    "class": "keyset_drift"
   },
-  "Pulse": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
-  "Unlimited": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
-  "Study": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
   "Install app": {
    "packs": 5,
-   "class": "keyset_drift"
-  },
-  "Memory": {
-   "packs": 1,
    "class": "keyset_drift"
   },
   "by DATUM": {
@@ -358,6 +336,34 @@
   },
   "The preview did not open. Try again.": {
    "packs": 5,
+   "class": "keyset_drift"
+  },
+  "Could not check for updates.": {
+   "packs": 1,
+   "class": "decision"
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Pulse": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Unlimited": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Study": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Memory": {
+   "packs": 1,
    "class": "keyset_drift"
   },
   "Audio saved ✓": {
