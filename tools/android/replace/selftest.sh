@@ -205,6 +205,13 @@ plant "$T/c8"
 printf '%s\n' "$LAUNCHER_LINE" > "$T/c8/front-before"
 run "$T/c8" "$APK" updated
 expect_case "a guest that never brings the app to the front is NOT RUN, not a verdict" 78 "NOT RUN" "did-not-come-back"
+CASES=$((CASES + 1))
+case "$(cat "$T/run/ev/reopen-CASE/check.txt" 2>/dev/null)" in
+  *"the launch window's log: logcat-launch.txt"*) echo "PASS: the log of the seconds the launch was watched is kept with the run" ;;
+  *) FAILS=$((FAILS + 1)); echo "FAIL: a failed launch did not keep its logcat, so the next reader has nothing to read" ;;
+esac
+CASES=$((CASES + 1))
+if [ -f "$T/run/ev/reopen-CASE/logcat-launch.txt" ]; then echo "PASS: logcat-launch.txt is kept in the evidence (empty here because this guest logged nothing)"; else FAILS=$((FAILS + 1)); echo "FAIL: logcat-launch.txt was not kept"; fi
 
 # 9. the newer build cannot replace the older one at all: that is the artifact's, not the machine's
 plant "$T/c9"
