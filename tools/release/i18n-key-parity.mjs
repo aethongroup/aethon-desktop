@@ -28,7 +28,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const WEB = opt('web', 'lucid-web');
-const dir = path.join(WEB, 'i18n');
+const dir = opt('dir', path.join(WEB, 'i18n'));   // a tree that keeps its packs elsewhere (ORION: lang/)
 /* Two pack shapes ship in this fleet, and the question is the same in both: does every string the interface
    asks for have a slot and an entry in every pack? LUCID's packs are .js files wrapping a window.LUCIDTR
    object, and its key space is i18n-src.json with the positional LUCID_SRC beside it. CORTEX and PRISM serve
