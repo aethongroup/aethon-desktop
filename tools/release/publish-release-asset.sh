@@ -369,7 +369,11 @@ fi
 for f in "$@"; do
   [ "$(basename "$f")" = "SHA256SUMS.txt" ] || continue
   _listed=$(awk 'NF>=2 && $1 !~ /^#/ {print $2}' "$f" | sort)
-  _others=$(for g in "$@"; do n=$(basename "$g"); case "$n" in SHA256SUMS.txt|*.sha256) continue ;; esac; echo "$n"; done | sort)
+  # NO `case` INSIDE THIS SUBSTITUTION. macOS runs this file under bash 3.2, whose parser rejects a case
+  # statement inside $( ) on one line - "syntax error near unexpected token `;;'" - which is how run
+  # 49474642381 refused to publish on a file bash 5 parses happily (628 lines, 42729 bytes, the size main
+  # reports). The two skips are spelled as tests so the same bytes parse on every bash this file meets.
+  _others=$(for g in "$@"; do n=$(basename "$g"); if [ "$n" != "SHA256SUMS.txt" ]; then if [ "${n%.sha256}" = "$n" ]; then echo "$n"; fi; fi; done | sort)
   _missing=$(comm -13 <(printf '%s\n' "$_listed") <(printf '%s\n' "$_others") | grep . || true)
   if [ -n "$_missing" ]; then
     echo "FAIL [publish-asset]: $f does not name every file this invocation uploads, so it would stand in for the release's sums while covering part of it. Missing:"
