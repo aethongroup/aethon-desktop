@@ -233,7 +233,11 @@ export function openApp(appId, opts = {}) {
      the open window is inside #root (so `#root:has(.window:not(.min)) .os-dock` has something to match), and
      what the dock's own computed display is. Read it out of logcat as `console dockdiag ...`. Nothing visual. */
   if (el.classList.contains('sheet')) {
-    setTimeout(() => {
+    /* Fired again when the panel is resized, because the 360-wide proof has to be the same open sheet at
+       360: the phone's home grid is not in the accessibility tree at that width, so there is no way to open
+       Settings there by its own words, and a second sheet is a different measurement. Inert: it reads the
+       document and prints, and it runs only while a sheet is open. */
+    const dockReport = (node = el) => {
       try {
         const root = document.getElementById('root');
         const dock = document.querySelector('.os-dock');
@@ -251,11 +255,11 @@ export function openApp(appId, opts = {}) {
             + ':' + getComputedStyle(d).display);
         });
         const chain = [];
-        for (let n = el.parentElement, i = 0; n && i < 6; i++, n = n.parentElement) {
+        for (let n = node.parentElement, i = 0; n && i < 6; i++, n = n.parentElement) {
           chain.push((n.id ? '#' + n.id : '') + (typeof n.className === 'string' && n.className.trim() ? '.' + n.className.trim().split(/\s+/).join('.') : ''));
         }
-        console.log('dockdiag sheet="' + el.className + '" windowsUnderRoot=' + wins.length
-          + ' sheetInRoot=' + !!(root && el.closest('#root'))
+        console.log('dockdiag sheet="' + node.className + '" windowsUnderRoot=' + wins.length
+          + ' sheetInRoot=' + !!(root && node.closest('#root'))
           + ' dockPresent=' + !!dock + ' dockDisplay=' + (dock ? getComputedStyle(dock).display : 'absent')
           + ' hasSupported=' + (() => { try { document.querySelector('#root:has(.window:not(.min))'); return true; } catch (e) { return false; } })()
           + ' dockParent=' + (dock && dock.parentElement ? (dock.parentElement.id ? '#' + dock.parentElement.id : dock.parentElement.tagName) : 'none')
@@ -264,7 +268,20 @@ export function openApp(appId, opts = {}) {
           + ' root=' + (root ? (root.hidden ? 'hidden' : 'shown') : 'none')
           + ' chain=' + chain.join('<') + ' vw=' + window.innerWidth + 'x' + window.innerHeight);
       } catch (e) { console.log('dockdiag error ' + e); }
-    }, 700);
+    };
+    setTimeout(dockReport, 700);
+    if (!window.__dockResizeHooked) {
+      window.__dockResizeHooked = true;
+      let t = 0;
+      window.addEventListener('resize', () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          const open = document.querySelectorAll('.window.sheet:not(.min)');
+          const last = open[open.length - 1];
+          if (last) dockReport(last);
+        }, 900);
+      });
+    }
   }
   const body = el.querySelector('.w-body');
   /* A panel that hides more below it has to say so: while there is content past the fold the window

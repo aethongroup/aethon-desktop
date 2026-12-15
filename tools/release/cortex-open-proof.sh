@@ -830,24 +830,35 @@ PYINNER
   adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
 }
 
+# The same open sheet at 360, not a second one. At this width the home grid is not in the accessibility tree
+# (ui-360-home.xml is a single WebView node), so Settings cannot be opened here by its own words, and the
+# fraction that opens it at 412 opened the package manager instead - a sheet, so the dock rule was exercised,
+# but not the Microphone row that was covered. The Settings sheet is already open from the block above and
+# the panel is resized under it; the activity declares screenSize|smallestScreenSize|density in its
+# configChanges, so the WebView keeps its DOM and only relayouts. The page prints its dockdiag line again on
+# that resize, which is the only thing here that says the sheet was open at 360 rather than at 412.
+adb logcat -c >/dev/null 2>&1 || true
 adb shell wm size 360x800 >/dev/null 2>&1 || true
 adb shell wm density 160 >/dev/null 2>&1 || true
-sleep 3
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
 sleep 4
-adb logcat -c >/dev/null 2>&1 || true
-dumpui ev/ui-360-home.xml
-# The home grid is not in the accessibility tree at this size (ui-360-home.xml carries only the page's own
-# labels), so the tile is pressed at the same fraction of the panel the 411 flow presses it at. If the sheet
-# does not appear, the dockdiag line below says so by being absent and the dump beside the frame shows the home
-# screen instead of Settings - which is what the first attempt at this produced.
-adb shell input tap 60 603 >/dev/null 2>&1 || true
-sleep 3
 adb exec-out screencap -p > ev/twopress-settings-360.png 2>/dev/null || true
 dumpui ev/twopress-settings-360.xml
 adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
-grep -m1 "dockdiag" ev/dockdiag-360.logcat.txt | sed 's/^/    360: /' || echo "    360: (the page printed no dockdiag line for this sheet)"
+# The Microphone row is the one the dock covered and it sits below the fold at 360, so the sheet is scrolled
+# until it is in frame. The drag starts at the right margin, where no chip or button can swallow it.
+adb shell input swipe 340 620 340 240 400 >/dev/null 2>&1 || true
+sleep 2
+adb exec-out screencap -p > ev/twopress-settings-360-microphone.png 2>/dev/null || true
+D360=$(grep -m1 "dockdiag" ev/dockdiag-360.logcat.txt 2>/dev/null || true)
+echo "    360: ${D360:-（no dockdiag line at this width)}"
+case "$D360" in
+  *vw=360*) echo "    the page reports the sheet open at 360: $(echo "$D360" | sed -n 's/.*\(vw=[0-9]*x[0-9]*\).*/\1/p')" ;;
+  *) fail "NOT MEASURED at 360: the page printed no dockdiag line carrying vw=360, so nothing here says a sheet was open at 360 and the dock's display was read at that width. The frame beside this line shows whatever was on the glass." ;;
+esac
+case "$D360" in
+  *dockDisplay=none*) echo "    PASS at 360: a sheet is open and the dock's computed display is none" ;;
+  *) fail "the dock is still drawn at 360: $(echo "$D360" | sed -n 's/.*\(dockDisplay=[^ ]*\).*/\1/p')" ;;
+esac
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
 sleep 3
