@@ -13,7 +13,8 @@
  * fail.
  *
  * Usage:
- *   node tools/release/i18n-english-words.mjs                 # gate: fail on any hit not in the baseline
+ *   node tools/release/i18n-english-words.mjs --dir <packs>   # gate: fail on any hit not in the baseline
+ *                                                             # (no directory, no default: exit 3)
  *   node tools/release/i18n-english-words.mjs --print-all     # list every hit, pass or fail
  *   node tools/release/i18n-english-words.mjs --accept-new    # print and accept the current new hits
  *   node tools/release/i18n-english-words.mjs --selftest      # planted English sentence, expect red
@@ -33,7 +34,7 @@ const VALUE_OPTS = new Set(['--web', '--dir', '--baseline', '--max-report']);
  * it per tree got a green for LUCID while believing it had measured EON. A false green, and the worse
  * direction. A positional directory is honoured now, two of them is a refusal, and so is a positional
  * alongside --dir, because guessing which one was meant is how the wrong tree gets measured quietly. */
-function resolveDir(argv, web) {
+function resolveDir(argv) {
   const positional = [];
   let dirOpt = null, webOpt = null;
   for (let i = 0; i < argv.length; i++) {
@@ -48,20 +49,28 @@ function resolveDir(argv, web) {
     if (a.startsWith('--')) continue;
     positional.push(a);
   }
-  if (positional.length > 1) return { error: 'REFUSING: ' + positional.length + ' directories on the command line (' + positional.join(', ') + '). Name one.' };
-  if (positional.length && dirOpt) return { error: 'REFUSING: both --dir and a positional directory were given (' + positional[0] + '). Name one.' };
-  return { dir: positional[0] || dirOpt || join(webOpt || web, 'i18n') };
+  if (positional.length > 1) return { error: 'REFUSING: ' + positional.length + ' directories on the command line (' + positional.join(', ') + '). Name one.', code: 2 };
+  if (positional.length && dirOpt) return { error: 'REFUSING: both --dir and a positional directory were given (' + positional[0] + '). Name one.', code: 2 };
+  /* No default. A default here is not a convenience: it reads one product's packs and prints the number as if
+     it were the tree that was asked about, which is a green for a product nobody measured. Naming nothing is
+     could-not-run, never a pass and never a red. */
+  const dir = positional[0] || dirOpt || (webOpt ? join(webOpt, 'i18n') : null);
+  if (!dir) return { error: 'COULD-NOT-RUN: no pack directory was named, and this gate has no default - a default would read one product\'s packs and report the result as another\'s. Name the directory (positional, --dir, or --web <tree>).', code: 3 };
+  return { dir };
 }
-const WEB = opt('web', 'lucid-web');
-const RESOLVED = resolveDir(args, WEB);
-if (RESOLVED.error) { console.error(RESOLVED.error); process.exit(2); }
+
+const RESOLVED = flag('selftest') ? { dir: null } : resolveDir(args);
+if (RESOLVED.error) { console.error(RESOLVED.error); process.exit(RESOLVED.code); }
 const DIR = RESOLVED.dir;
 /* One baseline per pack directory, named after it, so a product's known strings cannot hide another
    product's new ones. The LUCID baseline keeps its historical path when no --dir is given. */
-const BASELINE = opt('baseline', DIR === join(WEB, 'i18n')
+/* One baseline per pack directory, named after it, so a product's known strings cannot hide another
+   product's new ones. The LUCID baseline keeps its historical path, because that file is committed and read
+   by the workflow that runs this gate on lucid-web/i18n. */
+const BASELINE = opt('baseline', DIR === join('lucid-web', 'i18n')
   ? 'tools/release/i18n-english-words.baseline.json'
   : join('tools', 'release', 'baselines', 'i18n-english-words',
-      DIR.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'));
+      String(DIR).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'));
 /* One record, one home. This baseline's name normalises to the same letters as several other ways of
    writing it, and a second file carrying the same aggregate record under one of those spellings is not
    tidiness: the next person edits whichever one their grep found, this reader keeps comparing against the
@@ -191,6 +200,14 @@ function show(h) {
    homes reports a number about the file nobody edits. */
 /* Skipped under --selftest so the planted cases below can run in a directory of their own; on a real run
    the refusal is the point, and it is the same function the planted cases exercise. */
+/* A directory that is not there is not a directory with no hits: readdir would throw and the step would read
+   as a red about the packs. Named, and could-not-run. */
+if (!flag('selftest') && !existsSync(DIR)) {
+  console.error('COULD-NOT-RUN: ' + DIR + ' does not exist in this checkout, so there are no packs to read. '
+    + 'Name the directory the packs are in; an absent directory is not a clean tree.');
+  process.exit(3);
+}
+
 const homes = flag('selftest') ? [] : collidingHomes(dirname(BASELINE), basename(BASELINE));
 if (homes.length) {
   console.error('COULD NOT MEASURE: ' + BASELINE + ' is not the only file claiming the English-word record - '
@@ -199,9 +216,13 @@ if (homes.length) {
   process.exit(3);
 }
 
-const scanned = scanPacks();
+/* Under --selftest the real tree is not read: the planted cases below run in a directory of their own, and a
+   selftest that needs a product's packs on disk cannot run in a repo that does not carry them. */
+const scanned = flag('selftest') ? { hits: [], packs: 0, files: 0, unreadable: [], locales: 0 } : scanPacks();
 const hits = scanned.hits;
-const base = requireBaseline();
+/* Under --selftest there is no product directory, so there is no baseline to require: the planted cases below
+   carry their own expectations. */
+const base = flag('selftest') ? { entries: [] } : requireBaseline();
 const known = new Set((base && base.entries) || []);
 const hitIds = new Set(hits.map(id));
 const fresh = hits.filter(h => !known.has(id(h)));
@@ -264,9 +285,15 @@ if (flag('selftest')) {
     [['--selftest', 'z/i18n'], 'z/i18n'],
     [['--init-baseline', 'z/i18n'], 'z/i18n']
   ];
-  const parseBad = parseCases.filter(([argv, want]) => resolveDir(argv, 'lucid-web').dir !== want).map(([argv]) => argv.join(' '));
-  const refusals = [['a', 'b'], ['--dir', 'x', 'y']].filter((argv) => !resolveDir(argv, 'lucid-web').error).map((argv) => argv.join(' '));
-  const parseOk = parseBad.length === 0 && refusals.length === 0;
+  const parseBad = parseCases.filter(([argv, want]) => resolveDir(argv).dir !== want).map(([argv]) => argv.join(' '));
+  const refusals = [['a', 'b'], ['--dir', 'x', 'y']].filter((argv) => !resolveDir(argv).error).map((argv) => argv.join(' '));
+  /* And the case that made this a gate instead of a decoration: no directory named at all is could-not-run,
+     not the nearest tree's result. A default that reads lucid-web and prints it as EON is the false green. */
+  const bare = resolveDir([]);
+  const bareOk = bare.code === 3 && !bare.dir && /COULD-NOT-RUN/.test(bare.error || '');
+  console.log('SELFTEST ' + (bareOk ? 'PASS' : 'FAIL') + ': naming no directory must be could-not-run (exit 3), '
+    + 'not a scan of some default tree; got ' + JSON.stringify(bare));
+  const parseOk = parseBad.length === 0 && refusals.length === 0 && bareOk;
   console.log('SELFTEST ' + (parseOk ? 'PASS' : 'FAIL') + ': a positional directory, --dir, and a flag with a value '
     + 'must each resolve to the directory named, and two directories or a positional beside --dir must be refused'
     + (parseBad.length ? '; resolved wrong: ' + parseBad.join(' | ') : '')
@@ -325,7 +352,7 @@ if (flag('selftest')) {
 }
 
 /* A clean pass and a pass that read nothing must not look the same. */
-if (!scanned.packs) {
+if (!scanned.packs && !flag('selftest')) {
   console.log('\nFAIL: read 0 packs in ' + DIR + ', so this pass measured nothing. Check the directory.');
   process.exit(1);
 }
