@@ -290,7 +290,13 @@ jobs:
           PY
 
           PRODUCT="verify-cortex-$RANDOM"
-          curl -sS -X POST "https://$WORKER.aethongroup.workers.dev/spend" -H 'content-type: application/json' \
+          # /spend writes into ai_spend, the dataset the per-product quota report trusts, so since
+          # 2026-12-15 it requires the deployment's SPEND_TOKEN and a body that names a product. This
+          # step is a legitimate caller and has to carry the credential too: an unset repository secret
+          # fails here, loudly, rather than being read as "the route is broken".
+          test -n "${{ secrets.SPEND_TOKEN }}" || { echo "FAIL: the repository secret SPEND_TOKEN is not set, so this verification cannot prove the guarded route still writes"; exit 1; }
+          curl -sS -X POST "https://$WORKER.aethongroup.workers.dev/spend" \
+            -H 'content-type: application/json' -H "x-spend-token: ${{ secrets.SPEND_TOKEN }}" \
             -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" | tee /tmp/spend-post.json
           # The route answers with the worker's own json(), which is pretty-printed: read the field, not
           # the spacing. A grep for "ok":true passed on nobody's machine and failed this one.
