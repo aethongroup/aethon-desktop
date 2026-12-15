@@ -255,9 +255,9 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * wolf on a good tree, because a red nobody believes is worse than no check. Measured twice on 2026-12-15:
  * a lane stamped from a throwaway local commit and ident-web/version.json carried f0f32fa4, which no clone
  * can resolve; then the first version of this guard refused a good commit on a runner whose checkout had
- * not fetched the branch that commit lives on. So: look in the local refs, then fetch that exact commit and
- * look again, and only then decide. A commit this clone cannot resolve is not a commit that does not exist,
- * so that case is COULD-NOT-MEASURE (exit 3) and nothing is written, never a failure. */
+ * not fetched the branch that commit lives on. So: look in the local refs, then ask the remote for that
+ * exact commit and read its answer, and only then decide. A commit the remote says it does not hold is a
+ * failure; a remote that could not be asked at all is COULD-NOT-MEASURE (exit 3) and nothing is written. */
 function upstreamSays(sha) {
   /* A git call that fails has to say how it ended and what it printed. This catch used to reach for
    * e.stderr || e.message, so a git that exited without a word produced the shell's own "Command failed:"
@@ -266,15 +266,25 @@ function upstreamSays(sha) {
   const run = (args) => { try { return { ok: true, out: execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() }; } catch (e) { return { ok: false, err: whyFailed(e) }; } };
   const contained = run(['branch', '-r', '--contains', sha]);
   if (contained.ok && contained.out) return { state: 'exists', how: 'a remote-tracking branch contains it' };
-  // the checkout may simply not have the branch: ask for that one commit before judging it
-  run(['fetch', '-q', '--depth=1', 'origin', sha]);
-  const again = run(['branch', '-r', '--contains', sha]);
-  if (again.ok && again.out) return { state: 'exists', how: 'it was fetched from origin' };
-  const reach = run(['ls-remote', '--exit-code', 'origin']);
-  if (!reach.ok) return { state: 'unmeasured', why: `the remote could not be reached to ask (${reach.err.split('\n')[0]})` };
-  return { state: 'unmeasured', why: 'no remote-tracking branch contains it, and fetching that commit did not bring it into this clone' };
+  /* The local refs cannot answer this on a runner: actions/checkout fetches one commit by sha and creates
+   * no remote-tracking branch at all, so `branch -r --contains` is empty there for every commit, good or
+   * bad. Measured 2026-12-15 on PRISM site deploy 49592149948: the checkout had just fetched 51c67298 from
+   * origin by sha, and this guard still called it unmeasured and stopped the deploy. So ask the remote for
+   * that exact commit and read its answer: a fetch of a commit the remote does not hold fails with
+   * "not our ref" / "couldn't find remote ref", which is the commit being absent, not the instrument. */
+  const fetched = run(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
+  if (fetched.ok) return { state: 'exists', how: 'the remote served that commit when it was asked for it' };
+  const err = fetched.err || '';
+  if (/not our ref|couldn't find remote ref|could not find remote ref/i.test(err)) {
+    return { state: 'absent', why: 'the remote answered that it does not hold that commit' };
+  }
+  return { state: 'unmeasured', why: `the remote could not be asked (${err.split('\n')[0]})` };
 }
 const upstream = upstreamSays(buildCommit);
+if (upstream.state === 'absent') {
+  console.error(`FAIL [stamp-build]: HEAD ${buildCommit} is not a commit the remote holds - ${upstream.why} - so a reader who clones this repository could not resolve the build identity this tree would carry`);
+  process.exit(1);
+}
 if (upstream.state === 'unmeasured') {
   console.error(`NOT MEASURED [stamp-build]: whether HEAD ${buildCommit} exists upstream could not be determined - ${upstream.why}. Nothing was written, and this is not a failure: run this where the commit is reachable, or push it first.`);
   process.exit(3);

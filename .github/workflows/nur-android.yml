@@ -1263,7 +1263,12 @@ jobs:
           python3 tools/release/check-www-refs.py --apk Nour.apk
           bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
+            # --target is not decoration: without it `gh release create` puts the tag on the default branch's
+          # head at the moment it runs, not on the commit this APK was built from. Measured 2026-12-15 on
+          # NUR 1.0.12 (run 49584367952): the tree was built from 4053139f9, the tag landed on 4858d7233,
+          # and the provenance step then refused the release - correctly, because the tag and the bytes did
+          # not name one fact. The guard stays; this is the cause it was pointing at.
+          gh release create "$TAG" --target "${{ github.sha }}" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
