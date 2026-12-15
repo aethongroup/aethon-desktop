@@ -20,6 +20,7 @@ import path from 'node:path';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const has = (k) => argv.includes('--' + k);
 
 const surface = opt('surface', '');
 const deployment = opt('deployment-id', '');
@@ -27,10 +28,18 @@ const commit = opt('commit', process.env.GITHUB_SHA || '');
 const runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
 const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '');
 const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
+/* Ask the host which deployment it just took, instead of parsing wrangler's output. The newest production
+   deployment is only accepted as this run's when the host names the commit this run is for: a deploy that
+   failed, or a run that shipped nothing, leaves someone else's deployment at the top of that list, and
+   recording it would be a claim about a deployment this run did not make. */
+const FROM_HOST = has('from-host');
+const project = opt('project', surface);
+const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
+const cfToken = process.env.CF_API_TOKEN || '';
 
 const missing = [];
 if (!surface) missing.push('--surface');
-if (!deployment) missing.push('--deployment-id');
+if (!deployment && !FROM_HOST) missing.push('--deployment-id');
 if (!commit) missing.push('--commit (or GITHUB_SHA)');
 if (!runId) missing.push('--run-id (or GITHUB_RUN_ID)');
 if (missing.length) {
@@ -38,15 +47,44 @@ if (missing.length) {
   process.exit(3);
 }
 
+let deploymentId = deployment;
+let deploymentCommit = commit;
+if (FROM_HOST) {
+  if (!cfToken || !account) {
+    console.log('COULD-NOT-RUN: --from-host needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and this run holds neither');
+    process.exit(3);
+  }
+  const url = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/${project}/deployments?env=production&per_page=1`;
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${cfToken}` } }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
+  const d = r.ok && r.body && r.body.result && r.body.result[0];
+  if (!d) {
+    console.log(`COULD-NOT-RUN: the host did not name a newest production deployment for ${project} (${r.status}), so nothing was recorded`);
+    process.exit(3);
+  }
+  const meta = (d.deployment_trigger && d.deployment_trigger.metadata) || {};
+  const hostCommit = meta.commit_hash || '';
+  if (!hostCommit) {
+    console.log(`COULD-NOT-RUN: the host records no commit for deployment ${d.id} on ${project}, so nothing here proves it is this run's - pass --deployment-id with the id wrangler printed`);
+    process.exit(3);
+  }
+  const n = Math.min(hostCommit.length, commit.length);
+  if (hostCommit.slice(0, n) !== commit.slice(0, n)) {
+    console.log(`COULD-NOT-RUN: the newest deployment on ${project} is ${d.id} on commit ${hostCommit.slice(0, 12)}, and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
+    process.exit(3);
+  }
+  deploymentId = d.id;
+  deploymentCommit = hostCommit;
+}
+
 const line = JSON.stringify({
   surface,
-  deployment_id: deployment,
-  commit,
+  deployment_id: deploymentId,
+  commit: deploymentCommit,
   run_id: Number(runId),
   workflow,
   at: new Date().toISOString(),
 });
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.appendFileSync(file, line + '\n');
-console.log(`recorded ${surface} deployment ${deployment} (run ${runId}) in ${file}`);
+console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (run ${runId}) in ${file}`);
 console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');
