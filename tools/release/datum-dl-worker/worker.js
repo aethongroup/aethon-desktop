@@ -257,7 +257,11 @@ var PRODUCTS = {
   // because the standing goal is a Linux build for every product, so a linux-only family will exist per
   // product rather than once here - and putting it in desk would teach the shared list a tag that answers
   // nothing for windows or mac.
-  lucid: { desk: ["lucid-desktop-v"], linux: ["lucid-desktop-linux-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
+  // LUCID publishes one desktop tag per platform beside the shared -desktop- one: -linux- carries the
+  // AppImage and the .deb, -win- carries the Setup exe, and neither answers for the other platform. Each
+  // is its own key rather than an entry in desk, because a linux or windows image in the shared list
+  // would be a candidate for the platform it cannot serve.
+  lucid: { desk: ["lucid-desktop-v"], linux: ["lucid-desktop-linux-v"], win: ["lucid-desktop-win-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
   // Sentrix is IDENT now, and its Android tags are ident-android-v*. The sentrix-android-v* family
   // stays in the list so an install from before the rename is never orphaned; the newest of the two
   // families wins, so the route follows the rename without a second product.
@@ -422,6 +426,11 @@ function prefixesFor(p, os) {
     // to find an asset that fits it (scoreAsset keeps arm64 and x64 apart). A -mac- tag that
     // is the newer of the two still wins, because the list is date-ordered.
     return (p.mac || []).concat(p.desk || []);
+  }
+  if (os === "windows") {
+    // Same shape as linux and mac: the per-platform family is a candidate beside the shared desktop one,
+    // so a windows-only desktop tag routes from it and a product without one still resolves from -desktop-.
+    return (p.win || []).concat(p.desk);
   }
   if (os === "linux" || os === "linux-deb") {
     // Same shape as mac above: the per-platform family is a candidate beside the shared desktop one, so
