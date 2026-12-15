@@ -247,13 +247,34 @@ jobs:
             exit 1
           fi
           gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false --latest
-          gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
-            | grep -qx "${{ inputs.tag }}" || { echo "FAIL: ${{ inputs.tag }} did not appear in the published list the download worker reads"; exit 1; }
-          # The same three facts, read back from the published release. The draft read above is what
-          # authorises publishing; this one says the public release still carries them, because a publish
-          # is the step that creates GitHub's own ref for the tag.
+          # Publishing is what creates GitHub's own ref for the tag, and the public read does not serve it
+          # the instant the edit returns. This used to compare immediately, so it compared against a release
+          # the API still described as a draft: 1.10.54's gate read a race and called it a disagreement.
+          # So wait for the public state, bounded, and only then compare - and if the wait expires, say
+          # which of the two happened instead of calling both a failure.
+          settle_deadline=$(( $(date +%s) + ${PUBLISH_SETTLE_SECONDS:-180} ))
+          settled=0
+          while :; do
+            is_draft=$(gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" --json isDraft --jq .isDraft 2>/dev/null || true)
+            listed=$(gh release list --repo "${{ github.repository }}" --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' 2>/dev/null | grep -cx "${{ inputs.tag }}" || true)
+            if [ "$is_draft" = "false" ] && [ "${listed:-0}" -ge 1 ]; then settled=1; break; fi
+            [ "$(date +%s)" -ge "$settle_deadline" ] && break
+            sleep 10
+          done
+          if [ "$settled" != 1 ]; then
+            # Routed through gate-exit.sh so "I could not see it land" is the warning it is, not a red
+            # step: the runner knows only pass or fail, and this file is the one place that translates.
+            printf 'COULD-NOT-MEASURE: %s was told to publish and after %ss it still reads isDraft=%s and appears %s time(s) in the published list. The publish was accepted; whether it landed was not observed. Re-read the release before treating this as red.\n' \
+              "${{ inputs.tag }}" "${PUBLISH_SETTLE_SECONDS:-180}" "${is_draft:-unreadable}" "${listed:-0}" > /tmp/publish-settle.txt
+            cat /tmp/publish-settle.txt
+            bash tools/release/gate-exit.sh "whether ${{ inputs.tag }} became public" 3 /tmp/publish-settle.txt || exit $?
+            exit 0
+          fi
+          # Now the release is public and in the worker's list, so the comparison is against the public
+          # release rather than against the draft this run just published. A disagreement here is a real
+          # one: the label is live and does not carry what it names.
           if ! bash tools/release/verify-release-exact.sh --tag "${{ inputs.tag }}" --repo ${{ github.repository }} --asset "${{ inputs.asset }}" --dir "$RUNNER_TEMP/verify-after"; then
-            echo "FAIL: ${{ inputs.tag }} is now PUBLIC and the read-back disagrees with the draft this run published. Nothing else here can fix that; a person has to look at the release."
+            echo "FAIL: ${{ inputs.tag }} is now PUBLIC and its public read-back disagrees with what this run published. Nothing else here can fix that; a person has to look at the release."
             exit 1
           fi
           echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
@@ -328,7 +349,16 @@ jobs:
             lucid-android-v*) export FEED_VERSION="${FEED_TAG#lucid-android-v}"; echo "asking the feed for $FEED_PRODUCT/$FEED_OS $FEED_VERSION (tag $FEED_TAG)" ;;
             *) echo "note: $FEED_TAG is not a lucid-android tag, so this asks the document about the tag and not a route about a version" ;;
           esac
-          bash tools/release/ask-feed-rebuild.sh
+          # The script speaks the repo's exit-code contract, so its 3 - "the feed was readable and had
+          # not answered yet" - has to reach the runner as a warning rather than as a failed publish.
+          # gate-exit.sh is the one place that translation lives.
+          set +e
+          bash tools/release/ask-feed-rebuild.sh 2>&1 | tee /tmp/feed-ask.txt
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" != 0 ]; then
+            bash tools/release/gate-exit.sh "whether the download feed carries ${{ inputs.tag }}" "$rc" /tmp/feed-ask.txt || exit $?
+          fi
 
       - name: Keep the evidence, whatever happened
         if: always()

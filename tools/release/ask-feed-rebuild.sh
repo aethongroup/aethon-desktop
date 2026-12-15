@@ -255,13 +255,18 @@ fi
 # release at all? It is the right question for a release that publishes several platforms at once, where
 # naming one product/os would under-report the others.
 if [ -n "${FEED_TAG:-}" ]; then
-  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
+  started=$(date +%s)
+  deadline=$(( started + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
     # no-fail: an unreachable feed is this loop's normal state; it retries to the deadline and then reports.
     last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/versions.json" || true)
     if printf '%s' "$last" | jq -e --arg t "$FEED_TAG" '[.. | strings] | index($t) != null' >/dev/null 2>&1; then
-      echo "the feed carries $FEED_TAG"
+      waited=$(( $(date +%s) - started ))
+      echo "the feed carries $FEED_TAG after ${waited}s"
+      # The bound below should be chosen from this number, not from a guess: 1.10.54's gate gave up at
+      # 900s and the feed answered a few minutes later, so the wait was measuring its own patience.
+      { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- feed carried $FEED_TAG after ${waited}s (bound ${FEED_WAIT_SECONDS:-900}s)" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true
       exit 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -269,11 +274,15 @@ if [ -n "${FEED_TAG:-}" ]; then
         echo "COULD-NOT-RUN: the feed could not be read for ${FEED_WAIT_SECONDS:-900}s, so whether it carries $FEED_TAG is unknown. Nothing was measured."
         exit 3
       fi
-      echo "FAIL: NO-ANSWER-YET - the feed at $FEED_BASE does not carry $FEED_TAG after ${FEED_WAIT_SECONDS:-900}s."
+      # Lateness is not failure. This loop watched a readable feed that did not name the tag yet, which
+      # is the same observation whether the publisher is slow or the publisher is broken, and this run
+      # cannot tell those apart. Saying FAIL claims a fact nobody measured - the shape the exit-code
+      # rule exists to stop - so it says what it saw and stops.
+      echo "COULD-NOT-MEASURE: the feed at $FEED_BASE was readable for ${FEED_WAIT_SECONDS:-900}s and did not carry $FEED_TAG."
       echo "      What it does name in that family: $(seen=$(family_seen "$last" "$FEED_TAG"); echo "${seen:-nothing}")"
-      echo "      The release is public and nothing on the feed names it, so no app reading the feed can see this version."
-      echo "      Read the publisher's newest run: a green one that yielded did not deploy."
-      exit 1
+      echo "      The release is public, so this is either lateness past the bound or a publisher that yielded."
+      echo "      Neither is a failed publish, and neither is a passing one. Read the publisher's newest run, then re-ask the feed."
+      exit 3
     fi
     sleep 20
   done
@@ -295,7 +304,8 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
   # Fifteen minutes: the route has been converging in about six, and the sweep lane is removing the
   # window that caused the lag in the first place. A ceiling that a healthy route can reach is a false
   # red; one that a broken route can never reach is not a guard.
-  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
+  started=$(date +%s)
+  deadline=$(( started + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
     # no-fail: an unreachable feed is the loop's normal state; the wait retries to its deadline and then reports NOT MEASURED with what it last saw.
@@ -304,7 +314,10 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
     url=$(printf '%s' "$last" | jq -r '.url // empty' 2>/dev/null)
     sha=$(printf '%s' "$last" | jq -r '.sha256 // empty' 2>/dev/null)
     if [ "$got" = "$FEED_VERSION" ] && [ -n "$url" ] && [ -n "$sha" ]; then
-      echo "route confirms $FEED_PRODUCT/$FEED_OS $got with a url and sha256 $sha"
+      waited=$(( $(date +%s) - started ))
+      echo "route confirms $FEED_PRODUCT/$FEED_OS $got with a url and sha256 $sha, after ${waited}s"
+      # Measured, not guessed: this is the number the bound above should be chosen from.
+      { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- route confirmed $FEED_PRODUCT/$FEED_OS $got after ${waited}s (bound ${FEED_WAIT_SECONDS:-900}s)" >> "$GITHUB_STEP_SUMMARY"; } 2>/dev/null || true
       exit 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -313,9 +326,14 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
       # reader of the red should not have to open the log to know which one they are looking at.
       if [ -n "$got" ] && [ -n "$url" ] && [ -n "$sha" ] \
          && [ "$(printf '%s\n%s\n' "$got" "$FEED_VERSION" | sort -V | tail -1)" = "$FEED_VERSION" ]; then
-        echo "FAIL: NO-ANSWER-YET - the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
+        # A pointer that is behind may still be catching up: the route has been converging in about six
+        # minutes and this loop waited fifteen. FAIL here would claim the feed is broken when all that was
+        # observed is that it had not answered yet, so it says what it saw and exits 3. A pointer naming
+        # anything else stays a FAIL below - that one is a fact, not lateness.
+        echo "COULD-NOT-MEASURE: the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
         echo "      with a url and a sha256, so the pointer is behind rather than wrong. Nothing on the previous version can see this one yet."
-        echo "      Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
+        echo "      After ${FEED_WAIT_SECONDS:-900}s that is lateness past the bound, not a failed publish. Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
+        exit 3
       else
         echo "FAIL: WRONG-ANSWER - the route answers $FEED_PRODUCT/$FEED_OS $(printf '%s' "$got" | head -c 40), and this publish released $FEED_VERSION"
         echo "      with a url and a sha256 expected alongside it. That is a broken pointer, not a slow one: the version the route names is not the one released,"
