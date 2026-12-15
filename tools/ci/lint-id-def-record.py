@@ -34,6 +34,9 @@ import os
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findings  # noqa: E402  the one shape for a finding, shared with every reader of these gates
+
 PRODUCTS = 'tools/release/products.json'
 BASELINE = 'tools/release/id-def-baseline.json'
 
@@ -102,6 +105,23 @@ def classify(products, baseline, products_path=PRODUCTS, baseline_path=BASELINE)
     return fails, held
 
 
+
+def _line_of(path, name):
+    """The line in the file where this product's entry starts, or 0 when it cannot be found.
+
+    A finding has to name a file and a line: that pair plus the objection is how two runs decide whether a
+    defect is the same one, and a finding with no line cannot be compared at all. Zero is what findings.py
+    uses for "no position", so an unreadable file never turns into a guessed line one.
+    """
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for i, line in enumerate(fh, 1):
+                if '"%s"' % name in line:
+                    return i
+    except OSError:
+        pass
+    return 0
+
 def check(products_path=PRODUCTS, baseline_path=BASELINE):
     try:
         products = _stores(_read(products_path))
@@ -115,8 +135,15 @@ def check(products_path=PRODUCTS, baseline_path=BASELINE):
     for p in held:
         print('note: %s\n      held deliberately: %s' % (p, ALLOWED[p.split(':')[0]]))
     for p in fails:
-        print('FAIL: ' + p)
+        # In the shape every reader of these gates expects: <path>:<line>  <objection>, with nothing in front
+        # of the path - findings.parse rejects "FAIL: path:12 ...", which is what this gate printed until
+        # 2026-12-15, so a defect it found could never be called pre-existing and every push read it as new.
+        # The path is products.json and the line is where that product's entry starts, read from the file
+        # rather than guessed; 0 when it cannot be found, which is the honest token for "no position".
+        findings.emit(products_path, _line_of(products_path, p.split(':', 1)[0]), p)
     if fails:
+        print('FAIL: %d product(s) declare a definition %s does not record, each named above'
+              % (len(fails), baseline_path))
         return 1
     print('id definitions: %d product(s) declare one; %s agrees with every one of them%s'
           % (len(products), baseline_path, '' if not held else ', with %d held deliberately and named above' % len(held)))
