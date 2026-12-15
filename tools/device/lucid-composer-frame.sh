@@ -94,6 +94,18 @@ if [ -n "${W:-}" ] && [ -n "${H:-}" ]; then
       echo "   the page has focus; typing"
       adb shell input text "hello" >/dev/null 2>&1
       sleep 2
+      # The keyboard covers the composer in this build, so the "with text" frame has to be taken with
+      # the keyboard away - otherwise the frame proves the keyboard, not the composer. ESC closes the
+      # IME without touching the app; a back key is only sent if the IME is still up, because a back
+      # with no keyboard open leaves the app entirely (run 49512454385 ended on the launcher).
+      adb shell input keyevent 111 >/dev/null 2>&1
+      sleep 1
+      if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+        echo "   the keyboard was still up after ESC; closing it with back while it is open"
+        adb shell input keyevent 4 >/dev/null 2>&1
+        sleep 1
+      fi
+      adb shell dumpsys input_method 2>/dev/null | grep -o "mInputShown=[a-z]*" | head -1
     else
       echo "   COULD NOT FOCUS: nothing in the page took focus after the tap, so no text was typed"
     fi
