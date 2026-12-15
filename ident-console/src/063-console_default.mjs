@@ -99,19 +99,19 @@ html[data-theme=aurora] {
   --h: 0deg;
   --sL: 0.308;
   --bg: oklch(0.150 0.014 var(--h));
-  --bg2: oklch(0.200 0.018 calc(var(--h) - 16deg));
-  --fg: oklch(0.975 0.008 calc(var(--h) - 6deg));
-  --mut: oklch(0.780 0.016 calc(var(--h) - 10deg));
-  --card: oklch(var(--sL) 0.040 calc(var(--h) - 26deg) / .40);
-  --bd: oklch(0.820 0.036 calc(var(--h) - 44deg) / .18);
+  --bg2: oklch(0.200 0.018 var(--h));
+  --fg: oklch(0.975 0.008 var(--h));
+  --mut: oklch(0.780 0.016 var(--h));
+  --card: oklch(var(--sL) 0.040 var(--h) / .40);
+  --bd: oklch(0.820 0.036 var(--h) / .18);
   --c1: oklch(0.780 0.050 var(--h));
-  --c2: oklch(0.665 0.055 calc(var(--h) - 40deg));
+  --c2: oklch(0.665 0.055 var(--h));
   /* status keeps its own meaning whatever the drift is doing */
   --ok: oklch(0.800 0.110 150);
   --bad: oklch(0.730 0.140 25);
   --warn: oklch(0.840 0.110 85);
-  --glass: oklch(var(--sL) 0.040 calc(var(--h) - 26deg) / .38);
-  --glass-brd: oklch(0.820 0.036 calc(var(--h) - 44deg) / .16);
+  --glass: oklch(var(--sL) 0.040 var(--h) / .38);
+  --glass-brd: oklch(0.820 0.036 var(--h) / .16);
   --blur: 28px;
   color-scheme: dark;
 }
@@ -123,63 +123,63 @@ html[data-theme=aurora] {
 /* the page itself carries the sweep, so no surface sits on a flat colour */
 html[data-theme=aurora] body {
   background:
-    radial-gradient(54% 46% at 4% -6%, oklch(calc(var(--sL) + 0.015) 0.032 calc(var(--h) - 6deg) / .44), transparent 70%),
-    radial-gradient(50% 42% at 98% 2%, oklch(calc(var(--sL) + 0.015) 0.032 calc(var(--h) - 62deg) / .34), transparent 72%),
-    radial-gradient(62% 52% at 52% 112%, oklch(var(--sL) 0.032 calc(var(--h) - 108deg) / .30), transparent 74%),
+    radial-gradient(54% 46% at 4% -6%, oklch(calc(var(--sL) + 0.015) 0.032 var(--h) / .44), transparent 70%),
+    radial-gradient(50% 42% at 98% 2%, oklch(calc(var(--sL) + 0.015) 0.032 var(--h) / .34), transparent 72%),
+    radial-gradient(62% 52% at 52% 112%, oklch(var(--sL) 0.032 var(--h) / .30), transparent 74%),
     var(--bg);
   color: var(--fg);
 }
 /* header sits at the head of the sweep, the list one step on, the panel two, the canvas furthest */
 html[data-theme=aurora] header {
   position: relative;
-  background: linear-gradient(100deg, oklch(var(--sL) 0.030 var(--h) / .62), oklch(var(--sL) 0.030 calc(var(--h) - 26deg) / .52) 52%, oklch(var(--sL) 0.030 calc(var(--h) - 40deg) / .46));
+  background: linear-gradient(100deg, oklch(var(--sL) 0.030 var(--h) / .62), oklch(var(--sL) 0.030 var(--h) / .52) 52%, oklch(var(--sL) 0.030 var(--h) / .46));
   border: 1px solid var(--glass-brd);
   border-radius: 16px;
   margin: 12px 14px 0;
   padding: 13px 18px;
   -webkit-backdrop-filter: blur(28px) saturate(140%);
   backdrop-filter: blur(28px) saturate(140%);
-  box-shadow: inset 0 1px 0 oklch(0.900 0.020 calc(var(--h) - 60deg) / .10), 0 20px 44px oklch(0.100 0.020 var(--h) / .42);
+  box-shadow: inset 0 1px 0 oklch(0.900 0.020 var(--h) / .10), 0 20px 44px oklch(0.100 0.020 var(--h) / .42);
 }
 html[data-theme=aurora] header::after {
   content: '';
   position: absolute; left: 18px; right: 18px; top: 0; height: 1px;
-  background: linear-gradient(90deg, var(--c1), oklch(0.780 0.055 calc(var(--h) - 118deg)) 45%, oklch(0.700 0.060 calc(var(--h) - 104deg)));
+  background: linear-gradient(90deg, var(--c1), oklch(0.780 0.055 var(--h)) 45%, oklch(0.700 0.060 var(--h)));
   opacity: .55;
 }
 html[data-theme=aurora] .card {
   background-image:
-    radial-gradient(130% 90% at 16% -14%, oklch(0.960 0.014 calc(var(--h) - 12deg) / .07), transparent 56%),
-    linear-gradient(150deg, oklch(var(--sL) 0.030 calc(var(--h) - 20deg) / .44), oklch(var(--sL) 0.030 calc(var(--h) - 56deg) / .34));
+    radial-gradient(130% 90% at 16% -14%, oklch(0.960 0.014 var(--h) / .07), transparent 56%),
+    linear-gradient(150deg, oklch(var(--sL) 0.030 var(--h) / .44), oklch(var(--sL) 0.030 var(--h) / .34));
   border: 1px solid var(--glass-brd);
   border-radius: 16px;
   -webkit-backdrop-filter: blur(28px) saturate(140%);
   backdrop-filter: blur(28px) saturate(140%);
-  box-shadow: 0 0 0 1px oklch(0.820 0.028 calc(var(--h) - 44deg) / .06) inset, 0 26px 60px oklch(0.100 0.020 var(--h) / .50);
+  box-shadow: 0 0 0 1px oklch(0.820 0.028 var(--h) / .06) inset, 0 26px 60px oklch(0.100 0.020 var(--h) / .50);
 }
 html[data-theme=aurora] main > .card:first-child { /* workflow list: second stop on the sweep */
   background-image:
-    radial-gradient(120% 80% at 20% -10%, oklch(0.960 0.014 calc(var(--h) - 14deg) / .06), transparent 58%),
-    linear-gradient(160deg, oklch(var(--sL) 0.030 calc(var(--h) - 26deg) / .48), oklch(var(--sL) 0.030 calc(var(--h) - 44deg) / .36));
+    radial-gradient(120% 80% at 20% -10%, oklch(0.960 0.014 var(--h) / .06), transparent 58%),
+    linear-gradient(160deg, oklch(var(--sL) 0.030 var(--h) / .48), oklch(var(--sL) 0.030 var(--h) / .36));
 }
 html[data-theme=aurora] #detail { /* panel: third stop */
   background-image:
-    radial-gradient(120% 80% at 22% -12%, oklch(0.960 0.014 calc(var(--h) - 20deg) / .06), transparent 58%),
-    linear-gradient(150deg, oklch(var(--sL) 0.030 calc(var(--h) - 44deg) / .44), oklch(var(--sL) 0.030 calc(var(--h) - 76deg) / .34));
+    radial-gradient(120% 80% at 22% -12%, oklch(0.960 0.014 var(--h) / .06), transparent 58%),
+    linear-gradient(150deg, oklch(var(--sL) 0.030 var(--h) / .44), oklch(var(--sL) 0.030 var(--h) / .34));
 }
 html[data-theme=aurora] #cv { /* canvas: furthest along the sweep */
-  background: oklch(var(--sL) 0.032 calc(var(--h) - 88deg) / .26) !important;
-  border-color: oklch(0.820 0.032 calc(var(--h) - 70deg) / .16) !important;
+  background: oklch(var(--sL) 0.032 var(--h) / .26) !important;
+  border-color: oklch(0.820 0.032 var(--h) / .16) !important;
   border-radius: 14px !important;
 }
 html[data-theme=aurora] .wf {
-  background: oklch(0.330 0.040 calc(var(--h) - 30deg) / .16);
-  border-color: oklch(0.820 0.032 calc(var(--h) - 46deg) / .12);
+  background: oklch(0.330 0.040 var(--h) / .16);
+  border-color: oklch(0.820 0.032 var(--h) / .12);
   border-radius: 12px;
 }
 html[data-theme=aurora] .wf.sel {
-  background: linear-gradient(100deg, oklch(calc(var(--sL) + 0.032) 0.032 calc(var(--h) - 30deg) / .30), oklch(calc(var(--sL) + 0.035) 0.032 calc(var(--h) - 96deg) / .26));
-  border-color: oklch(0.780 0.045 calc(var(--h) - 40deg) / .45);
+  background: linear-gradient(100deg, oklch(calc(var(--sL) + 0.032) 0.032 var(--h) / .30), oklch(calc(var(--sL) + 0.035) 0.032 var(--h) / .26));
+  border-color: oklch(0.780 0.045 var(--h) / .45);
 }
 /* accent: a little more chroma than the surfaces, same quiet register */
 html[data-theme=aurora] button {
@@ -187,12 +187,12 @@ html[data-theme=aurora] button {
   color: oklch(0.160 0.015 var(--h));
   border-radius: 999px;
   transition: background .6s linear, box-shadow .6s linear;
-  box-shadow: 0 10px 24px oklch(0.300 0.040 calc(var(--h) - 60deg) / .18);
+  box-shadow: 0 10px 24px oklch(0.300 0.040 var(--h) / .18);
 }
 html[data-theme=aurora] button.g,
 html[data-theme=aurora] .tabs button {
-  background: oklch(calc(var(--sL) + 0.025) 0.040 calc(var(--h) - 30deg) / .34);
-  border: 1px solid oklch(0.820 0.032 calc(var(--h) - 46deg) / .14);
+  background: oklch(calc(var(--sL) + 0.025) 0.040 var(--h) / .34);
+  border: 1px solid oklch(0.820 0.032 var(--h) / .14);
   color: var(--fg);
   box-shadow: none;
 }
@@ -208,13 +208,13 @@ html[data-theme=aurora] :focus-visible { outline: 2px solid var(--c1); outline-o
 html[data-theme=aurora] input,
 html[data-theme=aurora] textarea,
 html[data-theme=aurora] select {
-  background: oklch(calc(var(--sL) - 0.085) 0.030 calc(var(--h) - 24deg) / .50);
-  border-color: oklch(0.820 0.032 calc(var(--h) - 46deg) / .14);
+  background: oklch(calc(var(--sL) - 0.085) 0.030 var(--h) / .50);
+  border-color: oklch(0.820 0.032 var(--h) / .14);
   border-radius: 12px;
   color: var(--fg);
 }
 html[data-theme=aurora] pre {
-  background: oklch(calc(var(--sL) - 0.105) 0.028 calc(var(--h) - 30deg) / .46);
+  background: oklch(calc(var(--sL) - 0.105) 0.028 var(--h) / .46);
   border-radius: 12px;
 }
 html[data-theme=aurora] h2 { font-family: Fraunces, Georgia, serif; font-size: 18px; font-weight: 600; letter-spacing: .005em }
@@ -224,16 +224,16 @@ html[data-theme=aurora] button,
 html[data-theme=aurora] input,
 html[data-theme=aurora] select { font-family: Sora, system-ui, sans-serif }
 html[data-theme=aurora] a { color: var(--c1) }
-html[data-theme=aurora] .pill { border-color: oklch(0.820 0.032 calc(var(--h) - 46deg) / .18); border-radius: 999px }
+html[data-theme=aurora] .pill { border-color: oklch(0.820 0.032 var(--h) / .18); border-radius: 999px }
 html[data-theme=aurora] .br { letter-spacing: .2em }
 /* the node graph carries the same sweep; status colours stay their own */
 html[data-theme=aurora] svg rect,
 html[data-theme=aurora] svg rect[fill="#10152a"],
 html[data-theme=aurora] svg rect[fill="#14224a"] {
-  fill: oklch(0.340 0.032 calc(var(--h) - 80deg) / .30) !important;
+  fill: oklch(0.340 0.032 var(--h) / .30) !important;
   rx: 12px;
 }
-html[data-theme=aurora] svg rect[stroke="#3a4468"] { stroke: oklch(0.820 0.032 calc(var(--h) - 60deg) / .30) !important }
+html[data-theme=aurora] svg rect[stroke="#3a4468"] { stroke: oklch(0.820 0.032 var(--h) / .30) !important }
 html[data-theme=aurora] svg text[fill="#eef1fa"] { fill: var(--fg) !important }
 html[data-theme=aurora] svg text[fill="#9aa4bd"] { fill: var(--mut) !important }
 html[data-theme=aurora] svg path[stroke="#5b7cfa"] { stroke: var(--c1) !important }
@@ -252,10 +252,10 @@ html[data-theme=aurora] .big { font-family: Sora, system-ui, sans-serif }
 
 html[data-theme=aurora] {
   --card: oklch(0.185 0.012 var(--h) / .30);
-  --bg2: oklch(0.160 0.014 calc(var(--h) - 16deg) / .55);
+  --bg2: oklch(0.160 0.014 var(--h) / .55);
   --glass: oklch(0.180 0.012 var(--h) / .30);
-  --glass-brd: oklch(0.880 0.028 calc(var(--h) - 44deg) / .13);
-  --bd: oklch(0.880 0.028 calc(var(--h) - 44deg) / .13);
+  --glass-brd: oklch(0.880 0.028 var(--h) / .13);
+  --bd: oklch(0.880 0.028 var(--h) / .13);
   --blur: 34px;
   --chip: oklch(0.880 0.075 var(--h) / .22);
   --chipBrd: oklch(0.880 0.100 var(--h) / .42);
@@ -264,9 +264,9 @@ html[data-theme=aurora] {
 /* the field, a little more present now that it is the only source of colour */
 html[data-theme=aurora] body {
   background:
-    radial-gradient(58% 50% at 2% -8%, oklch(calc(var(--sL) + 0.02) 0.055 calc(var(--h) - 6deg) / .62), transparent 68%),
-    radial-gradient(52% 46% at 100% 0%, oklch(calc(var(--sL) + 0.02) 0.055 calc(var(--h) - 62deg) / .50), transparent 70%),
-    radial-gradient(66% 56% at 50% 114%, oklch(var(--sL) 0.052 calc(var(--h) - 108deg) / .44), transparent 72%),
+    radial-gradient(58% 50% at 2% -8%, oklch(calc(var(--sL) + 0.02) 0.055 var(--h) / .62), transparent 68%),
+    radial-gradient(52% 46% at 100% 0%, oklch(calc(var(--sL) + 0.02) 0.055 var(--h) / .50), transparent 70%),
+    radial-gradient(66% 56% at 50% 114%, oklch(var(--sL) 0.052 var(--h) / .44), transparent 72%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -276,14 +276,14 @@ html[data-theme=aurora] header {
   background: oklch(0.185 0.012 var(--h) / .34);
   -webkit-backdrop-filter: blur(34px) saturate(155%);
   backdrop-filter: blur(34px) saturate(155%);
-  box-shadow: inset 0 1px 0 oklch(0.960 0.020 calc(var(--h) - 60deg) / .10), 0 18px 40px oklch(0.100 0.020 var(--h) / .34);
+  box-shadow: inset 0 1px 0 oklch(0.960 0.020 var(--h) / .10), 0 18px 40px oklch(0.100 0.020 var(--h) / .34);
 }
 html[data-theme=aurora] header::after { opacity: .38 }
 html[data-theme=aurora] .card {
   background: oklch(0.185 0.012 var(--h) / .26);
   -webkit-backdrop-filter: blur(30px) saturate(150%);
   backdrop-filter: blur(30px) saturate(150%);
-  box-shadow: inset 0 1px 0 oklch(0.960 0.020 calc(var(--h) - 60deg) / .07);
+  box-shadow: inset 0 1px 0 oklch(0.960 0.020 var(--h) / .07);
 }
 html[data-theme=aurora] aside.card { background: oklch(0.185 0.012 var(--h) / .22) }
 html[data-theme=aurora] .tabs { background: transparent }
@@ -304,15 +304,15 @@ html[data-theme=aurora] pre {
   background: oklch(0.150 0.012 var(--h) / .48);
   border-color: var(--bd);
 }
-html[data-theme=aurora] table td, html[data-theme=aurora] table th { border-color: oklch(0.880 0.028 calc(var(--h) - 44deg) / .10) }
+html[data-theme=aurora] table td, html[data-theme=aurora] table th { border-color: oklch(0.880 0.028 var(--h) / .10) }
 html[data-theme=aurora] .step { border-left-color: var(--bd) }
 
 /* the canvas is where the colour is allowed to be itself */
 html[data-theme=aurora] #cv {
   background:
-    radial-gradient(72% 92% at 10% -4%, oklch(0.585 0.092 calc(var(--h) + 0deg) / .62), transparent 62%),
-    radial-gradient(62% 82% at 94% 6%, oklch(0.545 0.090 calc(var(--h) - 118deg) / .54), transparent 66%),
-    radial-gradient(82% 72% at 50% 122%, oklch(0.500 0.085 calc(var(--h) - 118deg) / .44), transparent 72%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.585 0.092 var(--h) / .62), transparent 62%),
+    radial-gradient(62% 82% at 94% 6%, oklch(0.545 0.090 var(--h) / .54), transparent 66%),
+    radial-gradient(82% 72% at 50% 122%, oklch(0.500 0.085 var(--h) / .44), transparent 72%),
     oklch(0.200 0.022 var(--h)) !important;
   border-color: var(--bd) !important;
   -webkit-backdrop-filter: none;
@@ -323,9 +323,9 @@ html[data-theme=aurora] svg rect,
 html[data-theme=aurora] svg rect[fill="#10152a"],
 html[data-theme=aurora] svg rect[fill="#14224a"] {
   fill: oklch(0.140 0.012 var(--h) / .58) !important;
-  stroke: oklch(0.900 0.040 calc(var(--h) - 20deg) / .30) !important;
+  stroke: oklch(0.900 0.040 var(--h) / .30) !important;
 }
-html[data-theme=aurora] svg rect[stroke="#3a4468"] { stroke: oklch(0.900 0.040 calc(var(--h) - 20deg) / .26) !important }
+html[data-theme=aurora] svg rect[stroke="#3a4468"] { stroke: oklch(0.900 0.040 var(--h) / .26) !important }
 html[data-theme=aurora] svg path[stroke="#5b7cfa"] { stroke: oklch(0.900 0.080 var(--h) / .78) !important; stroke-width: 1.4px }
 
 /* saturation survives on small chips, and on the control that is doing the work */
@@ -335,13 +335,13 @@ html[data-theme=aurora] .pill {
   color: var(--fg);
 }
 html[data-theme=aurora] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.780 0.105 var(--h)), oklch(0.690 0.110 calc(var(--h) - 34deg)));
+  background: linear-gradient(110deg, oklch(0.780 0.105 var(--h)), oklch(0.690 0.110 var(--h)));
   border-color: transparent;
   color: oklch(0.150 0.020 var(--h));
   box-shadow: 0 6px 18px oklch(0.600 0.090 var(--h) / .30);
 }
 html[data-theme=aurora] button:not(.g) {
-  background: linear-gradient(110deg, oklch(0.790 0.100 var(--h)), oklch(0.690 0.105 calc(var(--h) - 34deg)));
+  background: linear-gradient(110deg, oklch(0.790 0.100 var(--h)), oklch(0.690 0.105 var(--h)));
   color: oklch(0.150 0.020 var(--h));
   border: 0;
   box-shadow: 0 6px 18px oklch(0.600 0.090 var(--h) / .26);
@@ -360,18 +360,18 @@ html[data-theme=aurora] :focus-visible { outline: 1px solid var(--chipBrd); outl
 /* ---- aurora-light: the same glass over a pale drifting field ---- */
 html[data-theme=aurora-light] {
   --bg: oklch(0.972 0.010 var(--h));
-  --bg2: oklch(0.985 0.008 calc(var(--h) - 16deg) / .70);
-  --fg: oklch(0.230 0.022 calc(var(--h) - 6deg));
-  --mut: oklch(0.470 0.020 calc(var(--h) - 10deg));
+  --bg2: oklch(0.985 0.008 var(--h) / .70);
+  --fg: oklch(0.230 0.022 var(--h));
+  --mut: oklch(0.470 0.020 var(--h));
   --card: oklch(1 0 0 / .46);
-  --bd: oklch(0.560 0.030 calc(var(--h) - 44deg) / .20);
+  --bd: oklch(0.560 0.030 var(--h) / .20);
   --c1: oklch(0.560 0.085 var(--h));
-  --c2: oklch(0.480 0.090 calc(var(--h) - 40deg));
+  --c2: oklch(0.480 0.090 var(--h));
   --ok: oklch(0.520 0.110 150);
   --bad: oklch(0.530 0.160 25);
   --warn: oklch(0.560 0.110 70);
   --glass: oklch(1 0 0 / .46);
-  --glass-brd: oklch(0.560 0.030 calc(var(--h) - 44deg) / .18);
+  --glass-brd: oklch(0.560 0.030 var(--h) / .18);
   --blur: 30px;
   --chip: oklch(0.560 0.080 var(--h) / .16);
   --chipBrd: oklch(0.560 0.090 var(--h) / .40);
@@ -379,9 +379,9 @@ html[data-theme=aurora-light] {
 }
 html[data-theme=aurora-light] body {
   background:
-    radial-gradient(58% 50% at 2% -8%, oklch(0.900 0.050 calc(var(--h) - 6deg) / .70), transparent 68%),
-    radial-gradient(52% 46% at 100% 0%, oklch(0.920 0.045 calc(var(--h) - 62deg) / .60), transparent 70%),
-    radial-gradient(66% 56% at 50% 114%, oklch(0.930 0.040 calc(var(--h) - 108deg) / .50), transparent 72%),
+    radial-gradient(58% 50% at 2% -8%, oklch(0.900 0.050 var(--h) / .70), transparent 68%),
+    radial-gradient(52% 46% at 100% 0%, oklch(0.920 0.045 var(--h) / .60), transparent 70%),
+    radial-gradient(66% 56% at 50% 114%, oklch(0.930 0.040 var(--h) / .50), transparent 72%),
     var(--bg);
   background-attachment: fixed;
   color: var(--fg);
@@ -402,7 +402,7 @@ html[data-theme=aurora-light] .card {
 html[data-theme=aurora-light] aside.card { background: oklch(1 0 0 / .34) }
 html[data-theme=aurora-light] .tabs button { background: oklch(1 0 0 / .40); border-color: var(--bd); color: var(--mut) }
 html[data-theme=aurora-light] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.560 0.095 var(--h)), oklch(0.480 0.100 calc(var(--h) - 34deg)));
+  background: linear-gradient(110deg, oklch(0.560 0.095 var(--h)), oklch(0.480 0.100 var(--h)));
   border-color: transparent;
   color: oklch(0.995 0 0);
   box-shadow: 0 6px 16px oklch(0.560 0.080 var(--h) / .26);
@@ -425,7 +425,7 @@ html[data-theme=aurora-light] pre {
 }
 html[data-theme=aurora-light] .pill { background: var(--chip); border-color: var(--chipBrd); color: var(--fg) }
 html[data-theme=aurora-light] button:not(.g) {
-  background: linear-gradient(110deg, oklch(0.560 0.095 var(--h)), oklch(0.480 0.100 calc(var(--h) - 34deg)));
+  background: linear-gradient(110deg, oklch(0.560 0.095 var(--h)), oklch(0.480 0.100 var(--h)));
   color: oklch(0.995 0 0);
   border: 0;
   box-shadow: 0 6px 16px oklch(0.560 0.080 var(--h) / .24);
@@ -433,9 +433,9 @@ html[data-theme=aurora-light] button:not(.g) {
 html[data-theme=aurora-light] button.g { background: oklch(1 0 0 / .50); border: 1px solid var(--bd); color: var(--fg) }
 html[data-theme=aurora-light] #cv {
   background:
-    radial-gradient(72% 92% at 10% -4%, oklch(0.900 0.055 calc(var(--h) + 0deg) / .80), transparent 62%),
-    radial-gradient(62% 82% at 94% 6%, oklch(0.910 0.050 calc(var(--h) - 118deg) / .70), transparent 66%),
-    radial-gradient(82% 72% at 50% 122%, oklch(0.930 0.045 calc(var(--h) - 118deg) / .60), transparent 72%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.900 0.055 var(--h) / .80), transparent 62%),
+    radial-gradient(62% 82% at 94% 6%, oklch(0.910 0.050 var(--h) / .70), transparent 66%),
+    radial-gradient(82% 72% at 50% 122%, oklch(0.930 0.045 var(--h) / .60), transparent 72%),
     oklch(0.975 0.008 var(--h)) !important;
   border-color: var(--bd) !important;
 }
@@ -461,9 +461,9 @@ html[data-theme=aurora-light] table td, html[data-theme=aurora-light] table th {
       dark glass and the canvas stays the one strong place. */
 html[data-theme=aurora] body {
   background:
-    radial-gradient(58% 50% at 2% -8%, oklch(calc(var(--sL) + 0.02) 0.042 calc(var(--h) - 6deg) / .40), transparent 68%),
-    radial-gradient(52% 46% at 100% 0%, oklch(calc(var(--sL) + 0.02) 0.042 calc(var(--h) - 62deg) / .32), transparent 70%),
-    radial-gradient(66% 56% at 50% 114%, oklch(var(--sL) 0.040 calc(var(--h) - 108deg) / .28), transparent 72%),
+    radial-gradient(58% 50% at 2% -8%, oklch(calc(var(--sL) + 0.02) 0.042 var(--h) / .40), transparent 68%),
+    radial-gradient(52% 46% at 100% 0%, oklch(calc(var(--sL) + 0.02) 0.042 var(--h) / .32), transparent 70%),
+    radial-gradient(66% 56% at 50% 114%, oklch(var(--sL) 0.040 var(--h) / .28), transparent 72%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -476,23 +476,23 @@ html[data-theme=aurora] .tabs button {
   backdrop-filter: blur(12px);
 }
 html[data-theme=aurora] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.780 0.105 var(--h)), oklch(0.690 0.110 calc(var(--h) - 34deg)));
+  background: linear-gradient(110deg, oklch(0.780 0.105 var(--h)), oklch(0.690 0.110 var(--h)));
   border-color: transparent;
   color: oklch(0.150 0.020 var(--h));
   box-shadow: 0 6px 18px oklch(0.600 0.090 var(--h) / .28);
 }
 html[data-theme=aurora] #cv {
   background:
-    radial-gradient(72% 92% at 10% -4%, oklch(0.560 0.086 calc(var(--h) + 0deg) / .55), transparent 62%),
-    radial-gradient(62% 82% at 94% 6%, oklch(0.520 0.084 calc(var(--h) - 118deg) / .46), transparent 66%),
-    radial-gradient(82% 72% at 50% 122%, oklch(0.480 0.078 calc(var(--h) - 118deg) / .38), transparent 72%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.560 0.086 var(--h) / .55), transparent 62%),
+    radial-gradient(62% 82% at 94% 6%, oklch(0.520 0.084 var(--h) / .46), transparent 66%),
+    radial-gradient(82% 72% at 50% 122%, oklch(0.480 0.078 var(--h) / .38), transparent 72%),
     oklch(0.190 0.020 var(--h)) !important;
 }
 html[data-theme=aurora-light] body {
   background:
-    radial-gradient(58% 50% at 2% -8%, oklch(0.920 0.038 calc(var(--h) - 6deg) / .55), transparent 68%),
-    radial-gradient(52% 46% at 100% 0%, oklch(0.935 0.034 calc(var(--h) - 62deg) / .46), transparent 70%),
-    radial-gradient(66% 56% at 50% 114%, oklch(0.945 0.030 calc(var(--h) - 108deg) / .40), transparent 72%),
+    radial-gradient(58% 50% at 2% -8%, oklch(0.920 0.038 var(--h) / .55), transparent 68%),
+    radial-gradient(52% 46% at 100% 0%, oklch(0.935 0.034 var(--h) / .46), transparent 70%),
+    radial-gradient(66% 56% at 50% 114%, oklch(0.945 0.030 var(--h) / .40), transparent 72%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -503,7 +503,7 @@ html[data-theme=aurora-light] .tabs button {
   box-shadow: none;
 }
 html[data-theme=aurora-light] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.560 0.095 var(--h)), oklch(0.480 0.100 calc(var(--h) - 34deg)));
+  background: linear-gradient(110deg, oklch(0.560 0.095 var(--h)), oklch(0.480 0.100 var(--h)));
   border-color: transparent;
   color: oklch(0.995 0 0);
   box-shadow: 0 6px 16px oklch(0.560 0.080 var(--h) / .24);
@@ -514,44 +514,43 @@ html[data-theme=aurora-light] .tabs button.on {
    instead of three hues meeting in the middle. ---- */
 html[data-theme=aurora] body {
   background:
-    radial-gradient(46% 40% at 14% 22%, oklch(calc(var(--sL) + 0.02) 0.045 calc(var(--h) - 10deg) / .34), transparent 70%),
-    radial-gradient(54% 44% at 62% 10%, oklch(calc(var(--sL) + 0.02) 0.045 calc(var(--h) - 46deg) / .30), transparent 72%),
-    radial-gradient(44% 38% at 34% 74%, oklch(var(--sL) 0.042 calc(var(--h) - 96deg) / .26), transparent 72%),
-    radial-gradient(58% 50% at 2% -8%, oklch(calc(var(--sL) + 0.02) 0.042 calc(var(--h) - 6deg) / .40), transparent 68%),
-    radial-gradient(52% 46% at 100% 0%, oklch(calc(var(--sL) + 0.02) 0.042 calc(var(--h) - 62deg) / .32), transparent 70%),
+    radial-gradient(46% 40% at 14% 22%, oklch(calc(var(--sL) + 0.02) 0.045 var(--h) / .34), transparent 70%),
+    radial-gradient(54% 44% at 62% 10%, oklch(calc(var(--sL) + 0.02) 0.045 var(--h) / .30), transparent 72%),
+    radial-gradient(44% 38% at 34% 74%, oklch(var(--sL) 0.042 var(--h) / .26), transparent 72%),
+    radial-gradient(58% 50% at 2% -8%, oklch(calc(var(--sL) + 0.02) 0.042 var(--h) / .40), transparent 68%),
+    radial-gradient(52% 46% at 100% 0%, oklch(calc(var(--sL) + 0.02) 0.042 var(--h) / .32), transparent 70%),
     var(--bg);
   background-attachment: fixed;
 }
 html[data-theme=aurora] #cv {
   background:
-    radial-gradient(78% 96% at 8% -6%, oklch(0.560 0.082 calc(var(--h) + 14deg) / .50), transparent 66%),
-    radial-gradient(70% 88% at 96% 10%, oklch(0.520 0.076 calc(var(--h) - 28deg) / .42), transparent 70%),
-    radial-gradient(86% 76% at 50% 126%, oklch(0.490 0.070 calc(var(--h) - 64deg) / .34), transparent 74%),
+    radial-gradient(78% 96% at 8% -6%, oklch(0.560 0.082 var(--h) / .50), transparent 66%),
+    radial-gradient(70% 88% at 96% 10%, oklch(0.520 0.076 var(--h) / .42), transparent 70%),
+    radial-gradient(86% 76% at 50% 126%, oklch(0.490 0.070 var(--h) / .34), transparent 74%),
     oklch(0.190 0.020 var(--h)) !important;
 }
 html[data-theme=aurora-light] body {
   background:
-    radial-gradient(46% 40% at 14% 22%, oklch(0.930 0.034 calc(var(--h) - 10deg) / .50), transparent 70%),
-    radial-gradient(54% 44% at 62% 10%, oklch(0.940 0.030 calc(var(--h) - 46deg) / .44), transparent 72%),
-    radial-gradient(44% 38% at 34% 74%, oklch(0.950 0.026 calc(var(--h) - 96deg) / .40), transparent 72%),
+    radial-gradient(46% 40% at 14% 22%, oklch(0.930 0.034 var(--h) / .50), transparent 70%),
+    radial-gradient(54% 44% at 62% 10%, oklch(0.940 0.030 var(--h) / .44), transparent 72%),
+    radial-gradient(44% 38% at 34% 74%, oklch(0.950 0.026 var(--h) / .40), transparent 72%),
     var(--bg);
   background-attachment: fixed;
 }
 html[data-theme=aurora-light] #cv {
   background:
-    radial-gradient(78% 96% at 8% -6%, oklch(0.915 0.048 calc(var(--h) + 14deg) / .62), transparent 66%),
-    radial-gradient(70% 88% at 96% 10%, oklch(0.930 0.040 calc(var(--h) - 28deg) / .54), transparent 70%),
-    radial-gradient(86% 76% at 50% 126%, oklch(0.945 0.034 calc(var(--h) - 64deg) / .44), transparent 74%),
+    radial-gradient(78% 96% at 8% -6%, oklch(0.915 0.048 var(--h) / .62), transparent 66%),
+    radial-gradient(70% 88% at 96% 10%, oklch(0.930 0.040 var(--h) / .54), transparent 70%),
+    radial-gradient(86% 76% at 50% 126%, oklch(0.945 0.034 var(--h) / .44), transparent 74%),
     oklch(0.975 0.008 var(--h)) !important;
 }
-html[data-theme=aurora-light] { --bd: oklch(0.540 0.032 calc(var(--h) - 44deg) / .24) }
+html[data-theme=aurora-light] { --bd: oklch(0.540 0.032 var(--h) / .24) }
 
 /* ---- the accent keeps off the warning band ----
    The field turns the whole circle, but a button or a chip that drifts into red or amber
    reads as destructive next to a fixed red "failed". So the accent drifts over its own arc,
    green through cyan and blue to violet, and comes back: still always moving, never a signal
    colour. Status keeps its fixed hues, so "failed" is the only red on the screen. */
-@property --hA { syntax: '<angle>'; inherits: true; initial-value: 200deg; }
 /* The gunmetal passage. Chroma and lightness of the accent are factors now, not literals,
    so one narrow window on the accent's own clock can let the hue go without touching the
    rest of the arc. At 1 and 0 nothing anywhere changes; at the passage the accent keeps its
@@ -559,40 +558,40 @@ html[data-theme=aurora-light] { --bd: oklch(0.540 0.032 calc(var(--h) - 44deg) /
 @property --kA { syntax: '<number>'; inherits: true; initial-value: 1; }
 @property --dA { syntax: '<number>'; inherits: true; initial-value: 0; }
 html[data-theme=aurora], html[data-theme=aurora-light] {
-  --c1: oklch(calc(0.790 + var(--dA)) calc(0.100 * var(--kA)) var(--hA));
-  --c2: oklch(calc(0.690 + var(--dA)) calc(0.105 * var(--kA)) calc(var(--hA) - 22deg));
-  --chip: oklch(0.880 calc(0.070 * var(--kA)) var(--hA) / .22);
-  --chipBrd: oklch(0.880 calc(0.095 * var(--kA)) var(--hA) / .42);
+  --c1: oklch(calc(0.790 + var(--dA)) calc(0.100 * var(--kA)) var(--h));
+  --c2: oklch(calc(0.690 + var(--dA)) calc(0.105 * var(--kA)) var(--h));
+  --chip: oklch(0.880 calc(0.070 * var(--kA)) var(--h) / .22);
+  --chipBrd: oklch(0.880 calc(0.095 * var(--kA)) var(--h) / .42);
 }
 html[data-theme=aurora-light] {
-  --c1: oklch(calc(0.500 + var(--dA)) calc(0.095 * var(--kA)) var(--hA));
-  --c2: oklch(calc(0.440 + var(--dA)) calc(0.100 * var(--kA)) calc(var(--hA) - 22deg));
-  --chip: oklch(0.560 calc(0.075 * var(--kA)) var(--hA) / .16);
-  --chipBrd: oklch(0.560 calc(0.090 * var(--kA)) var(--hA) / .40);
+  --c1: oklch(calc(0.500 + var(--dA)) calc(0.095 * var(--kA)) var(--h));
+  --c2: oklch(calc(0.440 + var(--dA)) calc(0.100 * var(--kA)) var(--h));
+  --chip: oklch(0.560 calc(0.075 * var(--kA)) var(--h) / .16);
+  --chipBrd: oklch(0.560 calc(0.090 * var(--kA)) var(--h) / .40);
 }
 html[data-theme=aurora] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.790 0.100 var(--hA)), oklch(0.690 0.105 calc(var(--hA) - 22deg)));
+  background: linear-gradient(110deg, oklch(0.790 0.100 var(--h)), oklch(0.690 0.105 var(--h)));
 }
 html[data-theme=aurora] button:not(.g) {
-  background: linear-gradient(110deg, oklch(0.790 0.100 var(--hA)), oklch(0.690 0.105 calc(var(--hA) - 22deg)));
+  background: linear-gradient(110deg, oklch(0.790 0.100 var(--h)), oklch(0.690 0.105 var(--h)));
 }
 html[data-theme=aurora] .wf.sel {
-  background: oklch(0.300 0.045 var(--hA) / .34);
+  background: oklch(0.300 0.045 var(--h) / .34);
   border-color: var(--chipBrd);
 }
-html[data-theme=aurora] svg path[stroke="#5b7cfa"] { stroke: oklch(0.880 0.075 var(--hA) / .80) !important }
-html[data-theme=aurora] .bars div { background: oklch(0.780 0.085 var(--hA) / .70) }
-html[data-theme=aurora] a { color: oklch(0.870 0.080 var(--hA)) }
+html[data-theme=aurora] svg path[stroke="#5b7cfa"] { stroke: oklch(0.880 0.075 var(--h) / .80) !important }
+html[data-theme=aurora] .bars div { background: oklch(0.780 0.085 var(--h) / .70) }
+html[data-theme=aurora] a { color: oklch(0.870 0.080 var(--h)) }
 html[data-theme=aurora-light] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.500 0.095 var(--hA)), oklch(0.440 0.100 calc(var(--hA) - 22deg)));
+  background: linear-gradient(110deg, oklch(0.500 0.095 var(--h)), oklch(0.440 0.100 var(--h)));
 }
 html[data-theme=aurora-light] button:not(.g) {
-  background: linear-gradient(110deg, oklch(0.500 0.095 var(--hA)), oklch(0.440 0.100 calc(var(--hA) - 22deg)));
+  background: linear-gradient(110deg, oklch(0.500 0.095 var(--h)), oklch(0.440 0.100 var(--h)));
 }
-html[data-theme=aurora-light] .wf.sel { background: oklch(0.560 0.060 var(--hA) / .14); border-color: var(--chipBrd) }
-html[data-theme=aurora-light] svg path[stroke="#5b7cfa"] { stroke: oklch(0.520 0.095 var(--hA)) !important }
-html[data-theme=aurora-light] .bars div { background: oklch(0.560 0.080 var(--hA) / .70) }
-html[data-theme=aurora-light] a { color: oklch(0.440 0.090 var(--hA)) }
+html[data-theme=aurora-light] .wf.sel { background: oklch(0.560 0.060 var(--h) / .14); border-color: var(--chipBrd) }
+html[data-theme=aurora-light] svg path[stroke="#5b7cfa"] { stroke: oklch(0.520 0.095 var(--h)) !important }
+html[data-theme=aurora-light] .bars div { background: oklch(0.560 0.080 var(--h) / .70) }
+html[data-theme=aurora-light] a { color: oklch(0.440 0.090 var(--h)) }
 @media (prefers-reduced-motion: reduce) { html[data-theme=aurora], html[data-theme=aurora-light] { animation: none } }
 
 /* ---- final order fix ----
@@ -607,11 +606,11 @@ html[data-theme=aurora] .tabs button {
   backdrop-filter: blur(12px);
 }
 html[data-theme=aurora] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.790 0.100 var(--hA)), oklch(0.690 0.105 calc(var(--hA) - 22deg)));
+  background: linear-gradient(110deg, oklch(0.790 0.100 var(--h)), oklch(0.690 0.105 var(--h)));
   border-color: transparent;
-  color: oklch(0.140 0.020 var(--hA));
+  color: oklch(0.140 0.020 var(--h));
   font-weight: 800;
-  box-shadow: 0 6px 18px oklch(0.600 0.090 var(--hA) / .26);
+  box-shadow: 0 6px 18px oklch(0.600 0.090 var(--h) / .26);
 }
 html[data-theme=aurora-light] .tabs button {
   background: oklch(1 0 0 / .40);
@@ -620,33 +619,31 @@ html[data-theme=aurora-light] .tabs button {
   box-shadow: none;
 }
 html[data-theme=aurora-light] .tabs button.on {
-  background: linear-gradient(110deg, oklch(0.500 0.095 var(--hA)), oklch(0.440 0.100 calc(var(--hA) - 22deg)));
+  background: linear-gradient(110deg, oklch(0.500 0.095 var(--h)), oklch(0.440 0.100 var(--h)));
   border-color: transparent;
   color: oklch(0.995 0 0);
   font-weight: 800;
-  box-shadow: 0 6px 16px oklch(0.500 0.080 var(--hA) / .22);
+  box-shadow: 0 6px 16px oklch(0.500 0.080 var(--h) / .22);
 }
 
-/* ---- full circle on every element that carries colour ----
-   He asked for all the colours, so the accent no longer takes a safe arc: it completes a
-   real 360 degrees like the field does. It keeps its own period (150s against the field's
-   120s), which is what keeps the offset between them moving; a full turn cannot ping-pong,
-   so the accent walks linearly instead of easing back. */
-@keyframes aurora-accent { from { --hA: 29deg } to { --hA: 389deg } }
-/* The passage sits between blue and violet: 275deg of the accent's own turn, reached at
-   68.3% of the 300s cycle. It is a state, not a moment: full gunmetal is held from 65.5% to
-   71% (16.5 seconds), and the whole fade in and out spans 62% to 74.5% (37.5 seconds). Blue
-   (61.4%) and violet (75.3%) sit outside that window and keep their full chroma, as does
-   every other stop. The values differ per theme because the same metal has to sit on two
+/* ---- one colour at a time ----
+   He asked that the screen never carry two colours at once, so the accent no longer has a
+   clock of its own: every colour on the page is the field's hue, and only lightness and
+   chroma differ between elements. There is one walk, on the field's 240s clock. */
+/* The passage sits between blue and violet: 275deg of the field's single turn, reached at
+   68.3% of the 240s clock. It is a state, not a moment: full gunmetal is held from 64.9% to
+   71.8% (16.5 seconds), and the whole fade in and out spans 60.5% to 76.15% (37.5 seconds).
+   Blue and violet sit outside that window and keep their full chroma, as does every other
+   point on the walk. The values differ per theme because the same metal has to sit on two
    grounds: dark at 0.65 lightness with a trace of chroma so the accent controls still read
    as live, light at 0.56. */
 html[data-theme=aurora] { --kAg: 0.25; --dAg: -0.14; }
 html[data-theme=aurora-light] { --kAg: 0.22; --dAg: 0.06; }
 @keyframes aurora-gunmetal {
-  0%, 62%   { --kA: 1; --dA: 0 }
-  65.5%     { --kA: var(--kAg); --dA: var(--dAg) }
-  71%       { --kA: var(--kAg); --dA: var(--dAg) }
-  74.5%, 100% { --kA: 1; --dA: 0 }
+  0%, 60.5%   { --kA: 1; --dA: 0 }
+  64.9%       { --kA: var(--kAg); --dA: var(--dAg) }
+  71.8%       { --kA: var(--kAg); --dA: var(--dAg) }
+  76.15%, 100% { --kA: 1; --dA: 0 }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme=aurora], html[data-theme=aurora-light] { animation: none }
@@ -664,12 +661,13 @@ html[data-theme=aurora-light] { --kAg: 0.22; --dAg: 0.06; }
    must not bring the whole screen" is about. The drift now lives in the light pools, not in the paint. */
 html[data-theme=aurora] {
   --bg: oklch(0.145 0.006 var(--h));
-  --bg2: oklch(0.180 0.010 calc(var(--h) - 16deg));
-  --card: oklch(0.180 0.010 calc(var(--h) - 26deg) / .40);
-  --glass: oklch(0.180 0.010 calc(var(--h) - 26deg) / .38);
-  --glass-brd: oklch(0.820 0.036 calc(var(--h) - 44deg) / .16);
+  --bg2: oklch(0.180 0.010 var(--h));
+  --card: oklch(0.180 0.010 var(--h) / .40);
+  --glass: oklch(0.180 0.010 var(--h) / .38);
+  --glass-brd: oklch(0.820 0.036 var(--h) / .16);
 }
 html[data-theme=aurora-light] { --bg: oklch(0.985 0.004 var(--h)); }
+
 
 /* the field: a light that travels round the screen. He asked for it in as many words - from below, then
    from the side, then from above, and round again - so the source is not fixed any more. Two registered
@@ -692,52 +690,52 @@ html[data-theme=aurora-light] { --bg: oklch(0.985 0.004 var(--h)); }
 html[data-theme=aurora] body {
   background:
     radial-gradient(80% 52% at var(--lx) var(--ly), oklch(0.660 0.100 var(--h) / .34), transparent 62%),
-    radial-gradient(70% 62% at 2% 86%, oklch(0.660 0.110 calc(var(--h) + 171deg) / .42), transparent 64%),
-    radial-gradient(68% 60% at 98% 82%, oklch(0.630 0.105 calc(var(--h) + 121deg) / .40), transparent 64%),
-    radial-gradient(78% 60% at 50% 6%, oklch(0.560 0.080 calc(var(--h) - 118deg) / .16), transparent 72%),
+    radial-gradient(70% 62% at 2% 86%, oklch(0.660 0.110 var(--h) / .42), transparent 64%),
+    radial-gradient(68% 60% at 98% 82%, oklch(0.630 0.105 var(--h) / .40), transparent 64%),
+    radial-gradient(78% 60% at 50% 6%, oklch(0.560 0.080 var(--h) / .16), transparent 72%),
     var(--bg);
   animation: aurora-orbit 60s linear infinite;
 }
 html[data-theme=aurora-light] body {
   background:
-    radial-gradient(80% 52% at var(--lx) var(--ly), oklch(0.930 0.034 calc(var(--h) - 10deg) / .30), transparent 66%),
-    radial-gradient(64% 42% at calc(100% - var(--lx)) calc(100% - var(--ly)), oklch(0.940 0.030 calc(var(--h) - 60deg) / .18), transparent 72%),
+    radial-gradient(80% 52% at var(--lx) var(--ly), oklch(0.930 0.034 var(--h) / .30), transparent 66%),
+    radial-gradient(64% 42% at calc(100% - var(--lx)) calc(100% - var(--ly)), oklch(0.940 0.030 var(--h) / .18), transparent 72%),
     var(--bg);
   animation: aurora-orbit 60s linear infinite;
 }
 html[data-theme=aurora] #cv {
   background:
-    radial-gradient(64% 78% at 2% 76%, oklch(0.600 0.088 calc(var(--h) + 171deg) / .24), transparent 66%),
-    radial-gradient(60% 74% at 98% 70%, oklch(0.560 0.082 calc(var(--h) + 121deg) / .22), transparent 68%),
-    radial-gradient(72% 92% at 10% -4%, oklch(0.585 0.092 calc(var(--h) + 0deg) / .26), transparent 62%),
-    radial-gradient(82% 72% at 50% 122%, oklch(0.500 0.085 calc(var(--h) - 118deg) / .18), transparent 72%),
+    radial-gradient(64% 78% at 2% 76%, oklch(0.600 0.088 var(--h) / .24), transparent 66%),
+    radial-gradient(60% 74% at 98% 70%, oklch(0.560 0.082 var(--h) / .22), transparent 68%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.585 0.092 var(--h) / .26), transparent 62%),
+    radial-gradient(82% 72% at 50% 122%, oklch(0.500 0.085 var(--h) / .18), transparent 72%),
     oklch(0.175 0.020 var(--h)) !important;
 }
 html[data-theme=aurora-light] body {
   background:
-    radial-gradient(46% 40% at 14% 22%, oklch(0.930 0.034 calc(var(--h) - 10deg) / .26), transparent 70%),
-    radial-gradient(54% 44% at 62% 10%, oklch(0.940 0.030 calc(var(--h) - 46deg) / .22), transparent 72%),
-    radial-gradient(44% 38% at 34% 74%, oklch(0.950 0.026 calc(var(--h) - 96deg) / .18), transparent 72%),
+    radial-gradient(46% 40% at 14% 22%, oklch(0.930 0.034 var(--h) / .26), transparent 70%),
+    radial-gradient(54% 44% at 62% 10%, oklch(0.940 0.030 var(--h) / .22), transparent 72%),
+    radial-gradient(44% 38% at 34% 74%, oklch(0.950 0.026 var(--h) / .18), transparent 72%),
     var(--bg);
 }
 html[data-theme=aurora-light] #cv {
   background:
-    radial-gradient(78% 96% at 8% -6%, oklch(0.915 0.048 calc(var(--h) + 14deg) / .34), transparent 66%),
-    radial-gradient(70% 88% at 96% 10%, oklch(0.930 0.040 calc(var(--h) - 28deg) / .28), transparent 70%),
-    radial-gradient(86% 76% at 50% 126%, oklch(0.945 0.034 calc(var(--h) - 64deg) / .24), transparent 74%),
+    radial-gradient(78% 96% at 8% -6%, oklch(0.915 0.048 var(--h) / .34), transparent 66%),
+    radial-gradient(70% 88% at 96% 10%, oklch(0.930 0.040 var(--h) / .28), transparent 70%),
+    radial-gradient(86% 76% at 50% 126%, oklch(0.945 0.034 var(--h) / .24), transparent 74%),
     oklch(0.985 0.006 var(--h)) !important;
 }
 
 /* the controls: a dark glass surface with the accent as light around it, never as a fill */
 html[data-theme=aurora] button:not(.g),
 html[data-theme=aurora] .tabs button.on {
-  background: linear-gradient(180deg, oklch(0.270 0.038 var(--hA) / .62), oklch(0.190 0.020 var(--hA) / .62));
-  color: oklch(0.975 0.015 var(--hA));
-  border: 1px solid oklch(0.820 0.095 var(--hA) / .34);
+  background: linear-gradient(180deg, oklch(0.270 0.038 var(--h) / .62), oklch(0.190 0.020 var(--h) / .62));
+  color: oklch(0.975 0.015 var(--h));
+  border: 1px solid oklch(0.820 0.095 var(--h) / .34);
   box-shadow:
-    0 10px 30px oklch(0.700 0.150 var(--hA) / .38),
-    0 0 34px oklch(0.780 0.120 var(--hA) / .28),
-    inset 0 1px 0 oklch(0.980 0.040 var(--hA) / .14);
+    0 10px 30px oklch(0.700 0.150 var(--h) / .38),
+    0 0 34px oklch(0.780 0.120 var(--h) / .28),
+    inset 0 1px 0 oklch(0.980 0.040 var(--h) / .14);
   -webkit-backdrop-filter: blur(14px) saturate(130%);
   backdrop-filter: blur(14px) saturate(130%);
 }
@@ -759,58 +757,58 @@ html[data-theme=aurora-light] .tabs button {
 /* the active tab is the one place the accent has to read at a glance, so it carries the brightest rim
    and the widest halo of anything on the screen - light, but unmistakable light. */
 html[data-theme=aurora] .tabs button.on {
-  background: oklch(0.235 0.030 var(--hA) / .55);
-  color: oklch(0.990 0.010 var(--hA));
-  border-color: oklch(0.880 0.110 var(--hA) / .55);
+  background: oklch(0.235 0.030 var(--h) / .55);
+  color: oklch(0.990 0.010 var(--h));
+  border-color: oklch(0.880 0.110 var(--h) / .55);
   box-shadow:
-    0 0 0 1px oklch(0.880 0.110 var(--hA) / .35),
-    0 8px 26px oklch(0.720 0.160 var(--hA) / .38),
-    0 0 34px oklch(0.780 0.130 var(--hA) / .30),
-    inset 0 1px 0 oklch(0.990 0.040 var(--hA) / .20);
+    0 0 0 1px oklch(0.880 0.110 var(--h) / .35),
+    0 8px 26px oklch(0.720 0.160 var(--h) / .38),
+    0 0 34px oklch(0.780 0.130 var(--h) / .30),
+    inset 0 1px 0 oklch(0.990 0.040 var(--h) / .20);
 }
 html[data-theme=aurora-light] .tabs button.on {
   background: oklch(1 0 0 / .72);
-  color: oklch(0.300 0.095 var(--hA));
-  border-color: oklch(0.560 0.120 var(--hA) / .55);
+  color: oklch(0.300 0.095 var(--h));
+  border-color: oklch(0.560 0.120 var(--h) / .55);
   box-shadow:
-    0 0 0 1px oklch(0.560 0.120 var(--hA) / .30),
-    0 8px 22px oklch(0.640 0.120 var(--hA) / .26),
-    0 0 28px oklch(0.700 0.110 var(--hA) / .20);
+    0 0 0 1px oklch(0.560 0.120 var(--h) / .30),
+    0 8px 22px oklch(0.640 0.120 var(--h) / .26),
+    0 0 28px oklch(0.700 0.110 var(--h) / .20);
 }
 html[data-theme=aurora-light] button:not(.g),
 html[data-theme=aurora-light] .tabs button.on {
-  background: linear-gradient(180deg, oklch(1 0 0 / .82), oklch(0.975 0.012 var(--hA) / .70));
-  color: oklch(0.330 0.090 var(--hA));
-  border: 1px solid oklch(0.560 0.110 var(--hA) / .40);
+  background: linear-gradient(180deg, oklch(1 0 0 / .82), oklch(0.975 0.012 var(--h) / .70));
+  color: oklch(0.330 0.090 var(--h));
+  border: 1px solid oklch(0.560 0.110 var(--h) / .40);
   box-shadow:
-    0 10px 26px oklch(0.640 0.120 var(--hA) / .22),
-    0 0 22px oklch(0.700 0.100 var(--hA) / .16),
+    0 10px 26px oklch(0.640 0.120 var(--h) / .22),
+    0 0 22px oklch(0.700 0.100 var(--h) / .16),
     inset 0 1px 0 oklch(1 0 0 / .70);
   -webkit-backdrop-filter: blur(14px) saturate(120%);
   backdrop-filter: blur(14px) saturate(120%);
 }
 
 /* the chips and tags: the light comes off their edge, the surface stays glass */
-html[data-theme=aurora] { --chip: oklch(0.880 0.070 var(--hA) / .10); --chipBrd: oklch(0.880 0.095 var(--hA) / .38); }
-html[data-theme=aurora-light] { --chip: oklch(0.560 0.075 var(--hA) / .07); --chipBrd: oklch(0.560 0.090 var(--hA) / .30); }
+html[data-theme=aurora] { --chip: oklch(0.880 0.070 var(--h) / .10); --chipBrd: oklch(0.880 0.095 var(--h) / .38); }
+html[data-theme=aurora-light] { --chip: oklch(0.560 0.075 var(--h) / .07); --chipBrd: oklch(0.560 0.090 var(--h) / .30); }
 html[data-theme=aurora] .pill {
-  box-shadow: 0 0 14px oklch(0.800 0.100 var(--hA) / .16);
+  box-shadow: 0 0 14px oklch(0.800 0.100 var(--h) / .16);
 }
 html[data-theme=aurora-light] .pill {
-  box-shadow: 0 0 14px oklch(0.640 0.090 var(--hA) / .10);
+  box-shadow: 0 0 14px oklch(0.640 0.090 var(--h) / .10);
 }
 html[data-theme=aurora] .wf.sel {
-  background: oklch(0.240 0.030 var(--hA) / .30);
-  box-shadow: 0 0 0 1px var(--chipBrd), 0 8px 26px oklch(0.700 0.140 var(--hA) / .16);
+  background: oklch(0.240 0.030 var(--h) / .30);
+  box-shadow: 0 0 0 1px var(--chipBrd), 0 8px 26px oklch(0.700 0.140 var(--h) / .16);
 }
 html[data-theme=aurora-light] .wf.sel {
-  background: oklch(0.985 0.010 var(--hA) / .70);
-  box-shadow: 0 0 0 1px var(--chipBrd), 0 8px 22px oklch(0.700 0.100 var(--hA) / .14);
+  background: oklch(0.985 0.010 var(--h) / .70);
+  box-shadow: 0 0 0 1px var(--chipBrd), 0 8px 22px oklch(0.700 0.100 var(--h) / .14);
 }
 
 /* the panels keep a faint edge of light so the glow reads as coming from behind them */
 html[data-theme=aurora] header {
-  box-shadow: inset 0 1px 0 oklch(0.960 0.020 calc(var(--h) - 60deg) / .10), 0 18px 40px oklch(0.100 0.020 var(--h) / .34), 0 0 30px oklch(0.700 0.140 var(--hA) / .10);
+  box-shadow: inset 0 1px 0 oklch(0.960 0.020 var(--h) / .10), 0 18px 40px oklch(0.100 0.020 var(--h) / .34), 0 0 30px oklch(0.700 0.140 var(--h) / .10);
 }
 
 /* ===== TWO FITTING FIXES, seen on the 1440 frame =====
@@ -850,7 +848,7 @@ html[data-theme=aurora-light] .wf .mut > * { margin-inline-start: 0 !important; 
    the light's travel is the motion you notice and the colour change is the thing underneath it. Nothing
    else moves: same paths, same full circles, same neutral base, same dark centre, same rims and halos. */
 html[data-theme=aurora], html[data-theme=aurora-light] {
-  animation: aurora-drift 240s linear infinite, aurora-light 240s linear infinite, aurora-accent 300s linear infinite, aurora-gunmetal 300s linear infinite;
+  animation: aurora-drift 240s linear infinite, aurora-light 240s linear infinite, aurora-gunmetal 240s linear infinite;
 }
 
 /* A placeholder that does not fit its box is cut mid-word; end it with an ellipsis instead. */
