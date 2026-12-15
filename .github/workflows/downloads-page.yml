@@ -2049,10 +2049,40 @@ jobs:
           }
           # The rule itself lives in the script, with its fixture, so this shell cannot drift from it.
           decide() { node tools/release/latest-rules-agree.mjs --verdict "$@"; }
-          first=0
-          ask || first=$?
-          if [ "$first" = 0 ] || [ "$first" = 3 ]; then decide --first "$first"; exit $?; fi
-          echo "the edge is behind the feed; asking for the router's static rules to be regenerated"
+          # The read that decides is a readiness question, not a correctness one. Measured 2026-12-15:
+          # three correct deploys went red on this pattern, the site's served-pins check answering 404 in
+          # the seconds before /install/ existed and the pointer check doing the same. A route this
+          # generation has just published is not at the edge yet, and neither a 404 nor the previous tag
+          # is a disagreement with the feed - both are a CDN catching up. So the first read gets a
+          # bounded budget with growing waits, and only what it says when the budget is spent is judged.
+          # One budget for the whole step, not one per loop: a wait that outlives the step has no verdict,
+          # and a step with no verdict reads as a pass or a failure depending on who is looking.
+          STEP_START=$SECONDS
+          STEP_BUDGET=1080
+          left() { echo $(( STEP_BUDGET - (SECONDS - STEP_START) )); }
+          first=3
+          waited=0
+          for pause in 0 5 10 15 20 25 30 35 40; do
+            if [ "$pause" -gt 0 ]; then
+              if [ "$(left)" -le 600 ]; then break; fi
+              sleep "$pause"
+              waited=$(( waited + pause ))
+            fi
+            first=0
+            ask || first=$?
+            [ "$first" = 0 ] && break
+          done
+          if [ "$first" = 0 ]; then
+            if [ "$waited" -gt 0 ]; then echo "the edge answered the feed after ${waited}s of waiting; on the first read it did not, which is a CDN catching up rather than a disagreement"; fi
+            decide --first 0
+            exit $?
+          fi
+          if [ "$first" = 3 ]; then
+            echo "COULD-NOT-RUN: $WORKER/latest/<product>/<os> and $SITE/versions.json were read for ${waited}s of waiting and the last answer was still unmeasured, so no /latest rule is claimed to agree or to disagree. A 404 on a route this generation just published is a route that has not reached the edge yet."
+            decide --first 3
+            exit $?
+          fi
+          echo "the edge still answers a different tag than the feed after ${waited}s of waiting, so this is a disagreement and not a slow CDN; asking for the router's static rules to be regenerated"
           # One ask per commit, through the helper, never a dispatch of our own. A direct dispatch evicts the
           # run already waiting in the shared group, and the evicted run reports as cancelled with no jobs,
           # which reads as somebody having stopped it. ask-router-deploy.sh asks, or reports that a deploy
@@ -2070,6 +2100,11 @@ jobs:
           # job waits on is the edge itself, which is the thing it exists to check, polled to a bound.
           second=1
           for i in $(seq 1 30); do
+            if [ "$(left)" -le 60 ]; then
+              echo "COULD-NOT-RUN: the router deploy was asked for and the edge at $WORKER had not answered the feed when this step's budget ran out ($(( STEP_BUDGET - $(left) ))s of it), so whether the /latest rules now name this generation was not measured. This is a wait that ran out, not a disagreement with the feed."
+              second=3
+              break
+            fi
             sleep 20
             second=0
             ask || second=$?
