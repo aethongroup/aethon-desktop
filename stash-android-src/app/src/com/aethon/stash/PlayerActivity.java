@@ -47,6 +47,20 @@ public class PlayerActivity extends Activity {
             vv.setMediaController(mc);
             vv.setVideoPath(f.getAbsolutePath());
             root.addView(vv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // The app's own log says playback started, with the file and its duration: "the file opened and
+            // played" is the row that decides whether a downloader works, and a screenshot of a video frame
+            // cannot tell a playing file from a paused one or from a still of the first frame.
+            vv.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
+                public void onPrepared(android.media.MediaPlayer mp) {
+                    android.util.Log.d("STASH", "player: started name=" + f.getName() + " durationMs=" + mp.getDuration());
+                }
+            });
+            vv.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                public boolean onError(android.media.MediaPlayer mp, int what, int extra) {
+                    android.util.Log.d("STASH", "player: error name=" + f.getName() + " what=" + what + " extra=" + extra);
+                    return false;
+                }
+            });
             vv.start();
         } else {
             root.setBackground(Theme.window());
@@ -79,6 +93,7 @@ public class PlayerActivity extends Activity {
             // controls in the notification. This screen only shows what the service is doing and steers it.
             final File playing = f;
             AudioService.play(this, f);
+            android.util.Log.d("STASH", "player: started audio name=" + f.getName());
             play.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     AudioService s = AudioService.get();

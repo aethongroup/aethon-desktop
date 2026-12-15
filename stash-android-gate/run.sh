@@ -1307,6 +1307,53 @@ PY
         ;;
     esac
 
+    # ---- does it play? ------------------------------------------------------------------------
+    # A downloader that writes a file nobody can open is half a product, and the sheet offering "Play" is not
+    # the same fact as a player that started. The app logs "player: started" with the file and its duration when
+    # the media is prepared, so this row asks the log rather than a picture: a still of a video frame cannot
+    # tell a playing file from a paused one or from the first frame.
+    if [ "$BRANCH" = finished ]; then
+      adb logcat -c >/dev/null 2>&1
+      PBTN=$(grep -o 'text="[^"]*"' "ev/ui-05-state-$i.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'play|تشغيل' | head -1)
+      if [ -z "$PBTN" ]; then
+        unmeasured "the download finished and the sheet offered no Play control, so whether the file opens and plays was not measured"
+      else
+        PC=$(python3 - "ev/ui-05-state-$i.xml" "$PBTN" <<'PYC'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except Exception:
+    sys.exit(0)
+for m in re.finditer(r'<node[^>]*text="' + re.escape(sys.argv[2]) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+    x1, y1, x2, y2 = (int(m.group(i)) for i in (1, 2, 3, 4))
+    print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); break
+PYC
+)
+        if [ -z "$PC" ]; then
+          unmeasured "the sheet offered \"$PBTN\" and its bounds could not be read, so it was not tapped and playback was not measured"
+        else
+          note "tapping the sheet's own $PBTN control to open the downloaded file"
+          adb shell input tap $PC >/dev/null 2>&1
+          PLAYED=""
+          for _p in 1 2 3 4 5 6; do
+            sleep 2
+            PLAYED=$(adb logcat -d -s STASH 2>/dev/null | grep -o 'player: started[^\r]*' | tail -1)
+            [ -n "$PLAYED" ] && break
+          done
+          ERR=$(adb logcat -d -s STASH 2>/dev/null | grep -o 'player: error[^\r]*' | tail -1)
+          FRONT=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')
+          if [ -n "$PLAYED" ]; then
+            pass "the file opens and plays: the app's own log says \"$PLAYED\" after tapping $PBTN (in front: ${FRONT:-unreadable})"
+          elif [ -n "$ERR" ]; then
+            fail "the sheet offered $PBTN, it was tapped, and the player refused the file: \"$ERR\""
+          else
+            fail "the sheet offered $PBTN, it was tapped, and in 12 s the app logged no player start and no player error (in front: ${FRONT:-unreadable}), so the file did not open"
+          fi
+          adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 1
+        fi
+      fi
+    fi
+
     # ---- a second download, started while the first one is still running ----------------------
     # The sheet is a dialog: back removes its 400 ms poller and nothing else. The task lives in the
     # saved task list and runs in a started foreground service that does not depend on the activity,
