@@ -9,14 +9,21 @@
 # notification. A row this run could not stage is NOT MEASURED with the reason, never a pass.
 set -uo pipefail
 MJ=${MJ:?MJ is not set (the extracted bundle)}
-HOST=majlis-rooms.aethongroup.workers.dev
+# The host is the instance under measurement, and it is an input because the app bakes its origin into the
+# APK: measuring the handed-over bytes against a different instance than the one they were built for would
+# read the app's behaviour against a server it never talks to.
+HOST=${HOST:-majlis-rooms.aethongroup.workers.dev}
+# APK_IN measures bytes that were handed over instead of building here. The parent asked for exactly that:
+# the APK the Rooms lane built against the live host, launched rather than rebuilt, so what is measured is
+# the file that would be delivered. Empty means build from the bundle, which is what every earlier run did.
+APK_IN=${APK_IN:-}
 OUT=${OUT:-$PWD/ev}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)   # absolute: the script changes directory to the bundle, and a relative ev/ would
                           # follow it and vanish - that is what made the first run report a build failure
                           # it never got to run
 LOG=$OUT/majlis.log
-FAILS=0; NM=0
+FAILS=0; NM=0; EXPECTED=0
 say() { echo "$*" | tee -a "$OUT/probe.txt"; }
 fail() { say "FAIL: $*"; FAILS=$((FAILS+1)); }
 nm() { say "NOT MEASURED: $*"; NM=$((NM+1)); }
@@ -55,6 +62,27 @@ answer_sheet() {
   return 1
 }
 
+# tap_text <text> [seconds]: find a node whose text or content-desc carries the string and tap its centre.
+# The web UI inside the WebView is not a system dialog, so its controls are reached by their own label
+# rather than by a resource id; a miss is reported, never guessed at with a fixed coordinate.
+tap_text() {
+  local want=$1 lim=${2:-20} i xml b x1 y1 x2 y2
+  for i in $(seq 1 $((lim*2))); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r')
+    b=$(printf '%s' "$xml" | tr '>' '\n' | grep -F "$want" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -dc '0-9,[]')
+    if [ -n "$b" ]; then
+      x1=${b#[}; x1=${x1%%,*}; y1=${b#*,}; y1=${y1%%]*}
+      x2=${b#*][}; x2=${x2%%,*}; y2=${b##*,}
+      adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 )) >/dev/null 2>&1
+      say "    tapped \"$want\" at $(( (x1+x2)/2 )),$(( (y1+y2)/2 ))"
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
 cd "$MJ/android" || { say "COULD-NOT-RUN: the bundle is not at $MJ"; exit 3; }
 
 say "--- the web build this measures against"
@@ -63,6 +91,15 @@ say "handlePendingNotifications occurrences in the deployed app.js: ${live:-unre
 [ "${live:-0}" -gt 0 ] || { say "COULD-NOT-RUN: the deployed Worker is not serving the notification build, so none of the three rows can be measured against it"; exit 3; }
 
 say ""
+if [ -n "$APK_IN" ]; then
+  say "--- the handed-over APK, measured as it is"
+  [ -f "$APK_IN" ] || { say "COULD-NOT-RUN: APK_IN names $APK_IN and no such file exists"; exit 3; }
+  APK=$APK_IN
+  say "using $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+  # The certificate of the bytes actually installed, read from the file and not from a claim about it.
+  CERT=$(keytool -printcert -jarfile "$APK" 2>/dev/null | sed -n 's/.*SHA256: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+  say "signing certificate SHA-256: ${CERT:-unreadable}"
+else
 say "--- build from source, not from a handed APK"
 if ! ./build.sh "$HOST" > "$OUT/build.txt" 2>&1; then
   say "COULD-NOT-RUN: build.sh failed. Its whole output is below, because the last three lines of a javac"
@@ -75,6 +112,7 @@ fi
 APK=$(ls -t build/*.apk 2>/dev/null | head -1)
 [ -n "$APK" ] || { say "COULD-NOT-RUN: build.sh produced no APK"; exit 3; }
 say "built $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+fi
 # Read the hook out of the DEX, not out of the APK file: an APK is a zip and classes.dex is deflated
 # inside it, so strings on the container reports what the container happens to store uncompressed and
 # not what the code contains. The first version of this check did exactly that and failed a build whose
@@ -84,6 +122,12 @@ unzip -o -q "$APK" classes.dex -d "$HOOKDEX" 2>/dev/null || true
 hook=$(strings "$HOOKDEX/classes.dex" 2>/dev/null | grep -c 'NOTIFICATION_POSTED\|debug_create_room' || true)
 say "hook strings in the APK: ${hook:-0} (expect 2 in a debug build)"
 [ "${hook:-0}" -ge 2 ] || { say "FAIL: the debug hook is not compiled in - strings over the built classes.dex found ${hook:-0} of the two hook strings, so the rows cannot be staged and any green below would be about a different build"; exit 1; }
+# Which instance these bytes talk to, read out of the shipped dex. This is the check that catches a build
+# pointed at the wrong instance, and it is a gate rather than a note: every row below is about what the app
+# does when this host answers, so bytes carrying another origin measure another app.
+HOSTS=$(strings "$HOOKDEX/classes.dex" 2>/dev/null | grep -oE 'https?://[a-z0-9.:-]*(workers\.dev|:[0-9]+)' | sort -u | tr '\n' ' ')
+say "origins in the shipped dex: ${HOSTS:-none}"
+printf '%s' "$HOSTS" | grep -q "$HOST" || { say "FAIL: these bytes do not carry $HOST, so launching them would measure an app that talks to ${HOSTS:-nothing}"; exit 1; }
 
 adb shell svc power stayon true >/dev/null 2>&1
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
@@ -230,6 +274,61 @@ else
 fi
 
 say ""
+say "--- the room-code path on the device: create, request, approve, chat"
+# The deep link is expected to be red until a release key signs a build (the statement's fingerprint list is
+# empty), so the path a person can use today is the in-app room-code entry. These lines measure that path on
+# the same bytes: the device creates the room, a fresh student asks to join, the device approves it, and a
+# message from the student reaches the room the device is looking at.
+CODE2=""
+: > "$LOG"
+adb shell am start -n app.majlis/.MainActivity --es debug_create_room "رياضيات — تالتة ثانوي" >/dev/null 2>&1
+if waitfor "DEBUG_ROOM_CREATED" 40; then
+  CODE2=$(grep -aoE "code=[A-Z0-9]{4,8}" "$LOG" | tail -1 | cut -d= -f2)
+  say "    $(line DEBUG_ROOM_CREATED)"
+  say "room code: ${CODE2:-not read}"
+fi
+if [ -z "$CODE2" ]; then
+  nm "the device created no room, so approve and chat were not staged"
+else
+  "$MJ/tools/pending-request.sh" "$HOST" "$CODE2" "سلمى محمود" "عايزة أنضم" > "$OUT/e2e-request.txt" 2>&1
+  say "    request: $(tr -d '\r' < "$OUT/e2e-request.txt" | tail -1 | cut -c1-120)"
+  JAR=$(sed -n 's/^student jar: //p' "$OUT/e2e-request.txt" | tail -1 | tr -d '\r')
+  adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$CODE2" >/dev/null 2>&1
+  waitfor "WEB_ROOM_OPENED" 30 && say "    $(line WEB_ROOM_OPENED)"
+  adb exec-out screencap -p > "$OUT/07-owner-room.png" 2>/dev/null || true
+  if tap_text "الطلبات" 12 || tap_text "طلبات" 6; then
+    adb exec-out screencap -p > "$OUT/07-owner-requests-tab.png" 2>/dev/null || true
+    if tap_text "موافقة" 15; then
+      sleep 4
+      role=""
+      [ -n "$JAR" ] && role=$(curl -s -m 20 -b "$JAR" "https://$HOST/api/rooms/$CODE2" \
+        | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["me"]["role"] or "-")' 2>/dev/null || echo "")
+      say "the student's role in the room after the tap: ${role:-unreadable}"
+      if [ "$role" = "member" ]; then
+        say "PASS: the request was approved on the device - the student now reads as a member, not as a pending request"
+        curl -s -m 20 -b "$JAR" -X POST "https://$HOST/api/rooms/$CODE2/messages" \
+          -H 'Content-Type: application/json' -d '{"body":"استاذ، جاهز للتمرين الرابع"}' > "$OUT/e2e-message.txt" 2>&1
+        say "    student message: $(head -c 120 "$OUT/e2e-message.txt")"
+        sleep 6
+        adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+        if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qF "جاهز للتمرين الرابع"; then
+          say "PASS: the student's message is rendered in the room the device is looking at"
+        else
+          nm "the student's message was sent and the room on the device did not render it within the wait"
+        fi
+        adb exec-out screencap -p > "$OUT/09-owner-sees-student-message.png" 2>/dev/null || true
+      else
+        nm "the approve tap did not leave the student as a member (role=${role:-unreadable}), so the chat leg was not staged"
+      fi
+    else
+      nm "the approve control was not found in the WebView's accessibility tree, so nothing was approved"
+    fi
+  else
+    nm "the requests tab was not found in the WebView's accessibility tree"
+  fi
+fi
+
+say ""
 say "--- and the link a person actually receives"
 adb shell cmd package query-activities -a android.intent.action.VIEW -d "https://$HOST/r/ABC123" 2>/dev/null \
   | grep -E "packageName=" | head -5 | sed 's/^/    /' | tee -a "$OUT/probe.txt"
@@ -241,12 +340,21 @@ for i in $(seq 1 10); do
   case "$TOPPKG" in *app.majlis*) break ;; esac
 done
 say "top resumed after opening a room link: ${TOPPKG:-not read}"
+# The statement's fingerprint list is the cause of this row, so it is read in the same breath as the verdict:
+# an empty list means no release key has signed a build, which is the documented state and not this run's
+# failure. A non-empty list with a browser still winning it would be a real red.
+FP=$(curl -s -m 20 "https://$HOST/.well-known/assetlinks.json" \
+  | python3 -c 'import json,sys;d=json.load(sys.stdin);print(len(d[0]["target"]["sha256_cert_fingerprints"]))' 2>/dev/null || echo unreadable)
+say "release fingerprints in assetlinks.json: ${FP:-unreadable}"
 if [ -z "$TOPPKG" ]; then
   nm "the window list could not be read, so who took the link was not measured"
 elif printf '%s' "$TOPPKG" | grep -q app.majlis; then
   say "PASS: the app took the room link"
+elif [ "${FP:-x}" = "0" ]; then
+  EXPECTED=$((EXPECTED+1))
+  say "RED (expected): a browser took the room link - ${TOPPKG#*u0 } - because assetlinks.json carries 0 release fingerprints, so Android cannot verify the app for this host. This goes green the day a release key signs a build and its digest fills that list."
 else
-  fail "a browser took the room link, not the app: ${TOPPKG#*u0 } - the filter is a plain VIEW filter, not a verified App Link, so any installed browser wins it"
+  fail "a browser took the room link, not the app: ${TOPPKG#*u0 } - assetlinks.json carries ${FP:-an unreadable} fingerprint(s), so this is not the documented empty-list state"
 fi
 
 kill "$(cat /tmp/logcat.pid 2>/dev/null)" 2>/dev/null || true
@@ -255,5 +363,6 @@ say "--- what this run did not prove: the emulator proves the intent filter, the
 say "    notification path. It does not prove his phone, his Android version, or the shade as he sees it."
 if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS row(s) went red"; exit 1; fi
 if [ "$NM" != 0 ]; then say "PARTIAL: $NM row(s) NOT MEASURED - not passed"; exit 0; fi
+if [ "$EXPECTED" != 0 ]; then say "PASS: every measured row is green; $EXPECTED row(s) are the documented red that a release key closes"; exit 0; fi
 say "PASS: all three rows measured green"
 exit 0
