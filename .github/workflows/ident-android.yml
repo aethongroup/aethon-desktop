@@ -99,7 +99,7 @@ jobs:
           # GitHub Actions workflow, set the GH_TOKEN environment variable" - a refusal, not a verdict, and
           # the build never started. The token is this repository's own, contents: write is already on the
           # job, and nothing here asks for more than a read of the release list.
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           # The version and the two tags are decided here, from what the feed says has shipped, rather than
@@ -464,7 +464,7 @@ jobs:
       - name: Ask the download feed to rebuild
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           # The release is named, so the wait asks the question that matters - does the feed document
           # carry this release - instead of waiting on a particular rebuild run. Waiting on the run is
           # what this lane did at 12:00:25Z on 2.2.36: gh run watch returns at once on a queued run, the
@@ -478,7 +478,7 @@ jobs:
       - name: The feed names the version the APK carries
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           # Not an input and not a variable the build derived: both of those are declarations, and a check
