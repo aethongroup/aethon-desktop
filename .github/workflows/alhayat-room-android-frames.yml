@@ -1,0 +1,125 @@
+name: Al-Hayat Room Android - frames of the native app
+
+# Four screens of the real app, taken on a real guest by pressing its real controls: the room, a lesson, an
+# exercise marked, and the settings in both themes. Nothing here is a mock-up and nothing is driven by a
+# coordinate: tools/android/tap-text.py reads the accessibility tree and taps the control by its own label,
+# so a frame that moves is a layout that moved, not a font that shifted.
+#
+# The app talks to the room's own server, run on the runner and reached at 10.0.2.2 - the emulator's name for
+# its host. That is why the app takes a `base` extra: a harness may point the real app at a real server it
+# started, and nothing else about the app changes. Production is https and the live room; the frames run
+# against the same server code on the same routes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'why this run exists, printed in the log'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK this app compiles against
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: there is no Android SDK on this runner at $SDK"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager under $SDK/cmdline-tools"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+
+      - name: The lessons and the strings, from the page's own files
+        run: |
+          set -euo pipefail
+          node tools/alhayat-room/gen-android-content.mjs
+          test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
+          test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
+
+      - name: Build the debug APK these frames are taken from
+        working-directory: alhayat-room-android-src
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/room-debug.apk"
+          ls -l "$GITHUB_WORKSPACE/room-debug.apk"
+
+      - name: The room's own server, on this runner
+        run: |
+          set -euo pipefail
+          PORT=8100 node alhayat-room/server/room-server.js > /tmp/room-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS -m 2 http://127.0.0.1:8100/state >/dev/null 2>&1; then echo "room server answering on 8100"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/room-server.log
+          echo "FAIL: the room server never answered on 127.0.0.1:8100, so the app would have had nothing to talk to"
+          exit 1
+
+      - name: Drive the app and take the frames
+        uses: ./.github/actions/android-emu
+        with:
+          panel: 720x1280@280
+          script: |
+            set -e
+            mkdir -p frames
+            adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
+            adb shell pm grant com.alhayat.room android.permission.INTERNET || true
+            adb shell am start -n com.alhayat.room/.MainActivity --es base http://10.0.2.2:8100
+            sleep 4
+            # The account screen: the name and the PIN are labelled by their content description, so the
+            # harness finds them the way a screen reader would.
+            python3 tools/android/tap-text.py "field:name"
+            adb shell input text "saeed"
+            python3 tools/android/tap-text.py "field:pin"
+            adb shell input text "1234"
+            python3 tools/android/tap-text.py "حساب جديد"
+            sleep 3
+            adb exec-out screencap -p > frames/1-room.png
+            python3 tools/android/tap-text.py "الدروس"
+            sleep 1
+            python3 tools/android/tap-text.py "الانجليزي"
+            sleep 1
+            python3 tools/android/tap-text.py "Hello"
+            sleep 1
+            adb exec-out screencap -p > frames/2-lesson.png
+            # the first choice exercise's first option, answered right
+            python3 tools/android/tap-text.py "am"
+            sleep 1
+            adb exec-out screencap -p > frames/3-exercise-marked.png
+            python3 tools/android/tap-text.py "الإعدادات"
+            sleep 1
+            python3 tools/android/tap-text.py "نهاري"
+            sleep 2
+            adb exec-out screencap -p > frames/4-settings-light.png
+            python3 tools/android/tap-text.py "ليلي"
+            sleep 2
+            adb exec-out screencap -p > frames/5-settings-dark.png
+            ls -l frames
+            # what the app itself says happened, so the frames have a log beside them
+            adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-android-frames
+          path: frames/
+          if-no-files-found: warn
+          retention-days: 14

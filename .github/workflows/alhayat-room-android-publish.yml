@@ -1,9 +1,9 @@
 name: Al-Hayat Room Android - build, sign and publish
 
-# The phone shell for the room at https://alhayat-room.aethongroup.workers.dev, built here rather than in a
-# sandbox. The tree is a Trusted Web Activity: it carries no content, it opens the live page in the phone's
-# Chrome engine, which is what gives the room real screen sharing (getDisplayMedia does not exist in a
-# WebView) and Chrome's own microphone prompt.
+# Al-Hayat Room for Android, built here rather than in a sandbox. From 1.6.0 the app is its own product: native
+# screens and navigation, the lessons carried as data generated from the page's own content, and the room's
+# API for the account, progress and chat. It keeps the package com.alhayat.room and the fleet key, so it
+# installs over the 1.5.x Trusted Web Activity shell as an ordinary update.
 #
 # Measured 2026-12-15: the first build of this app (1.5.11) came out of a sandbox that expires the next day,
 # signed with a key that dies with it - an app that could never be updated over itself. This lane builds the
@@ -96,6 +96,17 @@ jobs:
           echo "AH_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
           echo "keystore decoded ($(stat -c%s "$RUNNER_TEMP/room.p12") bytes), alias $KS_ALIAS"
 
+      - name: The lessons and the strings, from the page's own files
+        # The app carries no copy of a lesson. content.js and i18n.js in alhayat-room/app are the one place
+        # they are written, and this turns them into the app's assets at build time, so the phone and the
+        # page cannot start teaching different things. Nothing is committed: a committed copy is a second
+        # source, and the second source is the one that goes stale.
+        run: |
+          set -euo pipefail
+          node tools/alhayat-room/gen-android-content.mjs
+          test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated, so the APK would have no lessons"; exit 1; }
+          test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated, so the APK would have no strings"; exit 1; }
+
       - name: Build the release APK
         working-directory: alhayat-room-android-src
         run: |
@@ -177,7 +188,7 @@ jobs:
           NOTES=$(mktemp)
           {
             printf 'Al-Hayat Room %s for Android.\n\n' "$VERSION"
-            printf 'The phone shell for the room at https://alhayat-room.aethongroup.workers.dev: package com.alhayat.room, a Trusted Web Activity that opens the live page in the phone Chrome engine.\n\n'
+            printf 'Al-Hayat Room as an app of its own: package com.alhayat.room, its own screens and navigation, talking to the room'"'"'s own API - the same account, the same progress and the same room as the page at https://alhayat-room.aethongroup.workers.dev, which stays as it is for desktop and for a browser.\n\n'
             printf 'sha256 %s\nsize %s bytes\n' "$SHA" "$SIZE"
             printf 'signed: certificate SHA-256 %s, the fleet key for this package - not a sandbox key, so a later build can update over this one.\n\n' "$DIGEST"
             printf 'Built by run %s from %s.\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$GITHUB_SHA"

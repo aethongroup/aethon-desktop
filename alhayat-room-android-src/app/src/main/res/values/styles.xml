@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- One theme, and it is the splash. Everything after it is drawn by the app: the ground, the cards and
+         the accent come from Theme.java, so a day or night screen is a colour the code chose, not a second
+         theme resource that could drift from the first. -->
     <style name="Splash" parent="android:Theme.NoTitleBar">
         <item name="android:windowBackground">@drawable/splash</item>
         <item name="android:statusBarColor">@color/ground</item>
