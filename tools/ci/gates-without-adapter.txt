@@ -1,4 +1,20 @@
+
+# Corrected 2026-12-15, two rows removed, both phantom. The sentrix row named sentrix-live-snapshot.yml for
+# Surfaced 2026-12-15 by widening the scan root to gate-common/ and to files directly in tools/. Each of these
+# already ran a could-not-run gate raw, before this lint could see the gate: a 429, a missing adb or an absent
+# blind. The same shape as prism16-18, which run a refuse gate before their release write.
+# checks that read the document it writes. The gate-red row named gate-red-reaches-a-person.yml, whose only
+# compares artifacts; the raw run is in catalogue-check.yml, which now wraps it with gate-exit.sh and guards the
+# desktop-publish-draft.yml is NOT adapter debt. Its gate runs on a publish path, where exit 3 has to stop
+# ffmpeg reads as an ordinary failure in that workflow today, which is the shape this file exists to end. The
+# ignores comment lines, with a planted case in its self-test, and these rows are deleted rather than kept.
+# lint: a bare basename matched prose, so a comment that named a gate counted as running it. The lint now
+# mention of tools/ci/run-verdict.sh is a comment explaining the mapping. Both were the same defect in this
+# row names its owner, the script and the date it became visible, so it can be worked off rather than inherited.
+# the promotion; gate-exit.sh would turn could-not-run into a passing step and the publish would go ahead
+# tools/catalogue/build.mjs, and that workflow carries no catalogue step at all - it reads the live Worker and
 alhayat-android-publish.yml
+alhayat-bidi-ime.yml
 alhayat-glass.yml
 almahdy-android.yml
 almahdy-site-deploy.yml
@@ -24,9 +40,6 @@ cortex-site-behind.yml
 cortex-web-deploy.yml
 datum-oauth-single-source.yml
 desktop-opening-screen.yml
-# desktop-publish-draft.yml is NOT adapter debt. Its gate runs on a publish path, where exit 3 has to stop
-# the promotion; gate-exit.sh would turn could-not-run into a passing step and the publish would go ahead
-# blind. The same shape as prism16-18, which run a refuse gate before their release write.
 desktop-publish-draft.yml
 desktop-release.yml
 dl-link-check.yml
@@ -72,6 +85,8 @@ lucid-site-guard.yml
 lucid-v50-runtime.yml
 lucid-web-deploy.yml
 main-push-audit.yml
+majlis-deep-link-probe.yml
+majlis-rooms-emulator.yml
 msix.yml
 nur-android.yml
 nur-apk-behind.yml
@@ -81,6 +96,7 @@ omniverse-desktop20.yml
 omniverse-v380.yml
 omniverse-v390.yml
 orion-android.yml
+package-replace-mechanism-probe.yml
 platform-freshness.yml
 policies-deploy.yml
 prism-android-1051-gate.yml
@@ -96,6 +112,7 @@ prism-desk-1054.yml
 prism-desk-1055.yml
 prism-desk-1060.yml
 prism-desk-1061.yml
+prism-device-gate.yml            # prism lane, 2026-12-15, runs tools/release/gate/prism-device.sh raw
 prism-export-clean.yml
 prism-page-integrity.yml
 prism-web-deploy.yml
@@ -120,6 +137,7 @@ sentrix-228.yml
 sentrix-android-src-gate.yml
 sentrix-desk-2216.yml
 stash-release.yml
+surface-record.yml
 translation-worker-deploy.yml
 web-drift.yml
 windows-installer-first-install-sweep.yml
@@ -127,16 +145,3 @@ windows-self-update-proof.yml
 workflow-hygiene.yml
 wrapper-compile.yml
 wrapper-console-gate.yml
-
-# Surfaced 2026-12-15 by widening the scan root to gate-common/ and to files directly in tools/. Each of these
-# already ran a could-not-run gate raw, before this lint could see the gate: a 429, a missing adb or an absent
-# ffmpeg reads as an ordinary failure in that workflow today, which is the shape this file exists to end. The
-# row names its owner, the script and the date it became visible, so it can be worked off rather than inherited.
-prism-device-gate.yml            # prism lane, 2026-12-15, runs tools/release/gate/prism-device.sh raw
-# Corrected 2026-12-15, two rows removed, both phantom. The sentrix row named sentrix-live-snapshot.yml for
-# tools/catalogue/build.mjs, and that workflow carries no catalogue step at all - it reads the live Worker and
-# compares artifacts; the raw run is in catalogue-check.yml, which now wraps it with gate-exit.sh and guards the
-# checks that read the document it writes. The gate-red row named gate-red-reaches-a-person.yml, whose only
-# mention of tools/ci/run-verdict.sh is a comment explaining the mapping. Both were the same defect in this
-# lint: a bare basename matched prose, so a comment that named a gate counted as running it. The lint now
-# ignores comment lines, with a planted case in its self-test, and these rows are deleted rather than kept.
