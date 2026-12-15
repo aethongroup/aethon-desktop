@@ -37,7 +37,7 @@ permissions:
 
 concurrency:
   group: alhayat-pointer-site
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   pointer:

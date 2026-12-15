@@ -39,7 +39,7 @@ concurrency:
   # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
   # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
   group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   # `snapshot` said what it produces and not that it commits and pushes to main, which is a write.
   publish-snapshot:
