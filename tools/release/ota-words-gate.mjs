@@ -17,7 +17,7 @@ import path from 'node:path';
 
 const ROOT = process.argv[2] || '.';
 const HTML = path.join(ROOT, 'lucid-web/index.html');
-const KEYS = ['Update', 'Refresh', 'Close', 'Try again', 'Could not install the update.', 'Could not check for updates.'];
+const KEYS = ['Update', 'Refresh', 'Close', 'Try again', 'Could not install the update.', 'Could not check for updates.', 'Download'];
 const ARABIC = /[\u0600-\u06FF]/;
 
 let failures = 0;
@@ -74,7 +74,11 @@ function checkBlock(html, label) {
     const missing = Object.keys(w).filter((k) => !w[k] || typeof w[k] !== 'string');
     if (missing.length) { bad(code + ': the card has no word for ' + missing.join(', ')); continue; }
     if (code === 'en') {
-      const wrong = Object.entries(w).filter(([k, v]) => v !== ({ go: 'Refresh', x: 'Close', again: 'Try again', fail: 'Could not install the update.', cant: 'Could not check for updates.' })[k]);
+      /* `get` is the button a package that cannot install itself offers - a .deb - so it says Download
+       where the others say Update or Refresh. It is in this map for the same reason they are: the gate
+       states the English keys the card must say, so a card that drifts is a red here rather than a
+       surprise in a language nobody checked. */
+      const wrong = Object.entries(w).filter(([k, v]) => v !== ({ go: 'Refresh', x: 'Close', again: 'Try again', fail: 'Could not install the update.', cant: 'Could not check for updates.', get: 'Download' })[k]);
       if (wrong.length) bad('en: ' + wrong.map(([k, v]) => k + '="' + v + '"').join(', ') + ' is not the English key');
       else ok('en: the card says the English keys');
       continue;
