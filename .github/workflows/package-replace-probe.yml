@@ -22,6 +22,30 @@ on:
       package:
         description: 'application id'
         required: true
+      # A build that is not published has no URL to fetch. A candidate - built, signed and proved, with no
+      # tag and no release - is exactly that build, and it is the one worth measuring before a version is
+      # spent on it. Given a run id and an artifact name, the build is taken from the run's own artifact and
+      # still held to the sha256 the caller states: where the bytes came from is not a reason to trust them.
+      older_run_id:
+        description: "optional: take the older build from this run's artifact instead of a URL"
+        required: false
+        default: ''
+        type: string
+      older_artifact:
+        description: 'artifact name in that run'
+        required: false
+        default: ''
+        type: string
+      newer_run_id:
+        description: "optional: take the newer build from this run's artifact instead of a URL"
+        required: false
+        default: ''
+        type: string
+      newer_artifact:
+        description: 'artifact name in that run'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -31,6 +55,7 @@ jobs:
   probe:
     permissions:
       contents: read
+      actions: read   # to download a candidate build from the run that made it
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -40,16 +65,33 @@ jobs:
       - name: Fetch both builds and hold each to its sha256
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OLD_URL: ${{ inputs.older_apk_url }}
           OLD_SHA: ${{ inputs.older_apk_sha256 }}
+          OLD_RUN: ${{ inputs.older_run_id }}
+          OLD_ART: ${{ inputs.older_artifact }}
           NEW_URL: ${{ inputs.newer_apk_url }}
           NEW_SHA: ${{ inputs.newer_apk_sha256 }}
+          NEW_RUN: ${{ inputs.newer_run_id }}
+          NEW_ART: ${{ inputs.newer_artifact }}
         run: |
           set -euo pipefail
           for which in OLD NEW; do
-            url_var="${which}_URL"; sha_var="${which}_SHA"; f=$(echo "$which" | tr A-Z a-z).apk
-            code=$(curl -sSL -o "$f" -w '%{http_code}' "${!url_var}" || true)
-            [ "$code" = "200" ] || { echo "FAIL: $which build answered HTTP $code"; exit 1; }
+            url_var="${which}_URL"; sha_var="${which}_SHA"; run_var="${which}_RUN"; art_var="${which}_ART"
+            f=$(echo "$which" | tr A-Z a-z).apk
+            if [ -n "${!run_var:-}" ]; then
+              [ -n "${!art_var:-}" ] || { echo "FAIL: $which names run ${!run_var} and no artifact"; exit 1; }
+              rm -rf "dl-$which"
+              gh run download "${!run_var}" --repo "$GITHUB_REPOSITORY" -n "${!art_var}" -D "dl-$which" \
+                || { echo "FAIL: $which: run ${!run_var} has no readable artifact ${!art_var}"; exit 1; }
+              src=$(find "dl-$which" -name '*.apk' -print -quit)
+              [ -n "$src" ] || { echo "FAIL: $which: artifact ${!art_var} in run ${!run_var} carries no .apk"; exit 1; }
+              cp "$src" "$f"
+              echo "$which build taken from run ${!run_var} artifact ${!art_var}: $src"
+            else
+              code=$(curl -sSL -o "$f" -w '%{http_code}' "${!url_var}" || true)
+              [ "$code" = "200" ] || { echo "FAIL: $which build answered HTTP $code"; exit 1; }
+            fi
             got=$(sha256sum "$f" | cut -d' ' -f1)
             case "$got" in "${!sha_var}"*) echo "PASS: $which build $(stat -c%s "$f") bytes sha256 $got" ;; *) echo "FAIL: $which build is $got, not ${!sha_var}"; exit 1 ;; esac
           done
