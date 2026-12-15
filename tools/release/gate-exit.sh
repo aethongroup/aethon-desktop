@@ -13,8 +13,13 @@
 #
 #   0  -> the step passes.
 #   1  -> the step fails.
-#   3  -> the step passes, and the sentence the gate itself printed becomes a warning annotation, so the
-#         log still says what could not be seen and why. Not a summary of it: the gate's own line.
+#   3  -> the step FAILS. It is not a pass and never was one in the contract: a gate that could not get its
+#         evidence has not answered the question. Until 2026-12-15 this branch turned 3 green with a warning,
+#         and the cost was a step that printed "nothing was measured" and passed - a green that meant the
+#         instrument was blind, which is the same disease as a check that grades its own inputs. The
+#         distinction from 1 is kept in the words and in the annotation, never collapsed: 1 is "the gate
+#         looked and the answer is wrong", 3 is "the gate could not look". The number is printed so a reader
+#         at 2am can tell the two apart without opening anything else.
 #   4  -> the step passes, with the artifact's declaration as a notice annotation. 3 and 4 are not the same
 #         shade of green: 3 is "we could not look" and 4 is "there is nothing here to look at, and the thing
 #         being measured says so". They get different annotation titles so a log reader can tell which.
@@ -41,9 +46,9 @@ if [ "${1:-}" = "--self-test" ]; then
   printf 'CANNOT MEASURE: the output file is gone, so nothing here knows what shipped\n' > "$T/cm.txt"
   want 0 "a pass passes"                       "gate:"                     -- "a gate" 0
   want 1 "a failure fails"                     "reported a failure"        -- "a gate" 1
-  want 0 "could-not-measure is green"          "::warning title="          -- "a gate" 3 "$T/nv.txt"
-  want 0 "and carries the gate's own sentence" "the bundle shipped and the endpoint did not answer as data" -- "a gate" 3 "$T/nv.txt"
-  want 0 "CANNOT MEASURE is carried too"       "the output file is gone"   -- "a gate" 3 "$T/cm.txt"
+  want 3 "could-not-measure fails"              "::error title="            -- "a gate" 3 "$T/nv.txt"
+  want 3 "and carries the gate's own sentence" "the bundle shipped and the endpoint did not answer as data" -- "a gate" 3 "$T/nv.txt"
+  want 3 "CANNOT MEASURE is carried too"       "the output file is gone"   -- "a gate" 3 "$T/cm.txt"
   want 1 "3 with no log cannot carry a sentence" "needs the gate's log"    -- "a gate" 3
   printf 'NOT APPLICABLE: the product declares it has no web build, so there is nothing here to compare\n' > "$T/na.txt"
   want 0 "not-applicable is green"             "::notice title="           -- "a gate" 4 "$T/na.txt"
@@ -69,16 +74,18 @@ case "$CODE" in
     exit 1 ;;
   3)
     if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
-      echo "FAIL: $LABEL exited 3 (could not measure) and gate-exit.sh needs the gate's log to carry its own sentence into the annotation; without it the green step would say nothing about what could not be seen. Pass the log path as the third argument."
+      echo "FAIL: $LABEL exited 3 (could not measure) and gate-exit.sh needs the gate's log to carry its own sentence into the annotation; without it the failing step would say nothing about what could not be seen. Pass the log path as the third argument."
       exit 1
     fi
     SENT=$(grep -E '^(NOT VERIFIED|CANNOT MEASURE)' "$LOG" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$LOG" | tail -1)
     [ -n "$SENT" ] || SENT="the gate exited 3 and wrote no line explaining what it could not measure"
     ESC=$(printf '%s' "$SENT" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
-    echo "::warning title=NOT VERIFIED - $LABEL::$ESC"
-    echo "NOT VERIFIED: $LABEL could not measure what it exists to measure (exit 3). This step is green because that is not a verdict on what it graded, and the line above is the gate's own account of what it could not see."
-    exit 0 ;;
+    echo "::error title=COULD NOT MEASURE - $LABEL::$ESC"
+    echo "COULD-NOT-MEASURE (exit 3): $LABEL could not measure what it exists to measure, so this step is not green."
+    echo "  the gate's own line: $SENT"
+    echo "  what this is not: a failure of the thing being measured. Exit 1 would mean the gate looked and the answer is wrong; 3 means the gate could not look, and both stop the job."
+    exit 3 ;;
   4)
     if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
       echo "FAIL: $LABEL exited 4 (not applicable) and gate-exit.sh needs the gate's log to carry the artifact's own declaration of why there is nothing to measure; without it this step would say 'nothing to measure' with no evidence that anything said so, which is the checker's guess rather than a verdict."
