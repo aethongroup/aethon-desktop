@@ -763,12 +763,60 @@ function viewCode() {
   <div class="langs">${window.CODE.L.map((l) => `<button class="lchip ${l.id === cur.id ? "on" : ""}" data-clang="${l.id}">${l.name}</button>`).join("")}</div>
   <div class="codebar"><span class="cwhere">${window.CODE.badge(cur, ar)}</span>
     <button class="runbtn" id="codeRun">${I.play}${t("run")}</button></div>
-  <textarea id="codeEd" class="codeed" dir="ltr" spellcheck="false">${src.replace(/</g, "&lt;")}</textarea>
+  <div class="edwrap">
+    <div class="edgut" id="edGut" aria-hidden="true"></div>
+    <div class="edbody">
+      <pre class="edhi" id="edHi" aria-hidden="true"><code>${window.CODE.highlight(src, cur.id)}</code></pre>
+      <textarea id="codeEd" class="codeed" dir="ltr" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off">${src.replace(/</g, "&lt;")}</textarea>
+    </div>
+  </div>
   ${state.code.frame ? `<div class="preview"><span class="lbl">${t("preview")}</span><iframe id="prev" sandbox="allow-scripts" srcdoc="${state.code.frame.replace(/"/g, "&quot;")}"></iframe></div>` : ""}
   <div class="pane"><span class="lbl">${t("output")}</span>
     <pre class="out-pre" dir="ltr">${state.code.busy ? t("running") : (state.code.out || t("no_output"))}</pre></div>
   ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}`;
 }
+/* The editor: a textarea he types into, with the painted copy behind it and the numbers beside it.
+   The textarea keeps the caret, the selection, the undo stack and the keyboard the phone already
+   knows; the copy behind it is the only thing that is coloured, so nothing about typing changed.
+   What was missing from a bare textarea was the two things he named: the colours and the numbers. */
+function wireEditor() {
+  const ed = document.getElementById("codeEd");
+  const hi = document.getElementById("edHi");
+  const gut = document.getElementById("edGut");
+  if (!ed || !hi || !gut) return;
+  const painted = hi.querySelector("code");
+  const sync = () => { hi.scrollTop = ed.scrollTop; hi.scrollLeft = ed.scrollLeft; gut.scrollTop = ed.scrollTop; };
+  const paint = () => {
+    const text = ed.value;
+    painted.innerHTML = window.CODE.highlight(text, state.code.lang);
+    let nums = "";
+    for (let i = 1, n = text.split("\n").length; i <= n; i++) nums += "<i>" + i + "</i>";
+    gut.innerHTML = nums;
+    sync();
+  };
+  ed.oninput = () => { state.code.src[state.code.lang] = ed.value; paint(); };
+  ed.onscroll = sync;
+  ed.onkeydown = (e) => {
+    const start = ed.selectionStart, end = ed.selectionEnd;
+    if (e.key === "Tab") {
+      e.preventDefault();
+      ed.setRangeText("  ", start, end, "end");
+      state.code.src[state.code.lang] = ed.value; paint();
+      return;
+    }
+    if (e.key === "Enter") {
+      const lineStart = ed.value.lastIndexOf("\n", start - 1) + 1;
+      const indent = (ed.value.slice(lineStart, start).match(/^[ \t]*/) || [""])[0];
+      if (indent) {
+        e.preventDefault();
+        ed.setRangeText("\n" + indent, start, end, "end");
+        state.code.src[state.code.lang] = ed.value; paint();
+      }
+    }
+  };
+  paint();
+}
+
 async function runCodeNow() {
   const ed = document.getElementById("codeEd");
   const langId = state.code.lang;
@@ -875,9 +923,7 @@ function wire() {
   const cr = document.getElementById("codeRun");
   if (cr) cr.onclick = runCodeNow;
   const ce = document.getElementById("codeEd");
-  if (ce) ce.onkeydown = (e) => {
-    if (e.key === "Tab") { e.preventDefault(); const p = ce.selectionStart; ce.value = ce.value.slice(0, p) + "  " + ce.value.slice(ce.selectionEnd); ce.selectionStart = ce.selectionEnd = p + 2; }
-  };
+  if (ce) wireEditor();
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
     state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();

@@ -526,3 +526,22 @@ body.gated .view{padding-bottom:24px}
 @keyframes spl-word{from{transform:translateY(110%)}to{transform:translateY(0)}}
 @keyframes spl-lic{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.splash .splash-mark,.splash .wm h1,.splash small{animation:none}}
+
+/* ---- the code editor: numbers on the left, colours behind the caret ----
+   Same box the textarea had (same background, border, radius, font, size, line height), split into
+   three parts so the numbers and the colours line up with what he types. Nothing else on the page
+   moves, and on a narrow screen the height rule below is the one the textarea already had. */
+.edwrap{margin-top:10px;display:flex;direction:ltr;background:rgba(10,16,22,.6);border:1px solid var(--line);border-radius:14px;overflow:hidden;height:190px}
+.edgut{flex:0 0 auto;padding:12px 8px 12px 10px;text-align:right;font-family:'JetBrains Mono';font-size:11.5px;line-height:1.75;color:rgba(232,241,246,.32);background:rgba(255,255,255,.03);border-right:1px solid var(--line);overflow:hidden;user-select:none;-webkit-user-select:none;direction:ltr}
+.edgut i{display:block;font-style:normal}
+.edbody{position:relative;flex:1;min-width:0;overflow:hidden}
+.edhi{margin:0;padding:12px;font-family:'JetBrains Mono';font-size:11.5px;line-height:1.75;color:#E8F1F6;white-space:pre;overflow:hidden;height:100%;box-sizing:border-box;pointer-events:none;direction:ltr;text-align:left}
+.edhi::-webkit-scrollbar{display:none}
+.edbody .codeed{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:12px;background:transparent;border:0;border-radius:0;color:transparent;caret-color:#E8F1F6;font-family:'JetBrains Mono';font-size:11.5px;line-height:1.75;resize:none;outline:0;direction:ltr;text-align:left;white-space:pre;overflow:auto}
+.edbody .codeed::selection{background:rgba(47,158,143,.35);color:transparent}
+.edhi .k{color:var(--accent)}
+.edhi .num{color:#FFD08A}
+.edhi .fn{color:#A8B8FF}
+.edhi .str{color:#A8E6A1}
+.edhi .cm{color:#6B7C8C}
+@media (min-width:641px){ .edwrap{height:260px} .edhi,.edbody .codeed,.edgut{font-size:12.5px} }

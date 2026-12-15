@@ -1,8 +1,8 @@
 {
-  "version": "1.5.11",
+  "version": "1.5.12",
   "date": "2026-12-15",
   "notes": {
-    "ar": "الصفحة اللي بتتقدم بقت بتقول مين هي وأي نسخة، وده اللي بيخلي البرنامج المثبَّت يعرف هو بيلفّ أي صفحة",
-    "en": "The served page now names itself and the version it is, which is how an installed app says which served page it wraps"
+    "ar": "المحرر بقى فيه أرقام سطور وكل لغة بلونها، والـ Tab بيحط مسافتين، وEnter بيكمّل الإزاحة",
+    "en": "The editor now has line numbers and each language in its own colours; Tab is two spaces and Enter keeps the indentation"
   }
 }

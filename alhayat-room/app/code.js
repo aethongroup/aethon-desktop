@@ -106,5 +106,68 @@ window.CODE = (() => {
     : l.mode === "pyodide" ? (ar ? "جوه البرنامج بعد أول تحميل" : "In the app after first load")
     : (ar ? "على السيرفر" : "On the server");
 
-  return { L, lang, run, badge };
+  /* ---- highlighting: the editor's own colours, the same classes the room's sample uses ----
+     The classes are the ones styles.css already paints inside a code block (.k keyword, .num number,
+     .fn call, plus .str and .cm for strings and comments), so the editor looks like the rest of the
+     app and nothing new was invented. */
+  const FAMILY = {
+    javascript: "clike", typescript: "clike", java: "clike", c: "clike", cpp: "clike", csharp: "clike",
+    go: "clike", rust: "clike", kotlin: "clike", swift: "clike", dart: "clike", php: "clike",
+    python: "hash", ruby: "hash", bash: "hash", r: "hash", sql: "sql", html: "markup"
+  };
+  const KEYWORDS = {
+    clike: "abstract as async await break case catch class const continue default delete do else enum export extends final finally for foreach function if implements import in instanceof interface let new null private protected public readonly return static super switch this throw try typeof undefined var void while yield true false int long double float char bool boolean byte short unsigned struct fn func package range impl trait pub use mod mut match loop where defer go chan map select type namespace using out ref params override virtual sealed object is get set print println echo string any unknown never declare",
+    hash: "and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass print raise return self True try while with yield do done then fi esac case function local export readonly end foreach puts require",
+    sql: "select from where insert into values update set delete create table drop alter add column index join left right inner outer on group by order having limit offset distinct as and or not null is like between count sum avg min max case when then else end union all primary key foreign references",
+    markup: "html head body div span script style link meta title h1 h2 h3 p a img ul li table tr td th nav main section header footer form input button"
+  };
+  const esc = (s) => s.replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
+
+  function highlight(text, langId) {
+    const fam = FAMILY[langId] || "clike";
+    const kws = KEYWORDS[fam].split(" ");
+    const isKw = (w) => kws.indexOf(fam === "sql" ? w.toLowerCase() : w) >= 0;
+    let out = "", i = 0;
+    const n = text.length;
+    const push = (cls, s) => { out += cls ? '<span class="' + cls + '">' + esc(s) + "</span>" : esc(s); };
+    while (i < n) {
+      const c = text[i], two = text.substr(i, 2);
+      if ((fam === "hash" && c === "#") || (fam === "clike" && two === "//") || (fam === "sql" && two === "--")) {
+        let j = text.indexOf("\n", i); if (j < 0) j = n;
+        push("cm", text.slice(i, j)); i = j; continue;
+      }
+      if (fam === "clike" && two === "/*") {
+        let j = text.indexOf("*/", i + 2); j = j < 0 ? n : j + 2;
+        push("cm", text.slice(i, j)); i = j; continue;
+      }
+      if (fam === "markup" && text.substr(i, 4) === "<!--") {
+        let j = text.indexOf("-->", i + 4); j = j < 0 ? n : j + 3;
+        push("cm", text.slice(i, j)); i = j; continue;
+      }
+      if (c === '"' || c === "'" || c === "`") {
+        let j = i + 1;
+        while (j < n && text[j] !== c) { if (text[j] === "\\") j++; j++; }
+        j = Math.min(j + 1, n);
+        push("str", text.slice(i, j)); i = j; continue;
+      }
+      if (c >= "0" && c <= "9" && !/[\w$]/.test(text[i - 1] || "")) {
+        let j = i;
+        while (j < n && /[0-9a-fA-FxXbB._]/.test(text[j])) j++;
+        push("num", text.slice(i, j)); i = j; continue;
+      }
+      if (/[A-Za-z_$@]/.test(c)) {
+        let j = i;
+        while (j < n && /[\w$@]/.test(text[j])) j++;
+        const w = text.slice(i, j);
+        if (isKw(w)) push("k", w);
+        else if (/^[ \t]*\(/.test(text.slice(j, j + 8))) push("fn", w);
+        else out += esc(w);
+        i = j; continue;
+      }
+      out += esc(c); i++;
+    }
+    return out + "\n";
+  }
+
+  return { L, lang, run, badge, highlight };
 })();
