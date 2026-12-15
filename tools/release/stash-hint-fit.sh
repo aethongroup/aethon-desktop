@@ -131,6 +131,33 @@ for n in root.iter('node'):
         label = (n.get('text') or n.get('content-desc') or '').strip()
         if label:
             print('BUTTON %s %d %d %d %d' % (label.replace(' ', '_'), bb[0], bb[1], bb[2], bb[3]))
+    # The two things the first pair of screenshots showed and this table did not carry: where the Recent
+    # block ends against the navigation bar, and whether the chips row is cut mid-chip.
+    t = (n.get('text') or '').strip()
+    if t == 'Recent':
+        print('RECENT %d %d %d %d' % bb)
+    if t.startswith('One link'):
+        print('EMPTYLINE %d %d %d %d' % bb)
+parent = {c: p for p in root.iter() for c in p}
+for n in root.iter('node'):
+    if (n.get('text') or '').strip() == 'Home':
+        p2 = parent.get(parent.get(n))
+        bb2 = bounds(p2) if p2 is not None else None
+        if bb2:
+            print('NAV %d %d %d %d' % bb2)
+        break
+for n in root.iter('node'):
+    if n.get('class', '') == 'android.widget.HorizontalScrollView':
+        vbb = bounds(n)
+        kids = [c for c in n if c.get('class', '') == 'android.widget.LinearLayout']
+        if vbb and kids:
+            cbb = bounds(kids[0])
+            last = kids[0][-1] if len(kids[0]) else None
+            lbb = bounds(last) if last is not None else None
+            print('CHIPS view %d %d content %d %d last %d %d'
+                  % (vbb[0], vbb[2], cbb[0] if cbb else -1, cbb[2] if cbb else -1,
+                     lbb[0] if lbb else -1, lbb[2] if lbb else -1))
+        break
 PY
 }
 
@@ -258,6 +285,72 @@ if nowidth:
 PY
 ); PAIRS_RC=$?
 printf '%s\n' "$PAIRS" | tee -a "$OUT/probe.txt"
+# Below the field: the Recent block against the navigation bar, and the chips row against its own viewport.
+# Both were visible in the 1.3 screenshot and absent from the table on 2026-12-15, which is how a report can
+# carry a picture and still miss what the picture shows.
+BELOW=$(python3 - "$OUT" <<'PY'
+import sys, os
+out = sys.argv[1]
+def rows(scale):
+    d = {}
+    p = os.path.join(out, 'layout-%s.txt' % scale)
+    if not os.path.exists(p):
+        return None
+    for line in open(p, encoding='utf-8', errors='replace'):
+        f = line.split()
+        if not f: continue
+        if f[0] in ('RECENT', 'NAV', 'EMPTYLINE'):
+            d[f[0]] = tuple(int(x) for x in f[1:5])
+        elif f[0] == 'CHIPS' and len(f) >= 10:
+            # CHIPS view <x1> <x2> content <x1> <x2> last <x1> <x2> - read by position in the line, and a
+            # line that does not carry all six numbers is not a chips row.
+            d['CHIPS'] = {'view': (int(f[2]), int(f[3])), 'content': (int(f[5]), int(f[6])),
+                          'last': (int(f[8]), int(f[9]))}
+        elif f[0] == 'SCREEN':
+            d['SCREEN'] = (int(f[1]), int(f[2]))
+    return d
+a, b = rows('1.0'), rows('1.3')
+if a is None or b is None:
+    print('NOT MEASURED: a layout dump is missing, so nothing below the field was compared')
+    sys.exit(3)
+bad = 0
+print('below the field, at 1.0 and at 1.3:')
+for s, d in (('1.0', a), ('1.3', b)):
+    nav = d.get('NAV'); rec = d.get('RECENT'); emp = d.get('EMPTYLINE')
+    if not nav or not rec:
+        print('  %s: NOT MEASURED - no navigation bar or no Recent row in the dump' % s); bad += 1; continue
+    print('  %s: Recent ends y=%d, navigation bar starts y=%d, gap %d px; the line under Recent: %s'
+          % (s, rec[3], nav[1], nav[1] - rec[3], ('y %d..%d' % (emp[1], emp[3])) if emp else 'ABSENT'))
+nav13 = b.get('NAV'); rec13 = b.get('RECENT')
+if nav13 and rec13:
+    if nav13[1] - rec13[3] < 0:
+        print('FAIL: at 1.3 the Recent block runs under the navigation bar (%d px past its top)' % (rec13[3] - nav13[1])); bad += 1
+    elif a.get('EMPTYLINE') and not b.get('EMPTYLINE'):
+        print('FAIL: at 1.3 the line under the Recent heading is gone (it is at y %d..%d at 1.0), so the block was pushed into the bar'
+              % (a['EMPTYLINE'][1], a['EMPTYLINE'][3])); bad += 1
+    else:
+        print('ok: the Recent block clears the navigation bar at 1.3')
+for s, d in (('1.0', a), ('1.3', b)):
+    c = d.get('CHIPS')
+    if not c:
+        print('  %s: NOT MEASURED - no chips row in the dump' % s); continue
+    v1, v2 = c['view']; k1, k2 = c['content']; l1, l2 = c['last']
+    print('  %s: chips viewport %d..%d (%d px), content %d..%d (%d px), last chip %d..%d (%d px)'
+          % (s, v1, v2, v2 - v1, k1, k2, k2 - k1, l1, l2, l2 - l1))
+    # Cut, not merely full: the content reaches the viewport's own right edge and the last chip ends exactly
+    # there. At 1.0 the content stops 79 px short of that edge and the last chip is whole; at 1.3 the same
+    # chip is narrower than at 1.0 while its text is larger, which is a chip with its right side taken off.
+    if k2 >= v2 and l2 >= v2:
+        prev = a.get('CHIPS') or b.get('CHIPS')
+        was = prev['last'][1] - prev['last'][0] if prev else None
+        print('FAIL: at %s the chips content is full to its %d px viewport and the last chip ends exactly at the edge,'
+              ' %d px wide%s - cut mid-chip, and the row gives no sign it scrolls'
+              % (s, v2 - v1, l2 - l1, (' (it was %d px at 1.0)' % was) if was else '')); bad += 1
+sys.exit(1 if bad else 0)
+PY
+); BELOW_RC=$?
+printf '%s\n' "$BELOW" | tee -a "$OUT/probe.txt"
+[ "$BELOW_RC" = 0 ] || FAILS=$((FAILS+1))
 [ "$PAIRS_RC" = 0 ] || { say "COULD-NOT-RUN: the pairs below are not a measurement of every locale - a dump was missing, the field was not found, or a width was never read - so whether the hint fits the field is not answered"; exit 3; }
 say ""
 if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS row(s) went red"; exit 1; fi
