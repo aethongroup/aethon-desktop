@@ -17,6 +17,11 @@ name: Workflow hygiene
 # seconds. Every check below still runs on the schedule and on demand, and the count of jobs here is the
 # count that used to run on push: nothing was dropped, because a check that no longer runs anywhere is a
 # mistake rather than a saving.
+concurrency:
+  # Added 2026-12-15: this file carried no group, so every caller and every scheduled run could stack
+  # behind the one before it. It is a check, so a new run supersedes its own predecessor.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
   # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.

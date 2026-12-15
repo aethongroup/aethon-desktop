@@ -56,8 +56,13 @@ on:
 run-name: "${{ inputs.why != '' && format('dispatched: {0}', inputs.why) || github.workflow }}"
 
 concurrency:
+  # A check, not a publish, so a new run supersedes its own predecessor: measured 2026-12-15, seventeen
+  # Hygiene runs were queued behind each other in seventy minutes, each measuring the same tree a
+  # previous one had already started on. A publish never cancels (a cancelled deploy that never re-runs
+  # leaves the tree ahead of the site); a check that has been overtaken is measuring a tree nobody will
+  # ship.
   group: hygiene-full-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Print every workflow's concurrency state and the count that breaks the rule in concurrency-rule.md.
+
+Read-only: it changes nothing, and it is not a gate yet. Run it before and after a sweep so the count
+moves, and pass --strict in the commit that finishes the sweep to make it one.
+
+The rule it measures:
+  * every workflow declares a concurrency group;
+  * a workflow that is not a publish sets cancel-in-progress: true;
+  * a publish sets cancel-in-progress: false (publishes never cancel each other).
+"""
+import os, sys, glob
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if '--root' in sys.argv:
+    ROOT = os.path.abspath(sys.argv[sys.argv.index('--root') + 1])
+
+# A publish writes something a person or an app will fetch: it deploys a host, uploads release assets,
+# or moves a pin. Everything else is a check. Named here rather than inferred from a keyword so a
+# workflow called "…-check" that deploys is still caught.
+PUBLISH = {
+    'downloads-page.yml', 'dl-worker-deploy.yml', 'dl-worker-push-deploy.yml',
+    'alhayat-android-publish.yml', 'almahdy-site-deploy.yml', 'lucid-web-deploy.yml',
+    'policies-deploy.yml', 'pins-follow-releases.yml', 'retire-pages-host.yml',
+    'cortex-site-deploy.yml', 'eon-site-deploy.yml', 'prism-web-release.yml',
+}
+
+
+def load(path):
+    text = open(path, encoding='utf8', errors='replace').read()
+    # YAML is not imported here on purpose: this script must run in a bare checkout. The two facts it
+    # needs are the top-level `concurrency:` block and whether cancel-in-progress appears inside it.
+    lines = text.split('\n')
+    conc = None
+    for i, l in enumerate(lines):
+        if l.startswith('concurrency:'):
+            conc = {'group': False, 'cancel': None}
+            for l2 in lines[i + 1:]:
+                if l2.strip() == '':
+                    continue
+                if not l2.startswith((' ', '\t')):
+                    break
+                if 'group:' in l2:
+                    conc['group'] = True
+                if 'cancel-in-progress:' in l2:
+                    conc['cancel'] = l2.split('cancel-in-progress:', 1)[1].split('#')[0].strip()
+            break
+    return conc
+
+
+def main():
+    strict = '--strict' in sys.argv
+    rows, bad = [], []
+    for p in sorted(glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml'))):
+        name = os.path.basename(p)
+        conc = load(p)
+        publish = name in PUBLISH
+        if conc is None:
+            verdict = 'NO GROUP'
+        elif publish and conc['cancel'] not in ('false',):
+            verdict = 'publish must not cancel'
+        elif not publish and conc['cancel'] != 'true':
+            verdict = 'check must cancel'
+        else:
+            verdict = 'ok'
+        if verdict != 'ok':
+            bad.append((name, verdict))
+        rows.append((name, 'publish' if publish else 'check', 'yes' if conc and conc['group'] else 'no',
+                     (conc or {}).get('cancel'), verdict))
+    w = max(len(r[0]) for r in rows) if rows else 10
+    for name, kind, grp, cancel, verdict in rows:
+        if verdict != 'ok':
+            print(f'{name:{w}}  {kind:7s} group={grp:3s} cancel={str(cancel):5s}  {verdict}')
+    print(f'\n{len(rows)} workflow(s): {len(rows) - len(bad)} follow the rule, {len(bad)} do not')
+    if strict and bad:
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

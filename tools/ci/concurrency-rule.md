@@ -1,0 +1,37 @@
+# Concurrency and cadence: one rule per workflow
+
+Written 2026-12-15 after the runner pool saturated: forty-odd `downloads-page` runs queued at once,
+seventeen `Hygiene checks` behind each other, eleven `Pins follow the releases` cancelled, all inside
+seventy minutes, while three lanes pushed. The pool has a hard ceiling; the workflows did not.
+
+## The rule
+
+1. **Every workflow declares a concurrency group.** `group: ${{ github.workflow }}-${{ github.ref }}`
+   unless the workflow already has a more specific group (a publish keyed by the release tag, for
+   instance). A workflow with no group can stack one run behind another with nothing to stop it.
+
+2. **A workflow that is not a publish sets `cancel-in-progress: true`.** A new push supersedes its own
+   predecessor. Two runs of a check on trees ten minutes apart are one run and one wasted pool slot, and
+   the older one's answer is about a tree nobody will ship.
+
+3. **A publish sets `cancel-in-progress: false` and keeps its own group.** Publishes never cancel each
+   other: a cancelled deploy that never re-runs leaves the tree ahead of the site. This is why
+   `downloads-page`, `dl-worker-deploy`, `dl-worker-push-deploy` and the release lanes keep `false`, and
+   it is the only reason to.
+
+4. **A schedule may not be shorter than the thing it watches.** A feed that changes on releases does not
+   need a watcher every fifteen minutes; a nightly sweep does not need a second copy in another file.
+   Two workflows watching the same thing is a defect, not redundancy: one of them dispatches the other.
+
+5. **A check that fires on every push in a repo receiving many pushes an hour is either path-scoped or
+   moved to a scheduled run.** A hygiene check that runs on every push here is nine runs nobody reads.
+
+## How to check a workflow
+
+    python3 tools/ci/concurrency-audit.py            # the table and the count
+    python3 tools/ci/concurrency-audit.py --strict   # exit 1 if any non-publish workflow breaks rule 2
+
+The audit classifies by what the workflow does, not by its name: a workflow whose jobs write to a live
+host, upload release assets or deploy is a publish; everything else is a check. When the classification
+is wrong for a workflow, the fix is a line in the audit's `PUBLISH` set with the reason, not a silent
+exception in the workflow.

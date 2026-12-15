@@ -65,7 +65,13 @@ on:
     # has always been wrong. So do not write "the sweep will pick it up" as if that were half an hour:
     # tools/release/SCHEDULE-DELIVERY.md carries the numbers, the run ids and the query to re-measure them.
     # Anything that needs to be fresher than ~2 hours needs a trigger of its own, not this clock.
-    - cron: '*/30 * * * *'
+    # Trimmed 2026-12-15 from '*/30 * * * *'. The feed this publishes changes on releases, and
+    # feed-freshness.yml runs every thirty minutes and dispatches this workflow when the live feed is
+    # behind - so the half-hourly schedule here was a second watcher of the same thing, and every one of
+    # those runs was a full deploy: forty-odd were queued at once on 2026-12-15 while three lanes
+    # pushed. Hourly is the backstop for a rebuild that nothing asked for; the dispatcher remains the
+    # fast path.
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       skip_deploy:
