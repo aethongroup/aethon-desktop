@@ -16,6 +16,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+/* A child that failed says how it ended as well as what it printed: a build-id.py that exits 2 with nothing
+   on either stream used to be reported here as a derivation that returned no id, which reads as a product
+   problem rather than a broken call. */
+import { whyFailed } from '../ci/child-failure.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -38,7 +42,7 @@ const derive = (product, dir) => {
   try {
     return { id: execFileSync('python3', [path.join(here, 'build-id.py'), product, '--from-tree', dir], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(), why: '' };
   } catch (e) {
-    return { id: '', why: String(e.stdout || '') + String(e.stderr || '') };
+    return { id: '', why: whyFailed(e) };
   }
 };
 const served = async (site) => {
