@@ -4,6 +4,7 @@
   "surfaces": [
     "ferry/page",
     "ferry/android/assets",
-    "android/sentrix"
+    "android/sentrix",
+    "alhayat-android-src"
   ]
 }

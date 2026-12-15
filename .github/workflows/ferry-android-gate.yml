@@ -18,6 +18,7 @@ on:
       # The floor and its enforcement list are inputs to the floor job: a change to either has to
       # run the gate, or the gate's own rules could change without it ever running.
       - 'android/sentrix/**'
+      - 'alhayat-android-src/**'
       - 'gate-common/engine-floor*.json'
       - 'gate-common/engine-floor.md'
       - 'tools/release/engine-floor-check.py'
