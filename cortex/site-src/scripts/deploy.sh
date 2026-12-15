@@ -11,6 +11,23 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BRANCH="${1:-main}"
+# Production is the workflow's to publish, not this script's.
+#
+# Measured 2026-12-15: this script was still callable and it runs the build and wrangler and none of the
+# official guards the workflow runs - the stamp guard, the served-API assertion, the site gate. A hand deploy
+# that skips guards is the thing the provenance record exists to catch, and the honest place to stop it is
+# here, before the upload, rather than in a report afterwards. Preview branches stay available because a
+# preview publishes nothing; a deploy of the production branch from a workstation is refused with the reason.
+if [ "${GITHUB_ACTIONS:-}" != "true" ] && [ "$BRANCH" = "main" ]; then
+  cat >&2 <<'REFUSED'
+REFUSED: production is deployed by .github/workflows/cortex-web-deploy.yml, and this script is not that.
+This script builds and uploads, and it runs none of the guards that workflow runs: the stamp guard, the
+served-API assertion and the site gate. Publishing production from here would put a tree on the host that
+no gate saw. Push to main and let the workflow deploy it, or dispatch the workflow with workflow_dispatch.
+A preview branch is still allowed from here: scripts/deploy-preview.sh <branch>.
+REFUSED
+  exit 3
+fi
 : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set}"
 echo "deploy: building (branch $BRANCH)"
 BUILD_OUT="$(node build.mjs)"
