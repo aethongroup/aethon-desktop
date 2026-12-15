@@ -800,10 +800,39 @@ jobs:
           # and carry-on playback and the sleep timer are features asked for by name. Everything else of
           # Nur's own still fails: the adhan service, the boot receiver, the alarm path, and anything new
           # that nobody has written a reason for.
+          # THE ALLOWED NAMES ARE A LIST, NOT A PATTERN. Two of Nur's own are allowed, each for a reason
+          # written down here, and anything else of Nur's own still fails. A wildcard, or a rule that
+          # skipped services and receivers altogether, would let the next unexpected component through
+          # and nothing in this run would say so.
+          #   PlaybackService - exists only while audio plays, started by the person pressing play and
+          #     stopped when playback stops. The owner's decision of 2026-12-12: without it a player dies
+          #     when the screen locks, and carry-on playback and the sleep timer are features asked for
+          #     by name.
+          #   AfterUpdateReceiver - the app comes back after its own update. Android kills the process
+          #     when the package is replaced and MY_PACKAGE_REPLACED is the only broadcast that says so.
+          #     Not exported: the system is the only sender. Added fleet-wide on 2026-12-14.
+          ALLOWED_COMPONENTS=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver')
+          # The one comparison, used by the real check and by the fixtures below, so the fixtures prove
+          # the code that runs rather than a copy of it.
+          unexpected_components() {
+            printf '%s\n' "$1" | grep -v '^$' | grep -vxF "$ALLOWED_COMPONENTS" || true
+          }
+          # THE RULE IS PROVED EVERY RUN, ON THREE FIXTURES. An expectation that has just been edited is
+          # worth nothing until something shows it still bites, so the third fixture - a component nobody
+          # has written a reason for - must be refused by name, or this step fails before it reads the APK.
+          fixture_fail() { echo "FAIL: the component rule did not behave as written - $*"; exit 1; }
+          FIXTURE_ONE=$(printf '%s\n' 'com.aethon.nur.PlaybackService')
+          FIXTURE_TWO=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver')
+          FIXTURE_THREE=$(printf '%s\n' 'com.aethon.nur.PlaybackService' 'com.aethon.nur.AfterUpdateReceiver' 'com.aethon.nur.AdhanService')
+          [ -z "$(unexpected_components "$FIXTURE_ONE")" ] || fixture_fail "PlaybackService on its own was treated as unexpected"
+          [ -z "$(unexpected_components "$FIXTURE_TWO")" ] || fixture_fail "the two allowed names together were treated as unexpected"
+          FIXTURE_REFUSED=$(unexpected_components "$FIXTURE_THREE")
+          [ "$FIXTURE_REFUSED" = 'com.aethon.nur.AdhanService' ] || fixture_fail "a third component was not refused by name (it said: ${FIXTURE_REFUSED:-nothing})"
+          echo "component rule proved on three fixtures: both allowed names pass, a third is refused by name"
           NUR_COMPONENTS=$(grep -E -A3 'E: (service|receiver)' "$MANIFEST" | grep -o 'com\.aethon\.nur[A-Za-z0-9_.]*' | sort -u || true)
-          OTHERS=$(printf '%s\n' "$NUR_COMPONENTS" | grep -v '^com\.aethon\.nur\.PlaybackService$' | grep -v '^$' || true)
+          OTHERS=$(unexpected_components "$NUR_COMPONENTS")
           if [ -n "$OTHERS" ]; then
-            echo "FAIL: this build carries a service or receiver of Nur's own besides PlaybackService:"
+            echo "FAIL: this build carries a service or receiver of Nur's own besides PlaybackService and AfterUpdateReceiver:"
             printf '%s\n' "$OTHERS" | sed 's/^/      /'
             grep -E -A3 'E: (service|receiver)' "$MANIFEST" | head -20
             exit 1
@@ -1003,7 +1032,11 @@ jobs:
         with:
           name: nur-evidence
           path: ev/
-          if-no-files-found: warn
+          # error, not warn: a step that says it saved the frames and saved none is worse than no step,
+          # because everyone then reasons from pictures that are not there. This makes the absence fail
+          # here, with its own sentence, instead of surfacing three steps later as a cascade somebody has
+          # to trace back. The read-back step below still checks the artifact through the API.
+          if-no-files-found: error
           retention-days: 14
       # "Save the evidence" reported success on every run tonight and carried nothing, because
       # upload-artifact with if-no-files-found: warn cannot tell an empty directory from a full one.
