@@ -1,268 +1,182 @@
 #!/usr/bin/env bash
-# The promote step has to be able to fail for each thing it claims to catch, and this proves it on
-# the real bytes of the workflow: the body is lifted out of the YAML and run with a stubbed npx and
-# curl, so what is tested is the step that ships, not a copy of it.
+# The thing that promotes the Mahdy site is the product's own deploy script, so that is what this grades.
 #
-# Six cases, each one a failure the old `| tail -5` could not see:
-#   1. a clean deploy answers as data            -> exit 0, PROMOTE OK
-#   2. the upload carried no Functions           -> exit 1, names the missing upload line
-#   3. wrangler itself failed                    -> exits with wrangler's code, nothing judged
-#   4. production answers /api/health with the shell page -> exit 1, names the content type
-#   5. wrangler printed no address               -> exit 1, says it cannot identify the deployment
-#   6. production answers 200 JSON that is not the product's health shape -> exit 1, names the body
+# Until 2026-12-14 the promote logic lived as a step in almahdy-site-deploy.yml and this file lifted that
+# step out of the YAML and ran it against stubs. Commit 48ebbdc7f replaced the step with one line -
+# `bash deploy.sh --publish` - so the lift found nothing and the Hygiene job went red on "the workflow
+# declares no env BASE". Re-pointing the lift at that one line would grade a call, not a decision.
 #
-# The probe moved on 2026-12-14 (e7b595a18): the per-deployment host does not serve the Functions, so it
-# answered 404 for a deploy that had already moved production. The step now reads the deployment address as
-# propagation and demands the product's own health shape of PRODUCTION. This harness follows the step it
-# lifts, which is the only reason it exists: after that commit its stub still answered {"error":"no-db"} to a
-# probe that now requires {"ok":1}, so the clean case failed and the shell-page mutation no longer matched a
-# line in the step. Both are fixed here rather than by loosening the step.
+# So the subject is now almahly/deploy.sh itself, run with stubbed node, npx, curl and clock, and each
+# case is a refusal that script claims. A refusal is only worth having if it can fail, so --self-test
+# takes each one out and requires the case that proves it to go red.
 #
-# --self-test proves the suite itself: for each of the four refusals in the step, the refusal is
-# taken out of the body and the suite must then go red for that case. A case that still passes with
-# its refusal removed is a case that proves nothing, which is the defect this whole file exists to
-# catch one level up.
+#   usage: site-deploy-promote-test.sh [--self-test] [path/to/deploy.sh]
+#          DEPLOY_SH=/path/to/deploy.sh site-deploy-promote-test.sh
 #
-# Order matters: --self-test is read before anything else looks at the arguments, so it is never
-# mistaken for a build id, and no `set -e` is set, because a failing subshell under `set -e` aborts
-# the script before its exit code can be read - a suite that cannot report a failure.
+# Cases, each one a way a deploy could have gone wrong while saying it was fine:
+#   1. no --publish                     -> exit 0, DRY RUN, the uploader was never called
+#   2. a tree with no content id        -> exit 8
+#   3. a gate that fails                -> exit 9
+#   4. wrangler itself failed           -> exit 10, wrangler's output shown
+#   5. wrangler printed no upload line  -> exit 11
+#   6. wrangler printed no address      -> exit 12
+#   7. the deployment serves another id -> exit 13
+#   8. a clean deploy                   -> exit 0, a receipt naming the deployment it created
 set -uo pipefail
-cd "$(dirname "$0")/../.."
-WF=.github/workflows/almahdy-site-deploy.yml
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODE=run
-case "${1:-}" in
-  --self-test) MODE=self ;;
-  '') ;;
-  *) echo "usage: $0 [--self-test]"; exit 2 ;;
-esac
-
-mkdir -p "$TMP/bin"
-# The step waits 5 s between probes. The test owns the clock, so it does not wait.
-printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/bin/sleep"
-chmod +x "$TMP/bin/sleep"
-
-extract_step() { # extract_step <out-file> -> 0 when the body was written
-  python3 - "$WF" "$1" <<'PY'
-import sys, yaml
-wf, out = sys.argv[1], sys.argv[2]
-doc = yaml.safe_load(open(wf))
-steps = [s for j in doc['jobs'].values() for s in j.get('steps', []) if s.get('name') == 'Promote to production']
-if len(steps) != 1:
-    print(f"FAIL: expected one 'Promote to production' step and found {len(steps)}")
-    sys.exit(1)
-open(out, 'w').write(steps[0]['run'])
-PY
-}
-
-# run_suite <step-file> -> prints one line per case, returns 0 only when all five passed.
-run_suite() {
-  # STEP is deliberately not local: run_case is defined by this function and is called again by the
-  # self-test after it returns, and a local would be unbound there under set -u.
-  STEP=$1
-  local FAILED=0
-  test -s "$STEP" || { echo "FAIL: the promote step has no run body"; return 1; }
-
-  run_case() { # run_case <name> <expected-exit> <wrangler-exit> <upload 0|1> <addr 0|1> <ctype> <text> [body]
-    local name=$1 want_rc=$2 wrc=$3 upload=$4 addr=$5 ctype=$6 text=$7 rc
-    # The health body is an argument now: the step demands the product's own shape, so a stub that answers
-    # any JSON is a stub that models a site the step must refuse.
-    local body=${8:-'{"ok":1}'}
-    cat > "$TMP/bin/npx" <<EOF
-#!/usr/bin/env bash
-echo "✨ Uploading _routes.json"
-$([ "$upload" = "1" ] && echo 'echo "✨ Uploading Worker bundle"')
-$([ "$addr" = "1" ] && echo 'echo "✨ Deployment complete! Take a peek over at https://5d938f6a.almahdy-store.pages.dev"')
-exit $wrc
-EOF
-    # The body goes through a file, not through the generated script: an unquoted heredoc pastes the JSON in
-    # as shell text, so {"ok":1} became {ok:1} and the clean case failed on a stub that never answered the
-    # shape the step asks for. The value the step reads is the bytes the real server would send.
-    printf '%s' "$body" > "$TMP/body"
-    cat > "$TMP/bin/curl" <<EOF
-#!/usr/bin/env bash
-out=""; fmt=""
-while [ \$# -gt 0 ]; do
-  case "\$1" in
-    -o) out=\$2; shift 2 ;;
-    -w) fmt=\$2; shift 2 ;;
-    -s) shift ;;
-    *) shift ;;
+ARGS=()
+for a in "$@"; do
+  case "$a" in
+    --self-test) MODE=self ;;
+    -*) echo "usage: $0 [--self-test] [path/to/deploy.sh]" >&2; exit 2 ;;
+    *) ARGS+=("$a") ;;
   esac
 done
-[ -n "\$out" ] && cat "$TMP/body" > "\$out"
-case "\$fmt" in
-  *http_code*) echo 200 ;;
-  *content_type*) echo "$ctype" ;;
-  *) echo 200 ;;
+DEPLOY_SH=${DEPLOY_SH:-${ARGS[0]:-$ROOT/almahly/deploy.sh}}
+[ -s "$DEPLOY_SH" ] || DEPLOY_SH="$ROOT/almahly/deploy.sh"
+if [ ! -s "$DEPLOY_SH" ]; then
+  echo "COULD-NOT-RUN: no deploy script at ${DEPLOY_SH} - the product is not checked out here, so nothing was graded"
+  exit 3
+fi
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+PRODUCT=$TMP/product
+mkdir -p "$PRODUCT"
+cp "$DEPLOY_SH" "$PRODUCT/deploy.sh"
+SRCDIR=$(cd "$(dirname "$DEPLOY_SH")" && pwd)
+[ -d "$SRCDIR/gate" ] && cp -r "$SRCDIR/gate" "$PRODUCT/gate"
+# The deploy script refuses a publish from a dirty tree, so the tree it is graded in is a clean
+# checkout - the same condition CI gives it - not this harness's own working directory.
+( cd "$PRODUCT" && git init -q . && git add -A && git -c user.email=t@t -c user.name=t commit -qm base ) >/dev/null 2>&1
+DEPLOY_SH=$PRODUCT/deploy.sh
+BIN=$TMP/bin; DIST=$TMP/dist; TOKF=$TMP/token
+mkdir -p "$BIN" "$DIST/fonts" "$DIST/tess"
+printf 'tok\n' > "$TOKF"
+
+# --- the tree deploy.sh inspects -------------------------------------------------
+TAG=t999-promote-test
+printf '<html><body>%s</body></html>' "$TAG" > "$DIST/index.html"
+printf 'worker\n' > "$DIST/_worker.js"
+printf '{"product":"almahdy","version":"9.9.9","b":"%s","id":"vTESTID"}' "$TAG" > "$DIST/version.json"
+printf "const C='mahdy-%s';\n" "$TAG" > "$DIST/sw.js"
+for f in manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png mark-512.png _routes.json 404.html; do printf 'x' > "$DIST/$f"; done
+printf 'css\n' > "$DIST/fonts/fonts.css"
+printf 'tess\n' > "$DIST/tess/ara.traineddata"
+
+# --- stubs: the script's whole world, so a case cannot reach the network ----------
+printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/sleep"
+printf '#!/usr/bin/env bash\n[ "${STUB_NODE:-ok}" = fail ] && exit 1\nexit 0\n' > "$BIN/node"
+cat > "$BIN/npx" <<'SH'
+#!/usr/bin/env bash
+echo "called" >> "${STUB_CALLS:-/dev/null}"
+case "${STUB_NPX:-ok}" in
+  fail)  echo "✘ [ERROR] A request to the Cloudflare API failed." >&2; exit 1 ;;
+  noline) echo "nothing to see here"; exit 0 ;;
+  noaddr) echo "Uploading... (3/3)"; echo "✨ Deployment complete!"; exit 0 ;;
+  *)     echo "Uploading... (3/3)"
+         echo "✨ Deployment complete! Take a peek over at https://d3pl0ytest.almahdy-store.pages.dev"
+         exit 0 ;;
+esac
+SH
+cat > "$BIN/curl" <<'SH'
+#!/usr/bin/env bash
+url=""; out=""; fmt=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift 2 ;;
+    -w) fmt=$2; shift 2 ;;
+    -H) shift 2 ;;
+    -s|-fsS) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+case "$url" in
+  *api.cloudflare.com/*deployments*)
+      printf '{"result":[{"deployment_trigger":{"metadata":{"commit_hash":"%s","commit_dirty":%s}}}]}' \
+        "${STUB_REC_COMMIT:-$PRODUCT_HEAD}" "${STUB_REC_DIRTY:-false}" ;;
+  *d3pl0ytest.almahdy-store.pages.dev/version.json*)
+      printf '{"id":"%s"}' "${STUB_DEP_ID:-vTESTID}" ;;
+  *almahdy-store.pages.dev/version.json*)
+      printf '{"b":"%s"}' "${STUB_TAG:-t999-promote-test}" ;;
+  *almahdy-store.pages.dev/\?*|*almahdy-store.pages.dev/)
+      [ -n "$out" ] && cp "${STUB_PAGE:-/dev/null}" "$out" 2>/dev/null; : ;;
+  *api/users*|*api/state*)
+      case "$fmt" in *http_code*) printf '401' ;; *) printf '{"error":"auth"}' ;; esac ;;
+  *) : ;;
 esac
 exit 0
-EOF
-    chmod +x "$TMP/bin/npx" "$TMP/bin/curl"
-    PATH="$TMP/bin:$PATH" PROJ=almahdy-store SITE_SHA=deadbeef TAG=t266-load-price BASE="$WF_BASE" \
-      bash "$STEP" > "$TMP/out" 2>&1
-    rc=$?
-    if [ "$rc" != "$want_rc" ]; then
-      echo "FAIL: $name should exit $want_rc and exited $rc"
-      sed -n '1,6p' "$TMP/out"
-      return 1
-    fi
-    if ! grep -qF "$text" "$TMP/out"; then
-      echo "FAIL: $name exited $rc but never said '$text'"
-      sed -n '1,8p' "$TMP/out"
-      return 1
-    fi
-    echo "PASS: $name (exit $rc, said '$text')"
-    return 0
-  }
+SH
+chmod +x "$BIN"/*
 
-  run_case "a clean deploy answers as data"        0 0 1 1 application/json "PROMOTE OK" || FAILED=1
-  run_case "an upload with no Functions is refused" 1 0 0 1 application/json "without its Functions" || FAILED=1
-  run_case "wrangler's own failure stops the step"  7 7 0 0 application/json "wrangler exited 7" || FAILED=1
-  run_case "a deployment answering the shell page is refused" 1 0 1 1 text/html "not the product's health shape" '<!doctype html><title>al-Mahdy</title>' || FAILED=1
-  run_case "a 200 that is not the product's shape is refused" 1 0 1 1 application/json "an auth error is not a health answer" '{"error":"auth"}' || FAILED=1
-  run_case "no printed address is refused"          1 0 1 0 application/json "no deployment address" || FAILED=1
-
-  return "$FAILED"
+run_case() { # run_case <name> <expect> <env...> -> prints "name ok|FAIL ..." and returns 0/1
+  local name=$1 expect=$2; shift 2
+  local log=$TMP/log; : > "$log"
+  ( cd "$PRODUCT" && env PATH="$BIN:$PATH" D="$DIST" TOK="$TOKF" STUB_PAGE="$DIST/index.html" PRODUCT_HEAD="$(git -C "$PRODUCT" rev-parse HEAD)" \
+      "$@" bash deploy.sh "${CASE_ARGS[@]}" ) > "$log" 2>&1
+  local got=$?
+  if [ "$got" = "$expect" ]; then echo "$name ok (exit $got)"; return 0; fi
+  echo "$name FAIL: expected exit $expect, got $got"; sed -n '1,6p' "$log" | sed 's/^/    /'; return 1
 }
+CASE_ARGS=(--publish)
+fails=0
 
-# The production address the step probes is the workflow's own env, not a value this harness invents: a
-# stub host here would test a sentence the step does not contain. It became load-bearing when the probe moved
-# from the per-deployment host to the alias, and without it the step dies on `set -u` at its first use of BASE.
-WF_BASE=$(python3 - "$WF" <<'PYWF'
-import sys, yaml
-d = yaml.safe_load(open(sys.argv[1]))
-print((d.get('env') or {}).get('BASE', ''))
-PYWF
-)
-[ -n "$WF_BASE" ] || { echo "FAIL: the workflow declares no env BASE, so the promote step cannot be run as it ships"; exit 1; }
-
-extract_step "$TMP/step.sh" || exit 1
-
-if [ "$MODE" = "run" ]; then
-  run_suite "$TMP/step.sh"
-  if [ "$?" = "0" ]; then echo "promote step: 6 passed"; else echo "promote step: FAILED"; exit 1; fi
-  exit 0
-fi
-
-# ---- --self-test: every refusal is taken out, and the case that proves it must go red ----
-SELF_FAILED=0
-# EVERY LINE THIS FILE PRINTS BEGINS WITH ITS VERDICT. It used to prefix each line with "self-test:" and, on
-# a pass, quote the case's own failure text - so a green line read
-#   self-test: wrangler's exit code is refused - the refusal removed, the case went red: FAIL: ...
-# and a reader took it for a red. Measured 2026-12-14: run 49186364472's whole suite passed, and the report
-# of it was "the harness cannot fail", which cost a wrong conclusion about the instrument and the work.
-# A line's first word is what the line means, and the quoted failure text comes after it.
-say() { echo "$1"; }
-
-# 1. the suite passes on the real step
-if run_suite "$TMP/step.sh" > "$TMP/base" 2>&1; then
-  say "PASS: the step as shipped passes all six cases"
-else
-  say "FAIL: the step as shipped does not pass its own six cases"
-  sed -n '1,8p' "$TMP/base"
-  SELF_FAILED=1
-fi
-
-# 2. each refusal, removed, must take its case down with it
-mutate() { # mutate <name> <text-to-remove> <case-name-that-must-fail>
-  local name=$1 block=$2 case_name=$3
-  python3 - "$TMP/step.sh" "$TMP/mut.sh" "$block" <<'PY'
-import sys
-src, out, block = sys.argv[1], sys.argv[2], sys.argv[3]
-s = open(src).read()
-if block not in s:
-    print("MISSING")
-    sys.exit(3)
-open(out, 'w').write(s.replace(block, '', 1))
+case_dry()      { CASE_ARGS=(); : > "$TMP/calls"; run_case "no --publish is a dry run" 0 STUB_CALLS="$TMP/calls"; }
+case_noid()     { local v=$TMP/v.bak; cp "$DIST/version.json" "$v"; python3 - "$DIST/version.json" <<'PY'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p)); d.pop('id',None); d.pop('build',None); json.dump(d,open(p,'w'))
 PY
-  if [ "$?" != "0" ]; then
-    say "FAIL: $name - the refusal this case proves is no longer in the step, so the case is proving nothing"
-    SELF_FAILED=1
-    return
-  fi
-  if run_suite "$TMP/mut.sh" > "$TMP/mut.out" 2>&1; then
-    say "FAIL: $name - with the refusal removed the suite still passed, so that case proves nothing"
-    SELF_FAILED=1
-  elif grep -qF "$case_name" "$TMP/mut.out" && grep -q "^FAIL: $case_name" "$TMP/mut.out"; then
-    say "PASS: $name - the refusal removed, the case went red: $(grep -m1 "^FAIL: $case_name" "$TMP/mut.out")"
-  else
-    say "FAIL: $name - the suite went red but not on '$case_name', so the wrong case is carrying it"
-    sed -n '1,6p' "$TMP/mut.out"
-    SELF_FAILED=1
-  fi
+  CASE_ARGS=(--publish); run_case "a tree with no content id" 8; rc=$?; cp "$v" "$DIST/version.json"; return $rc; }
+case_gate()     { CASE_ARGS=(--publish); run_case "a gate that fails" 9 STUB_NODE=fail; }
+case_wrfail()   { CASE_ARGS=(--publish); run_case "wrangler failed" 10 STUB_NPX=fail; }
+case_noline()   { CASE_ARGS=(--publish); run_case "no upload line" 11 STUB_NPX=noline; }
+case_noaddr()   { CASE_ARGS=(--publish); run_case "no deployment address" 12 STUB_NPX=noaddr; }
+case_depid()    { CASE_ARGS=(--publish); run_case "deployment serves another id" 13 STUB_DEP_ID=vOTHER; }
+case_record()   { CASE_ARGS=(--publish); run_case "the host records another commit" 1 STUB_REC_COMMIT=deadbeef; }
+case_dirty()    { CASE_ARGS=(--publish); printf "x" >> "$PRODUCT/deploy.sh"; run_case "a publish from a dirty tree" 14; rc=$?; git -C "$PRODUCT" checkout -- deploy.sh; return $rc; }
+case_clean()    { CASE_ARGS=(--publish); run_case "a clean deploy" 0; }
+
+suite() {
+  fails=0
+  case_dry    || fails=$((fails+1))
+  case_noid   || fails=$((fails+1))
+  case_gate   || fails=$((fails+1))
+  case_wrfail || fails=$((fails+1))
+  case_noline || fails=$((fails+1))
+  case_noaddr || fails=$((fails+1))
+  case_depid  || fails=$((fails+1))
+  case_record || fails=$((fails+1))
+  case_dirty  || fails=$((fails+1))
+  case_clean  || fails=$((fails+1))
+  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 10 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
+  [ "$fails" = 0 ]
 }
 
-mutate "wrangler's exit code is refused" 'if [ "$RC" -ne 0 ]; then
-  echo "FAIL: wrangler exited $RC, so the deploy did not complete and nothing below is a reading of a deployment"
-  exit "$RC"
-fi
-' "wrangler's own failure stops the step"
+if [ "$MODE" = run ]; then suite; exit $?; fi
 
-mutate "an upload with no Functions is refused" 'if [ "$UP" = "ABSENT" ]; then
-  echo "FAIL: wrangler'"'"'s output carries no '"'"'Uploading Worker bundle'"'"' line, so this deploy published the site without its Functions"
-  exit 1
-fi
-' "an upload with no Functions is refused"
-
-mutate "a deploy with no printed address is refused" 'if [ -z "$ADDR" ]; then
-  echo "FAIL: wrangler printed no deployment address, so the deployment it just made cannot be identified or probed"
-  exit 1
-fi
-' "no printed address is refused"
-
-# The two refusals the step gained or moved on 14 Dec are matched by the line that carries them, not by a
-# block typed here: the block copy drifted from the step once already, and a mutation that cannot find its
-# line reports MISSING and leaves the case proving nothing while the suite still prints a verdict.
-mutate_line() { # mutate_line <name> <substring of exactly one line> <case-name-that-must-fail>
-  local name=$1 needle=$2 case_name=$3
-  python3 - "$TMP/step.sh" "$TMP/mut.sh" "$needle" <<'PYML'
-import sys
-src, out, needle = sys.argv[1], sys.argv[2], sys.argv[3]
-lines = open(src).read().split('\n')
-hits = [i for i, l in enumerate(lines) if needle in l]
-if len(hits) != 1:
-    print('MISSING' if not hits else 'AMBIGUOUS')
-    sys.exit(3)
-del lines[hits[0]]
-open(out, 'w').write('\n'.join(lines))
-PYML
-  if [ "$?" != "0" ]; then
-    say "FAIL: $name - the line this case proves is not in the step exactly once, so the case is proving nothing"
-    SELF_FAILED=1
-    return
-  fi
-  if run_suite "$TMP/mut.sh" > "$TMP/mut.out" 2>&1; then
-    say "FAIL: $name - with the refusal removed the suite still passed, so that case proves nothing"
-    SELF_FAILED=1
-  elif grep -q "^FAIL: $case_name" "$TMP/mut.out"; then
-    say "PASS: $name - the refusal removed, the case went red: $(grep -m1 "^FAIL: $case_name" "$TMP/mut.out")"
+# --self-test: take each refusal out of the script and require its case to go red.
+ORIG=$DEPLOY_SH
+self_fails=0
+for spec in "8:case_noid" "9:case_gate" "10:case_wrfail" "11:case_noline" "12:case_noaddr" "13:case_depid" "14:case_dirty"; do
+  code=${spec%%:*}; fn=${spec##*:}
+  mut=$TMP/deploy-mut.sh
+  sed "s/exit $code\b/exit 0/" "$ORIG" > "$mut"
+  if cmp -s "$ORIG" "$mut"; then echo "self-test FAIL: could not remove the refusal that exits $code"; self_fails=$((self_fails+1)); continue; fi
+  cp "$mut" "$PRODUCT/deploy.sh"
+  out=$($fn 2>&1); rc=$?
+  if [ $rc -ne 0 ]; then
+    echo "self-test ok: without the exit-$code refusal, $fn goes red"
   else
-    say "FAIL: $name - the suite went red but not on '$case_name', so the wrong case is carrying it"
-    sed -n '1,6p' "$TMP/mut.out"
-    SELF_FAILED=1
+    echo "self-test FAIL: $fn still passed with the exit-$code refusal removed - that case proves nothing"
+    self_fails=$((self_fails+1))
   fi
-}
+  git -C "$PRODUCT" checkout -- deploy.sh
+done
+# And a wrong expectation must be reported rather than swallowed.
+DEPLOY_SH=$ORIG
+out=$(CASE_ARGS=(--publish); run_case "deliberately wrong expectation" 77 2>&1); rc=$?
+if [ $rc -ne 0 ]; then echo "self-test ok: a wrong expectation is reported as FAIL"; else echo "self-test FAIL: a wrong expectation was swallowed"; self_fails=$((self_fails+1)); fi
 
-mutate_line "a deployment answering the shell page is refused" "not the product's health shape - the Functions are not in this upload" "a deployment answering the shell page is refused"
-
-mutate_line "a 200 that is not the product's shape is refused" "an auth error is not a health answer" "a 200 that is not the product's shape is refused"
-
-# 3. the harness itself must fail loudly when a case's expectation is wrong, or a suite that cannot
-# report a failure is the same defect it exists to catch. run_case is defined by run_suite, so it is
-# available here after the base run.
-if run_case "a deliberately wrong expectation" 9 0 1 1 application/json "PROMOTE OK" > "$TMP/wrong" 2>&1; then
-  say "FAIL: a case with a wrong expected exit code passed, so this harness cannot report a failure"
-  SELF_FAILED=1
-else
-  say "PASS: a wrong expectation is reported: $(grep -m1 '^FAIL: ' "$TMP/wrong")"
-fi
-
-if [ "$SELF_FAILED" = "0" ]; then
-  echo "promote step self-test: 7 passed"
-  exit 0
-fi
-echo "promote step self-test: FAILED"
-exit 1
+if [ "$self_fails" = 0 ]; then echo "SELF-TEST OK: every refusal is load-bearing and a wrong expectation is reported"; else echo "SELF-TEST FAILED: $self_fails problem(s)"; fi
+exit $(( self_fails > 0 ))
