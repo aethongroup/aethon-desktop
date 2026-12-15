@@ -30,8 +30,11 @@ const document = {
 const window = {};
 const fn = new Function('document', 'window', 'MutationObserver', 'setInterval', m[0].replace(/^\(function\(\)\{/, '').replace(/\}\)\(\);$/, ''));
 const MO = function () { this.observe = () => {}; };
-const sync = fn(document, window, MO, () => {}) || window.__lucidWinSync;
-if (typeof sync !== 'function') { console.log('FAIL: the script did not expose its sync'); process.exit(1); }
+// The app exposes no handle on the sync function, on purpose: a gate that can call the thing it is judging
+// is agreeing with itself. The IIFE returns it, which is how this harness gets it; nothing on the page can.
+if (/window\.__lucidWinSync\s*=/.test(html)) { console.log('FAIL: the page exposes a forcing path for the state a gate judges'); process.exit(1); }
+const sync = fn(document, window, MO, () => {});
+if (typeof sync !== 'function') { console.log('FAIL: the script did not return its sync function'); process.exit(1); }
 
 let pass = 0, fail = 0;
 const check = (name, got, want) => { if (got === want) { console.log('PASS: ' + name); pass++; } else { console.log('FAIL: ' + name + ' got ' + got + ' want ' + want); fail++; } };

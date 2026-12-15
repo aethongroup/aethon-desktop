@@ -125,7 +125,6 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
       }
     }catch(e){}
   }
-  window.__lucidWinSync=sync;
   function start(){
     sync();
     try{ new MutationObserver(sync).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']}); }catch(e){}
@@ -135,6 +134,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
     setInterval(sync,1000);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+  return sync;
 })();</script>
 <link rel="stylesheet" href="redesign.css?v=7dc1259">
 <link rel="stylesheet" href="looks-bento.css">
