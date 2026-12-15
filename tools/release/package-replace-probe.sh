@@ -175,6 +175,13 @@ else
     sleep 2
   done
   say "the app was the top resumed activity after the icon tap: $OPENED"
+  # The second reader, so "the app opened" is not one grep's word against the app's own silence. On
+  # 2026-12-15 (run 49521359569) the top-resumed read said yes and the app logged no onCreate line at all,
+  # and the row printed a NOT MEASURED that read like a gap in our notice code. The app's onCreate logs
+  # unconditionally (first-run, update-seen or package-times), so a RESUMED activity with no line is a
+  # contradiction between two instruments and gets said as one.
+  ACT=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | awk -v p="$PKG" 'index($0,p"/.MainActivity"){f=1} f&&/state=/{print; exit}' | grep -oE 'state=[A-Z]+' | head -1 || true)
+  say "the system says the app's activity is: ${ACT:-not found in dumpsys}"
   [ "$OPENED" = no ] && fail "tapping the app's own icon did not open the app, so the only supported way back after an update does not work"
   # The whole buffer, not one tag: the filtered read on 2026-12-15 (run 49518678358) carried only the
   # receiver's line, and the only full dump in the evidence was taken BEFORE the tap - so "the app logged no
@@ -188,7 +195,17 @@ else
   fi
   SEEN=$(grep -a -m1 'update-seen' "$OUT/update-notice.txt" 2>/dev/null || true)
   if [ -z "$SEEN" ]; then
-    nm "the app logged no update-seen line, so whether it told him which version it updated to was not measured (first-run, or a build without the notice)"
+    case "${ACT:-}" in
+      state=RESUMED)
+        fail "the system shows the app's activity RESUMED after the icon tap and the app logged no onCreate line in the same window: those two cannot both be true, because this app's onCreate logs on every path. The instrument is contradicted by the app, so nothing here is a verdict on the notice"
+        ;;
+      state=*)
+        fail "the app's activity is ${ACT} after the icon tap and the app logged no onCreate line, so the app never came back to the screen and the notice never had a chance to run"
+        ;;
+      *)
+        nm "the app's activity could not be read from dumpsys (${ACT:-empty}) and the app logged no onCreate line, so whether it came back was not measured"
+        ;;
+    esac
   else
     case "$SEEN" in
       *"to=$AFTER"*) say "the app's own account of the update: $(printf '%s' "$SEEN" | sed 's/^.*update-seen/update-seen/')" ;;
