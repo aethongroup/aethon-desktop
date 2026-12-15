@@ -36,6 +36,10 @@ on:
         description: 'Asset name of the handed-over APK to launch instead of building'
         required: false
         default: ''
+      cleanup:
+        description: '1 asks the run to delete the rooms it creates even on a host that is not the live one, to prove the delete path where a leftover room costs nothing'
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -121,6 +125,7 @@ jobs:
           MJ: ${{ github.workspace }}/mj/majlis-emulator-src
           HOST: ${{ inputs.host }}
           APK_IN: ${{ inputs.apk_name != '' && format('{0}/dl/{1}', github.workspace, inputs.apk_name) || '' }}
+          CLEANUP: ${{ inputs.cleanup }}
         with:
           api-level: 33
           target: default
