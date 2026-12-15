@@ -120,6 +120,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        UpdateAnnouncer.announce(this); // the app is the new version; say so here
         Updater.onResume();
         /* A yes that was interrupted by the "install unknown apps" screen is finished here: the
            downloaded APK is kept and handed to the installer the moment the person comes back. */
