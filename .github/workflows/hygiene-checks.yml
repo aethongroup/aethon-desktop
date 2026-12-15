@@ -79,6 +79,10 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The push-gate lint still catches a whole-tree push gate with no entry
+        run: python3 tools/ci/lint-push-gates.py --self-test
+      - name: Every push workflow reads the files the push changed, or is declared in the debt file
+        run: python3 tools/ci/lint-push-gates.py
       - name: The rule still catches a planted copy, and leaves a pointer alone
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own
