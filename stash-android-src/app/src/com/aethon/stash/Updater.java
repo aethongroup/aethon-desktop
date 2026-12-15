@@ -45,7 +45,7 @@ public final class Updater {
     private static final String API = "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
     static final String POINTER_TAG = "stash-channel";
     static final String TAG_PREFIX = "stash-android-v";
-    static final long FLOOR_MS = 6L * 60L * 60L * 1000L;
+    static final long FLOOR_MS = UpdateGate.FLOOR_MS;
     private static final int ATTEMPTS = 3;
 
     public static final int UP_TO_DATE = 0, AVAILABLE = 1, FAILED = 2, LIMITED = 3;
@@ -265,20 +265,21 @@ public final class Updater {
         c.startActivity(i);
     }
 
-    /** Once every six hours at most, from any screen coming back to the front. */
+    /**
+     * The check the app runs by itself: once as soon as it is first opened, then at most once every
+     * FLOOR_MS. The old rule required a channel entry, which only a successful check could write, so a
+     * fresh install never checked once and the update path was decorative until someone found the
+     * button. Silence on failure is kept: nothing is shown unless there is an update to install.
+     */
     public static void autoCheck(final Activity a) {
         if (a == null || !configured()) return;
-        // A fresh install has no channel entry yet, and a failing check at boot on every install
-        // would train everyone to ignore the one that matters. The first check is the manual one.
-        if (!Prefs.channelKnown(a)) return;
         long now = System.currentTimeMillis();
-        long last = Prefs.lastCheck(a);
-        if (last > 0 && now >= last && now - last < FLOOR_MS) return;
+        if (!UpdateGate.due(Prefs.lastCheck(a), now)) return;
         Prefs.lastCheck(a, now);
         new Thread(new Runnable() {
             public void run() {
                 final Result r = check(a);
-                if (r.status != AVAILABLE || r.update == null) return;
+                if (r == null || !UpdateGate.shouldOffer(r.status, r.update != null)) return;
                 a.runOnUiThread(new Runnable() {
                     public void run() { offer(a, r.update); }
                 });

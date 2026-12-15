@@ -37,12 +37,16 @@
         android:theme="@style/PlayerTheme"/>
     <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
     <service android:name=".AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+    <provider android:name=".FileProviderLite" android:authorities="com.aethon.stash.files"
+        android:exported="false" android:grantUriPermissions="true"/>
+      <!-- Kept deliberately on 2026-12-15: the 1.1.1 drop's base predated this receiver, so its tree did not
+         carry it. The system delivers MY_PACKAGE_REPLACED here after the app replaces itself, and the
+         receiver writes it to the log; nothing is started and nothing is posted from it, because a
+         background activity start is refused by the system and a notice in the shade is ruled out. -->
     <receiver android:name=".AfterUpdateReceiver" android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
       </intent-filter>
     </receiver>
-    <provider android:name=".FileProviderLite" android:authorities="com.aethon.stash.files"
-        android:exported="false" android:grantUriPermissions="true"/>
-  </application>
+</application>
 </manifest>

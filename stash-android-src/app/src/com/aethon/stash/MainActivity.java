@@ -272,9 +272,6 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Updater.autoCheck(this);
-        // After a replacement the app is the new version, and this is where the person finds out - in the app,
-        // on the next open, with nothing in the shade and nothing running in the background.
-        UpdateAnnouncer.announce(this);
     }
 
     public void show(int idx) {
