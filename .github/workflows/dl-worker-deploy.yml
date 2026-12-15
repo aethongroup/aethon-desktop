@@ -450,6 +450,13 @@ jobs:
         # Two stores, one resolver, and the fix for drift is ordering rather than remembering: this run
         # regenerates the page and its /version/*.json, waits for it, and then refuses to go green
         # unless the worker and the page name the same build for the routes an app asks.
+        #
+        # The timeout is the point. Measured 2026-12-15: this step sat for eighteen minutes on run
+        # 49547720273 and, because the concurrency group correctly refuses to interleave two deploys of one
+        # Worker, it held the slot the whole time - so one hung wait stopped every other deploy of the door.
+        # A step that can hang forever is not a slow step, it is a step that blocks the fleet. Ten minutes is
+        # this workflow's own limit for it: every run that ever completed this step took under three.
+        timeout-minutes: 10
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -462,6 +469,7 @@ jobs:
           # regeneration at 14:30:57 and 48985864335 was cancelled two minutes later, which took this step
           # red on a regeneration the fleet's own queue had eaten. Read the group first; if one is already
           # queued or running, rely on that one and add no arrival.
+          echo "waiting on: the downloads-page regeneration this step reuses or dispatches; the run it picks is printed below, and this step gives up after 10 minutes rather than holding the deploy group"
           inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
             --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
           if [ -n "$inflight" ]; then
