@@ -217,7 +217,10 @@ jobs:
           n=0
           for d in dist/mac*/*.app; do
             [ -d "$d" ] || continue
-            node tools/release/check-packaged-requires.mjs "$d/Contents/Resources/app" || exit 1
+            # Carried, not flattened: 3 is could-not-measure and must not arrive as 1.
+            rc=0
+            node tools/release/check-packaged-requires.mjs "$d/Contents/Resources/app" || rc=$?
+            [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check on $d exited $rc (3 is could-not-measure)"; exit "$rc"; }
             n=$((n+1))
           done
           test "$n" -ge 1 || { echo "FAIL: no .app bundle under dist/mac*, so nothing was checked"; exit 1; }

@@ -288,7 +288,9 @@ jobs:
               npx --yes @electron/asar extract "$d/Contents/Resources/app.asar" /tmp/lucid-asar-mac
               APPDIR=/tmp/lucid-asar-mac
             fi
-            node tools/release/check-packaged-requires.mjs "$APPDIR" || exit 1
+            rc=0
+            node tools/release/check-packaged-requires.mjs "$APPDIR" || rc=$?
+            [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check exited $rc (3 is could-not-measure)"; exit "$rc"; }
           done
           for ASAR in $(find work/dist -name app.asar -path '*LUCID.app*'); do
             rm -rf rb

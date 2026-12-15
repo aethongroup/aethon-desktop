@@ -175,7 +175,9 @@ jobs:
             npx --yes @electron/asar extract /tmp/squashfs-root/resources/app.asar /tmp/lucid-asar
             APPDIR=/tmp/lucid-asar
           fi
-          node tools/release/check-packaged-requires.mjs "$APPDIR" || exit 1
+          rc=0
+          node tools/release/check-packaged-requires.mjs "$APPDIR" || rc=$?
+          [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check exited $rc (3 is could-not-measure, not a failure of the app)"; exit "$rc"; }
           (cd /tmp/squashfs-root && APPDIR=/tmp/squashfs-root ./AppRun --remote-debugging-port=9355 --no-sandbox > /tmp/lucid-dots.log 2>&1 &)
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:9355/json > /dev/null 2>&1 && { echo "devtools up after ${i}s"; break; }; sleep 1; done
           # A red from this step has to say why. Without the app's own output a "no page found" reads

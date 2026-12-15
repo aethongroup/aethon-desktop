@@ -178,7 +178,12 @@ jobs:
           # was one level further. This walks every relative require from main.js inside the unpacked package,
           # then runs the app's own update self-test in a real process and requires its verdict line.
           node tools/release/check-packaged-requires.selftest.mjs
-          node tools/release/check-packaged-requires.mjs work/dist/linux-unpacked/resources/app || exit 1
+          # The code is carried, not flattened: this script can answer 3 when it cannot read the package,
+          # and `|| exit 1` turned "nothing was measured" into "the app is wrong" one line after it said
+          # which. 3 still stops the step - it is not a green - but it stops it as itself.
+          rc=0
+          node tools/release/check-packaged-requires.mjs work/dist/linux-unpacked/resources/app || rc=$?
+          [ "$rc" = 0 ] || { echo "FAIL: the packaged requires check exited $rc (3 is could-not-measure, not a failure of the app)"; exit "$rc"; }
           APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
           export DISPLAY=:99
           AETHON_UPDATE_SELFTEST=1 timeout 90 "$APP" --appimage-extract-and-run --no-sandbox > /tmp/selftest.log 2>&1 || true

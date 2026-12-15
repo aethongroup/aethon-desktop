@@ -71,6 +71,19 @@ for f in .github/workflows/*.yml; do
         how="check-signer.sh against $signer_file"
       fi
     fi
+    # And a product may keep its accepted certificate in the shared record instead of a file beside its
+    # source. CORTEX does: tools/android/published-signers.txt holds one line per product, and the step reads
+    # it with the product's own key. The guard called that "never compares", which was the guard not knowing
+    # where the pin lives - measured 2026-12-15 on cortex-android-build, whose check reads the file and
+    # compares, refuses a dispatch that passes another value, and goes through gate-exit.
+    if [ -z "$pin" ]; then
+      sig_key=$(grep -oE 'toupper\(\$1\)=="[A-Za-z0-9_-]+"' "$f" | head -1 | sed 's/.*"\(.*\)"/\1/')
+      if [ -n "$sig_key" ] && [ -f tools/android/published-signers.txt ]; then
+        pin=$(awk -v k="$sig_key" '/^[[:space:]]*#/{next} NF>=2 && toupper($1)==k {print tolower($2); exit}' tools/android/published-signers.txt)
+        pin=$(printf '%s' "$pin" | grep -oE '^[0-9a-f]{64}$' || true)
+        [ -n "$pin" ] && how="check-signer.sh against tools/android/published-signers.txt ($sig_key)"
+      fi
+    fi
   else
     line=$(grep -nE "^[^#]*[0-9a-f]{64}" "$f" | grep -viE "sha256sum|Get-FileHash" | head -1 | cut -d: -f1)
     pin=$(sed -n "${line}p" "$f" | grep -oE "[0-9a-f]{64}" | head -1)
