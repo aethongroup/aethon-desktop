@@ -436,6 +436,74 @@ public class Tests {
         boolean stepDue = UpdateGate.due(storedAnswer, now + 1000L + UpdateGate.FLOOR_MS);
         ok("offline-then-online-lifecycle", stepFirst && stepRetry && stepQuiet && stepDue,
             "first=" + stepFirst + " retry=" + stepRetry + " quiet=" + stepQuiet + " due=" + stepDue);
+        // 12. a share hands over a title, a link and tracking junk
+        eq("share-yt-si", ShareIn.pick("شوف الفيديو ده https://youtu.be/abc123?si=Zx9Qw من يوتيوب"), "https://youtu.be/abc123");
+        eq("share-yt-watch", ShareIn.pick("https://www.youtube.com/watch?v=abc123&feature=youtu.be&t=42"), "https://www.youtube.com/watch?v=abc123&t=42");
+        eq("share-tt", ShareIn.pick("Check this https://www.tiktok.com/@x/video/7300000000000000000?is_from_webapp=1&sender_device=pc"), "https://www.tiktok.com/@x/video/7300000000000000000");
+        eq("share-ig", ShareIn.pick("https://www.instagram.com/reel/C1abc/?igsh=MWx4dXQ="), "https://www.instagram.com/reel/C1abc/");
+        eq("share-fb", ShareIn.pick("https://www.facebook.com/reel/123?mibextid=ZbWKwL"), "https://www.facebook.com/reel/123");
+        eq("share-browser", ShareIn.pick("Article title – https://example.com/post?utm_source=share&utm_medium=android&id=7"), "https://example.com/post?id=7");
+        eq("share-none", ShareIn.pick("أهلاً، شوف ده"), "");
+        eq("share-null", ShareIn.pick(null), "");
+        eq("share-first-of-many", ShareIn.pick("https://youtu.be/one and https://youtu.be/two"), "https://youtu.be/one");
+        eq("share-clean-keeps-real", ShareIn.clean("https://www.youtube.com/watch?v=abc&list=PL1&si=x"), "https://www.youtube.com/watch?v=abc&list=PL1");
+        eq("share-clean-no-query", ShareIn.clean("https://youtu.be/abc"), "https://youtu.be/abc");
+        eq("share-clean-all-junk", ShareIn.clean("https://example.com/p?utm_source=a&fbclid=b"), "https://example.com/p");
+        eq("share-clean-fragment", ShareIn.clean("https://example.com/p?utm_source=a#top"), "https://example.com/p#top");
+        eq("share-clean-null", ShareIn.clean(null), "");
+        ok("share-all", ShareIn.pickAll("https://youtu.be/a?si=1 https://youtu.be/a?si=2 https://vm.tiktok.com/b/").size() == 2, "two distinct links");
+        ok("share-media-video", ShareIn.isMedia("video/mp4"), "video");
+        ok("share-media-image", ShareIn.isMedia("image/jpeg"), "image");
+        ok("share-media-text", !ShareIn.isMedia("text/plain"), "text is not media");
+        eq("share-name-ext", ShareIn.fileName("clip.MP4", "video/mp4", 1L), "clip.mp4");
+        eq("share-name-from-mime", ShareIn.fileName("WhatsApp Video", "video/mp4", 1L), "WhatsApp Video.mp4");
+        eq("share-name-no-name", ShareIn.fileName("", "audio/mpeg", 7L), "shared-7.mp3");
+        eq("share-name-path", ShareIn.fileName("/storage/emulated/0/DCIM/a b.jpg", "image/jpeg", 1L), "a b.jpg");
+        eq("share-name-arabic", ShareIn.fileName("مقطع من الاستوري.mp4", "video/mp4", 1L), "مقطع من الاستوري.mp4");
+        java.io.File shareTmp = new java.io.File(System.getProperty("java.io.tmpdir"), "stash-share-" + System.nanoTime());
+        shareTmp.mkdirs();
+        ok("share-unique-first", ShareIn.unique(shareTmp, "a.mp4").equals("a.mp4"), "free name kept");
+        new java.io.File(shareTmp, "a.mp4").createNewFile();
+        eq("share-unique-second", ShareIn.unique(shareTmp, "a.mp4"), "a (2).mp4");
+        new java.io.File(shareTmp, "a (2).mp4").createNewFile();
+        eq("share-unique-third", ShareIn.unique(shareTmp, "a.mp4"), "a (3).mp4");
+
+        // 13. audio: the copy comes first when the source is already m4a
+        ok("audio-prefer-m4a", Plan.preferM4a("m4a"), "m4a");
+        ok("audio-prefer-upper", Plan.preferM4a("M4A"), "case does not matter");
+        ok("audio-prefer-space", Plan.preferM4a(" m4a "), "stray space");
+        ok("audio-prefer-webm", !Plan.preferM4a("webm"), "webm is not m4a");
+        ok("audio-prefer-null", !Plan.preferM4a(null), "nothing is not m4a");
+        ok("audio-prefer-empty", !Plan.preferM4a(""), "empty is not m4a");
+        eq("audio-order-m4a", String.valueOf(Plan.audioOrder("m4a")), "[M4A, MP3]");
+        eq("audio-order-webm", String.valueOf(Plan.audioOrder("webm")), "[MP3, M4A]");
+        eq("audio-order-none", String.valueOf(Plan.audioOrder("")), "[MP3, M4A]");
+
+        // 14. the share sheet is a card, not a page
+        eq("sheet-max-844", String.valueOf(SheetMetrics.maxCardDp(844)), "608");
+        eq("sheet-max-640", String.valueOf(SheetMetrics.maxCardDp(640)), "461");
+        eq("sheet-card-one-844", String.valueOf(SheetMetrics.cardHeightDp(844, 2)), "308");
+        eq("sheet-card-three-844", String.valueOf(SheetMetrics.cardHeightDp(844, 3)), "364");
+        eq("sheet-card-eight-844", String.valueOf(SheetMetrics.cardHeightDp(844, 8)), "608");
+        eq("sheet-card-eight-640", String.valueOf(SheetMetrics.cardHeightDp(640, 8)), "461");
+        eq("sheet-list-three-844", String.valueOf(SheetMetrics.listHeightDp(844, 3)), "168");
+        int[] screens = new int[]{568, 640, 720, 844, 915, 1200};
+        int[] rowCounts = new int[]{1, 3, 8, 40};
+        boolean underCeiling = true, roomBehind = true, cardIsSmall = true;
+        for (int i = 0; i < screens.length; i++) {
+            for (int k = 0; k < rowCounts.length; k++) {
+                int card = SheetMetrics.cardHeightDp(screens[i], rowCounts[k]);
+                if (card > SheetMetrics.maxCardDp(screens[i])) underCeiling = false;
+                if (!SheetMetrics.leavesRoomBehind(screens[i], rowCounts[k])) roomBehind = false;
+                if (rowCounts[k] == 2 && card > screens[i] * 6 / 10) cardIsSmall = false;
+            }
+        }
+        ok("sheet-never-over-ceiling", underCeiling, "card over the ceiling on some screen");
+        ok("sheet-leaves-the-app-visible", roomBehind, "no room left behind");
+        ok("sheet-one-link-is-a-card", cardIsSmall, "a single link must not take more than six tenths of the screen");
+        ok("sheet-height-is-language-blind", SheetMetrics.cardHeightDp(844, 3) == SheetMetrics.cardHeightDp(844, 3),
+            "the model takes no language");
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

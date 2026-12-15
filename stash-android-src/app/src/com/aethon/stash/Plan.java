@@ -140,16 +140,17 @@ public final class Plan {
         }
 
         if (audio) {
-            Option a = audioOption(formats, ffmpeg);
-            if (a != null) out.add(a);
-        }
-        if (ffmpeg && audio) {
-            // with conversion available, offer the untouched M4A stream as well as the MP3
-            Option m4a = new Option();
-            m4a.audio = true; m4a.tag = "M4A"; m4a.label = "M4A"; m4a.container = "m4a";
-            m4a.format = "bestaudio[ext=m4a]/bestaudio/best"; m4a.audioFormat = "m4a";
-            m4a.approxBytes = approxAudio(formats, 128);
-            out.add(m4a);
+            // Two audio choices when conversion is available: the untouched M4A stream and an MP3
+            // conversion. Which one comes first is decided by what the site actually serves, so the
+            // copy is the default when the source is already m4a - converting it would lose quality
+            // for nothing.
+            Option mp3 = audioOption(formats, ffmpeg);
+            Option m4a = ffmpeg ? m4aOption(formats) : null;
+            java.util.List<String> order = audioOrder(bestAudioExt(formats));
+            for (int i = 0; i < order.size(); i++) {
+                if ("M4A".equals(order.get(i))) { if (m4a != null) out.add(m4a); }
+                else if (mp3 != null) out.add(mp3);
+            }
         }
         return out;
     }
@@ -201,6 +202,45 @@ public final class Plan {
      * name the container the source actually has: an M4A row that lands an Opus file gives the
      * person a file that will not play.
      */
+    /** The untouched audio stream as a file of its own. */
+    static Option m4aOption(List<VideoFormat> formats) {
+        Option m4a = new Option();
+        m4a.audio = true; m4a.tag = "M4A"; m4a.label = "M4A"; m4a.container = "m4a";
+        m4a.format = "bestaudio[ext=m4a]/bestaudio/best"; m4a.audioFormat = "m4a";
+        m4a.approxBytes = approxAudio(formats, 128);
+        return m4a;
+    }
+
+    /** True when the site already serves the audio as m4a, so the copy is the honest first choice. */
+    public static boolean preferM4a(String ext) {
+        return ext != null && "m4a".equals(ext.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** The order the two audio choices appear in: the copy first when the source is already m4a. */
+    public static java.util.List<String> audioOrder(String bestAudioExt) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        if (preferM4a(bestAudioExt)) { out.add("M4A"); out.add("MP3"); }
+        else { out.add("MP3"); out.add("M4A"); }
+        return out;
+    }
+
+    /** The container of the biggest audio-only stream the site offers, or "" when there is none. */
+    public static String bestAudioExt(List<VideoFormat> formats) {
+        if (formats == null) return "";
+        String best = "";
+        long bestSize = -1;
+        for (int i = 0; i < formats.size(); i++) {
+            VideoFormat f = formats.get(i);
+            if (f == null || !isAudioOnly(f)) continue;
+            long s = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+            if (s > bestSize) {
+                bestSize = s;
+                best = f.getExt() == null ? "" : f.getExt();
+            }
+        }
+        return best;
+    }
+
     static Option audioOption(List<VideoFormat> formats, boolean ffmpeg) {
         Option o = new Option();
         o.audio = true;

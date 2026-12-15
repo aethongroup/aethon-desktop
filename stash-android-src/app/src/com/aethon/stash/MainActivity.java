@@ -136,19 +136,101 @@ public class MainActivity extends Activity {
     }
 
     private void handleIntentInner(Intent i) {
-        String text = "";
-        if (Intent.ACTION_SEND.equals(i.getAction())) {
+        String action = i.getAction();
+        boolean shared = Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action);
+        String text = null;
+        java.util.List<android.net.Uri> files = new java.util.ArrayList<android.net.Uri>();
+        if (Intent.ACTION_SEND.equals(action)) {
             text = i.getStringExtra(Intent.EXTRA_TEXT);
-            Log.d("STASH", "share intent received");
+            Object stream = i.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (stream instanceof android.net.Uri) files.add((android.net.Uri) stream);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            text = i.getStringExtra(Intent.EXTRA_TEXT);
+            java.util.ArrayList<android.net.Uri> list = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (list != null) for (int k = 0; k < list.size(); k++) {
+                android.net.Uri u = list.get(k);
+                if (u != null) files.add(u);
+            }
         } else if (i.hasExtra(EXTRA_URL)) {
             text = i.getStringExtra(EXTRA_URL);
         }
-        final java.util.List<String> urls = Site.extractAll(text);
-        if (urls.isEmpty()) return;
+        if (shared) Log.d("STASH", "share intent received: " + action + ", files " + files.size());
+        final java.util.List<String> urls = ShareIn.pickAll(text);
+        // A shared video or picture is copied in now: STASH keeps the bytes, not a permission to them.
+        if (!files.isEmpty()) {
+            final java.util.List<android.net.Uri> copy = files;
+            new Thread(new Runnable() {
+                public void run() { saveShared(copy); }
+            }).start();
+        }
+        if (urls.isEmpty()) {
+            // A share with no link in it used to open the home screen with nothing on it, which reads as
+            // the share having been ignored. Say which one it was.
+            if (shared && files.isEmpty()) toast(L10n.t("share.nolink"));
+            return;
+        }
+        // A share opens the compact sheet over whatever he was in, not the full format screen.
         show(0);
         root.post(new Runnable() {
-            public void run() { openLinks(urls); }
+            public void run() { ShareSheet.show(MainActivity.this, urls, shareDone()); }
         });
+    }
+
+    /** Copies shared files into the download folder, in the background, and says where they went. */
+    private void saveShared(final java.util.List<android.net.Uri> uris) {
+        int saved = 0;
+        String last = "";
+        java.io.File dir = Library.root(this);
+        if (!dir.exists()) dir.mkdirs();
+        for (int k = 0; k < uris.size(); k++) {
+            android.net.Uri u = uris.get(k);
+            java.io.InputStream in = null;
+            java.io.OutputStream out = null;
+            try {
+                String mime = getContentResolver().getType(u);
+                String name = ShareIn.unique(dir, ShareIn.fileName(displayName(u), mime, System.currentTimeMillis()));
+                in = getContentResolver().openInputStream(u);
+                if (in == null) continue;
+                out = new java.io.FileOutputStream(new java.io.File(dir, name));
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.flush();
+                saved++;
+                last = name;
+            } catch (Throwable t) {
+                Log.d("STASH", "shared file copy failed: " + t);
+            } finally {
+                try { if (in != null) in.close(); } catch (Throwable t) { }
+                try { if (out != null) out.close(); } catch (Throwable t) { }
+            }
+        }
+        final int count = saved;
+        final String name = last;
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (count == 0) { toast(L10n.t("share.copy_failed")); return; }
+                toast(count == 1 ? L10n.t("share.saved", name) : L10n.t("share.saved_many", String.valueOf(count)));
+                if (shown == 2) show(2);
+            }
+        });
+    }
+
+    /** The name the sharing app gave the file, when it gave one. */
+    private String displayName(android.net.Uri u) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(u, null, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0 && !c.isNull(idx)) return c.getString(idx);
+            }
+        } catch (Throwable t) {
+        } finally {
+            try { if (c != null) c.close(); } catch (Throwable t) { }
+        }
+        String s = u.getLastPathSegment();
+        return s == null ? "" : s;
     }
 
     private FormatSheet.Done goToQueue() {
@@ -168,6 +250,13 @@ public class MainActivity extends Activity {
     }
 
     /** One or many links from the paste box or from a share: a list is a batch, a single link is the usual sheet. */
+    /** What the share sheet reports back: the queue, where the download it just started lives. */
+    private ShareSheet.Done shareDone() {
+        return new ShareSheet.Done() {
+            public void onQueued(Store.Task t) { show(1); }
+        };
+    }
+
     public void openLinks(java.util.List<String> urls) {
         if (urls == null || urls.isEmpty()) { toast(L10n.t("err_link")); return; }
         if (urls.size() > 1) {
