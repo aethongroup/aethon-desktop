@@ -1159,5 +1159,6 @@
  "Press again to erase everything on this device": "Shtypni përsëri për të fshirë gjithçka në këtë pajisje",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Hidhni këtë dhe paneli mbetet bosh: CORTEX tregon vetëm njoftimet e veta, dhe asgjë nga telefoni juaj nuk arrin atë.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Politika e privatësisë dhe kushtet e përdorimit, në anglisht dhe arabisht.",
- "Turn on phone notifications - two screens": "Aktivizoni njoftimet telefonike - dy ekrane"
+ "Turn on phone notifications - two screens": "Aktivizoni njoftimet telefonike - dy ekrane",
+ "This build of CORTEX cannot ask for this permission.": "Ky ndërtim i CORTEX nuk mund të kërkojë këtë leje."
 }

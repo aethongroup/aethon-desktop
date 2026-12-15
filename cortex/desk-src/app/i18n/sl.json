@@ -1160,5 +1160,6 @@
  "Press again to erase everything on this device": "Pritisnite še enkrat, da izbrišete vse na tej napravi",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Preskočite to in plošča ostane prazna: CORTEX prikaže samo svoja obvestila in nič od telefona ne doseže.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Pravilnik o zasebnosti in pogoji uporabe, v angleščini in arabščini.",
- "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Vklopite funkcijo CORTEX v dostopu do obvestil. Če je prikazana siva barva, odprite najprej informacije o aplikaciji: tri točke, nato pa dovolite omejene nastavitve."
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Vklopite funkcijo CORTEX v dostopu do obvestil. Če je prikazana siva barva, odprite najprej informacije o aplikaciji: tri točke, nato pa dovolite omejene nastavitve.",
+ "This build of CORTEX cannot ask for this permission.": "Ta gradnja CORTEX ne more zahtevati tega dovoljenja."
 }

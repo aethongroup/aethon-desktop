@@ -1161,5 +1161,6 @@
  "Press again to erase everything on this device": "Trykk igjen for å slette alt på denne enheten",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Skip dette og panelet forblir tomt: CORTEX viser bare sine egne varsler, og ingenting fra telefonen din når den.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Personvernerklæringen og vilkårene for bruk, på engelsk og arabisk.",
- "Turn on phone notifications - two screens": "Slå på telefonvarslinger - to skjermer"
+ "Turn on phone notifications - two screens": "Slå på telefonvarslinger - to skjermer",
+ "This build of CORTEX cannot ask for this permission.": "Denne byggingen av CORTEX kan ikke be om denne tillatelsen."
 }

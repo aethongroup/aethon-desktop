@@ -1161,5 +1161,6 @@
  "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": "2. Настройкі > Паведамленні > Доступ да паведамленняў > CORTEX > Уключыць, затым Дазволіць.",
  "Press again to erase everything on this device": "Натисніце яшчэ раз, каб выдаліць усё на гэтым прыстроі",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Палітыка прыватнасці і ўмовы карыстання, на англійскай і арабскай мовах. Яны адкрываюцца ў новым вакне.",
- "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Уключыце CORTEX у Настройках доступу да спавяджэнняў. Калі ён затушаваны, спачатку адчыняйце Інфармацыю пра прыкладанне: тры кропкі, а потым дазвольце абмежаваныя настройкі. Пакуль гэта не зроблена, CORTEX паказвае толькі свае ўласныя спавяджэнні."
+ "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Уключыце CORTEX у Настройках доступу да спавяджэнняў. Калі ён затушаваны, спачатку адчыняйце Інфармацыю пра прыкладанне: тры кропкі, а потым дазвольце абмежаваныя настройкі. Пакуль гэта не зроблена, CORTEX паказвае толькі свае ўласныя спавяджэнні.",
+ "This build of CORTEX cannot ask for this permission.": "Гэтая будаўніцтва CORTEX не можа запрашаць пра гэта дазволу."
 }
