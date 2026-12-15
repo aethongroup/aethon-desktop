@@ -1,0 +1,15 @@
+{
+ "why": "Known shortfall for PRISM, measured by tools/release/i18n-key-parity.mjs in its json shape (packs keyed by the English sentence, i18n/en.json as the key space). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
+ "measured": "2026-12-15, i18n-key-parity.mjs --web prism/desk-src/app over 97 pack(s) against 633 English key(s): 2 cell(s) short across 2 string(s). This is the first time PRISM was measured by an instrument that can name a missing key; the earlier count of 2 came from a narrower check.",
+ "owner": "the language lane",
+ "entries": {
+  "Test": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Refresh": {
+   "packs": 1,
+   "class": "keyset_drift"
+  }
+ }
+}
