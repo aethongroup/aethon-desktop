@@ -27,10 +27,6 @@
       "owner": "ferry, Nour and Redline lanes",
       "reason": "Three publishers silent today and not in the baseline: ferry-android-release.yml:release, nur-publish-from-build.yml:publish, redline-android-release.yml:release. Each needs an install measurement or a plain statement that it was not measured."
     },
-    "A generated file matches the sources it is generated from": {
-      "owner": "EON lane",
-      "reason": "eon-android-src/www/eon-open.js differs from what tools/make-open-mark.py --only eon produces from its own PNG: 176 bytes, first difference at byte 1087. A regenerate-and-commit, not a mark bump."
-    },
     "A release guard can tell absent from unreadable": {
       "owner": "every lane that creates a release, and this lane for the self-test",
       "reason": "About a hundred create sites still write a release with a token that cannot tell absent from unreadable, and redline-android-release.yml:245 is the one that started it. The gate's own self-test also reported a non-hermetic case tonight - two legs each said they created the release - which is this lane's to fix first, because a suite that fails when two runs share a repo cannot be trusted to judge anyone else."

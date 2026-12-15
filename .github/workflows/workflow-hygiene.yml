@@ -2034,12 +2034,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: The tools the generators need, installed rather than assumed
-        # make-open-mark needs ImageMagick for some products and Pillow for others; a generator that
-        # cannot run is COULD-NOT-RUN, and a gate that is always COULD-NOT-RUN teaches people to ignore it.
+      - name: The tools the generators need, installed rather than assumed, at a pinned version
+        # Every app make-open-mark writes uses Pillow now, and the version is pinned: the same PNG through
+        # ImageMagick 7.1.2-36 and 7.1.2.18 gives 26384 and 26560 bytes, so an unpinned encoder makes this
+        # gate pass on one machine and fail on another and neither is wrong. Pillow is pinned so the bytes
+        # this check regenerates are the bytes in the tree, whichever runner it lands on. No product uses
+        # the ImageMagick path today; an app that needs it must come with a pinned ImageMagick and say so.
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          python3 -m pip install --quiet --disable-pip-version-check pillow
+          python3 -m pip install --quiet --disable-pip-version-check 'pillow==12.3.0'
       - name: Both directions go red - a hand-edited output, and a source that moved
         if: always()
         run: python3 tools/ci/generated-files.py --self-test

@@ -41,7 +41,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # hand until one drifted: a generated file cannot be a source of truth, so the generator writes every
 # copy in one run and --check fails if any of them disagrees.
 APPS = {
-    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'magick', ('eon-web/eon-open.js',)),
+    # eon: Pillow, not ImageMagick. The committed blob was made with ImageMagick 7.1.2-36 and the CI image
+    # installs 7.1.2.18; from the same PNG the two write 26384 and 26560 bytes, so the generated-files gate
+    # passed in one place and failed in the other and neither was wrong about its own toolchain. Pillow's
+    # encoder is the one this workflow can pin by version, so the blob stops depending on which ImageMagick
+    # the runner happens to have. And eon-web is NOT a copy this generator writes: aethongroup/eon owns web/
+    # and generates its own eon-open.js from its own mark at 303x337 with its own recipe, so writing this
+    # 96px blob over it would break the mirror check that keeps eon-web equal to the pinned commit.
+    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'pil'),
     'lucid': ('lucid-web/lucid-open.js', 'lucid-web/lucid-ball.webp', 'THUMB', 320, 82, 'pil'),
     # cortex: the constant is DEFAULT_MARK, not INLINE_MARK - the live site's own copy of the splash
     # renamed it and the desk tree is vendored from the site, so the generator was looking for a name
@@ -66,7 +73,12 @@ def webp_data_uri(path, size, quality, encoder):
     src = os.path.join(ROOT, path)
     if encoder == 'pil':
         from PIL import Image
-        im = Image.open(src).convert('RGBA').resize((size, size), Image.LANCZOS)
+        # thumbnail, not resize: resize to (size, size) squashes a mark that is not square - EON's is
+        # 303x337 and came out 96x96 under resize against the 86x96 ImageMagick wrote - and a mark that is
+        # stretched by 12% is a different picture, not a different encoding. thumbnail keeps the aspect
+        # ratio and, for a square source like LUCID's and CORTEX's, writes exactly what resize did.
+        im = Image.open(src).convert('RGBA')
+        im.thumbnail((size, size), Image.LANCZOS)
         im.save(tmp, 'WEBP', quality=quality, method=6)
     else:
         subprocess.run(['magick', src, '-resize', '%dx%d' % (size, size),
