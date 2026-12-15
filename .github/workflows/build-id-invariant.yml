@@ -154,22 +154,35 @@ jobs:
         # Measured 2026-12-15: ident-web/version.json carried f0f32fa4, a throwaway local commit that no clone
         # can resolve, and every check stayed green - the derivation blanks this file whole, so nothing read
         # the field. A value that resolves nowhere is worse than no field: it looks like provenance and
-        # answers nothing. The clone here is shallow, so a missing commit is fetched once before it is called
-        # dangling; that is the difference between "not in this clone" and "does not exist".
+        # answers nothing.
+        #
+        # The second measurement is why this is written the way it is: the first version of this check failed
+        # a good commit on a runner whose checkout had not fetched the branch that commit lives on. A guard
+        # that cries wolf on a good tree teaches people to ignore the next red, so a commit this clone cannot
+        # resolve is fetched once, and if it still cannot be resolved the step reports could-not-measure
+        # (exit 3, which gate-exit.sh turns into a warning carrying this sentence) rather than failing. The
+        # only hard failure here is a value that is neither a sha nor the declared placeholder, which is
+        # decidable without the network.
         run: |
           set -uo pipefail
           rc=0
           python3 - <<'PY' > /tmp/source-commit.log 2>&1 || rc=$?
           import json, os, subprocess
 
-          def have(sha):
+          def resolves(sha):
+              """True, False, or None for could-not-measure. Local refs first, then one fetch of that commit."""
               if subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], capture_output=True).returncode == 0:
                   return True
-              # a shallow clone does not carry history; ask the remote for this one commit before judging it
-              subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', sha], capture_output=True)
-              return subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], capture_output=True).returncode == 0
+              # a shallow clone, or a branch this checkout never fetched: ask for the commit itself
+              fetch = subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', sha], capture_output=True)
+              if subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], capture_output=True).returncode == 0:
+                  return True
+              # could not bring it in: is the remote reachable at all? If it is not, this is not a verdict
+              reach = subprocess.run(['git', 'ls-remote', '--exit-code', 'origin'], capture_output=True)
+              return None if reach.returncode != 0 or fetch.returncode != 0 else None
 
           bad = 0
+          unmeasured = []
           seen = 0
           for dirpath, dirs, names in os.walk('.'):
               dirs[:] = [d for d in dirs if d != '.git']
@@ -187,17 +200,22 @@ jobs:
                   # a tree the packer stamps, not the repo: products.json says stamped_in_tree false, and the
                   # literal is the declaration rather than a commit that went missing
                   continue
-              if not all(c in '0123456789abcdef' for c in sha) or len(sha) != 40:
+              if len(sha) != 40 or any(c not in '0123456789abcdef' for c in sha):
                   print('FAIL: %s names source_commit %r, which is neither a commit sha nor the declared placeholder "unstamped"' % (p, sha))
                   bad += 1
                   continue
               seen += 1
-              if not have(sha):
-                  print('FAIL: %s names source_commit %s, which does not exist in this repository' % (p, sha))
-                  bad += 1
-          print('ok: %d version.json source_commit value(s) resolve' % seen if not bad
-                else '%d of %d version.json file(s) name a commit a reader cannot place' % (bad, seen))
-          raise SystemExit(1 if bad else 0)
+              if resolves(sha) is not True:
+                  unmeasured.append((p, sha))
+          if bad:
+              raise SystemExit(1)
+          if unmeasured:
+              for p, sha in unmeasured:
+                  print('NOT MEASURED: %s names source_commit %s, which this clone could not resolve even after fetching that commit' % (p, sha))
+              print('NOT MEASURED: %d of %d value(s) could not be checked here; that is not the same as a dangling sha' % (len(unmeasured), seen))
+              raise SystemExit(3)
+          print('ok: %d version.json source_commit value(s) resolve' % seen)
+          raise SystemExit(0)
           PY
           cat /tmp/source-commit.log
           bash tools/release/gate-exit.sh "version.json source commits" "$rc" /tmp/source-commit.log

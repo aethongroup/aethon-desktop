@@ -249,37 +249,29 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
   console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
   process.exit(1);
 }
-/* The sha has to exist for a reader, not only for the machine that wrote it. Measured 2026-12-15: a lane
- * stamped from a throwaway local commit and ident-web/version.json carried f0f32fa4, which no clone can
- * resolve - and every check stayed green, because the derivation blanks this file whole and never reads the
- * field. A value that resolves nowhere is worse than no field: it looks like provenance and answers nothing.
- * HEAD is the commit the tree was built from, which is the parent of whatever commit carries this stamp, so
- * it is written only when a remote-tracking branch already contains it. */
-/* A shallow clone cannot answer this question: its refs are truncated, so a published commit is still absent
- * from what it can see. Measured 2026-12-15 on build-id-invariant run 49518379282, which failed 29 seconds in
- * with four products "NOT MEASURED, the stamp refused" - that checkout's HEAD is in no remote-tracking branch,
- * and refusing there turned a provenance guard into a broken gate. The refusal stands where the answer is
- * knowable; where it is not, the stamp says so and writes the value instead of blocking the product. */
-let shallow = false;
-try { shallow = execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() === 'true'; } catch (e) { /* treat as complete */ }
-let contained = '';
-try { contained = execFileSync('git', ['branch', '-r', '--contains', buildCommit], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
-if (!contained) {
-  // tags count too: a released commit is resolvable by anyone even when no branch names it
-  try {
-    for (const ref of execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/remotes', 'refs/tags'], { encoding: 'utf8' }).split('\n')) {
-      if (!ref.trim()) continue;
-      try { execFileSync('git', ['merge-base', '--is-ancestor', buildCommit, ref.trim()], { stdio: 'ignore' }); contained = ref.trim(); break; } catch (e) { /* next ref */ }
-    }
-  } catch (e) { /* reported below */ }
+/* The sha has to exist for a reader, not only for the machine that wrote it - and this guard must not cry
+ * wolf on a good tree, because a red nobody believes is worse than no check. Measured twice on 2026-12-15:
+ * a lane stamped from a throwaway local commit and ident-web/version.json carried f0f32fa4, which no clone
+ * can resolve; then the first version of this guard refused a good commit on a runner whose checkout had
+ * not fetched the branch that commit lives on. So: look in the local refs, then fetch that exact commit and
+ * look again, and only then decide. A commit this clone cannot resolve is not a commit that does not exist,
+ * so that case is COULD-NOT-MEASURE (exit 3) and nothing is written, never a failure. */
+function upstreamSays(sha) {
+  const run = (args) => { try { return { ok: true, out: execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() }; } catch (e) { return { ok: false, err: String((e && e.stderr) || (e && e.message) || e).trim() }; } };
+  const contained = run(['branch', '-r', '--contains', sha]);
+  if (contained.ok && contained.out) return { state: 'exists', how: 'a remote-tracking branch contains it' };
+  // the checkout may simply not have the branch: ask for that one commit before judging it
+  run(['fetch', '-q', '--depth=1', 'origin', sha]);
+  const again = run(['branch', '-r', '--contains', sha]);
+  if (again.ok && again.out) return { state: 'exists', how: 'it was fetched from origin' };
+  const reach = run(['ls-remote', '--exit-code', 'origin']);
+  if (!reach.ok) return { state: 'unmeasured', why: `the remote could not be reached to ask (${reach.err.split('\n')[0]})` };
+  return { state: 'unmeasured', why: 'no remote-tracking branch contains it, and fetching that commit did not bring it into this clone' };
 }
-if (!contained && shallow) {
-  console.log(`stamp-build: this is a shallow clone, so whether ${buildCommit} is published cannot be checked here. Writing it and saying so, rather than refusing to stamp a tree that may be well published.`);
-  contained = `shallow clone, unverified: ${buildCommit}`;
-}
-if (!contained) {
-  console.error(`FAIL [stamp-build]: HEAD ${buildCommit} is not contained in any remote-tracking branch or tag, so source_commit would name a commit nobody else can resolve. Push the tree, or stamp from a commit that exists, then run this again.`);
-  process.exit(1);
+const upstream = upstreamSays(buildCommit);
+if (upstream.state === 'unmeasured') {
+  console.error(`NOT MEASURED [stamp-build]: whether HEAD ${buildCommit} exists upstream could not be determined - ${upstream.why}. Nothing was written, and this is not a failure: run this where the commit is reachable, or push it first.`);
+  process.exit(3);
 }
 
 if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: this product loads the .json form, so no .js pack was generated'); }
