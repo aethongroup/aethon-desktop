@@ -84,6 +84,11 @@ on:
         required: false
         default: ''
         type: string
+      source_ref:
+        description: 'The tree to build, as a 40-hex commit, when it is not the one this dispatch runs from. Every job checks it out (linux, windows, mac, finalize, platforms-note) while the tools come from the dispatching commit. Give a commit, not a tag name: a tag is not a branch, and the tip check asks the remote for refs/heads/<ref>.'
+        required: false
+        default: ''
+        type: string
       icon:
         description: 'PNG at 1024, and it cannot be an .ico: assemble.mjs copies this file into build/icon.png and the app itself loads it (main.js sets the window icon from it, splash.html shows it with a relative img src). Every leg builds from it.'
         required: true
