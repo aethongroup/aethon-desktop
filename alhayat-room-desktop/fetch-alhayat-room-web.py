@@ -54,17 +54,16 @@ def _fetch_rules():
 
 excluded, report_exclusions = _fetch_rules()
 
-# No pin yet, on purpose. The host is the site lane's and the page carries no <meta name="build">, so there is
-# nothing to pin: a sha256 taken from a page that can be replaced tomorrow would make every package built on it
-# a wrapper that lies about what it carries. Re-measured 2026-12-15 for the record: 200, 2,012 bytes, sha256
-# cc4fdb01e04da86c755e69ea327b4a826d63da9a719dac43350d010b1ef9b09e - that is what was served then, not a pin.
-# When the page carries its stamp, PINNED_SHA256, PINNED_BYTES and PINNED_STAMP move together in the commit
-# that records the new digest, and the fetch below starts working with no other change. The stamp will read
-# alhayat-room-web-1.5.11: the version moved with the stamp release on purpose, so do not expect 1.5.10 here -
-# pin whatever the host serves once it serves it, and let the number be the page's rather than a wish.
-PINNED_SHA256 = ''
-PINNED_BYTES = 0
-PINNED_STAMP = ''
+# alhayat-room-web-1.5.11, and what stands behind these three numbers:
+#   The site lane deployed the stamp at 17:05Z on 2026-12-15. Measured here immediately after:
+#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 2,066 bytes,
+#   sha256 90c39fa85eb56894dadb905c8f7fc37cee3e16d1436aeabb0cacd9a4a04c488f, and the page's own
+#   <meta name="build"> reads alhayat-room-web-1.5.11. All three values, all three of them.
+#   Before the stamp existed this file pinned nothing and refused every page: a sha256 taken from a page that
+#   could be replaced tomorrow is a wrapper that lies about what it carries.
+PINNED_SHA256 = '90c39fa85eb56894dadb905c8f7fc37cee3e16d1436aeabb0cacd9a4a04c488f'
+PINNED_BYTES = 2066
+PINNED_STAMP = 'alhayat-room-web-1.5.11'
 PRODUCT = 'Al-Hayat Room'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
@@ -126,7 +125,12 @@ def main():
     # <img src="logo.png"> in it, and the Arabic one has placeholder text where a picture goes -
     # and a sample is content the page displays, not a file the page asks for. Scanning script
     # text turned those samples into missing files and failed the build over a lesson.
-    text = re.sub(r'(?is)<script\b[^>]*>.*?</script>', ' ', text)
+    # The BODY goes, the tag stays. Stripping the whole element took the src with it, so an app whose page loads
+    # its code with <script src="app.js"> was packaged without any of it: measured 2026-12-15 on
+    # alhayat-room-web-1.5.11, the fetch produced index.html, three stylesheets, the manifest and one image and
+    # not one .js file, and a wrapper built on that would show a page with no behaviour. Emptying the body keeps
+    # the reason the strip exists - inline script text is content the page displays, not files it asks for.
+    text = re.sub(r'(?is)(<script\b[^>]*>).*?(</script>)', r'\1\2', text)
     text = re.sub(r'(?s)<!--.*?-->', ' ', text)
     refs = set()
     for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
