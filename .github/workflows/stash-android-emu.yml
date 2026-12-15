@@ -66,6 +66,21 @@ on:
         required: false
         default: '853476234'
         type: string
+      arm64_probe:
+        description: 'Boot an arm64-v8a guest on an arm64 runner and put the APK the feed points to on it. This is a probe of the machine, not a gate: it measures no product row.'
+        required: false
+        default: false
+        type: boolean
+      shipping_asset_id:
+        description: 'Release asset id of the APK the feed points to - the arm64 build a person would actually install. Default 886393408 is stash.apk on stash-android-v1.1.5.'
+        required: false
+        default: '886393408'
+        type: string
+      shipping_sha256:
+        description: 'sha256 the shipping APK must have before it is installed on anything.'
+        required: false
+        default: '0fd656af6d06f75bab2f7efd7f43f191df1f2191bd54d5bc87586c9ce130e50b'
+        type: string
 permissions:
   # The test APK lives on a draft release, and a draft's assets are only readable with write access:
   # with read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
@@ -81,6 +96,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   emu:
+    # An arm64 probe dispatch asks one question about the machine and measures no product row, so it must
+    # not also spend an x86_64 emulator on a gate whose rows nobody asked for.
+    if: ${{ !inputs.arm64_probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
@@ -295,3 +313,75 @@ jobs:
           fi
           echo "DELIVERED: ${#FRAMES[@]} frame(s) to https://github.com/$EVIDENCE_REPO/releases/tag/$TAG"
           GH_TOKEN="$PICK" gh release view "$TAG" -R "$EVIDENCE_REPO" --json assets --jq '.assets[] | "  asset \(.name) \(.size) bytes"' 2>/dev/null || true
+
+  # ---- the machine his phone actually is -----------------------------------------------------------
+  # The job above runs an x86_64 guest and installs an x86_64 test build, because STASH is the only product
+  # in this fleet whose APK carries native libraries and its shipping build packs arm64-v8a and armeabi-v7a
+  # only (run 49254007982: INSTALL_FAILED_NO_MATCHING_ABIS). So every green that gate produces is a green
+  # about a build he will never install, which makes it a measurement of the wrong subject.
+  #
+  # This job asks the question that has to be answered first: can this repository boot an arm64-v8a guest
+  # at all, and does the APK the feed points to install and launch on it? It is a probe of the machine and
+  # not a gate - it measures no product row, and a green here is only permission to move the gate onto this
+  # machine. Nothing about STASH may be reported from it.
+  arm64-probe:
+    if: ${{ inputs.arm64_probe }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: What this machine is
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "uname -m: $(uname -m)"
+          echo "cpus: $(nproc), memory: $(free -m | awk '/^Mem:/ {print $2}') MB"
+          if [ -e /dev/kvm ]; then
+            echo "PASS: /dev/kvm is present, so an arm64 guest can be hardware-accelerated ($(ls -l /dev/kvm))"
+          else
+            echo "NOT MEASURED: this runner exposes no /dev/kvm, so an arm64 guest would run fully emulated and the boot below is the only thing that can say whether that is fast enough"
+          fi
+          grep -m1 'Features' /proc/cpuinfo | cut -c1-120 || true
+      - name: Fetch the APK the feed points to, and hold it to its digest
+        shell: bash
+        env:
+          # release-guard-ok: this job reads one release asset and writes nothing anywhere; it has no publish step at all
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ASSET="${{ inputs.shipping_asset_id }}"
+          WANT="${{ inputs.shipping_sha256 }}"
+          if ! gh api -H "Accept: application/octet-stream" "/repos/${{ github.repository }}/releases/assets/$ASSET" > shipping.apk 2>/tmp/fetch.err; then
+            echo "COULD-NOT-RUN: release asset $ASSET could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed on the arm64 guest"
+            exit 3
+          fi
+          GOT=$(sha256sum shipping.apk | cut -d' ' -f1)
+          echo "shipping apk: $(stat -c%s shipping.apk) bytes sha256 $GOT"
+          case "$GOT" in
+            "$WANT"*) echo "PASS: this is the build the feed points to ($WANT)" ;;
+            *) echo "FAIL: the asset is $GOT, not $WANT, so this is not the build a person would install"; exit 1 ;;
+          esac
+      - name: Boot an arm64-v8a guest and put the shipping APK on it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set -uo pipefail
+            echo "guest abi: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            echo "guest sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            if ! adb install -r shipping.apk > /tmp/install.txt 2>&1; then
+              echo "FAIL: the APK the feed points to did not install on an arm64-v8a guest: $(tail -3 /tmp/install.txt)"
+              exit 1
+            fi
+            echo "PASS: the shipping APK installed on an arm64-v8a guest"
+            adb shell am start -n com.aethon.stash/.MainActivity > /dev/null 2>&1 || true
+            sleep 10
+            echo "in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+            echo "app pid: $(adb shell pidof com.aethon.stash | tr -d '\r')"
