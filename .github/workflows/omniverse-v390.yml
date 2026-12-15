@@ -98,7 +98,7 @@ jobs:
             || { echo "COULD-NOT-RUN: could not establish or create omniverse-desktop-v3.9.0"; exit 3; }
   mac:
     needs: publish
-    runs-on: macos-13
+    runs-on: macos-15-intel
     steps:
       - uses: actions/setup-node@v4
         with:
