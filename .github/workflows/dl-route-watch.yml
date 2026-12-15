@@ -169,61 +169,61 @@ jobs:
           node tools/release/assert-required-rows.mjs /tmp/site-feed.json || ROWS_RC=$?
           echo "required-rows: exit $ROWS_RC (0 every row still there, 1 a row is gone or the web rule broke, 3 could not measure)"
           python3 - <<'PY'
-          import json, re
-          d = json.load(open('/tmp/site-feed.json'))
-          # The feed keys products by their canonical name, but the site also publishes a route under
-          # each historical alias (sentrix -> ident), and an install from before the rename calls that
-          # name. Read the alias table from the router itself so a new alias cannot be silently
-          # unchecked, and copy the canonical product's rules under it.
-          src = open('tools/release/datum-dl-worker/worker.js').read()
-          m = re.search(r'var ALIASES = \{([^}]*)\}', src)
-          aliases = dict(re.findall(r'([A-Za-z0-9_]+)\s*:\s*"([A-Za-z0-9_-]+)"', m.group(1))) if m else {}
-          out = []
-          skipped = []
-          by_product = {}
-          # The row's url is our own /gh door, and on 2026-12-12 it started naming the DATUM host
-          # rather than the router's. This filter still required DL_WORKER_HOST, so every row was
-          # skipped and the run failed with "the site's own feed yielded only 0 rules" while the feed
-          # was perfect. Both hosts serve the same path; a check pinned to one of them goes red the
-          # day the address moves, for a reason that has nothing to do with any route.
-          GH = r'https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/'
-          # Since 2026-12-14 a /dl rule names the release asset itself, so a feed row is one of two
-          # shapes and both are correct. This filter knew only the door, skipped every row and failed
-          # with "the site's own feed yielded only 0 rules" on a feed that was perfect.
-          ASSET = r'https://github\.com/aethongroup/[^/]+/releases/download/'
-          for prod, body in (d.get('products') or {}).items():
-              rows = []
-              for os_, v in (body.get('platforms') or {}).items():
-                  u = str(v.get('url') or '')
-                  if not (re.match(GH, u) or re.match(ASSET, u)):
-                      skipped.append('%s/%s %s' % (prod, os_, u[:70]))
-                      continue
-                  rows.append((os_, u))
-                  out.append('/dl/%s/%s %s' % (prod, os_, u))
-                  # /dl hands a person the bytes through our Worker; /latest names the release asset
-                  # itself, because the Worker's own /latest route answers with a 302 to exactly that
-                  # address. Both are correct, and expecting the /gh/ shape for /latest is what made
-                  # this watch report 72 of 144 routes broken on 2026-12-11 for five hours after the
-                  # generator had been changed to name GitHub on purpose (69c5bb1a). Same rule as the
-                  # publisher's gate: the /gh/ shape for the links a person is handed, the GitHub
-                  # asset for the /latest rule, mapped from the feed row rather than guessed.
-                  direct = u if re.match(ASSET, u) else re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
-                                  r'https://github.com/\1/\2/releases/download/\3/\4', u)
-                  out.append('/latest/%s/%s %s' % (prod, os_, direct))
-              by_product[prod] = rows
-          alias_rules = 0
-          for alias, target in aliases.items():
-              for os_, u in by_product.get(target, []):
-                  out.append('/dl/%s/%s %s' % (alias, os_, u))
-                  out.append('/latest/%s/%s %s' % (alias, os_, re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
-                                  r'https://github.com/\1/\2/releases/download/\3/\4', u)))
-                  alias_rules += 1
-          open('/tmp/rules.txt', 'w').write(''.join(l + '\n' for l in out))
-          print('rules the site says it serves: %d, of which %d under %d alias name(s)' % (len(out), alias_rules, len(aliases)))
-          if skipped:
-              # Zero is a sentence about this check or a sentence about the feed, and only these
-              # lines tell the two apart.
-              print('skipped %d row(s) whose url is neither the release asset nor our /gh door: %s' % (len(skipped), '; '.join(skipped[:3])))
+                    import json, re
+                    d = json.load(open('/tmp/site-feed.json'))
+                    # The feed keys products by their canonical name, but the site also publishes a route under
+                    # each historical alias (sentrix -> ident), and an install from before the rename calls that
+                    # name. Read the alias table from the router itself so a new alias cannot be silently
+                    # unchecked, and copy the canonical product's rules under it.
+                    src = open('tools/release/datum-dl-worker/worker.js').read()
+                    m = re.search(r'var ALIASES = \{([^}]*)\}', src)
+                    aliases = dict(re.findall(r'([A-Za-z0-9_]+)\s*:\s*"([A-Za-z0-9_-]+)"', m.group(1))) if m else {}
+                    out = []
+                    skipped = []
+                    by_product = {}
+                    # The row's url is our own /gh door, and on 2026-12-12 it started naming the DATUM host
+                    # rather than the router's. This filter still required DL_WORKER_HOST, so every row was
+                    # skipped and the run failed with "the site's own feed yielded only 0 rules" while the feed
+                    # was perfect. Both hosts serve the same path; a check pinned to one of them goes red the
+                    # day the address moves, for a reason that has nothing to do with any route.
+                    GH = r'https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/'
+                    # Since 2026-12-14 a /dl rule names the release asset itself, so a feed row is one of two
+                    # shapes and both are correct. This filter knew only the door, skipped every row and failed
+                    # with "the site's own feed yielded only 0 rules" on a feed that was perfect.
+                    ASSET = r'https://github\.com/aethongroup/[^/]+/releases/download/'
+                    for prod, body in (d.get('products') or {}).items():
+                        rows = []
+                        for os_, v in (body.get('platforms') or {}).items():
+                            u = str(v.get('url') or '')
+                            if not (re.match(GH, u) or re.match(ASSET, u)):
+                                skipped.append('%s/%s %s' % (prod, os_, u[:70]))
+                                continue
+                            rows.append((os_, u))
+                            out.append('/dl/%s/%s %s' % (prod, os_, u))
+                            # /dl hands a person the bytes through our Worker; /latest names the release asset
+                            # itself, because the Worker's own /latest route answers with a 302 to exactly that
+                            # address. Both are correct, and expecting the /gh/ shape for /latest is what made
+                            # this watch report 72 of 144 routes broken on 2026-12-11 for five hours after the
+                            # generator had been changed to name GitHub on purpose (69c5bb1a). Same rule as the
+                            # publisher's gate: the /gh/ shape for the links a person is handed, the GitHub
+                            # asset for the /latest rule, mapped from the feed row rather than guessed.
+                            direct = u if re.match(ASSET, u) else re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                                            r'https://github.com/\1/\2/releases/download/\3/\4', u)
+                            out.append('/latest/%s/%s %s' % (prod, os_, direct))
+                        by_product[prod] = rows
+                    alias_rules = 0
+                    for alias, target in aliases.items():
+                        for os_, u in by_product.get(target, []):
+                            out.append('/dl/%s/%s %s' % (alias, os_, u))
+                            out.append('/latest/%s/%s %s' % (alias, os_, re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                                            r'https://github.com/\1/\2/releases/download/\3/\4', u)))
+                            alias_rules += 1
+                    open('/tmp/rules.txt', 'w').write(''.join(l + '\n' for l in out))
+                    print('rules the site says it serves: %d, of which %d under %d alias name(s)' % (len(out), alias_rules, len(aliases)))
+                    if skipped:
+                        # Zero is a sentence about this check or a sentence about the feed, and only these
+                        # lines tell the two apart.
+                        print('skipped %d row(s) whose url is neither the release asset nor our /gh door: %s' % (len(skipped), '; '.join(skipped[:3])))
           PY
           RULES=$(wc -l < /tmp/rules.txt)
           test "$ROWS_RC" = 0 || { echo "FAIL: the required-row assertion did not pass (exit $ROWS_RC, printed above), so this run covered fewer rows than the feed carried on 2026-12-13 and its greens do not speak for the ones that went missing"; exit 1; }
@@ -434,116 +434,171 @@ jobs:
           # release published before it and missing is a failure, no window involved. And a feed
           # older than thirty minutes with newer releases waiting means the refresh itself is broken.
           python3 - <<'PY'
-          import json
-          from datetime import datetime, timezone
-          site = json.load(open('/tmp/site-feed.json'))
-          fresh = json.load(open('/tmp/dl/versions.json'))
-          gen = site.get('generated') or ''
-          if not gen:
-              print('FAIL: the site feed carries no generated stamp, so nothing can be dated')
-              raise SystemExit(1)
-          when = datetime.fromisoformat(gen.replace('Z', '+00:00'))
-          age_min = (datetime.now(timezone.utc) - when).total_seconds() / 60
-          missing, waiting = [], []
-          for prod, body in (fresh.get('products') or {}).items():
-              for os_, v in (body.get('platforms') or {}).items():
-                  s = ((site.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
-                  if s.get('url') == v.get('url'):
-                      continue
-                  pub = v.get('published') or ''
-                  (waiting if pub and pub > gen else missing).append(
-                      '%s/%s: site serves %s, newest %s published %s' % (prod, os_, s.get('version'), v.get('version'), pub or 'unknown'))
-          print('site feed generated %s (%.1f min ago); %d platform(s) waiting on a newer release' % (gen, age_min, len(waiting)))
-          for w in waiting:
-              print('  lagging: ' + w)
-          if missing:
-              print('FAIL: these releases were already published when the site feed was generated, so the site is missing them:')
-              for m in missing:
-                  print('  ' + m)
-              raise SystemExit(1)
-          if waiting and age_min > 30:
-              # Before calling the refresh broken, read the same document past the edge cache. On 13 Dec
-              # at 04:47 this step failed with "the refresh is not running" while the origin had already
-              # regenerated the feed at 04:45:26 and the refresh itself was in flight (runs 1188, 1189):
-              # the edge was still serving the 03:19 copy. A red that names the wrong cause sends
-              # somebody to restart a cron that is running, so the second read decides this.
-              import os, subprocess, time
-              origin = None
-              try:
-                  origin = json.loads(subprocess.run(
-                      ['curl', '-fsS', '--max-time', '20',
-                       os.environ['SITE'].rstrip('/') + '/versions.json?cb=%d' % int(time.time())],
-                      capture_output=True, text=True, check=True).stdout)
-              except Exception as e:
-                  print('note: the cache-busted read of the origin failed (%s), so only the edge copy is known' % e)
-              ogen = (origin or {}).get('generated') or ''
-              if ogen and ogen > gen:
-                  owhen = datetime.fromisoformat(ogen.replace('Z', '+00:00'))
-                  oage = (datetime.now(timezone.utc) - owhen).total_seconds() / 60
-                  owaiting = []
-                  for prod, body in (origin.get('products') or {}).items():
-                      for os_, v in (body.get('platforms') or {}).items():
-                          s = ((origin.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
-                          if s.get('url') == v.get('url'):
-                              continue
-                          pub = v.get('published') or ''
-                          if pub and pub > ogen:
-                              owaiting.append('%s/%s published %s' % (prod, os_, pub))
-                  if oage <= 30:
-                      print('ok: the edge served a feed generated %s; the origin already has %s (%.1f min old)%s - propagation lag, not a stopped refresh' % (gen, ogen, oage, (', waiting on ' + ', '.join(owaiting)) if owaiting else ' with nothing waiting'))
-                      raise SystemExit(0)
-                  print('the origin feed is behind too: generated %s (%.1f min old), waiting on %s' % (ogen, oage, ', '.join(owaiting) or 'nothing'))
-              print('FAIL: the feed is %.0f minutes old with releases waiting, and a cache-busted read of the origin did not clear it, so the refresh is not running' % age_min)
-              raise SystemExit(1)
-          print('ok: the site feed is current, or waiting on releases it cannot have yet')
+                    import json
+                    from datetime import datetime, timezone
+                    site = json.load(open('/tmp/site-feed.json'))
+                    fresh = json.load(open('/tmp/dl/versions.json'))
+                    gen = site.get('generated') or ''
+                    if not gen:
+                        print('FAIL: the site feed carries no generated stamp, so nothing can be dated')
+                        raise SystemExit(1)
+                    when = datetime.fromisoformat(gen.replace('Z', '+00:00'))
+                    age_min = (datetime.now(timezone.utc) - when).total_seconds() / 60
+                    missing, waiting = [], []
+                    for prod, body in (fresh.get('products') or {}).items():
+                        for os_, v in (body.get('platforms') or {}).items():
+                            s = ((site.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
+                            if s.get('url') == v.get('url'):
+                                continue
+                            pub = v.get('published') or ''
+                            (waiting if pub and pub > gen else missing).append(
+                                '%s/%s: site serves %s, newest %s published %s' % (prod, os_, s.get('version'), v.get('version'), pub or 'unknown'))
+                    print('site feed generated %s (%.1f min ago); %d platform(s) waiting on a newer release' % (gen, age_min, len(waiting)))
+                    for w in waiting:
+                        print('  lagging: ' + w)
+                    if missing:
+                        print('FAIL: these releases were already published when the site feed was generated, so the site is missing them:')
+                        for m in missing:
+                            print('  ' + m)
+                        raise SystemExit(1)
+                    if waiting and age_min > 30:
+                        # Before calling the refresh broken, read the same document past the edge cache. On 13 Dec
+                        # at 04:47 this step failed with "the refresh is not running" while the origin had already
+                        # regenerated the feed at 04:45:26 and the refresh itself was in flight (runs 1188, 1189):
+                        # the edge was still serving the 03:19 copy. A red that names the wrong cause sends
+                        # somebody to restart a cron that is running, so the second read decides this.
+                        import os, subprocess, time
+                        origin = None
+                        try:
+                            origin = json.loads(subprocess.run(
+                                ['curl', '-fsS', '--max-time', '20',
+                                 os.environ['SITE'].rstrip('/') + '/versions.json?cb=%d' % int(time.time())],
+                                capture_output=True, text=True, check=True).stdout)
+                        except Exception as e:
+                            print('note: the cache-busted read of the origin failed (%s), so only the edge copy is known' % e)
+                        ogen = (origin or {}).get('generated') or ''
+                        if ogen and ogen > gen:
+                            owhen = datetime.fromisoformat(ogen.replace('Z', '+00:00'))
+                            oage = (datetime.now(timezone.utc) - owhen).total_seconds() / 60
+                            owaiting = []
+                            for prod, body in (origin.get('products') or {}).items():
+                                for os_, v in (body.get('platforms') or {}).items():
+                                    s = ((origin.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
+                                    if s.get('url') == v.get('url'):
+                                        continue
+                                    pub = v.get('published') or ''
+                                    if pub and pub > ogen:
+                                        owaiting.append('%s/%s published %s' % (prod, os_, pub))
+                            if oage <= 30:
+                                print('ok: the edge served a feed generated %s; the origin already has %s (%.1f min old)%s - propagation lag, not a stopped refresh' % (gen, ogen, oage, (', waiting on ' + ', '.join(owaiting)) if owaiting else ' with nothing waiting'))
+                                raise SystemExit(0)
+                            print('the origin feed is behind too: generated %s (%.1f min old), waiting on %s' % (ogen, oage, ', '.join(owaiting) or 'nothing'))
+                        print('FAIL: the feed is %.0f minutes old with releases waiting, and a cache-busted read of the origin did not clear it, so the refresh is not running' % age_min)
+                        raise SystemExit(1)
+                    print('ok: the site feed is current, or waiting on releases it cannot have yet')
           PY
 
       - name: The feeds are the documents they claim to be
         run: |
           set -euo pipefail
           rm -f /tmp/feed-failures.txt
-          N=0
-          for f in /tmp/dl/version/*.json; do
-            name=$(basename "$f" .json)
-            # Read the document the site actually serves for this product, not /version/<product>.
-            # On 2026-12-12 this step failed every product at once - "feeds read: 0", fourteen lines of
-            # "/version/<name> answered , not JSON" - because datum-dl 302s /version/<product> to the
-            # Worker and a 302 has no body and no content type. The router serves that path as JSON;
-            # the site's own per-product document is its entry in /versions.json, which is fetched
-            # above and is what a person following the site's feed reads. Judging the generated tree
-            # against the site's own document is the question this step is named for.
-            if ! jq -e --arg n "$name" '.products[$n]' /tmp/site-feed.json > /tmp/feed.json 2>/dev/null; then
-              echo "/versions.json carries no document for $name" >> /tmp/feed-failures.txt
-              continue
-            fi
-            # Status and content-type are not the document: parse it and check the shape an
-            # installed app reads, so a page served with a json header cannot pass.
-            python3 - "$name" <<'PY' >> /tmp/feed-failures.txt 2>&1 || true
-          import json,sys
-          name=sys.argv[1]
+          # What a row may name moved on 2026-12-13 and this step did not move with it. An updater's
+          # row now names the release asset itself, because a Worker request per update check died
+          # with the account's allowance at 12:18Z on the 13th; the door is written beside it as
+          # `door`; and a repository that is not reachable without our token keeps the door as its
+          # url. This step still required the opposite - "no link we hand out is raw GitHub" - so on
+          # 2026-12-15 06:22 it failed all 15 products at once, every row of a feed that was correct,
+          # which is the same shape of false red this step's own history records for 2026-12-12.
+          # The route step in this same workflow learned both shapes on 2026-12-14 and accepts them.
+          # This is that rule, here, with the fallback made a condition instead of a comment: a row
+          # that names the asset must also carry the door for the same tag and file, so a raw GitHub
+          # path is never the only address a row hands out.
+          python3 - /tmp/site-feed.json /tmp/feed-failures.txt <<'PY'
+          import json, re, sys
+
+          DOOR = re.compile(r'^https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$')
+          ASSET = re.compile(r'^https://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$')
+
+          def problems(name, d):
+              out = []
+              if 'product' not in d or 'generated' not in d:
+                  out.append('/version/%s is missing product or generated' % name)
+              for os_, v in (d.get('platforms') or {}).items():
+                  u = str(v.get('url') or '')
+                  asset, door_m = ASSET.match(u), DOOR.match(u)
+                  if not u.startswith('https://'):
+                      out.append('/version/%s does not hand out an https address for %s: %s' % (name, os_, u))
+                  elif 'githubusercontent.com' in u:
+                      out.append('/version/%s hands out a codeload/objects address, which is not the release asset a person can fetch later, for %s: %s' % (name, os_, u))
+                  elif asset and asset.group(1) != 'aethongroup':
+                      out.append('/version/%s hands out a release asset on a repository that is not ours for %s: %s' % (name, os_, u))
+                  elif asset:
+                      door = str(v.get('door') or '')
+                      dm = DOOR.match(door)
+                      if not dm:
+                          out.append('/version/%s names the release asset for %s but carries no door beside it, so the address under our own name is not in the row: %s' % (name, os_, u))
+                      elif (dm.group(2), dm.group(3), dm.group(4)) != (asset.group(2), asset.group(3), asset.group(4)):
+                          out.append('/version/%s carries a door for a different build than its url for %s: door %s, url %s' % (name, os_, door, u))
+                  elif not door_m:
+                      out.append('/version/%s hands out an address that is neither the release asset nor our /gh door for %s: %s' % (name, os_, u))
+                  # A web line with no release behind it points at the live app and has no file to name.
+                  # That is the documented shape, not a missing file.
+                  if not v.get('file') and not (os_ == 'web' and not v.get('tag')):
+                      out.append('/version/%s names no file for %s' % (name, os_))
+              return out
+
+          # The rule above has to be able to fail before it is allowed to pass anything. Each case is a row a
+          # person could be handed, and the finding it must produce; None means a correct row.
+          DOOR_OK = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.42/FORGE-Setup.exe'
+          ASSET_OK = 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.42/FORGE-Setup.exe'
+          def doc(url, **extra):
+              row = {'version': '1.0.42', 'tag': 'forge-desktop-v1.0.42', 'file': 'FORGE-Setup.exe', 'url': url}
+              row.update(extra)
+              return {'product': 'forge', 'generated': '2026-12-15T00:00:00.000Z', 'platforms': {'windows': row}}
+          cases = [
+              ('the asset with the door that names the same build', doc(ASSET_OK, door=DOOR_OK), None),
+              ('the door alone, for a repository that is not public', doc(DOOR_OK), None),
+              ('the asset with no door beside it', doc(ASSET_OK), 'carries no door beside it'),
+              ('the asset with a door for a different tag', doc(ASSET_OK, door=DOOR_OK.replace('v1.0.42', 'v1.0.41')), 'door for a different build'),
+              ('a plain http address', doc('http://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.42/FORGE-Setup.exe'), 'does not hand out an https address'),
+              ('a codeload address', doc('https://objects.githubusercontent.com/github-production-release-asset-2e65be/1?X-Amz-Signature=x'), 'codeload/objects address'),
+              ('a repository that is not ours', doc('https://github.com/someone-else/x/releases/download/v1/FORGE-Setup.exe', door=DOOR_OK), 'not ours'),
+              ('a host that is not ours', doc('https://example.invalid/forge.exe'), 'neither the release asset nor our /gh door'),
+              ('a row that names no file', doc(ASSET_OK, door=DOOR_OK, file=''), 'names no file'),
+          ]
+          bad = []
+          for label, d, want in cases:
+              got = problems('forge', d)
+              if want is None:
+                  if got:
+                      bad.append('%s: expected no finding, got %r' % (label, got))
+              elif not any(want in g for g in got):
+                  bad.append('%s: expected a finding containing %r, got %r' % (label, want, got))
+          web = {'product': 'prism', 'generated': '2026-12-15T00:00:00.000Z',
+                 'platforms': {'web': {'version': 'c29e58d', 'url': DOOR_OK}}}
+          if problems('prism', web):
+              bad.append('a web row with no release behind it is the documented shape and must pass: %r' % problems('prism', web))
+          if bad:
+              print('FAIL: the feed-row rule cannot tell a correct row from a broken one, so nothing below was asserted')
+              for b in bad:
+                  print('  ' + b)
+              sys.exit(1)
+          print('feed-row self-test: %d planted cases and the documented web shape, all judged as expected' % len(cases))
+
           try:
-              d=json.load(open('/tmp/feed.json'))
+              feed = json.load(open(sys.argv[1]))
           except Exception as e:
-              print(f'/version/{name} is not parseable JSON: {e}')
-              sys.exit(0)
-          if 'product' not in d or 'generated' not in d:
-              print(f'/version/{name} is missing product or generated')
-          for os_, v in (d.get('platforms') or {}).items():
-              u = str(v.get('url',''))
-              # Ours means https and not GitHub. Until the router took the routes this check required
-              # a github.com url; it still did on 9 Dec and failed every entry in the feed for being
-              # correct. Naming github.com rather than one exact host keeps this true if the host
-              # changes again, and it is the property that matters: no link we hand out is raw GitHub.
-              if not u.startswith('https://') or 'github.com' in u or 'githubusercontent.com' in u:
-                  print(f'/version/{name} hands out a url that is not ours for {os_}: {u}')
-              # A web line with no release behind it points at the live app and has no file to name.
-              # That is the documented shape, not a missing file.
-              if not v.get('file') and not (os_ == 'web' and not v.get('tag')):
-                  print(f'/version/{name} names no file for {os_}')
+              print('CANNOT MEASURE: the site feed could not be read (%s), so no row was judged' % e)
+              sys.exit(3)
+          products = feed.get('products') or {}
+          failures = []
+          for name, d in products.items():
+              failures.extend(problems(name, d))
+          with open(sys.argv[2], 'w') as f:
+              for line in failures:
+                  f.write(line + '\n')
+          print('feeds read: %d' % len(products))
           PY
-            N=$((N+1))
-          done
-          echo "feeds read: $N"
           if [ -s /tmp/feed-failures.txt ]; then
             echo "FAIL: the feeds are not the documents they claim to be:"
             cat /tmp/feed-failures.txt
