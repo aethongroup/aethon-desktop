@@ -74,7 +74,13 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: false,
+      /* The page runs in an iframe, and a preload script only reaches the main frame unless this is
+       * set - which is why the bridge was undefined inside FERRY's own page and the native file
+       * picker, the settings save and the update check could not run on a computer at all. Node
+       * stays off in every frame and context isolation stays on: a subframe gets the same four
+       * bridge calls the shell page gets, and nothing else. */
+      nodeIntegrationInSubFrames: true
     }
   });
   win.setTitle('FERRY by DATUM');
@@ -116,6 +122,38 @@ ipcMain.handle('ferry:pick', async () => {
     } catch (e) { /* a file we cannot copy is not offered */ }
   }
   return n;
+});
+
+/* The settings file the page offers to save, written where the app keeps its data and named back to
+ * the person in the toast. Synchronous because the page prints the answer as a string. */
+ipcMain.on('ferry:settings', (e, json) => {
+  try {
+    const dir = process.env.FERRY_DATA || path.join(app.getPath('userData'), 'ferry');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'settings.json');
+    fs.writeFileSync(file, String(json || '{}'));
+    e.returnValue = file;
+  } catch (err) {
+    e.returnValue = '';
+  }
+});
+
+/* The update feed, asked for by the page and answered in the page's own words through window.__upd -
+ * the same contract the phone uses, so there is one update path rather than a second one per
+ * platform. The frame that asked is the one that hears the answer, because the page runs in the
+ * shell's iframe. */
+ipcMain.on('ferry:update', async (e, url) => {
+  const reply = (code) => { try { e.senderFrame.executeJavaScript(code); } catch (err) {} };
+  if (!url || !/^https?:\/\//i.test(String(url))) return reply("window.__upd && window.__upd('nofeed')");
+  try {
+    const res = await fetch(String(url), { redirect: 'follow' });
+    if (!res.ok) return reply("window.__upd && window.__upd('nofeed')");
+    const body = await res.text();
+    JSON.parse(body);
+    reply('window.__upd && window.__upd(\'feed\', ' + JSON.stringify(JSON.stringify(JSON.parse(body))) + ')');
+  } catch (err) {
+    reply("window.__upd && window.__upd('nofeed')");
+  }
 });
 
 ipcMain.handle('ferry:port', () => port);
