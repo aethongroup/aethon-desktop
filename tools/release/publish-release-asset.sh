@@ -379,9 +379,9 @@ fi
 # has no gh fails with whatever gh's absence happens to print ("command not found" inside a pipeline,
 # or an empty release that reads as "no release tagged X"), and the caller has to work out which of the
 # two it was. A missing tool is not a verdict about a release.
-command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: gh is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
-command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: jq is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
-command -v sha256sum >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: sha256sum is not on PATH, so no file could be hashed and nothing was published"; exit 3; }
+command -v gh >/dev/null 2>&1 || { echo "::error::COULD-NOT-RUN [publish-asset]: gh is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "::error::COULD-NOT-RUN [publish-asset]: jq is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
+command -v sha256sum >/dev/null 2>&1 || { echo "::error::COULD-NOT-RUN [publish-asset]: sha256sum is not on PATH, so no file could be hashed and nothing was published"; exit 3; }
 
 tag="${1:?usage: publish-release-asset.sh <tag> <file> [<file> ...] [--require-exact]}"
 shift
@@ -400,7 +400,7 @@ for _a in "$@"; do
   esac
 done
 set -- ${_files[@]+"${_files[@]}"}
-[ "$#" -ge 1 ] || { echo "FAIL [publish-asset]: no files named"; exit 2; }
+[ "$#" -ge 1 ] || { echo "::error::FAIL [publish-asset]: no files named"; exit 2; }
 repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 
 # --- two legs, two files, one name: refuse before the upload rather than after it --------------------
@@ -417,7 +417,7 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 #      standing in for another's, and the fix is the same: one combined list, or one per leg.
 _dupe=$(for f in "$@"; do basename "$f"; done | sort | uniq -d | head -1)
 if [ -n "$_dupe" ]; then
-  echo "FAIL [publish-asset]: two files in this invocation are both named $_dupe, and an asset name is unique on a release, so uploading both would collide and abort the batch:"
+  echo "::error::FAIL [publish-asset]: two files in this invocation are both named $_dupe, and an asset name is unique on a release, so uploading both would collide and abort the batch:"
   for f in "$@"; do [ "$(basename "$f")" = "$_dupe" ] && echo "  $f"; done
   echo "  Name each leg's list for its leg (SHA256SUMS-linux.txt, SHA256SUMS-windows.txt), or upload one combined list built from the release itself with tools/release/sums.sh. Nothing was uploaded."
   exit 1
@@ -432,7 +432,7 @@ for f in "$@"; do
   _others=$(for g in "$@"; do n=$(basename "$g"); if [ "$n" != "SHA256SUMS.txt" ]; then if [ "${n%.sha256}" = "$n" ]; then echo "$n"; fi; fi; done | sort)
   _missing=$(comm -13 <(printf '%s\n' "$_listed") <(printf '%s\n' "$_others") | grep . || true)
   if [ -n "$_missing" ]; then
-    echo "FAIL [publish-asset]: $f does not name every file this invocation uploads, so it would stand in for the release's sums while covering part of it. Missing:"
+    echo "::error::FAIL [publish-asset]: $f does not name every file this invocation uploads, so it would stand in for the release's sums while covering part of it. Missing:"
     printf '%s\n' "$_missing" | sed 's/^/  /'
     echo "  Upload one combined SHA256SUMS.txt built from the release itself (tools/release/sums.sh), or name this leg's list for its leg. Nothing was uploaded."
     exit 1
@@ -471,7 +471,7 @@ gh_retry() {
     if printf '%s' "$out" | grep -qiE 'rate limit|secondary rate|abuse detection'; then
       if [ "$n" -ge "$tries" ]; then
         printf '%s\n' "$out" >&2
-        echo "FAIL [publish-asset]: the API was still rate limited after $tries attempts, so nothing here is a verdict about the release" >&2
+        echo "::error::FAIL [publish-asset]: the API was still rate limited after $tries attempts, so nothing here is a verdict about the release" >&2
         return 1
       fi
       # Jitter, because a retry ladder that is the same for every lane is a thundering herd on a shared
@@ -484,7 +484,7 @@ gh_retry() {
     fi
     if printf '%s' "$out" | grep -q 'Resource not accessible by integration'; then
       printf '%s\n' "$out" >&2
-      echo "FAIL [publish-asset]: the token is not allowed to write to this release. A permission 403 is permanent and is not retried - if the same workflow published a release earlier today, diff the workflow file at this run's commit against that one before touching the token." >&2
+      echo "::error::FAIL [publish-asset]: the token is not allowed to write to this release. A permission 403 is permanent and is not retried - if the same workflow published a release earlier today, diff the workflow file at this run's commit against that one before touching the token." >&2
       return "$rc"
     fi
     printf '%s\n' "$out" >&2
@@ -492,12 +492,12 @@ gh_retry() {
   done
 }
 
-errf=$(mktemp) || { echo "COULD-NOT-RUN [publish-asset]: no temp file, so the release could not be resolved"; exit 3; }
+errf=$(mktemp) || { echo "::error::COULD-NOT-RUN [publish-asset]: no temp file, so the release could not be resolved"; exit 3; }
 relid=$(gh_retry gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
-  echo "FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
-[ -n "$relid" ] || { echo "FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
+  echo "::error::FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
+[ -n "$relid" ] || { echo "::error::FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
 release=$(gh_retry gh api "repos/$repo/releases/$relid" 2>"$errf") || {
-  echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
+  echo "::error::FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 rm -f "$errf"
 draft=$(printf '%s' "$release" | jq -r '.draft')
 
@@ -509,11 +509,11 @@ draft=$(printf '%s' "$release" | jq -r '.draft')
 # publication is a duplicate with files on it.
 one=$(assert_one_release "$tag" "$repo") || {
   printf '%s\n' "$one"
-  echo "FAIL [publish-asset]: nothing was uploaded onto $tag, because the release it names is not the only one carrying that tag"; exit 1; }
+  echo "::error::FAIL [publish-asset]: nothing was uploaded onto $tag, because the release it names is not the only one carrying that tag"; exit 1; }
 printf '%s\n' "$one"
 sole=$(printf '%s' "$one" | sed -n 's/^one-release: \([0-9][0-9]*\) is the only release.*/\1/p')
 [ "$sole" = "$relid" ] || {
-  echo "FAIL [publish-asset]: $repo resolved $tag to release $relid, but the only release carrying that tag is ${sole:-<not said>}, so nothing was uploaded onto either"; exit 1; }
+  echo "::error::FAIL [publish-asset]: $repo resolved $tag to release $relid, but the only release carrying that tag is ${sole:-<not said>}, so nothing was uploaded onto either"; exit 1; }
 
 # --- which files this run must not upload, decided before the per-file checks -------------------------
 # A published release's assets are immutable: on 2026-12-10 a cortex release had its two dmgs re-uploaded
@@ -548,7 +548,7 @@ for f in "$@"; do
   [ "$there" != "$mine" ] || continue
   [ "$draft" = "false" ] || continue
   if [ "$require_exact" = "yes" ]; then
-    echo "FAIL [publish-asset]: $tag is published and already carries $name, with different bytes."
+    echo "::error::FAIL [publish-asset]: $tag is published and already carries $name, with different bytes."
     echo "      published: $there"
     echo "      this file: $mine"
     echo "      A published release's assets are immutable. A binary that changed is a new version: cut a new"
@@ -570,8 +570,8 @@ for f in "$@"; do
   # thing: on 2026-12-13 a collect step with no pattern merged another step's frame uploads into the assets
   # directory, `set -- *` picked up deb/ and appimage/, and this line reported "appimage does not exist" about a
   # directory that was right there. The message now says what it found.
-  if [ ! -e "$f" ]; then echo "FAIL [publish-asset]: $f does not exist"; exit 1; fi
-  if [ ! -f "$f" ]; then echo "FAIL [publish-asset]: $f is not a regular file - it is a $(if [ -d "$f" ]; then echo directory; else echo special file; fi), so it cannot be uploaded as an asset. Something merged a directory into the assets path; check the collect step's pattern"; exit 1; fi
+  if [ ! -e "$f" ]; then echo "::error::FAIL [publish-asset]: $f does not exist"; exit 1; fi
+  if [ ! -f "$f" ]; then echo "::error::FAIL [publish-asset]: $f is not a regular file - it is a $(if [ -d "$f" ]; then echo directory; else echo special file; fi), so it cannot be uploaded as an asset. Something merged a directory into the assets path; check the collect step's pattern"; exit 1; fi
   name=$(basename "$f")
   sidecar_skipped=no
   if _was_skipped "$name"; then continue; fi   # decided and reported above
@@ -671,7 +671,7 @@ for f in "$@"; do
           source="$tag"
         fi
         if [ -z "$want" ]; then
-          echo "FAIL [publish-asset]: $name names $n, which is neither in this upload nor on $tag, so this checksum describes nothing"
+          echo "::error::FAIL [publish-asset]: $name names $n, which is neither in this upload nor on $tag, so this checksum describes nothing"
           exit 1
         fi
         if [ "$want" != "$h" ]; then
@@ -685,9 +685,9 @@ for f in "$@"; do
             break
           fi
           if [ "$draft" = "false" ]; then
-            echo "FAIL [publish-asset]: $name states $h for $n, but $tag holds $want for it - a checksum that disagrees with the published bytes is not a repair"
+            echo "::error::FAIL [publish-asset]: $name states $h for $n, but $tag holds $want for it - a checksum that disagrees with the published bytes is not a repair"
           else
-            echo "FAIL [publish-asset]: $name states $h for $n, but $source holds $want for it - a sidecar and the file it names must agree before either goes up"
+            echo "::error::FAIL [publish-asset]: $name states $h for $n, but $source holds $want for it - a sidecar and the file it names must agree before either goes up"
           fi
           exit 1
         fi
@@ -695,7 +695,7 @@ for f in "$@"; do
       # A sidecar with no checksum line in it checksums nothing, and passing it silently is the same
       # defect in the other direction: a reader that skips everything it does not understand reports a
       # pass about nothing at all.
-      [ "$seen" -gt 0 ] || { echo "FAIL [publish-asset]: $name carries no checksum line, so it describes nothing"; exit 1; }
+      [ "$seen" -gt 0 ] || { echo "::error::FAIL [publish-asset]: $name carries no checksum line, so it describes nothing"; exit 1; }
       if [ "${sidecar_skipped:-no}" = "yes" ]; then
         skipped_names+=("$name")
         skipped_kept+=("$there")
@@ -714,7 +714,7 @@ for f in "$@"; do
       ;;
   esac
   if [ "$draft" = "false" ]; then
-    echo "FAIL [publish-asset]: $tag is published and already carries $name, with different bytes."
+    echo "::error::FAIL [publish-asset]: $tag is published and already carries $name, with different bytes."
     echo "      published: $there"
     echo "      this file: $mine"
     echo "      A published release's assets are immutable. A binary that changed is a new version: cut a new"

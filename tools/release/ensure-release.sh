@@ -117,13 +117,13 @@ elif [ -n "${1:-}" ] && [ "${1#--}" = "$1" ]; then
   [ "${1:-}" = "--" ] && shift
 fi
 
-[ -x "$EXISTS" ] || [ -f "$EXISTS" ] || { echo "COULD-NOT-RUN: $EXISTS is missing, so whether $tag exists is unknown and nothing was created"; exit 3; }
+[ -x "$EXISTS" ] || [ -f "$EXISTS" ] || { echo "::error::COULD-NOT-RUN: $EXISTS is missing, so whether $tag exists is unknown and nothing was created"; exit 3; }
 
 bash "$EXISTS" "$tag" "$repo" && rel=0 || rel=$?
 case "$rel" in
   0) echo "release $tag already existed in $repo, so this run created nothing"; exit 0 ;;
   4) ;;   # absent: this run may create
-  *) echo "COULD-NOT-RUN: could not read whether $tag exists in $repo, so nothing was created"; exit 3 ;;
+  *) echo "::error::COULD-NOT-RUN: could not read whether $tag exists in $repo, so nothing was created"; exit 3 ;;
 esac
 
 if out=$(gh release create "$tag" --repo "$repo" "$@" 2>&1); then
@@ -145,5 +145,5 @@ if [ "$rel" = 0 ]; then
   echo "another leg created $tag first (gh said: $(printf '%s' "$out" | tail -1)); this run created nothing and will not make a second"
   exit 0
 fi
-echo "FAIL: creating $tag in $repo failed and it does not exist now: $(printf '%s' "$out" | tail -1)"
+echo "::error::FAIL: creating $tag in $repo failed and it does not exist now: $(printf '%s' "$out" | tail -1)"
 exit 1
