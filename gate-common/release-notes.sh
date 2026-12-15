@@ -451,14 +451,46 @@ cmd_check() {
   echo "PASS: every one of $n asset(s) carries the shell the body names ($body_stamp)"
 }
 
+# Which platforms the release actually carries, read from its own assets.
+#
+# The sentence below names the platforms a macOS user is left with, and it was a caller-supplied
+# constant: "Android and Linux" for FERRY, which quietly dropped Windows on a release that had it.
+# A constant is the defect - it is true until a release adds or drops a platform, and then the one
+# sentence a person reads before downloading is false. So the list is read from the release's asset
+# names, which is the same source the platform-set block in the body is written from.
+#
+# The caller passes "derive" instead of a phrase. If the assets cannot be read (no gh, no token, no
+# release yet) the caller's own phrase is the fallback, and the caller is where that fallback lives.
+platforms_on_release() { # <slug> <version> <fallback-phrase>
+  local slug="$1" version="$2" fallback="$3" names out=""
+  [ -n "${GITHUB_REPOSITORY:-}" ] || { printf '%s' "$fallback"; return 0; }
+  command -v gh >/dev/null 2>&1 || { printf '%s' "$fallback"; return 0; }
+  names=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+    --jq ".[] | select([.assets[].name] | map(test(\"$version\")) | any) | .assets[].name" 2>/dev/null) || names=""
+  [ -n "$names" ] || { printf '%s' "$fallback"; return 0; }
+  local win=0 linux=0 android=0
+  while IFS= read -r n; do
+    case "$n" in
+      *.exe) win=1 ;;
+      *.deb|*.AppImage|*.rpm) linux=1 ;;
+      *.apk|*.aab) android=1 ;;
+    esac
+  done <<EOF_NAMES
+$names
+EOF_NAMES
+  [ "$win" = 1 ] && out="Windows"
+  [ "$linux" = 1 ] && out="${out:+$out, }Linux"
+  [ "$android" = 1 ] && out="${out:+$out and }Android"
+  printf '%s' "${out:-$fallback}"
+}
+
 cmd_missing() {
   local product version platform others base prev
   product="${1:-}"; version="${2:-}"; platform="${3:-}"
-  # The platforms this release does carry, as a caller-supplied phrase. It was hard-coded to
-  # "Windows, Linux and Android" - true for EON, false for CORTEX desktop, which ships Windows and
-  # Linux. A sentence that names a platform the release does not have is wrong in the one place a
-  # person reads before downloading. Defaulted, so the existing caller keeps the sentence it has.
+  # The platforms this release does carry. "derive" reads them from the release's own assets; a phrase
+  # is used as given and doubles as the fallback when the assets cannot be read.
   others="${4:-Windows, Linux and Android}"
+  [ "$others" = "derive" ] && others=$(platforms_on_release "$product" "$version" "Windows, Linux and Android")
   # Only the platforms this sentence can actually describe. The sentence names what the other three
   # products are, so it is written for macOS and for nothing else; a platform added here without its
   # own sentence would ship a note that talks about the wrong product set.
@@ -477,8 +509,15 @@ cmd_missing() {
   # The sentence is a claim about the feed, so it is checked against the feed: if the feed already
   # names this version for that platform, saying it did not publish is false.
   [ "$prev" != "$version" ] || { echo "FAIL: the feed already names $product $platform at $version, so a note saying that build did not publish would be false" >&2; return 1; }
-  printf 'The macOS build for %s did not publish, so macOS stays on %s. %s are %s.' \
-    "$version" "$prev" "$others" "$version"
+  # One platform is singular: "Linux are 0.1.14" is the sentence a derivation with a single asset
+  # would otherwise write.
+  local verb="are"
+  case "$others" in
+    *,*|*" and "*) ;;
+    *) verb="is" ;;
+  esac
+  printf 'The macOS build for %s did not publish, so macOS stays on %s. %s %s %s.' \
+    "$version" "$prev" "$others" "$verb" "$version"
 }
 
 # --self-test: the sentence, its two refusals, and the fact that an ordinary note is untouched.
@@ -509,6 +548,29 @@ if [ "${1:-}" = "--self-test" ]; then
   st_run caller-supplied-list "file://$st/feed" 1.12.16 mac 0 \
     'Windows and Linux are 1.12.16.' 'Windows and Linux'
   st_run feed-names-no-mac "file://$st/empty" 1.12.16 mac 1 'names no mac version'
+  # "derive" reads the platforms off the release's own assets. The stub gh answers with a Windows
+  # installer and an Android package and no Linux one, so a constant would be caught here: the
+  # sentence must say Windows and Android, and it must say "are", not "is".
+  mkdir -p "$st/bin"
+  printf '#!/bin/sh\nfor n in X-1.12.16.apk X-1.12.16-x64.exe latest.yml; do echo "$n"; done\n' > "$st/bin/gh"
+  chmod +x "$st/bin/gh"
+  out=$(PATH="$st/bin:$PATH" GITHUB_REPOSITORY=example/repo FEED_BASE="file://$st/feed" \
+    bash "$0" missing eon 1.12.16 mac derive 2>&1) && rc=0 || rc=$?
+  n=$((n+1))
+  case "$out" in
+    *'Windows and Android are 1.12.16.'*) ;;
+    *) bad=$((bad+1)); echo "SELF-TEST FAIL derive-from-assets: it said: $out" ;;
+  esac
+  # And a single platform is singular.
+  printf '#!/bin/sh\nfor n in X-1.12.16-amd64.deb; do echo "$n"; done\n' > "$st/bin/gh"
+  chmod +x "$st/bin/gh"
+  out=$(PATH="$st/bin:$PATH" GITHUB_REPOSITORY=example/repo FEED_BASE="file://$st/feed" \
+    bash "$0" missing eon 1.12.16 mac derive 2>&1) && rc=0 || rc=$?
+  n=$((n+1))
+  case "$out" in
+    *'Linux is 1.12.16.'*) ;;
+    *) bad=$((bad+1)); echo "SELF-TEST FAIL derive-one-platform: it said: $out" ;;
+  esac
   st_run platform-without-a-sentence "file://$st/feed" 1.12.16 windows 2 'only mac is'
   # The site half: the shell a version is supposed to carry, read once, and refused when the site
   # cannot be read or is serving a different version. A site that serves a different shell is the case

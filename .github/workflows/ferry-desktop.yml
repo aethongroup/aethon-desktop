@@ -127,4 +127,9 @@ jobs:
       platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
-      others_phrase: Android and Linux
+      # Not a list: the platforms this release carries are read off its own assets by
+      # gate-common/release-notes.sh, because a constant here was true until a release added a
+      # platform and then the one sentence a macOS user reads was false (it said "Android and Linux"
+      # on a release that also carried Windows). The script keeps its own default as the fallback
+      # when the asset list cannot be read.
+      others_phrase: derive
