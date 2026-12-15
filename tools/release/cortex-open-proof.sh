@@ -838,7 +838,11 @@ adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
 sleep 4
 adb logcat -c >/dev/null 2>&1 || true
 dumpui ev/ui-360-home.xml
-tap_word ev/ui-360-home.xml settings "الإعدادات" "الاعدادات" || note "no Settings tile by its own words at 360"
+# The home grid is not in the accessibility tree at this size (ui-360-home.xml carries only the page's own
+# labels), so the tile is pressed at the same fraction of the panel the 411 flow presses it at. If the sheet
+# does not appear, the dockdiag line below says so by being absent and the dump beside the frame shows the home
+# screen instead of Settings - which is what the first attempt at this produced.
+adb shell input tap 60 603 >/dev/null 2>&1 || true
 sleep 3
 adb exec-out screencap -p > ev/twopress-settings-360.png 2>/dev/null || true
 dumpui ev/twopress-settings-360.xml
@@ -953,7 +957,10 @@ else
   # Arm it again, and this time the first press must arm and not run. Reaching the control at all here also
   # proves the press elsewhere did not leave the app: nothing but Settings has this control.
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$TP_X" "$TP_POINT" >/dev/null 2>&1 || true
+  # Re-derived, not remembered: arming changes the control's own label, which can move it, and a stored point
+  # is a measurement of the layout it was taken in.
+  dumpui ev/twopress-again-before.xml
+  tap_erase ev/twopress-again-before.xml || adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
   sleep 2
   adb logcat -d -s ${TAG}:I > ev/twopress-again.logcat.txt 2>/dev/null || true
   if grep -q "twopress armed" ev/twopress-again.logcat.txt && ! grep -q "twopress ran" ev/twopress-again.logcat.txt; then
@@ -962,7 +969,8 @@ else
     fail "the first press ran the control or did not arm it (log: $(grep -m2 'twopress ' ev/twopress-again.logcat.txt | tr '\n' ' '))"
   fi
   adb logcat -c >/dev/null 2>&1
-  adb shell input tap "$TP_X" "$TP_POINT" >/dev/null 2>&1 || true
+  dumpui ev/twopress-ran-before.xml
+  tap_erase ev/twopress-ran-before.xml || adb shell input tap "$TP_X" "$TP_Y" >/dev/null 2>&1 || true
   sleep 3
   adb logcat -d -s ${TAG}:I > ev/twopress-ran.logcat.txt 2>/dev/null || true
   if grep -q "twopress ran" ev/twopress-ran.logcat.txt; then
