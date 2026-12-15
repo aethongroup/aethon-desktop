@@ -280,6 +280,25 @@ html.theme-light .btn:not(.ghost) { color: var(--on-accent); }
  * a plain .btn:disabled, and in the amber daylight palette that left white text on a near-white flat
  * face - a button that looked empty rather than off. */
 html .btn:disabled:not(.ghost), html .btn.is-disabled:not(.ghost) { color: var(--ink); }
+/* The other two filled action buttons in the product - the dirs screen's and the phases screen's -
+ * are the same action in a different layout, so they carry the same treatment. Toggles and chips
+ * (.seg-btn.is-on, .dr-chip.is-on, .pair-dot) are not actions and are left alone. */
+.dr-btn-primary, .ph-btn-primary {
+  background-image: linear-gradient(180deg, var(--accent-hi), var(--accent));
+  box-shadow: 0 1px 0 rgba(0,0,0,.45), 0 3px 6px rgba(0,0,0,.32);
+  transition: transform .07s var(--ease), box-shadow .07s var(--ease), filter .18s var(--ease);
+}
+html.theme-light .dr-btn-primary, html.theme-light .ph-btn-primary {
+  box-shadow: 0 1px 1px rgba(6,32,40,.10), 0 2px 4px rgba(6,32,40,.14), 0 7px 14px rgba(6,32,40,.10);
+}
+.dr-btn-primary:active, .ph-btn-primary:active {
+  transform: translateY(3px);
+  background-image: linear-gradient(180deg, var(--accent), var(--accent-hi));
+  box-shadow: 0 0 0 rgba(0,0,0,0);
+}
+.dr-btn-primary:disabled, .ph-btn-primary:disabled {
+  transform: none; background-image: none; box-shadow: none; opacity: .45;
+}
 /* Lift: the button treatment he picked in Al-Hayat, in FERRY's own colours. A filled gradient face,
  * a dark label, a real shadow under it; pressed travels down 3px and the shadow collapses tight;
  * disabled is flat, dimmed and casts nothing. The dark label is also the honest one here - measured,
@@ -813,7 +832,7 @@ html[dir="rtl"] .addr { direction: ltr; text-align: right; }
   font-weight: 600;
   cursor: pointer;
 }
-.seg-btn.is-on { background: var(--accent); color: #04231f; }
+.seg-btn.is-on { background: var(--accent); color: var(--on-accent); }
 html.theme-light .seg-btn.is-on { color: #032a24; }
 
 .rail { position: relative; padding: 2px 14px 8px 30px; }
@@ -938,7 +957,7 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .dr-fill { height: 100%; background: var(--accent); border-radius: var(--r-sm); }
 .dr-pct { font-size: 12.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .dr-chip { font-size: 11px; padding: 3px 8px; border-radius: var(--r-sm); border: 1px solid var(--glass-line); color: var(--ink-dim); white-space: nowrap; }
-.dr-chip.is-on { background: var(--accent); color: #04231f; border-color: transparent; }
+.dr-chip.is-on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .dr-chip.is-done { color: var(--ok); border-color: transparent; }
 .dr-empty { font-size: 12.5px; color: var(--ink-faint); padding: 6px 0; }
 .dr-acts { display: flex; gap: 10px; }
@@ -947,7 +966,7 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
   flex: 1 1 0; padding: 13px 14px; border-radius: var(--r-md); border: 1px solid var(--glass-line);
   background: var(--glass); color: var(--ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
 }
-.dr-btn-primary { background: var(--accent); color: #04231f; border-color: transparent; }
+.dr-btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .dr-iconbtn {
   display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); cursor: pointer;
@@ -973,7 +992,7 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .rd-state { font-size: 12px; color: var(--ink-dim); }
 .rd-pills { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; }
 .rd-pill { font-size: 11px; padding: 3px 9px; border-radius: var(--r-sm); background: var(--glass); border: 1px solid var(--glass-line); color: var(--ink-dim); }
-.rd-plus { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); background: var(--accent); color: #04231f; border-color: transparent; }
+.rd-plus { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .rd-left { position: absolute; left: 0; bottom: 44px; display: flex; flex-direction: column; gap: 8px; }
 .rd-right { position: absolute; right: 0; bottom: 44px; }
 
