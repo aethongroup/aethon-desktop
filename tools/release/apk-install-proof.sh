@@ -89,10 +89,20 @@ proof() {
   local out
   out=$($ADB install -r "$apk" 2>&1)
   echo "$out" | tail -3
-  if echo "$out" | grep -q "INSTALL_FAILED_VERSION_DOWNGRADE"; then
-    fail "adb refused $apk as a version downgrade: the device still carries a newer build of $pkg ($(echo "$out" | grep -o 'current [0-9]*' | head -1)). That is two builds of this lane disagreeing, not a device state to clear, and the artifact was not tested"
-  fi
-  echo "$out" | grep -q "Success" || fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)"
+  # A case over the string, not `echo | grep -q`. On 2026-12-15 run 49654531878, slot 10 of 40 failed with
+  # "start did not report Status: ok" while the block printed directly above it carried the line
+  # "Status: ok" - 39 slots passed and one reported a match as a non-match, and nothing in the log said why.
+  # A pipeline is the same test with more ways to answer wrong: under `set -o pipefail` a writer that takes
+  # SIGPIPE, or a read that returns early, turns a match into a non-zero pipeline. That is one plausible
+  # mechanism and I cannot prove it was this one; what a case does is remove the whole class, because there
+  # is no second process and no pipeline status to misreport. The test itself is unchanged: the output must
+  # contain the line.
+  case "$out" in
+    *INSTALL_FAILED_VERSION_DOWNGRADE*)
+      fail "adb refused $apk as a version downgrade: the device still carries a newer build of $pkg ($(echo "$out" | grep -o 'current [0-9]*' | head -1)). That is two builds of this lane disagreeing, not a device state to clear, and the artifact was not tested" ;;
+    *Success*) : ;;
+    *) fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)" ;;
+  esac
 
   local act
   act=$($ADB shell cmd package resolve-activity --brief "$pkg" 2>/dev/null | tail -1 | tr -d '\r')
@@ -104,8 +114,15 @@ proof() {
   # The whole answer, not its last four lines: "Status: ok" is the line above Activity/TotalTime/WaitTime and a
   # tail drops it, which is exactly the line that says whether the start was accepted at all.
   echo "$started"
-  echo "$started" | grep -qiE "Error|Exception" && fail "$pkg installed but did not start: $(echo "$started" | grep -iE 'Error|Exception' | head -1)"
-  echo "$started" | grep -q "Status: ok" || fail "$pkg start did not report Status: ok"
+  case "$started" in
+    *Error*|*Exception*) fail "$pkg installed but did not start: $(echo "$started" | grep -iE 'Error|Exception' | head -1)" ;;
+  esac
+  # The same test as a case, and the refusal carries the device's own words: a failure that says only "did not
+  # report Status: ok" cannot be told apart from a reading that never happened.
+  case "$started" in
+    *"Status: ok"*) : ;;
+    *) fail "$pkg start did not report Status: ok; the device said: $(echo "$started" | tr '\n' ' ' | cut -c1-400)" ;;
+  esac
 
   # Wait for the window to change, rather than sleeping a fixed time and reading whatever is there. A start that
   # was accepted shows the launcher for a moment while the activity resumes; reading at that moment is not a
