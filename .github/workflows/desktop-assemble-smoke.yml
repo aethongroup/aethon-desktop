@@ -133,16 +133,24 @@ jobs:
             --out /tmp/fx/app-hostile --product 'Nur "القرآن"' --credit 'A\B' \
             --description 'He said "hi" from C:\temp\app' \
             --site 'https://example.invalid/?q="x"'
+          # productName is the SLUG, not the display name, and that is the assembler's rule since
+          # c932daa9b: app-builder names the /opt directory after productName, so a name with a space in it
+          # produced "/opt/Al-Hayat Room" and the launch split at the space (run 49603049039). The name a
+          # person reads moved to the menu entry (build.linux.desktop.Name) and the window title, which is
+          # why the Arabic name is asserted there now. This check was written before that rule existed and
+          # kept asserting the old field, so it failed the moment the rule landed - the expectation moved,
+          # the assembler did not.
           # The expectations live in a quoted heredoc so no shell escaping can edit them: this step is
           # about what survives into JSON, and an expectation mangled by the shell would test the shell.
           cat > /tmp/fx/want.json <<'WANT'
-          {"productName":"Nur \"القرآن\"","description":"He said \"hi\" from C:\\temp\\app","homepage":"https://example.invalid/?q=\"x\"","authorName":"A\\B","copyright":"A\\B Technology Group","dmgTitle":"Nur \"القرآن\" ${version}"}
+          {"productName":"fixture","desktopName":"Nur \"القرآن\"","description":"He said \"hi\" from C:\\temp\\app","homepage":"https://example.invalid/?q=\"x\"","authorName":"A\\B","copyright":"A\\B Technology Group","dmgTitle":"Nur \"القرآن\" ${version}"}
           WANT
           node -e '
             const pkg = require("/tmp/fx/app-hostile/package.json");
             const want = require("/tmp/fx/want.json");
             const got = {
               productName: pkg.productName,
+              desktopName: pkg.build.linux.desktop.Name,
               description: pkg.description,
               homepage: pkg.homepage,
               authorName: pkg.author.name,
