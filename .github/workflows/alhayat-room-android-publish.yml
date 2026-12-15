@@ -105,6 +105,19 @@ jobs:
           ls -l app/build/outputs/apk/release/
           test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: gradle finished and there is no app-release.apk"; exit 1; }
 
+      - name: The number this build carries is above the one already on a phone
+        # The fleet rule from tonight's STASH downgrade: read the highest published versionCode for this
+        # product's family from the releases, derive it from the tag's versionName with the same table
+        # check-versioncode.py uses, and refuse a build that is not above it. Unreadable releases are
+        # COULD-NOT-RUN, never a pass.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family alhayat-room-android-v --apk "$APK" --scheme minor100
+
       - name: The bytes are signed by the key this package is published under
         id: cert
         run: |
