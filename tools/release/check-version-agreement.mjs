@@ -18,10 +18,19 @@
  * rather than failed - the note says which generation each side is carrying, which is what a reader
  * needs and what a red would have hidden behind a propagation state.
  *
- * Usage: node tools/release/check-version-agreement.mjs [--pages URL] [--worker URL] [--only product]
+ * --control is the negative control, and it runs in the workflow beside the real comparison. It points
+ * both sides at the same host, so every build route agrees trivially and every withheld route must be
+ * caught: the static document says "withheld" and the same host, asked as the worker, answers 200 with
+ * that document. A check that can only agree with itself would call that a pass. This one has to
+ * disagree, and if it does not, it fails - a comparison nobody has seen fail is a comparison nobody
+ * knows works.
  *
- * Exit 0 every route agrees, 1 a route disagrees (both answers printed), 3 COULD-NOT-RUN: a side could
- * not be read inside the budget, and a route that could not be read is not a route that agreed.
+ * Usage: node tools/release/check-version-agreement.mjs [--pages URL] [--worker URL] [--only product]
+ *        node tools/release/check-version-agreement.mjs --control
+ *
+ * Exit 0 every route agrees (or, with --control, the control disagreed as it must), 1 a route
+ * disagrees (both answers printed), 3 COULD-NOT-RUN: a side could not be read inside the budget, and a
+ * route that could not be read is not a route that agreed.
  */
 import process from 'node:process';
 
@@ -32,6 +41,7 @@ const arg = (name, fallback) => {
 const PAGES = arg('pages', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev').replace(/\/+$/, '');
 const ONLY = arg('only', null);
+const CONTROL = process.argv.includes('--control');
 
 /* A bounded budget, not a hope: four attempts, 2s then 4s then 8s, each with its own timeout, and the
    total wait is printed when a side gives up. A 404 from the worker is an answer (a withheld route),
@@ -83,96 +93,143 @@ const platformList = (feed) => {
 const BUILD_FIELDS = ['version', 'tag', 'file', 'url', 'size', 'sha256', 'published'];
 const show = (v) => (v === undefined ? 'absent' : JSON.stringify(v));
 
-const feed = await get(`${PAGES}/versions.json`);
-if (!feed.ok) {
-  console.log(`COULD-NOT-RUN: the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s. Nothing was compared, so this is not a verdict about any route.`);
-  process.exit(3);
-}
-const feedGenerated = feed.body.generated || null;
-const products = Object.keys(feed.body.products || {});
-if (!products.length) {
-  console.log(`COULD-NOT-RUN: ${feed.url} answered 200 but names no products, so there is no route to compare. An empty feed is not an agreeing one.`);
-  process.exit(3);
-}
-const platforms = platformList(feed.body);
-if (!platforms.length) {
-  console.log(`COULD-NOT-RUN: ${feed.url} names products but no platform on any of them, so there is no route to compare.`);
-  process.exit(3);
-}
-const selected = ONLY ? products.filter((p) => p === ONLY) : products;
-if (ONLY && !selected.length) {
-  console.log(`COULD-NOT-RUN: --only ${ONLY} matches no product in ${feed.url} (it names ${products.join(', ')}).`);
-  process.exit(3);
-}
-if (ONLY) console.log(`PROBE: --only ${ONLY} - ${selected.length} of ${products.length} product(s) compared. This is not the whole map.`);
+/* One pass over the routes. Every judgement lives here so the control exercises the same code the real
+   run does - a control that took a different path would prove nothing about the path that runs. */
+async function compare({ pages, worker, only }) {
+  const feed = await get(`${pages}/versions.json`);
+  if (!feed.ok) {
+    return { unreadFeed: `the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s` };
+  }
+  const feedGenerated = feed.body.generated || null;
+  const products = Object.keys(feed.body.products || {});
+  if (!products.length) {
+    return { unreadFeed: `${feed.url} answered 200 but names no products, so there is no route to compare. An empty feed is not an agreeing one.` };
+  }
+  const platforms = platformList(feed.body);
+  if (!platforms.length) {
+    return { unreadFeed: `${feed.url} names products but no platform on any of them, so there is no route to compare.` };
+  }
+  const selected = only ? products.filter((p) => p === only) : products;
+  if (only && !selected.length) {
+    return { unreadFeed: `--only ${only} matches no product in ${feed.url} (it names ${products.join(', ')})` };
+  }
 
-console.log(`feed ${feed.url} generated ${feedGenerated || '(no stamp)'}, ${products.length} product(s) x ${platforms.length} platform(s)`);
+  const out = {
+    feedUrl: feed.url, feedGenerated, products, platforms, selected,
+    compared: 0, builds: 0, withheld: 0, requests: 0,
+    disagreements: [], unread: [], stampNotes: [],
+    withheldRoute: null,
+  };
 
-const disagreements = [];
-const unread = [];
-const stampNotes = [];
-let compared = 0, builds = 0, withheld = 0, requests = 0;
+  for (const product of selected) {
+    for (const os of platforms) {
+      const path = `/version/${product}/${os}`;
+      out.requests += 2;
+      const doc = await get(`${pages}${path}`);
+      /* The worker's own refusal for a withheld route is a 404, so 404 is asked for as an answer here
+         and judged below. It is never read as a pass: the branch that accepts it also requires the
+         document to be the one that withheld the route, and requires the codes to be the same code. */
+      const answer = await get(`${worker}${path}`, { want404: true });
+      if (!doc.ok) { out.unread.push(`${path}: the static document could not be read from ${doc.url} (${doc.why}) after ${doc.waited}s`); continue; }
+      if (!answer.ok) { out.unread.push(`${path}: the worker could not be read at ${answer.url} (${answer.why}) after ${answer.waited}s`); continue; }
+      out.compared += 1;
 
-for (const product of selected) {
-  for (const os of platforms) {
-    const path = `/version/${product}/${os}`;
-    requests += 1;
-    const doc = await get(`${PAGES}${path}`);
-    requests += 1;
-    /* The worker's own refusal for a withheld route is a 404, so 404 is asked for as an answer here and
-       judged below. It is never read as a pass: the branch that accepts it also requires the document to
-       be the one that withheld the route, and requires the codes to be the same code. */
-    const answer = await get(`${WORKER}${path}`, { want404: true });
-    if (!doc.ok) { unread.push(`${path}: the static document could not be read from ${doc.url} (${doc.why}) after ${doc.waited}s`); continue; }
-    if (!answer.ok) { unread.push(`${path}: the worker could not be read at ${answer.url} (${answer.why}) after ${answer.waited}s`); continue; }
-    compared += 1;
-
-    if (doc.body.generated && feedGenerated && doc.body.generated !== feedGenerated) {
-      stampNotes.push(`${path}: the document carries generated ${doc.body.generated}, the feed carries ${feedGenerated}`);
-    }
-
-    const state = doc.body.state;
-    if (state === 'build') {
-      builds += 1;
-      if (answer.status !== 200) {
-        disagreements.push(`${path}: the document names a build (${show(doc.body.version)} ${show(doc.body.file)}) and the worker answered HTTP ${answer.status} ${show(answer.body.error || answer.body.message)}`);
-        continue;
+      if (doc.body.generated && feedGenerated && doc.body.generated !== feedGenerated) {
+        out.stampNotes.push(`${path}: the document carries generated ${doc.body.generated}, the feed carries ${feedGenerated}`);
       }
-      const differ = BUILD_FIELDS.filter((f) => show(doc.body[f]) !== show(answer.body[f]));
-      if (differ.length) {
-        disagreements.push(`${path}: ${differ.map((f) => `${f} document=${show(doc.body[f])} worker=${show(answer.body[f])}`).join('; ')}`);
+
+      const state = doc.body.state;
+      if (state === 'build') {
+        out.builds += 1;
+        if (answer.status !== 200) {
+          out.disagreements.push(`${path}: the document names a build (${show(doc.body.version)} ${show(doc.body.file)}) and the worker answered HTTP ${answer.status} ${show(answer.body.error || answer.body.message)}`);
+          continue;
+        }
+        const differ = BUILD_FIELDS.filter((f) => show(doc.body[f]) !== show(answer.body[f]));
+        if (differ.length) {
+          out.disagreements.push(`${path}: ${differ.map((f) => `${f} document=${show(doc.body[f])} worker=${show(answer.body[f])}`).join('; ')}`);
+        }
+      } else if (state === 'withheld') {
+        out.withheld += 1;
+        if (!out.withheldRoute) out.withheldRoute = product;
+        const wantCode = (doc.body.unavailable && (doc.body.unavailable.route_error || doc.body.unavailable.code)) || null;
+        if (answer.status === 200) {
+          out.disagreements.push(`${path}: the document withholds the route (${show(wantCode)}) and the worker answered a build (${show(answer.body.version)} ${show(answer.body.file)})`);
+        } else if (wantCode && answer.body.error !== wantCode) {
+          out.disagreements.push(`${path}: the document withholds the route as ${show(wantCode)} and the worker refuses it as ${show(answer.body.error)}`);
+        }
+      } else {
+        out.disagreements.push(`${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build nor a withheld route`);
       }
-    } else if (state === 'withheld') {
-      withheld += 1;
-      const wantCode = (doc.body.unavailable && (doc.body.unavailable.route_error || doc.body.unavailable.code)) || null;
-      if (answer.status === 200) {
-        disagreements.push(`${path}: the document withholds the route (${show(wantCode)}) and the worker answered a build (${show(answer.body.version)} ${show(answer.body.file)})`);
-      } else if (wantCode && answer.body.error !== wantCode) {
-        disagreements.push(`${path}: the document withholds the route as ${show(wantCode)} and the worker refuses it as ${show(answer.body.error)}`);
-      }
-    } else {
-      disagreements.push(`${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build nor a withheld route`);
     }
   }
+  return out;
 }
 
-for (const note of stampNotes) console.log(`NOTE: ${note}`);
+const report = (r) => {
+  for (const note of r.stampNotes) console.log(`NOTE: ${note}`);
+  for (const line of r.unread) console.log(`COULD-NOT-RUN: ${line}`);
+  for (const line of r.disagreements) console.log(`FAIL: ${line}`);
+  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread. ${r.requests} request(s) made, ${r.stampNotes.length} route(s) on a different generation than the feed.`);
+};
 
-if (unread.length) {
-  for (const line of unread) console.log(`COULD-NOT-RUN: ${line}`);
+async function real() {
+  if (ONLY) console.log(`PROBE: --only ${ONLY} - one product, not the whole map.`);
+  const r = await compare({ pages: PAGES, worker: WORKER, only: ONLY });
+  if (r.unreadFeed) {
+    console.log(`COULD-NOT-RUN: ${r.unreadFeed}. Nothing was compared, so this is not a verdict about any route.`);
+    return 3;
+  }
+  console.log(`feed ${r.feedUrl} generated ${r.feedGenerated || '(no stamp)'}, ${r.products.length} product(s) x ${r.platforms.length} platform(s)`);
+  report(r);
+  if (r.disagreements.length) return 1;
+  if (r.unread.length) {
+    console.log('COULD-NOT-RUN: some routes were not compared, so this run is not a verdict about them.');
+    return 3;
+  }
+  if (!r.compared) {
+    console.log('COULD-NOT-RUN: no route was compared at all.');
+    return 3;
+  }
+  console.log('every route the feed names answers the same thing on the static document and on the worker');
+  return 0;
 }
-if (disagreements.length) {
-  for (const line of disagreements) console.log(`FAIL: ${line}`);
-}
-console.log(`compared ${compared} route(s) over ${selected.length} product(s) x ${platforms.length} platform(s): ${builds} build(s), ${withheld} withheld, ${disagreements.length} disagreement(s), ${unread.length} unread. ${requests} request(s) made, ${stampNotes.length} route(s) on a different generation than the feed.`);
 
-if (disagreements.length) process.exit(1);
-if (unread.length) {
-  console.log('COULD-NOT-RUN: some routes were not compared, so this run is not a verdict about them.');
-  process.exit(3);
+/* The negative control. Both sides are the static host, so the only way to come out green is to agree
+   with a document that is not the worker - and every withheld route is the case that must be caught.
+   The product is taken from the feed rather than named here, so a product that stops withholding does
+   not quietly turn the control into a comparison of two identical files. */
+async function control() {
+  const feed = await get(`${PAGES}/versions.json`);
+  if (!feed.ok) {
+    console.log(`COULD-NOT-RUN: the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s, so the control could not choose a withheld route.`);
+    return 3;
+  }
+  const withheld = Object.entries(feed.body.products || {})
+    .filter(([, body]) => Object.keys(body.unavailable || {}).length)
+    .map(([product]) => product);
+  if (!withheld.length) {
+    console.log(`COULD-NOT-RUN: ${feed.url} withholds no route on any product, so there is nothing for the control to catch. This is not a pass - a control that cannot run has not run.`);
+    return 3;
+  }
+  const product = withheld[0];
+  console.log(`control: both sides pointed at ${PAGES}, comparing ${product}, which the feed withholds at least one route of`);
+  const r = await compare({ pages: PAGES, worker: PAGES, only: product });
+  if (r.unreadFeed) {
+    console.log(`COULD-NOT-RUN: ${r.unreadFeed}.`);
+    return 3;
+  }
+  report(r);
+  if (!r.withheld) {
+    console.log(`COULD-NOT-RUN: ${product} came back with no withheld route in this pass, so the control never reached the case it exists for.`);
+    return 3;
+  }
+  if (!r.disagreements.length) {
+    console.log('FAIL: the control agreed with a side it should have caught. A withheld route answered 200 by the same host that wrote the document is not agreement, and a comparison that calls it agreement cannot catch the divergence it was built for.');
+    return 1;
+  }
+  console.log(`the control disagreed as it must (${r.disagreements.length} route(s)), so this comparison can fail`);
+  return 0;
 }
-if (!compared) {
-  console.log('COULD-NOT-RUN: no route was compared at all.');
-  process.exit(3);
-}
-console.log('every route the feed names answers the same thing on the static document and on the worker');
+
+process.exit(CONTROL ? await control() : await real());

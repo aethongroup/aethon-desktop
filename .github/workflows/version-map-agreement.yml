@@ -46,5 +46,12 @@ jobs:
         with:
           node-version: '22'
       # Both hosts are public, so this job holds no token and can read nothing else.
+      #
+      # The control runs first and every time. It points both sides at the static host, where a withheld
+      # route is answered 200 by the document itself, and requires the comparison to catch it. A check
+      # nobody has watched fail is a check that agrees with itself, which is the defect this whole file
+      # exists to catch - so the proof that it can disagree is part of the run, not a note about one.
+      - name: The comparison can disagree - it is shown a route it must catch
+        run: node tools/release/check-version-agreement.mjs --control
       - name: Every route the feed names answers the same on the static document and on the router
         run: node tools/release/check-version-agreement.mjs
