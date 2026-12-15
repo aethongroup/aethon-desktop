@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Installing an update of this app. Without this line canRequestPackageInstalls() is always
-         false, so SelfUpdater.install refuses and the person's tap on Install does nothing - the
-         refusal was written correctly and could never have been granted. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -108,16 +103,18 @@
 
     <!-- Permissions -->
 
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- loads the LUCID panel the app runs from and reaches the DATUM account and task service while a task is open -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- The page records the user's voice with getUserMedia. Without this the request is
-         refused before the app can ask, and the voice button does nothing. -->
+    <!-- the page records the person's voice through getUserMedia when they press the voice button; without it the request is refused before the app can ask and the button does nothing -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- The task reports and carries its own Stop button while the user is in another app. Without
-         this permission on Android 13+ the notification never appears, and the stop control with it. -->
+    <!-- the task's report and its Stop button while the person is in another app; on Android 13 and newer the notification never appears without this, and the stop control with it -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <!-- The task runs in a foreground service so it can outlive the panel and still open Settings
-         for the user on Android 14. Android 14 needs the type declared, not just the permission. -->
+    <!-- a task keeps running in a foreground service so it can outlive the panel and still open Settings for the person on Android 14 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- the service type Android 14 requires beside FOREGROUND_SERVICE for a task that is neither media nor data sync; the permission without the type is refused at launch -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<!-- permissions:end -->
 </manifest>

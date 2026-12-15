@@ -587,6 +587,15 @@ jobs:
           bash tools/splash/splash-mark.sh /tmp/lucid-icon-512.png \
             lucid-android-src/android/app/src/main/res 106.5 288 72.3
 
+      - name: The permission files and both manifests agree, before anything is built
+        # Two manifests, two files, and the same rule as every other product: a permission and the feature
+        # behind it are written together, and the manifest's block is generated from the file. LUCID needs
+        # both halves checked because the installer permission lives in the direct overlay only - main is
+        # the store flavour's manifest, and a store build that can replace itself is a policy problem, not
+        # a drift fix. The gate further down checks the finished APK for the same thing.
+        run: |
+          node tools/android/permissions-agree.mjs --spec lucid-android-src/permissions.json --manifest lucid-android-src/android/app/src/main/AndroidManifest.xml
+          node tools/android/permissions-agree.mjs --spec lucid-android-src/permissions-direct.json --manifest lucid-android-src/android/app/src/direct/AndroidManifest.xml
       - name: Build the APK
         shell: bash
         id: build

@@ -4,7 +4,18 @@
   hands a verified APK to the system installer. The store flavour deliberately does not carry this
   permission - a store build that asks to install packages is asking for something its store forbids, and
   the permission in a manifest is the part a reviewer sees. The gate checks both APKs for exactly this.
+
+  This overlay is the ONLY place the permission is declared. It used to sit in the main manifest as well,
+  which put it in both flavours; on 15 December 2026 it came out of main for that reason, and this file
+  keeps the line because without it canRequestPackageInstalls() is always false, SelfUpdater.install
+  refuses, and the person's tap on Install does nothing - a refusal written correctly that could never
+  have been granted. main is the store flavour's manifest, so nothing in main may declare it.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- the direct build installs the update it downloaded itself: it verifies the APK and opens the system installer, which Android 8 and newer refuse from an app that does not declare this. Without it canRequestPackageInstalls() is always false and the person's tap on Install does nothing -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+<!-- permissions:end -->
 </manifest>
