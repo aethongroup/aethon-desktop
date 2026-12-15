@@ -21,6 +21,7 @@ quiet skip: the whole point is that a copy in a repository nobody looked at is i
     GH_TOKEN=... python3 tools/ci/org-gate-scripts.py --repo aethongroup/datumhq
     python3 tools/ci/org-gate-scripts.py --self-test
 """
+import hashlib
 import json
 import os
 import re
@@ -29,6 +30,9 @@ import sys
 
 ORG = 'aethongroup'
 CANON = 'aethongroup/aethon-desktop'
+# Copies whose bytes match the canonical file exactly. Kept out of findings on purpose and printed on
+# every run, so a mirror that is real is visible rather than merely unpunished.
+NOTES = []
 SHARED_DIRS = ('tools/ci/', 'tools/release/', 'gate-common/')
 SHARED_EXT = ('.sh', '.py', '.mjs')
 EXT = SHARED_EXT
@@ -237,7 +241,8 @@ def token_writes(path, text):
 def scan(api, only=None):
     findings, unreadable, scanned = [], [], 0
     try:
-        canon = canonical_basenames(api.files(CANON))
+        canon_files = api.files(CANON)
+        canon = canonical_basenames(canon_files)
     except Exception as e:
         raise SystemExit('COULD-NOT-RUN: %s could not be read, so there is no canonical set: %s' % (CANON, e))
     repos = api.repos() if not only else [only]
@@ -251,9 +256,24 @@ def scan(api, only=None):
         for path, text in sorted(files.items()):
             base = path.rsplit('/', 1)[-1]
             if base in canon and repo != CANON:
-                same = text == files.get(canon[base])
-                findings.append({'repo': repo, 'path': path, 'line': 0, 'rule': 'cross-repo-copy',
-                                 'text': '%s %s' % ('identical copy of' if same else 'a copy of', canon[base])})
+                # A copy is judged by its bytes, not by its existence. Two carriers agreeing with each other
+                # proves nothing - both can hold the same stale row - so the comparison is against the
+                # canonical file's own digest: a copy whose digest matches is a verified mirror and is
+                # reported as a note; a copy whose digest differs has drifted and is the finding, naming
+                # both digests so the drift is visible without opening either file.
+                # The canonical repository's own bytes. This read `files.get(canon[base])` - the CURRENT
+                # repository's files - so every copy was compared with itself and reported as identical
+                # whatever it said. A comparison against the wrong side of the pair always agrees.
+                canon_text = canon_files.get(canon[base])
+                same = text == canon_text
+                if same:
+                    NOTES.append('%s %s mirrors %s byte for byte (sha256 %s)' % (repo, path, canon[base], hashlib.sha256(text.encode()).hexdigest()[:16]))
+                else:
+                    findings.append({'repo': repo, 'path': path, 'line': 0, 'rule': 'cross-repo-copy',
+                                     'text': 'a copy of %s that has drifted: sha256 %s here, %s there' % (
+                                         canon[base],
+                                         hashlib.sha256(text.encode()).hexdigest()[:16],
+                                         hashlib.sha256((canon_text or '').encode()).hexdigest()[:16])})
             for f in absent_tool(path, text) + token_writes(path, text):
                 f['repo'] = repo
                 findings.append(f)
@@ -261,6 +281,8 @@ def scan(api, only=None):
 
 
 def report(findings, unreadable, scanned):
+    for n in NOTES:
+        print('note             %s' % n)
     for f in findings:
         print('%-16s %s/%s:%s  %s' % (f['rule'], f['repo'], f['path'], f['line'], f['text']))
     for u in unreadable:
@@ -278,6 +300,8 @@ def self_test():
         CANON: {'tools/release/assert-pages-api.sh': canon_gate, 'tools/ci/require-binaries.sh': '#!/bin/sh\nexit 3\n'},
         'aethongroup/clean': {'tools/deploy.sh': '#!/bin/sh\necho "GATE: ok"\n'},
         'aethongroup/copied': {'tools/release/assert-pages-api.sh': '#!/bin/sh\nset -eu\ncurl "$1"\n'},
+        # The same file, byte for byte, in a second repository: a verified mirror, not a finding.
+        'aethongroup/mirrored': {'tools/release/assert-pages-api.sh': canon_gate},
         'aethongroup/exit1': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "FAIL: no ImageMagick"; exit 1; }\n'},
         'aethongroup/exit3': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "COULD-NOT-RUN: no ImageMagick"; exit 3; }\n'},
         # A guard that exits 3 by calling a helper is a guard that exits 3. Until 'cannot' was in
@@ -296,6 +320,8 @@ def self_test():
     findings, unreadable, scanned = scan(Fixture(org))
     got = sorted((f['repo'].split('/')[-1], f['rule']) for f in findings)
     want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3')]
+    # 'mirrored' is deliberately absent from want: an identical copy is a verified mirror, and only a
+    # copy whose digest differs is a finding.
     ok = got == want and not unreadable and scanned == len(org)
     print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
     # THE KEY. The same defect re-spelled and re-labelled is the same debt, and a baseline that reads it as
