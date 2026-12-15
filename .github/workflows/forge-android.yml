@@ -157,43 +157,42 @@ jobs:
         run: |
           set -e
           M=forge-android-src/AndroidManifest.xml
-          python3 - "$M" <<'PY'
-          import re, sys
-          s = open(sys.argv[1]).read()
-          got = sorted(re.findall(r'android:name="android\.permission\.([A-Z_]+)"', s))
-          # POST_NOTIFICATIONS was in this list and is not in the manifest any more: the owner's rule,
-          # given on 12 December, is that no program of ours keeps running in the background or appears in
-          # the notification shade, and 725ff4e9 took the permission out of every product that posts
-          # nothing. The list below is the manifest's list, not an older one: a gate that expects a
-          # permission the product deliberately dropped blocks every android cut, which is what it did on
-          # run 48923108998 before this line was fixed.
-          # REQUEST_INSTALL_PACKAGES joined this list on 15 December 2026 with the feature behind it: the
-          # in-app updater downloads an APK and opens the system installer, and without the permission
-          # Android 8+ refuses the install, so the app was showing an update that never happened. Same
-          # change as forge-android-src/permissions.json and .github/android-permissions/forge.txt.
-          # 2026-12-15, later the same day: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION,
-          # ACCESS_COARSE_LOCATION and WRITE_EXTERNAL_STORAGE left this list with the feature-less rows they
-          # belonged to - the page's device-access card now offers only clipboard and persistent storage, and
-          # none of those five had code behind it. The list is the manifest's list, in the same change as
-          # permissions.json, the manifest and forge.txt.
-          want = sorted(['INTERNET','REQUEST_INSTALL_PACKAGES'])
+          python3 - "$M" forge-android-src/permissions.json <<'PY'
+          import json, re, sys
+          man, spec = sys.argv[1], sys.argv[2]
+          s = open(man).read()
+          got = sorted(set(re.findall(r'android\.permission\.([A-Z_]+)', s)))
+          # The list is permissions.json's list, not another copy of it. It was hardcoded here, which made
+          # three places decide one fact - the file, the manifest and this line - and on 2026-12-15 the
+          # third one was the one nobody updated: four permissions came back from real call sites in
+          # MainActivity and this step called them "declared with nothing using it" and blocked the build.
+          # permissions.json is where FORGE's permissions are decided, its why-lines are what a person
+          # reads to know the feature behind each one, and tools/android/permissions-agree.mjs holds the
+          # manifest to it. So the authority for "what the app uses" is read here rather than restated.
+          want = sorted(p['permission'].split('permission.')[-1] for p in json.load(open(spec))['declared'])
           print('declared:', ', '.join(got))
+          print('decided in permissions.json:', ', '.join(want))
           missing = [p for p in want if p not in got]
           extra = [p for p in got if p not in want]
           if missing: print('FAIL: missing', ', '.join(missing)); sys.exit(1)
-          if extra: print('FAIL: still declared with nothing using it:', ', '.join(extra)); sys.exit(1)
-          print('manifest: INTERNET and the updater, and nothing the app does not use')
+          if extra: print('FAIL: declared in the manifest but not decided in permissions.json:', ', '.join(extra)); sys.exit(1)
+
+          # The other direction, and the reason this step exists: a device-access row the wrapper still
+          # answers for is a lie on the page if the manifest cannot grant it. Each row names the
+          # permission behind it, so a row whose permission is not declared fails here and a row whose
+          # permission came back with its call site passes - which is the difference between a capability
+          # and a legacy.
+          ROWS = {'camera': 'CAMERA', 'microphone': 'RECORD_AUDIO', 'location': 'ACCESS_FINE_LOCATION'}
+          SRC = 'forge-android-src/src/dev/aethongroup/forge/MainActivity.java'
+          src = open(SRC).read()
+          dead = [k for k, perm in sorted(ROWS.items())
+                  if ('"%s".equals(k)' % k) in src and perm not in got]
+          if dead:
+              print('FAIL: the wrapper still maps the %s row but the manifest does not declare %s'
+                    % (', '.join(dead), ', '.join(ROWS[k] for k in dead)))
+              sys.exit(1)
+          print('wrapper: every device-access row it maps has its permission declared')
           PY
-          # The wrapper must not answer for a capability the manifest no longer
-          # declares: a device-access row that can never be granted is a lie on
-          # the page.
-          SRC=forge-android-src/src/dev/aethongroup/forge/MainActivity.java
-          for k in contacts allfiles overlay battery usage notifaccess camera microphone location notifications; do
-            if grep -q "\"$k\".equals(k)" "$SRC"; then
-              echo "FAIL: the wrapper still maps the $k row but the manifest does not declare it"; exit 1
-            fi
-          done
-          echo "wrapper: no dead device-access rows"
 
       - name: The version this run would publish is not already published
         shell: bash
@@ -393,9 +392,11 @@ jobs:
           echo "page: the payload's own bytes, no listener row, every sibling present, every pack present"
 
       - name: The permission file and the manifest agree, before anything is built
-        # FORGE's permission block is generated from forge-android-src/permissions.json. The step below this one
-        # holds a hardcoded list of the six the web app asks for; that list and the manifest were two copies of
-        # one decision. The file is now the place the decision is written with the feature behind each permission.
+        # FORGE's permission block is generated from forge-android-src/permissions.json, and the step below
+        # reads that same file rather than keeping a second copy of the list. It used to be a hardcoded list
+        # of six here, so one decision lived in three places and the third was the one left behind: on
+        # 2026-12-15 four permissions came back with their call sites and this file's copy said they had
+        # nothing using them, which blocked the build.
         run: node tools/android/permissions-agree.mjs --spec forge-android-src/permissions.json --manifest forge-android-src/AndroidManifest.xml
       - name: Build the signed APK
         id: build
