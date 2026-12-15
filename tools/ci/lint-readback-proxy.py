@@ -108,6 +108,33 @@ done
 got=$(printf '%s' "$body" | sha256sum | cut -d' ' -f1)
 [ "$got" = "$WANT" ] || { echo "FAIL: the served document is not the build"; exit 1; }
 """
+    # The shape deploy-cortex.sh:304 has: wait on the ids, then hash a different document (/auth).
+    ids_then_auth = """#!/bin/bash
+while :; do
+  HOSTV=$(curl -fsS "$BASE/version.json" | jq -r '.build')
+  HOSTW=$(curl -fsS "$BASE/sw.js" | grep -o 'cortex-[0-9a-z]*' | head -1)
+  [ "$HOSTV" = "$V" ] && break
+  sleep 5
+done
+SERVED_AUTH=$(curl -fsS "$BASE/auth" | sha256sum | cut -d' ' -f1)
+"""
+    # The shape deploy-prism.sh:135 has: wait on /version, then hash the site root.
+    version_then_root = """#!/bin/bash
+for i in $(seq 1 12); do
+  got=$(curl -fsS "$SITE/version" | grep -o 'v[0-9a-f]*' | head -1)
+  [ "$got" = "$V" ] && break
+  sleep 5
+done
+GOT=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+"""
+    # The shape that must stay unflagged: the loop fetches the artifact that is then graded.
+    same_artifact = """#!/bin/bash
+for i in $(seq 1 12); do
+  GOT=$(curl -fsS "$BASE/app.css" | sha256sum | cut -d' ' -f1)
+  [ "$GOT" = "$WANT" ] && break
+  sleep 5
+done
+"""
     f1 = scan_text(proxy_case)
     if len(f1) != 1:
         ok = False
@@ -118,11 +145,20 @@ got=$(printf '%s' "$body" | sha256sum | cut -d' ' -f1)
         print(f"self-test FAILED: the exact-artifact shape produced {len(f2)} finding(s), expected 0")
         for f in f2:
             print(f"    {f}")
+    for label, case in (("the ids-then-/auth shape", ids_then_auth), ("the /version-then-root shape", version_then_root)):
+        got = scan_text(case)
+        if len(got) != 1:
+            ok = False
+            print(f"self-test FAILED: {label} produced {len(got)} finding(s), expected 1")
+    got = scan_text(same_artifact)
+    if got:
+        ok = False
+        print(f"self-test FAILED: a loop that grades the artifact it fetches was flagged {len(got)} time(s), expected 0")
     if not ok:
         print("self-test FAILED")
         return 1
-    print("self-test: a poll on the service worker followed by a hash of the served document is flagged; a poll "
-          "and a hash of the same document is not")
+    print("self-test: all three shapes are read - a service-worker poll then a hash of the document, the ids then "
+          "/auth, and /version then the root are flagged; a loop that grades the artifact it fetches is not")
     return 0
 
 
