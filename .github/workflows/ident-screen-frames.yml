@@ -64,18 +64,26 @@ jobs:
           RID='${{ inputs.release_id }}'
           if [ -n "$RID" ]; then
             # A draft is addressed by id, not by tag: it has no tag until it is published.
+            echo "release id about to be read: $RID"
             gh api "repos/$GITHUB_REPOSITORY/releases/$RID" --jq '.tag_name, .draft' | sed 's/^/release: /'
-            for url in $(gh api "repos/$GITHUB_REPOSITORY/releases/$RID/assets" --jq '.[] | select(.name|test("\\.apk$")) | .url'); do
-              name=$(basename "$url")
+            # The asset's own name and URL, as a pair: an asset URL ends in the asset's ID, not in its file
+            # name, so taking the basename of the URL wrote a file with no .apk extension and the check below
+            # then reported "no APK in ..." (measured 2026-12-15, run 49613160881).
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RID/assets" \
+              --jq '.[] | select(.name|endswith(".apk")) | "\(.name)\t\(.url)"' > /tmp/assets.tsv
+            echo "assets offered: $(wc -l < /tmp/assets.tsv)"
+            while IFS="$(printf '\t')" read -r name url; do
+              [ -n "$name" ] || continue
+              echo "fetching $name"
               curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$url" -o "apk/$name"
-            done
+            done < /tmp/assets.tsv
           elif [ -n "$ASSET" ]; then
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir apk
           else
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
           fi
           ls -l apk
-          test -n "$(ls apk/*.apk 2>/dev/null)" || { echo "FAIL: no APK in ${RID:+release id $RID}${RID:-$TAG}"; exit 1; }
+          test -n "$(ls apk/*.apk 2>/dev/null)" || { if [ -n "$RID" ]; then echo "FAIL: no APK in release id $RID"; else echo "FAIL: no APK in $TAG"; fi; exit 1; }
 
       - name: Enable KVM for the device
         run: |
