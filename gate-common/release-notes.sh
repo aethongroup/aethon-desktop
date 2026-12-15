@@ -503,9 +503,20 @@ cmd_missing() {
   [ -n "$base" ] || { echo "FAIL: FEED_BASE is not set, so the feed this sentence must be read from was not named - nothing was measured" >&2; return 2; }
   prev=$(curl -fsS -m 30 "$base/version/$product/$platform.json" 2>/dev/null \
     | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null) || prev=""
-  # No previous version means the note cannot tell a macOS user what they get instead, and a note that
-  # names no fallback is the softer sentence this one exists to replace.
-  [ -n "$prev" ] || { echo "FAIL: the feed at $base names no $platform version for $product, so the note cannot say what a $platform user gets instead" >&2; return 1; }
+  # No previous version has two different causes and they are not the same fact:
+  #   - the product has never shipped this platform at all (the feed answers nothing), and
+  #   - the product has it on an older version and this cut did not carry it.
+  # Only the second is a hole in the note. For the first, a caller that knows the fact supplies the
+  # sentence as the fifth argument, and it is used verbatim: Al-Hayat Room has never had a macOS build,
+  # so there is no version to point a macOS user at, and the feed can never name one until a mac leg
+  # publishes. A caller that supplies nothing still gets the refusal, so an unstated case cannot become a
+  # note with a hole in it.
+  if [ -z "$prev" ]; then
+    fallback="${5:-}"
+    [ -n "$fallback" ] || { echo "FAIL: the feed at $base names no $platform version for $product, so the note cannot say what a $platform user gets instead" >&2; return 1; }
+    printf '%s' "$fallback"
+    return 0
+  fi
   # The sentence is a claim about the feed, so it is checked against the feed: if the feed already
   # names this version for that platform, saying it did not publish is false.
   [ "$prev" != "$version" ] || { echo "FAIL: the feed already names $product $platform at $version, so a note saying that build did not publish would be false" >&2; return 1; }
@@ -548,6 +559,25 @@ if [ "${1:-}" = "--self-test" ]; then
   st_run caller-supplied-list "file://$st/feed" 1.12.16 mac 0 \
     'Windows and Linux are 1.12.16.' 'Windows and Linux'
   st_run feed-names-no-mac "file://$st/empty" 1.12.16 mac 1 'names no mac version'
+  # The two facts that must not be confused. A product that has never shipped mac has no version to
+  # point at, so a caller that knows that supplies the sentence and it is used verbatim...
+  out=$(FEED_BASE="file://$st/empty" bash "$0" missing eon 1.12.16 mac "Windows and Linux" \
+    "Al-Hayat Room does not have a macOS build yet, so this release carries Windows and Linux." 2>&1) && rc=0 || rc=$?
+  n=$((n+1))
+  if [ "$rc" = "0" ] && [ "$out" = "Al-Hayat Room does not have a macOS build yet, so this release carries Windows and Linux." ]; then
+    echo "PASS self-test: never-shipped-mac -> exit 0, the caller's own sentence, verbatim"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL never-shipped-mac: exit $rc, said: $out"
+  fi
+  # ...and a product that HAS mac on an older version is a different fact: the sentence stays the
+  # generated one, so a supplied fallback can never paper over a real previous version.
+  out=$(FEED_BASE="file://$st/feed" bash "$0" missing eon 1.12.16 mac "Windows and Linux" \
+    "Al-Hayat Room does not have a macOS build yet, so this release carries Windows and Linux." 2>&1) && rc=0 || rc=$?
+  n=$((n+1))
+  case "$out" in
+    *'so macOS stays on 1.12.14.'*) echo "PASS self-test: mac-on-an-older-version -> the generated sentence, the fallback ignored" ;;
+    *) bad=$((bad+1)); echo "SELF-TEST FAIL mac-on-an-older-version: the fallback was used where a real previous version exists: $out" ;;
+  esac
   # "derive" reads the platforms off the release's own assets. The stub gh answers with a Windows
   # installer and an Android package and no Linux one, so a constant would be caught here: the
   # sentence must say Windows and Android, and it must say "are", not "is".

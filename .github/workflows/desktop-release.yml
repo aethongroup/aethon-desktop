@@ -1961,12 +1961,20 @@ jobs:
             # different product on a different version).
             [ -n "${OTHERS_PHRASE:-}" ] || {
               echo "FAIL: allow_missing=mac needs others_phrase - the missing-macOS sentence names the platforms this release does carry, and nothing is published on a sentence this workflow had to guess. Pass e.g. \"Windows and Linux\"."; exit 1; }
-            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE") || {
+            # The fifth argument is the caller's own sentence, used only when the feed names NO mac
+            # version for this product at all - a product that has never shipped mac has no version to
+            # point a mac user at, and the feed cannot name one until a mac leg publishes. When the feed
+            # names an older version, the generated sentence is used and this one is ignored, so a
+            # supplied sentence can never paper over a real previous version.
+            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE" "${MAC_UNRUN_NOTE:-}") || {
               echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
             echo "generated: $sent"
             extra="$sent"
           fi
-          if [ -n "${MAC_UNRUN_NOTE:-}" ]; then
+          # The caller's sentence is appended only when it is not already the one the feed path used:
+          # for a product that has never shipped mac, $sent IS that sentence, and appending it again
+          # would put the same paragraph on the note twice.
+          if [ -n "${MAC_UNRUN_NOTE:-}" ] && [ "${MAC_UNRUN_NOTE}" != "${sent:-}" ]; then
             extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
           fi
           if [ -n "$extra" ]; then
