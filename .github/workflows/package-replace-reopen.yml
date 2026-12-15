@@ -37,6 +37,11 @@ on:
         required: false
         default: 'updated'
         type: string
+      launch_seconds:
+        description: 'how long the app is given to reach the front before the replacement (default 90)'
+        required: false
+        default: '90'
+        type: string
   workflow_dispatch:
     inputs:
       label: { description: 'product name, for the verdict line', required: true, type: string }
@@ -44,6 +49,7 @@ on:
       older_tag: { description: 'release tag of the build to install first', required: true, type: string }
       newer_tag: { description: 'release tag of the build that replaces it', required: true, type: string }
       expect: { description: 'updated, reopened, notified or tap', required: false, default: 'updated', type: string }
+      launch_seconds: { description: 'how long the app is given to reach the front before the replacement', required: false, default: '90', type: string }
 permissions:
   contents: read
 concurrency:
@@ -104,6 +110,7 @@ jobs:
             echo "OLDER=old.apk"
             echo "NEWER=new.apk"
             echo "EXPECT=${{ inputs.expect }}"
+            echo "LAUNCH_SECONDS=${{ inputs.launch_seconds }}"
           } >> "$GITHUB_ENV"
       - name: Replace the package and read what the guest did
         uses: ./.github/actions/android-emu

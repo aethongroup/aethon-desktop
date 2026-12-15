@@ -35,3 +35,4 @@ jobs:
       older_tag: ${{ matrix.older }}
       newer_tag: ${{ matrix.newer }}
       expect: updated
+      launch_seconds: 150
