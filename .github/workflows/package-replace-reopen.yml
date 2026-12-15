@@ -111,7 +111,7 @@ jobs:
           api-level: 33
           target: google_apis
           gate-timeout-minutes: 30
-          script: bash tools/android/replace/reopen-check.sh
+          script: 'bash tools/android/replace/reopen-check.sh; rc=$?; bash tools/release/gate-exit.sh "the reopen check, ${{ inputs.label }}" "$rc" "$(ls -1 ev/reopen-*/verdict.txt 2>/dev/null | head -1)"'
       - name: The line this run printed
         if: always()
         shell: bash

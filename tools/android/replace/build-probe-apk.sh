@@ -13,7 +13,7 @@
 # measured nothing about the app.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-MODE=""; VC=""; VN=""; TARGET=""; OUT=""; RECEIVER=1
+MODE=""; VC=""; VN=""; TARGET=""; OUT=""; RECEIVER=1; KEYSTORE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode) MODE=${2:-}; shift 2 ;;
@@ -21,8 +21,9 @@ while [ $# -gt 0 ]; do
     --version-name) VN=${2:-}; shift 2 ;;
     --target-sdk) TARGET=${2:-}; shift 2 ;;
     --out) OUT=${2:-}; shift 2 ;;
+    --keystore) KEYSTORE=${2:-}; shift 2 ;;
     --no-receiver) RECEIVER=0; shift ;;
-    *) echo "usage: build-probe-apk.sh --mode start|notify|fsi|none --version-code N --version-name V --target-sdk N --out FILE [--no-receiver]" >&2; exit 3 ;;
+    *) echo "usage: build-probe-apk.sh --mode start|notify|fsi|none --version-code N --version-name V --target-sdk N --out FILE [--no-receiver] [--keystore FILE]" >&2; exit 3 ;;
   esac
 done
 case "$MODE" in start|notify|fsi|none) : ;; *) echo "COULD-NOT-RUN: --mode must be start, notify, fsi or none (got '${MODE}')"; exit 3 ;; esac
@@ -93,10 +94,19 @@ javac -nowarn -source 8 -target 8 -classpath "$PLATFORM/android.jar" -d "$W/clas
 
 "$BT/zipalign" -f 4 "$W/base.apk" "$W/aligned.apk" || { echo "COULD-NOT-RUN: zipalign failed"; exit 3; }
 
-KS="$W/probe.jks"
-keytool -genkeypair -keystore "$KS" -storepass probeonly -keypass probeonly -alias probe \
-  -keyalg RSA -keysize 2048 -validity 365 -dname "CN=reopen-probe, O=probe, C=XX" > "$W/keytool.log" 2>&1 \
-  || { echo "COULD-NOT-RUN: no throwaway signing key could be made"; tail -5 "$W/keytool.log"; exit 3; }
+# ONE KEY FOR THE PAIR, or the replacement is refused before anything is measured. Android will not replace a
+# package whose signature changed: run 49537807591 built its two probe APKs in two steps, each made its own
+# throwaway key, and every job died on INSTALL_FAILED_UPDATE_INCOMPATIBLE - a harness fault wearing the shape
+# of a product that does not update. The key is a path the caller passes, so both builds of a pair share it.
+KS=${KEYSTORE:-probe.jks}
+if [ ! -f "$KS" ]; then
+  keytool -genkeypair -keystore "$KS" -storepass probeonly -keypass probeonly -alias probe \
+    -keyalg RSA -keysize 2048 -validity 365 -dname "CN=reopen-probe, O=probe, C=XX" > "$W/keytool.log" 2>&1 \
+    || { echo "COULD-NOT-RUN: no throwaway signing key could be made"; tail -5 "$W/keytool.log"; exit 3; }
+  echo "signing key: made $KS (one key per pair of builds, so the replacement is allowed)"
+else
+  echo "signing key: $KS (already there, shared with the other build of this pair)"
+fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:probeonly --key-pass pass:probeonly --out "$OUT" "$W/aligned.apk" > "$W/sign.log" 2>&1 \
   || { echo "COULD-NOT-RUN: apksigner refused to sign the probe"; tail -5 "$W/sign.log"; exit 3; }
 
