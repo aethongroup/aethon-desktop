@@ -112,7 +112,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' APK='${{ inputs.apk }}' FILL='${{ inputs.fill }}' OUT=ev bash tools/release/gate/opening-ms.sh"
+          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' APK='${{ inputs.apk }}' FILL='${{ inputs.fill }}' OUT=ev bash tools/release/gate/opening-ms.sh > /tmp/opening-ms.txt 2>&1; rc=$?; cat /tmp/opening-ms.txt; bash tools/release/gate-exit.sh 'the opening row, three launches' \"$rc\" /tmp/opening-ms.txt"
 
       - name: The triple, the strip and the logs
         if: always()

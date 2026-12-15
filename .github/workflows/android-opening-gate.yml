@@ -113,7 +113,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           # One line: this action runs the script through /usr/bin/sh.
-          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' FILL='${{ inputs.fill }}' LOG_TAG='${{ inputs.log_tag }}' bash tools/release/gate/opening.sh"
+          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' FILL='${{ inputs.fill }}' LOG_TAG='${{ inputs.log_tag }}' bash tools/release/gate/opening.sh > /tmp/opening.txt 2>&1; rc=$?; cat /tmp/opening.txt; bash tools/release/gate-exit.sh 'the opening row: what the app shows in its first seconds' \"$rc\" /tmp/opening.txt"
 
       - name: The frames and the logs, whatever happened
         if: always()

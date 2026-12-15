@@ -134,7 +134,14 @@ jobs:
       - name: Build the reference app
         run: |
           set -e
-          out=$(bash tools/release/gate/build-refapp.sh)
+          # Through the adapter, like the gate it feeds: build-refapp.sh can say it could not measure (no
+          # Android SDK on the runner, a missing tool), and with a bare $(...) that exit 3 arrived as an
+          # ordinary red step blaming the emulator row that never ran.
+          rc=0
+          out=$(bash tools/release/gate/build-refapp.sh 2>&1) || rc=$?
+          printf '%s\n' "$out" | tee /tmp/refapp.txt
+          bash tools/release/gate-exit.sh "the reference build the cold-start ratio is judged against" "$rc" /tmp/refapp.txt
+          if [ "$rc" != 0 ]; then echo "no reference build was made, so there is nothing to judge the app against; the row above carries the reason"; exit 0; fi
           REFAPK=$(printf '%s\n' "$out" | tail -2 | head -1)
           REFPKG=$(printf '%s\n' "$out" | tail -1)
           cp "$REFAPK" ./refgate.apk
@@ -147,7 +154,11 @@ jobs:
         if: ${{ inputs.known_bad }}
         run: |
           set -e
-          out=$(REF_STALL_MS=4000 bash tools/release/gate/build-refapp.sh)
+          rc=0
+          out=$(REF_STALL_MS=4000 bash tools/release/gate/build-refapp.sh 2>&1) || rc=$?
+          printf '%s\n' "$out" | tee /tmp/refapp-slow.txt
+          bash tools/release/gate-exit.sh "the known-bad reference build (4 s stall)" "$rc" /tmp/refapp-slow.txt
+          if [ "$rc" != 0 ]; then echo "the known-bad build was not made, so the gate cannot be shown to fail; the row above carries the reason"; exit 0; fi
           SLOWAPK=$(printf '%s\n' "$out" | tail -2 | head -1)
           SLOWPKG=$(printf '%s\n' "$out" | tail -1)
           cp "$SLOWAPK" ./app-under-test.apk
@@ -167,7 +178,7 @@ jobs:
           # One line, on purpose: the emulator runner gives each line of this input to /usr/bin/sh -c
           # separately, so a block with if/fi in it fails before the gate starts. The driver is a file.
           script: |
-            MODE='${{ inputs.mode }}' KNOWN_BAD='${{ inputs.known_bad }}' bash tools/release/gate/launch-ratio-ci.sh
+            MODE='${{ inputs.mode }}' KNOWN_BAD='${{ inputs.known_bad }}' bash tools/release/gate/launch-ratio-ci.sh > /tmp/launch-ratio.txt 2>&1; rc=$?; cat /tmp/launch-ratio.txt; bash tools/release/gate-exit.sh "the cold-start ratio, against the known-bad build" "$rc" /tmp/launch-ratio.txt
       - name: The numbers, whatever happened
         if: always()
         uses: actions/upload-artifact@v4

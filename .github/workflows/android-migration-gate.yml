@@ -144,7 +144,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           # One line: this action runs the script through /usr/bin/sh.
-          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' VCODE='${{ inputs.vcode }}' APK=new.apk OLDAPK=$(test -f old.apk && echo old.apk) bash tools/release/gate/migration.sh"
+          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' VCODE='${{ inputs.vcode }}' APK=new.apk OLDAPK=$(test -f old.apk && echo old.apk) bash tools/release/gate/migration.sh > /tmp/migration.txt 2>&1; rc=$?; cat /tmp/migration.txt; bash tools/release/gate-exit.sh 'the migration: the new build installed over the old, state read back' \"$rc\" /tmp/migration.txt"
 
       - name: The logs and the readbacks, whatever happened
         if: always()
