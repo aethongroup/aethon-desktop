@@ -1822,9 +1822,18 @@ jobs:
         if: always() && steps.hostcheck.outcome != 'success'
         shell: bash
         run: |
-          echo "COULD-NOT-MEASURE: the update host check was refused (exit ${{ steps.hostcheck.outcome }}), so nothing was"
-          echo "built and nothing here is a verdict about the product. The steps that need the installer were"
-          echo "skipped rather than run against a file that does not exist."
+          if [ "${{ steps.hostcheck.outcome }}" = "failure" ]; then
+            echo "COULD-NOT-MEASURE: the update host check was refused, so nothing was built and nothing here is a"
+            echo "verdict about the product. The steps that need the installer did not run."
+          else
+            # It was SKIPPED because a step earlier in this job failed, not refused. This step runs on always()
+            # and its condition is "not success", which covers skipped, so on run 49429464371 it printed a
+            # sentence about a missing file directly under the real failure - two stale generated copies - and
+            # the first thing a reader met was the wrong cause. Say which case this is and point at the cause.
+            echo "COULD-NOT-MEASURE: the update host check did not run - a step before it in this job failed first, so"
+            echo "the installer was never built and nothing here is a verdict about the product. The cause is the"
+            echo "failed step above this one; no file is missing."
+          fi
           exit 3
 
       - name: Say what the evidence step did
