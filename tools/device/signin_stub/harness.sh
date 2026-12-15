@@ -164,7 +164,7 @@ cd android
 # from the same flavour. The output path carries the flavour and the build type, which is why a
 # hard-coded app/build/outputs/apk/debug finds nothing - run 49510369366 stopped exactly there.
 ./gradlew --no-daemon -q assembleDirectDebug
-APK=$(find app/build/outputs/apk -name '*.apk' -path '*direct*debug*' | head -1)
+APK=$(find app/build/outputs/apk -name '*.apk' -path '*direct*debug*' 2>/dev/null | head -1 || true)
 [ -n "$APK" ] || APK=$(find app/build/outputs/apk -name '*.apk' -path '*debug*' | head -1)
 if [ -z "$APK" ] || [ ! -f "$APK" ]; then
   echo "FAIL: the build wrote no debug APK; what is under app/build/outputs/apk:"
@@ -175,7 +175,7 @@ echo "harness: the build wrote $APK"
 cp "$APK" "$OUT"
 
 # Read the artifact back rather than trusting the build: its own id, the pinned bytes inside it.
-AAPT=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | sort -V | tail -1)
+AAPT=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
 "$AAPT" dump badging "$OUT" > "$WORK/badging.txt"
 grep -q "package: name='com.aethon.lucidprobe'" "$WORK/badging.txt" \
   || { echo "FAIL: the APK does not carry the probe applicationId: $(head -1 "$WORK/badging.txt")"; exit 1; }

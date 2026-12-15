@@ -37,7 +37,7 @@ grep -q 'applicationId "com.aethon.signinprobe"' android/app/build.gradle \
 echo "sdk.dir=${ANDROID_SDK_ROOT}" > android/local.properties
 cd android
 ./gradlew --no-daemon -q assembleDebug
-APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)
 test -f "$APK" || { echo "FAIL: no harness APK"; exit 1; }
 cp "$APK" "$OUT"
 echo "harness APK: $OUT ($(stat -c%s "$OUT") bytes, applicationId com.aethon.signinprobe)"

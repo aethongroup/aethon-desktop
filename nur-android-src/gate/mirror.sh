@@ -249,7 +249,7 @@ echo "  bundled $BUNDLED recitations from the payload, each verified against its
 # Which route supplied the audio, in one line, with both counts. There is no host route left in this
 # script - the crawl was removed when the payload became the source - so the second number is a standing
 # zero, printed so that a fallback cannot come back without showing itself here on the build that used it.
-ON_DISK=$(find "$DEST/audio" -name '*.mp3' 2>/dev/null | wc -l | tr -d ' ')
+ON_DISK=$(find "$DEST/audio" -name '*.mp3' 2>/dev/null | wc -l | tr -d ' ' || true)
 FROM_HOST=0
 if [ "$ON_DISK" -gt "$BUNDLED" ]; then FROM_HOST=$((ON_DISK - BUNDLED)); fi
 echo "  route: payload - ${BUNDLED} file(s) from release ${AUDIO_RELEASE:-unknown}, ${FROM_HOST} from everyayah.com"
