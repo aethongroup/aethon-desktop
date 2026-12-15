@@ -35,6 +35,10 @@ PUBLISH_BY_REPO = {
         'desktop-release-on-bump.yml': 'waits for the site deploy, then cuts the release - cancelled, the bump drops its release',
         'site-deploy.yml': "deploys EON's site to the live Pages project",
     },
+    'orion-os': {
+        'build-iso.yml': 'creates the release and uploads the ISO and its screenshots',
+        'publish-from-run.yml': 'creates the release for a measured run',
+    },
 }
 
 
