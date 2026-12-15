@@ -19,7 +19,10 @@ const NEW_HEAD = 'async function feedRest(repo, stopBefore = null, cap = 50, all
 const ANCHOR = 'const repos = new Set([REPO_DEFAULT]);';
 
 const src = readFileSync(TARGET, 'utf8');
-const snippet = readFileSync(SNIPPET, 'utf8');
+/* The web editor drops a file's trailing blank line, so the snippet arrives with one newline where the
+   generator needs a blank line before the statement that follows it. Normalising here means the
+   patched file does not depend on how the editor stored the snippet. */
+const snippet = readFileSync(SNIPPET, 'utf8').replace(/\s*$/, '') + '\n\n';
 if (src.includes('async function feedRest(')) {
   console.log('already patched: derive-downloads.mjs already defines feedRest, so nothing was written');
   process.exit(0);
