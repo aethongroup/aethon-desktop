@@ -1390,6 +1390,12 @@ PYC
     OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside')
     CLOSED_BEFORE=$(sheetlog | grep -c 'sheet closed')
     note "sheet log before back: $OPEN_BEFORE open, $BACK_BEFORE back, $OUT_BEFORE cancelled outside, $CLOSED_BEFORE closed"
+    # What is in front and whether a sheet is on screen, named before the key is sent: the run that failed
+    # this row could not say whether the sheet was up at all, so "the screen did not change" could equally be
+    # a sheet that ignored back or a sheet that was already gone and a back that did nothing.
+    FOCUS_BEFORE=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' || true)
+    SHEET_IN_DUMP=$(grep -c 'Choose a format' "$LAST_DUMP_FILE" 2>/dev/null || echo 0)
+    note "before back: ${FOCUS_BEFORE:-no focus line}; the sheet's own title in the dump: ${SHEET_IN_DUMP}"
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
     BACKED=''
     for i in 1 2 3 4 5 6; do
@@ -1402,6 +1408,8 @@ PYC
       if [ "$OUT_NOW" -gt "$OUT_BEFORE" ]; then BACKED=outside; break; fi
     done
     shot 06-after-back
+    FOCUS_AFTER=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' || true)
+    note "after back: ${FOCUS_AFTER:-no focus line}; sheet log says: ${BACKED:-nothing}"
     PREV_DUMP_FILE=$LAST_DUMP_FILE
     ui_changed 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
