@@ -38,6 +38,24 @@ TOLERANCE = 40          # per channel, so the dial's antialiased edges count and
 SAMPLE_STEP = 2         # every second pixel: the same separation at a quarter of the work
 
 
+def accents_from_theme(path, style):
+    """The accents a product's own stylesheet declares for one look: every --accent and --accent-hi in
+    every `html[data-style="<style>"]` rule (the dark one and the .theme-light one). Read from the file the
+    package was built from, so a theme change moves the expected colours with it and nobody types a list.
+    Returns [] when the file or the look is not there, and the caller must treat that as not measured."""
+    import re
+    try:
+        css = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    out = []
+    for m in re.finditer(r'html\[data-style="%s"\][^{]*\{(.*?)\}' % re.escape(style), css, re.S):
+        for h in re.findall(r'--accent(?:-hi)?:\s*(#[0-9a-fA-F]{6})\b', m.group(1)):
+            if h.lower() not in [x.lower() for x in out]:
+                out.append(h)
+    return out
+
+
 def hex_rgb(value):
     v = value.strip().lstrip("#")
     return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
@@ -84,7 +102,7 @@ def self_test():
     import os
     ok = total = 0
 
-    def case(name, build, want, min_accent=100, min_colours=2000):
+    def case(name, build, want, min_accent=100, min_colours=2000, accents=None):
         # A CASE MUST NOT SPEAK IN THE VERDICT'S VOICE. These cases exist to make the checker reject
         # something, so judge() prints "FAIL: 0 sampled pixels carry the page's accent ..." as its expected
         # behaviour - and on 2026-12-14 a lane grepped a job log for FAIL and reported those expected
@@ -99,7 +117,7 @@ def self_test():
         try:
             build(path)
             with contextlib.redirect_stdout(said):
-                got = judge(measure(path, ACCENTS), min_accent, min_colours)
+                got = judge(measure(path, accents or ACCENTS), min_accent, min_colours)
         finally:
             os.unlink(path)
         if got == want:
@@ -142,6 +160,49 @@ def self_test():
     case("a page with its accent drawn on it", page, 0)
     case("a splash: a wordmark on a dark field", splash, 1)
     case("a flat accent rectangle: accent, no content", flat_teal, 1)
+    # A theme-derived accent: a stylesheet is planted, the accents are read from it, and the same rule judges.
+    import textwrap
+    css_fd, css = tempfile.mkstemp(suffix=".css")
+    os.close(css_fd)
+    open(css, "w").write(textwrap.dedent("""
+        html[data-style="mix"] { --accent: #d9a75a; --accent-hi: #ecc182; --accent-2: #7fb069; }
+        html[data-style="mix"].theme-light { --accent: #8f5c12; --accent-hi: #a9741f; }
+        html[data-style="03"] { --accent: #b4661f; }
+    """))
+    derived = accents_from_theme(css, "mix")
+    total += 1
+    if sorted(x.lower() for x in derived) == ["#8f5c12", "#a9741f", "#d9a75a", "#ecc182"]:
+        ok += 1; print("case ok      %-56s read %s" % ("accents come from the named look only", ",".join(derived)))
+    else:
+        print("case WRONG   %-56s read %s" % ("accents come from the named look only", derived))
+    total += 1
+    if accents_from_theme(css, "nope") == [] and accents_from_theme(css + ".missing", "mix") == []:
+        ok += 1; print("case ok      %-56s empty, so the caller says not measured" % "an absent look or file yields no accents")
+    else:
+        print("case WRONG   %-56s" % "an absent look or file yields no accents")
+
+    def amber_page(path):
+        import random
+        rnd = random.Random(11)
+        im = Image.new("RGB", (400, 700))
+        px = im.load()
+        # Blue held under 100: the shared teals all need blue above 108, so this page cannot reach them by
+        # chance. The first draft used full noise, which brushed a teal within tolerance and made the
+        # negative case pass for the wrong reason - the fixture was wrong, not the rule.
+        for y in range(700):
+            for x in range(400):
+                px[x, y] = (rnd.randrange(256), rnd.randrange(256), rnd.randrange(100))
+        ImageDraw.Draw(im).rectangle((40, 300, 240, 400), fill=(143, 92, 18))
+        im.save(path)
+
+    def flat_amber(path):
+        Image.new("RGB", (400, 700), (143, 92, 18)).save(path)
+
+    case("an amber page, judged by the amber accents", amber_page, 0, accents=derived)
+    case("the same amber page, judged by the shared teal default", amber_page, 1)
+    case("a flat field in an allowed accent still fails", flat_amber, 1, accents=derived)
+    case("a splash still fails against the derived accents", splash, 1, accents=derived)
+    os.unlink(css)
     print("self-test: %d/%d cases behaved as they must (no line above is a verdict on any frame)" % (ok, total))
     return 0 if ok == total else 1
 
@@ -150,6 +211,8 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--frame")
     ap.add_argument("--accent", action="append", default=[])
+    ap.add_argument("--accents-from", help="a stylesheet to read the accents from, with --style")
+    ap.add_argument("--style", default="", help="the data-style look whose accents --accents-from reads")
     ap.add_argument("--min-accent", type=int, default=100)
     # THE FLOOR IS CALIBRATED, AND THE NUMBERS ARE HERE SO IT CAN BE CHECKED RATHER THAN TRUSTED.
     #   395  a splash, 1080x1920 - a wordmark on a dark field, the highest "not a page" this has measured
@@ -169,7 +232,16 @@ def main(argv):
         print("COULD-NOT-RUN: no --frame was given, so nothing was read")
         return 3
     try:
-        facts = measure(a.frame, a.accent or ACCENTS)
+        accents = list(a.accent)
+        if a.accents_from:
+            found = accents_from_theme(a.accents_from, a.style)
+            if not found:
+                print("COULD-NOT-RUN: %s declares no accent for data-style=%r, so the expected accent was not "
+                      "measured and the shared teal default would be judging a page it was never calibrated on"
+                      % (a.accents_from, a.style))
+                return 3
+            accents += found
+        facts = measure(a.frame, accents or ACCENTS)
     except Exception as e:  # noqa: BLE001 - any failure to read is "not measured"
         print("COULD-NOT-RUN: %s could not be read as an image: %s" % (a.frame, e))
         return 3
