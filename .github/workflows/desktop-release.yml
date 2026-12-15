@@ -117,6 +117,11 @@ on:
         required: false
         default: 'false'
         type: string
+      body_writer:
+        description: 'How the release body is written. replace (default) sets the whole body, which is what every lane does today. lines hands this lane''s sentence to tools/release/rewrite-body.sh, which keeps every other lane''s evidenced sentence on the same tag and reads the body back: adopt it per lane, once that lane''s own sentences carry evidence=.'
+        required: false
+        default: 'replace'
+        type: string
       platforms:
         description: 'Which leg to build. "all" for a release, one platform to finish a release whose other legs are already on the tag, "none" to run only the checks and the publish step.'
         required: false
@@ -178,6 +183,7 @@ on:
       engine_entry: { required: false, type: string, default: '' }
       engine_data_env: { required: false, type: string, default: '' }
       publish: { required: false, type: string, default: 'false' }
+      body_writer: { required: false, type: string, default: 'replace' }
       platforms: { required: false, type: string, default: 'all' }
       allow_missing: { required: false, type: string, default: '' }
       mac_unrun_note: { required: false, type: string, default: '' }
@@ -220,6 +226,9 @@ env:
   ENGINE_ENTRY: ${{ inputs.engine_entry }}
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
   ALLOW_MISSING: ${{ inputs.allow_missing }}
+  # replace (default) or lines - see the body_writer input. The default is the whole-body write this workflow
+  # has always done, so a dispatch that does not name it behaves exactly as before.
+  RELEASE_BODY_MODE: ${{ inputs.body_writer }}
   MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
   OTHERS_PHRASE: ${{ inputs.others_phrase }}
   SOURCE_REF: ${{ inputs.source_ref }}
@@ -1946,7 +1955,16 @@ jobs:
             [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
             case "$body" in
               *"$extra"*) echo "the note already carries the sentence" ;;
-              *) gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
+              *) if [ "${RELEASE_BODY_MODE:-replace}" = "lines" ]; then
+                   # The same writer as the note itself, so this sentence cannot undo it: an append to the body
+                   # this step just read would put back the whole-body write the mode exists to stop, and two
+                   # runs of it would stack the sentence.
+                   bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --require-evidence \
+                     --line "platforms: $extra evidence=run:${GITHUB_RUN_ID:-unknown}" \
+                     || { echo "FAIL: the platform sentence could not be written through the line-owning writer, so $TAG's note does not say which platform is missing"; exit 1; }
+                 else
+                   gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
+                 fi
                  echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body ;;
             esac
           fi
