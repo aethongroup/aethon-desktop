@@ -290,6 +290,12 @@ var PRODUCTS = {
   // answers the desk and the mac route; its Android build publishes separately because the APK is
   // built by its own gradle project rather than by the desktop workflow.
   alhayat: { desk: ["alhayat-desktop-v"], mac: ["alhayat-desktop-v"], android: ["alhayat-android-v"], web: null },
+  // Al-Hayat Room is the live room at alhayat-room.aethongroup.workers.dev, a different app from alhayat above:
+  // that one is the classroom page at alhayat-789.pages.dev and keeps its own routes, so an install from
+  // before today is never orphaned. The desktop package publishes Linux, Windows and macOS on one tag from the
+  // shared desktop workflow, so the same prefix answers the desk and the mac route; the APK is a Trusted Web
+  // Activity and publishes separately on its own family.
+  "alhayat-room": { desk: ["alhayat-room-desktop-v"], mac: ["alhayat-room-desktop-v"], android: ["alhayat-room-android-v"], web: null },
   // ORION builds an Android system and an ISO. It does not build a Windows app: the Simulator is
   // a separate program that runs ORION's installer on Windows, and it used to be listed here as
   // ORION's desktop family, so /version/orion/windows answered "0.3.4" with a file named

@@ -1,0 +1,115 @@
+name: Al-Hayat Room desktop
+
+# Al-Hayat Room's caller for the shared desktop release. The work is in desktop-release.yml; this file names
+# the product's facts, the way nur-desktop.yml, orion-desktop.yml and alhayat-desktop.yml do.
+#
+# This is a different app from alhayat-desktop.yml: that one wraps the classroom page at
+# alhayat-789.pages.dev, this one wraps the live room at alhayat-room.aethongroup.workers.dev. Two products,
+# two tags, two routes - the older app keeps its own so an install from before today is never orphaned.
+#
+# The payload is the live page, and the fetcher refuses any page it cannot identify: the host is the site
+# lane's, the page carries no <meta name="build"> yet, and until it does the fetch stops rather than packaging
+# whatever was served. A sha256 taken from a page that can be replaced tomorrow is a wrapper that lies about
+# what it carries, which is the failure this file exists to prevent rather than repeat.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the desktop app carries (1.5.10)
+        required: true
+        type: string
+      publish:
+        description: 'Make the release public when every platform has published its assets'
+        required: false
+        default: 'false'
+        type: string
+      platforms:
+        description: 'all, mac, windows, linux or none. Default all. A finish for one platform names that platform.'
+        required: false
+        default: 'all'
+        type: string
+      source_ref:
+        description: 'What to build: empty for this run''s commit, a branch name, or a full 40-character commit'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
+
+concurrency:
+  # A release cut is never superseded: a queued cut that the next dispatch cancels is a release whose leg
+  # never existed, and the way to finish it is then a second whole run. The group is unique to the run for
+  # the reason gate-lessons.md records, and this workflow has no push trigger, so nothing needs a shared group.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: true
+jobs:
+  release:
+    uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit
+    with:
+      product: Al-Hayat Room
+      slug: alhayat-room
+      # The centre's app, not a DATUM product: the same empty credit the older Al-Hayat caller carries, so no
+      # DATUM name appears in the menu entry, the copyright or the package author.
+      credit: ''
+      app_id: com.alhayat.room
+      site: https://alhayat-room.aethongroup.workers.dev
+      tag: alhayat-room-desktop-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      icon: alhayat-mark/alhayat-mark-1024.png
+      fetcher: alhayat-room-desktop/fetch-alhayat-room-web.py
+      # The page's own theme-color, so the window behind the page is the app's colour rather than a guess.
+      background: '#0F1620'
+      publish: ${{ inputs.publish }}
+      platforms: ${{ inputs.platforms }}
+      source_ref: ${{ inputs.source_ref }}
+
+  payload-vs-deployment:
+    # The page inside the package must be the page the deployment serves. The release compares the packaged
+    # page's stamp with the shell the site served at fetch time, and a stamp is a claim the page makes about
+    # itself: a page edited without its stamp moving passes that check. check-package-matches-deployment.py
+    # compares bytes instead, and it runs here because this is where the product's payload rule lives.
+    needs: release
+    if: ${{ inputs.platforms == 'all' || inputs.platforms == 'linux' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: dist
+      - name: Read the page out of the package the release built
+        run: |
+          set -e
+          deb=$(ls dist/*.deb 2>/dev/null | head -1)
+          [ -n "$deb" ] || { echo "::error::no .deb in the release artifact, so there is no package to read"; ls -la dist; exit 1; }
+          echo "reading $deb"
+          mkdir -p unpack && cd unpack
+          ar x "../$deb"
+          tar xf data.tar.xz
+          ASAR=$(find . -name app.asar -path '*resources*' | head -1)
+          [ -n "$ASAR" ] || { echo "::error::the package carries no resources/app.asar"; find . -name '*.asar'; exit 1; }
+          echo "asar: $ASAR"
+          npx --yes @electron/asar@3 extract "$ASAR" rb
+          test -f rb/renderer/index.html || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
+          echo "packaged page: $(wc -c < rb/renderer/index.html) bytes"
+      - name: The page in the package is the page the deployment serves
+        run: |
+          set -e
+          # The address comes from the package, not from this file: version.json records the site the shell was
+          # fetched from, which is the address the package says it wraps. A constant here would be a second
+          # copy of that fact and could compare against a site this build never read.
+          site=$(node -p "require('./unpack/rb/renderer/version.json').site")
+          echo "the package says it wraps: $site"
+          rc=0
+          python3 tools/release/check-package-matches-deployment.py --asar-dir unpack/rb --site "$site" || rc=$?
+          case "$rc" in
+            0) ;;
+            1) echo "::error::the package carries a page the deployment does not serve - an installed app would show a page the site has moved past"; exit 1 ;;
+            *) echo "::error::the comparison could not be made, so nothing in this run says the package matches the deployment"; exit 1 ;;
+          esac
