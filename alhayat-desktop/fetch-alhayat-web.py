@@ -62,9 +62,9 @@ excluded, report_exclusions = _fetch_rules()
 # The previous pin was alhayat-web-2.6.13 (911,174 bytes, f1d44e3f...). It was correct for its cut;
 # the page has moved four cuts since, and a build against the old pin would have packaged a page
 # nobody had tested, which is the guard working.
-PINNED_SHA256 = '9272e9632f88bdde1236210ef9e29f0b7f52c156900cd6073f2346b527819020'
+PINNED_SHA256 = 'e1f98e257bc233e4908635a22b36b73a1c8ce9b9e685dae95c8865cd88e11c79'
 PINNED_BYTES = 896057
-PINNED_STAMP = 'alhayat-web-2.7.6'
+PINNED_STAMP = 'alhayat-web-2.7.7'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
