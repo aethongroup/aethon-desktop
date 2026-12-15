@@ -6,6 +6,13 @@ name: Every Android product's reopen verdict
 #
 # A product with no published pair, or with no self-updater in its build, is not listed here: it is named in
 # tools/android/replace/fleet.tsv with the reason, so a missing row is a stated fact rather than a gap.
+#
+# CLOSING EVIDENCE IS A JOB, NOT A WORD. This run is the one a person can point at and say "every product was
+# measured on this date", and it only counts if every product in it measured something. So the last job here
+# reads every verdict the matrix produced and refuses the whole run if any product came back NOT RUN - the
+# guest never brought the app to the front, which re-measures nothing and leaves a hole nobody can see in the
+# table. A green matrix with four NOT RUNs in it is not a fleet result; the closing job says so in as many
+# words, and it also refuses when the matrix produced fewer verdicts than it has products.
 on:
   workflow_dispatch:
 permissions:
@@ -41,3 +48,25 @@ jobs:
       newer_tag: ${{ matrix.newer }}
       expect: updated
       launch_seconds: 150
+
+  closing:
+    name: Is this run closing evidence?
+    # After the matrix, whatever the matrix did: a run where one product failed to upload is not closing
+    # evidence either, and the answer has to be stated rather than inferred from a green tick.
+    needs: reopen
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          # No merge: each product's evidence keeps its own directory, so a verdict file can never be read as
+          # another product's.
+          pattern: reopen-*
+          path: ev
+      - name: Every product in this run measured something
+        shell: bash
+        run: bash tools/android/replace/closing-evidence.sh ev --expect 11
