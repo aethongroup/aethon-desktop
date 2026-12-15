@@ -838,9 +838,14 @@ PYINNER
 # configChanges, so the WebView keeps its DOM and only relayouts. The page prints its dockdiag line again on
 # that resize, which is the only thing here that says the sheet was open at 360 rather than at 412.
 adb logcat -c >/dev/null 2>&1 || true
-adb shell wm size 360x800 >/dev/null 2>&1 || true
+# Density first, then size, and a settle between them: set together, the WebView kept the old density's
+# viewport and the page drew itself 138x305 in the corner of a 360x800 screen (run 49480695987). The frame and
+# the page's own line then described a page that had not relaid out, which is the same failure as a capture
+# of the wrong sheet - a file that looks like the measurement and is not one.
 adb shell wm density 160 >/dev/null 2>&1 || true
-sleep 4
+sleep 3
+adb shell wm size 360x800 >/dev/null 2>&1 || true
+sleep 6
 adb exec-out screencap -p > ev/twopress-settings-360.png 2>/dev/null || true
 dumpui ev/twopress-settings-360.xml
 adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
@@ -849,15 +854,22 @@ adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
 adb shell input swipe 340 620 340 240 400 >/dev/null 2>&1 || true
 sleep 2
 adb exec-out screencap -p > ev/twopress-settings-360-microphone.png 2>/dev/null || true
-D360=$(grep -m1 "dockdiag" ev/dockdiag-360.logcat.txt 2>/dev/null || true)
+# The last line, not the first: the page reports once the viewport settles, and an earlier line can be from
+# before the resize.
+adb logcat -d -s ${TAG}:I > ev/dockdiag-360.logcat.txt 2>/dev/null || true
+D360=$(grep "dockdiag" ev/dockdiag-360.logcat.txt 2>/dev/null | tail -1 || true)
 echo "    360: ${D360:-（no dockdiag line at this width)}"
 case "$D360" in
-  *vw=360*) echo "    the page reports the sheet open at 360: $(echo "$D360" | sed -n 's/.*\(vw=[0-9]*x[0-9]*\).*/\1/p')" ;;
-  *) fail "NOT MEASURED at 360: the page printed no dockdiag line carrying vw=360, so nothing here says a sheet was open at 360 and the dock's display was read at that width. The frame beside this line shows whatever was on the glass." ;;
-esac
-case "$D360" in
-  *dockDisplay=none*) echo "    PASS at 360: a sheet is open and the dock's computed display is none" ;;
-  *) fail "the dock is still drawn at 360: $(echo "$D360" | sed -n 's/.*\(dockDisplay=[^ ]*\).*/\1/p')" ;;
+  *vw=360x*)
+    echo "    the page reports the sheet open at 360: $(echo "$D360" | sed -n 's/.*\(vw=[0-9]*x[0-9]*\).*/\1/p')"
+    # Only read the dock's display from a line whose viewport is the one this proof is about. Reporting both
+    # rows off the same line, as this did until run 49480695987, printed PASS directly under a FAIL.
+    case "$D360" in
+      *dockDisplay=none*) echo "    PASS at 360: a sheet is open and the dock's computed display is none" ;;
+      *) fail "the dock is still drawn at 360: $(echo "$D360" | sed -n 's/.*\(dockDisplay=[^ ]*\).*/\1/p')" ;;
+    esac ;;
+  *)
+    fail "NOT MEASURED at 360: the page printed no dockdiag line carrying vw=360x, so nothing here says a sheet was open at 360 and the dock's display was read at that width. The last line it printed carried $(echo "$D360" | sed -n 's/.*\(vw=[0-9]*x[0-9]*\).*/\1/p'). The frame beside this line shows whatever was on the glass." ;;
 esac
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true

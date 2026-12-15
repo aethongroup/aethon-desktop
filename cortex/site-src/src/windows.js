@@ -272,14 +272,29 @@ export function openApp(appId, opts = {}) {
     setTimeout(dockReport, 700);
     if (!window.__dockResizeHooked) {
       window.__dockResizeHooked = true;
-      let t = 0;
+      /* Reported when the viewport has STOPPED changing, not a fixed time after the resize event. Measured
+         2026-12-15 (run 49480695987): a 900ms timer fired while the page was still relayouting and printed
+         vw=138x305 for a 360x800 screen, so the line and the frame beside it described a half-resized page
+         and the proof was refused. Two consecutive equal reads 300ms apart is the settled size; the cap
+         stops a page that never settles from looping. */
+      let iv = 0, ticks = 0, last = '';
       window.addEventListener('resize', () => {
-        clearTimeout(t);
-        t = setTimeout(() => {
+        clearInterval(iv);
+        ticks = 0;
+        last = '';
+        iv = setInterval(() => {
+          ticks += 1;
+          const now = window.innerWidth + 'x' + window.innerHeight;
           const open = document.querySelectorAll('.window.sheet:not(.min)');
-          const last = open[open.length - 1];
-          if (last) dockReport(last);
-        }, 900);
+          const node = open[open.length - 1];
+          if (now === last && node) {
+            clearInterval(iv);
+            dockReport(node);
+          } else if (ticks > 20) {
+            clearInterval(iv);
+          }
+          last = now;
+        }, 300);
       });
     }
   }
