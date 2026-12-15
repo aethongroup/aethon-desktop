@@ -214,12 +214,17 @@ else:
                   % (where, d.get('lastTileWhy') or 'the probe gave no reason'))
             sys.exit(3)
         if reach is not True:
-            bad.append('the grid scrolls but its last tile cannot be brought into view even scrolled to '
-                       'the end: "%s" sits at %s in a box ending at %s, and the content moved %s px for '
-                       'a %s px scroll'
-                       % (d.get('lastTile') or 'the last tile', d.get('lastTileRectAfter'),
-                          d.get('gridBottomAfter'), d.get('scrollMovedPx'),
-                          d.get('gridScrollTopAfter')))
+            # Reachability is about the grid, not about one element: the grid orders its groups in CSS, so
+            # the last tile in DOM order is not the last in visual order - on 2026-12-15 that element was
+            # REDLINE, sitting at the top of the scrolled view, and a verdict read from it said the grid
+            # could not be scrolled to its end while the grid was fine.
+            bad.append('the grid scrolls but %s tile(s) cannot be brought into view: with the grid scrolled '
+                       'to its end (%s px of a %s px scroll, content moved %s px) they still sit below the '
+                       'box ending at %s: %s'
+                       % (d.get('bottom_foldBottomN'), d.get('gridScrollTopAfter'),
+                          d.get('gridScrollHAfter') or d.get('gridScrollH'), d.get('scrollMovedPx'),
+                          d.get('gridBottomAfter'), '; '.join(d.get('bottom_foldBottom') or [])
+                          or (d.get('lastTileWhy') or 'the reading names no tile')))
     elif d.get('chevron') == 'visible':
         notes.append('the grid does not scroll but the chevron is visible')
     if d.get('chevron') == 'visible' and not d.get('chevronInScreen'):

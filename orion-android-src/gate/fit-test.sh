@@ -62,9 +62,17 @@ expect "$GATE_PASS" \
 # 3. A real failure: the scroll landed and the last tile is still below the box. The message carries
 #    the rect, so a reader can check the arithmetic instead of trusting the verdict.
 expect "$GATE_FAIL" \
-  "the scroll confirmed and the last tile still below the box" \
+  "the scroll confirmed and a tile still below the box" \
   "cannot be brought into view" \
-  '{"look":"1","scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[354,418],"lastTileReachable":false}'
+  '{"look":"1","scrollConfirmed":true,"scrollMovedPx":142,"lastTileReachable":false,"bottom_foldBottomN":1,"bottom_foldBottom":["Store 282..346"]}'
+
+# 3b. Tonight's real run: the DOM-last tile is REDLINE, which the grid's CSS order puts at the TOP of the
+# scrolled view, and nothing sits below the box. The first version read its verdict from that one element and
+# called the grid unreachable; reachability is about the grid, so this is a pass and it must stay one.
+expect "$GATE_PASS" \
+  "the DOM-last tile above the box and nothing below it" \
+  "PASS: at 844x364" \
+  '{"look":"1","scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"REDLINE","lastTileRectAfter":[-4,60],"lastTileReachable":true}'
 
 # 4. The probe scrolled, the offset read 142, and the tiles did not move: not a verdict on the page.
 expect "$GATE_COULD_NOT_RUN" \

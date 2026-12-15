@@ -333,14 +333,23 @@ JS = {
             "clip=grid.getBoundingClientRect();"
             "out.gridBottomAfter=Math.round(clip.bottom);"
             "scan('bottom');"
+            # REACHABILITY IS ABOUT THE GRID, NOT ABOUT ONE ELEMENT. The first version judged "the last tile"
+            # - the last in DOM order - and on 2026-12-15 that element was REDLINE, which the grid's CSS
+            # order puts at the TOP of the scrolled view: the reading said the last tile could not be
+            # brought into view while the only thing wrong with it was that it was not last. DOM order is
+            # not visual order here, so the verdict is now: the scroll landed, and no tile is left below
+            # the box when the grid is scrolled to its end. The last tile in DOM order is still recorded,
+            # named as what it is, as evidence.
             "var last=tiles[tiles.length-1];"
             "if(last){var lr=last.getBoundingClientRect();"
             "out.lastTile=nm(last);"
             "out.lastTileRectAfter=[Math.round(lr.top),Math.round(lr.bottom)];"
             "out.lastTileAfter=nm(last)+' '+Math.round(lr.top)+'..'+Math.round(lr.bottom);"
+            "out.lastTileNote='the last tile in DOM order, which is not the last in visual order: the grid orders its groups in CSS, so no verdict is read from this element';"
             "if(!out.scrollConfirmed){out.lastTileReachable=null;"
-            "out.lastTileWhy='the grid was scrolled to its end and read scrollTop '+out.gridScrollTopAfter+' px, but the tiles moved '+(moved===null?'not at all':Math.round(moved)+' px')+', so the last tile rect is the one from before the scroll and whether it can be brought into view was not measured';}"
-            "else{bottomOk=inside(lr);out.lastTileReachable=bottomOk;}}"
+            "out.lastTileWhy='the grid was scrolled to its end and read scrollTop '+out.gridScrollTopAfter+' px, but the tiles moved '+(moved===null?'not at all':Math.round(moved)+' px')+', so every tile rect is the one from before the scroll and whether the last row can be brought into view was not measured';}"
+            "else{bottomOk=(out.bottom_foldBottomN===0);out.lastTileReachable=bottomOk;"
+            "if(!bottomOk){out.lastTileWhy='with the grid scrolled to its end, '+out.bottom_foldBottomN+' tile(s) still sit below the box: '+out.bottom_foldBottom.join('; ');}}}"
             "grid.scrollTop=0;}else{out.bottom_partial=[];out.bottom_partialN=0;"
             "out.bottom_labelsClipped=[];out.bottom_labelsClippedN=0;"
             "out.bottom_covered=[];out.bottom_coveredN=0;out.bottom_fold=[];out.bottom_foldN=0;"
