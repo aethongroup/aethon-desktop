@@ -357,11 +357,7 @@
  "page": {
   "bytes": 434985,
   "sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
-  "fetched_at": "2026-12-15T19:03:27Z",
-  "fetched_by": "corrected in the commit that carries it: this names the page the tree builds (434993 / 6bb667f7), which is what the deploy gate compares. Production still serves the previous page (433851 / 8d8626a1) until this deploys, and the step after the deploy rewrites this object from the host.",
-  "verified": false,
-  "declared_sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
-  "served_sha256": "8d8626a10c67248fbb38261dc62f5caf9c5189f7dcd116906e026669f0355620",
-  "note": "the page this tree builds after the console id was restamped to its own digest (ident-console/f485746b106f): 434985 bytes, sha256 a7a42320... . served_sha256 still names what production answers today, and verified is false because the host has not served this page yet."
+  "fetched_at": "2026-12-15T19:09:11Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
