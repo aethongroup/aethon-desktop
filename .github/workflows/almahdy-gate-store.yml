@@ -43,15 +43,27 @@ jobs:
     steps:
       - name: The credentials this needs are present
         env:
+          # The gate store needs D1 and KV write, which the account token a dozen workflows share does not
+          # have. A second secret carries that permission so nothing else on the account changes behaviour
+          # the day it is added; the shared token is the fallback, and which one was used is printed.
+          CF_GATE: ${{ secrets.CLOUDFLARE_API_TOKEN_GATE }}
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           REPO: ${{ secrets.ALMAHDY_REPO_TOKEN }}
         run: |
           set -e
-          [ -n "$CF" ] || { echo "COULD-NOT-RUN: secrets.CLOUDFLARE_API_TOKEN is not set, so no project, database or namespace can be created"; exit 3; }
+          if [ -n "$CF_GATE" ]; then
+            echo "using CLOUDFLARE_API_TOKEN_GATE"
+            printf '%s' "$CF_GATE" > "$RUNNER_TEMP/cf"
+            echo "TOK=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
+          elif [ -n "$CF" ]; then
+            echo "using CLOUDFLARE_API_TOKEN (no gate token is set; it may not carry D1 or KV write)"
+            printf '%s' "$CF" > "$RUNNER_TEMP/cf"
+            echo "TOK=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
+          else
+            echo "COULD-NOT-RUN: neither CLOUDFLARE_API_TOKEN_GATE nor CLOUDFLARE_API_TOKEN is set, so no project, database or namespace can be created"; exit 3
+          fi
           [ -n "$REPO" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_REPO_TOKEN is not set, so the product tree cannot be read"; exit 3; }
           umask 077
-          printf '%s' "$CF" > "$RUNNER_TEMP/cf"
-          echo "TOK=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
       - name: Check out the product

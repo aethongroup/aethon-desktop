@@ -10,3 +10,8 @@
 #
 # product    destination
 ALMAHDY      https://almahdy-store.pages.dev
+# A gate run measures an installed app and needs a store it may wipe and reseed, so it names its own.
+# The third column is what makes that safe: a destination marked "gate" can never be taken by a
+# release, and the publish step refuses it unless the run declares itself a gate run. A dispatch still
+# cannot invent a host - it can only ask for one that is written here.
+ALMAHDY      https://almahdy-store-gate.pages.dev   gate

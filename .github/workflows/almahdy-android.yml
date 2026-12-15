@@ -27,6 +27,11 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      gate_run:
+        description: 'Set to 1 only for a run that measures an installed app against the gate store. It may then name the destination the record marks gate, and it never publishes a release.'
+        required: false
+        default: ''
+        type: string
       expect_sha:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
@@ -138,15 +143,30 @@ jobs:
           set -e
           REC=tools/android/publish-destinations.txt
           test -f "$REC" || { echo "COULD-NOT-RUN: no $REC, so there is no recorded destination for ALMAHDY"; exit 3; }
-          WANT=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="ALMAHDY"{print $2; exit}' "$REC")
+          WANT=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="ALMAHDY" && $3!="gate"{print $2; exit}' "$REC")
           test -n "$WANT" || { echo "COULD-NOT-RUN: no ALMAHDY line in $REC, so nothing was compared"; exit 3; }
           GIVEN="${{ inputs.site }}"
-          if [ -n "$GIVEN" ] && [ "$GIVEN" != "$WANT" ]; then
-            echo "FAIL: this dispatch said site=$GIVEN and the recorded destination for ALMAHDY is $WANT. A dispatch cannot choose where a product publishes."
-            exit 1
+          # A gate run measures an installed app on a store it may wipe, so it may name a destination
+          # the record marks "gate" - and nothing else may. The record still decides: a host that is not
+          # written there is refused by name, so a dispatch cannot point a build at an address it made up.
+          GATE="${{ inputs.gate_run }}"
+          if [ "$GATE" = "1" ] || [ "$GATE" = "true" ]; then
+            WANT=$(awk '/^[[:space:]]*#/{next} NF>=3 && toupper($1)=="ALMAHDY" && $3=="gate"{print $2; exit}' "$REC")
+            test -n "$WANT" || { echo "COULD-NOT-RUN: this run declares itself a gate run and $REC records no gate destination for ALMAHDY"; exit 3; }
+            if [ -n "$GIVEN" ] && [ "$GIVEN" != "$WANT" ]; then
+              echo "FAIL: this gate run said site=$GIVEN and the recorded gate destination for ALMAHDY is $WANT."; exit 1
+            fi
+            echo "SITE=$WANT" >> "$GITHUB_ENV"
+            echo "GATE_RUN=1" >> "$GITHUB_ENV"
+            echo "measuring against the recorded gate destination: $WANT"
+          else
+            if [ -n "$GIVEN" ] && [ "$GIVEN" != "$WANT" ]; then
+              echo "FAIL: this dispatch said site=$GIVEN and the recorded destination for ALMAHDY is $WANT. A dispatch cannot choose where a product publishes."
+              exit 1
+            fi
+            echo "SITE=$WANT" >> "$GITHUB_ENV"
+            echo "publishing to the recorded destination: $WANT"
           fi
-          echo "SITE=$WANT" >> "$GITHUB_ENV"
-          echo "publishing to the recorded destination: $WANT"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
