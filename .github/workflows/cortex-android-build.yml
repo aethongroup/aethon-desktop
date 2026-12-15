@@ -705,6 +705,8 @@ jobs:
               "" \
               "Startup, measured rather than asserted: on one Android 34 emulator, 23 launches of this build stalled 5 times, and 23 launches of the shipped 5.87.4 stalled twice. The class is not new to this version - the shipped 5.87.4 stalled on the same emulator in the same run." \
               "" \
+              "The release before this one, 5.87.5, shipped the same web build. This version exists so an installed phone can receive it: Android compares versions, so a new web tree under an unchanged version never reaches a phone that already has that version. If you are already on 5.87.5, this is the same page with the same fixes." \
+              "" \
               "Where a stall was traced, the main thread was parked inside the renderer's sync-and-draw wait, with none of our frames on the stack. That is an emulator's software-rendered first frame, not app logic." \
               > /tmp/notes.md
           else
@@ -720,6 +722,8 @@ jobs:
             "Device-tested before this release was made: installed on an Android 34 emulator, opened, and asserted - the page's own first-paint signal, the opening removed, the app's own index.html committed, a frame with content in it, nothing of the app's in the shade while backgrounded, no service of its own, and the same process after leaving and returning. The build cannot publish without that gate passing." \
             "" \
             "Startup, measured rather than asserted: on one Android 34 emulator, 23 launches of this build stalled 5 times, and 23 launches of the shipped 5.87.4 stalled twice. The class is not new to this version - the shipped 5.87.4 stalled on the same emulator in the same run." \
+            "" \
+            "The release before this one, 5.87.5, shipped the same web build. This version exists so an installed phone can receive it: Android compares versions, so a new web tree under an unchanged version never reaches a phone that already has that version. If you are already on 5.87.5, this is the same page with the same fixes." \
             "" \
             "Where a stall was traced, the main thread was parked inside the renderer's sync-and-draw wait, with none of our frames on the stack. That is an emulator's software-rendered first frame, not app logic." \
             > /tmp/notes.md
