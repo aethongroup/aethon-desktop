@@ -473,10 +473,17 @@ jobs:
           tar xzf /tmp/web.tar.gz -C /tmp/wp
           tar xzf /tmp/android.tar.gz -C /tmp/ap
           test -d /tmp/ap/www || { echo "FAIL: the android payload carries no www"; exit 1; }
-          node tools/release/tree-parity.mjs --web /tmp/wp --app /tmp/ap/www --allow native.js || { echo "FAIL: the android payload's web is not the served web, byte for byte"; exit 1; }
+          # auth/index.html is the one file the app carries and the site does not: the live site rewrites
+          # /auth to the shell, and an APK has no edge to rewrite anything. Declared in products.json as an
+          # android extra for the packer, allowed here for parity, and copied into the bundle below - three
+          # gates, one file, each told in the place it looks.
+          node tools/release/tree-parity.mjs --web /tmp/wp --app /tmp/ap/www --allow native.js,auth/index.html || { echo "FAIL: the android payload's web is not the served web, byte for byte"; exit 1; }
           mkdir -p lucid-android-src/android/app/src/main/assets
           rm -rf lucid-android-src/android/app/src/main/assets/public
           cp -a /tmp/wp lucid-android-src/android/app/src/main/assets/public
+          test -f lucid-android-src/www/auth/index.html || { echo "FAIL: the app tree carries no auth/index.html, so a real provider's 302 has nowhere to land and the code is lost"; exit 1; }
+          mkdir -p lucid-android-src/android/app/src/main/assets/public/auth
+          cp -a lucid-android-src/www/auth/index.html lucid-android-src/android/app/src/main/assets/public/auth/index.html
           test -f lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the app has no bundled index.html"; exit 1; }
           grep -q DATUM lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the bundled web does not say DATUM"; exit 1; }
           python3 visible_check.py lucid-android-src/android/app/src/main/assets/public || { echo "FAIL: visible uppercase AETHON in the bundled web"; exit 1; }
