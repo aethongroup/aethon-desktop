@@ -2071,9 +2071,14 @@ jobs:
           # The deploy prints one canonical line on every exit - "VERDICT: PASS|FAIL|COULD-NOT-RUN <code> <reason>" -
           # and this reads that and nothing else. The wider pattern stays as a fallback for logs written before
           # 2026-12-14, when the deploy printed its verdict in whatever shape the failing step happened to use.
+          # A hardcoded list of verdict words was extended once for DEPLOY FAILED and missed again on
+          # 2026-12-15, when the gate that stopped the deploy said "FEED NEWEST FAILED: 2 row(s) name an older
+          # release than their family's newest" - a complete verdict, reported to the run as "its log names no
+          # STOP or FAIL line". So the fallback is a shape, not a list: a line that starts with capitals and ends
+          # in FAILED, FAIL or ERROR, which is how every gate in tools/deploy.sh words its own verdict.
           first=$(grep -m1 -E '^VERDICT:' "$log" || true)
           if [ -z "$first" ]; then
-            first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error|DEPLOY FAILED|BUILT NOT SERVED FAILED|COULD-NOT-RUN)' "$log" || true)
+            first=$(grep -m1 -E '^([A-Z][A-Z0-9 _:.-]*(FAILED|FAIL|ERROR)|STOP:|COULD-NOT-RUN|error)' "$log" || true)
           fi
           if [ -n "${first:-}" ]; then
             echo "::error::site deploy: $first"
