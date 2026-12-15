@@ -76,6 +76,11 @@ on:
         required: false
         default: '886393408'
         type: string
+      probe_linux:
+        description: 'Also run the linux-aarch64 probe. It is kept for the record and it cannot pass: Google publishes no emulator package for linux-aarch64 and that runner has no /dev/kvm (run 49643818145).'
+        required: false
+        default: false
+        type: boolean
       shipping_sha256:
         description: 'sha256 the shipping APK must have before it is installed on anything.'
         required: false
@@ -325,7 +330,7 @@ jobs:
   # not a gate - it measures no product row, and a green here is only permission to move the gate onto this
   # machine. Nothing about STASH may be reported from it.
   arm64-probe:
-    if: ${{ inputs.arm64_probe }}
+    if: ${{ inputs.arm64_probe && inputs.probe_linux }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -359,6 +364,73 @@ jobs:
           fi
           GOT=$(sha256sum shipping.apk | cut -d' ' -f1)
           echo "shipping apk: $(stat -c%s shipping.apk) bytes sha256 $GOT"
+          case "$GOT" in
+            "$WANT"*) echo "PASS: this is the build the feed points to ($WANT)" ;;
+            *) echo "FAIL: the asset is $GOT, not $WANT, so this is not the build a person would install"; exit 1 ;;
+          esac
+      - name: Boot an arm64-v8a guest and put the shipping APK on it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set -uo pipefail
+            echo "guest abi: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+            echo "guest sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            if ! adb install -r shipping.apk > /tmp/install.txt 2>&1; then
+              echo "FAIL: the APK the feed points to did not install on an arm64-v8a guest: $(tail -3 /tmp/install.txt)"
+              exit 1
+            fi
+            echo "PASS: the shipping APK installed on an arm64-v8a guest"
+            adb shell am start -n com.aethon.stash/.MainActivity > /dev/null 2>&1 || true
+            sleep 10
+            echo "in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+            echo "app pid: $(adb shell pidof com.aethon.stash | tr -d '\r')"
+
+  # ---- the arm64 host that can actually run the emulator -------------------------------------------
+  # The linux-aarch64 probe answered its question on 15 Dec (run 49643818145): the runner exists, it is a
+  # real aarch64 machine with 4 CPUs and 16 GB, it has no /dev/kvm, and Google's SDK serves no emulator
+  # package for linux-aarch64 at all - sdkmanager answers "Warning: Failed to find package 'emulator'". So
+  # an arm64 gate cannot run on Linux here, and that is a fact about the toolchain, not about STASH.
+  #
+  # The emulator IS published for mac-aarch64, and Apple Silicon runs arm64-v8a images natively. This job
+  # is the same probe on that host: boot an arm64-v8a guest, install the APK the feed points to, launch it.
+  # Still a probe of the machine, not a gate. A green here is permission to port the gate's rows onto this
+  # host - the gate script is written for Linux tools (sha256sum, stat -c%s, free), so the port is real work
+  # and is not claimed by this job.
+  arm64-mac-probe:
+    if: ${{ inputs.arm64_probe }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: What this machine is
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "uname -m: $(uname -m)"
+          echo "cpus: $(sysctl -n hw.ncpu), memory: $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
+      - name: Fetch the APK the feed points to, and hold it to its digest
+        shell: bash
+        env:
+          # release-guard-ok: this job reads one release asset and writes nothing anywhere; it has no publish step at all
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ASSET="${{ inputs.shipping_asset_id }}"
+          WANT="${{ inputs.shipping_sha256 }}"
+          if ! gh api -H "Accept: application/octet-stream" "/repos/${{ github.repository }}/releases/assets/$ASSET" > shipping.apk 2>/tmp/fetch.err; then
+            echo "COULD-NOT-RUN: release asset $ASSET could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed on the arm64 guest"
+            exit 3
+          fi
+          GOT=$(shasum -a 256 shipping.apk | cut -d' ' -f1)
+          echo "shipping apk: $(wc -c < shipping.apk) bytes sha256 $GOT"
           case "$GOT" in
             "$WANT"*) echo "PASS: this is the build the feed points to ($WANT)" ;;
             *) echo "FAIL: the asset is $GOT, not $WANT, so this is not the build a person would install"; exit 1 ;;
