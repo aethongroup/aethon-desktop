@@ -1,0 +1,61 @@
+# Coming back after an update, measured
+
+Android kills the app when its own package is replaced. `ACTION_MY_PACKAGE_REPLACED` is the one thing the
+system still delivers to the new build, and what a build may do with it is the question this directory
+answers on a real guest rather than by reasoning about it.
+
+## The instruments
+
+`build-probe-apk.sh` builds a tiny signed app four times - same package, same key, same activity, same
+receiver class, one constant apart - so a run can compare four behaviours and nothing else:
+
+| mode | what the receiver does |
+| --- | --- |
+| `start` | opens the app directly (what nine of the products do today) |
+| `notify` | posts a notice whose tap opens the app, and starts nothing |
+| `fsi` | asks the system for a full-screen launch from that notice, and starts nothing |
+| `none` | writes the broadcast down and does nothing (what Al-Hayat does today) |
+
+`mechanism-probe.sh` measures one of them per run: install, open, replace the package, then read the resumed
+activity, the shade and the system's own sentence, with nothing touching the guest. One line per run.
+
+`reopen-check.sh` is the same reading for a real product: give it a package and two published builds, and it
+prints one line - `reopened`, `notified`, or `did-not-come-back` with the system's reason - and then measures
+the one route a person actually has, their own icon.
+
+`apk-facts.py` reads the artifact, not the tree: does this build declare a receiver for the broadcast, does it
+carry installer code, may it post a notice. A build with no receiver cannot come back however its code is
+written, and that is a fact about the bytes people install.
+
+## What a line looks like
+
+    REOPEN LUCID com.aethon.lucid 1.10.49->1.10.54: did-not-come-back - nothing brought it back (no after 45s); nothing from the package was in the shade (0); the system refused the receiver's start: Abort background activity starts from 10234 | shade: 0 | person's route: the icon tap tapped at 540,1573 opened it: yes after 4s | expected reopened -> FAIL
+
+The verdict word is the first thing on the line, and the expectation and the grade are the last, so a green
+cannot be read as "it reopened" when it did not.
+
+## Running it
+
+    tools/android/replace/build-probe-apk.sh --mode notify --version-code 1 --version-name 1.0 \
+      --target-sdk 33 --out old.apk
+    tools/android/replace/build-probe-apk.sh --mode notify --version-code 2 --version-name 1.1 \
+      --target-sdk 33 --out new.apk
+    tools/android/replace/mechanism-probe.sh        # MODE, GRANT, API_LEVEL, OLDER_APK, NEWER_APK, PKG
+
+    tools/android/replace/reopen-check.sh --package com.aethon.lucid --older old.apk --newer new.apk \
+      --expect reopened --label LUCID
+
+On a runner, through the shared emulator action:
+
+    package-replace-mechanism-probe.yml   the four behaviours, on API 33 and 35, notice granted and refused
+    package-replace-reopen.yml            the reusable per-product check (workflow_call and dispatch)
+    reopen-fleet.yml                      the same check on every Android product, one row each
+
+Nothing in here publishes: the probe APKs are signed with a throwaway key on the runner and thrown away, and
+a product check only ever installs the published, release-signed builds, each held to the sha256 its release
+publishes.
+
+## exit codes
+
+`0` the build did what the run expected, `1` it did not (the line says which part), `3` could not measure -
+the line names the instrument that failed, and that is never a verdict on the product.
