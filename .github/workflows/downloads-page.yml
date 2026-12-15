@@ -411,6 +411,14 @@ jobs:
         with:
           node-version: '22'
 
+      # The worker's own test, on every page job and before the deploy decision. It stubs fetch and
+      # imports mirror/_worker.js, so it needs the checkout and nothing else. It used to sit at the end of
+      # the deploy-gated step, where a run with nothing to publish skipped it: run 1775 went green on
+      # 2026-12-15 with that step at 0s, so the run proved nothing about the worker it reported on. A check
+      # that only runs when a deploy is owed is not a check on the runs that skip it.
+      - name: The worker answers a download from our own host
+        run: node tests/dl-stream-worker.mjs
+
       - name: The derive step still refuses a Worker that disagrees, before it is used on this run
         # The edge rules on this page are the Worker's own answers. A fail-closed path nobody has seen
         # fail is how a check stops being a check, so the generator's own cases run here, in the job that
@@ -1192,9 +1200,6 @@ jobs:
           grep -qE '^/gh/\* https://aethon-dl\.aethongroup\.workers\.dev/gh/:splat 302$' downloads/_redirects \
             || { echo "FAIL: the /gh redirect is missing, so every download link already in someone's hands would 404"; exit 1; }
           if [ -f downloads/_worker.js ]; then echo "FAIL: a _worker.js is in the tree, so the Pages project would be in advanced mode again and every request an invocation"; exit 1; fi
-          # The worker's own test, before the tree is handed to the deploy job: a worker that cannot
-          # answer a file must not reach the edge, where the only proof left would be a person's click.
-          node tests/dl-stream-worker.mjs
 
       # The tree the deploy job publishes. Uploaded here because the deploy is its own job now: the build
       # and every gate above it stay parallel across runs, and only the upload to the project is serialised.
