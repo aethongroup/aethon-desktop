@@ -133,8 +133,17 @@ window open" reads it.
 And the copy: `cortex/desk-src/app` is a hand-kept copy of the site tree, and it had gone stale in silence -
 six dead rules and 109 files missing, including ones the page asks for. `tools/release/desk-copy.mjs` records
 the build the copy was synced from (`cortex/desk-src/app/PAYLOAD-STAMP.json`) and the `desk-copy` job in
-hygiene-checks.yml refuses a push whose site build and copy disagree. `--sync` adds and overwrites only; the
-desk's own files are never deleted by it.
+hygiene-checks.yml refuses a push whose shared content and site build disagree. Desktop-only files and
+additive, translated locale cells the site has not filled are preserved. A changed translation in a cell that
+both trees carry is still reported as a mismatch.
+
+The CORTEX desktop tree has its own content ID and uses `cortex/desk-src/package.json` for its version.
+`PAYLOAD-STAMP.json` records the source site's ID as `site_build`, not as a desktop carrier. The desktop
+carriers are `app/index.html`, `app/sw.js` and `app/version.json`. `node tools/release/desk-copy.mjs . --sync`
+syncs shared bytes and runs the common stamper; for a desk-only change, use
+`node tools/release/stamp-build.mjs --src cortex/desk-src/app --version-from cortex/desk-src/package.json`.
+Check the result with `python3 tools/release/build-id.py cortex --from-tree cortex/desk-src/app` and the
+copy check. Move the three existing desktop baseline rows to that derived ID in the same change.
 
 ## The release is the truth; a workflow file is a claim
 

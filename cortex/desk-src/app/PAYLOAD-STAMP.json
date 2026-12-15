@@ -1,7 +1,6 @@
 {
   "what": "the CORTEX site build this desk copy was synced from",
-  "build": "vf70cfba",
-  "source_commit": "384ac11f8352bc09b9d26d02a817a6d5ae295303",
-  "files": 166,
-  "synced_at": "2026-12-15T11:00:23.197Z"
+  "site_build": "vf70cfba",
+  "source_commit": "aca9d2bacd0c469d58da895e511a6a491ccc22f5",
+  "files": 165
 }

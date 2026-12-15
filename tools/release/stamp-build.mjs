@@ -51,6 +51,12 @@ if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>] 
  * which is exactly the failure the stamp exists to prevent. */
 const toolsDir = path.dirname(new URL(import.meta.url).pathname);
 const products = JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8'));
+const matchesTree = (dir, declared) => {
+  if (!declared) return false;
+  const flat = (x) => path.resolve(x).split(path.sep).join('/');
+  const tail = '/' + String(declared).split(path.sep).join('/').replace(/^\.?\/+/, '');
+  return flat(dir).endsWith(tail);
+};
 const resolveProduct = (dir, flag) => {
   if (flag) {
     if (!products[flag]) { console.error(`FAIL [stamp-build]: --product ${flag} is not in products.json`); process.exit(1); }
@@ -60,14 +66,8 @@ const resolveProduct = (dir, flag) => {
   // repo (a staged payload, a checkout on another machine), and an absolute comparison would then match
   // nothing and report "no product" for a tree that is one. The web.dir is the product's own path in the
   // repo, so it is the tail that identifies it either way.
-  const flat = (x) => path.resolve(x).split(path.sep).join('/');
-  const want = flat(dir);
-  const hits = Object.keys(products).filter((p) => {
-    const wd = products[p] && products[p].web && products[p].web.dir;
-    if (!wd) return false;
-    const tail = '/' + String(wd).split(path.sep).join('/').replace(/^\.?\/+/, '');
-    return want === tail.slice(1) || want.endsWith(tail);
-  });
+  const hits = Object.keys(products).filter((p) => matchesTree(dir, products[p]?.web?.dir)
+    || matchesTree(dir, products[p]?.desktop?.stamp_app));
   if (hits.length === 1) return hits[0];
   console.error(hits.length === 0
     ? `FAIL [stamp-build]: ${dir} matches no product's web.dir in products.json, so this tool has no field to read a build id from. Add the product's web.dir and web.build.file/regex, or pass --product <name> if the entry exists under another name.`
@@ -237,7 +237,7 @@ if (servedVersion) {
  * derivation that ran first would hash a tree that did not yet hold its own packs, and the second stamp
  * would disagree with the first. */
 const prodCfg = (JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8')) || {})[product] || {};
-const specEmitPackScripts = !(prodCfg.web && prodCfg.web.emit_pack_scripts === false);
+const specEmitPackScripts = !matchesTree(src, prodCfg.desktop?.stamp_app) && prodCfg.web?.emit_pack_scripts !== false;
 /* A product whose page loads i18n/<code>.json (products.json emit_pack_scripts: false) must not have .js
  * packs written into its tree: running this stamper over FORGE's source tree put 98 untracked .js files
  * there, one commit away from being committed. The emission is skipped for those products outright. */

@@ -7,23 +7,26 @@
  * because nothing compared the two trees. A hand-kept copy of a generated tree is the same defect as a
  * reconstruction or a parity table that nobody re-derives.
  *
- * So: the copy records the site build it was synced from, and this refuses when the two disagree. It is one
- * command either way - --check to judge, --sync to make it true - and --sync only ever adds or overwrites; a
- * file the desk copy has and the site does not is left alone, because two of them are the desk's own
- * (aethon-auth.js, i18n-origin.json) and deleting a file nobody asked about is not a sync.
+ * The copy records the site build it was synced from and stamps a separate desktop build from its own bytes.
+ * --check verifies both; --sync preserves desktop-only files (including aethon-auth.js and i18n-origin.json)
+ * and translations the site has not filled.
  *
  * Exit 0 in step, 1 out of step (named file by file), 3 could not look.
  */
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const TOOLS = dirname(fileURLToPath(import.meta.url));
 
 const ROOT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.';
 const MODE = process.argv.includes('--sync') ? 'sync' : 'check';
 const SITE = join(ROOT, 'cortex/site-src/public');
 const DESK = join(ROOT, 'cortex/desk-src/app');
 const STAMP = join(DESK, 'PAYLOAD-STAMP.json');
-/* Server-side and build-metadata files: they belong to the deploy, not to a page loaded from app://. */
-const SITE_ONLY = new Set(['_routes.json', 'manifest-files.json', 'i18n-src.json']);
+/* Site-only metadata stays at the deploy; desktop generates its own version.json. */
+const SITE_ONLY = new Set(['_routes.json', 'manifest-files.json', 'i18n-src.json', 'version.json']);
 
 function walk(dir, base = dir, out = []) {
   let entries;
@@ -56,11 +59,42 @@ if (!/^v[0-9a-f]{6,}$/i.test(siteBuild)) {
    site and the desk copy takes the shape its app reads. */
 const SITE_ONLY_FORMAT = /^i18n\/[^/]+\.js$/;
 const files = walk(SITE).filter((f) => !SITE_ONLY.has(f) && !SITE_ONLY_FORMAT.test(f));
+const carriers = new Map([
+  ['index.html', /(<meta name="build" content=")([^"]+)(">)/],
+  ['sw.js', /(const CACHE = 'cortex-)([^']+)(')/],
+]);
+const expected = new Map();
+const en = JSON.parse(readFileSync(join(SITE, 'i18n/en.json'), 'utf8'));
 const missing = [], differ = [];
 for (const f of files) {
   const d = join(DESK, f);
+  const source = readFileSync(join(SITE, f));
+  expected.set(f, source);
   if (!existsSync(d)) { missing.push(f); continue; }
-  if (!readFileSync(join(SITE, f)).equals(readFileSync(d))) differ.push(f);
+  const desk = readFileSync(d);
+  if (source.equals(desk)) continue;
+  if (carriers.has(f)) {
+    const re = carriers.get(f);
+    if (re.test(desk.toString()) && re.test(source.toString()) &&
+        desk.toString().replace(re, '$1BUILD$3') === source.toString().replace(re, '$1BUILD$3')) continue;
+  }
+  // Desktop can finish translating an English key before the site. Keep only additive
+  // translations for real source keys, never replace a translation present on the site.
+  if (/^i18n\/[^/]+\.json$/.test(f) && !/^i18n\/(?:en|index|notice)\.json$/.test(f)) {
+    try {
+      const fromSite = JSON.parse(source);
+      const fromDesk = JSON.parse(desk);
+      const extra = Object.fromEntries(Object.entries(fromDesk).filter(([k, v]) =>
+        !Object.hasOwn(fromSite, k) && Object.hasOwn(en, k) && typeof v === 'string' && v.trim() && v !== k));
+      if (Object.keys(extra).length) {
+        const merged = { ...fromSite, ...extra };
+        if (Object.keys(merged).length === Object.keys(fromDesk).length &&
+            Object.entries(merged).every(([k, v]) => fromDesk[k] === v)) continue;
+        expected.set(f, Buffer.from(JSON.stringify(merged, null, 1) + '\n'));
+      }
+    } catch { /* mismatch remains a finding */ }
+  }
+  differ.push(f);
 }
 
 /* A file that arrives in this directory by some other route is the thing this exclusion exists to
@@ -75,22 +109,24 @@ if (MODE === 'sync') {
   for (const f of [...missing, ...differ]) {
     const to = join(DESK, f);
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, readFileSync(join(SITE, f)));
+    writeFileSync(to, expected.get(f));
   }
+  // Stable provenance: a re-sync with the same source must not change the desk ID.
   writeFileSync(STAMP, JSON.stringify({
     what: 'the CORTEX site build this desk copy was synced from',
-    build: siteBuild,
+    site_build: siteBuild,
     source_commit: siteVersion.source_commit || '',
     files: files.length,
-    synced_at: new Date().toISOString(),
   }, null, 2) + '\n');
+  execFileSync(process.execPath, [join(TOOLS, 'stamp-build.mjs'), '--src', DESK,
+    '--version-from', join(dirname(DESK), 'package.json'), '--accept-version-change'], { stdio: 'inherit' });
   console.log(`synced ${missing.length + differ.length} file(s) from ${siteBuild}: ${missing.length} missing, ${differ.length} different; ${files.length} file(s) compared`);
   process.exit(0);
 }
 
 for (const m of strayFindings) { console.error('FAIL: ' + m); }
 let stampBuild = '';
-try { stampBuild = JSON.parse(readFileSync(STAMP, 'utf8')).build || ''; } catch { /* named below */ }
+try { stampBuild = JSON.parse(readFileSync(STAMP, 'utf8')).site_build || ''; } catch { /* named below */ }
 let bad = 0;
 if (!stampBuild) {
   console.error(`FAIL: ${STAMP} is missing, so the copy records no build it was synced from and nobody can say how stale it is. Run: node tools/release/desk-copy.mjs . --sync`);
@@ -99,11 +135,25 @@ if (!stampBuild) {
   console.error(`FAIL: the copy says it was synced from ${stampBuild} and the site tree is ${siteBuild} - it is behind by at least one build`);
   bad += 1;
 }
+let deskBuild;
+try {
+  deskBuild = execFileSync('python3', [join(TOOLS, 'build-id.py'), 'cortex', '--from-tree', DESK], { encoding: 'utf8' }).trim();
+  const deskVersion = JSON.parse(readFileSync(join(DESK, 'version.json'), 'utf8'));
+  const packageVersion = JSON.parse(readFileSync(join(dirname(DESK), 'package.json'), 'utf8')).version;
+  if (deskVersion.build !== deskBuild || deskVersion.version !== packageVersion) {
+    console.error(`FAIL: desktop version.json must say ${deskBuild}, version ${packageVersion}`); bad++;
+  }
+  for (const [f, re] of carriers) {
+    if (readFileSync(join(DESK, f), 'utf8').match(re)?.[2] !== deskBuild) {
+      console.error(`FAIL: desktop ${f} must carry derived build ${deskBuild}`); bad++;
+    }
+  }
+} catch (e) { console.error(`FAIL: could not check the desktop stamp: ${e.message}`); bad++; }
 for (const f of missing) { console.error(`FAIL: cortex/desk-src/app/${f} does not exist; the site build carries it`); bad += 1; }
 for (const f of differ) { console.error(`FAIL: cortex/desk-src/app/${f} is not the bytes of the site build`); bad += 1; }
 if (bad) {
-  console.error(`FAIL: ${bad} finding(s). The desk copy is not the site build. Fix with: node tools/release/desk-copy.mjs . --sync (it adds and overwrites only; the desk's own files are left alone)`);
+  console.error(`FAIL: ${bad} finding(s). Desktop stamp or shared content is out of step. Fix with: node tools/release/desk-copy.mjs . --sync (desktop-only files and additive translations are preserved)`);
   process.exit(1);
 }
 if (strayFindings.length) { console.error(`FAIL: ${strayFindings.length} site serving-format pack(s) in the desk i18n directory; run: node tools/release/desk-copy.mjs . --sync`); process.exit(1); }
-console.log(`PASS: the desk copy is ${siteBuild}, ${files.length} file(s) compared and every one is the site build's bytes`);
+console.log(`PASS: desktop ${deskBuild} derives from the checked desktop tree; its shared content matches source site ${siteBuild} (${files.length} files checked)`);

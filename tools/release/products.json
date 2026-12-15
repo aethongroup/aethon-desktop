@@ -242,6 +242,7 @@
  },
  "desktop": {
  "dir": "cortex/desk-src",
+ "stamp_app": "cortex/desk-src/app",
  "files": [
  "main.js",
  "preload.js",

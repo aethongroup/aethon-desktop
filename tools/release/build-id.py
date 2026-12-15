@@ -131,7 +131,14 @@ def _version_sources(webdir, product):
         here = os.path.dirname(os.path.abspath(__file__))
         products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
         body = products.get(product) if product else None
-        desk = ((body or {}).get("desktop") or {}).get("dir") or ""
+        desktop = (body or {}).get("desktop") or {}
+        stamp_app = desktop.get("stamp_app")
+        source = os.path.abspath(FILE_LIST_FROM or webdir).replace(os.sep, "/")
+        if stamp_app and source.endswith("/" + stamp_app):
+            # The desktop app tree (including staged output) derives from the desktop package,
+            # never from the generated version.json copied from the site.
+            return [os.path.join(os.path.dirname(source), "package.json")]
+        desk = desktop.get("dir") or ""
         if desk:
             out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), desk, "package.json"))
     except Exception:
