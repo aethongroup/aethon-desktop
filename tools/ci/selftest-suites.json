@@ -40,6 +40,7 @@
   "tools/ci/lint-fixture-coverage.py",
   "tools/ci/lint-flattened-exit.py",
   "tools/ci/lint-gate-exit-bypass.py",
+  "tools/ci/lint-gate-exit-code.py",
   "tools/ci/lint-gate-rows.py",
   "tools/ci/lint-gate-rules.py",
   "tools/ci/lint-job-permissions.py",
