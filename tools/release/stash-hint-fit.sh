@@ -170,6 +170,16 @@ for scale in 1.0 1.3; do
   adb logcat -c >/dev/null 2>&1
   adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
   sleep 8
+  # The install leaves the package installer's own dialog in front on this image: the run at 18:02 dumped
+  # CANCEL and INSTALL at 1.0 and found no field at all, so the pair could not be formed and the gate said so.
+  # Whatever is in front that is not the app is dismissed, and the app is brought back, before the dump.
+  for _ in 1 2 3; do
+    if adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus' | grep -q 'com.aethon.stash'; then break; fi
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    sleep 1
+    adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
+    sleep 2
+  done
   dump_layout "$scale" | tee -a "$OUT/layout-$scale.txt"
   adb exec-out screencap -p > "$OUT/screen-$scale.png" 2>/dev/null || say "NOT MEASURED: no screenshot at scale $scale"
   [ -s "$OUT/screen-$scale.png" ] || say "NOT MEASURED: the screenshot at scale $scale is empty"
@@ -208,6 +218,10 @@ for scale in 1.0 1.3; do
   adb shell am force-stop com.aethon.stash >/dev/null 2>&1
   adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
   sleep 4
+  # After the locale is cleared the app is back on its default screen, and this is the dump the pairs use:
+  # the earlier one ran before the per-locale pass and could catch a dialog instead of the app.
+  dump_layout "$scale" | tee -a "$OUT/layout-$scale.txt"
+  adb exec-out screencap -p > "$OUT/screen-$scale.png" 2>/dev/null || true
   adb shell am force-stop com.aethon.stash >/dev/null 2>&1
   adb logcat -c >/dev/null 2>&1
   adb shell am start -n app.hintfit/.Measure >/dev/null 2>&1
