@@ -8,6 +8,9 @@ public final class Prefs {
         return c.getApplicationContext().getSharedPreferences("stash", Context.MODE_PRIVATE);
     }
     public static String lang(Context c) { return sp(c).getString("lang", "en"); }
+    /* Null when the person has never chosen one. "en" is a value, and a default that cannot be told from a
+       choice is why the app showed English to every phone that was set to something else. */
+    public static String langOrNull(Context c) { return sp(c).contains("lang") ? sp(c).getString("lang", null) : null; }
     public static void lang(Context c, String v) { sp(c).edit().putString("lang", v).apply(); }
     public static boolean dark(Context c) { return sp(c).getBoolean("dark", true); }
     public static void dark(Context c, boolean v) { sp(c).edit().putBoolean("dark", v).apply(); }

@@ -27,7 +27,10 @@ public class HomeScreen {
         sv.setFillViewport(true);
         LinearLayout c = UI.col(a);
         int pad = UI.dp(16);
-        c.setPadding(pad, UI.dp(10), pad, UI.dp(16));
+        /* The bottom padding is the nav bar's own height plus a gap: at font scale 1.3 the content is taller
+           than the viewport, and without this the last block sat at the fold with the line under it out of
+           reach. With it, scrolling to the end leaves the last line clear above the bar. */
+        c.setPadding(pad, UI.dp(10), pad, UI.dp(64 + 24));
         sv.addView(c, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout head = UI.row(a);
@@ -128,21 +131,19 @@ public class HomeScreen {
         c.addView(UI.text(a, L10n.t("home.multi_tip"), 11, Theme.dim(), false));
 
         c.addView(UI.spacer(a, 14));
-        LinearLayout sites = UI.row(a);
+        Flow sites = new Flow(a);
         String[] names = {"YouTube", "TikTok", "Instagram", "Facebook", "Smule"};
         for (int i = 0; i < names.length; i++) {
             TextView chip = UI.text(a, names[i], 12, Theme.dim(), false);
             chip.setBackground(Theme.glass(14, 0.7f));
             chip.setPadding(UI.dp(10), UI.dp(6), UI.dp(10), UI.dp(6));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginEnd(UI.dp(6));
-            chip.setLayoutParams(lp);
+            chip.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             sites.addView(chip);
         }
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(sites);
-        c.addView(hs);
+        /* These five wrap instead of scrolling sideways: at font scale 1.3 the old row was wider than its
+           viewport and the last chip ended on the edge, half its width gone, with nothing saying it scrolled.
+           A set of five names reads better on two lines than cut in half. See Flow.java. */
+        c.addView(sites);
 
         c.addView(UI.spacer(a, 14));
         LinearLayout status = UI.row(a);
