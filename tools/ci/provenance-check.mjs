@@ -125,6 +125,26 @@ function short(v) {
   return (s || '').replace(/\s+/g, ' ').slice(0, 160);
 }
 
+/* Is a listener run waiting to write this deployment's line?
+   A deployment that went through a workflow still has no record line while the listener that writes it is queued,
+   and calling that a bypass is a false red manufactured by runner contention - the kind that gets a gate switched
+   off. So pending is a state with an age: queued or in progress is could-not-run with the run id and how long it
+   has waited; after PENDING_LIMIT_MINUTES the same state is reported as "the listener never ran", still
+   could-not-run and still not a pass. Red is unchanged: no listener run at all, or a listener that refused. */
+const PENDING_LIMIT_MINUTES = 120;
+async function listenerState(ctx, repo, commit) {
+  if (!commit) return null;
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/surface-record.yml/runs?head_sha=${commit}&per_page=5`;
+  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+  if (!r.ok) return null;
+  const runs = (r.body && r.body.workflow_runs) || [];
+  const live = runs.filter((x) => x.status === 'queued' || x.status === 'in_progress');
+  const pick = live[0] || runs[0];
+  if (!pick) return null;
+  const ageMin = Math.max(0, Math.round((Date.now() - Date.parse(pick.created_at)) / 60000));
+  return { id: pick.id, status: pick.status, conclusion: pick.conclusion, ageMin };
+}
+
 /* One surface, one verdict: {surface, verdict: pass|red|could-not-run, line}. */
 async function checkSurface(ctx, s) {
   const host = await newestDeployment(ctx, s.project);
@@ -146,6 +166,13 @@ async function checkSurface(ctx, s) {
   const rows = rec.rows.filter((r) => r.surface === s.surface);
   const row = rows.find((r) => r.deployment_id === host.id);
   if (!row) {
+    const listener = await listenerState(ctx, s.repo, host.commit);
+    if (listener && (listener.status === 'queued' || listener.status === 'in_progress')) {
+      const waited = listener.ageMin >= PENDING_LIMIT_MINUTES
+        ? `the listener never ran: run ${listener.id} has been ${listener.status} for ${listener.ageMin} minutes, past the ${PENDING_LIMIT_MINUTES}-minute limit, so nothing has written this line`
+        : `pending: the listener run ${listener.id} is ${listener.status}, waiting ${listener.ageMin} minute(s)`;
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}) and it is not in the record yet - ${waited}` };
+    }
   /* The boundary is the earliest line in this record, with the run that wrote it - not a constant and not a
      separate file. A deployment made before the record existed cannot be in it, and calling that a bypass is
      wrong; a boundary that can be widened by hand would be the hole this check exists to close, so it is
@@ -177,12 +204,14 @@ function selfTest() {
     { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
     down: null,
-    old: { id: 'dep-ancient', created_on: '2026-12-13T00:00:00Z', deployment_trigger: { metadata: { commit_hash: 'aaaa11112222' } } }
+    old: { id: 'dep-ancient', created_on: '2026-12-13T00:00:00Z', deployment_trigger: { metadata: { commit_hash: 'aaaa11112222' } } },
+    pend: { id: 'dep-waiting', created_on: '2026-12-15T12:22:45Z', deployment_trigger: { metadata: { commit_hash: 'cc1122334455' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -197,6 +226,11 @@ function selfTest() {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
     http: async (url) => {
       if (url.includes('/pages/projects/down/')) return { ok: false, status: 500, body: 'boom' };
+      if (url.includes('/pages/projects/pend/')) return { ok: true, status: 200, body: { result: [hostFor.pend] } };
+      if (url.includes('surface-record.yml/runs')) {
+        const waiting = url.includes('head_sha=cc1122334455');
+        return { ok: true, status: 200, body: { workflow_runs: waiting ? [{ id: 777, status: 'queued', conclusion: null, created_at: new Date(Date.now() - 7 * 60000).toISOString() }] : [] } };
+      }
       if (url.includes('/pages/projects/old/')) return { ok: true, status: 200, body: { result: [hostFor.old] } };
       if (url.includes('/pages/projects/')) return { ok: true, status: 200, body: { result: [hostFor.p] } };
       if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
@@ -214,7 +248,9 @@ function selfTest() {
     /* A deployment older than the record is named with the boundary, not called a bypass. */
     's-predates': 'could-not-run',
     /* Recorded, and older than every other line: the boundary must not exclude something the record holds. */
-    's-recorded-old': 'pass'
+    's-recorded-old': 'pass',
+    /* A listener that is still queued is pending with its run id and its age, not a bypass. */
+    's-pending': 'could-not-run'
   };
   return { cfg, ctx, expect };
 }
