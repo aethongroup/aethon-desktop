@@ -3112,3 +3112,20 @@ What to do about it:
   turns exit 3 into a passing step. For a publish step that is the wrong translation unless something after it reads the
   published state back - which is why the eon publish step sits before its provenance step. The category is worth naming
   rather than converting in a sweep.
+
+## A release built from a live page must be built in one run
+
+ORION desktop, 2026-12-15. The 0.5.7 draft carried `ORION-0.5.7-amd64.deb` built from shell `80f2ba51706d` and
+`ORION-0.5.7-arm64.dmg` built from `86dd0db56ee8`. The mac leg was built hours after the others, and ORION fetches
+https://orion-2t5.pages.dev at build time (`orion-android-src/gate/fetch-web.py`), so each leg wrapped whatever that
+site was serving when it ran. Both legs were built at the same commit, `30e013db`: the tag was not the disagreement,
+and moving it would have hidden one.
+
+The rule: a product that fetches its page at build time has every leg of a release built in ONE run, minutes apart.
+Finishing a single leg later is only safe for a product whose shell the tree pins - a committed page, or a payload tag
+the caller names - and never for one that reads the live site. If a leg has to be rebuilt, rebuild all of them, and
+clear the old assets first, because any survivor carries the old shell and the platform check will count it present.
+
+The guard that caught it is the stamp comparison in the finalize job, and it did its job: one release, one shell. A
+dispatch that finishes one platform at a tag ref is exactly the shape that produces two shells, which is why the
+refusal named the two stamps rather than the tag.
