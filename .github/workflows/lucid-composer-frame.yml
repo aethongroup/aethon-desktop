@@ -38,6 +38,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # The harness, from this run's own commit: the emulator action refuses to run a checker it
+          # cannot vouch for, and stops with "this workspace has no harness/tools" without it.
+          ref: ${{ github.sha }}
+          path: harness
 
       - name: Take the published APK, and refuse anything that is not the file this run was told to test
         env:
