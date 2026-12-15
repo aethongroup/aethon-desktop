@@ -332,6 +332,15 @@ jobs:
           key: gradle-eon-${{ hashFiles('eon-android-src/android/**/*.gradle', 'eon-android-src/android/gradle/wrapper/gradle-wrapper.properties', 'eon-android-src/android/app/**/*.gradle') }}
           restore-keys: |
             gradle-eon-
+      - name: The permission file and the manifest agree, before anything is built
+        shell: bash
+        # Two lists that must agree drifted twice on 15 December: the manifest gained REQUEST_INSTALL_PACKAGES
+        # with the feature behind it and the gate's own list had never heard of it, so every build failed on a
+        # permission the app genuinely uses; and the gate expected POST_NOTIFICATIONS as if EON declared it when
+        # the notifications plugin merges it in. One file decides both now, and this runs before the build, so a
+        # disagreement costs seconds instead of a signed APK.
+        run: node eon-android-src/gate/permissions-agree.mjs --check
+
       - name: Build and sign the APK
         id: build
         shell: bash

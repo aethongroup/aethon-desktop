@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-        <!-- Two permissions, and only what this app can actually do: the WebView needs the network, and the
-         app posts local notifications. Camera, microphone and location are gone because EON has no feature
-         behind them: a dialog the person cannot act on is noise, and asking for a capability the app cannot
-         use is the thing he complained about. Contacts, media libraries, external storage (including
-         MANAGE_EXTERNAL_STORAGE), overlay windows, usage stats and battery-optimisation exemption stay absent
-         for the same reason, and the last four get an app rejected. -->
+    <!-- permissions:begin: generated from gate/permissions.json by tools/gate/permissions-agree.mjs -->
+    <!-- The block below is generated from gate/permissions.json in write mode: edit that file and run
+         the tool, and both sides move together. -->
+    <!-- the WebView loads the app shell and talks to the DATUM API; without it the app is a blank page -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- The self-updater: Updater.java opens a PackageInstaller session and falls back to ACTION_VIEW
-         with application/vnd.android.package-archive. Android 8+ refuses both from an app that does not
-         declare this, so without it the updater is code the system will not run. -->
+    <!-- the self-updater installs the APK it downloaded: Updater.java opens a PackageInstaller session and falls back to ACTION_VIEW with application/vnd.android.package-archive, and Android 8+ refuses both from an app that does not declare it -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+<!-- permissions:end -->
 
 <application
         android:allowBackup="true"

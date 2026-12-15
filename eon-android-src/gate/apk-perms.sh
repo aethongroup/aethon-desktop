@@ -22,17 +22,37 @@ APK=${1:-${APK:-}}
 AAPT=${AAPT:-}
 # A set-but-blank EXPECTED has to reach the guard below, so this is a default, not a fallback.
   # defaulted-input-ok: a set-but-blank EXPECTED is refused by the guard above this line, which is the point of the default form
-# REQUEST_INSTALL_PACKAGES is ours, and it is the one permission on this list that exists to let the app
-  # install the APK it just downloaded: Updater.java opens a PackageInstaller session and falls back to
-  # ACTION_VIEW with application/vnd.android.package-archive, and Android 8+ refuses both from an app that
-  # does not declare it. aa9f8423 added it to the manifest with that feature behind it; this list was not
-  # moved with it, so every EON Android build since has failed here - 1.12.27 at 13:36 today among them -
-  # on a permission the app genuinely uses. It belongs in EXPECTED, not MERGED: it is declared by EON's own
-  # manifest, not merged in by a library.
-  # defaulted-input-ok: this is the declared list, and the guard below refuses it if a caller blanks it
-EXPECTED=${EXPECTED-"android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.REQUEST_INSTALL_PACKAGES"}
-  # defaulted-input-ok: a blank merged list fails closed: the merges it removes then read as extras and the build is refused
-MERGED=${MERGED:-"android.permission.DUMP android.permission.RECEIVE_BOOT_COMPLETED android.permission.WAKE_LOCK"}
+# The expected and merged lists are not kept here any more. They are read from gate/permissions.json, the
+  # same file the manifest's permission block is generated from, so a permission cannot be declared in one
+  # place and expected in another. That pair drifted twice on 15 December: aa9f8423 added
+  # REQUEST_INSTALL_PACKAGES to the manifest and this list never heard of it, so every build that day failed
+  # on a permission the app genuinely uses; and POST_NOTIFICATIONS sat in this list as if EON declared it,
+  # when the notifications plugin merges it in. One file, two readers.
+  # defaulted-input-ok: an unreadable file is refused a few lines below, so there is no plausible default here
+  SPEC=${SPEC:-$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/permissions.json}
+  if [ ! -f "$SPEC" ]; then echo "FAIL: no permissions.json beside this gate ($SPEC), so the expected list cannot be read"; exit 2; fi
+  # The file is the source; the manifest must agree with it before an APK is compared against it. This is the
+  # same check CI runs as its own step, repeated here so the gate cannot be called in a way that skips it.
+  if command -v node >/dev/null 2>&1; then
+    node "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/permissions-agree.mjs" --check \
+      || { echo "FAIL: the permission file and the manifest disagree, so the expected list describes neither"; exit 1; }
+  else
+    echo "NOT A PASS: node is not available, so the file and the manifest could not be compared"; exit 3
+  fi
+  # defaulted-input-ok: the read is guarded by the file test above; a blank result is refused by the guard below
+  EXPECTED=${EXPECTED-$(python3 - "$SPEC" <<'PY'
+import json, sys
+spec = json.load(open(sys.argv[1], encoding='utf-8'))
+print(' '.join(e['permission'] for e in spec.get('declared', [])))
+PY
+)}
+  # defaulted-input-ok: same, and a blank merged list fails closed - the merges it removes then read as extras
+  MERGED=${MERGED-$(python3 - "$SPEC" <<'PY'
+import json, sys
+spec = json.load(open(sys.argv[1], encoding='utf-8'))
+print(' '.join(e['permission'] for e in spec.get('merged', [])))
+PY
+)}
 
 # A comparison with nothing expected is not a comparison. Without this, a caller that blanks EXPECTED
 # gets a green on any APK at all - the same vacuous pass as an empty dump, one level up.
