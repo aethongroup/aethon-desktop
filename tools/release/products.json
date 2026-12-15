@@ -86,7 +86,7 @@
  "extra": [
   {
    "from": "www/auth/index.html",
-   "to": "auth/index.html"
+   "to": "www/auth/index.html"
   }
  ],
  "mirror": {
