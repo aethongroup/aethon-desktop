@@ -182,6 +182,26 @@ clear_system_hint() {
     sleep 1
   done
 }
+field_rect() { # $1 = dump; prints "top bottom" for the FOCUSED EditText, nothing if none is focused
+  python3 - "$1" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+for node in re.findall(r'<node[^>]*>', xml):
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'EditText' not in cls or 'focused="true"' not in node:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    print(y1, y2)
+    raise SystemExit
+PYINNER
+}
+
 edittext_center() { # $1 = dump; prints "x y" for the largest visible EditText, nothing if there is none
   python3 - "$1" <<'PYINNER'
 import re, sys
@@ -391,12 +411,26 @@ if launch_and_wait; then
       adb exec-out screencap > ev/_kb.raw 2>/dev/null
       TOP=$(ime_top); echo "  keyboard window top: ${TOP:-not reported}"
       if [ -n "${TOP:-}" ]; then
+        # THE COMPOSER IS THE FIELD, NOT THE SPACE ABOVE THE KEYBOARD. This row used to sample a 150px band just
+        # above the keyboard and require 3% of it lit, which assumes a bottom-anchored composer. Measured
+        # 2026-12-15 on ev/04-360-keyboard-up.png: CORTEX's field is at the TOP of the panel with the text in it
+        # and the keyboard is up along the bottom, so the band is the home screen's own lower area and reads 0%
+        # lit while nothing is covered at all. A band can be satisfied by an empty area; a field's own rect
+        # cannot. So the verdict is the focused EditText's bounds against the keyboard's top edge, and the band
+        # stays as a note because it still says something about what is on the glass.
         LIT=$(band_lit ev/_kb.raw $(( TOP - 150 )) "$TOP")
-        note "${LIT}% of the band just above the keyboard is lit (the composer's own bar)"
-        if awk "BEGIN{exit !(${LIT:-0} >= 3)}"; then
-          note "the composer is above the keyboard, not under it"
+        note "${LIT}% of the band just above the keyboard is lit (context only: an empty band is normal when the composer is not at the bottom)"
+        ui_dump 360-kb
+        FR=$(field_rect ev/ui-360-kb.xml)
+        if [ -z "${FR:-}" ]; then
+          unmeasured "no focused text field was found in ev/ui-360-kb.xml while the keyboard was up, so the composer's own rect was never compared with the keyboard"
         else
-          fail "the band just above the keyboard is empty (${LIT}% lit), so the composer is not lifted above it at 360"
+          set -- $FR
+          if [ "$1" -ge 0 ] && [ "$2" -le "$TOP" ]; then
+            note "the focused field sits entirely above the keyboard (field ${1}-${2}, keyboard top ${TOP})"
+          else
+            fail "the focused field runs from $1 to $2 and the keyboard starts at $TOP, so part of the composer is under the keyboard at 360"
+          fi
         fi
       else
         unmeasured "the keyboard's top edge was not reported, so 'the composer is above the keyboard' was not measured; ev/04-360-keyboard-up.png is the photograph"
