@@ -354,12 +354,21 @@ jobs:
         # The create path drafts, so a run cancelled between creating the release and uploading its file leaves a
         # draft nobody can fetch; the existing-release path above already refuses to replace a published asset. This
         # step publishes only a draft it created, and leaves an already-public release alone.
+        #
+        # The same condition as the publish step above it, because there is nothing to publish when that one was
+        # skipped. Without it, run 49487910404 - a build-only dispatch - red a workflow whose build and gates had all
+        # passed: nothing had created a release, so the read below failed and this step called that could-not-run.
+        # A step that follows a conditional one inherits its condition or it invents a failure.
+        if: inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null) \
-            || { echo "COULD-NOT-RUN: could not read whether $TAG is a draft, so nothing was published"; exit 3; }
+          # The reason is kept and printed. `2>/dev/null` here turned "no such release" into "could not read",
+          # which is the same fault as the site job's annotation: the run knew what was wrong and did not say it.
+          ERR=$(mktemp)
+          STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>"$ERR") \
+            || { echo "COULD-NOT-RUN: could not read whether $TAG is a draft, so nothing was published. gh said: $(tr -d '\n' < "$ERR" | cut -c1-300)"; exit 3; }
           if [ "$STATE" = "true" ]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
             echo "published the draft $TAG"
