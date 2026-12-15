@@ -144,7 +144,13 @@ jobs:
           case "$FMT" in
             *"{next}"*)
               PREFIX=${FMT%%\{next\}*}
-              LAST=$(git ls-remote --tags origin "refs/tags/${PREFIX}v*" 2>/dev/null | sed 's#.*refs/tags/##' | grep -oE '[0-9]+$' | sort -n | tail -1)
+              # A pipeline that finds nothing exits 1, and under set -e with pipefail that ends the step
+              # before it can say anything: two PRISM payload runs died exactly here with a bare exit 1.
+              # The listing's own status is kept, so "the remote could not be read" and "there is no tag
+              # to count from" are two different sentences.
+              TAGS=$(git ls-remote --tags origin "refs/tags/${PREFIX}v*" 2>/tmp/tags.err); TAGS_RC=$?
+              [ "$TAGS_RC" -eq 0 ] || { echo "FAIL: the tag list could not be read from origin (git exited $TAGS_RC): $(head -c 200 /tmp/tags.err 2>/dev/null). Nothing was packed."; exit 1; }
+              LAST=$(printf '%s\n' "$TAGS" | sed 's#.*refs/tags/##' | grep -oE '[0-9]+$' | sort -n | tail -1 || true)
               [ -n "$LAST" ] || { echo "FAIL: $PRODUCT's payload tags are counted, and no ${PREFIX}v<N> tag exists to count from, so this payload would start the counter at 1 under a product that already has payloads"; exit 1; }
               TAG="${PREFIX}v$(( LAST + 1 ))"
               echo "tag: $TAG (the next counter after $LAST)" ;;
