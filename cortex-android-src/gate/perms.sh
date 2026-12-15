@@ -313,8 +313,23 @@ fi
     continue
   fi
   note "CORTEX Permissions is visible before $perm"
-  if ! out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts"); then
-    unmeasured "$perm was not driven: no row labelled '$words' with an action of its own in ev/ui-before-$perm.xml"
+  # A row below the fold is still a row. The camera row sits fifth in the app's list and the location row
+  # seventh, and a dump only carries what is on screen: run 49523486540 reported "no row labelled
+  # 'location,الموقع'" on a screen whose location row was there the whole time, so the row was called absent
+  # because the gate never scrolled. Scroll the app's own list and look again before saying a row is missing.
+  found=no
+  for try in 0 1 2 3; do
+    if out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts"); then found=yes; break; fi
+    [ "$try" = 3 ] && break
+    adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
+    sleep 1
+    adb shell rm -f /sdcard/cortex-before.xml || true
+    adb shell uiautomator dump /sdcard/cortex-before.xml >> "ev/before-dump-$perm.txt" 2>&1 || true
+    adb pull /sdcard/cortex-before.xml "ev/ui-before-$perm.xml" >> "ev/before-dump-$perm.txt" 2>&1 || true
+    note "scrolled the app's permission rows (attempt $try) looking for $perm"
+  done
+  if [ "$found" != yes ]; then
+    unmeasured "$perm was not driven: no row labelled '$words' with an action of its own in ev/ui-before-$perm.xml, scrolled top to bottom"
     continue
   fi
   note "tapping $out"

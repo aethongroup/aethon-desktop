@@ -1482,11 +1482,22 @@ public class MainActivity extends Activity {
                            sheet. Both captures are allowed here; anything else stays refused, and the
                            request is held until Android answers it (pendingPerm, one at a time). */
                         String[] resources = permissionRequest.getResources();
-                        if (!MainActivity.HOST.equals(permissionRequest.getOrigin().getHost())) {
+                        /* WHO MAY ASK. The shell's own surfaces are served from appassets.androidplatform.net
+                           and the browser's pages keep their real origins, so a check that allowed only the
+                           app's own host refused every site the user opened: a web call started inside the
+                           CORTEX browser got no camera and no microphone, and Android's sheet was never
+                           raised for it - the app's own refusal stood in for the system's answer. The
+                           authority is the sheet. Our own pages may ask, and so may an https page the user
+                           opened in the browser; in both cases Android is asked and a denial is a denial.
+                           Everything else stays refused: no http, no file, no other scheme. */
+                        android.net.Uri origin = permissionRequest.getOrigin();
+                        boolean ownPage = MainActivity.HOST.equals(origin.getHost());
+                        boolean openedSite = "https".equals(origin.getScheme());
+                        if (!ownPage && !openedSite) {
                             android.util.Log.i("CORTEX", "page permission denied: ["
                                     + android.text.TextUtils.join(", ", resources)
-                                    + "] the request came from " + permissionRequest.getOrigin().getHost()
-                                    + ", not from the app's own host");
+                                    + "] the request came from " + origin
+                                    + ", which is neither the app's own host nor a page opened in the browser");
                             permissionRequest.deny();
                             return;
                         }
@@ -1518,7 +1529,8 @@ public class MainActivity extends Activity {
                                gate declared the page was never granted while another phase proved it
                                had been. One producer, one answer. */
                             android.util.Log.i("CORTEX", "page permission granted: ["
-                                    + android.text.TextUtils.join(", ", permissionRequest.getResources()) + "]");
+                                    + android.text.TextUtils.join(", ", permissionRequest.getResources())
+                                    + "] to " + origin + (ownPage ? " (the app's own page)" : " (a page opened in the browser)"));
                             permissionRequest.grant(permissionRequest.getResources());
                             return;
                         }
@@ -1531,7 +1543,7 @@ public class MainActivity extends Activity {
                         }
                         MainActivity.this.pendingPerm = permissionRequest;
                         android.util.Log.i("CORTEX", "perm ask: capture (" + android.text.TextUtils.join(", ", need)
-                                + ") at first use, because the page asked for it");
+                                + ") at first use, because " + origin + " asked for it");
                         MainActivity.this.requestPermissions(need.toArray(new String[0]), MainActivity.PERM);
                     }
                 });
@@ -1542,8 +1554,10 @@ public class MainActivity extends Activity {
                     final android.webkit.GeolocationPermissions.Callback callback) {
                 /* Without this override the default refuses geolocation outright: navigator.geolocation
                    never raises a sheet, so a page that asks for location looks like a page that was
-                   refused. Only our own origin is answered, and Android is asked first. */
-                if (!MainActivity.HOST.equals(android.net.Uri.parse(origin).getHost())) {
+                   refused. The same rule as capture: our own pages, and an https page the user opened in
+                   the browser. Android is asked first in both cases, and its answer is the answer. */
+                android.net.Uri geoOrigin = android.net.Uri.parse(origin);
+                if (!MainActivity.HOST.equals(geoOrigin.getHost()) && !"https".equals(geoOrigin.getScheme())) {
                     callback.invoke(origin, false, false);
                     return;
                 }
