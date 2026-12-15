@@ -320,8 +320,12 @@ jobs:
           ASSETS=("$APK_PATH")
           if [ -n "${UNIVERSAL_PATH:-}" ]; then ASSETS+=("$UNIVERSAL_PATH"); fi
           if [ -n "${X86_PATH:-}" ]; then ASSETS+=("$X86_PATH"); fi
-          if [ "${ALREADY:-0}" = 1 ]; then
-            echo "note: $TAG already carries these files, so nothing is created or uploaded; the run continues to the pointer"
+          # The create is guarded by the release's own existence rather than by a flag passed between steps:
+          # a flag is one more thing that can fail to travel, and it did - the first idempotent re-run got
+          # to this line with ALREADY unset and died on "a release with the same tag name already exists".
+          # The bytes were already compared above, so if the tag is here, these files are already here.
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "note: $TAG already exists and carries these exact files, so nothing is created; the run continues to the pointer"
           else
             gh release create "$TAG" "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
           fi
