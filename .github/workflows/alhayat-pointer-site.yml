@@ -206,7 +206,7 @@ jobs:
           set -e
           cd site-repo
           python3 - <<'PY'
-          import hashlib, json, sys, time, urllib.request
+          import hashlib, json, subprocess, sys, time
 
           HOST = 'https://alhayat-789.pages.dev'
           KEYS = ['versionCode', 'versionName', 'apk', 'sha256', 'size', 'pageStamp']
@@ -219,9 +219,16 @@ jobs:
           tree = json.load(open('site/version.json'))
           page = hashlib.sha256(open('site/index.html', 'rb').read()).hexdigest()
 
+          # curl, not urllib: the edge answers python-urllib's default user agent with 403, and a
+          # fetcher that is refused must not read as a stale host. This is the same fetch the step
+          # used before the retry existed, and the one measured to work against this project.
           def get(path):
-              with urllib.request.urlopen(HOST + path, timeout=30) as r:
-                  return r.read()
+              r = subprocess.run(['curl', '-fsSL', '--max-time', '30', HOST + path],
+                                 capture_output=True)
+              if r.returncode != 0:
+                  raise RuntimeError('curl exit %d: %s' % (r.returncode,
+                                                             r.stderr.decode('utf-8', 'replace').strip()))
+              return r.stdout
 
           last = 'nothing was read'
           for attempt in range(WINDOW // EVERY + 1):
