@@ -791,6 +791,12 @@ DW=${DIMS%% *}; DH=${DIMS##* }
 adb shell input tap "$((DW*168/1000))" "$((DH*754/1000))" >/dev/null 2>&1 || true
 sleep 3
 adb exec-out screencap -p > ev/twopress-settings.png 2>/dev/null || true
+# A frame shows what is on the glass and cannot say which element is on top of the row that was pressed.
+# On 2026-12-14 the two-press press opened a file chooser instead of arming the control, and the frame alone
+# could not say whether that was the dock's camera icon or the page's own picker. The hierarchy can, so every
+# frame below gets one beside it.
+dumpui() { adb shell uiautomator dump /sdcard/tp.xml >/dev/null 2>&1 && adb pull /sdcard/tp.xml "$1" >/dev/null 2>&1 || echo "  (no UI dump at $1)"; }
+dumpui ev/twopress-settings.xml
 # The erase control is the last thing on a page several screens tall. Scroll from the right margin, where
 # there is no chip or button to swallow a drag, and print each frame's hash: an unchanged frame is the only
 # evidence that a swipe moved nothing, and two of them in a row is when this stops. Run 49270936376 stopped
@@ -808,6 +814,7 @@ for i in $(seq 1 40); do
   [ "$same" -ge 2 ] && break
 done
 adb exec-out screencap -p > ev/twopress-before.png 2>/dev/null || true
+dumpui ev/twopress-before.xml
 # The measured point first, then the same point a little up and down, because a control 44 CSS pixels tall
 # survives a small error but a scroll that stopped one swipe short does not. A tap that lands on nothing
 # logs nothing and is not evidence of anything, so the loop keeps going rather than reading a blank as a
@@ -827,6 +834,7 @@ for dy in 0 -40 40 -80 80; do
   sleep 1.6
   adb logcat -d -s ${TAG}:I > ev/twopress-try.logcat.txt 2>/dev/null || true
   adb exec-out screencap -p > "ev/twopress-try-$n.png" 2>/dev/null || true
+  dumpui "ev/twopress-try-$n.xml"
   if grep -q "twopress armed" ev/twopress-try.logcat.txt; then
     TP_POINT="$((DH*825/1000 + dy))"
     TP_ARMED=$(grep -m1 "twopress armed" ev/twopress-try.logcat.txt | sed 's/^ *//')
@@ -835,7 +843,7 @@ for dy in 0 -40 40 -80 80; do
   adb shell input tap "$ELSEWHERE_X" "$ELSEWHERE_Y" >/dev/null 2>&1 || true
 done
 if [ -z "$TP_ARMED" ]; then
-  fail "no destructive control armed on any pressed point, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png)"
+  fail "no destructive control armed on any pressed point, so the two-press confirm was not exercised on the device (frames: ev/twopress-settings.png, ev/twopress-before.png; hierarchies: ev/twopress-settings.xml, ev/twopress-before.xml, ev/twopress-try-*.xml)"
 else
   echo "PASS: the first press armed the control: $TP_ARMED"
   adb exec-out screencap -p > ev/twopress-armed.png 2>/dev/null || true
