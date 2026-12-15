@@ -181,6 +181,42 @@ the release being published when the clobber runs, and that is per-file judgemen
 one morning is the argument for the count being larger than six; this is the list to work from, one row per file, with
 the same rule each time - refuse by name, exit 3 when the asset-name read fails, prove both directions with a stub.
 
+## The clobber sites, classified
+
+Same grep as above, one row per site, with the two questions that decide it: where the assets land, and whether the
+step reads a draft before it uploads. 23 sites in aethon-desktop's workflows; all of them write to this repository's
+own releases, which are public, so "public downloads repository" does not separate them - the draft guard does.
+
+| workflow | line | assets land in | draft guard in the same step | verdict |
+|---|---|---|---|---|
+| lucid-build-linux.yml | 267 | aethongroup/aethon-desktop | no | can hit a published release - fix |
+| lucid-build-mac.yml | 398 | aethongroup/aethon-desktop | no | can hit a published release - fix |
+| lucid-build-win.yml | 312 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| lucid-build-win.yml | 358 | aethongroup/aethon-desktop | no | can hit a published release - fix |
+| nur-android.yml | 1226 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| omniverse-apk3.yml | 26 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| omniverse-desktop20.yml | 51 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| omniverse-v380.yml | 90 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| omniverse-v390.yml | 118 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| prism-apk.yml | 26 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| prism-build-desktop.yml | 591 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| prism-build-desktop.yml | 680 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| prism-desk-1054.yml | 548 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| prism-desk-1055.yml | 565 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| redline-android-lang.yml | 226 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| retired-eon-android-1125-gate.yml | 90 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| sentrix-desk-2216.yml | 1524 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| stash-android-emu.yml | 287 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| stash-release.yml | 289 | aethongroup/aethon-desktop (this repo) | no | can hit a published release - fix |
+| alhayat-android-publish.yml | 355 | aethongroup/aethon-desktop (this repo) | yes | deliberate draft retry - record, do not change |
+| forge-desktop2.yml | 570 | aethongroup/aethon-desktop (this repo) | yes | deliberate draft retry - record, do not change |
+| lucid-build-android.yml | 967 | aethongroup/aethon-desktop (this repo) | yes | deliberate draft retry - record, do not change |
+| nur-publish-from-build.yml | 165 | aethongroup/aethon-desktop (this repo) | yes | deliberate draft retry - record, do not change |
+
+What this classification is not: a verdict about the file. A "fix" row may turn out to be a draft retry once someone
+reads the step in full, and a "record" row may be a guard that does not cover the branch the clobber is on. It is the
+order to read them in, and it is cheaper than reading 23 files to find out which four need nothing.
+
 ## How to work this list
 
 One product per change, not one sweep. For each: make the create a draft, keep every upload inside the draft, and add
