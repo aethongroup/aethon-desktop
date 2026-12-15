@@ -64,7 +64,21 @@ jobs:
           java-version: '17'
 
       - name: The Android SDK this app compiles against
-        uses: android-actions/setup-android@v3
+        # Not android-actions/setup-android: on 2026-12-15 (run 49601123122) it ran sdkmanager for a package
+        # called "tools", which the current SDK repository no longer has - "Warning: Failed to find package
+        # 'tools'", sdkmanager exit 1, and the job died before the keystore step. The runner image already
+        # carries an SDK; this completes it with the platform and build-tools this app compiles against and
+        # names the directory, rather than installing a second one.
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK" || { echo "FAIL: there is no Android SDK on this runner at $SDK"; exit 1; }
+          SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          test -n "$SM" || { echo "FAIL: no sdkmanager under $SDK/cmdline-tools"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed with android-34 and build-tools 34.0.0"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "sdk $SDK: $(ls "$SDK/platforms" 2>/dev/null | tr '\n' ' ')"
 
       - name: Decode the keystore this package is signed with
         env:
