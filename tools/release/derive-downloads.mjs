@@ -1527,6 +1527,11 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
 // counted and named separately: retired is history, unrouted is a live product waiting on a listing
 // decision, and a line that called FERRY "retired" would be the kind of true-looking sentence this file
 // exists to avoid.
+/* Unclaimed desktop packages, collected here and folded into the quarantine record at the end of the run.
+   They used to stop the generation with exit 1 before anything was written, so one product's missing family
+   blacked out the download page for every product - twice on 2026-12-14. A package nobody routes is that
+   product's problem, not the fleet's: the page deploys with everything else and the run still goes red. */
+const UNROUTED_FINDINGS = [];
 {
   const DESKTOP_ASSET = /\.(exe|dmg|AppImage|deb)$/i;
   const retired = (tag) => (RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
@@ -1567,9 +1572,23 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
     }
   }
   if (unclaimed.length) {
-    console.error('FAIL: these releases carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them:');
-    for (const u of unclaimed) console.error('  ' + u);
-    process.exit(1);
+    console.error(`FAIL: ${unclaimed.length} release(s) carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them.`);
+    console.error('      Every other product is still generated and the page still deploys; this run ends red and names them:');
+    for (const u of unclaimed) {
+      console.error('  ' + u);
+      const parts = String(u).split(' ');
+      const tag = parts[1] || 'unknown';
+      UNROUTED_FINDINGS.push({
+        // The tag is the product's name in every other sentence this run prints, and it is what a person
+        // searching for the release will use; the repository goes in the detail.
+        product: tag,
+        os: 'desktop',
+        verdict: 'unrouted',
+        detail: `no product family in the router claims this release, so no /dl or /latest route can serve it: ${u}`,
+        url: '',
+        tag,
+      });
+    }
   }
 }
 
@@ -4635,6 +4654,7 @@ console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-un
 // last thing the generator does, after every file is on disk, because a caller that deploys what this run
 // produced must be able to: the exit code says "one row is not fresh", not "nothing here is publishable".
 // A row that names a missing file is never published as fresh, and a run that found one never goes green.
+if (UNROUTED_FINDINGS.length) quarantined.push(...UNROUTED_FINDINGS);
 if (quarantined.length) {
   const rows = quarantined.map((q) => ({ ...q, key: `${q.product}/${q.os}` }));
   writeFileSync(QUARANTINE_OUT, JSON.stringify({ generated, run: RUN_ID, commit: COMMIT, generator: GENERATOR, rows }, null, 2) + '\n');
