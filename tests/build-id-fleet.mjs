@@ -134,6 +134,13 @@ for (const [name, spec] of Object.entries(products)) {
       ? execFileSync('git', ['-C', supplied, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
       : root;
     execFileSync('git', ['-C', repoRoot, 'worktree', 'add', '--detach', work, 'HEAD'], { stdio: 'pipe' });
+    /* Tell the stamp which commit this work tree is, in the only way it can check: a ref in this clone that
+       contains HEAD. Measured 2026-12-15 (run 49520213737): the checkout is a detached HEAD with no
+       remote-tracking branch naming it, so the stamp asked whether HEAD exists upstream, could not tell, and
+       exited 3 for four products - the harness not knowing which commit it measures, reported as four products
+       that do not have an id. The ref lives only in this throwaway work tree, names the commit this run is
+       measuring, and goes away with it. */
+    execFileSync('git', ['-C', work, 'update-ref', `refs/remotes/origin/fleet-measured-${name}`, 'HEAD'], { stdio: 'pipe' });
     const tree = join(work, web.dir);
     /* The work tree must be clean before anything is stamped. A fresh work tree at HEAD is clean by
        construction, but saying so is what keeps this check about the commit rather than about the machine:
