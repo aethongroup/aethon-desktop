@@ -170,6 +170,8 @@ public class ProbeApp extends Application {
                         && ("/datum-oauth.v1.js".equals(path) || "/datum-account.js".equals(path)
                             || "/auth-modal.v1.js".equals(path) || "/favicon.ico".equals(path)
                             || "/api/auth/providers".equals(path)
+                            || path.startsWith("/api/auth/me")
+                            || path.startsWith("/api/auth/oauth/datum/userinfo")
                             || path.startsWith("/api/auth/oauth/datum/authorize"));
                 if (host != null && !servedHere && !APP_HOST.equals(host) && !"127.0.0.1".equals(host)) {
                     Log.i(TAG, "SIGNIN-STUB EGRESS to " + host + (path == null ? "" : path));
@@ -231,11 +233,45 @@ public class ProbeApp extends Application {
                     return new WebResourceResponse("text/plain", "UTF-8", 204, "no content",
                             new HashMap<>(), new ByteArrayInputStream(new byte[0]));
                 }
+                if (path.startsWith("/api/auth/me") || path.startsWith("/api/auth/oauth/datum/userinfo")) {
+                    // Who the token belongs to. The handler asks this after storing a token, and until
+                    // this branch existed the call went to the real provider, answered 401, and the run
+                    // reported a successful sign-in with an empty email (run 49573764117). Same rule as
+                    // everywhere else here: the stub answers, or the run says it could not measure.
+                    Log.i(TAG, "SIGNIN-STUB serving " + path + " from the stub");
+                    return stubResponse(request, view);
+                }
                 return super.shouldInterceptRequest(view, request);
             } catch (Exception e) {
                 Log.i(TAG, "SIGNIN-STUB could not answer " + request.getUrl() + ": " + e);
                 return super.shouldInterceptRequest(view, request);
             }
+        }
+
+
+        /** Pass one request through to the stub and hand its answer back unchanged. */
+        private WebResourceResponse stubResponse(WebResourceRequest request, WebView view) throws Exception {
+            String url = request.getUrl().toString();
+            String rest = url.substring(url.indexOf(PRODUCT_HOST) + PRODUCT_HOST.length());
+            HttpURLConnection c = (HttpURLConnection) new URL(STUB + rest).openConnection();
+            c.setRequestMethod(request.getMethod() == null ? "GET" : request.getMethod());
+            String auth = request.getRequestHeaders() == null ? null
+                    : request.getRequestHeaders().get("Authorization");
+            if (auth != null) c.setRequestProperty("Authorization", auth);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            int status = c.getResponseCode();
+            InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            if (in != null) {
+                byte[] chunk = new byte[4096];
+                int n;
+                while ((n = in.read(chunk)) > 0) buf.write(chunk, 0, n);
+                in.close();
+            }
+            Log.i(TAG, "SIGNIN-STUB " + rest + " answered " + status + " by the stub");
+            return new WebResourceResponse("application/json", "UTF-8", status, "stub",
+                    new HashMap<>(), new ByteArrayInputStream(buf.toByteArray()));
         }
 
         /** Ask the stub for the authorize leg and read the Location it answers with, following nothing. */

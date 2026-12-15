@@ -45,8 +45,8 @@ case_run() { # name, then the run.sh arguments
 # script shape cannot exercise the handler at all (runs 49551930451 and 49563784070 both showed
 # "the stub did not answer the authorize leg with a redirect"). The pass case uses the shape that can.
 case_run pass --expect pass --answer redirect || rc=1
-case_run no-token --expect fail --fault no_token --answer script || rc=1
-case_run state-mismatch --expect fail --fault state_mismatch --answer script || rc=1
+case_run no-token --expect fail --fault no_token --answer redirect || rc=1
+case_run state-mismatch --expect fail --fault state_mismatch --answer redirect || rc=1
 
 echo "== recorded, not gated: a provider that answers with a 302 instead of a scripted navigation" | tee -a "$LOG"
 if OUT="$EVID/redirect-shape" bash "$HERE/run.sh" "$APK" --expect pass --answer redirect >> "$LOG" 2>&1; then
