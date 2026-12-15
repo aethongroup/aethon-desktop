@@ -362,20 +362,58 @@ else
 fi
 
 echo "=== the notification listener: the allowance is on, and it receives"
+# THE LISTENER ROWS BELONG TO THE EDITION THAT DECLARES ONE. CORTEX ships two packages from one source:
+# plain (com.aethon.omniverse) declares no notification listener at all - the build asserts that on purpose,
+# and it is why Play Protect lets a browser install it - and full (com.aethon.omniverse.full) carries the
+# listener, the Notification access row and the restricted-settings step. Measured 2026-12-15: this gate asked
+# the PLAIN package for all three and went red on "the setup screen does not name 'restricted settings'",
+# "does not name Notification access" and "the listener could not be enabled" - three rows that could never
+# pass, on a package that has no listener to enable. Which package installed is read, not assumed.
+INSTALLED=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -xE 'com\.aethon\.omniverse(\.full)?' | head -1)
+case "$INSTALLED" in
+  *.full) LISTENER_EDITION=yes ;;
+  com.aethon.omniverse) LISTENER_EDITION=no ;;
+  *) LISTENER_EDITION=unknown ;;
+esac
+if [ "$LISTENER_EDITION" = "no" ]; then
+  note "NOT APPLICABLE: $INSTALLED declares no notification listener, so there is no listener to enable, no Notification access row to offer and no restricted-settings step that changes anything for it. Those rows are the full edition's; the plain package is the one that installs from a browser everywhere."
+elif [ "$LISTENER_EDITION" = "unknown" ]; then
+  unmeasured "no CORTEX package was found installed, so whether this build declares a notification listener was never read"
+else
 # CORTEX Full is the only product that declares a notification listener, so this is the only product where
 # a listener can ship broken. Two ways it looks fine and does nothing: the restricted-settings allowance was
 # never given, so the listener cannot be enabled at all; or it is enabled, bound, and receives nothing. The
 # first is a state that can be read. The second is only visible in something that says a notification
 # arrived, so nothing below is allowed to pass on "it is bound".
 ui_dump listener
-UI_LOWER=$( { grep -o 'text="[^"]*"' ev/ui-open.xml ev/ui-listener.xml 2>/dev/null | sed 's/text="//;s/"$//'; } | tr 'A-Z' 'a-z' | tr '\n' '|')
+# THE WORDS LIVE WHERE THE PERSON NEEDS THEM, and the gate reads those surfaces rather than the home screen.
+# The notification panel carries both steps in its own words (shade.js: "Settings > Apps > CORTEX > the three
+# dots (top right) > Allow restricted settings", and "Settings > Notifications > Notification access > CORTEX >
+# On, then Allow"), and Settings > Permissions carries the Notification access row and its hint (perms.js).
+# There is no setup screen and there must not be one: cortex/site-src/src/welcome.js is switched off by the
+# user's own decision of 2026-12-07 - one screen on open, never two in a row - so a check that reads the home
+# screen for those words is reading a screen that was never meant to carry them, and adding one to satisfy
+# this row would reverse a decision that was his to make.
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+SW=${SIZE%% *}; SH=${SIZE##* }
+SY=$(( ${SH:-0} / 24 )); [ "$SY" -lt 80 ] && SY=80
+if [ -n "${SW:-}" ] && [ -n "${SH:-}" ]; then
+  adb shell input swipe "$((SW/2))" "$SY" "$((SW/2))" "$((SH*2/3))" 300 >/dev/null 2>&1 || true
+else
+  adb shell input swipe 540 80 540 1200 300 >/dev/null 2>&1 || true
+fi
+sleep 2
+ui_dump shade
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+sleep 1
+UI_LOWER=$( { grep -o 'text="[^"]*"' ev/ui-shade.xml ev/ui-perms.xml ev/ui-open.xml ev/ui-listener.xml 2>/dev/null | sed 's/text="//;s/"$//'; } | tr 'A-Z' 'a-z' | tr '\n' '|')
 case "$UI_LOWER" in
   *"restricted settings"*) note "the setup screen names the restricted-settings step" ;;
-  *) fail "the setup screen does not name 'restricted settings', so a person installing this from a file is never told the step that makes the listener work" ;;
+  *) fail "neither the notification panel nor Settings > Permissions names 'restricted settings', so a person installing this from a file is never told the step that makes the listener work (dumps: ev/ui-shade.xml, ev/ui-perms.xml)" ;;
 esac
 case "$UI_LOWER" in
   *"notification access"*) note "the setup screen names Notification access" ;;
-  *) fail "the setup screen does not name Notification access, so the listener can bind and receive nothing while the setup looks complete" ;;
+  *) fail "neither the notification panel nor Settings > Permissions names Notification access, so the listener can bind and receive nothing while the setup looks complete (dumps: ev/ui-shade.xml, ev/ui-perms.xml)" ;;
 esac
 RS=$(adb shell appops get "$PKG" ACCESS_RESTRICTED_SETTINGS 2>/dev/null | tr -d '\r')
 note "restricted settings app-op before the walk: ${RS:-none}"
@@ -420,6 +458,8 @@ else
   unmeasured "nothing in the log says the listener received the notification marked $MARK (post said: ${POST:-nothing}), so the listener is enabled and bound and this gate cannot see a receipt - a bound listener that receives nothing looks exactly like this"
 fi
 adb shell cmd notification cancel gate >/dev/null 2>&1 || true
+
+fi
 
 echo "=== summary"
 echo "  failures: $FAILS, not measured: $UNMEASURED, frames: $(ls ev/*.png 2>/dev/null | wc -l)"
