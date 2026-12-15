@@ -310,6 +310,17 @@ else
       echo "  the record: $KILLREC"
       echo "  why this is not the app's own exit: its log carries the viewport line ($(adb logcat -d -s FORGE:I 2>/dev/null | grep -m1 'viewport w=' | sed 's/.*FORGE *: //')), crash lines naming $PKG: ${APP_CRASHED:-0}, Java exceptions from it: ${EXC:-0}, tombstones on the device: ${TOMB:-unreadable}"
       echo "  nothing about the app staying in front was measured here, so this is neither a pass nor a defect in the app"
+      # WHO HELD THE BINDING. A kill that blames a provider names the process, not the client that made the
+      # app depend on it, and "the app asks for a font" and "the framework asks on the app's behalf" are
+      # different owners with different fixes. The device knows: the provider's client list is in the
+      # activity manager. Read it here, at the moment of the kill, so the next reader does not have to
+      # guess - and say COULD NOT READ rather than nothing when the read fails.
+      echo "  the clients the device records for that provider, if it names one:"
+      if adb shell dumpsys activity providers 2>/dev/null | grep -A6 -m1 "fonts.provider" | sed 's/^/    /'; then
+        :
+      else
+        echo "    COULD NOT READ: dumpsys activity providers named no fonts.provider, so which process held the binding was not measured"
+      fi
     else
       echo "FAIL: the FORGE activity is not in front - the window in front was: ${FOCUS:-nothing readable} (app viewport lines: ${APP_RENDERED:-0}, crash lines naming $PKG: ${APP_CRASHED:-0}, GL colour-buffer errors: ${GL_ERR:-0}, Java exceptions from $PKG: ${EXC:-unread}, tombstones: ${TOMB:-unreadable}, am_kill naming $PKG: none in the event buffer)"
       FAILED=1
