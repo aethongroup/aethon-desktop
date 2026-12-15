@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Two frames of the composer, from the installed APK: empty, and with text typed.
+#
+#   tools/device/lucid-composer-frame.sh <apk> <out-dir>
+#
+# The question is placement, not behaviour: while the field is empty the call button must sit where
+# the send button sits, and the send button must appear in that same spot once there is text. That
+# was proved in headless Chrome at 390 and 1440; this takes the two frames from the shipped app on
+# a phone-sized emulator, which is the part that was never done.
+#
+# It records; it does not judge. The frames are the evidence, and each one is accompanied by a
+# window record and a page dump so "the composer is off screen" and "the frame was taken too early"
+# are different rows rather than one guess.
+set -u
+
+APK=${1:?usage: lucid-composer-frame.sh <apk> <out-dir>}
+OUT=${2:?usage: lucid-composer-frame.sh <apk> <out-dir>}
+PKG=com.aethon.lucid
+mkdir -p "$OUT"
+
+[ -f "$APK" ] || { echo "COULD-NOT-RUN: no APK at $APK, so nothing was photographed"; exit 3; }
+adb get-state >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no device is attached"; exit 3; }
+
+echo "== the installed app"
+adb install -r "$APK" > "$OUT/install.txt" 2>&1 || { echo "FAIL: the APK would not install"; cat "$OUT/install.txt"; exit 1; }
+adb shell pm list packages | grep -qx "package:$PKG" || { echo "FAIL: $PKG is not installed"; exit 1; }
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb logcat -c
+adb shell am start -n "$PKG/.MainActivity" > "$OUT/start.txt" 2>&1 || { echo "FAIL: the app would not start"; cat "$OUT/start.txt"; exit 1; }
+
+# The opening screen is its own overlay: 1.15s to be gone by design, and the page still has to load.
+# Read the size rather than assuming it, because the frame is only comparable at a known width.
+for i in $(seq 1 30); do
+  sleep 1
+  W=$(adb shell wm size 2>/dev/null | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1/p' | tr -d '\r')
+  if adb logcat -d 2>/dev/null | grep -q "LUCID: built"; then break; fi
+done
+W=$(adb shell wm size 2>/dev/null | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1/p' | tr -d '\r')
+H=$(adb shell wm size 2>/dev/null | sed -n 's/.*Physical size: [0-9]*x\([0-9]*\).*/\1/p' | tr -d '\r')
+echo "   screen ${W:-NOT READ}x${H:-NOT READ}"
+
+shot() { # name
+  adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true
+  if [ -s "$OUT/$1.png" ]; then
+    echo "   $1.png ($(stat -c%s "$OUT/$1.png") bytes)"
+  else
+    echo "   $1.png COULD NOT BE TAKEN"
+  fi
+  adb shell uiautomator dump /sdcard/ui-$1.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui-$1.xml "$OUT/ui-$1.xml" >/dev/null 2>&1 || true
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' > "$OUT/window-$1.txt" 2>/dev/null || true
+}
+
+echo "== empty"
+sleep 3
+shot composer-empty
+
+echo "== typing into the composer"
+# The composer is at the bottom of the page. Tap where it is, then type: no JS bridge is added to
+# the release APK for this, so the input path is the same one a thumb uses.
+if [ -n "${W:-}" ] && [ -n "${H:-}" ]; then
+  adb shell input tap $((W / 2)) $((H - 150)) >/dev/null 2>&1
+  sleep 1
+  adb shell input text "hello" >/dev/null 2>&1
+  sleep 2
+  shot composer-text
+  adb shell input keyevent 4 >/dev/null 2>&1   # put the keyboard away so the composer is not hidden by it
+  sleep 1
+  shot composer-text-nokb
+else
+  echo "COULD-NOT-RUN: the screen size could not be read, so there was nowhere to tap"
+fi
+
+echo
+echo "RECORDED, NOT JUDGED: two frames of the composer from the installed app. Whether the call"
+echo "button and the send button share one spot is read from the frames, not from this script."
