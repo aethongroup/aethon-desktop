@@ -8,7 +8,7 @@
 # records (dumpsys notification, the package record). A log line alone never counts as a posted
 # notification. A row this run could not stage is NOT MEASURED with the reason, never a pass.
 set -uo pipefail
-MJ=${MJ:?MJ is not set (the extracted bundle)}
+MJ=${MJ:-}   # required for a run; the parser's planted case needs no bundle, so the refusal is below
 # The host is the instance under measurement, and it is an input because the app bakes its origin into the
 # APK: measuring the handed-over bytes against a different instance than the one they were built for would
 # read the app's behaviour against a server it never talks to.
@@ -47,6 +47,28 @@ bounds_of() {
   printf '%s' "$1" | tr '>' '\n' | grep -F -- "$2" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' \
     | head -1 | grep -oE '[0-9]+' | paste -sd' ' -
 }
+# The planted case for the parser, because the failure it replaces was silent: the tap simply did not happen and
+# the row was reported NOT MEASURED for a reason that had nothing to do with the app. The fixture is the exact
+# bracketed form that broke it - two pairs of bounds on one node, and the second pair's closing bracket, which
+# the old parser left attached to the last number.
+if [ "${1:-}" = "--self-test" ]; then
+  st_fails=0
+  st_case() {
+    got=$(bounds_of "$1" "$2")
+    if [ "$got" = "$3" ]; then echo "PASS: $4"; else echo "FAIL: $4 (got [$got], want [$3])"; st_fails=$((st_fails+1)); fi
+  }
+  st_case '<node text="موافقة" bounds="[0,0][1080,336]" />' 'موافقة' '0 0 1080 336' \
+    'the bracketed form that broke it: two pairs, closing bracket and all, reads as four numbers'
+  st_case '<node resource-id="android:id/permission_allow_button" bounds="[100,200][300,400]" />' 'resource-id="android:id/permission_allow_button"' '100 200 300 400' \
+    'the system sheet button reads as four numbers'
+  st_case '<node text="nope" bounds="[1,2][3,4]" />' 'missing' '' \
+    'a marker that is not there yields nothing rather than a guess'
+  st_case '<node text="الطلبات" bounds="[12,34][56,78]" /><node text="الطلبات" bounds="[9,9][9,9]" />' 'الطلبات' '12 34 56 78' \
+    'the first match wins, so a repeated label is deterministic'
+  [ "$st_fails" = 0 ] && { echo 'PASS: every parser case holds'; exit 0; }
+  echo "FAIL: $st_fails parser case(s) went red"; exit 1
+fi
+[ -n "$MJ" ] || { echo "COULD-NOT-RUN: MJ is not set (the extracted bundle)"; exit 3; }
 # The sheet is a system dialog: it has real accessibility nodes, so its button is found, not guessed at.
 answer_sheet() {
   local want=$1 id xml b
@@ -177,6 +199,12 @@ if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
   say "    the create intent did not open the room, so the owner is put in it explicitly"
   adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$CODE" >/dev/null 2>&1
   waitfor "WEB_ROOM_OPENED" 30 && say "    $(line WEB_ROOM_OPENED)"
+  ROOM_OPENED_BY="the harness"
+fi
+if [ -n "$CODE" ] && has "WEB_ROOM_OPENED"; then
+  # Which of the two put the owner in the room is a claim about the product, not about the harness: "the app
+  # opened it" is the product working, "the harness opened it" is the row staged around a gap.
+  say "room entry: ${ROOM_OPENED_BY:-the app} opened the room"
 fi
 if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
   nm "the owner never reached the room on this build - no WEB_ROOM_OPENED after the create and the open intents - so nothing polls the inbox and row 1 cannot be staged"
