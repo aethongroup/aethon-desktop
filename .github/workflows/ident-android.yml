@@ -500,7 +500,7 @@ jobs:
           # against the APK's own manifest. app.sentrix is shared with Sentrix, so the floor is theirs
           # too - one install slot, one floor.
           python3 tools/check-versioncode.py --apk "$F"
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"
           tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
           printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
@@ -508,6 +508,16 @@ jobs:
             echo "FAIL: the release tag does not name the dispatch commit"
             exit 1
           fi
+          # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
+          # rather than a tag behind its assets. Publish it here, before anything reads it: the feed step below
+          # only sees published releases.
+          gh release edit "$TAG" --draft=false
+          STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
+          if [ "$STATE" != "false" ]; then
+            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
+            exit 1
+          fi
+          echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
       - name: Publish the channel build
@@ -544,7 +554,7 @@ jobs:
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
           printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
@@ -552,6 +562,16 @@ jobs:
             echo "FAIL: the release tag does not name the dispatch commit"
             exit 1
           fi
+          # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
+          # rather than a tag behind its assets. Publish it here, before anything reads it: the feed step below
+          # only sees published releases.
+          gh release edit "$TAG" --draft=false
+          STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
+          if [ "$STATE" != "false" ]; then
+            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
+            exit 1
+          fi
+          echo "published $TAG; isDraft=$STATE"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
       - name: Ask the download feed to rebuild
