@@ -178,6 +178,29 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
     if (r.code === 0 && r.out.includes('assembled X 1.2.3')) pass('a good tree still assembles');
     else bad('a good tree still assembles', `it exited ${r.code}: ${r.out.trim().split('\n')[0]}`);
   }
+  // 9. a display name with a space must not become the executable's path, and a name without one must not
+  //    change at all. Both are read off the package.json the assembler wrote.
+  {
+    const d = tree('space-in-name');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'Al-Hayat Room', '--slug', 'alhayat-room', '--appid', 'com.alhayat.room',
+      '--version', '1.5.11', '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+    let got = null;
+    try { got = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')); } catch { got = null; }
+    const exe = got && got.build && got.build.linux && got.build.linux.executableName;
+    const name = got && got.name;
+    if (r.status === 0 && exe === 'alhayat-room') pass('a name with a space gets a slug executable, so /opt has no space in it');
+    else bad('a name with a space gets a slug executable, so /opt has no space in it', `exited ${r.status}, executableName ${JSON.stringify(exe)}, name ${JSON.stringify(name)}`);
+  }
+  {
+    const d = tree('no-space-in-name');
+    const r = run(d);
+    let got = null;
+    try { got = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')); } catch { got = null; }
+    const exe = got && got.build && got.build.linux && got.build.linux.executableName;
+    if (r.code === 0 && exe === undefined) pass('a name with no space gets no executableName, so its install path does not move');
+    else bad('a name with no space gets no executableName, so its install path does not move', `exited ${r.code}, executableName ${JSON.stringify(exe)}`);
+  }
 
   rmSync(root, { recursive: true, force: true });
   if (WANT_REFUSALS) dump();
@@ -368,6 +391,17 @@ if (winIcon) {
   // Named relative to the project, like the nsis include above, for the same reason: an absolute path
   // spliced into JSON text is a Windows escape sequence waiting to fail.
   pkgJson.build.win = { ...(pkgJson.build.win || {}), icon: 'build/icon.ico' };
+}
+/* A display name with a space in it must not become the executable's path. electron-builder names the
+ * deb's install directory after the executable, so "Al-Hayat Room" installed to /opt/Al-Hayat Room and the
+ * launch split at the space: 2026-12-15, room desktop 1.5.11, run 49597599033 - "LaunchProcess: failed to
+ * execvp: /opt/Al-Hayat" and "zygote_host_impl_linux.cc(207) Check failed: . : Invalid argument (22)",
+ * then "nothing drew a window in 20s". The deb installed cleanly; the app could not start.
+ * The product name stays exactly as it is for the window, the menu entry, the installer and the file names
+ * - only the executable, and the directory named after it, lose the space. A product whose name has no
+ * space is assembled byte for byte as it was before this line existed. */
+if (/\s/.test(product) && slug) {
+  pkgJson.build.linux = { ...(pkgJson.build.linux || {}), executableName: slug };
 }
 
 if (pkgJson.author && !pkgJson.author.email) {
