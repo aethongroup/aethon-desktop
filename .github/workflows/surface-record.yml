@@ -44,9 +44,11 @@ permissions:
   contents: write
   actions: read
 
-concurrency:
-  group: surface-record
-  cancel-in-progress: false
+# One group per run, on purpose. A shared group does not queue these: GitHub keeps a single pending run per
+# group and CANCELS the older pending one when another arrives, so with deploys completing every few minutes my
+# dispatches were cancelled twice before they started (measured 2026-12-15: 49529926920 and 49530629322 both
+# cancelled while queued, and the listeners that replaced them ran fine). The write is an append plus a
+# rebase-and-retry push, so two runs overlapping is harmless; a queue that silently drops work is not.
 
 jobs:
   record:
