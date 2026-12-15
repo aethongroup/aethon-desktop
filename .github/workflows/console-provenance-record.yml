@@ -68,12 +68,13 @@ jobs:
           rc=0
           node tools/release/console-drift.mjs --write /tmp/live.mjs > /tmp/console-drift-read.log 2>&1 || rc=$?
           if [ "$rc" = 3 ]; then
-            # The gate could not read, and this step exists to read. The adapter turns 3 into a passing
-            # step, which is right for a verdict and wrong for a reader: a record written from a read that
-            # did not happen is a lie, so the gate's own sentence is surfaced and the step still stops.
-            bash tools/release/gate-exit.sh "the live console read" 3 /tmp/console-drift-read.log || true
+            # The gate could not read, and this step exists to read: a record written from a read that did
+            # not happen is a lie. gate-exit.sh fails on 3 now, so this call stops the step itself and the
+            # `|| true` that used to sit after it - written when 3 was green, to let the line below run - is
+            # gone. The message goes first so the log says why nothing below was recorded; the gate's own
+            # sentence follows it.
             echo "COULD-NOT-RUN: the live console was not read, so nothing below this line is recorded"
-            exit 3
+            bash tools/release/gate-exit.sh "the live console read" 3 /tmp/console-drift-read.log
           fi
           bash tools/release/gate-exit.sh "the live console read" "$rc" /tmp/console-drift-read.log
 
