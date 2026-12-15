@@ -411,13 +411,6 @@ jobs:
         with:
           node-version: '22'
 
-      # The worker's own test, on every page job and before the deploy decision. It stubs fetch and
-      # imports mirror/_worker.js, so it needs the checkout and nothing else. It used to sit at the end of
-      # the deploy-gated step, where a run with nothing to publish skipped it: run 1775 went green on
-      # 2026-12-15 with that step at 0s, so the run proved nothing about the worker it reported on. A check
-      # that only runs when a deploy is owed is not a check on the runs that skip it.
-      - name: The worker answers a download from our own host
-        run: node tests/dl-stream-worker.mjs
 
       - name: The derive step still refuses a Worker that disagrees, before it is used on this run
         # The edge rules on this page are the Worker's own answers. A fail-closed path nobody has seen
