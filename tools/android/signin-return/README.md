@@ -22,7 +22,8 @@ matches the app URL or `appAllowNavigationMask`.
    page loads inside the WebView. Nothing in this component does that.
 2. **The app ships the callback page**, and **this plugin** sends the provider's redirect to it. The
    registered redirect is a web URL; the app is a bundled tree with no edge behind it, so that path has
-   no file unless the app puts one there. `lucid-web/auth/index.html` is that file: it loads the pinned
+   no file unless the app puts one there. `lucid-android-src/www/auth/index.html` is that file (the
+   app-only page: the live site rewrites /auth to the shell instead, and an APK has no edge): it loads the pinned
    handler, which reads `code`/`state` from its own query, compares `state`, exchanges the code with the
    PKCE verifier it stored on the same origin, and stores the token. The plugin blocks the navigation
    and loads that page at the app's own origin with the query intact.
@@ -47,7 +48,8 @@ provider registered.
 
 4. Ship the callback page in the app's web tree at `/auth/index.html`: a page that sets
    `window.__datumOAuthAuto = true` before loading the pinned handler and renders three states -
-   working, finished, failed. `lucid-web/auth/index.html` is the reference. Without it the app falls
+   working, finished, failed. `lucid-android-src/www/auth/index.html` is the reference. It is app-only,
+   declared in the APK build's tree-parity allow list. Without it the app falls
    back to injecting into whatever document is showing, which is the branch that loses codes.
 
 5. The page's handler must accept `(code, state)` and compare `state` against the value it stored when
@@ -92,7 +94,7 @@ with a synthetic code, and no session is proven for any surface.
 
 On 15 Dec 2026 the injection branch was found to be unreachable in a real sign-in: the provider's page
 is the current document when the redirect fires, `window.DatumOAuth` does not exist there, and the
-guard turned the call into a no-op that still returned `true`. LUCID now ships `lucid-web/auth/index.html`
+guard turned the call into a no-op that still returned `true`. LUCID now ships `lucid-android-src/www/auth/index.html`
 and the component sends the callback there; the build asserts from the APK's own bytes that the page is
 in the bundle and asks the handler to finish. The direct build refuses to publish without it.
 
