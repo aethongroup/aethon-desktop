@@ -16,12 +16,15 @@
 # run cannot stand behind); 3 nothing could be measured (the release or its body could not be read).
 set -uo pipefail
 
-REPO=""; TAG=""; REQUIRE=""; LINES=()
+REPO=""; TAG=""; REQUIRE=""; EVIDENCE_ONLY=0; LINES=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="$2"; shift 2 ;;
     --tag) TAG="$2"; shift 2 ;;
     --require) REQUIRE="$2"; shift 2 ;;
+    # Opt-in, because it changes what a body KEEPS: an inherited line must then declare its own evidence,
+    # and a line naming another release is dropped. Off by default so no lane is migrated by this change.
+    --require-evidence) EVIDENCE_ONLY=1; shift ;;
     --line) LINES+=("$2"); shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -35,12 +38,21 @@ if ! gh release view "$TAG" --repo "$REPO" --json body --jq '.body' > "$work/bef
   exit 3
 fi
 
-python3 - "$work/before.md" "$work/after.md" "${LINES[@]}" <<'PY'
-import sys
-src, dst, new = sys.argv[1], sys.argv[2], sys.argv[3:]
+python3 - "$work/before.md" "$work/after.md" "$TAG" "$EVIDENCE_ONLY" "${LINES[@]}" <<'PY'
+import re, sys
+src, dst, tag, evidence_only = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == '1'
+new = sys.argv[5:]
 text = open(src, encoding="utf-8").read()
 prefixes = {l.split(":", 1)[0].strip() + ":" for l in new}
-out, skipping = [], False
+# A claim carries its own evidence or it is not kept. This is not a check on the sentence's wording: a line
+# that says "evidence=run:49488542318" was written by the run that measured it, and a line that names no run
+# is prose somebody typed - including the previous version's sentence, which is what a body inherits when a
+# lane re-publishes over it.
+EVID = re.compile(r'evidence=(run:[0-9]+|sha256:[0-9a-f]{12,}|commit:[0-9a-f]{7,})')
+# A line that names a release other than this one is stale by its own words, whatever evidence it carries.
+OTHER = re.compile(r'\b\d+\.\d+\.\d+\b')
+ours = {tag, tag.rsplit('-v', 1)[-1]} if '-v' in tag else {tag}
+out, skipping, dropped = [], False, []
 for line in text.splitlines():
     if skipping:
         # A wrapped continuation belongs to the line above it: indented, and not one of ours.
@@ -51,6 +63,14 @@ for line in text.splitlines():
     if head in prefixes:
         skipping = True
         continue
+    if evidence_only and line.strip():
+        named = set(OTHER.findall(line))
+        if named and not named & ours:
+            dropped.append(('names another release (%s)' % ",".join(sorted(named)), line))
+            continue
+        if not EVID.search(line):
+            dropped.append(('names no evidence', line))
+            continue
     out.append(line)
 while out and not out[-1].strip():
     out.pop()
@@ -59,6 +79,8 @@ if body.strip():
     body += "\n\n"
 body += "\n".join(new) + "\n"
 open(dst, "w", encoding="utf-8").write(body)
+for why, line in dropped:
+    print(f"dropped: {why}: {line.strip()[:90]}")
 print(f"body: {len(text.splitlines())} line(s) before, {len(body.splitlines())} after; replaced {len(prefixes)} line kind(s)")
 PY
 
@@ -82,14 +104,31 @@ if [ -n "$REQUIRE" ]; then
 else
   echo "note: no --require given, so this did not check that the body names the commit the bytes came from"
 fi
-# Nothing may have been lost: every line that was not ours before must still be there after.
-python3 - "$work/before.md" "$work/read.md" "${LINES[@]}" <<'PY' || rc=1
-import sys
-before, after, new = sys.argv[1], sys.argv[2], sys.argv[3:]
+# Nothing may have been lost: every line that was not ours before must still be there after - except a line the
+# evidence rule deliberately dropped, which is not a loss and is named above by the compose step.
+python3 - "$work/before.md" "$work/read.md" "$TAG" "$EVIDENCE_ONLY" "${LINES[@]}" <<'PY' || rc=1
+import re, sys
+before, after, tag, evidence_only = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == '1'
+new = sys.argv[5:]
 prefixes = {l.split(":", 1)[0].strip() + ":" for l in new}
+EVID = re.compile(r'evidence=(run:[0-9]+|sha256:[0-9a-f]{12,}|commit:[0-9a-f]{7,})')
+OTHER = re.compile(r'\b\d+\.\d+\.\d+\b')
+ours = {tag, tag.rsplit('-v', 1)[-1]} if '-v' in tag else {tag}
 def kept(p):
-    return [l for l in open(p, encoding="utf-8").read().splitlines()
-            if l.strip() and not ((":" in l) and (l.split(":", 1)[0].strip() + ":") in prefixes)]
+    out = []
+    for l in open(p, encoding="utf-8").read().splitlines():
+        if not l.strip():
+            continue
+        if (":" in l) and (l.split(":", 1)[0].strip() + ":") in prefixes:
+            continue
+        if evidence_only:
+            named = set(OTHER.findall(l))
+            if named and not named & ours:
+                continue
+            if not EVID.search(l):
+                continue
+        out.append(l)
+    return out
 b, a = kept(before), kept(after)
 missing = [l for l in b if l not in a]
 if missing:
