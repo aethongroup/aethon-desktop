@@ -1416,6 +1416,18 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
     for (let attempt = 1; attempt <= 4; attempt++) {
       res = await fetch(url, { headers });
       if (res.ok) break;
+      /* GitHub stops serving the releases list past 1,000 results and says so with HTTP 422 and
+         "Only the first 1000 results are available". That is a ceiling, not a refusal to retry and
+         not a stack trace: on 2026-12-15 the regeneration step walked into it at page 11 and died
+         five seconds after it had finally started running, with the API's own sentence in the log.
+         The read stops here and says what it could not reach, in the same voice as the page cap. */
+      if (res.status === 422) {
+        let body = '';
+        try { body = (await res.clone().text()).replace(/\s+/g, ' ').slice(0, 160); } catch { body = '(no body)'; }
+        if (/first 1000 results/i.test(body)) {
+          throw new Error(`the release listing for ${repo} cannot be read past GitHub's 1,000-result ceiling: the API answered 422 (${body}). The feed is never built from part of a list, so this run stops here - a named boundary, not an API failure - and the next step is a read that pages by a since cursor instead of by page number.`);
+        }
+      }
       let body = '';
       try { body = (await res.text()).replace(/\s+/g, ' ').slice(0, 200); } catch { body = '(no body)'; }
       const reset = res.headers.get('x-ratelimit-reset');
