@@ -1,8 +1,8 @@
 {
-  "version": "1.5.12",
+  "version": "1.5.13",
   "date": "2026-12-15",
   "notes": {
-    "ar": "المحرر بقى فيه أرقام سطور وكل لغة بلونها، والـ Tab بيحط مسافتين، وEnter بيكمّل الإزاحة",
-    "en": "The editor now has line numbers and each language in its own colours; Tab is two spaces and Enter keeps the indentation"
+    "ar": "بقى في زرار اشرح: بيشرح الكود سطر سطر بالعربي والإنجليزي",
+    "en": "There is now an Explain button: it explains the code line by line, in Arabic and English"
   }
 }

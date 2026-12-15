@@ -17,7 +17,7 @@ const state = {
   pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
   picAt: LS.get("ah.picAt", 0),
   cam: null, camBusy: false, picMsg: "", avatars: false,
-  code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false },
+  code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false, explain: null },
   colour: LS.get("ah.colour", { mode: "cycle", pos: 0, dir: 1, seg: 30000 }),
   route: "room",
   banner: null,                                  // {version, notes}
@@ -460,9 +460,7 @@ function viewRoom() {
     </div>
   </section>
   <section class="expl"><span class="lbl">${t("explain")}</span>
-    <p>${state.lang === "ar"
-      ? 'الـ <span style="color:var(--accent)">for</span> بتلف خمس مرات، وكل مرة تطبع مربع الرقم في الكونسول.'
-      : 'The <span style="color:var(--accent)">for</span> loop runs five times and prints the square of each number to the console.'}</p></section>
+    <p dir="auto">${(window.EXPLAIN ? window.EXPLAIN.explain("const n = 5;\nfor (let i = 1; i <= n; i++) {\n  console.log(i * i);\n}", "javascript", state.lang).summary : "")}</p></section>
   <div class="out"><span class="lbl">${t("console")}</span><div class="vals" id="vals"><span class="hint">${t("console_idle")}</span></div></div>
   ${(() => {
     const tg = resumeTarget();
@@ -762,6 +760,7 @@ function viewCode() {
   return `<div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
   <div class="langs">${window.CODE.L.map((l) => `<button class="lchip ${l.id === cur.id ? "on" : ""}" data-clang="${l.id}">${l.name}</button>`).join("")}</div>
   <div class="codebar"><span class="cwhere">${window.CODE.badge(cur, ar)}</span>
+    <button class="expbtn" id="codeExplain">${t("explain")}</button>
     <button class="runbtn" id="codeRun">${I.play}${t("run")}</button></div>
   <div class="edwrap">
     <div class="edgut" id="edGut" aria-hidden="true"></div>
@@ -771,6 +770,7 @@ function viewCode() {
     </div>
   </div>
   ${state.code.frame ? `<div class="preview"><span class="lbl">${t("preview")}</span><iframe id="prev" sandbox="allow-scripts" srcdoc="${state.code.frame.replace(/"/g, "&quot;")}"></iframe></div>` : ""}
+  ${explainPanel()}
   <div class="pane"><span class="lbl">${t("output")}</span>
     <pre class="out-pre" dir="ltr">${state.code.busy ? t("running") : (state.code.out || t("no_output"))}</pre></div>
   ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}`;
@@ -815,6 +815,46 @@ function wireEditor() {
     }
   };
   paint();
+}
+
+/* اشرح: the explainer reads the code in the editor - the selection if there is one, the whole file if
+   not - and says what each line is for, in the app's own language. It is the classroom app's own
+   explainer, carried over as it was, so the words are the ones the students already know; it runs in
+   the page with no model call and no key, which is why it works with the phone offline. */
+function explainPanel() {
+  const ex = state.code.explain;
+  if (!ex) return "";
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"));
+  const rows = (ex.lines || []).filter((l) => l.say).map((l) =>
+    `<div class="exp-row"><span class="exp-n">${l.n}</span><span class="exp-s" dir="auto">${esc(l.say)}</span></div>`).join("");
+  const vars = (ex.vars || []).length
+    ? `<div class="exp-vars"><span class="lbl">${t("explain_vars")}</span>${ex.vars.map((v) => `<span class="exp-var"><b dir="ltr">${esc(v.name)}</b> ${esc(v.role)}</span>`).join("")}</div>`
+    : "";
+  return `<div class="pane exp"><span class="lbl">${t("explain")} · ${ex.scope}</span>
+    <p class="exp-sum" dir="auto">${esc(ex.summary)}</p>
+    ${rows ? `<div class="exp-rows">${rows}</div>` : ""}${vars}</div>`;
+}
+
+function runExplain() {
+  const ed = document.getElementById("codeEd");
+  if (!ed || !window.EXPLAIN) return;
+  /* a selection is explained by whole lines: a sentence about half a line is a sentence about
+     nothing a student can find in his file */
+  let s0 = ed.selectionStart, s1 = ed.selectionEnd;
+  if (s1 > s0) {
+    s0 = ed.value.lastIndexOf("\n", s0 - 1) + 1;
+    const nl = ed.value.indexOf("\n", s1);
+    s1 = nl === -1 ? ed.value.length : nl;
+  }
+  const sel = ed.value.slice(s0, s1);
+  const picked = sel.trim().length > 0;
+  const r = window.EXPLAIN.explain(picked ? sel : ed.value, state.code.lang, state.lang);
+  /* a selection is explained by its own lines, but the numbers beside them stay the file's numbers,
+     so a sentence can be found in the editor it came from */
+  const shift = picked ? ed.value.slice(0, s0).split("\n").length - 1 : 0;
+  const lines = r.lines.map((l) => ({ ...l, n: l.n + shift }));
+  state.code.explain = { summary: r.summary, lines, vars: r.vars, scope: t(picked ? "explain_sel" : "explain_all") };
+  render();
 }
 
 async function runCodeNow() {
@@ -922,6 +962,8 @@ function wire() {
   }
   const cr = document.getElementById("codeRun");
   if (cr) cr.onclick = runCodeNow;
+  const eb = document.getElementById("codeExplain");
+  if (eb) eb.onclick = runExplain;
   const ce = document.getElementById("codeEd");
   if (ce) wireEditor();
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
