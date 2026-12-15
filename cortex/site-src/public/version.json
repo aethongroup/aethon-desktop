@@ -6,15 +6,15 @@
   "version": "5.161.0",
   "source_commit": "01b8848cf07cb3c0400a426c3d1af7ffb63aef60",
 =======
-  "build": "v754266f",
-  "version": "5.161.0",
-  "source_commit": "35177e830d45288ad7295b44e2470f0fc71fc352",
->>>>>>> 3801955c2 (CORTEX: first fill against the parity check that can now read it)
-=======
   "build": "v92c22fa",
   "version": "5.161.0",
   "source_commit": "6e30b03101236d1f3ae5adc5f1f91468e4cbffad",
 >>>>>>> c83c3b7a2 (CORTEX: single-reader writes, with the label and the count the record needs)
+=======
+  "build": "v7bd347a",
+  "version": "5.161.0",
+  "source_commit": "e270bfb88bccf626c83598190aafd25cc0e55603",
+>>>>>>> 79f10329c (CORTEX site: plain-prose strings filled, and the settings paths left English on purpose)
   "server": "vf20e0e8",
   "id_def": 4
 }
