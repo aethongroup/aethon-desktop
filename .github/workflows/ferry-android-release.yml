@@ -295,7 +295,12 @@ jobs:
           # below writes it into the body of a release that already exists, which is FERRY's usual
           # case; this is the shape for the one this job creates itself.
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
-          INSTALL_LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
+          # Each sentence this lane writes now carries a stable kind before its colon and its own evidence at the
+          # end, so the desktop lane's write can keep it: rewrite-body.sh owns lines by the text before the colon
+          # and, under --require-evidence, keeps only a line that says which run or commit measured it. Before
+          # this, both sentences were prose with no kind and no evidence - and the desktop finalize replaced the
+          # whole body anyway, which is how 0.1.13 lost the install line at 08:40 on 15 December.
+          INSTALL_LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL evidence=run:$GITHUB_RUN_ID"
           # One tag per version, for every platform this product ships. The desktop release for the
           # same number already exists, so the APK is uploaded to it: a second release under a second
           # name would be the same version in two places, and an update check reading the tag family
@@ -343,7 +348,7 @@ jobs:
               echo "created $TAG on $SRC_SHA"
             fi
             {
-              echo "Built from ${{ inputs.repository }} at $SRC_SHA, audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+              echo "audit: built from ${{ inputs.repository }} at $SRC_SHA, audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key. evidence=commit:$SRC_SHA"
               echo ""
               echo "$INSTALL_LINE"
             } > "$GITHUB_WORKSPACE/release-notes.md"
