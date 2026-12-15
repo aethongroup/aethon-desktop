@@ -121,6 +121,26 @@ leave_player() { # leave PlayerActivity for the app's own screen, and say how ma
   esac
 }
 
+app_front() { # put the app's own screen in front and say what holds the focus afterwards
+  # A share is delivered to the running instance, and a dialog shown from an activity that is not the one in
+  # front throws BadTokenException - which handleIntent catches and turns into a toast. So a share sent while
+  # the player was on screen opens nothing, and a row reading "the app took the share and opened no sheet"
+  # would be describing the harness's own screen. Measured here, once, for every share this gate sends.
+  local top
+  top=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')
+  case "$top" in
+    *PlayerActivity*) leave_player >/dev/null 2>&1 || true ;;
+  esac
+  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+  sleep 3
+  top=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity')
+  APP_FRONT="$top"
+  case "$top" in
+    *"$PKG"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Gate #33 died here: tap_text and audio_rows were defined near the end of this file, so every call
 # above that point ran a command that did not exist yet. The tap did nothing, the row blamed the app,
 # and when the new diagnostic read the variable the missing function never set, set -u killed the run.
@@ -1666,6 +1686,7 @@ PY
           ''|*[!0-9]*) OPEN_BEFORE_SHARE_UNREAD=1; OPEN_BEFORE_SHARE="" ;;
           *) OPEN_BEFORE_SHARE_UNREAD=0 ;;
         esac
+        if app_front; then note "the app's own screen is in front before the second share: ${APP_FRONT:-unreadable}"; else note "the app is NOT in front before the second share (${APP_FRONT:-unreadable}), so a sheet it opens may not be visible and the row below says so rather than blaming the app"; fi
         AM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
         note "the activity manager said: ${AM_OUT:-nothing at all}"
         SHARED=''; SHARED_HOW=''
@@ -1682,7 +1703,7 @@ PY
         # printed instead, so the next reader can tell the two apart without another run.
         adb logcat -d -v time -s STASH:V > ev/logcat-second-share.txt 2>/dev/null || true
         note "the app had ${OPEN_BEFORE_SHARE:-unread} 'sheet open' line(s) before the second share was sent$( [ "${OPEN_BEFORE_SHARE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
-        grep -E 'share intent text=|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
+        grep -E 'share intent|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
         if [ -z "$SHARED" ]; then
           if grep -Fq "$SECOND_URL" ev/logcat-second-share.txt 2>/dev/null; then
             unreadable "the second link $SECOND_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${AM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
@@ -2084,6 +2105,7 @@ else
     ( cd "$MERGE_DIR" && exec python3 -m http.server "$MERGE_PORT" --bind 0.0.0.0 >/dev/null 2>&1 ) &
     SERVER_PID=$!
     sleep 2
+    if app_front; then note "the app's own screen is in front before the fixture is shared: ${APP_FRONT:-unreadable}"; else note "the app is NOT in front before the fixture is shared (${APP_FRONT:-unreadable}), so a sheet it opens may not be visible and the row below says so rather than blaming the app"; fi
     MAM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
     note "the activity manager said for the fixture: ${MAM_OUT:-nothing at all}"
     MERGE_OPEN=''; MERGE_HOW=''
@@ -2108,7 +2130,7 @@ else
       # for four builds on the strength of one string, and the answer was in the log the whole time.
       adb logcat -d -v time -s STASH:V > ev/logcat-merge-share.txt 2>/dev/null || true
       note "the app had ${OPEN_BEFORE_MERGE:-unread} 'sheet open' line(s) before the fixture was sent$( [ "${OPEN_BEFORE_MERGE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
-      grep -E 'share intent text=|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
+      grep -E 'share intent|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
       if grep -Fq "$MERGE_URL" ev/logcat-merge-share.txt 2>/dev/null; then
         unreadable "the fixture URL $MERGE_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${MAM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
       else
@@ -2460,18 +2482,31 @@ fi
 echo "=== the same link, shared twice"
 TWICE_URL='https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'
 sheetopens() { adb logcat -d -s STASH:V 2>/dev/null | grep -cF "sheet open: $TWICE_URL" || true; }
+# A share needs the app's own screen in front: a dialog shown from an activity that is not in front throws,
+# and this row would then read as the app ignoring a link it never had a screen to show. And the three counts
+# below are judged with -gt, so a count that is not a plain number is the same fault the back guard had.
+if app_front; then
+  note "the app's own screen is in front before the first share: ${APP_FRONT:-unreadable}"
+else
+  note "the app is NOT in front before the first share (${APP_FRONT:-unreadable}), so a sheet it opens may not be visible and this row says so rather than blaming the app"
+fi
 n0=$(sheetopens)
+case "${n0:-}" in ''|*[!0-9]*) n0='' ;; esac
 adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$TWICE_URL" -n "$PKG/$ACT" > ev/twice-1.txt 2>&1 || true
 sleep 10
 n1=$(sheetopens)
+case "${n1:-}" in ''|*[!0-9]*) n1='' ;; esac
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
 adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$TWICE_URL" -n "$PKG/$ACT" > ev/twice-2.txt 2>&1 || true
 sleep 10
 n2=$(sheetopens)
+case "${n2:-}" in ''|*[!0-9]*) n2='' ;; esac
 note "sheet-open lines for the shared link: $n0 before, $n1 after the first share, $n2 after the same link was shared again"
-adb logcat -d -s STASH:V 2>/dev/null | grep -E 'share intent text=|sheet open:|sheet back|sheet closed' | tail -10 | sed 's/^/    /' || true
-if [ "$n1" -gt "$n0" ] && [ "$n2" -gt "$n1" ]; then
+adb logcat -d -s STASH:V 2>/dev/null | grep -E 'share intent|sheet open:|sheet back|sheet closed' | tail -10 | sed 's/^/    /' || true
+if [ -z "${n0:-}" ] || [ -z "${n1:-}" ] || [ -z "${n2:-}" ]; then
+  unmeasured "the app's own sheet-open count for the shared link could not be read ($n0 -> $n1 -> $n2), so whether the same link shared twice opens a sheet twice was not measured"
+elif [ "$n1" -gt "$n0" ] && [ "$n2" -gt "$n1" ]; then
   pass "the same link shared twice opened a sheet both times ($n0 -> $n1 -> $n2 sheet-open lines for that exact URL)"
 elif [ "$n1" -gt "$n0" ]; then
   fail "the same link shared twice opened a sheet the first time and not the second ($n0 -> $n1 -> $n2), so a person who shares a link they already shared gets nothing"
