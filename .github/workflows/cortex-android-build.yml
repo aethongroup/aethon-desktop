@@ -732,6 +732,11 @@ jobs:
           # so a code that does not rise above the one already installed is refused at install time
           # whatever the version name says.
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/$NAME"
+          # The fleet rule from the STASH downgrade (2026-12-15): the number must rise above the highest
+          # PUBLISHED versionCode for this family, read from the releases themselves rather than from a file
+          # somebody has to remember to update. Not above -> FAIL naming both numbers; unreadable -> exit 3.
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family cortex-android-v --apk "$GITHUB_WORKSPACE/$NAME" --scheme minor100
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/$NAME"
           # --target "$GITHUB_SHA", not main. On 12 Dec this read --target main and the tag came out on
           # a commit that landed while the run was in flight (737e6086) rather than the one the APK was

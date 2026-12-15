@@ -1256,6 +1256,11 @@ jobs:
             cat "$ALLOWED" >> "$NOTES"
           fi
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
+          # The fleet rule from the STASH downgrade (2026-12-15): the number must rise above the highest
+          # PUBLISHED versionCode for this family, read from the releases themselves rather than from a file
+          # somebody has to remember to update. Not above -> FAIL naming both numbers; unreadable -> exit 3.
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family nur-android-v --apk "$GITHUB_WORKSPACE/Nour.apk" --scheme minor100
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
           # The candidate APK itself, not the tree it was built from: the signed bytes are what a phone
           # installs, and this is the check whose absence shipped 1.0.2 with its content missing. It

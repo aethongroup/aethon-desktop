@@ -1144,6 +1144,11 @@ jobs:
           # is 10xx, so a phone holding 1.0.18 refuses all of them with "App not installed" while the
           # in-app updater keeps offering them by name. This refuses that build here instead.
           python3 tools/check-versioncode.py --apk "$APK"
+          # The fleet rule from the STASH downgrade (2026-12-15): the number must rise above the highest
+          # PUBLISHED versionCode for this family, read from the releases themselves rather than from a file
+          # somebody has to remember to update. Not above -> FAIL naming both numbers; unreadable -> exit 3.
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family almahdy-android-v --apk "$APK" --scheme minor100
           # And the signing schemes: an APK signed only with v1 at targetSdk 30+ is refused by Android
           # 11 and later with no useful message. Nothing here signs v1-only today; this is the line
           # that keeps it that way if a builder or a build-tools default changes under us.
