@@ -106,7 +106,13 @@ jobs:
           # The launcher is asked of the package, not taken from the input: on the first run of this file
           # (49519806484) the input said lucid-desktop, the postinst linked something else, and the row failed
           # a package that had installed perfectly. dpkg -L is the package's own list of what it put down.
-          LINKED=$(dpkg -L "$PKG" 2>/dev/null | grep -E '^/usr/bin/' | head -1)
+          # pipefail, not a guess: with `set -o pipefail` an empty match made this pipeline return 1 and
+          # killed the step before the row could print its own verdict. On run 49521364142 the package
+          # installed, dpkg reported 1.10.51, and the log ended with "Process completed with exit code 1"
+          # and no FAIL line - a row that never reached its own sentence. The `|| true` is the difference
+          # between "the package lists nothing on PATH" (a fact the row then reports) and a run that dies
+          # holding it.
+          LINKED=$(dpkg -L "$PKG" 2>/dev/null | grep -E '^/usr/bin/' | head -1 || true)
           if [ -n "$LINKED" ] && [ -x "$LINKED" ]; then
             echo "PASS: column 1 - the postinst left $LINKED"
             echo "BIN_PATH=$LINKED" >> "$GITHUB_ENV"
@@ -115,7 +121,7 @@ jobs:
             echo "BIN_PATH=/usr/bin/$BIN" >> "$GITHUB_ENV"
           else
             echo "FAIL: the package lists no executable under /usr/bin and /usr/bin/$BIN does not exist, so there is nothing to launch"
-            dpkg -L "$PKG" | head -20
+            dpkg -L "$PKG" 2>/dev/null | head -20 || true
             exit 1
           fi
 
@@ -151,7 +157,7 @@ jobs:
           set -uo pipefail
           echo "waiting ${WAIT}s for the app to check its feed and act"
           sleep "$WAIT"
-          LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1)
+          LOG=$(find "$HOME" -name 'update.log' -type f 2>/dev/null | head -1 || true)
           mkdir -p ev
           if [ -n "$LOG" ]; then
             echo "the app's own update.log: $LOG"
