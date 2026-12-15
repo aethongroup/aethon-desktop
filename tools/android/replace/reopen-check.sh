@@ -28,6 +28,11 @@
 # exit 0  the build did what --expect says it should
 # exit 1  it did not (this is the red, and the line says which part failed)
 # exit 3  could not measure - the line names the instrument, and this is never a verdict on the product
+# exit 78 not run - the guest would not bring the app to the front, so the state a person updates from was
+#         never reached and nothing about the product was looked at. It is its own code because the answer is
+#         another run, not a repair: on 2026-12-15 this case arrived as a red that read like a product
+#         failure on three products in one afternoon (ALMAHDY's 90 s open, STASH's 1.1.2 pair that passed on
+#         the retry with the same APK), and each red cost time spent reading a verdict that did not exist.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 [ "${1:-}" = "--selftest" ] && { exec bash "$HERE/selftest.sh"; }
@@ -99,7 +104,7 @@ BEFORE_FRONT=$(wait_front "$PKG" ${LAUNCH_SECONDS:-90})
 say "the app in front before the replacement: $BEFORE_FRONT"
 case "$BEFORE_FRONT" in
   yes*) : ;;
-  *) line "REOPEN $LABEL $PKG ${BEFORE:-?}: did-not-come-back - the app never came to the front before the replacement ($BEFORE_FRONT), so the state a person updates from was never reached (harness fault, not a verdict)"; exit 3 ;;
+  *) line "NOT RUN: REOPEN $LABEL $PKG ${BEFORE:-?} - the app never came to the front before the replacement ($BEFORE_FRONT), so the state a person updates from was never reached and nothing about the product was measured (the guest, not the app: run it again)"; exit 78 ;;
 esac
 sleep "${SETTLE_SECONDS:-8}"
 
