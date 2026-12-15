@@ -97,6 +97,25 @@ for (const code of codes) {
   for (const k of missing) measured[k] = (measured[k] || 0) + 1;
 }
 
+/* The record is written by the instrument that measures it, never re-derived by a second script. On
+   2026-12-15 a hand script rebuilt PRISM's record from a different traversal and wrote 2 cells where this
+   check measured 630, so the gate went red on its own baseline. --write-debt takes the numbers from the same
+   loop the check just ran, and says so in the file. */
+const WRITE_DEBT = opt('write-debt', '');
+if (WRITE_DEBT) {
+  const rec = {
+    why: 'Known shortfall for ' + WEB + ', measured by tools/release/i18n-key-parity.mjs (' + SHAPE + ' shape). '
+      + 'One entry per string with the number of packs that do not carry it. The count may only shrink: a key short '
+      + 'in more packs than recorded, or a key absent from this file, is red on the push that does it.',
+    measured: new Date().toISOString() + ', i18n-key-parity.mjs --web ' + WEB + ' over ' + checked + ' pack(s) against '
+      + declared.length + ' English key(s): ' + Object.values(measured).reduce((a, b) => a + b, 0) + ' cell(s) short across '
+      + Object.keys(measured).length + ' string(s).',
+    owner: 'the language lane',
+    entries: Object.fromEntries(Object.entries(measured).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, { packs: n, class: 'keyset_drift' }])),
+  };
+  fs.writeFileSync(WRITE_DEBT, JSON.stringify(rec, null, 1) + '\n');
+  console.log('debt record written to ' + WRITE_DEBT + ': ' + Object.keys(measured).length + ' string(s), ' + rec.measured.split(': ')[1]);
+}
 /* The counts a reader needs before any per-key list: how much is short, over how many strings, in how many
    packs read. A list of keys without this line is a shape without a size. */
 const totalCells = Object.values(measured).reduce((a, b) => a + b, 0);
