@@ -27,3 +27,33 @@ files plus `www/` from the web tree into the payload; the workflows then copy th
 `main.js`, `preload.js` and `package.json` over the gate-branch checkout and check them by hash
 against the payload manifest. Bump `version` here for each release, and keep this directory equal to
 the payload that ships.
+
+## The update card: what the page has, and how to read it without guessing
+
+The main process owns detection, download, verification and the handoff. The page owns the offer and
+the one action. The page half lives inline in `lucid-web/index.html` (search `otacard`), not in this
+directory, because the desktop shell loads the same web tree the site serves.
+
+Reading it from outside, for a harness or a proof:
+
+| what | how |
+|---|---|
+| the card exists and is up | `#otacard.up` |
+| the action | `#otacard .ota-go` (its text is `Update`, or `Try again` when the check could not be answered) |
+| the offer's version | `#otacard .ota-txt b` |
+| the page's own view of the state | `window.__lucidOta.state()` |
+| what the page received, in order | `window.__lucidOtaLog` |
+
+`__lucidOtaLog` is the one that separates the three ways this can look the same from outside:
+`bridge-missing` means the preload did not expose `aethonDesktop.update`; `bridge-present` with no
+`state` entry means the main process never pushed; `state {status:'available'}` with no card means the
+paint failed. A proof that reports "no control" without one of those three is reporting a symptom.
+
+Two things a harness must not do: dispatch a pointerdown anywhere outside the card (that is the
+dismiss gesture, by design, and it hides the offer for the rest of the session), and read the card
+before the first check answers (the shell asks 2.5s after start).
+
+On Windows the handoff starts the verified installer and then quits the app, because NSIS cannot
+replace the files of a running process. The installer is electron-builder's, which relaunches the app
+when it finishes. The proof that the update worked is the version in the window afterwards, not the
+log line that said one was available.

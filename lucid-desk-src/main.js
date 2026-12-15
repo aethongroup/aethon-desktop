@@ -312,6 +312,12 @@ async function updDownload() {
       require('child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
       upd.handed = true;
       updLog('handoff: the installer was started; this process is the old version until it exits');
+      /* Then get out of the installer's way. NSIS cannot replace the files of a running app: left
+         running, it either refuses or sits on "LUCID is running, close it?" - and a person who does
+         not answer that prompt still has the old version, which is the complaint this whole path
+         exists to answer. The spawned installer is detached, so quitting does not take it with us;
+         it installs and launches the new build itself. */
+      setTimeout(() => { try { app.quit(); } catch (e) {} }, 1500);
     }
     else {
       /* openPath returns an error string when nothing is registered to handle the file. Discarding
