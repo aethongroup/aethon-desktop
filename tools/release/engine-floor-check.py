@@ -43,6 +43,7 @@ DAMAGE = {
     'inset': (1, 'a positioned overlay sizes to nothing: the scrim covers nothing and the ring or dial '
                  'that should fill its box is a dot. The screen looks broken and taps go through to '
                  'whatever is behind the overlay.'),
+    'inset-inline-long': (1, 'the inline inset is ignored, which is the inset failure in one axis: a box placed against the inline edge sits in the other corner.'),
     'inset-inline': (1, 'the inline insets are ignored, which is the inset failure in one axis: the box sizes to nothing along that axis and whatever it was placed against moves to the corner.'),
     'margin-inline-long': (6, 'the inline margin or padding is ignored, so the content sits flush to the screen edge and the two directions stop matching.'),
     'padding-inline-long': (6, 'the inline margin or padding is ignored, so the content sits flush to the screen edge and the two directions stop matching.'),
