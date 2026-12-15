@@ -53,6 +53,7 @@ public class ProbeApp extends Application {
     /** The local stub. Fixed so the runner's `adb reverse` and this constant cannot disagree. */
     static final String STUB = "http://127.0.0.1:8787";
     static final String PRODUCT_HOST = "datumhq.pages.dev";
+    static final String APP_HOST = "lucid-aethon.pages.dev";
     private static final int ARM_TRIES = 20;
     private static final int WATCH_TRIES = 60;
 
@@ -156,7 +157,12 @@ public class ProbeApp extends Application {
                 // "no production request was made" because it saw none is the defect this counter
                 // exists to remove: on 2026-12-15 the exchange went to the real provider and the run
                 // still printed that sentence.
-                if (host != null && !PRODUCT_HOST.equals(host) && !"127.0.0.1".equals(host)) {
+                // The app's own origin is not egress: the page is loaded from it and so are its
+                // stylesheets, scripts and fonts. Counting those made the first version of this guard
+                // fire on the app itself (run 49559357303), which would have been a guard that reports
+                // a defect every time it runs - as useless as one that never fires.
+                if (host != null && !PRODUCT_HOST.equals(host) && !APP_HOST.equals(host)
+                        && !"127.0.0.1".equals(host)) {
                     Log.i(TAG, "SIGNIN-STUB EGRESS to " + host + (path == null ? "" : path));
                 }
                 if (!PRODUCT_HOST.equals(host) || path == null) return super.shouldInterceptRequest(view, request);
