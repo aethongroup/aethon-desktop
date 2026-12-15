@@ -96,13 +96,18 @@ jobs:
           CONC=$(jq -r '.conclusion // ""' /tmp/run.json)
           SHA=$(jq -r '.head_sha // ""' /tmp/run.json)
           echo "run $RUN concluded '$CONC' on ${SHA:0:12}"
+          # A run that shipped and then failed is recorded, with what went wrong: silence is what makes a live
+          # deployment unattributable. A run that never uploaded writes nothing, and the host commit check below
+          # tells the two apart - if the host's newest deployment is not this run's commit, nothing shipped.
+          STEP=""
           if [ "$CONC" != "success" ]; then
-            echo "COULD-NOT-RUN: run $RUN concluded '$CONC', so it deployed nothing to record"
-            exit 3
+            STEP="$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/jobs" --jq '[.jobs[].steps[]? | select(.conclusion=="failure") | .name] | first // ""' 2>/dev/null || true)"
+            echo "run $RUN concluded '$CONC' with failing step: ${STEP:-none named}; recording only if the host shows it shipped"
           fi
           rc=0
           node tools/ci/record-deployment.mjs --surface "$SURFACE" --project "$SURFACE" --from-host \
             --commit "$SHA" --run-id "$RUN" --workflow "$(basename "${{ github.event.workflow_run.path || '' }}")" \
+            --run-conclusion "$CONC" --failed-step "$STEP" \
             || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"

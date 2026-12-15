@@ -32,6 +32,11 @@ const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
    reports it as could-not-run with the operator's name rather than passing it - the honest middle between
    refusing a product its only deploy path and letting a hand deploy look like a workflow's. */
 const BY = opt('by', '');
+/* A deploy that shipped and then failed leaves a live deployment and no successful run. Staying silent about it
+   is what makes the deployment unattributable, so the line is written and carries what went wrong: the run's
+   conclusion and the step it failed at. The check reports that line as red, which is the actionable state. */
+const RUN_CONCLUSION = opt('run-conclusion', '');
+const FAILED_STEP = opt('failed-step', '');
 const OPERATOR = opt('operator', process.env.USER || process.env.LOGNAME || '');
 /* Ask the host which deployment it just took, instead of parsing wrangler's output. The newest production
    deployment is only accepted as this run's when the host names the commit this run is for: a deploy that
@@ -87,6 +92,7 @@ const line = JSON.stringify({
   deployment_id: deploymentId,
   commit: deploymentCommit,
   ...(BY === 'local' ? { by: 'local', operator: OPERATOR } : { run_id: Number(runId) }),
+  ...(RUN_CONCLUSION && RUN_CONCLUSION !== 'success' ? { run_conclusion: RUN_CONCLUSION, ...(FAILED_STEP ? { failed_step: FAILED_STEP } : {}) } : {}),
   workflow,
   at: new Date().toISOString(),
 });

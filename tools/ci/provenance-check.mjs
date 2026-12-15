@@ -186,6 +186,11 @@ async function checkSurface(ctx, s) {
     const has_ = newest ? `the record's newest entry is ${String(newest.deployment_id).slice(0, 12)} on ${String(newest.commit || '').slice(0, 12)} at ${newest.at}` : `the record holds no entry for ${s.surface} at all`;
     return { surface: s.surface, verdict: 'red', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}), which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}` };
   }
+  /* A deployment recorded from a run that shipped and then failed is a red with a name: something is live that no
+     successful run accounts for, and the line says which run and which step. */
+  if (row.run_conclusion && row.run_conclusion !== 'success') {
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: deployment ${host.id} was recorded from run ${row.run_id}, which concluded ${row.run_conclusion}${row.failed_step ? ` at "${row.failed_step}"` : ''} - it shipped, then the run failed, so nothing successful accounts for what is live` };
+  }
   const why = await verifyRun(ctx, s.repo, row);
   if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
   if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
@@ -205,7 +210,8 @@ function selfTest() {
     { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-shipped-then-failed', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
@@ -220,6 +226,7 @@ function selfTest() {
     JSON.stringify({ surface: 's-wrongsha', deployment_id: 'dep-1', commit: 'beef00000000', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
     JSON.stringify({ surface: 's-local', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'local', operator: 'a person', at: '2026-12-15T10:24:25Z' }),
+    JSON.stringify({ surface: 's-shipped-then-failed', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'the API answers as data', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-recorded-old', deployment_id: 'dep-ancient', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' })
   ].join('\n');
   const ctx = {
@@ -250,7 +257,9 @@ function selfTest() {
     /* Recorded, and older than every other line: the boundary must not exclude something the record holds. */
     's-recorded-old': 'pass',
     /* A listener that is still queued is pending with its run id and its age, not a bypass. */
-    's-pending': 'could-not-run'
+    's-pending': 'could-not-run',
+    /* A deploy that shipped and then failed is red, and names the run and the step. */
+    's-shipped-then-failed': 'red'
   };
   return { cfg, ctx, expect };
 }
