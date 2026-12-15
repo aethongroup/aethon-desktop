@@ -2062,12 +2062,26 @@ PY
 # started, and saying so keeps a source refusing us from reading as an app that failed.
 ENGERR=$(grep -o 'ERROR: [^<"]*' ev/ui-06-final.xml 2>/dev/null | head -1 | cut -c1-240)
 [ -n "$ENGERR" ] && note "the engine's own error on screen: $ENGERR"
+# Why a credential cannot move this row, said where the next person will read it. The engine runs yt-dlp
+# with no cookie jar and never signs in, so no session handed to anything else - a Google password, a
+# browser login, a token - can change this answer. The refusal is the site's opinion of this runner's
+# address, and the honest way to close it is the person's own phone on a mobile address, which is where the
+# app actually runs. Without this line, the next evening goes into handing it a session that cannot reach
+# a process that never authenticates.
+BOTWALL=0
+case "$(printf '%s' "${ENGERR:-}" | tr 'A-Z' 'a-z')" in
+  *"not a bot"*|*"sign in to confirm"*|*"confirm you"*|*"empty media response"*|*"login required"*)
+    BOTWALL=1
+    note "this refusal is the site's opinion of this runner's address: the engine runs without cookies and never signs in, so no credential can move this row - not a Google password, not a session in any vault. It is closed by the person's own phone on a mobile address, or it stays unproven." ;;
+esac
 if [ -s ev/status-unchanged.txt ] && [ "$N" -eq 0 ]; then
   # What the gate did, in the gate's voice: the app's own words are quoted, and what the harness did
   # and waited for is stated separately, so a harness that stops short cannot read as an app that
   # failed.
   DID="tapped \"$BTN\", the sheet appeared, tapped \"$FMT\", then waited 60 s for a media file"
-  if [ -n "$ENGERR" ]; then
+  if [ -n "$ENGERR" ] && [ "${BOTWALL:-0}" = 1 ]; then
+    fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\" and the engine's own error was: $ENGERR - and no credential can move this one: the engine runs without cookies and never signs in, so it is the site's opinion of this runner's address, closed by the person's own phone on a mobile address or not at all"
+  elif [ -n "$ENGERR" ]; then
     fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\" and the engine's own error was: $ENGERR"
   else
     fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\""

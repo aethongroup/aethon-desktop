@@ -10,3 +10,17 @@ an emulator" in `stash-android-emu.yml`, which calls `bash stash-android-gate/ru
 Before every dump it waits for the app's own frame counter to read the same twice (`ui_settle`), and
 each retry asks the window to settle again: on 2026-12-10 four dumps failed four times with no settle
 line in the log, while every dump that succeeded had one.
+
+## The YouTube row cannot be moved by a credential
+
+When a service refuses this gate, the row says which service and in whose words. One refusal is not the
+app's and not the harness's: YouTube answers `Sign in to confirm you're not a bot` to the runner's address.
+STASH runs yt-dlp with no cookie jar and no sign-in of any kind - the only place a cookie appears anywhere
+in the app is `ErrorText`, which recognises `--cookies` and `requires authentication` in the engine's
+message so it can print the right sentence to the person. So no session handed to anything else can change
+this row: not a Google password, not a browser login, not a token, not a vault item. It is the site's
+opinion of the runner's address.
+
+The honest way to close it is the person's own phone on a mobile address, which is where the app actually
+runs. Until that happens the row is unproven, not failed, and it is not to be reported as either working
+or broken.
