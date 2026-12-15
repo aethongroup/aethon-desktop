@@ -11,8 +11,9 @@
  * changed the page. So this check reads the page a person actually receives, over HTTPS, and hashes those
  * bytes. Whatever route deployed it, this is what is live.
  *
- *   PASS              - the record names the served page
- *   FAIL              - they differ. The served page is true and the record is the thing that is wrong:
+ *   PASS              - a verified record names the served page
+ *   NOT RUN           - readback has not verified the declaration yet (exit 3); print both digests
+ *   FAIL              - a verified record differs from the served page, or the record cannot be read:
  *                       correct the record to the served page, never the other way round.
  *   COULD-NOT-MEASURE - the host could not be read, so nothing was compared. Exit 3.
  */
@@ -47,6 +48,15 @@ export function compare(served, record) {
   if (!p || p.bytes == null || !p.sha256) {
     return { verdict: 'FAIL', why: `the record at ${PROV_FILE} names no page bytes and sha, so it cannot describe what is served` };
   }
+  // A source push can start this audit before the deploy has read back the new page. Even equal
+  // digests do not let this read claim the deploy recorded verification; only that record can.
+  if (p.verified !== true) {
+    const state = p.verified === false ? 'verified: false' : 'no verified: true claim';
+    return {
+      verdict: 'NOT RUN',
+      why: `the page declaration has not been verified (${state}); declared ${p.declared_sha256 || p.sha256}; served ${served.bytes} bytes / ${served.sha256}`,
+    };
+  }
   if (served.bytes === p.bytes && served.sha256 === p.sha256) {
     return { verdict: 'PASS', why: `the record names the served page: ${served.bytes} bytes, sha256 ${served.sha256}` };
   }
@@ -57,8 +67,13 @@ export function compare(served, record) {
 }
 
 function selfTest() {
-  const good = { page: { bytes: 11, sha256: 'a'.repeat(64), fetched_at: 'X', fetched_by: 'Y' } };
+  const good = { page: { bytes: 11, sha256: 'a'.repeat(64), verified: true, fetched_at: 'X', fetched_by: 'Y' } };
+  const pending = { page: { ...good.page, verified: false, declared_sha256: 'a'.repeat(64) } };
+  const unverifiedRead = compare({ bytes: 12, sha256: 'b'.repeat(64) }, pending);
   const cases = [
+    ['a declaration racing a deploy is not a mismatch verdict', unverifiedRead, 'NOT RUN'],
+    ['even matching bytes do not attest an unverified declaration', compare({ bytes: 11, sha256: 'a'.repeat(64) }, pending), 'NOT RUN'],
+    ['an older record without a verified claim cannot attest a page', compare({ bytes: 12, sha256: 'b'.repeat(64) }, { page: { bytes: 11, sha256: 'a'.repeat(64) } }), 'NOT RUN'],
     ['the record names the served page', compare({ bytes: 11, sha256: 'a'.repeat(64) }, good), 'PASS'],
     ['the record names different bytes', compare({ bytes: 12, sha256: 'a'.repeat(64) }, good), 'FAIL'],
     ['the same size and a different sha', compare({ bytes: 11, sha256: 'b'.repeat(64) }, good), 'FAIL'],
@@ -71,11 +86,14 @@ function selfTest() {
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${got.verdict}${ok ? '' : ' (wanted ' + want + ')'}`);
   }
+  const hasDigests = unverifiedRead.why.includes(`declared ${'a'.repeat(64)}`) && unverifiedRead.why.includes(`served 12 bytes / ${'b'.repeat(64)}`);
+  if (!hasDigests) bad++;
+  console.log(`${hasDigests ? 'ok  ' : 'FAIL'} the in-flight line names both digests`);
   const d = digest(Buffer.from('abc'));
   const okDigest = d.bytes === 3 && d.sha256 === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
   if (!okDigest) bad++;
   console.log(`${okDigest ? 'ok  ' : 'FAIL'} the digest is sha256 over the bytes as served, unmodified`);
-  console.log(bad === 0 ? `SELFTEST PASS (${cases.length + 1} cases)` : `SELFTEST FAIL (${bad} of ${cases.length + 1})`);
+  console.log(bad === 0 ? `SELFTEST PASS (${cases.length + 2} cases)` : `SELFTEST FAIL (${bad} of ${cases.length + 2})`);
   return bad === 0 ? 0 : 1;
 }
 
@@ -104,4 +122,4 @@ try {
 }
 const got = compare(digest(body), record);
 console.log(`${got.verdict}: ${got.why}`);
-process.exit(got.verdict === 'PASS' ? 0 : 1);
+process.exit(got.verdict === 'PASS' ? 0 : got.verdict === 'NOT RUN' ? 3 : 1);
