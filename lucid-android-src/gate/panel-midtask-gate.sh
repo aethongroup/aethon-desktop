@@ -512,12 +512,8 @@ await_task_end() { # label
   for i in $(seq 1 "$TASK_WAIT"); do
     if now=$(log_count "task ended"); then
       if [ "$now" -gt "$END_BASE" ]; then
-        # How long the task ran is what says whether it was still running when its screen was taken away.
-        # The ending's own word cannot answer that: a task that ends "done" four seconds after Start was
-        # running when Home landed at one second, and reading "done" as "it was over before Home" is how
-        # 48461507111 declared a stall it had actually observed to be NOT MEASURED.
-        TASK_ENDED_AFTER=$i
-        note "the app's log says the task ended ($label) after ${i}s"
+        # This is a poll counter from the moment this function began, not time since Start.
+        note "the app's log contains a new task ending ($label), found on poll ${i}"
         return 0
       fi
     else
@@ -529,11 +525,27 @@ await_task_end() { # label
   return 1
 }
 
-# Was the task still running when Home landed? Home lands one second after Start, so a task that ended at
-# one second or less was over before the screen was taken and nothing was observed; two seconds or more and
-# it was running with its screen gone. A rule of its own so it can be proven without an emulator.
-stall_observed() { # seconds the task ran
-  [ "${1:-0}" -ge 2 ]
+# The app and system write to the same device log. Require a fresh Start, then an observed
+# Home resume (or a successful, observed launch), then the task ending. A command sent is
+# not a screen taken, and poll counts after a UI dump cannot tell which happened first.
+# Print linkable line numbers so a missed measurement names what was and was not seen.
+stall_order() { # marker, takeover mode, expected Home package; logcat on stdin
+  awk -v mark="$1" -v mode="$2" -v home="$3" '
+    index($0,"LucidGate: " mark " armed") { armed=NR; started=begun=taken=ended=0; next }
+    !armed || ended { next }
+    /LUCID-Control: step 1\/4:/ && !started { started=NR; next }
+    !started { next }
+    index($0,"LucidGate: " mark " " mode " begin") { begun=NR; taken=0; next }
+    /LUCID-Control: task ended/ { ended=NR; next }
+    begun && !taken && home!="" {
+      if (index($0,"LucidGate: " mark " " mode " confirmed")) taken=NR
+      else if ($0 ~ /wm_on_(top_resumed_gained|resume)_called:/ &&
+               (index($0,home ".") || index($0,home "/"))) taken=NR
+    }
+    END {
+      printf "armed=%d start=%d takeover_requested=%d takeover_observed=%d task_ended=%d\n", armed,started,begun,taken,ended
+      exit !(armed && started && begun && taken && ended && armed<started && started<begun && begun<taken && taken<ended)
+    }'
 }
 
 # Does this screen carry a task? One function, so the answer can be tested without an emulator and a
@@ -830,14 +842,22 @@ emulator-5556	device
     "COULD-NOT-RUN: 2 devices are attached"*"DEVICE="*) ;;
     *) echo "SELFTEST FAIL: two attached devices were not refused naming DEVICE: $d2"; rc=1 ;;
   esac
-  # The stall rule, both ways: a task that ended at one second was over before Home landed, and one that
-  # ended at two or four seconds was running with its screen gone. A rule that only ever says yes is not a
-  # rule, and this is the one that decides whether the half is measured or declared unmeasurable.
-  for pair in "1 no" "2 yes" "4 yes"; do
-    set -- $pair
-    if stall_observed "$1"; then got=yes; else got=no; fi
-    [ "$got" = "$2" ] || { echo "SELFTEST FAIL: a task that ran ${1}s gave stall_observed=$got, wanted $2"; rc=1; }
-  done
+  # Same log order, with both endings and a missing witness planted. No wall-clock guess.
+  fx_arm='I LucidGate: proof armed'; fx_start='I LUCID-Control: step 1/4: Opening Settings'
+  fx_begin='I LucidGate: proof home begin'; fx_resume='I wm_on_resume_called: [0,com.example.home.Launcher,resume]'
+  fx_end='I LUCID-Control: task ended done: Wi-Fi is on.'
+  if ! printf '%s\n' "$fx_arm" "$fx_start" "$fx_begin" "$fx_resume" "$fx_end" | stall_order proof home com.example.home; then
+    echo 'SELFTEST FAIL: Home resumed before task end but the gate could not read the order'; rc=1
+  fi
+  if printf '%s\n' "$fx_arm" "$fx_start" "$fx_begin" "$fx_end" "$fx_resume" | stall_order proof home com.example.home; then
+    echo 'SELFTEST FAIL: Home resumed after task end but counted as mid-task'; rc=1
+  fi
+  if printf '%s\n' "$fx_resume" "$fx_arm" "$fx_start" "$fx_begin" "$fx_end" | stall_order proof home com.example.home; then
+    echo 'SELFTEST FAIL: a stale resume before this leg counted as a takeover'; rc=1
+  fi
+  if printf '%s\n' "$fx_arm" "$fx_start" "$fx_begin" "$fx_resume" "$fx_end" | stall_order proof home com.example.other; then
+    echo 'SELFTEST FAIL: a different app resume counted as Home'; rc=1
+  fi
   # The assertion's own positive and negative controls, replayed from the screens run 48461507111 recorded.
   # The positive is the part that matters: without a screen that passes, "this assertion can say yes" rests
   # on a release - and a release is what the assertion is judging. A fixture is not a release.
@@ -935,7 +955,7 @@ case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
 # from the leg before, "turn the Wi-Fi on" finished before Home arrived, and the half this gate exists for
 # came back NOT MEASURED both times. So the task is given the work it exists to do - the Wi-Fi is turned off
 # first and read back - and the leg says plainly when it could not do that.
-STALL_WHY="the task finished before Home landed"
+STALL_WHY="the stall leg never saw a task end, so nothing about a taken screen was judged"
 adb_t shell svc wifi disable >/dev/null 2>&1
 WIFI_OFF=no
 for i in $(seq 1 10); do
@@ -953,6 +973,15 @@ fi
 # task had already ended and read the app's own panel, which is the return and not a takeover. The watcher
 # fires on the app's first look at its source screen - the app's own "kept source <pkg>" line - and sends
 # Home in the same breath, so the screen is gone while the task is still reading it.
+#
+# Whether Home actually landed BEFORE the task ended is read from the device log, not from a clock this
+# script keeps. The old rule compared a poll counter taken after a UI dump against a fixed "Home lands at
+# 1s", and on 1.10.52 it reported "the task ended within 1s of Start" for a task whose own log ran 4.07s
+# and whose app decided, at its end, that the window in front was the launcher rather than the screen it
+# had been working on. A poll count is not an event, so the leg now arms a fresh marker before the tap,
+# records when the takeover was asked for and when it was seen, and requires the device's own line order:
+# Start, then takeover, then the ending. Anything short of that full order is exit 3 - not a pass, and
+# not a verdict against the build.
 STALL_STEPS_BASE=$(adb_t logcat -d 2>/dev/null | grep -c "step 2/4" || true)
 case "$STALL_STEPS_BASE" in
   ''|*[!0-9]*)
@@ -963,6 +992,12 @@ case "$STALL_STEPS_BASE" in
     exit 3 ;;
 esac
 TASK_SCREEN_FILE="$OUT/task-screen.txt"; : > "$TASK_SCREEN_FILE"
+STALL_MARK="stall-$$-$(date +%s)"
+STALL_MODE=home
+STALL_DEC_BASE=$(decision_count) || STALL_DEC_BASE=""
+if ! adb_t shell "log -t LucidGate '$STALL_MARK armed'"; then
+  echo "COULD-NOT-RUN: could not arm a fresh device-log marker for the stall leg ($STALL_MARK)"; exit 3
+fi
 (
   for _w in $(seq 1 150); do
     now=$(adb_t logcat -d 2>/dev/null | grep -c "step 2/4" || true)
@@ -973,7 +1008,12 @@ TASK_SCREEN_FILE="$OUT/task-screen.txt"; : > "$TASK_SCREEN_FILE"
       src=$(adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: kept source [a-zA-Z0-9._]*" | tail -1 | awk '{print $NF}')
       if [ -n "${src:-}" ]; then
         printf '%s' "$src" > "$TASK_SCREEN_FILE"
-        adb_t shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1
+        # -W waits for completion instead of merely queuing Home. The event buffer can name
+        # the actual resume earlier, where the task ends while this wait returns.
+        adb_t shell "log -t LucidGate '$STALL_MARK home begin'; am start -W -a android.intent.action.MAIN -c android.intent.category.HOME" > "$OUT/home-launch.txt" 2>&1
+        if grep -q '^Status: ok' "$OUT/home-launch.txt"; then
+          adb_t shell "log -t LucidGate '$STALL_MARK home confirmed'" || true
+        fi
         exit 0
       fi
     fi
@@ -1016,14 +1056,19 @@ if tap_start stall; then
   # stopped instead - the case a person causes by closing Settings - and the row says which one it used.
   if [ -n "${TASK_SCREEN:-}" ] && [ "${HOME_PKG:-}" = "${TASK_SCREEN:-}" ]; then
     note "the app brought its own screen back after Home (the window in front is ${HOME_PKG} again), so the screen is taken away by stopping that package instead"
-    adb_t shell am force-stop "$TASK_SCREEN" >/dev/null 2>&1
+    STALL_MODE=force
+    # The stop's own return is the only takeover witness a force-stop leaves: the package it
+    # stops has no resume to record. Written after the command returns, so it cannot be read
+    # as having happened before the command was even sent.
+    adb_t shell "log -t LucidGate '$STALL_MARK force begin'; am force-stop '$TASK_SCREEN'" >/dev/null 2>&1 \
+      && adb_t shell "log -t LucidGate '$STALL_MARK force confirmed'" || true
     sleep 2
     if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
     SCREEN_TAKEN_BY="force-stop $TASK_SCREEN"
   fi
   if home_reached "$HOME_PKG" "$HOME_WANT" && screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
     STALL_PREMISE=yes
-    note "took the screen away a second after Start (${SCREEN_TAKEN_BY:-NOT GIVEN}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-NOT READ} (read from ${TASK_SCREEN_HOW:-NOT READ})"
+    note "the screen changed (${SCREEN_TAKEN_BY:-NOT GIVEN}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-NOT READ} (read from ${TASK_SCREEN_HOW:-NOT READ})"
   else
     STALL_PREMISE=no
     # defaulted-input-ok: HOME_PKG and TASK_SCREEN appear only inside STALL_WHY, which is printed as the
@@ -1033,33 +1078,23 @@ if tap_start stall; then
   fi
   if await_task_end_named stall "$STEP_BASE"; then
     sleep 1
-    line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
-    case "$line" in
-      *"done:"*)
-        # Whether the task was still running when Home landed is a question about time, not about the word
-        # its ending used. Home lands one second after Start, so a task that ended at one second or less
-        # was over before the screen was taken and nothing was observed; a task that ended later was
-        # running with its screen gone, which is exactly the moment this leg exists to judge - and it is
-        # judged, rather than declared unmeasurable because its ending happened to say "done".
-        if [ "$STALL_PREMISE" != yes ]; then
-          keep_leg_log stall
-          app_return_line stall
-        elif ! stall_observed "$TASK_ENDED_AFTER"; then
-          # defaulted-input-ok: the empty case is exactly what this line refuses - a value that is not a
-          # number is a harness fault with its own message, never a zero
-          if ! printf '%s' "${TASK_ENDED_AFTER:-}" | grep -qE '^[0-9]+$'; then harness_fail "TASK_ENDED_AFTER was not a number ('${TASK_ENDED_AFTER:-absent}'), so how long the task ran before Home landed was not measured"; fi
-          STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-NOT READ}s of Start, before Home landed at 1s"
-          note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"
-        else
-          note "the task was still running when Home landed (it ended ${TASK_ENDED_AFTER}s after Start) and ended with its own sentence: ${line#*LUCID-Control: }"
-          app_return_line stall
+    keep_leg_log stall
+    timeline="$OUT/stall-device-order.txt"
+    if adb_t logcat -b main -b events -d -v epoch > "$timeline" 2>/dev/null; then
+      if order=$(stall_order "$STALL_MARK" "$STALL_MODE" "${HOME_WANT:-}" < "$timeline"); then
+        note "device log order (line numbers): $order"
+        if [ "$STALL_PREMISE" = yes ]; then
+          app_return_line stall "$STALL_DEC_BASE"
           assert_screen_left_alone stall || true
-        fi ;;
-      *)
-        note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }"
-        app_return_line stall
-        if [ "$STALL_PREMISE" = yes ]; then assert_screen_left_alone stall || true; fi ;;
-    esac
+        fi
+      else
+        STALL_WHY="device log did not prove takeover before task end ($order)"
+        note "$STALL_WHY"
+      fi
+    else
+      STALL_WHY="the main and events device log could not be read"
+      note "$STALL_WHY"
+    fi
   fi
 fi
 
