@@ -30,6 +30,19 @@ import sys
 
 # A heredoc opener: <<WORD, <<'WORD', <<"WORD", <<\WORD, and <<-WORD which strips leading tabs. `<<<` is a
 # here-string with no body, so the negative lookahead keeps it out.
+# A heredoc opener inside a quoted string is data, not a heredoc. Measured 2026-12-15: this lint reported
+# "delimiter EOF2 never closed" for tools/ci/emu-script-shape-test.sh:64, whose line is
+#     heredoc=$'cat <<EOF2\ninside the here-doc\nEOF2\necho after\n'
+# - a test INPUT: an ANSI-C string whose content is a heredoc, delimiter included. The checker read the opener and
+# looked for a closing line that by construction is not there. Quoted spans are removed before the opener is
+# searched for, so the lint sees what bash sees.
+QUOTED = re.compile(r"\$'(?:[^'\\]|\\.)*'")
+
+
+def strip_quoted(line):
+    return QUOTED.sub(' ', line)
+
+
 HEREDOC = re.compile(r'(?<!<)<<(-?)(?!<)[ \t]*(?:\'([^\']+)\'|"([^"]+)"|\\?([A-Za-z_][A-Za-z0-9_]*))')
 
 
@@ -41,7 +54,7 @@ def heredocs_on(line):
     and hide every violation after it - a false negative is worse than the false positive this fix is for.
     """
     out = []
-    for m in HEREDOC.finditer(line):
+    for m in HEREDOC.finditer(strip_quoted(line)):
         delim = m.group(2) or m.group(3) or m.group(4)
         if not delim:
             continue
@@ -125,6 +138,17 @@ def self_test():
                      "  # the shape under test\n"
                      "  || gh release create x\n"
                      "EOF\n")
+    # The shape that produced a false report on 2026-12-15: a heredoc INSIDE an ANSI-C quoted string - the test
+    # input in tools/ci/emu-script-shape-test.sh. Opener and delimiter are both data, so nothing is flagged.
+    inside_string = write("inside_string.sh",
+                          "heredoc=$'cat <<EOF2\\ninside the here-doc\\nEOF2\\necho after\\n'\n"
+                          "echo done\n")
+    # The other side of the rule: a heredoc genuinely open at end of file must still be named, or the fix would
+    # have switched the check off for everyone.
+    really_open = write("really_open.sh",
+                        "cat <<'NEVERCLOSED'\n"
+                        "gh release view x \\\n"
+                        "  # data, but the delimiter never arrives\n")
     # A real violation AFTER a heredoc closes: proves the skip does not swallow the rest of the file.
     after = write("after.sh",
                   "cat <<'EOF'\n"
