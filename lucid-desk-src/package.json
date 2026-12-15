@@ -90,7 +90,7 @@
       }
     ],
     "deb": {
-      "afterInstall": "after-install.sh"
+      "afterInstall": "build/after-install.sh"
     }
   },
   "homepage": "https://lucid-aethon.pages.dev",

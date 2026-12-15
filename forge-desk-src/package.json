@@ -78,7 +78,7 @@
       "artifactName": "FORGE-Linux-${arch}.${ext}"
     },
     "deb": {
-      "afterInstall": "after-install.sh"
+      "afterInstall": "build/after-install.sh"
     }
   },
   "homepage": "https://aethonforge.pages.dev"
