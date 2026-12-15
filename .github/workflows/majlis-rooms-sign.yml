@@ -39,7 +39,11 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.apk_tag }}-${{ inputs.apk_name }}
+  # NOT the inputs. A workflow-level group that reads `inputs` is invalid for any event that has none, and a
+  # push that touches this file therefore produced a run with zero jobs and a failure - measured 2026-12-15:
+  # 49571856164, 49571881921 and 49572003556, one per push, all named by their path, none with a job. The run id
+  # is unique and always available, and this workflow has no push trigger that could need to serialise.
+  group: ${{ github.workflow }}-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   sign:
@@ -98,6 +102,9 @@ jobs:
           test -s "$RUNNER_TEMP/majlis.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
           printf '%s' "$KS_PASS" > "$RUNNER_TEMP/ks.pass"; chmod 600 "$RUNNER_TEMP/ks.pass"
           echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/majlis.jks") bytes"
+      # apksigner is installed by setup-android into $ANDROID_HOME/build-tools/<version> and is NOT put on PATH.
+      # Both steps call it by full path and refuse by name if it is missing; the first two attempts at this
+      # workflow died at "apksigner: command not found" after every gate had already passed.
       - name: Sign it, with the command the bundle documents
         shell: bash
         env:
