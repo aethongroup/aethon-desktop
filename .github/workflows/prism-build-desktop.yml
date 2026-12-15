@@ -588,7 +588,7 @@ jobs:
                 --commit "$GITHUB_SHA" \
                 --payload "${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }}" \
                 --out "build-identity-$C.json"
-              gh release upload "$RELTAG" "build-identity-$C.json" --repo ${{ github.repository }} --clobber
+              bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$RELTAG" "build-identity-$C.json"
               gh release view "$RELTAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' \
                 | grep -qx "build-identity-$C.json" \
                 || { echo "FAIL: build-identity-$C.json is not on the release after the upload"; exit 1; }
@@ -677,7 +677,7 @@ jobs:
             # The route keeps the web zip's own name, whatever the payload called its copy: a person who
             # downloads prism/web gets prism-v<build>-web.zip, the same name the web deploy publishes.
             mkdir -p /tmp/route && cp "$ZIP" "/tmp/route/prism-v${N}-web.zip"
-            gh release upload "$TAG" "/tmp/route/prism-v${N}-web.zip" --repo ${{ github.repository }} --clobber
+            bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "/tmp/route/prism-v${N}-web.zip"
             # /latest/prism/web is a static rule, and dl-worker-deploy.yml is the only thing that regenerates
             # it. That workflow has no event trigger, so nothing here would move the pointer while this job
             # waited: on prism-web v1685484 (2026-12-10) the release published at 04:55:34Z and the pointer
