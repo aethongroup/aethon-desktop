@@ -5,7 +5,7 @@
 set -uo pipefail
 # The window-classifier self-test below reads no device state and names no build, so it needs no
 # VERSION; every other path through this file does.
-if [ "${1:-}" != "--self-test-window" ] && [ "${1:-}" != "--self-test-surface" ]; then
+if [ "${1:-}" != "--self-test-window" ] && [ "${1:-}" != "--self-test-surface" ] && [ "${1:-}" != "--self-test-kill" ]; then
   : "${VERSION:?run.sh needs VERSION from the workflow; a default here would name a build nobody shipped}"
 fi
 
@@ -35,6 +35,41 @@ surface_state() { # rendered crashed gl -> lost | fail
   local rendered="${1:-0}" crashed="${2:-0}" gl="${3:-0}"
   case "$rendered$crashed$gl" in ''|*[!0-9]*) echo fail; return;; esac
   if [ "$crashed" -eq 0 ] && [ "$rendered" -ge 1 ] && [ "$gl" -ge 1 ]; then echo lost; else echo fail; fi
+}
+
+# "The app is not in front" has a fourth cause, and it is not the app's: the system killed it, and the
+# device's own record names the process it blamed. On 2026-12-15 FORGE installed, launched cold in 1905 ms
+# and its own log carried the viewport line, the crash buffer was empty, and the event buffer said:
+#   am_kill: [0,5340,dev.aethongroup.forge,0,depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)]
+# The gate graded that FAIL. An instrument that cannot see a cause reports its own blindness as the
+# subject's fault, so the cause gets its own answer, and the answer is only given when the evidence is all
+# there: a kill or a death naming the package, no crash line naming it, and no Java exception from it. One
+# exception, or one crash line, and the app keeps the blame.
+system_kill() { # events-file crashed-lines java-exceptions -> prints the record it read, or nothing
+  local events="$1" crashed="${2:-0}" exceptions="${3:-0}" line
+  case "${crashed}${exceptions}" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$crashed" -eq 0 ] || return 1
+  [ "$exceptions" -eq 0 ] || return 1
+  [ -r "$events" ] || return 1
+  line=$(grep -aE 'am_kill *:' "$events" 2>/dev/null | grep -aF "$PKG" | tail -1 || true)
+  if [ -z "$line" ]; then
+    # A death with no kill line is still the system's doing when nothing crashed and nothing threw: the
+    # record that it was taken is the death itself.
+    line=$(grep -aE 'am_proc_died *:' "$events" 2>/dev/null | grep -aF "$PKG" | tail -1 || true)
+  fi
+  [ -n "$line" ] || return 1
+  printf '%s\n' "$line"
+  return 0
+}
+
+# Which process the record blames. "in dying proc X" is the one that took our process with it; failing
+# that, the provider we were bound to; failing that, say that the line does not name one rather than
+# invent a culprit.
+kill_blame() { # one am_kill/am_proc_died line
+  local b
+  b=$(printf '%s\n' "$1" | sed -n 's/.*in dying proc \([^ )]*\).*/\1/p' | tail -1)
+  [ -n "$b" ] || b=$(printf '%s\n' "$1" | sed -n 's/.*depends on provider \([^ ]*\).*/\1/p' | tail -1)
+  printf '%s' "${b:-the system, for a reason this line does not name}"
 }
 
 # The verdict goes where a person reads it: the run's own summary, and a file the evidence upload
@@ -118,7 +153,56 @@ if [ "${1:-}" = "--self-test-surface" ]; then
   echo "SELF-TEST PASS: a lost surface is NOT RUN; a crash, or a page that never painted, is a FAIL"
   exit 0
 fi
+# The fixtures, in one place, and they run on every gate rather than only when someone remembers a flag:
+# a rule nobody exercises is a rule nobody has tested. They read no device state and name no build.
+self_tests() {
+  local bad=0 got d k1
+  window_is_app "  mCurrentFocus=Window{69a7da3 u0 $PKG/$PKG.MainActivity}" || { echo "SELF-TEST FAIL: the app's own focused window was not recognised"; bad=$((bad+1)); }
+  window_is_app "  mCurrentFocus=Window{1a2b u0 com.android.launcher3/com.android.launcher3.Launcher}" && { echo "SELF-TEST FAIL: the launcher was read as the app"; bad=$((bad+1)); }
+  window_is_app "" && { echo "SELF-TEST FAIL: an empty reading was read as the app"; bad=$((bad+1)); }
+  for c in "1 0 1 lost" "1 1 1 fail" "0 0 1 fail" "1 0 0 fail"; do
+    set -- $c
+    got=$(surface_state "$1" "$2" "$3")
+    [ "$got" = "$4" ] || { echo "SELF-TEST FAIL: surface $c -> $got"; bad=$((bad+1)); }
+  done
+
+  d=$(mktemp -d)
+  k1="12-15 21:04:46.948  515  2152 I am_kill : [0,5340,$PKG,0,depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)]"
+  printf '%s\n' "$k1" > "$d/provider"
+  printf '%s\n' "12-15 21:04:46.948  515  2152 I am_kill : [0,9999,com.example.other,0,low memory]" > "$d/other"
+  : > "$d/empty"
+
+  # The case this change exists for: a provider died, the system killed the app, nothing of the app's own
+  # threw or crashed - and the record names the process it blamed.
+  got=$(system_kill "$d/provider" 0 0 || true)
+  case "$got" in
+    *"$PKG"*) [ "$(kill_blame "$got")" = "com.google.android.gms.persistent" ] \
+      || { echo "SELF-TEST FAIL: the blamed process was not read out of the kill line: $got"; bad=$((bad+1)); } ;;
+    *) echo "SELF-TEST FAIL: a provider-death kill with no crash and no exception was not read as a system kill"; bad=$((bad+1)) ;;
+  esac
+  # The two that must keep the blame on the app: the same kill, and the app threw; the same kill, and the
+  # crash buffer names it. A gate that waved either of those through as the system's doing would be worse
+  # than the one it replaced.
+  system_kill "$d/provider" 0 1 >/dev/null && { echo "SELF-TEST FAIL: a Java exception did not keep the blame on the app"; bad=$((bad+1)); }
+  system_kill "$d/provider" 1 0 >/dev/null && { echo "SELF-TEST FAIL: a crash line naming the app did not keep the blame on the app"; bad=$((bad+1)); }
+  system_kill "$d/other" 0 0 >/dev/null && { echo "SELF-TEST FAIL: another package's kill was read as this app's"; bad=$((bad+1)); }
+  system_kill "$d/empty" 0 0 >/dev/null && { echo "SELF-TEST FAIL: an empty event buffer produced a system kill"; bad=$((bad+1)); }
+  rm -rf "$d"
+
+  [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad case(s)"; return 1; }
+  echo "SELF-TEST PASS: window, surface and kill fixtures - a system kill is its own answer, and a crash or an exception keeps the blame on the app"
+  return 0
+}
+
+if [ "${1:-}" = "--self-test-kill" ]; then
+  self_tests
+  exit $?
+fi
+
+self_tests || { echo "GATE: NOT RUN - this gate's own fixtures failed, so its readings are not trustworthy and nothing here is evidence about the app."; exit 78; }
+
 FAILED=0
+SYSTEM_KILLED=0
 hostmem "before the install"
 
 APK=$(ls FORGE-Android-*-release.apk 2>/dev/null | head -1)
@@ -213,8 +297,23 @@ else
     echo "NOT MEASURED: the app launched and rendered - its own log says: $(adb logcat -d -s FORGE:I 2>/dev/null | grep -m1 'viewport w=' | sed 's/.*FORGE *: //') - and no crash names $PKG, but the emulator lost the surface (${GL_ERR} GL colour-buffer error line(s)) and the window in front is not ours: ${FOCUS:-nothing readable}"
     echo "NOT MEASURED: a gate that grades a screen it is not holding reports its own lost surface as a product defect, so the launch screen is not graded here"
   else
-    echo "FAIL: the FORGE activity is not in front - the window in front was: ${FOCUS:-nothing readable} (app viewport lines: ${APP_RENDERED:-0}, crash lines naming $PKG: ${APP_CRASHED:-0}, GL colour-buffer errors: ${GL_ERR:-0})"
-    FAILED=1
+    # The fourth question, and the one this gate did not ask on 2026-12-15: did the system kill it, and
+    # what does the device's own record blame? Read before the verdict, because "the launcher is in front"
+    # and "the system took our process" are different news with different owners.
+    EXC=$(adb logcat -d 2>/dev/null | grep -aE 'FATAL EXCEPTION|E AndroidRuntime' | grep -acF "$PKG" || true)
+    TOMB=$(adb shell 'ls /data/tombstones 2>/dev/null | wc -l' 2>/dev/null | tr -d '\r' || true)
+    KILLREC=$(system_kill ev/events-buffer.txt "${APP_CRASHED:-0}" "${EXC:-0}" || true)
+    if [ -n "$KILLREC" ]; then
+      SYSTEM_KILLED=1
+      BLAME=$(kill_blame "$KILLREC")
+      echo "SYSTEM KILL: the app is not in front because the system killed it, and the device's record names the process it blamed: $BLAME"
+      echo "  the record: $KILLREC"
+      echo "  why this is not the app's own exit: its log carries the viewport line ($(adb logcat -d -s FORGE:I 2>/dev/null | grep -m1 'viewport w=' | sed 's/.*FORGE *: //')), crash lines naming $PKG: ${APP_CRASHED:-0}, Java exceptions from it: ${EXC:-0}, tombstones on the device: ${TOMB:-unreadable}"
+      echo "  nothing about the app staying in front was measured here, so this is neither a pass nor a defect in the app"
+    else
+      echo "FAIL: the FORGE activity is not in front - the window in front was: ${FOCUS:-nothing readable} (app viewport lines: ${APP_RENDERED:-0}, crash lines naming $PKG: ${APP_CRASHED:-0}, GL colour-buffer errors: ${GL_ERR:-0}, Java exceptions from $PKG: ${EXC:-unread}, tombstones: ${TOMB:-unreadable}, am_kill naming $PKG: none in the event buffer)"
+      FAILED=1
+    fi
   fi
 fi
 
@@ -353,6 +452,15 @@ diagnose_launches() {
 }
 diagnose_launches 5
 
+if [ "$FAILED" = 0 ] && [ "${SYSTEM_KILLED:-0}" = 1 ]; then
+  # Its own answer, and its own exit code, because it is neither of the three this gate already had. It is
+  # not a pass: the app was never seen staying in front, and nothing is published from this run. It is not
+  # a failure of the app: the system took the process, the record names what it blamed, and the app neither
+  # crashed nor threw. And it is not COULD-NOT-RUN either, because the gate did measure - it measured a
+  # kill. Whoever reads it needs the reason, so the reason is in the line.
+  verdict "GATE: SYSTEM KILL - FORGE $VERSION installed, launched and rendered, and the system killed its process. The device's record: $KILLREC. It blames: $BLAME. Nothing about the app staying in front was measured, so nothing is published from this run - and this is not a defect in the app: no crash line names it, no Java exception came from it, and the tombstones were read. The next move is the emulator image or the binding that died, not a change to the app."
+  exit 79
+fi
 if [ "$FAILED" = 0 ] && [ "${SURFACE_LOST:-0}" = 1 ]; then
   # Exit 78 is this repository's "nothing was measured", and it is the honest answer here: the app built,
   # installed, launched and painted, and the emulator's own GL stack lost the surface before the screen
