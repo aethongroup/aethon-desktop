@@ -18,27 +18,27 @@ Two facts decide every row:
 
 | product | platform in this tree | origin | callback | sign-in entry | handler loaded | account control | shape | supported flow |
 |---|---|---|---|---|---|---|---|---|
-| **IDENT** | `ident-web`, `ident-console` (no app, no auth page) | not in this tree | not in this tree | none found | no | no | unknown here | unmeasured in this checkout |
+| **IDENT** | `android/sentrix` (plain Android, own `assets/index.html`), `ident-web`, `ident-console` | not in this tree | not in this tree | none found | no | no | plain WebView, no shared sign-in | unmeasured; its sign-in is not the shared one |
 | **PRISM** | desk app (`prism/desk-src/app`), `prism-android-src` (WebView, no bundled tree) | `prism-axd.pages.dev` | `/auth` (`auth.html`) | `auth.html`, `drive-auth.js` | in `auth.html` | `index.html` | hosted page, browser-capable | DATUM works in the page; Google/GitHub/Facebook need the browser, see `PROVIDERS.md` |
 | **LUCID** | `lucid-web` + `lucid-android-src` (Capacitor, bundled) | `lucid-aethon.pages.dev` | `/auth` via `_redirects` | `index.html` + `native.js` | yes | yes | bundled | component adopted; device proof of delivery only |
 | **EON** | `eon-android-src/www` (served) + `eon-web` (reconstruction, not served) | `aethon-eon.pages.dev` | `/auth` (`auth/index.html`) | `www/index.html` | yes, since `8d3c23d2` | yes | bundled (Capacitor) | component adopted; device proof of delivery only |
 | **CORTEX** | site (`cortex/site-src/public`), desk (`cortex/desk-src/app`), `cortex-android-src` (WebView) | `cortex-datum.pages.dev` | `/auth.html` | `auth.html`, `auth-main.js` | yes | yes | hosted + desktop loopback | desktop completes on a `127.0.0.1` loopback return; browser providers need the browser |
 | **FORGE** | `forge-desk-src/app` (source only), `forge-android-src` (WebView); the site's auth page lives in `aethongroup/forge` | `aethonforge.pages.dev` | `/auth` (served from the other repo) | `auth.html` | yes | no | hosted | unmeasured: its callback page is in another repository |
-| **FERRY** | none in this tree | - | - | - | - | - | unknown | unmeasured |
+| **FERRY** | not in this checkout (the earlier audit placed it on the ferry branch, which is not fetched here) | - | - | - | - | - | unknown | unread, not absent |
 | **NUR** | `nur-android-src`, `nur-desktop` | - | - | none found | no | no | WebView shell | unmeasured |
 | **ALHAYAT** | `alhayat-android-src`, `alhayat-desktop` | `alhayat-789.pages.dev` | - | none found | no | no | WebView loading a hosted site | unmeasured |
 | **ORION** | `orion-web` in `aethongroup/orion-web`; `orion-android-src` **excluded** | `orion-2t5.pages.dev` | `/auth/` | not in this tree | - | - | web/desktop only | phone wrapper out of scope: ORION OS is computer-only (user, 14 Dec 10:21 Cairo) |
 
 ## What this checkout cannot answer
 
-- **IDENT's app.** `ident-web` and `ident-console` carry no auth page and load neither the handler nor the
-  account control. Whatever completes IDENT's sign-in is not in this repository, so its shape is
-  unmeasured here - the one thing known about it comes from another lane, which proved the flow in-app
-  (`74d964c`) without saying which providers complete.
-- **FERRY.** No source tree at all.
+- **IDENT's app.** It is `android/sentrix` in this tree: plain Android with its own `assets/index.html`,
+  no Capacitor, and neither the handler nor the account control. Whatever completes IDENT's sign-in is not
+  the shared one, and the in-app proof another lane holds (`74d964c`) does not name a provider.
+- **FERRY.** Not in this checkout; the earlier audit placed it on the ferry branch, which is not fetched
+  here. Unread, not absent.
 - **FORGE's callback page.** Served from `aethongroup/forge`; this tree holds the desk app only.
-- **The provider list itself.** It lives in `datumhq`. Until it is read there, every row's "which
-  providers are offered" is the same unknown, not a per-product difference.
+- **The provider list itself.** It is not in the shared handler either - see `PROVIDER-STATUS.md`, which
+  records that read and the one surface that draws Google and GitHub buttons without using them.
 
 ## The one conclusion the rows support
 
