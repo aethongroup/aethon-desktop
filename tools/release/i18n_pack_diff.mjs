@@ -5,6 +5,7 @@
 // fails, because it means something other than a value moved.
 import { execSync } from 'child_process';
 import fs from 'fs';
+import { whyFailed } from '../ci/child-failure.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pair = (k, v) => JSON.stringify(k) + ': ' + JSON.stringify(v);
@@ -91,7 +92,10 @@ for (const f of named) {
       console.log(`${f}: not in HEAD (new file) - nothing to compare`);
       continue;
     }
-    console.log(`COULD-NOT-RUN [pack diff]: git could not read ${f} from HEAD here: ${why.split('\n')[0].slice(0, 140)}`);
+    /* whyFailed, not the first stderr line: a catch that handles a failed child has to name the exit
+       status, and this one printed a trimmed string that said nothing about whether git refused the
+       file or never ran. The lint at tools/ci/lint-child-failures.py names this file by line for it. */
+    console.log(`COULD-NOT-RUN [pack diff]: git could not read ${f} from HEAD here: ${whyFailed(e, 1)}`);
     process.exit(3);
   }
   const newTxt = fs.readFileSync(`${ROOT}/${f}`, 'utf8');
