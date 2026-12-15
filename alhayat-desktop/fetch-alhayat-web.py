@@ -117,7 +117,13 @@ def main():
     # <img src="logo.png"> in it, and the Arabic one has placeholder text where a picture goes -
     # and a sample is content the page displays, not a file the page asks for. Scanning script
     # text turned those samples into missing files and failed the build over a lesson.
-    text = re.sub(r'(?is)<script\b[^>]*>.*?</script>', ' ', text)
+    # The BODY goes, the tag stays. Deleting the whole element took its src with it, and a page that loads its
+    # code with <script src="app.js"> was then packaged without any of it: measured 2026-12-15 on the room app,
+    # which produced index.html, three stylesheets, the manifest and one image and not one .js file - a wrapper
+    # that opens a page with no behaviour, while the page it carries is byte-identical to the served one, so
+    # every existing check passed. This app does not load external scripts today, which is the only reason the
+    # same line has not shipped a broken package here.
+    text = re.sub(r'(?is)(<script\b[^>]*>).*?(</script>)', r'\1\2', text)
     text = re.sub(r'(?s)<!--.*?-->', ' ', text)
     refs = set()
     for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
