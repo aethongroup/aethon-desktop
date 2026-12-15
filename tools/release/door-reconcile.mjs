@@ -190,9 +190,53 @@ async function fix() {
   try {
     execFileSync('gh', ['run', 'watch', id, '--repo', 'aethongroup/aethon-desktop', '--exit-status', '--interval', '10'], { stdio: 'inherit' });
   } catch {
-    console.log('FAIL: downloads-page.yml run ' + id + ' did not conclude green - the door has not moved');
-    process.exit(3);
+    /* A cancelled run is not a verdict about the door. The workflow serialises itself, so when a newer
+       run takes the slot the older one is cancelled by concurrency - which means the run this watch was
+       following did not fail, it was replaced. On 2026-12-15 that read as "did not conclude green" and
+       refused a door that had nothing wrong with it (run 49631047220, cancelled, superseded by a newer
+       one). Follow the successor once; refuse only when nothing superseded the run, and say which run
+       it was either way. */
+    const info = runInfo(id);
+    const conclusion = info && info.conclusion ? info.conclusion : 'unknown';
+    if (conclusion === 'cancelled') {
+      const next = successorOf(id);
+      if (next && String(next.databaseId) !== String(id)) {
+        console.log(`run ${id} was cancelled - superseded by run ${next.databaseId} (${next.status}${next.conclusion ? '/' + next.conclusion : ''}). Watching that one instead; a cancellation with a successor is not a verdict.`);
+        try {
+          execFileSync('gh', ['run', 'watch', String(next.databaseId), '--repo', 'aethongroup/aethon-desktop', '--exit-status', '--interval', '10'], { stdio: 'inherit' });
+        } catch {
+          const ni = runInfo(String(next.databaseId));
+          console.log(`COULD-NOT-RUN: run ${next.databaseId} - the one that superseded ${id} - concluded ${ni && ni.conclusion ? ni.conclusion : 'unknown'}, so the door has not moved and nothing about the door was measured. Both runs named here: ${id} (cancelled), ${next.databaseId}.`);
+          process.exit(3);
+        }
+      } else {
+        console.log(`COULD-NOT-RUN: downloads-page.yml run ${id} was cancelled and no run superseded it, so the door has not moved and nothing about the door was measured.`);
+        process.exit(3);
+      }
+    } else {
+      console.log(`FAIL: downloads-page.yml run ${id} did not conclude green (${conclusion}) - the door has not moved`);
+      process.exit(3);
+    }
   }
+}
+
+/* The conclusion of one run, and the newest run that could have superseded it. Both read through gh so
+   this file keeps its one dependency; a read that fails returns null and the caller says so rather than
+   guessing. */
+function runInfo(id) {
+  try {
+    return JSON.parse(execFileSync('gh', ['run', 'view', String(id), '--repo', 'aethongroup/aethon-desktop', '--json', 'status,conclusion,createdAt'], { encoding: 'utf8' }));
+  } catch { return null; }
+}
+function successorOf(id) {
+  try {
+    const list = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow=downloads-page.yml', '--repo', 'aethongroup/aethon-desktop', '--limit', '5', '--json', 'databaseId,status,conclusion,createdAt'], { encoding: 'utf8' }));
+    const me = runInfo(id);
+    if (!Array.isArray(list) || !list.length) return null;
+    const newer = list.filter((r) => String(r.databaseId) !== String(id) && (!me || String(r.createdAt) > String(me.createdAt)));
+    newer.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return newer[0] || null;
+  } catch { return null; }
 }
 
 if (flag('self-test')) {
