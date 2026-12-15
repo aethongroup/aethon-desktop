@@ -59,3 +59,19 @@ No APK has been built from this component, so it has not been driven on a device
 it must run the flow on the emulator and record: the sign-in page drawn inside the app, the navigation
 blocked, `finishCode` called, and the account control showing the signed-in email after the app
 returns to `/`.
+
+## Adoption status
+
+**EON - source and test coverage only. Not a working sign-in.** Commit `8d3c23d25` adds the component,
+the two `allowNavigation` entries, the `configure` + `registerPlugin` pair before `super.onCreate`, the
+pinned handler load on the app page, and `tests/eon-signin-return.mjs` (34 checks: the interception
+decision over a table of callback URLs, the injected call carrying the code and state intact, and a lock
+that fails if the Java stops matching the modelled rule). It does not compile the Java, does not run on
+a device, and signs nobody in. Real-provider exchange stays unverified until measured with a password.
+
+**LUCID** carries the same component and was driven on a stub-provider harness; the return leg is still
+**not verified** against a real provider.
+
+The fourth step above (the page must load the handler, or `window.DatumOAuth` is absent and the guard
+makes the interception a silent no-op) is not optional and is not in "Adopting it" above: EON shipped
+without it and would have blocked the callback for nothing.
