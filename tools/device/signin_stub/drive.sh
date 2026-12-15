@@ -31,7 +31,10 @@ case_run() { # name, then the run.sh arguments
   return $r
 }
 
-case_run pass --expect pass --answer script || rc=1
+# The client can only follow a redirect: a 200 HTML answer leaves it with nothing to follow, so the
+# script shape cannot exercise the handler at all (runs 49551930451 and 49563784070 both showed
+# "the stub did not answer the authorize leg with a redirect"). The pass case uses the shape that can.
+case_run pass --expect pass --answer redirect || rc=1
 case_run no-token --expect fail --fault no_token --answer script || rc=1
 case_run state-mismatch --expect fail --fault state_mismatch --answer script || rc=1
 

@@ -168,13 +168,29 @@ public class ProbeApp extends Application {
                 // (runs 49554881390 and 49563784070).
                 boolean servedHere = PRODUCT_HOST.equals(host) && path != null
                         && ("/datum-oauth.v1.js".equals(path) || "/datum-account.js".equals(path)
+                            || "/auth-modal.v1.js".equals(path) || "/favicon.ico".equals(path)
+                            || "/api/auth/providers".equals(path)
                             || path.startsWith("/api/auth/oauth/datum/authorize"));
                 if (host != null && !servedHere && !APP_HOST.equals(host) && !"127.0.0.1".equals(host)) {
                     Log.i(TAG, "SIGNIN-STUB EGRESS to " + host + (path == null ? "" : path));
                 }
                 if (!PRODUCT_HOST.equals(host) || path == null) return super.shouldInterceptRequest(view, request);
 
-                if ("/datum-oauth.v1.js".equals(path) || "/datum-account.js".equals(path)) {
+                if ("/favicon.ico".equals(path)) {
+                    return new WebResourceResponse("image/x-icon", null, 204, "no content",
+                            new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+                }
+                if ("/api/auth/providers".equals(path)) {
+                    // What the modal asks before it draws: answered here, so the modal is local too.
+                    String body = "{\"ok\":true,\"password\":true,\"google\":false,\"github\":false,"
+                            + "\"facebook\":false,\"discord\":false,\"microsoft\":false,"
+                            + "\"configured\":{\"google\":false,\"github\":false,\"facebook\":false}}";
+                    Log.i(TAG, "SIGNIN-STUB served /api/auth/providers from the probe");
+                    return new WebResourceResponse("application/json", "UTF-8",
+                            new ByteArrayInputStream(body.getBytes("UTF-8")));
+                }
+                if ("/datum-oauth.v1.js".equals(path) || "/datum-account.js".equals(path)
+                        || "/auth-modal.v1.js".equals(path)) {
                     // The pinned bytes, served from this APK. The page is not edited and no request
                     // leaves the device for them.
                     Log.i(TAG, "SIGNIN-STUB served " + path + " from the packaged copy");

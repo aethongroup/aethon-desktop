@@ -146,6 +146,14 @@ print('harness: packaged config appId=com.aethon.lucidprobe hostname=%s mixed co
 PY
 mkdir -p android/app/src/main/assets/shared
 cp "$SHARED/datum-oauth.v1.js" "$SHARED/datum-account.js" android/app/src/main/assets/shared/
+# The whole sign-in surface, not just the handler: the page's own account control opens the shared auth
+# modal, which loads auth-modal.v1.js and asks /api/auth/providers. Until 49567127026 those went to the
+# real provider, so the stub was never the provider for the calls that mattered. The modal is served
+# from these bytes, fetched once here and recorded, and the provider list is answered by the probe.
+curl -fsS --max-time 30 'https://datumhq.pages.dev/auth-modal.v1.js' -o "$SHARED/auth-modal.v1.js" \
+  || { echo "FAIL: the shared auth modal could not be fetched, so the sign-in surface cannot be kept local"; exit 1; }
+cp "$SHARED/auth-modal.v1.js" android/app/src/main/assets/shared/
+echo "harness: auth-modal.v1.js $(sha256sum "$SHARED/auth-modal.v1.js" | cut -d' ' -f1) ($(stat -c%s "$SHARED/auth-modal.v1.js") bytes)"
 test -f android/app/src/main/assets/public/index.html || { echo "FAIL: the web tree did not reach the APK's assets"; exit 1; }
 grep -q '127.0.0.1:8787' android/app/src/main/assets/public/index.html \
   || { echo "FAIL: the packaged page does not carry the stub shim"; exit 1; }
