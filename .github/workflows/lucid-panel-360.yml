@@ -71,17 +71,46 @@ jobs:
           for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8788/ && break; sleep 1; done
           curl -sf -o /dev/null http://127.0.0.1:8788/ || { echo 'FAIL: the local server never answered'; tail -30 /tmp/lucid-dev.log; exit 1; }
           echo 'local server is up on 8788'
-      - name: The Memory panel renders, deletes and clears at 360x800
+      - name: A browser to look with
+        # The gate needs one and cannot look without it. This runner image has carried Chrome before and
+        # did not on 15 December, which is a fact about the image, not about the panel - so the browser is
+        # ensured here, by name, before the gate is asked anything. If none can be installed the gate says
+        # COULD NOT MEASURE (exit 3) rather than reporting a fault it never saw.
         run: |
           set -e
-          node tools/release/panel-360-gate.mjs --url "${{ inputs.url || 'http://127.0.0.1:8788/' }}" --out panel360
+          for b in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$b" >/dev/null 2>&1; then echo "browser: $(command -v "$b")"; exit 0; fi
+          done
+          echo 'no browser on the image; installing chromium'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium || true
+          for b in chromium-browser chromium google-chrome; do
+            if command -v "$b" >/dev/null 2>&1; then echo "browser installed: $(command -v "$b")"; exit 0; fi
+          done
+          echo 'COULD-NOT-MEASURE: no browser could be installed on this image, so the gate below will say so itself'
+
+      - name: The Memory panel renders, deletes and clears at 360x800
+        # Through the adapter, so "no browser to look with" arrives as COULD NOT MEASURE rather than as the
+        # same red a broken panel produces. On 15 December this step went red on a run where the gate never
+        # got a browser at all, and the run list read as if the Memory panel were failing.
+        run: |
+          set +e
+          node tools/release/panel-360-gate.mjs --url "${{ inputs.url || 'http://127.0.0.1:8788/' }}" --out panel360 > /tmp/panel360.log 2>&1
+          rc=$?
+          cat /tmp/panel360.log
+          bash tools/release/gate-exit.sh "whether the Memory panel renders, deletes and clears at 360x800" "$rc" /tmp/panel360.log
       - name: The same gate must go red on a page with no panel
         run: |
-          set -e
-          if node tools/release/panel-360-gate.mjs --url https://example.com/ --out /tmp/panel360-bad --allow-writes; then
-            echo 'FAIL: the gate passed on a page with no LUCID panel, so it is not checking anything'; exit 1
-          fi
-          echo 'the gate went red on a page with no panel, as it must'
+          set +e
+          node tools/release/panel-360-gate.mjs --url https://example.com/ --out /tmp/panel360-bad --allow-writes > /tmp/panel360-bad.log 2>&1
+          rc=$?
+          cat /tmp/panel360-bad.log
+          case "$rc" in
+            1) echo 'the gate went red on a page with no panel, as it must' ;;
+            3) echo 'FAIL: the check could not look either (exit 3), so whether it can go red was not measured'; exit 3 ;;
+            0) echo 'FAIL: the gate passed on a page with no LUCID panel, so it is not checking anything'; exit 1 ;;
+            *) echo "FAIL: the check exited $rc, which is not one of the gate codes"; exit 1 ;;
+          esac
       - name: Keep the frames it looked at
         if: always()
         uses: actions/upload-artifact@v4

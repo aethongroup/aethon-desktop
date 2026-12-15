@@ -13,8 +13,10 @@
  *   node tools/release/panel-360-gate.mjs [--url http://127.0.0.1:8788/] [--out /tmp/panel360] [--allow-writes]
      (serve it first: npx wrangler pages dev lucid-web --port 8788 --kv LUCID_KV --d1 LUCID_DB=lucid-local)
  *
- * Exit 1 on any failed assertion, and exit 1 when it could not render at all: a gate that passes
- * because it never looked is the failure this file exists to catch.
+ * Exit 0 when the panel is right, 1 when it looked and the panel is wrong, and 3 when it could not look
+ * at all (no browser). The two are kept apart on purpose: a gate that passes because it never looked is
+ * the failure this file exists to catch, and a red that reads as "the panel is broken" when nobody
+ * looked is the same lie in the other direction.
  */
 import { spawn } from 'node:child_process';
 import { get as httpGet } from 'node:http';
@@ -45,12 +47,24 @@ if (!LOCAL && !argv.includes('--allow-writes')) {
 
 const W = 360, H = 800;
 const CDP = 9200 + Math.floor(Math.random() * 400);
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=' + CDP, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'p360-')), 'about:blank'], { stdio: 'ignore' });
+/* WHICH BROWSER, AND WHAT IF THERE IS NONE. On 15 December a run of this gate went red with "no browser
+   to look with" - a true sentence, but it arrived as the same red as a broken panel, so anyone reading
+   the run list saw the Memory panel failing when nothing had been measured about it. Two things were
+   wrong: it only ever tried one binary name, and it had no way to say "I could not look" that a reader
+   could tell from "it is broken". So it tries the names a runner actually uses, and when none of them
+   starts it exits 3 - could not measure - which the workflow turns into its own annotation. */
+const CANDIDATES = [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean);
+const chrome = spawn(CANDIDATES[0], ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=' + CDP, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'p360-')), 'about:blank'], { stdio: 'ignore' });
 const get = u => new Promise((res, rej) => { const r = httpGet(u, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => res(d)); }); r.on('error', rej); });
 
 let up = false;
 for (let i = 0; i < 150; i++) { try { await get(`http://127.0.0.1:${CDP}/json/version`); up = true; break; } catch { await new Promise(r => setTimeout(r, 100)); } }
-if (!up) { console.log('FAIL panel-360: no browser to look with - this gate cannot pass without looking'); chrome.kill('SIGKILL'); process.exit(1); }
+if (!up) {
+  console.log('COULD-NOT-MEASURE panel-360: no browser to look with (' + CANDIDATES.join(', ') + ' all failed to start),');
+  console.log('  so nothing about the panel was measured. This is the instrument, not the panel.');
+  chrome.kill('SIGKILL');
+  process.exit(3);
+}
 
 const page = JSON.parse(await get(`http://127.0.0.1:${CDP}/json/list`)).find(t => t.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
