@@ -1935,3 +1935,34 @@ body[data-ui="phone"] .home.os:not(.pg-mode) {
 body[data-ui="phone"] .window.sheet .w-body {
   padding-bottom: calc(var(--dock-h, 96px) + 16px);
 }
+
+/* ---- Lift: the button treatment he picked, in CORTEX's own colours -----------------------------
+   Filled gradient, dark label, a real drop shadow; a press drops it 3px and the shadow collapses to a
+   tight line under it; disabled is flat, dimmed, and carries no shadow at all. Action buttons only:
+   .cta is the action button here, and .ghost stays a flat secondary control so the two never read as
+   the same weight.
+   Geometry and press travel from Al-Hayat's treatment 5 (alhayat-room/app/styles.css); the colours are
+   CORTEX's own - the accent emerald deepening toward the product's deep green-black, not Al-Hayat's
+   mint-to-teal. Declared after every other .cta rule so it wins without !important. */
+.cta {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 58%, #04352b));
+  color: #04100b;
+  border: 0;
+  border-radius: 16px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px -2px color-mix(in srgb, var(--accent) 42%, transparent);
+  transition: transform .09s ease, box-shadow .09s ease, background .09s ease;
+}
+.cta.small { border-radius: 14px; }
+.cta:active {
+  transform: translateY(3px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, #000), color-mix(in srgb, var(--accent) 48%, #04352b));
+  box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.cta:disabled, .cta[disabled], .cta[aria-disabled="true"] {
+  background: rgba(255,255,255,.07);
+  color: rgba(255,255,255,.42);
+  border: 1px solid rgba(255,255,255,.10);
+  box-shadow: none;
+  transform: none;
+}
