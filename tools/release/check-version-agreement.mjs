@@ -9,9 +9,11 @@
  *
  * So: read the feed, then ask both sides for every route the feed names, and compare what a client
  * would be told. A route the feed calls a build must come back a build on both sides with the same
- * version, tag, file, url, size, sha256 and published date. A route the feed withholds must come back
- * withheld on both sides, with the worker's refusal naming the same code the document does. Nothing
- * else is agreement.
+ * version, tag, file, url, size, sha256 and published date. A route the feed withholds must be refused
+ * on both sides - neither may offer a build the other does not - and the two refusals' own codes are
+ * printed side by side, because the document names the generation's reason code while /version names
+ * the router's, and those vocabularies differ on routes that agree about the only thing that matters.
+ * A build on one side and a refusal on the other is the disagreement that fails.
  *
  * This check is a comparison, not a proof of freshness: the two are published by separate deploys and
  * converge separately, so a route whose generation stamp differs from the feed's is printed as a note
@@ -117,7 +119,7 @@ async function compare({ pages, worker, only }) {
   const out = {
     feedUrl: feed.url, feedGenerated, products, platforms, selected,
     compared: 0, builds: 0, withheld: 0, requests: 0,
-    disagreements: [], unread: [], stampNotes: [],
+    disagreements: [], unread: [], stampNotes: [], refusalNotes: [],
     withheldRoute: null,
   };
 
@@ -153,10 +155,18 @@ async function compare({ pages, worker, only }) {
         out.withheld += 1;
         if (!out.withheldRoute) out.withheldRoute = product;
         const wantCode = (doc.body.unavailable && (doc.body.unavailable.route_error || doc.body.unavailable.code)) || null;
+        /* A refusal on both sides is agreement about the row: neither is offering a build. What the two
+           sides do not share is the vocabulary. The document names the generation's reason code
+           (prerelease_only, served_at_its_own_site), while /version answers from the router's own walk,
+           which names no_release when no tag exists and not_available when a family is missing - so a
+           refusal compared on the code alone would fail every route where the two say the same thing in
+           different words, and this check cannot tell a synonym from a contradiction. The pair is
+           printed instead, every run, so the difference is visible rather than judged.
+           A build on one side and a refusal on the other is the disagreement that matters, and it fails. */
         if (answer.status === 200) {
           out.disagreements.push(`${path}: the document withholds the route (${show(wantCode)}) and the worker answered a build (${show(answer.body.version)} ${show(answer.body.file)})`);
         } else if (wantCode && answer.body.error !== wantCode) {
-          out.disagreements.push(`${path}: the document withholds the route as ${show(wantCode)} and the worker refuses it as ${show(answer.body.error)}`);
+          out.refusalNotes.push(`${path}: both refuse, in different words - document ${show(wantCode)}, worker ${show(answer.body.error)}`);
         }
       } else {
         out.disagreements.push(`${path}: the document carries state ${show(state)}, which this check has no comparison for - it is neither a build nor a withheld route`);
@@ -168,9 +178,10 @@ async function compare({ pages, worker, only }) {
 
 const report = (r) => {
   for (const note of r.stampNotes) console.log(`NOTE: ${note}`);
+  for (const note of r.refusalNotes) console.log(`NOTE: ${note}`);
   for (const line of r.unread) console.log(`COULD-NOT-RUN: ${line}`);
   for (const line of r.disagreements) console.log(`FAIL: ${line}`);
-  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread. ${r.requests} request(s) made, ${r.stampNotes.length} route(s) on a different generation than the feed.`);
+  console.log(`compared ${r.compared} route(s) over ${r.selected.length} product(s) x ${r.platforms.length} platform(s): ${r.builds} build(s), ${r.withheld} withheld, ${r.disagreements.length} disagreement(s), ${r.unread.length} unread, ${r.refusalNotes.length} route(s) refused in different words, ${r.stampNotes.length} route(s) on a different generation than the feed. ${r.requests} request(s) made.`);
 };
 
 async function real() {
