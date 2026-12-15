@@ -164,6 +164,26 @@ def main(out=None):
             bad.append(('index.html', url, 'the feed names no row with this asset - a person clicking it '
                                             'would get a 404 or somebody else\'s file'))
     doors += len(re.findall(r'https://[^"\s]*/gh/', page))
+    # Every door link carries the release asset behind it as data-fallback, so a metered host having a
+    # bad day costs a moment rather than the download. The page handed out doors alone from 2026-12-15
+    # and this check refused it - "only 0 links on the page name a release asset" - because a page whose
+    # links all go through one host fails completely when that host does. Both is the shape: href ours,
+    # fallback the file, and the fallback has to be the right file for that row.
+    missing_fallback = []
+    for tag in re.findall(r'<a\b[^>]*>', page):
+        hm = re.search(r'href="([^"]+)"', tag)
+        if not hm or '/gh/' not in hm.group(1):
+            continue
+        fm = re.search(r'data-fallback="([^"]+)"', tag)
+        if not fm:
+            missing_fallback.append(hm.group(1))
+            continue
+        key = urls.get(shape(hm.group(1)))
+        if key in rows and shape(rows[key][1]) != shape(fm.group(1)):
+            missing_fallback.append('%s carries a fallback that is not its own file' % hm.group(1))
+    if missing_fallback:
+        bad.append(('/index.html', '-', '%d door link(s) carry no fallback for the release asset behind them: %s'
+                    % (len(missing_fallback), '; '.join(missing_fallback[:3]))))
 
     for n, line in enumerate(open(out + '/_redirects', encoding='utf8'), 1):
         line = line.strip()

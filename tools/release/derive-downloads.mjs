@@ -2285,7 +2285,14 @@ function productSection(product) {
        Arabic with dir="rtl". Bidi reordered that run and the screenshot on 2026-12-12 15:40Z shows the
        card reading "MB 2026-12-12 77.3": the number lands after the date and the line says nothing. The
        direction is a property of the string, not of the page, so it is set on the string. */
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    /* The door is what a person clicks; the release asset rides beside it as data-fallback so a metered
+       host having a bad day costs a moment rather than the download. The page handed out only doors from
+       2026-12-15, and the feed's gate refused it for exactly that reason - "only 0 links on the page name
+       a release asset, which is fewer than the fleet has platforms" - because a page whose links all go
+       through one metered host fails completely when that host does. Both, then: href is ours, the
+       fallback is the file itself, and the handler below uses it only when the door does not answer. */
+    const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -2438,6 +2445,30 @@ ${visible.map(productSection).join('\n')}
       }
     }).catch(function(){});
   }catch(e){}
+})();
+</script>
+<script>
+/* A download link whose door does not answer falls back to the release asset beside it. The door is our
+   own address - it says DATUM and it is what a forwarded link should carry - and it is also a metered
+   host, which on 2026-12-13 answered 1027 on every path while every file behind it was fine. So the
+   click asks the door first, for at most two seconds, and goes to data-fallback when the answer is not
+   one that serves a file. Nothing here changes the link a person sees or copies. */
+(function(){
+  document.addEventListener('click', function(ev){
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[data-fallback]') : null;
+    if(!a) return;
+    if(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+    var door = a.getAttribute('href'), fallback = a.getAttribute('data-fallback');
+    if(!door || !fallback || door === fallback) return;
+    ev.preventDefault();
+    var done = false;
+    function go(u){ if(done) return; done = true; window.location.href = u; }
+    var timer = setTimeout(function(){ go(fallback); }, 2000);
+    fetch(door, { method: 'HEAD', redirect: 'follow' }).then(function(r){
+      clearTimeout(timer);
+      go(r && (r.ok || r.status === 0 || r.type === 'opaqueredirect') ? door : fallback);
+    }).catch(function(){ clearTimeout(timer); go(fallback); });
+  }, true);
 })();
 </script>
 </body>
