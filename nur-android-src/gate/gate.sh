@@ -133,6 +133,12 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # row is named for; the node count answers "did anything draw", which is the failure that signature was
 # there to catch (a blank page under a correct URL).
 route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
+
+# Whether this row can see routes at all. A row that finds no route after a tap can mean two
+# different things, and until now it said the same sentence for both: the log carries no route line
+# in the whole session, which is the instrument, or it carries several and none followed this tap,
+# which is the app. Counting is what tells them apart, and the count is printed either way.
+routes_seen() { adb logcat -d 2>/dev/null | grep -c 'history=.* canBack=' 2>/dev/null || true; }
 # A gesture written in one screen's pixels is a gesture that stops working the moment the panel
 # changes. 540,1400 was the centre of a 1080x1920 pixel_2; on the 720x1280 panel this workflow runs it
 # was already off the bottom of the screen and clamped to the edge, and on the 540x960 panel it is off
@@ -782,7 +788,12 @@ for round in 1 2; do
   fi
   if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
     if [ -n "${STORY_SIG:-}" ] && [ "${STORY_SIG:-}" != "${HOME_SIG:-}" ]; then
-      echo "  round $round: NOT MEASURED - the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) but the app logged no route for it, so the story was not proven open and back from it was not measured"
+      RSEEN=$(routes_seen)
+      if [ "${RSEEN:-0}" -eq 0 ]; then
+        echo "  round $round: NOT MEASURED - the instrument, not the story: the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) and the app logged no route line in the whole session (0 of them), so this row cannot see a route at all and cannot say the story opened. The tap worked; what failed is the reading"
+      else
+        echo "  round $round: NOT MEASURED - the app, not the instrument: the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) and the app logged ${RSEEN} route line(s) this session, the last of them still ${STORY_ROUTE:-none}, so the tap opened a screen the app never reported as a navigation"
+      fi
       BACK_RC=8; break
     fi
     echo "  round $round: NOT MEASURED - the tap opened nothing across two attempts: the screen is still the home page (${STORY_SIG:-none}) and no page load was logged after it, so back from a story was never reached"
@@ -882,7 +893,7 @@ case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
   6) NM=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
   3) NM=1; echo "NOT MEASURED: the drive could not open a story (no card, or a tap that opened nothing), so back from a story was not proven" ;;
-  8) NM=1; echo "NOT MEASURED: the tap changed the screen but the app logged no route for it, so the story was not proven open and back from it was not measured" ;;
+  8) NM=1; echo "NOT MEASURED: the tap changed the screen but the story was not proven open, so back from it was not measured. Which of the two could not be seen is in the line above: no route line at all this session is the instrument, routes logged and none after the tap is the app" ;;
   9) NM=1; echo "NOT MEASURED: the app was showing Android's 'not responding' dialog with no Wait control, so nothing was tapped and back from a story was not measured" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
   5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
