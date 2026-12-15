@@ -78,6 +78,12 @@ jobs:
         env:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
           LANE_URL: ${{ vars.DL_WORKER_HOST }}/version/alhayat/android
+          # The pointer is a fixed address on the site the app ships with, and it was the one input this
+          # workflow never set: run 49629590859 answered COULD-NOT-RUN because POINTER_URL was empty, which
+          # says nothing about the pointer and spends a run to say it. The address is the same one
+          # alhayat-android-publish.yml and the release lane already read, so a dispatch without inputs
+          # measures the pointer instead of exiting 3 on its own configuration.
+          POINTER_URL: https://alhayat-789.pages.dev/version.json
           SITE_TREE: ${{ github.workspace }}/site-tree
         run: |
           set +e
