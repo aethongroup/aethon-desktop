@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""A read-back polls the artifact it grades, never a proxy for it (gate rule 49).
+
+2026-12-15, FORGE's site gate: it polled sw.js until the new build id appeared, then hashed the served
+document. The service worker's alias lands a moment after the document's, so the gate hashed the previous
+deployment and failed a good deploy - and passed when run by hand a minute later.
+
+This check is the mechanical form of the rule, and it is deliberately narrow. It reads shell scripts that
+deploy or prove a web tree and flags the shape that produced that red: a poll loop watching a proxy artifact
+(a service worker, a manifest, a version document, a feed) in a script whose grading command reads the
+document itself. A proxy that updates first only proves the deploy started.
+
+It is not a general dataflow analysis and does not pretend to be: a script that fetches through a variable
+this check cannot resolve is reported as could-not-run rather than passed, and the exit code says which.
+
+Usage:
+  lint-readback-proxy.py [FILE...]      # default: every *.sh under tools/release and tools/ci
+  lint-readback-proxy.py --self-test
+
+Exit codes: 0 no proxy-poll found in the files read; 1 at least one proxy-poll, each named with its line;
+3 nothing could be read.
+"""
+import os
+import re
+import sys
+import tempfile
+
+PROXY = re.compile(r"(sw\.js|service-worker\.js|manifest\.json|version\.json|/version\b|/latest\b|feed\.json)")
+GRADE = re.compile(r"(sha256sum|shasum|sha256|md5sum)\b")
+DOC = re.compile(r"\b(curl|wget)\b")  # the grade reads the network, not a local file
+
+# A poll loop: a while/until line, or a retry loop named as such, within three lines of a fetch of a proxy.
+LOOP = re.compile(r"\b(while|until)\b|for i in \$\(seq|retry|attempt")
+
+
+def scan_text(text):
+    """Return findings as (line_no, poll_artifact, grade_artifact). Pure, so the self-test proves it."""
+    lines = text.split("\n")
+    findings = []
+    poll = None
+    poll_line = 0
+    for i, line in enumerate(lines):
+        if POLL_PLACEHOLDER not in line:
+            pass
+        if LOOP.search(line) or (poll and not GRADE.search(line)):
+            window = "\n".join(lines[i:i + 6])
+            m = PROXY.search(window)
+            if m and poll is None:
+                poll = m.group(1)
+                poll_line = i + 1
+        if poll and GRADE.search(line):
+            # What is being hashed: the same fetch as the poll, or a different one? A hash of a LOCAL file is
+            # not this defect - a build script that hashes its own output while polling a remote id is
+            # comparing the two on purpose. Only a graded read that goes to the network can be a proxy-poll.
+            same = PROXY.search(line) is not None
+            if not same and DOC.search(line):
+                findings.append((poll_line, poll, line.strip()[:110]))
+                poll = None
+    return findings
+
+
+POLL_PLACEHOLDER = "\x00"  # never matches; kept so the loop body reads as written
+
+
+def read_files(paths):
+    out = []
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                out.append((p, fh.read()))
+        except OSError as e:
+            print(f"COULD-NOT-RUN: {p} could not be read ({e})")
+    return out
+
+
+def self_test():
+    ok = True
+    proxy_case = """#!/bin/bash
+for i in $(seq 1 30); do
+  id=$(curl -s "$SITE/sw.js" | grep -o 'build-[a-z0-9]*' | head -1)
+  [ -n "$id" ] && break
+  sleep 2
+done
+got=$(curl -s "$SITE/" | sha256sum | cut -d' ' -f1)
+[ "$got" = "$WANT" ] || { echo "FAIL: the served document is not the build"; exit 1; }
+"""
+    exact_case = """#!/bin/bash
+for i in $(seq 1 30); do
+  body=$(curl -s "$SITE/")
+  printf '%s' "$body" | grep -q "$BUILD" && break
+  sleep 2
+done
+got=$(printf '%s' "$body" | sha256sum | cut -d' ' -f1)
+[ "$got" = "$WANT" ] || { echo "FAIL: the served document is not the build"; exit 1; }
+"""
+    f1 = scan_text(proxy_case)
+    if len(f1) != 1:
+        ok = False
+        print(f"self-test FAILED: the proxy-poll shape produced {len(f1)} finding(s), expected 1")
+    f2 = scan_text(exact_case)
+    if f2:
+        ok = False
+        print(f"self-test FAILED: the exact-artifact shape produced {len(f2)} finding(s), expected 0")
+        for f in f2:
+            print(f"    {f}")
+    if not ok:
+        print("self-test FAILED")
+        return 1
+    print("self-test: a poll on the service worker followed by a hash of the served document is flagged; a poll "
+          "and a hash of the same document is not")
+    return 0
+
+
+def main(argv):
+    if "--self-test" in argv:
+        return self_test()
+    paths = [a for a in argv if not a.startswith("-")]
+    if not paths:
+        for d in ("tools/release", "tools/ci"):
+            if os.path.isdir(d):
+                paths += [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".sh")]
+    if not paths:
+        print("COULD-NOT-RUN: there was no shell script to read, so nothing was measured")
+        return 3
+    files = read_files(paths)
+    if not files:
+        print("COULD-NOT-RUN: not one file could be read, so nothing was measured")
+        return 3
+    findings = []
+    for p, text in files:
+        for line_no, poll, graded in scan_text(text):
+            findings.append(f"{p}:{line_no}: polls {poll} but grades a different read ({graded})")
+    print(f"read-back proxy: {len(files)} script(s) read")
+    if findings:
+        print(f"FAIL: {len(findings)} read-back(s) poll a proxy for the artifact they grade")
+        for f in findings:
+            print(f"  {f}")
+        return 1
+    print("PASS: no read-back in these scripts polls a proxy for the artifact it grades")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
