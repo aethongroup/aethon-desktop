@@ -717,6 +717,20 @@ jobs:
               exit 1
             fi
             if [ -n "$HAVE" ]; then
+              # The APK matching is not the release matching: this release is supposed to carry the sidecar too,
+              # and a run that uploaded the APK and then stopped leaves a release with one file. The old branch
+              # asked only about the APK, so it answered "identical bytes, nothing to upload" and the publish went
+              # ahead with the sidecar still missing - a hole that exists whether or not the release was drafted.
+              HAVE_SHA=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+                -q ".assets[]|select(.name==\"EON-Android-$VERSION.apk.sha256\")|.name" 2>/dev/null || echo "__unreadable__")
+              if [ "$HAVE_SHA" = "__unreadable__" ]; then
+                echo "FAIL: could not read whether $TAG carries EON-Android-$VERSION.apk.sha256; nothing was compared"
+                exit 1
+              fi
+              if [ -z "$HAVE_SHA" ]; then
+                echo "$TAG carries EON-Android-$VERSION.apk but not its sidecar; the set this release owes is not there, so this run uploads both"
+                SKIP_UPLOAD=0
+              else
               rm -rf /tmp/have && mkdir -p /tmp/have
               gh release download "$TAG" --repo ${{ github.repository }} --pattern "EON-Android-$VERSION.apk" --dir /tmp/have || {
                 echo "FAIL: $TAG carries the APK but it could not be downloaded to compare"; exit 1; }
@@ -735,6 +749,7 @@ jobs:
               fi
               echo "identical bytes already on $TAG ($WANT); nothing to upload"
               SKIP_UPLOAD=1
+              fi
             fi
           else
             # --target pins the tag to the commit this APK was built from. Without it GitHub tags whatever
