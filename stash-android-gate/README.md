@@ -24,3 +24,15 @@ opinion of the runner's address.
 The honest way to close it is the person's own phone on a mobile address, which is where the app actually
 runs. Until that happens the row is unproven, not failed, and it is not to be reported as either working
 or broken.
+
+## Every row that reads the app's log names the line it reads
+
+Three rows on 2026-12-15 accused STASH of doing nothing, and each time the evidence had been keyed to a
+string the app never writes: `share intent text=` (the app writes `share intent received: <action>, files N`),
+`sheet open:` for a share (a share opens `ShareSheet`, which writes `share sheet: N link(s)`; `sheet open:`
+belongs to `FormatSheet`), and a stored queue grepped without unescaping the JSON inside the XML attribute.
+
+So a row that decides anything from the log calls `lines_i_read` when its line does not appear. That prints
+the line it was looking for, the exact patterns, what the log did hold, and where it read them - so a wrong
+key accuses this harness rather than the product. A row without that block is a row whose red has not yet
+said what it was reading.

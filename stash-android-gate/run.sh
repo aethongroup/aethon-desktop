@@ -121,6 +121,18 @@ leave_player() { # leave PlayerActivity for the app's own screen, and say how ma
   esac
 }
 
+lines_i_read() { # $1 = what this row wanted to see, $2 = the exact patterns, $3 = what it found instead, $4 = the file
+  # Every row that reads the app's log names the line it reads, and when that line does not appear the row
+  # says so as a fact about this harness rather than as a claim about the app. Three rows on 15 Dec accused
+  # STASH of doing nothing - a share that opened no sheet, a back press that closed nothing - and each time
+  # the evidence had been keyed to a string the app never writes ("share intent text=", "sheet open:" for a
+  # share sheet, a URL grepped without unescaping). A wrong key must accuse the harness.
+  note "the line I look for never appeared: $1"
+  note "  patterns: $2"
+  note "  what the log did hold: ${3:-nothing matching}"
+  note "  read from: ${4:-the log this row opened}"
+}
+
 app_front() { # put the app's own screen in front and say what holds the focus afterwards
   # A share is delivered to the running instance, and a dialog shown from an activity that is not the one in
   # front throws BadTokenException - which handleIntent catches and turns into a toast. So a share sent while
@@ -1752,10 +1764,13 @@ PY
         note "the app had ${OPEN_BEFORE_SHARE:-unread} 'sheet open' line(s) before the second share was sent$( [ "${OPEN_BEFORE_SHARE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
         grep -E 'share intent|share sheet|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
         if [ -z "$SHARED" ]; then
-          if grep -Fq "$SECOND_URL" ev/logcat-second-share.txt 2>/dev/null; then
-            unreadable "the second link $SECOND_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${AM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
+          RECEIPTS=$(grep -c 'share intent received' ev/logcat-second-share.txt 2>/dev/null || true)
+          case "${RECEIPTS:-}" in ''|*[!0-9]*) RECEIPTS=0 ;; esac
+          lines_i_read "a sheet opening for the second link" "'share sheet: <n> link(s)' (ShareSheet's own line) or 'sheet open: $SECOND_URL' (FormatSheet's)" "$RECEIPTS receipt line(s) ('share intent received: ...') and $(sharesheetopens) share-sheet line(s) in the whole buffer" ev/logcat-second-share.txt
+          if [ "$RECEIPTS" -gt 0 ]; then
+            unreadable "the app's own log shows it received the share ($RECEIPTS 'share intent received' line(s) in this window) and no sheet line followed it in 12 s; the activity manager said [${AM_OUT:-nothing at all}]. The line this row reads is named above, so a wrong key accuses this harness and not the app."
           else
-            unreadable "the second link $SECOND_URL left no trace in the app's own log in 12 s - no share line, no sheet line - so whether the app received it is not known; the activity manager said [${AM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
+            unreadable "the second link $SECOND_URL left no receipt line in the app's own log in 12 s, so whether the app received it is not known; the activity manager said [${AM_OUT:-nothing at all}]. The line this row reads is named above."
           fi
         else
           note "the second link went in as a share intent and the app's own log shows the second sheet opened, seen as $SHARED_HOW"
@@ -2197,6 +2212,9 @@ else
       adb logcat -d -v time -s STASH:V > ev/logcat-merge-share.txt 2>/dev/null || true
       note "the app had ${OPEN_BEFORE_MERGE:-unread} 'sheet open' line(s) before the fixture was sent$( [ "${OPEN_BEFORE_MERGE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
       grep -E 'share intent|share sheet|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
+      MERGE_RECEIPTS=$(grep -c 'share intent received' ev/logcat-merge-share.txt 2>/dev/null || true)
+      case "${MERGE_RECEIPTS:-}" in ''|*[!0-9]*) MERGE_RECEIPTS=0 ;; esac
+      lines_i_read "a sheet opening for the fixture link" "'share sheet: <n> link(s)' (ShareSheet's own line) or 'sheet open: $MERGE_URL' (FormatSheet's)" "$MERGE_RECEIPTS receipt line(s) and $(sharesheetopens) share-sheet line(s) in the whole buffer" ev/logcat-merge-share.txt
       if grep -Fq "$MERGE_URL" ev/logcat-merge-share.txt 2>/dev/null; then
         unreadable "the fixture URL $MERGE_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${MAM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
       else
@@ -2584,7 +2602,8 @@ elif [ "$n1" -gt "$n0" ] && [ "$n2" -gt "$n1" ]; then
 elif [ "$n1" -gt "$n0" ]; then
   fail "the same link shared twice opened a sheet the first time and not the second ($n0 -> $n1 -> $n2), so a person who shares a link they already shared gets nothing"
 else
-  unreadable "the same link shared twice opened no sheet even the first time ($n0 -> $n1 -> $n2), so the second share was not measured"
+  lines_i_read "a sheet opening on the shared link, twice" "'share sheet: <n> link(s)' or 'sheet open: $TWICE_URL'" "$n0 -> $n1 -> $n2 sheet line(s) across the two shares" "the app's log"
+  unreadable "the same link shared twice opened no sheet even the first time ($n0 -> $n1 -> $n2 sheet lines), so the second share was not measured; the line this row reads is named above"
 fi
 
 echo "=== who holds the cursor (a focused text field blinks about twice a second, and that is the difference between a screen that settles and one that never idles)"
