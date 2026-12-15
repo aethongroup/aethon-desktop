@@ -1,0 +1,137 @@
+name: Surface record
+
+# Writes the line that surface-provenance later checks: "this surface's newest deployment on the host is this
+# run's commit". It exists as its own workflow, and its own job, for one reason: a deploy job must not hold
+# contents: write just to record what it did. This job's only purpose is committing that record, so the write
+# credential lives here and nowhere near an upload.
+#
+# Why not a step inside each deploy workflow (the shape first proposed): the record has to be committed, three
+# of the five deploy jobs run with contents: read, and adding a push to them would hand every deploy job a write
+# credential. A workflow_run listener needs no edit to any deploy workflow at all - it wakes when one of them
+# finishes, reads the host, and records the line only if the host's newest deployment carries that run's commit.
+#
+# What it refuses, all as exit 3 with the reason (and nothing written):
+#   - the run did not conclude successfully, so nothing was deployed by it;
+#   - the host's newest deployment is on a different commit, which means either this run shipped nothing or
+#     something else deployed afterwards - recording either would be a claim about a deployment this run did
+#     not make;
+#   - the host records no commit for that deployment;
+#   - the credential or the account id is missing.
+
+on:
+  workflow_run:
+    # These strings must match each workflow's own `name:` exactly - a workflow_run listener names workflows,
+    # not files, and a name that does not match is a listener that never wakes (silent, and it looks configured).
+    workflows:
+      - LUCID web deploy - the site is the tree, and the tree is the site
+      - PRISM site deploy
+      - CORTEX site deploy
+      - Download page and update feeds
+      - Al-Hayat pointer and site deploy
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'the deploy run to record (workflow_dispatch only)'
+        required: true
+        type: string
+      surface:
+        description: 'the surface that run deployed (e.g. lucid-aethon)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: surface-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: Record the deployment this run made, if the host agrees it did
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Which run, which surface
+        id: what
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RUN="${{ inputs.run_id }}"
+            SURFACE="${{ inputs.surface }}"
+          else
+            RUN="${{ github.event.workflow_run.id }}"
+            WF="$(basename "${{ github.event.workflow_run.path }}")"
+            SURFACE="$(jq -r --arg f "$WF" '.surfaces[] | select(.workflow == $f) | .surface' tools/ci/surfaces.json | head -1)"
+          fi
+          test -n "$RUN" || { echo 'FAIL: no run id to record'; exit 1; }
+          test -n "$SURFACE" || { echo 'FAIL: no surface named for this workflow in tools/ci/surfaces.json, so nothing is recorded'; exit 1; }
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "surface=$SURFACE" >> "$GITHUB_OUTPUT"
+          echo "recording run $RUN for surface $SURFACE"
+
+      - name: Record it, from the host's own answer
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          RUN="${{ steps.what.outputs.run }}"
+          SURFACE="${{ steps.what.outputs.surface }}"
+          # The run's own commit and conclusion, from the API rather than from this workflow's event, so a
+          # dispatch and a listener ask the same question the same way.
+          gh api "repos/${{ github.repository }}/actions/runs/$RUN" > /tmp/run.json
+          CONC=$(jq -r '.conclusion // ""' /tmp/run.json)
+          SHA=$(jq -r '.head_sha // ""' /tmp/run.json)
+          echo "run $RUN concluded '$CONC' on ${SHA:0:12}"
+          if [ "$CONC" != "success" ]; then
+            echo "COULD-NOT-RUN: run $RUN concluded '$CONC', so it deployed nothing to record"
+            exit 3
+          fi
+          rc=0
+          node tools/ci/record-deployment.mjs --surface "$SURFACE" --project "$SURFACE" --from-host \
+            --commit "$SHA" --run-id "$RUN" --workflow "$(basename "${{ github.event.workflow_run.path || '' }}")" \
+            || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+        id: rec
+        continue-on-error: true
+
+      - name: Commit the line, so the record and the deployment travel together
+        if: steps.rec.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name 'aethon-ci-agent'
+          git config user.email 'ci@aethon.group'
+          if git diff --quiet -- tools/ci/surface-deployments.jsonl; then
+            echo 'nothing to commit: the line was already recorded'; exit 0
+          fi
+          git add tools/ci/surface-deployments.jsonl
+          git commit -m "surface record: ${{ steps.what.outputs.surface }} deployment from run ${{ steps.what.outputs.run }}"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            git pull --rebase origin main
+          done
+          echo 'FAIL: could not push the record after three attempts'; exit 1
+
+      - name: Say what happened
+        if: always()
+        run: |
+          rc="${{ steps.rec.outputs.rc }}"
+          case "$rc" in
+            0) echo "recorded and committed" ;;
+            3) echo "::warning::nothing recorded for ${{ steps.what.outputs.surface }}: the reason is in the step above" ;;
+            *) echo "::warning::the recorder did not finish (rc=$rc), so nothing was recorded" ;;
+          esac
