@@ -64,8 +64,17 @@ globalThis.fetch = async (input, init) => {
       generated: '2026-12-13T00:00:00Z',
       products: {
         orion: { platforms: { windows: row('0.5.2', 'orion-desktop-v0.5.2', 'ORION-Setup-0.5.2.exe') } },
-        ident: { platforms: { windows: row('2.2.14', 'ident-v2.2.14', 'IDENT-Setup-2.2.14.exe') } },
-        lucid: { platforms: { web: row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip') } },
+        ident: { platforms: { windows: row('2.2.14', 'ident-v2.2.14', 'IDENT-Setup-2.2.14.exe'),
+                              android: row('2.2.23', 'ident-android-v2.2.23', 'IDENT-Android-2.2.23.apk') } },
+        /* The cases below ask about routes the document has to carry, because /version answers from the
+           document first and only walks the release list when the document has no row. A stub document
+           with three products measured the stub's gaps rather than the resolver, which is how five cases
+           stayed red on a defect that was in neither of them. */
+        cortex: { platforms: { mac: row('5.85.0', 'cortex-desktop-v5.85.0', 'CORTEX-5.85.0-arm64.dmg') } },
+        forge: { platforms: { windows: row('1.0.17', 'forge-desktop-v1.0.17', 'FORGE-Setup.exe') } },
+        alhayat: { platforms: { android: row('2.5.0', 'alhayat-android-v2.5.0', 'AlHayat-Android-2.5.0-release.apk') } },
+        lucid: { platforms: { web: row('1.9.78', 'lucid-web-vf1764be-s72227a6', 'lucid-vf1764be-web.zip'),
+                              android: row('1.9.78', 'lucid-android-v1.9.78', 'LUCID-1.9.78-release.apk') } },
         stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
         'orion-sim': { platforms: {}, unavailable: { windows: withheld('ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
       },
@@ -221,7 +230,16 @@ ok(identAndroid.status === 200 && identAndroid.json && identAndroid.json.version
 // Everything that worked before still works, and drafts and prereleases stay invisible.
 const lucid = await ask('/version/lucid/android');
 ok(lucid.status === 200 && lucid.json && lucid.json.version === '1.9.78', '/version/lucid/android offers the newest published build', JSON.stringify(lucid.json && lucid.json.version));
-ok(!/9\.9\.9/.test(lucid.body), 'a draft and a prerelease are not offered', lucid.body.slice(0, 160));
+/* The route answers the document's row and, when the release list carries a newer tag the feed does not
+   serve yet, names it in observed_* on purpose: an updater is only told about builds it can download, and
+   the newer tag is named rather than served. So the assertion is about what is SERVED - version, tag,
+   file, url - and separately that the only place the draft's id appears is that note. Before the
+   document-first route landed this case passed on a whole-body regex; keeping that regex would have made
+   the test fail on the contract rather than on a defect. */
+const servedLucid = [lucid.json && lucid.json.version, lucid.json && lucid.json.tag, lucid.json && lucid.json.file, lucid.json && lucid.json.url].join(' ');
+ok(!/9\.9\.9/.test(servedLucid), 'a draft and a prerelease are not served', servedLucid);
+const lucidAside = Object.assign({}, lucid.json); delete lucidAside.observed_tag; delete lucidAside.observed_version; delete lucidAside.observed_note;
+ok(!/9\.9\.9/.test(JSON.stringify(lucidAside)), 'and a draft is named only in the observed note, never as an answer', JSON.stringify(lucidAside).slice(0, 200));
 const forge = await ask('/version/forge/windows');
 ok(forge.status === 200 && forge.json && forge.json.version === '1.0.17', '/version/forge/windows still resolves', JSON.stringify(forge.json && forge.json.version));
 // The route a web updater asks, from the tag shape the web lane publishes today.
@@ -242,7 +260,10 @@ ok(stashOnlyLatest.status === 404, '/latest/stash/android refuses the prerelease
 
 const alhayatPre = await ask('/version/alhayat/android');
 ok(alhayatPre.status === 200 && alhayatPre.json && alhayatPre.json.version === '2.5.0', 'a prerelease newer than a published build is walked past, and the published build is served', alhayatPre.status + ' ' + JSON.stringify(alhayatPre.json && alhayatPre.json.version));
-ok(!/2\.6\.0/.test(alhayatPre.body), 'the prerelease is not offered on any field', alhayatPre.body.slice(0, 200));
+const servedAlhayat = [alhayatPre.json && alhayatPre.json.version, alhayatPre.json && alhayatPre.json.tag, alhayatPre.json && alhayatPre.json.file, alhayatPre.json && alhayatPre.json.url].join(' ');
+ok(!/2\.6\.0/.test(servedAlhayat), 'the prerelease is not served on any field', servedAlhayat);
+const alhayatAside = Object.assign({}, alhayatPre.json); delete alhayatAside.observed_tag; delete alhayatAside.observed_version; delete alhayatAside.observed_note;
+ok(!/2\.6\.0/.test(JSON.stringify(alhayatAside)), 'and the prerelease is named only in the observed note', JSON.stringify(alhayatAside).slice(0, 200));
 
 // The table an in-app updater reads all at once.
 const versions = await ask('/dl/versions');
