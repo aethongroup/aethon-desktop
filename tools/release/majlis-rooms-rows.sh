@@ -39,6 +39,14 @@ waitfor() {
 pstate() { adb shell dumpsys package app.majlis 2>/dev/null | tr -d '\r' | grep -m1 "POST_NOTIFICATIONS: granted=" ; }
 # line <regex>: the last matching line, for the record.
 line() { grep -aE "$1" "$LOG" | tail -1 | tr -d '\r'; }
+# bounds_of <xml> <marker>: the four numbers of the first matching node's bounds.
+# Parsing these by stripping everything but digits and brackets left the closing bracket attached to the last
+# number, and $(( )) then read "336]" and died: the tap never happened, and the row was reported NOT MEASURED
+# for a reason that had nothing to do with the app.
+bounds_of() {
+  printf '%s' "$1" | tr '>' '\n' | grep -F -- "$2" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' \
+    | head -1 | grep -oE '[0-9]+' | paste -sd' ' -
+}
 # The sheet is a system dialog: it has real accessibility nodes, so its button is found, not guessed at.
 answer_sheet() {
   local want=$1 id xml b
@@ -47,11 +55,10 @@ answer_sheet() {
     xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r')
     for id in permission_allow_button permission_deny_button; do
       case "$want:$id" in allow:permission_deny_button|deny:permission_allow_button) continue ;; esac
-      b=$(printf '%s' "$xml" | grep -o "resource-id=\"[^\"]*$id\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -dc '0-9,[]')
+      b=$(bounds_of "$xml" "resource-id=\"$id\"")
       if [ -n "$b" ]; then
         local x1 y1 x2 y2
-        x1=${b#[}; x1=${x1%%,*}; y1=${b#*,}; y1=${y1%%]*}
-        x2=${b#*][}; x2=${x2%%,*}; y2=${b##*,}
+        set -- $b; x1=$1; y1=$2; x2=$3; y2=$4
         adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 )) >/dev/null 2>&1
         say "    tapped $id at $(( (x1+x2)/2 )),$(( (y1+y2)/2 ))"
         return 0
@@ -70,10 +77,9 @@ tap_text() {
   for i in $(seq 1 $((lim*2))); do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r')
-    b=$(printf '%s' "$xml" | tr '>' '\n' | grep -F "$want" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -dc '0-9,[]')
+    b=$(bounds_of "$xml" "$want")
     if [ -n "$b" ]; then
-      x1=${b#[}; x1=${x1%%,*}; y1=${b#*,}; y1=${y1%%]*}
-      x2=${b#*][}; x2=${x2%%,*}; y2=${b##*,}
+      set -- $b; x1=$1; y1=$2; x2=$3; y2=$4
       adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 )) >/dev/null 2>&1
       say "    tapped \"$want\" at $(( (x1+x2)/2 )),$(( (y1+y2)/2 ))"
       return 0
@@ -162,6 +168,19 @@ if waitfor "DEBUG_ROOM_CREATED|ROOM_OPENED" 40; then
   CODE=$(grep -aoE "code=[A-Z0-9]{4,8}" "$LOG" | head -1 | cut -d= -f2)
   say "    $(line 'DEBUG_ROOM_CREATED|ROOM_OPENED')"
   say "room code: ${CODE:-not read}"
+fi
+if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
+  # Measured 2026-12-15 on the live host: the create intent made the room and then nothing happened - no
+  # ROOM_OPENED, no WEB_ROOM_OPENED, and no WEB_HOME either, so the owner was polling nothing and the first
+  # request could never arrive. The open intent is what puts the owner in the room, which is the state this row
+  # is about, so it is issued explicitly rather than assumed to follow the create.
+  say "    the create intent did not open the room, so the owner is put in it explicitly"
+  adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$CODE" >/dev/null 2>&1
+  waitfor "WEB_ROOM_OPENED" 30 && say "    $(line WEB_ROOM_OPENED)"
+fi
+if [ -n "$CODE" ] && ! has "WEB_ROOM_OPENED"; then
+  nm "the owner never reached the room on this build - no WEB_ROOM_OPENED after the create and the open intents - so nothing polls the inbox and row 1 cannot be staged"
+  CODE=""
 fi
 if [ -z "$CODE" ]; then
   nm "no room code was logged, so no join request could be aimed at this device's room"
