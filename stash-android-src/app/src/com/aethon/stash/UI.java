@@ -213,9 +213,15 @@ public final class UI {
      * not allowed to be half a sentence.
      *
      * The hint is measured with the field's own paint at the field's own text size and stepped down in half
-     * points only if it does not fit, to a floor of 11sp. No word is dropped and the field's text size,
+     * points only if it does not fit, to a floor of 9sp. No word is dropped and the field's text size,
      * colours, padding and box are untouched; on a wide window nothing changes at all. The chosen size is kept
      * in the view's tag so a second layout pass does not re-run the fit and re-measure forever.
+     *
+     * Measured on the device, 15 Dec, 804 px window, all 98 locales that carry the hint: at a floor of 11sp
+     * seven still clipped there - Hungarian 994 px, Greek 978, Tamil 1008, Malayalam 1098, Armenian 922,
+     * Georgian 1034, isiZulu 937, against 912 px available - so the floor was the defect, not the copy.
+     * Malayalam is the widest and needs 9.1sp, which is why the floor is 9sp: the smallest size that lets every
+     * locale show its whole sentence on the narrowest window we ship.
      */
     public static void fitHint(final EditText in, final String hint) {
         in.setHint(hint);
@@ -227,7 +233,7 @@ public final class UI {
                 float own = in.getTextSize();
                 TextPaint p = new TextPaint(in.getPaint());
                 float px = own;
-                while (px > 11f * density) {
+                while (px > 9f * density) {
                     p.setTextSize(px);
                     if (p.measureText(hint) <= avail) break;
                     px -= 0.5f * density;
@@ -266,7 +272,7 @@ public final class UI {
                 String hint = L10n.load(in.getContext(), lang[0]).getProperty("home.paste_hint");
                 if (hint == null || hint.length() == 0) hint = L10n.load(in.getContext(), "en").getProperty("home.paste_hint");
                 float px = own;
-                while (px > 11f * density) {
+                while (px > 9f * density) {
                     p.setTextSize(px);
                     if (p.measureText(hint) <= avail) break;
                     px -= 0.5f * density;
