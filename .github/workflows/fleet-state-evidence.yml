@@ -1,0 +1,32 @@
+name: Every reopen row is backed by a run that measured something
+# tools/android/replace/fleet-state.tsv is the record of what was measured on a device. A row is only worth
+# what the run behind it says, so this re-runs the guard a person uses (verdict-evidence.sh) over every row's
+# cited run: its verdict artifact and its log. A row that cites a run that measured nothing - a NOT RUN, a
+# fault-injected run, a run whose artifact is gone - fails here on its own, whoever wrote it and whatever the
+# row claims.
+#
+# Not on every push: this is a network job, eleven products and two calls each. Once a day is enough for a
+# table that changes when a product publishes, and it costs one runner minute.
+on:
+  schedule:
+    # 04:17 UTC, before the day's publishing starts on any of the lanes.
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Every row's cited run, through the guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/android/replace/lint-fleet-state.py
