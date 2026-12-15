@@ -199,6 +199,32 @@ export function openApp(appId, opts = {}) {
     <div class="w-body"></div>
     <div class="w-resize"></div>`;
   (D0 ? D0.host() : document.getElementById('screen')).appendChild(el);
+
+  /* DIAGNOSTIC 2026-12-15. On the phone the dock was drawn over the lower rows of an open sheet, while every
+     local render at 411x731 and 360x640 hid it. The two facts that separate the candidates are here: whether
+     the open window is inside #root (so `#root:has(.window:not(.min)) .os-dock` has something to match), and
+     what the dock's own computed display is. Read it out of logcat as `console dockdiag ...`. Nothing visual. */
+  if (el.classList.contains('sheet')) {
+    setTimeout(() => {
+      try {
+        const root = document.getElementById('root');
+        const dock = document.querySelector('.os-dock');
+        const wins = root ? root.querySelectorAll('.window') : [];
+        const chain = [];
+        for (let n = el.parentElement, i = 0; n && i < 6; i++, n = n.parentElement) {
+          chain.push((n.id ? '#' + n.id : '') + (typeof n.className === 'string' && n.className.trim() ? '.' + n.className.trim().split(/\s+/).join('.') : ''));
+        }
+        console.log('dockdiag sheet="' + el.className + '" windowsUnderRoot=' + wins.length
+          + ' sheetInRoot=' + !!(root && el.closest('#root'))
+          + ' dockPresent=' + !!dock + ' dockDisplay=' + (dock ? getComputedStyle(dock).display : 'absent')
+          + ' rootHasWindow=' + !!document.querySelector('#root:has(.window:not(.min))')
+          + ' dockParent=' + (dock && dock.parentElement ? (dock.parentElement.id ? '#' + dock.parentElement.id : dock.parentElement.tagName) : 'none')
+          + ' bodyUi="' + (document.body.getAttribute('data-ui') || '') + '"'
+          + ' root=' + (root ? (root.hidden ? 'hidden' : 'shown') : 'none')
+          + ' chain=' + chain.join('<') + ' vw=' + window.innerWidth + 'x' + window.innerHeight);
+      } catch (e) { console.log('dockdiag error ' + e); }
+    }, 700);
+  }
   const body = el.querySelector('.w-body');
   /* A panel that hides more below it has to say so: while there is content past the fold the window
      carries a soft bottom edge, and the cue goes away when the last row is reached. */
