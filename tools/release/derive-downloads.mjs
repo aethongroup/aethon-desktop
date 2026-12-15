@@ -1291,11 +1291,15 @@ const DESCRIPTION = {
    ORION Simulator is the last one and it is here on purpose rather than by omission. */
 const DESCRIPTION_DEBT = {
   'orion-sim': 'every platform row for it is a reason rather than an asset, and its only release is a prerelease the device gate uses, so there is no build a sentence could be true of. Held line, for the day the first public build exists: "ORION Simulator runs the ORION desktop on Windows so you can try it without installing the system."',
-  /* These two are in the door's table and were in neither the map nor the twelve sentences the lane wrote,
-     which is how a product ends up on a page that says nothing about it. Named here so the gap is visible
-     rather than looking like an omission in this list. */
-  'cortex-full': 'no sentence yet - it was not among the twelve the lane wrote. It is a second CORTEX package that reads your notifications and is unlisted on the site by decision, so whether it needs a public sentence at all is an open question rather than a missing line.',
-  ferry: 'no sentence yet - it was not among the twelve the lane wrote, and it is in the door table with builds on six platforms.'
+  ferry: 'no sentence yet - it was not among the twelve the lane wrote. It is a public product with builds on six platforms, so it needs one, and it is being written from the current build rather than remembered.'
+};
+
+/* Not the same fact as a missing sentence, and not a satisfied one either: a product with no public page
+   and a product with no sentence are different states, and counting them together made the debt read as
+   one number when it was two. A product here is unlisted on the site by decision, so a public sentence
+   would be describing something nobody is meant to find. */
+const DESCRIPTION_UNLISTED = {
+  'cortex-full': 'unlisted on the site by decision - a second CORTEX package that reads your notifications, listed nowhere, so a public sentence would describe something nobody is meant to find'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -4879,12 +4883,16 @@ console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-un
 /* The gap, said out loud on every run: a product with no description shows no line on its page, and
    without this line that is indistinguishable from a product with nothing to say. */
 {
-  const noDescription = Object.keys(PRODUCTS).filter((p) => !DESCRIPTION[p]);
-  if (noDescription.length) {
-    console.log(`\ndescriptions: ${noDescription.length} of ${Object.keys(PRODUCTS).length} products have none`);
-    for (const p of noDescription) {
+  const all = Object.keys(PRODUCTS);
+  const none = all.filter((p) => !DESCRIPTION[p]);
+  const unlisted = none.filter((p) => DESCRIPTION_UNLISTED[p]);
+  const owed = none.filter((p) => !DESCRIPTION_UNLISTED[p]);
+  if (none.length) {
+    console.log(`\ndescriptions: ${none.length} of ${all.length} products have none - ${owed.length} owe a sentence, ${unlisted.length} ${unlisted.length === 1 ? 'is' : 'are'} unlisted by decision`);
+    for (const p of owed) {
       console.log(`  ${p}: ${DESCRIPTION_DEBT[p] || 'not in DESCRIPTION_DEBT - a product added without a line, which is what that list exists to make visible'}`);
     }
+    for (const p of unlisted) console.log(`  ${p} (unlisted by decision, not a missing sentence): ${DESCRIPTION_UNLISTED[p]}`);
   } else {
     console.log("\ndescriptions: every product in the door's table carries one");
   }
