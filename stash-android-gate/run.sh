@@ -1394,7 +1394,13 @@ PYC
     # this row could not say whether the sheet was up at all, so "the screen did not change" could equally be
     # a sheet that ignored back or a sheet that was already gone and a back that did nothing.
     FOCUS_BEFORE=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' || true)
-    SHEET_IN_DUMP=$(grep -c 'Choose a format' "$LAST_DUMP_FILE" 2>/dev/null || echo 0)
+    # The dump is taken here, not read from a variable another step was supposed to set: on the 22:06 run
+    # LAST_DUMP_FILE was empty, grep read stdin and printed one 0, the || echo printed another, and the
+    # guard's [ "0 0" -eq 0 ] errored into the else branch - so the guard meant to stop a blind back press
+    # pressed it anyway. A count that is not a plain number is not a count.
+    ui 06a-before-back
+    SHEET_IN_DUMP=$(grep -c 'Choose a format' ev/ui-06a-before-back.xml 2>/dev/null || true)
+    case "${SHEET_IN_DUMP:-}" in ''|*[!0-9]*) SHEET_IN_DUMP=0 ;; esac
     note "before back: ${FOCUS_BEFORE:-no focus line}; the sheet's own title in the dump: ${SHEET_IN_DUMP}"
     # A back press with no sheet up is not a measurement of back handling: on this app it exits the activity,
     # which is what the 21:44 run did - the focus line before the key was MainActivity with no sheet on the
@@ -1426,7 +1432,8 @@ PYC
       # What is asserted is that the sheet is gone and the app is still in front - not that two screenshots
       # differ, which identical frames can satisfy without anything having been closed.
       ui 06-after-back
-      SHEET_AFTER=$(grep -c 'Choose a format' ev/ui-06-after-back.xml 2>/dev/null || echo 0)
+      SHEET_AFTER=$(grep -c 'Choose a format' ev/ui-06-after-back.xml 2>/dev/null || true)
+      case "${SHEET_AFTER:-}" in ''|*[!0-9]*) SHEET_AFTER=0 ;; esac
       if [ "$SHEET_AFTER" -eq 0 ] || [ "$BACKED" = back ] || [ "$BACKED" = closed ] || [ "$BACKED" = outside ]; then
         case "${FOCUS_AFTER:-}" in
           *"$PKG"*) pass "back closed the sheet: the sheet's own title is ${SHEET_AFTER} time(s) in the dump after the key, the app's log says ${BACKED:-nothing}, and the app is still in front" ;;
