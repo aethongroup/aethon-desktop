@@ -161,6 +161,22 @@ for scale in 1.0 1.3; do
       break
     fi
   done
+  # Six of the seven per-locale images came out byte-identical on 15 December 2026: the command reported
+  # success and the app went on drawing English, so "a screenshot per locale" was one screenshot repeated.
+  # Identical images are the app not following the locale, and that is a row nobody measured, not a pass.
+  if [ -s "$OUT/screen-$scale.png" ]; then
+    plain=$(md5sum "$OUT/screen-$scale.png" | cut -d' ' -f1)
+    same=0; seen=0
+    for loc in $LOCALES; do
+      f="$OUT/screen-$scale-$loc.png"
+      [ -s "$f" ] || continue
+      seen=$((seen + 1))
+      [ "$(md5sum "$f" | cut -d' ' -f1)" = "$plain" ] && same=$((same + 1))
+    done
+    if [ "$seen" -gt 0 ] && [ "$same" = "$seen" ]; then
+      nm "every per-locale screen at scale $scale is the same image as the plain one ($same of $seen), so the app did not follow the per-app locale and those rows were not photographed"
+    fi
+  fi
   adb shell cmd locale set-app-locales com.aethon.stash --locales "" >/dev/null 2>&1 || true
   adb shell am force-stop com.aethon.stash >/dev/null 2>&1
   adb shell am start -n com.aethon.stash/.MainActivity >/dev/null 2>&1
@@ -241,7 +257,7 @@ if nowidth:
     sys.exit(3)
 PY
 ); PAIRS_RC=$?
-printf '%s\n' "$PAIRS"
+printf '%s\n' "$PAIRS" | tee -a "$OUT/probe.txt"
 [ "$PAIRS_RC" = 0 ] || { say "COULD-NOT-RUN: the pairs below are not a measurement of every locale - a dump was missing, the field was not found, or a width was never read - so whether the hint fits the field is not answered"; exit 3; }
 say ""
 if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS row(s) went red"; exit 1; fi
