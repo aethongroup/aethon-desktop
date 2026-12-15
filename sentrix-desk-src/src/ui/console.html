@@ -908,7 +908,8 @@ html[data-theme] button:not(.g):not(.tabs *)[aria-disabled="true"] {
      invisible hit area 7px above and below it takes the target to 44px, so what he sees is the desktop
      height and what he touches is a phone-sized target. */
   header button, #authbox button, #tabs button { position: relative }
-  header button::after, #authbox button::after, #tabs button::after {
+  .selwrap { position: relative; display: inline-flex; align-items: center }
+  header button::after, #authbox button::after, #tabs button::after, .selwrap::after {
     content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
   }
 }
@@ -1373,7 +1374,7 @@ const sxPicker=()=>{
  const sel=el('select',{class:'g',translate:'no','aria-label':'Language',style:'margin-inline-start:8px;max-width:9rem',onchange:e=>pick(e.target.value)});
  const opts=['en','ar'].concat(SX_OFFERED.filter(c=>c!=='en'&&c!=='ar').sort((a,b)=>nm(a).localeCompare(nm(b))));
  for(const c of opts){const o=document.createElement('option');o.value=c;o.textContent=c==='ar'?'عربي':nm(c);if(c===cur)o.selected=true;sel.append(o)}
- const h=document.querySelector('header');if(h)h.append(sel);return sel;
+ const h=document.querySelector('header');if(h){const w=el('span',{class:'selwrap'});w.append(sel);h.append(w)}return sel;
 };
 sxResolve().then(()=>{try{sxPicker()}catch(e){}});
 if(TL&&TL!=='en'&&TL!=='ar'){
