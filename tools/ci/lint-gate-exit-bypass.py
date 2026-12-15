@@ -13,6 +13,19 @@ Six instances on 2026-12-15, one shape:
      sentence were reported as silent. The instrument could not see, and it reported what it could not
      see as what the subject did. Re-keying on each step's start and end time is the repair.
 
+And two more of the same, from the same evening, both about this file rather than the tree it reads:
+
+  7. its first run reported eleven bypasses; four of them were self-test assertions - `[ $rc -eq 3 ] || {
+     echo "self-test FAILED..."; }` - which assert that a child exited 3 and pass when it did. Changing
+     those files would have broken four working self-tests to satisfy a rule that never applied to them.
+     The rule now knows an assertion from a bypass;
+  8. and it reported itself as a copy of the adapter, because the marker it searches for is a literal in
+     its own source.
+
+Both were found by opening the file rather than trusting the report. That is the lesson worth keeping:
+the danger is not a lint that is wrong, it is a lint that cannot see and says so in a shape that looks
+like a finding.
+
 Each of those passed because nothing asked the instrument whether it had seen anything. This lint is
 about the last one: tools/release/gate-exit.sh is the single place that turns a gate's 0/1/3/4 into a
 step conclusion, and since 2026-12-15 a 3 is a failing step. The temptation that follows is to put the
