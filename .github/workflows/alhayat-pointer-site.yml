@@ -205,20 +205,44 @@ jobs:
         run: |
           set -e
           cd site-repo
-          curl -fsSL https://alhayat-789.pages.dev/ -o /tmp/live.html
-          curl -fsSL https://alhayat-789.pages.dev/version.json -o /tmp/live.json
-          LP=$(sha256sum /tmp/live.html | cut -d' ' -f1)
-          CP=$(sha256sum site/index.html | cut -d' ' -f1)
-          echo "page: host $LP, tree $CP"
-          test "$LP" = "$CP" || { echo "FAIL: the host serves a page that is not the one this tree holds"; exit 1; }
           python3 - <<'PY'
-          import json
-          live = json.load(open('/tmp/live.json'))
+          import hashlib, json, sys, time, urllib.request
+
+          HOST = 'https://alhayat-789.pages.dev'
+          KEYS = ['versionCode', 'versionName', 'apk', 'sha256', 'size', 'pageStamp']
+          # A deploy is not on the edge the moment the upload returns. Measured 2026-12-15: run
+          # 49589062816 read production 0.36s after the upload and got the whole previous pointer
+          # (2.7.6/20706), then the host served 2.7.7 a minute later. So this waits for the host to
+          # catch up and fails only if it never does - a stopwatch is not a disagreement.
+          WINDOW, EVERY = 90, 10
+
           tree = json.load(open('site/version.json'))
-          keys = ['versionCode', 'versionName', 'apk', 'sha256', 'size', 'pageStamp']
-          bad = [k for k in keys if str(live.get(k)) != str(tree.get(k))]
-          print('pointer on the host: ' + json.dumps(live, separators=(',', ':')))
-          if bad:
-              raise SystemExit('FAIL: the host pointer disagrees with the committed one on ' + ', '.join(bad))
-          print('POINTER LIVE: ' + str(live['versionName']) + ' (' + str(live['versionCode']) + '), ' + str(live['size']) + ' bytes, sha256 ' + str(live['sha256'])[:16] + '..., page stamp ' + str(live['pageStamp']))
+          page = hashlib.sha256(open('site/index.html', 'rb').read()).hexdigest()
+
+          def get(path):
+              with urllib.request.urlopen(HOST + path, timeout=30) as r:
+                  return r.read()
+
+          last = 'nothing was read'
+          for attempt in range(WINDOW // EVERY + 1):
+              try:
+                  live_page = hashlib.sha256(get('/')).hexdigest()
+                  live = json.loads(get('/version.json'))
+                  bad = [k for k in KEYS if str(live.get(k)) != str(tree.get(k))]
+                  if live_page == page and not bad:
+                      print('page: host %s, tree %s' % (live_page, page))
+                      print('POINTER LIVE: %s (%s), %s bytes, sha256 %s..., page stamp %s' % (
+                          live.get('versionName'), live.get('versionCode'), live.get('size'),
+                          str(live.get('sha256'))[:16], live.get('pageStamp')))
+                      sys.exit(0)
+                  last = ('page host %s / tree %s; pointer on the host: %s; disagrees on %s'
+                          % (live_page, page, json.dumps(live, separators=(',', ':')),
+                             ', '.join(bad) if bad else 'nothing'))
+              except Exception as e:
+                  last = 'the host could not be read: %r' % (e,)
+              if attempt < WINDOW // EVERY:
+                  time.sleep(EVERY)
+          print('FAIL: the host never served what this tree holds, %ds after the deploy.' % WINDOW)
+          print('  ' + last)
+          sys.exit(1)
           PY
