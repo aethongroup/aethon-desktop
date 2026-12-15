@@ -408,6 +408,19 @@ jobs:
         # different asset must each stop the run rather than write a rule the two layers disagree about.
         run: node tools/release/derive-downloads.mjs --self-test
 
+      - name: The router's tag families are the ones the record names
+        # The parity table used to be a second hand-kept copy of the families the router resolves from, and a
+        # comparison between the two refused a generation when they drifted. Deriving parity from the router
+        # would have made that comparison compare an object with itself, so the families are recorded in
+        # tools/release/router-families.json instead - a file that can disagree - and this step is where it is
+        # compared, in both directions: a record older than the router fails, and a record still carrying a
+        # family the router has dropped fails, each naming the command that regenerates it.
+        #
+        # Here rather than inside derive-downloads' self-test, where it was first written and never ran: the
+        # self-test's scope does not reach that block, and a check nobody calls is a comment with a file
+        # extension. Proved by deleting lucid from the record and watching this step fail.
+        run: node tools/release/router-families.mjs --check
+
       # The visibility read costs two API calls a repo and this account has no card behind it, so the
       # budget is whatever GitHub gives it. A failed read is no longer a reason to refuse the table - the
       # rows it affects say UNKNOWN - but an answer read an hour ago is still an answer, and this keeps the
