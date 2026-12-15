@@ -40,9 +40,10 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
-  # Called by hygiene-full.yml, the hourly run that no push can cancel. The gates below are the per-push
-  # verdict; the full run needs the same set inside a run that is guaranteed to finish, so it calls this file
-  # rather than keeping a second copy of these steps that would drift.
+  # Called by hygiene-full.yml, the hourly run that no push can cancel. Two costs, two jobs: a push run reads
+  # only the files the push changed and never cancels, and the full run carries every whole-tree gate. The
+  # full run needs the same set inside a run that is guaranteed to finish, so it calls this file rather than
+  # keeping a second copy of these steps that would drift.
   workflow_call:
 
 permissions:
@@ -52,13 +53,17 @@ jobs:
   gate-rules:
     name: The gate rules live in one file, and a lane that keeps its own copy says so
     concurrency:
-      # Cancelled when superseded, but only on a push. Seven lanes committed to main inside twenty
-      # minutes on 2026-12-12 and each one started a full run of this job: the seventh covers the other
-      # six, because main is linear and the newest tree contains every earlier commit. A pull request is
-      # the case the no-cancel rule was written for - a cancelled check there means a merge was never
-      # checked - so the expression keeps that: never cancel a PR, always supersede a push.
+      # Never cancels. It used to supersede itself on a push, on the argument that the newest tree covers
+      # every earlier commit - true, and still not a verdict on the earlier commit. Measured 2026-12-15:
+      # on a repository taking a push every couple of minutes every push-triggered run of this workflow
+      # died cancelled, so the per-push gate never reported anything while looking like it did. A push no
+      # longer runs this job at all (the hourly full run and pull requests do), and the group keeps its
+      # no-cancel intent for the runs that remain.
       group: gate-rules-${{ github.ref }}-${{ github.event_name }}
-      cancel-in-progress: ${{ github.event_name == 'push' }}
+      cancel-in-progress: false
+    # Whole-tree lints, so a push does not run them: a push run reads the files it changed. The hourly
+    # full run is the gate over the whole tree, and a pull request is where a whole-tree answer belongs.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -264,10 +269,14 @@ jobs:
         run: node tools/release/desk-requires-resolve.mjs
 
   touched:
-    name: The files this push changed, and the two lints that read them
+    name: The files this push changed, through the lints that read them
     concurrency:
-      group: hygiene-push-${{ github.ref }}-${{ github.event_name }}
-      cancel-in-progress: true
+      # Keyed on the run, so a later push cannot cancel this one. Keyed on the ref, every push superseded
+      # the previous push's run - and on this repository that meant every push run ended cancelled, which
+      # reports nothing while looking like a report. This job is now seconds of work over the changed
+      # files, so there is nothing worth cancelling.
+      group: hygiene-push-${{ github.run_id }}
+      cancel-in-progress: false
     # Anything but a pull request. A pull request is the case this job's lints are not scoped for - they read
     # the whole tree - and a scheduled or called run has no push to diff against, which the step already handles
     # by treating every file as in scope. Leaving the schedule out meant the daily sweep ran these lints on
@@ -349,29 +358,44 @@ jobs:
           fi
           python3 tools/ci/lint-continuation-comments.py "${FILES[@]}"
       - name: The shell-declaration lint still catches a planted case
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         run: python3 tools/ci/lint-shell-declarations.py --self-test
       - name: Every bash body on a Windows-capable job declares its shell
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # Whole-tree, and deliberately: the lint reads every workflow file and takes seconds. Scoping it to
         # changed files would miss a job that a changed file's shell declaration now covers.
         run: python3 tools/ci/lint-shell-declarations.py
       - name: The workflow-shape lint still catches a planted case
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         run: python3 tools/ci/lint-workflow-shape.py --self-test
       - name: Every workflow in the tree parses, and carries no key the schema rejects
-        # Whole-tree on every push. It is the cheapest check here - 441 files in about three seconds - and it
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
+        # Whole-tree, and carried by the full run rather than by a push. It is the cheapest check here - 441 files in about three seconds - and it
         # guards the worst outcome: a workflow that does not parse cannot be dispatched at all, so the lane it
         # belongs to stops running with no failed run to look at. On 11 December a scripted edit joined the job
         # name onto the jobs: line in 41 PRISM files and those lanes were dead until another lane's check found
-        # them, because this lint ran only in the full sweep, which was minutes behind the push.
+        # them. That is why it was once moved onto every push. On 2026-12-15 it moved back: on a repository
+        # taking a push every couple of minutes, every push run died cancelled before reaching it, so the
+        # per-push placement produced no verdict at all - the shape this file exists to refuse. The hourly run
+        # now carries it, and tools/ci/record-superseded-runs.sh names the run that covered a commit.
         run: python3 tools/ci/lint-workflow-shape.py
 
       - name: The Worker host is written once, in a variable, and nowhere else
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # The lint that keeps DL_WORKER_HOST from drifting back into fifteen files. It reads the whole
-        # tree in about four seconds, so it is not scoped to the changed files: a file that stops
+        # tree in about four seconds, so it is not scoped to changed files: a file that stops
         # naming the host is as much a violation as one that starts.
         run: node .github/scripts/no-literal-worker-host.mjs .
       # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
       # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
       - name: Every file in a served tree is tracked, or ignored, and nothing is left undeclared
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # Measured 2026-12-14: cortex/site-src/public held 104 generated i18n/<code>.js packs that the page loads
         # as script tags. They ship, they are generated so they are not tracked, and nothing ignored them - so
         # they were outside the build id (which hashes the tracked bytes) and the deploy check would have refused
@@ -383,6 +407,8 @@ jobs:
         run: node tools/ci/lint-served-tree-declarations.mjs
 
       - name: A committed build id is debt in a list that can only shrink
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # A number in the tree that the build overwrites is a lie waiting to be read, and four carriers
         # agreeing on the same stale number make the mistake look verified - which is what CORTEX had:
         # v3910393 in the page meta, sw.js CACHE, version.json and manifest-files.json while the deploy
@@ -395,18 +421,26 @@ jobs:
           node tools/release/no-hand-written-build-id.mjs .
 
       - name: The parse check still catches a workflow GitHub would refuse to load
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         run: node tools/ci/lint-workflow-parse.mjs --self-test
       - name: Every workflow file parses, and uses only the contexts its position allows
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # 2026-12-11: a job-level `env: X: ${{ runner.temp }}` made desktop-assemble-smoke.yml stop
         # loading. Nothing went red - each push created a run with zero jobs and the file path as its
         # name, which reads as queue depth. This is the check that would have refused it before the push.
         run: node tools/ci/lint-workflow-parse.mjs
       - name: The fixture-coverage check still catches a rule added without a fixture
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         run: python3 tools/ci/lint-fixture-coverage.py --self-test
       - name: No gate gained a rule without a fixture that must fail it
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # Green on today's tree and red only on a rule added without a case, so it cannot be noisy - that is
         # the one shape worth blocking a push for. It prints the count of gate files with no self-test at all
-        # on every run: 121 today. That number is the debt, and a number printed on every push is a number
+        # on every run: 121 today. That number is the debt, and a number printed on every run is a number
         # somebody eventually lowers; a number in a file nobody opens is not.
         run: python3 tools/ci/lint-fixture-coverage.py
       - name: The job-timeout rule still names a job with no timeout
@@ -414,7 +448,7 @@ jobs:
         # SKIPPED because an earlier lint in the same job failed, so the answer to "does every job declare a
         # timeout" was unknown while the run's summary said red. A step skipped because the one before it was
         # red has told you nothing, and its absence looks exactly like its success.
-        if: always()
+        if: always() && github.event_name != 'push'
         run: python3 tools/ci/lint-job-timeouts.py --self-test
       - name: Every job declares a timeout, or is a recorded pre-existing gap
         # A job with no timeout-minutes can sit in progress forever, and a run in progress looks exactly like a
@@ -422,7 +456,7 @@ jobs:
         # release behind while nothing alerted. 313 jobs were already without one when this rule was written;
         # they are recorded in tools/ci/job-timeouts-baseline.json, so this reds on a new job without a timeout
         # and on a recorded job that has since gained one (the baseline may only shrink).
-        if: always()
+        if: always() && github.event_name != 'push'
         run: python3 tools/ci/lint-job-timeouts.py
       - name: A web tree whose bytes changed carries a stamp that is that tree
         # CORTEX served a stale title and a stale build stamp for hours on 11 Dec because c5ab5e3c2 changed the
@@ -462,8 +496,12 @@ jobs:
           esac
           exit $rc
       - name: The keystore-environment check still catches a job that reads a keystore without declaring it
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         run: python3 tools/ci/lint-keystore-environment.py --self-test
       - name: Every job that reads a signing keystore declares the signing environment
+        # A push run reads only what it changed; the hourly full run carries this one.
+        if: github.event_name != 'push'
         # 2026-12-11: the lanes moved their keystore secrets into an environment called `signing`, whose only
         # protection is a main-only branch policy. A job reads an environment secret only when it declares the
         # environment, and the same names still exist at repository scope, so a job that forgets signs green with
@@ -474,6 +512,8 @@ jobs:
 
   desk-copy:
     name: The desktop shell's copy of the site is the site build
+    # Whole-tree, so the hourly full run and pull requests carry it; a push run reads only what it changed.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -494,10 +534,11 @@ jobs:
       contents: read
       statuses: write
     concurrency:
-      # Same rule as gate-rules above, for the same reason: a superseded push run is a run whose answer
-      # the next commit already carries. A pull request run is never cancelled.
+      # Never cancels: this job's whole output is a record of runs that were cancelled, and a cancelled
+      # record of a cancellation is nothing. The group stays keyed on the ref so two of these serialise
+      # instead of racing to write the same status.
       group: hygiene-coverage-${{ github.ref }}-${{ github.event_name }}
-      cancel-in-progress: ${{ github.event_name == 'push' }}
+      cancel-in-progress: false
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # Ten, not five: since the split this job reads both workflows' runs, and on 2026-12-11 the backlog
