@@ -125,12 +125,23 @@ STUB
       ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" STUB_MODE=hang STUB_KILLS="$hangs" \
       STUB_COUNT="$count" bash "$0" >"$log" 2>&1 || rc=$?
     if [ "$rc" = "$expected_rc" ] && [ "$(cat "$count")" = "$calls" ] && \
-      grep -q 'UNMEASURED try 1.*retrying this slot once' "$log" && grep -qF "$summary" "$log"; then
+      grep -q 'UNMEASURED try 1.*retrying this slot once' "$log" && grep -qE '^  slot [0-9]+/[0-9]+: ' "$log" && grep -qF "$summary" "$log"; then
       echo "PASS self-test: $label (exit $rc, $calls calls): $(grep '^first installs:' "$log")"
     else echo "SELF-TEST FAIL: $label exited $rc with $(cat "$count") calls"; cat "$log"; bad=1; fi
   }
   timeout_rule 'one hang then measured pass' 0 1 3 'first installs: 2 of 2 measured and passed, 0 unmeasured, 0 failed'
   timeout_rule 'two hangs leave the slot unmeasured and block publish' 3 2 3 'first installs: 1 of 2 measured and passed, 1 unmeasured, 0 failed'
+  # The budget. A spent budget must name every slot it did not reach and refuse, rather than run on into the
+  # job's ceiling and end `cancelled`; and it must not touch the device at all once it is spent.
+  rc=0; count="$dir/count-budget"
+  env PATH="$dir/bin:$PATH" BUDGET_SECONDS=0 ATTEMPT_TIMEOUT=1 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" \
+    ATTEMPTS=2 MANIFEST="$dir/manifest" PROOF="$dir/proof" STUB_MODE=hang STUB_KILLS=9 STUB_COUNT="$count" \
+    bash "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 3 ] && [ "$(cat "$count" 2>/dev/null || echo 0)" = "0" ] && \
+    [ "$(grep -cE '^  slot [0-9]+/4: NOT REACHED' "$dir/out")" = "4" ] && \
+    grep -qF 'first installs: 0 of 4 measured and passed, 0 unmeasured, 0 failed, 4 not reached (0s budget)' "$dir/out"; then
+    echo "PASS self-test: a spent budget names all four slots NOT REACHED, touches no device, and refuses (exit 3)"
+  else echo "SELF-TEST FAIL: the budget case exited $rc with $(cat "$count" 2>/dev/null || echo 0) calls; said: $(grep -E 'first installs:|NOT REACHED' "$dir/out" | tail -2)"; bad=1; fi
   # The declared launcher. Matching proceeds; a different one is refused by name rather than measured.
   mkdir -p "$dir/bin3"
   printf '#!/bin/bash\ncase "$*" in *getprop*) echo 1;; *resolve-activity*) echo com.android.launcher3/.uioverrides.QuickstepLauncher;; esac\nexit 0\n' > "$dir/bin3/adb"; chmod +x "$dir/bin3/adb"
@@ -196,36 +207,61 @@ fi
 failed=0
 passed=0
 unmeasured=0
+unreached=0
 KILLS=()
 unresolved_timeouts=0
+TOTAL=$((ATTEMPTS * 2))
+slot=0
+# THE STEP'S OWN BUDGET, because the job has one too and being killed by it is the least useful verdict
+# there is: a cancelled job says nothing about whether the app installed, whether the instrument hung, or
+# whether the harness gave up. Measured 2026-12-15: with one retry per hung slot, three or four hangs reach
+# the job's 45-minute ceiling, and that run would have ended `cancelled`. So the step stops itself, names
+# every slot it did not reach, and exits 3 under the same rule as a second timeout - no unmeasured slot
+# publishes unless it is a named death of a process outside the app.
+LOOP_START=$(date +%s)
+# 2400s, not 1200: the run that first used the retry took 33 minutes for its forty slots (8 hangs, each
+# 180s plus a retry that passed), so a 20-minute budget would have refused a run that measured everything
+# and passed. The budget exists to end the step before the job's own ceiling does, not to guess how long a
+# healthy run takes, so it sits under that ceiling with room, and the job's ceiling moves out to leave it
+# room to fire.
+BUDGET=${BUDGET_SECONDS:-2400}
+echo "budget: ${BUDGET}s for $TOTAL slots; a slot this does not reach is named NOT REACHED and refuses the publish"
 for apk in "$APK_STORE" "$APK_FULL"; do
   [ -f "$apk" ] || cannot "no APK at $apk"
   pkg=$($MANIFEST "$apk" 2>/dev/null | awk '$1=="package"{print $2}')
   [ -n "$pkg" ] || cannot "could not read the package name out of $apk"
   echo "=== $(basename "$apk"): $ATTEMPTS true first installs of $pkg"
   for n in $(seq 1 "$ATTEMPTS"); do
+    slot=$((slot + 1))
+    # A slot the budget did not reach is named as such, one line per slot, so the artifact carries the
+    # partial story even when the budget runs out: a summary that never arrives says nothing at all.
+    if [ $(( $(date +%s) - LOOP_START )) -ge "$BUDGET" ]; then
+      echo "  slot $slot/$TOTAL: NOT REACHED - the step's ${BUDGET}s budget was spent before this slot, so it was not measured"
+      unreached=$((unreached + 1))
+      continue
+    fi
     # A first install is one with nothing to update over, so the package is removed before every attempt.
     adb uninstall "$pkg" >/dev/null 2>&1 || true
     rc=0
     out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1) || rc=$?
     if [ "$rc" = 124 ]; then
-      echo "  attempt $n ($(basename "$apk")): UNMEASURED try 1 - DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s; retrying this slot once"
+      echo "  slot $slot/$TOTAL: UNMEASURED try 1 - DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s; retrying this slot once"
       printf '%s\n' "$out" | sed 's/^/    /'
       adb uninstall "$pkg" >/dev/null 2>&1 || true
       rc=0
       out=$(timeout "${ATTEMPT_TIMEOUT:-180}" bash "$PROOF" --apk "$apk" --settle 4 2>&1) || rc=$?
       if [ "$rc" = 124 ]; then
-        reason="attempt $n ($(basename "$apk")): UNMEASURED - both tries DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s each"
+        reason="slot $slot/$TOTAL: UNMEASURED - both tries DID NOT FINISH within ${ATTEMPT_TIMEOUT:-180}s each"
         echo "  $reason"
         printf '%s\n' "$out" | sed 's/^/    /'
         unmeasured=$((unmeasured + 1))
         unresolved_timeouts=$((unresolved_timeouts + 1))
         continue
       fi
-      echo "  attempt $n ($(basename "$apk")): retry finished (exit $rc)"
+      echo "  slot $slot/$TOTAL: retry finished (exit $rc)"
     fi
     if [ "$rc" = 0 ]; then
-      echo "  attempt $n: PASS - $(echo "$out" | tail -1)"
+      echo "  slot $slot/$TOTAL: PASS - $(echo "$out" | tail -1)"
       passed=$((passed + 1))
     else
       # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
@@ -252,12 +288,12 @@ for apk in "$APK_STORE" "$APK_FULL"; do
           KILLS+=("attempt $n ($(basename "$apk")): $dep")
         else
           failed=$((failed + 1))
-          echo "  attempt $n: could not be measured AND the log names no process outside $pkg that killed it, so it counts as a failure"
+          echo "  slot $slot/$TOTAL: could not be measured AND the log names no process outside $pkg that killed it, so it counts as a failure"
         fi
       else
         failed=$((failed + 1))
       fi
-      echo "  attempt $n: $([ "$rc" = 3 ] && echo "COULD NOT MEASURE" || echo FAIL) (exit $rc)"
+      echo "  slot $slot/$TOTAL: $([ "$rc" = 3 ] && echo "COULD NOT MEASURE" || echo FAIL) (exit $rc)"
       # The whole attempt, not its last two lines: the lines that decide which side is wrong -
       # "launchable activity:", "foreground:", "Status: ok" - are exactly the ones a tail cuts.
       printf '%s\n' "$out" | sed 's/^/    /'
@@ -266,12 +302,11 @@ for apk in "$APK_STORE" "$APK_FULL"; do
   done
 done
 
-TOTAL=$((ATTEMPTS * 2))
 # Measured-and-passed is what is left after the attempts that could not be measured AND the ones that
 # were measured and failed. Run 49420042820 printed "40 of 40 measured and passed, 0 unmeasured, 1
 # failed" - a line that contradicts itself - because this subtraction counted a failed attempt as a pass.
 # A summary that overstates what happened is worse than no summary: it is the one line a reader trusts.
-MEASURED=$((TOTAL - unmeasured - failed))
+MEASURED=$((TOTAL - unmeasured - failed - unreached))
 
 # The rule, and it is this narrow on purpose:
 #   a publish proceeds when every attempt that was measured passed, and every attempt that was not measured
@@ -284,12 +319,15 @@ MEASURED=$((TOTAL - unmeasured - failed))
 # MEASURE for the whole build rather than a pass with a footnote. A measured failure is never covered by
 # this, and an attribution is never inferred - an unmeasured attempt whose log names nothing counts as a
 # failure, above.
-echo "first installs: $MEASURED of $TOTAL measured and passed, $unmeasured unmeasured, $failed failed"
+echo "first installs: $MEASURED of $TOTAL measured and passed, $unmeasured unmeasured, $failed failed$([ "$unreached" -gt 0 ] && echo ", $unreached not reached (${BUDGET}s budget)")"
 for k in ${KILLS[@]+"${KILLS[@]}"}; do echo "  unmeasured, attributed: $k"; done
 
 if [ "$failed" -gt 0 ]; then
   echo "FAIL: $failed first install(s) out of $TOTAL did not install, start or stay in front"
   exit 1
+fi
+if [ "$unreached" -gt 0 ]; then
+  cannot "$unreached of $TOTAL slots were never measured: the step's ${BUDGET}s budget was spent before them, so the instrument, not the build, is what ran out. The publish policy allows no unmeasured slot that is not a named death of a process outside the app"
 fi
 if [ "$unresolved_timeouts" -gt 0 ]; then
   cannot "$unresolved_timeouts of $TOTAL first-install slots timed out twice - the instrument cannot distinguish a hang from a launch stall; the publish policy tolerates no unresolved timeouts"

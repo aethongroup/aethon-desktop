@@ -58,7 +58,11 @@ jobs:
     # applies the branch restriction, and it becomes the only source when those copies are removed.
     environment: signing
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 60, not 45: the install step now retries a hung slot once, and the first run with that retry took
+    # 33 minutes for its forty slots. The step's own 2400s budget is what must fire first, so the ceiling
+    # sits far enough above it that a slow instrument ends as a named could-not-measure and not as a
+    # cancelled job, which says nothing about the app or the instrument.
+    timeout-minutes: 60
     # The tag the guard decided lives in this job's environment, and an environment does not cross a job
     # boundary - only a job output does. close-the-door needs the same string, so it is exported here
     # rather than re-derived there, which is how the two would drift.
