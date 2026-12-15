@@ -1878,6 +1878,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        UpdateAnnouncer.announce(this); // the app is the new version; say so here
         Log.i(TAG, "lifecycle resume");
         // Coming back from the camera, the picker or the settings page: the
         // bars are hidden again here, so the store is full screen every time it
