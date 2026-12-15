@@ -120,7 +120,10 @@ jobs:
           echo "--- apksigner stdout ---"; cat /tmp/certs.txt || true
           echo "--- apksigner stderr ---"; cat /tmp/certs.err || true
           echo "--- what the APK carries under META-INF ---"; unzip -l "$APK" 'META-INF/*' | tail -8 || true
-          DIGEST=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/certs.txt | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
+          # Two shapes, because apksigner prints either: "Signer #1 certificate SHA-256 digest: ..." on some
+          # builds and "V2 Signer: certificate SHA-256 digest: ..." on this one (measured 2026-12-15, run
+          # 49603196802). The APK was signed with the right key both times; the parse was the thing that failed.
+          DIGEST=$(sed -n -E 's/^(Signer #[0-9]+|V[0-9]+ Signer): certificate SHA-256 digest: //p' /tmp/certs.txt | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
           test -n "$DIGEST" || { echo "FAIL: apksigner printed no certificate digest, so what signed these bytes is not known - the output above is what it did say"; exit 1; }
           echo "signing certificate SHA-256: $DIGEST"
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
