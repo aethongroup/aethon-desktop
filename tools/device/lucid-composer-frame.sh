@@ -53,20 +53,52 @@ shot() { # name
 
 echo "== empty"
 sleep 3
+# A first launch puts Android's own notification prompt over the middle of the screen. It is not the
+# composer and it eats the tap, so it is answered the way a person answers it before the frame.
+if adb shell uiautomator dump /sdcard/ui-first.xml >/dev/null 2>&1 && adb pull /sdcard/ui-first.xml "$OUT/ui-first.xml" >/dev/null 2>&1; then
+  if grep -q "DON.T ALLOW" "$OUT/ui-first.xml" 2>/dev/null; then
+    XY=$(python3 - "$OUT/ui-first.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+r = ET.parse(sys.argv[1]).getroot()
+for n in r.iter('node'):
+    t = (n.get('text') or '').replace('’', "'")
+    if "DON'T ALLOW" in t:
+        b = n.get('bounds')
+        l, tp = b.split('][')[0].strip('[').split(',')
+        rr, bo = b.split('][')[1].strip(']').split(',')
+        print((int(l) + int(rr)) // 2, (int(tp) + int(bo)) // 2)
+        break
+PY
+)
+    if [ -n "${XY:-}" ]; then
+      adb shell input tap $XY >/dev/null 2>&1
+      echo "   answered the notification prompt at $XY"
+      sleep 2
+    fi
+  fi
+fi
 shot composer-empty
 
 echo "== typing into the composer"
 # The composer is at the bottom of the page. Tap where it is, then type: no JS bridge is added to
 # the release APK for this, so the input path is the same one a thumb uses.
 if [ -n "${W:-}" ] && [ -n "${H:-}" ]; then
-  adb shell input tap $((W / 2)) $((H - 150)) >/dev/null 2>&1
-  sleep 1
-  adb shell input text "hello" >/dev/null 2>&1
+  # The composer is a capsule across the bottom of the page. Its centre, from the frame the empty
+  # shot just took, is about 62% across and 78% down - a ratio rather than a pixel guess, because the
+  # first attempt tapped 150px above the bottom edge, which on this image is the system's gesture
+  # area, and the text never reached the field.
+  adb shell input tap $((W * 62 / 100)) $((H * 78 / 100)) >/dev/null 2>&1
   sleep 2
+  if adb shell uiautomator dump /sdcard/ui-focus.xml >/dev/null 2>&1 && adb pull /sdcard/ui-focus.xml "$OUT/ui-focus.xml" >/dev/null 2>&1; then
+    if grep -q 'focused="true"' "$OUT/ui-focus.xml"; then
+      echo "   the page has focus; typing"
+      adb shell input text "hello" >/dev/null 2>&1
+      sleep 2
+    else
+      echo "   COULD NOT FOCUS: nothing in the page took focus after the tap, so no text was typed"
+    fi
+  fi
   shot composer-text
-  adb shell input keyevent 4 >/dev/null 2>&1   # put the keyboard away so the composer is not hidden by it
-  sleep 1
-  shot composer-text-nokb
 else
   echo "COULD-NOT-RUN: the screen size could not be read, so there was nowhere to tap"
 fi
