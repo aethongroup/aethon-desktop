@@ -522,6 +522,23 @@ jobs:
           TREEOPEN=$(grep -oE "eon-open\.js\?v=[0-9a-f]{8}" eon-android-src/www/index.html | head -1)
           test -n "$TREEOPEN" || { echo "FAIL: the tree's index does not load the opening screen"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -qF "$TREEOPEN" || { echo "FAIL: the packaged index does not load the opening screen ($TREEOPEN)"; exit 1; }
+
+          # The sign-in handler and the two hosts it needs. Without the handler the page has no
+          # window.DatumOAuth, the shared sign-in return's own guard turns the interception into a
+          # silent no-op, and the app starts a sign-in it cannot finish - the state EON shipped in
+          # until 15 Dec. Read from the pin, so the query string moves with the hash and not by hand.
+          PIN=$(python3 -c "import json;d=json.load(open('tools/release/datum-oauth.pin.json'));print(d['url']+'?v='+d['v'])")
+          unzip -p "$APK" assets/public/index.html | grep -qF "$PIN" \
+            || { echo "FAIL: the packaged index does not load the sign-in handler ($PIN)"; exit 1; }
+          unzip -p "$APK" assets/capacitor.config.json > /tmp/eon-cap.json \
+            || { echo "FAIL: the APK carries no assets/capacitor.config.json, so nothing can say which hosts the WebView allows"; exit 1; }
+          for host in datumhq.pages.dev aethon-eon.pages.dev; do
+            grep -q "\"$host\"" /tmp/eon-cap.json \
+              || { echo "FAIL: allowNavigation does not list $host, so the WebView hands that host to the browser: $(cat /tmp/eon-cap.json)"; exit 1; }
+          done
+          unzip -p "$APK" "classes*.dex" | grep -aq "com/aethon/capacitor/signin/SigninReturnPlugin" \
+            || { echo "FAIL: the dex carries no SigninReturnPlugin, so nothing intercepts the callback"; exit 1; }
+          echo "sign-in: handler in the packaged index, both hosts allowed, the component in the dex"
           # The worker inside the APK must be stamped for the APK's own index: its cache
           # name must be eon-<version>-<8 hex>, and its precache list must name the same
           # asset URLs the packaged page asks for. A worker that precaches nothing the page
