@@ -163,7 +163,20 @@ def _version_sources(webdir, product):
     # carries a version.json can have its id moved by this.
     vj = os.path.join(webdir, "version.json")
     if not os.path.exists(vj):
-        out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), "package.json"))
+        # The tree the version is read from is the SOURCE tree, which is not always webdir: stamp-build.mjs
+        # derives the id of a staged output directory (--from-tree out) while the files that belong in it come
+        # from the source tree (--file-list-from src). package.json is beside the source's public/, so that is
+        # where this looks when a file list is given.
+        # The source tree is named either as the tree itself or as its public/ directory, depending on the
+        # caller, so both are tried - and webdir's own parent last. A candidate that is not there is skipped;
+        # the version is still required, so a tree with no package.json anywhere still refuses.
+        for d in (os.path.abspath(FILE_LIST_FROM) if FILE_LIST_FROM else None,
+                  os.path.dirname(os.path.abspath(FILE_LIST_FROM)) if FILE_LIST_FROM else None,
+                  os.path.dirname(os.path.abspath(webdir))):
+            if d:
+                cand = os.path.join(d, "package.json")
+                if os.path.exists(cand):
+                    out.append(cand)
     out.append(vj)
     return out
 
