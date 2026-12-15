@@ -18,12 +18,18 @@ on:
     # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
     # to every branch.
     branches: [main]
+    # Any pack, in any product, because a pack is where the defect enters. Measured 2026-12-15: a label added
+    # to LUCID's ar-EG.js made the pack valid JavaScript and invalid JSON, this workflow's paths list named
+    # LUCID only, and the same edit in any other product's packs would have been invisible here too. The
+    # LUCID deploy found it instead, at 28191c3. The parse rule now runs where the packs are.
     paths:
-      - 'lucid-web/i18n-src.json'
-      - 'lucid-web/i18n.js'
-      - 'lucid-web/i18n/**'
-      - 'lucid-web/lucid-union.js'
+      - '**/i18n/**'
+      - '**/i18n-src.json'
+      - '**/i18n.js'
+      - '**/lucid-union.js'
+      - '**/*-packs.json'
       - 'tools/release/i18n-key-parity.mjs'
+      - 'tools/release/i18n-placeholders.mjs'
       - '.github/workflows/i18n-key-parity.yml'
 
 
@@ -53,6 +59,10 @@ jobs:
         run: node tools/release/i18n-key-parity.mjs
       # The placeholder rule is shared by every product that translates a string, so the rule itself is
       # proved here: a green from a checker nobody has watched fail is not evidence that it can fail.
+      # The parse rule, proved the same way as the others: plant the shape that broke ar-EG (a trailing comma,
+      # valid JS and invalid JSON) in a throwaway copy of the tree and require this check to name the pack.
+      - name: A pack that does not parse is refused, and named
+        run: node tools/release/i18n-key-parity.mjs --parse-fault
       - name: The placeholder rule refuses what it exists for
         run: node tools/release/i18n-placeholders.mjs --self-test
       # A green that cannot go red is decoration. Plant a key nothing carries and this check has to name it
