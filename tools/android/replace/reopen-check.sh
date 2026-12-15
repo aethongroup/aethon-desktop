@@ -99,12 +99,23 @@ say "installed versionName before: ${BEFORE:-unread}"
 DATA_BEFORE=$(data_size "$PKG")
 say "the app's data directory before the replacement: ${DATA_BEFORE} KB"
 
+adb logcat -c >/dev/null 2>&1 || true
+T_LAUNCH=$(date +%s)
 launch_app "$PKG"
 BEFORE_FRONT=$(wait_front "$PKG" ${LAUNCH_SECONDS:-90})
-say "the app in front before the replacement: $BEFORE_FRONT"
+LAUNCH_TOOK=$(( $(date +%s) - T_LAUNCH ))
+say "the app in front before the replacement: $BEFORE_FRONT (watched for ${LAUNCH_TOOK}s)"
 case "$BEFORE_FRONT" in
   yes*) : ;;
-  *) line "NOT RUN: REOPEN $LABEL $PKG ${BEFORE:-?} - the app never came to the front before the replacement ($BEFORE_FRONT), so the state a person updates from was never reached and nothing about the product was measured (the guest, not the app: run it again)"; exit 78 ;;
+  *)
+    # A launch that did not happen is the one case where the seconds are the whole evidence: keep the log of
+    # them, and what the launcher was told, so the next reader does not have to guess whether the guest was
+    # slow, blind, or told to start something that is not there.
+    logcat_now "$OUT/logcat-launch.txt"
+    say "the launch window's log: logcat-launch.txt ($(wc -l < "$OUT/logcat-launch.txt" 2>/dev/null || echo 0) line(s))"
+    say "what the launcher was told: $(tr '\n' ' ' < "$OUT/launch-monkey.txt" 2>/dev/null | cut -c1-200)"
+    line "NOT RUN: REOPEN $LABEL $PKG ${BEFORE:-?} - the app never came to the front before the replacement ($BEFORE_FRONT, watched for ${LAUNCH_TOOK}s), so the state a person updates from was never reached and nothing about the product was measured (the guest, not the app: run it again; logcat-launch.txt in this run's evidence is what the guest logged while it was watched)"
+    exit 78 ;;
 esac
 sleep "${SETTLE_SECONDS:-8}"
 
