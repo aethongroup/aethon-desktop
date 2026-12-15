@@ -90,3 +90,11 @@ prints it. It refuses a NOT RUN line, a missing or empty file, anything that doe
 any run whose log carries an INJECTED FAULT line - the fault this gate can be told to make on purpose with
 `GATE_INJECT_LAUNCH_FAULT=1` (the workflow input `inject_launch_fault`) so the NOT RUN path can be proved. The
 row is the record of what was measured, and the one thing it must never contain is something that was not.
+
+The same defect has a second home, and it was found the same night. The LUCID device gate's summary step had a
+comment saying it existed so that "a gate that could not measure reads as 3 with its own sentence rather than
+as an ordinary red", and code that handed the translator the summariser's return code instead of the gate's -
+so every outcome arrived as a pass, and one run carried "NOT RUN (exit 78)" and "gate: the LUCID device gate
+passed" two lines apart. The comment described the intent, the code did something else, and nothing compared
+the two, which is exactly the shape of a row claiming a verdict a run never gave. `tools/ci/lint-gate-exit-code.py`
+now asks that question of every gate-exit.sh call in every workflow, and runs in the hygiene checks.
