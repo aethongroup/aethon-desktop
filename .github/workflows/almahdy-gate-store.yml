@@ -1,0 +1,132 @@
+name: Al-Mahdy gate store
+# A store of its own for the emulator gate.
+#
+# The gate measures an installed app: it signs in through the page's own form, then judges the back
+# button, the nav bar, a control tap, the camera's tap and chooser, and the app's mode. On 2026-12-15
+# run 49575493246 that produced "COULD-NOT-MEASURE - 9 row(s) this machine cannot resolve, 20 passed,
+# 0 failed" and every one of the nine was the same cause: there is no fixture account, so the page
+# signed nobody in. The store has no sign-up path an outsider may use - /api/state, /api/count and
+# /api/users all answer 401, and /api/fresh is the only bootstrap and it wipes the store it runs on.
+#
+# So the gate gets a store that is its own: a preview Pages project with its own D1 and KV, wiped and
+# reseeded by /api/fresh, whose owner account IS the fixture. That means a gate can never need a
+# person's production PIN, and can never touch the day-job data - not by accident and not by a wrong
+# variable, because it is a different store entirely.
+#
+# What it needs: ALMAHDY_REPO_TOKEN (exists) to read the product, and CLOUDFLARE_API_TOKEN with Pages,
+# D1 and KV write on the account. If any of those is missing the run says which and creates nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      pin:
+        description: 'PIN for the gate store owner. Never printed; set once and reused by every gate run.'
+        required: true
+        type: string
+      name:
+        description: 'Name of the gate store owner account'
+        required: false
+        default: 'fixture-gate'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: almahdy-gate-store
+  cancel-in-progress: false
+jobs:
+  store:
+    name: Create or refresh the gate store, and seed its owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT: almahdy-store-gate
+      CF_ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+      CF_API: https://api.cloudflare.com/client/v4
+    steps:
+      - name: The credentials this needs are present
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          REPO: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+        run: |
+          set -e
+          [ -n "$CF" ] || { echo "COULD-NOT-RUN: secrets.CLOUDFLARE_API_TOKEN is not set, so no project, database or namespace can be created"; exit 3; }
+          [ -n "$REPO" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_REPO_TOKEN is not set, so the product tree cannot be read"; exit 3; }
+          umask 077
+          printf '%s' "$CF" > "$RUNNER_TEMP/cf"
+          echo "TOK=$RUNNER_TEMP/cf" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+      - name: Check out the product
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/almahdy
+          ref: main
+          path: almahdy
+          token: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+
+      - name: The project, its database and its namespace - created once, then reused
+        shell: bash
+        run: |
+          set -e
+          TOKEN=$(cat "$TOK")
+          api() { curl -sS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
+          ok() { python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("success") else 1)'; }
+
+          echo "project:"
+          if api "$CF_API/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" | ok; then
+            echo "  $PROJECT exists"
+          else
+            api -X POST "$CF_API/accounts/$CF_ACCOUNT/pages/projects" -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" > /tmp/p.json
+            ok < /tmp/p.json || { echo "FAIL: the project could not be created:"; head -c 400 /tmp/p.json; exit 1; }
+            echo "  $PROJECT created"
+          fi
+
+          echo "database:"
+          DBID=$(api "$CF_API/accounts/$CF_ACCOUNT/d1/database?name=$PROJECT" | python3 -c 'import json,sys; d=json.load(sys.stdin); r=d.get("result") or []; print(r[0]["uuid"] if r else "")')
+          if [ -z "$DBID" ]; then
+            api -X POST "$CF_API/accounts/$CF_ACCOUNT/d1/database" -d "{\"name\":\"$PROJECT\"}" > /tmp/d.json
+            DBID=$(python3 -c 'import json,sys; d=json.load(open("/tmp/d.json")); print((d.get("result") or {}).get("uuid",""))')
+            [ -n "$DBID" ] || { echo "FAIL: the D1 database could not be created:"; head -c 400 /tmp/d.json; exit 1; }
+            echo "  created $DBID"
+          else
+            echo "  exists $DBID"
+          fi
+
+          echo "namespace:"
+          KV=$(api "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((n["id"] for n in (d.get("result") or []) if n["title"]=="'"$PROJECT"'"), ""))')
+          if [ -z "$KV" ]; then
+            api -X POST "$CF_API/accounts/$CF_ACCOUNT/storage/kv/namespaces" -d "{\"title\":\"$PROJECT\"}" > /tmp/k.json
+            KV=$(python3 -c 'import json,sys; d=json.load(open("/tmp/k.json")); print((d.get("result") or {}).get("id",""))')
+            [ -n "$KV" ] || { echo "FAIL: the KV namespace could not be created:"; head -c 400 /tmp/k.json; exit 1; }
+            echo "  created $KV"
+          else
+            echo "  exists $KV"
+          fi
+
+          echo "bindings:"
+          api -X PATCH "$CF_API/accounts/$CF_ACCOUNT/pages/projects/$PROJECT" -d "{\"deployment_configs\":{\"production\":{\"d1_databases\":{\"LEDGER\":{\"id\":\"$DBID\"}},\"kv_namespaces\":{\"DB\":{\"namespace_id\":\"$KV\"}}}}}" > /tmp/b.json
+          ok < /tmp/b.json || { echo "FAIL: the bindings could not be set:"; head -c 400 /tmp/b.json; exit 1; }
+          echo "  LEDGER -> $DBID, DB -> $KV"
+
+      - name: Deploy the product to the gate project
+        working-directory: almahdy
+        env:
+          TOK: ${{ env.TOK }}
+        run: |
+          set -e
+          PROJECT=almahdy-store-gate bash deploy.sh --publish
+
+      - name: Seed its owner, which is the fixture the gate signs in as
+        env:
+          PIN: ${{ inputs.pin }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -e
+          # /api/fresh refuses unless the store is wiped, which is exactly the state a new project is in
+          # and exactly why this store is safe to seed: there is nothing in it to lose.
+          body=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
+          code=$(curl -sS -o /tmp/f.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/fresh" -H 'Content-Type: application/json' -d "$body")
+          case "$code" in
+            200) echo "the gate store now has its owner '$NAME'; the PIN was not printed and is not in this log" ;;
+            409) echo "COULD-NOT-RUN: the gate store is not wiped, so /api/fresh refused - it already has data. Nothing was changed."; exit 3 ;;
+            *)   echo "FAIL: /api/fresh answered HTTP $code:"; head -c 300 /tmp/f.json; exit 1 ;;
+          esac
