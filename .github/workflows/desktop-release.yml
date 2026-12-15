@@ -201,6 +201,7 @@ on:
       body_writer: { required: false, type: string, default: 'replace' }
       platforms: { required: false, type: string, default: 'all' }
       allow_missing: { required: false, type: string, default: '' }
+      carries_android: { required: false, type: string, default: 'auto' }
       mac_unrun_note: { required: false, type: string, default: '' }
       others_phrase: { required: false, type: string, default: '' }
       # A product that declares an ordered version publishes under it and nobody types it. Empty

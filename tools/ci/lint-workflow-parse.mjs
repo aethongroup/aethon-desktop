@@ -26,7 +26,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const GATING = new Set(['syntax-check', 'expression']);
+const GATING = new Set(['syntax-check', 'expression', 'workflow-call']);
 const ADVISORY = new Set(['runner-label', 'events', 'shellcheck', 'pyflakes']);
 const BASELINE = 'tools/ci/actionlint-baseline.json';
 const VERSION = '1.7.7';
