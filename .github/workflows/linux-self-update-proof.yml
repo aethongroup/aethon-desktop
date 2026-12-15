@@ -103,7 +103,21 @@ jobs:
             *"$WANT"*) echo "PASS: the installed version is $WANT, as this run asked" ;;
             *) echo "FAIL: dpkg says $VER and this run asked for $WANT"; exit 1 ;;
           esac
-          test -x "/usr/bin/$BIN" && echo "PASS: the postinst left /usr/bin/$BIN" || { echo "FAIL: the postinst left no /usr/bin/$BIN, so there is nothing to launch"; exit 1; }
+          # The launcher is asked of the package, not taken from the input: on the first run of this file
+          # (49519806484) the input said lucid-desktop, the postinst linked something else, and the row failed
+          # a package that had installed perfectly. dpkg -L is the package's own list of what it put down.
+          LINKED=$(dpkg -L "$PKG" 2>/dev/null | grep -E '^/usr/bin/' | head -1)
+          if [ -n "$LINKED" ] && [ -x "$LINKED" ]; then
+            echo "PASS: column 1 - the postinst left $LINKED"
+            echo "BIN_PATH=$LINKED" >> "$GITHUB_ENV"
+          elif [ -x "/usr/bin/$BIN" ]; then
+            echo "PASS: column 1 - the postinst left /usr/bin/$BIN"
+            echo "BIN_PATH=/usr/bin/$BIN" >> "$GITHUB_ENV"
+          else
+            echo "FAIL: the package lists no executable under /usr/bin and /usr/bin/$BIN does not exist, so there is nothing to launch"
+            dpkg -L "$PKG" | head -20
+            exit 1
+          fi
 
       - name: Launch it, and see a window
         shell: bash
@@ -116,7 +130,7 @@ jobs:
           export DISPLAY=:99
           # A first launch of an Electron app on a clean runner writes its user data dir; give it room and keep
           # the log, so "it did not launch" can say why rather than only that.
-          "$BIN" > /tmp/app.log 2>&1 &
+          "${BIN_PATH:-/usr/bin/$BIN}" > /tmp/app.log 2>&1 &
           APPPID=$!
           sleep 25
           if ! kill -0 "$APPPID" 2>/dev/null; then

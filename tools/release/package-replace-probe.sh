@@ -176,7 +176,13 @@ else
   done
   say "the app was the top resumed activity after the icon tap: $OPENED"
   [ "$OPENED" = no ] && fail "tapping the app's own icon did not open the app, so the only supported way back after an update does not work"
-  adb logcat -d -s AlHayatUpdate > "$OUT/update-notice.txt" 2>/dev/null || true
+  # The whole buffer, not one tag: the filtered read on 2026-12-15 (run 49518678358) carried only the
+  # receiver's line, and the only full dump in the evidence was taken BEFORE the tap - so "the app logged no
+  # update-seen line" could not be told apart from "the app was resumed rather than started, so onCreate never
+  # ran". Two tags say which: AlHayatUpdate is the notice, AlHayatFileCheck is logged on every onCreate.
+  adb logcat -d > "$OUT/logcat-after-tap.txt" 2>/dev/null || true
+  grep -a "AlHayatUpdate\|AlHayatFileCheck" "$OUT/logcat-after-tap.txt" > "$OUT/update-notice.txt" 2>/dev/null || true
+  grep -a "am_proc_start.*$PKG\|Start proc.*$PKG" "$OUT/logcat-after-tap.txt" >> "$OUT/update-notice.txt" 2>/dev/null || true
   if [ -s "$OUT/update-notice.txt" ]; then
     sed 's/^/    /' "$OUT/update-notice.txt" | cut -c1-200 | head -10 | tee -a "$OUT/probe.txt"
   fi
