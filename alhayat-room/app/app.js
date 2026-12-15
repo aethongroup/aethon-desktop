@@ -1,5 +1,5 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
-const APP_VERSION = "1.5.8";
+const APP_VERSION = "1.5.9";
 
 /* ---------- state ---------- */
 const LS = {
@@ -1218,7 +1218,7 @@ function boot() {
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
   render();
-  setTimeout(() => document.getElementById("splash").classList.add("gone"), 900);
+  setTimeout(() => document.getElementById("splash").classList.add("gone"), 1250);   // the opening settles at ~1.08 s, then the fade
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then((reg) => {
       reg.addEventListener("updatefound", () => {
