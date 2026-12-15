@@ -357,11 +357,12 @@ public class MainActivity extends Activity {
                         + ",\"left\":" + hostLeft + ",\"right\":" + hostRight + "}";
             }
             /* window.ORION_HOST.versionLineRect() -> where the version line is on the screen, in device pixels.
-               ORION draws that line as a TextView over the WebView (below), not as a page element, so the page
+               ORION draws that line as a TextView over the WebView (MainActivity.java:583-600), not as a page element, so the page
                cannot answer this: a DOM probe reports "no ORION version line on the page" for a line a person
                can see, which is what left the manual-update row NOT MEASURED on 2026-12-14. A width or height
                of 0 means the view is not on screen, and the gate must say it did not measure rather than tap
-               at a point it guessed. */
+               at a point it guessed. This method lands directly after insets(), which is the interface the page
+               already uses for the wrapper's own measurements. */
             @JavascriptInterface
             public String versionLineRect() {
                 final int[] r = new int[4];

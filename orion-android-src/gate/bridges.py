@@ -519,13 +519,13 @@ JS = {
     # pixels and the page does not start at the top of the screen: MainActivity pads the root by the platform
     # insets and the WebView shrinks inside it, so a tap aimed from the rect alone lands above the control -
     # FERRY lost two verdicts to a 2-pixel miss on a 48-pixel origin. ORION_HOST.insets() is the wrapper's own
-    # measurement in px (MainActivity.java:355, insets()), so it is added after the density factor, not before it.
+    # measurement in px (MainActivity.java:355 in the file after this change, 352 before it), so it is added after the density factor, not before it.
     # `hit` is the page naming what is at that point, because a near miss and a wrong control look identical
     # afterwards.
     'version-line-rect': (r'''(function(){try{
 var dpr=window.devicePixelRatio||1;
-/* THE LINE IS NATIVE. MainActivity builds a TextView over the WebView and gives it the tap handler
-   (MainActivity.java:621-632), so the page
+/* THE LINE IS NATIVE. MainActivity builds a TextView over the WebView (MainActivity.java:622-623 after this change,
+   583-600 before it), so the page
    can never report where it is: a DOM probe answers "no ORION version line on the page" for a line that is
    plainly on screen. The wrapper is the authority on its own view, so ask it first. */
 try{
