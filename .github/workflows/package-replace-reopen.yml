@@ -33,9 +33,9 @@ on:
         required: true
         type: string
       expect:
-        description: 'reopened, notified or tap - what this product says should happen'
+        description: 'updated (the design: new version opens, data intact, empty shade), reopened, notified or tap'
         required: false
-        default: 'reopened'
+        default: 'updated'
         type: string
   workflow_dispatch:
     inputs:
@@ -43,7 +43,7 @@ on:
       package: { description: 'application id', required: true, type: string }
       older_tag: { description: 'release tag of the build to install first', required: true, type: string }
       newer_tag: { description: 'release tag of the build that replaces it', required: true, type: string }
-      expect: { description: 'reopened, notified or tap', required: false, default: 'reopened', type: string }
+      expect: { description: 'updated, reopened, notified or tap', required: false, default: 'updated', type: string }
 permissions:
   contents: read
 concurrency:

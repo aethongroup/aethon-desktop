@@ -21,6 +21,12 @@ pkg_version() { # <pkg> -> versionName or empty
   adb shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | awk -F= '/versionName=/{print $2; exit}'
 }
 
+data_size() { # <pkg> -> the app's data directory in KB, or <unread> when the guest will not let us look
+  local kb
+  kb=$(adb shell du -sk "/data/data/$1" 2>/dev/null | tr -d '\r' | awk '{print $1}' | head -1)
+  case "${kb:-}" in ''|*[!0-9]*) printf '<unread>' ;; *) printf '%s' "$kb" ;; esac
+}
+
 pkg_uid() { # <pkg> -> the app's uid, the number the system's refusal names
   adb shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | awk -F= '/userId=/{print $2; exit}' | awk '{print $1}'
 }

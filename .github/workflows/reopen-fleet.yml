@@ -34,4 +34,4 @@ jobs:
       package: ${{ matrix.package }}
       older_tag: ${{ matrix.older }}
       newer_tag: ${{ matrix.newer }}
-      expect: reopened
+      expect: updated

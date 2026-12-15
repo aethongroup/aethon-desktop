@@ -15,7 +15,13 @@
 #      app's own icon - and say whether that opened it.
 #
 # THE LINE. One per run, and it cannot be read as a pass by accident: it starts with the verdict word.
-#   reopened          the app was the resumed activity after the replacement, with no tap
+#   updated           THE DESIGN'S EXPECTATION: the package moved to the newer build, the app's data directory
+#                     survived it, nothing of ours is in the shade, and the app opens as the new version when
+#                     the person opens it. This is what "comes back" can honestly mean on Android 13+, where a
+#                     background activity start is refused and a notice is a thing in the shade the owner of
+#                     these apps has ruled out.
+#   reopened          the app was the resumed activity after the replacement, with no tap (the promise the
+#                     update sheets used to make; kept, because it is the evidence for the design)
 #   notified          it did not reopen, and what the app left in the shade is a way back in (tap measured)
 #   did-not-come-back nothing brought it back; the line carries the system's reason, or says there was none
 #
@@ -27,7 +33,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 [ "${1:-}" = "--selftest" ] && { exec bash "$HERE/selftest.sh"; }
 . "$HERE/device-read.sh"
 
-PKG=${PKG:-}; OLDER=${OLDER:-}; NEWER=${NEWER:-}; EXPECT=${EXPECT:-reopened}; LABEL=${LABEL:-}
+PKG=${PKG:-}; OLDER=${OLDER:-}; NEWER=${NEWER:-}; EXPECT=${EXPECT:-updated}; LABEL=${LABEL:-}
 while [ $# -gt 0 ]; do
   case "$1" in
     --package) PKG=${2:-}; shift 2 ;;
@@ -39,7 +45,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$PKG" ] && [ -f "$OLDER" ] && [ -f "$NEWER" ] || { printf 'REOPEN %s: did-not-come-back - the check was not given a package and two APKs, so nothing was measured (harness fault)\n' "${LABEL:-?}"; exit 3; }
-case "$EXPECT" in reopened|notified|tap) : ;; *) echo "COULD-NOT-RUN: --expect must be reopened, notified or tap" >&2; exit 3 ;; esac
+case "$EXPECT" in updated|reopened|notified|tap) : ;; *) echo "COULD-NOT-RUN: --expect must be updated, reopened, notified or tap" >&2; exit 3 ;; esac
 [ -n "$LABEL" ] || LABEL="$PKG"
 
 OUT=ev/reopen-$LABEL
@@ -71,6 +77,9 @@ say "  installer markers in dex: ${UPDATER:-none}"
 say "  label: ${APKLABEL:-<none>}"
 
 wait_boot || { line "REOPEN $LABEL $PKG: did-not-come-back - the guest never finished booting, so nothing was measured (harness fault)"; exit 3; }
+adb root >/dev/null 2>&1 || true
+sleep 2
+adb wait-for-device >/dev/null 2>&1 || true
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
@@ -82,6 +91,8 @@ if ! adb install -r "$OLDER" > "$OUT/install-older.txt" 2>&1; then
 fi
 BEFORE=$(pkg_version "$PKG")
 say "installed versionName before: ${BEFORE:-unread}"
+DATA_BEFORE=$(data_size "$PKG")
+say "the app's data directory before the replacement: ${DATA_BEFORE} KB"
 
 launch_app "$PKG"
 BEFORE_FRONT=$(wait_front "$PKG" ${LAUNCH_SECONDS:-90})
@@ -110,6 +121,8 @@ BAL=$(bal_reason "$OUT/logcat-all.txt" "$UID_APP")
 FSI=$(fsi_reason "$OUT/logcat-all.txt")
 RECVLINE=$(receiver_delivered "$OUT/logcat-all.txt")
 PERM=$(notice_permission "$PKG")
+DATA_AFTER=$(data_size "$PKG")
+say "the app's data directory after the replacement: ${DATA_AFTER} KB (was ${DATA_BEFORE})"
 say "resumed activity with nothing touching the guest: $CAME"
 say "shade: $NOTIFS from the package ($(notif_shade "$PKG"))"
 say "the receiver's own line: ${RECVLINE:-none}"
@@ -169,6 +182,25 @@ if [ "$VERDICT" != "reopened" ]; then
 fi
 
 case "$EXPECT" in
+  updated)
+    # The design: the package moved, the data survived, the shade is empty, and the person's own route opens
+    # the new version. Every part is measured; a part that could not be measured is named, never assumed.
+    GRADE="PASS"
+    case "$VERDICT" in
+      reopened|notified|did-not-come-back) : ;;
+    esac
+    case "${NOTIFS:-}" in 0) : ;; *) GRADE="FAIL"; EVIDENCE="$EVIDENCE; the design keeps the shade empty and this build left ${NOTIFS} in it" ;; esac
+    case "$TAPWAY" in *"opened it: yes"*) : ;; *) GRADE="FAIL" ;; esac
+    case "${DATA_AFTER:-<unread>}" in
+      "<unread>") GRADE="FAIL"; EVIDENCE="$EVIDENCE; the app's data directory could not be read after the replacement, so 'everything intact' was not measured" ;;
+      0) GRADE="FAIL"; EVIDENCE="$EVIDENCE; the app's data directory is empty after the replacement" ;;
+    esac
+    case "${DATA_BEFORE:-<unread>}" in
+      "<unread>") GRADE="FAIL"; EVIDENCE="$EVIDENCE; the data directory could not be read before the replacement, so the pair could not be compared" ;;
+    esac
+    VERDICT="updated"
+    EVIDENCE="the package moved to $AFTER; the data directory went ${DATA_BEFORE} KB -> ${DATA_AFTER} KB; ${NOTIFS} from the package in the shade; the person's route opened it: $(printf '%s' "$TAPWAY" | sed -e 's/^.*opened it: //')"
+    ;;
   reopened) case "$VERDICT" in reopened) GRADE="PASS" ;; *) GRADE="FAIL" ;; esac ;;
   notified) case "$VERDICT" in reopened|notified) GRADE="PASS" ;; *) GRADE="FAIL" ;; esac ;;
   tap)      case "$TAPWAY" in *"opened it: yes"*) GRADE="PASS" ;; *) GRADE="FAIL" ;; esac

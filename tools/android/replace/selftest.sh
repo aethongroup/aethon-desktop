@@ -27,6 +27,7 @@ S=${STUB_DIR:?}
 state() { cat "$S/state" 2>/dev/null || echo before; }
 case "$*" in
   "wait-for-device") : ;;
+  "root") : ;;
   "shell getprop sys.boot_completed") echo 1 ;;
   "uninstall "*) : ;;
   install*)
@@ -47,6 +48,7 @@ case "$*" in
       cat "$S/front-after" 2>/dev/null
     fi ;;
   "shell dumpsys notification"*) cat "$S/notifs" 2>/dev/null ;;
+  "shell du "*) echo "$(cat "$S/data-after" 2>/dev/null || echo 512)	/data/data/${STUB_PKG}" ;;
   "shell pm grant"*|"shell pm revoke"*|"shell appops get"*|"shell settings put"*|"shell cmd statusbar"*|"shell input keyevent"*|"logcat -c"*) : ;;
   "shell input tap"*) echo yes > "$S/tapped" ;;
   "logcat -d"*) cat "$S/logcat" 2>/dev/null ;;
@@ -167,6 +169,24 @@ plant "$T/c5"
 printf 'not an apk\n' > "$T/not-an.apk"
 run "$T/c5" "$T/not-an.apk" reopened
 expect_case "an unreadable build says so, and does not claim it declares no receiver" 1 "the newer build's manifest could not be read" "declares NO receiver"
+
+# 6. the design: the package moved, the data survived, the shade is empty, and the person's own route opens it
+plant "$T/c6"
+echo 512 > "$T/c6/data-after"
+run "$T/c6" "$APK" updated
+expect_case "the design's expectation holds: new version, data intact, empty shade, opens when opened" 0 "updated - the package moved to 1.1" ""
+CASES=$((CASES + 1))
+case "$LINE" in
+  *"the data directory went 512 KB -> 512 KB"*) echo "PASS: the data directory was measured on both sides of the replacement" ;;
+  *) FAILS=$((FAILS + 1)); echo "FAIL: the data reading is missing from the line: $LINE" ;;
+esac
+
+# 7. and the design's expectation fails on the thing it forbids: something of ours in the shade
+plant "$T/c7"
+echo 512 > "$T/c7/data-after"
+printf '%s\n' 'NotificationRecord{1 pkg=com.example.app id=1}' > "$T/c7/notifs"
+run "$T/c7" "$APK" updated
+expect_case "a notice in the shade fails the design even when the app opens" 1 "expected updated -> FAIL" ""
 
 echo
 if [ "$FAILS" -gt 0 ]; then
