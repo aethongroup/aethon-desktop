@@ -22,7 +22,7 @@
 // Until then /gh must not fail alone, so it does not: see fallback().
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v34";
+var CACHE_VERSION = "v35";
 
 /* The generated download document. The router answers a version question from this document instead of
    enumerating releases and tags on every request: that walk grew with the release feed until one read of
@@ -779,23 +779,51 @@ function releases(env, repo, refresh, maxPages) {
     var headers = { accept: "application/vnd.github+json", "user-agent": "datum-dl-latest" };
     if (env && env.GH_TOKEN) headers.authorization = "Bearer " + env.GH_TOKEN;
     var all = [];
-    function page(n) {
-      return fetch("https://api.github.com/repos/" + repo + "/releases?per_page=100&page=" + n, { headers: headers, signal: AbortSignal.timeout(8000) })
+    /* Read by cursor, not by page number. The REST releases list stops at GitHub's 1,000-result
+       ceiling, and this repository has passed it: measured 2026-12-15, this read answered 950
+       releases with no error at all, so the window was already clipping. A product whose newest
+       release had fallen out of it simply had no rows, and the site then said nothing had been
+       published about a product with a published APK. GraphQL pages by cursor with no ceiling and
+       answers the same fields, so what this returns is the whole list. The page cap stays: it is
+       what keeps a single request inside Cloudflare's subrequest budget.
+       What is refused rather than half-read: a release whose asset list is itself truncated at 100. */
+    var pair = String(repo).split("/");
+    var q = "query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){releases(first:100,after:$cursor,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}nodes{tagName isDraft isPrerelease publishedAt createdAt description url assets(first:100){pageInfo{hasNextPage}nodes{name digest}}}}}}";
+    var pageCap = (maxPages || 10);
+    function page(cursor, n) {
+      return fetch("https://api.github.com/graphql", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, headers),
+        body: JSON.stringify({ query: q, variables: { owner: pair[0], name: pair[1], cursor: cursor || null } }),
+        signal: AbortSignal.timeout(8000)
+      })
         .then(function (res) {
           if (!res.ok) throw new Error("release feed answered " + res.status);
           return res.json();
         })
-        .then(function (batch) {
-          for (var i = 0; i < batch.length; i++) all.push(batch[i]);
-          // Ten pages, not three. A family that has fallen out of the feed costs a matching-refs
-          // lookup and a release lookup of its own, and /dl/versions asks about every product at
-          // once: three pages meant roughly forty-eight upstream calls for one request, against
-          // Cloudflare's fifty-subrequest ceiling, which is why that route answered 500.
-          if (batch.length === 100 && n < (maxPages || 10)) return page(n + 1);
+        .then(function (ans) {
+          if (ans && ans.errors && ans.errors.length) throw new Error("release feed answered " + String((ans.errors[0] && ans.errors[0].message) || "errors"));
+          var conn = ans && ans.data && ans.data.repository && ans.data.repository.releases;
+          if (!conn || !conn.nodes) throw new Error("release feed answered without a releases connection");
+          for (var i = 0; i < conn.nodes.length; i++) {
+            var nd = conn.nodes[i];
+            if (nd.assets && nd.assets.pageInfo && nd.assets.pageInfo.hasNextPage) throw new Error("release " + nd.tagName + " carries more than 100 assets, so its file list would be read in part");
+            all.push({
+              tag_name: nd.tagName,
+              draft: !!nd.isDraft,
+              prerelease: !!nd.isPrerelease,
+              published_at: nd.publishedAt || null,
+              created_at: nd.createdAt || null,
+              body: nd.description || "",
+              html_url: nd.url || ("https://github.com/" + repo + "/releases/tag/" + encodeURIComponent(nd.tagName)),
+              assets: (nd.assets && nd.assets.nodes ? nd.assets.nodes : []).map(function (a) { return { name: a.name, digest: a.digest || null }; })
+            });
+          }
+          if (conn.pageInfo && conn.pageInfo.hasNextPage && n < pageCap) return page(conn.pageInfo.endCursor, n + 1);
           return null;
         });
     }
-    return page(1).then(function () {
+    return page(null, 1).then(function () {
       var list = all
         .filter(function (r) { return !r.draft && !r.prerelease; })
         .map(function (r) {
@@ -1300,6 +1328,29 @@ function missingOut(product, os, repo, prefixes, c, r) {
     return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: checked.tag, version: checkedVersion,
       assets: checked.assets,
       message: product + " " + checkedVersion + " carries no " + os + " asset: the newest release of the family (" + checked.tag + ") has none, and this route does not page back through older releases to find one. A release that carries it fills this row." }, 404);
+  }
+  /* Nothing resolved and nothing failed, which used to leave this route answering lookup_failed with
+     an empty failures list and a null feed_error - a sentence that says "we could not ask GitHub" when
+     the truth was one of two other things. Measured 2026-12-15: alhayat-room answered exactly that,
+     the site read it as "no build has been published yet", and a product with a published APK was
+     described to its own users as unpublished.
+     So say which one it is. A family whose tags the matching-refs lookup saw, but whose releases were
+     not in the list this read returned, is a read that did not reach them - and it says so, with the
+     families and the length of the list. A product with no tags at all was already answered above. */
+  var seenFamilies = prefixes.filter(function (pre) { return (c.counts && c.counts[pre]) > 0; });
+  if (seenFamilies.length) {
+    return jsonOut({
+      error: "lookup_failed",
+      product: product,
+      os: os,
+      repo: repo,
+      prefixes: prefixes,
+      families_seen: seenFamilies,
+      list_length: (c.list || []).length,
+      failures: c.failures,
+      feed_error: c.feedError,
+      message: "the tag families " + seenFamilies.join(", ") + " exist in " + repo + ", and no release carrying them was in the " + (c.list || []).length + " release(s) this route read. So this is a read that did not reach them, not a product without a build: retry, or ask again with ?refresh=1."
+    }, 502);
   }
   return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures, feed_error: c.feedError }, 502);
 }
