@@ -919,6 +919,11 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
 echo "=== launch"
+# The notification ask is a system dialog over the first screen, and on 15 December it was the only thing
+# on the Home screen when the URL step looked for a field - so the run reported NOT MEASURED about a screen
+# it could not see. The ask has its own row in the hint gate; here it is answered before anything is read.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell appops set "$PKG" POST_NOTIFICATION allow >/dev/null 2>&1 || true
 adb shell am start -W -n "$PKG/$ACT" > ev/start.txt 2>&1
 sed 's/^/  /' ev/start.txt
 sleep 10
