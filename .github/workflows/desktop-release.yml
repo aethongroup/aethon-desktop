@@ -22,6 +22,15 @@ name: Desktop release
 # platforms carry the same bytes.
 #
 #   uses: ./.github/workflows/desktop-release.yml
+#
+# The site being current is a PREREQUISITE of this build, not a sibling of it. The mac and windows legs
+# assemble the package around the page the site is serving, so a site that is behind main fails that step
+# with a digest mismatch, and the fix is a deploy, not a rebuild. Measured 2026-12-15: the site served
+# 432,719 bytes / sha256 13dddd87... while the tree built 433,851 bytes / sha256 8d8626a1..., the mac leg
+# failed at "Fetch the live shell, then assemble the app from the shared shell", and the next run built
+# every platform and was then stopped by "Publish only when every platform's assets are on the release".
+# Retrying the cut before the site is current fails the same way, and a red run that repeats a known
+# refusal teaches nothing.
 #   with: { product: ORION, slug: orion, app_id: com.aethon.orion, ... }
 #
 # Three things about tags and drafts that each cost an hour to learn, written here because the next
