@@ -61,7 +61,7 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
     fi
   fi
   if [ "$window" != "yes" ]; then
-    echo "FAIL: the app is running but no window titled FERRY by DATUM exists"
+    echo "FAIL: the app is running but no window carrying $PRODUCT or the executable's class exists"
     return 1
   fi
   if [ "$frame" != "yes" ]; then
@@ -256,7 +256,13 @@ if [ "$INSTALLED" = yes ]; then
     # window was invisible to this check and the run said "window: none" about an app that had opened one:
     # EON's 1.12.23 linux leg failed exactly that way at 00:49Z. The default keeps FERRY's own runs as they
     # were; a caller passes PRODUCT from the package it just built.
-    for wid in $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null); do
+    # A window is the app's window when its name matches the product OR its class matches the executable.
+    # This product's title comes from the page it wraps (Arabic), so a search by the product name alone found
+    # nothing while the frame beside it showed the app - measured 2026-12-15, room desktop 1.5.17, run
+    # 49608533119, where the sibling proof had already said "window=yes" for the same launch.
+    WIN_IDS=$( { xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null; \
+                 xdotool search --class "$(basename "${BIN:-$PRODUCT}")" 2>/dev/null; } | sort -u )
+    for wid in $WIN_IDS; do
       eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
       area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
       # The numbers go in the log. Two runs were spent fixing a window choice that the log could have told
@@ -264,7 +270,7 @@ if [ "$INSTALLED" = yes ]; then
       echo "window $wid: ${WIDTH:-0}x${HEIGHT:-0} at ${X:-0},${Y:-0}"
       if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
     done
-    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null | wc -l) carrying the product name)"
+    echo "window chosen: ${WINID:-none} (largest of $(printf '%s\n' $WIN_IDS | grep -c . ) carrying the product name or the executable's class)"
     if [ -n "$WINID" ]; then
       WINDOW=yes
       # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
