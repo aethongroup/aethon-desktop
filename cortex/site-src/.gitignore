@@ -15,3 +15,9 @@ public/i18n/*.js
 # (51874f1) ... public/_routes.json", run 49582005033) and gen-routes wanted a path that only exists once
 # something has been stamped. A generated file is not tracked; the deploy is what writes it.
 public/build.json
+
+# version.json is written by build.mjs and stamped by deploy-cortex.sh, and build-id.py leaves it out of
+# the tree hash for exactly that reason. Committed, it is stale by construction: the copy in the tree
+# carried a source_commit from a build two commits back, and only something rewriting it later kept that
+# from being a lie. The build writes it; the deploy stamps it; nothing commits it.
+public/version.json

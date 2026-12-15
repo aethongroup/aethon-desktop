@@ -28,12 +28,25 @@ if (!fs.existsSync(pub) || !fs.statSync(pub).isDirectory()) {
   process.exit(1);
 }
 
-const exclude = ['/'];
+// Generated into public/ by the build and by the stamp, and served as static files. They are listed here
+// rather than discovered, because a routes file that depends on whether a build has run yet is a routes
+// file that differs between a clean checkout and a built one - and the deploy compares the committed file
+// to the tree. version.json is the one that moved: the build writes it, build-id.py leaves it out of the
+// hash, and on a tree where the build had not run it silently fell out of this list.
+const GENERATED = new Set(['version.json']);
+// One list, sorted by name, whether or not the file is there yet: a generated entry is declared above and
+// merged with what the tree holds, so the routes file is the same on a clean checkout and on a built tree.
+const entries = new Map();
+for (const e of fs.readdirSync(pub, { withFileTypes: true })) {
+  if (e.name === '_routes.json' || e.name === '_headers') continue; // host config, not a served path
+  entries.set(e.name, e.isDirectory());
+}
+for (const n of GENERATED) if (!entries.has(n)) entries.set(n, false);
 // byte order, not localeCompare: the sort has to give the same answer on every machine, and a
 // locale-dependent one gave CI a different file from the one committed.
-for (const e of fs.readdirSync(pub, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
-  if (e.name === '_routes.json' || e.name === '_headers') continue; // host config, not a served path
-  exclude.push(e.isDirectory() ? `/${e.name}/*` : `/${e.name}`);
+const exclude = ['/'];
+for (const [name, isDir] of [...entries].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
+  exclude.push(isDir ? `/${name}/*` : `/${name}`);
 }
 const routes = { version: 1, include: ['/*'], exclude };
 const text = JSON.stringify(routes, null, 1) + '\n';
