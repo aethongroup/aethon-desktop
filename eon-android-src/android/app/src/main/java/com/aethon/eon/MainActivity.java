@@ -178,6 +178,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        // After a replacement the app is the new version; this is where the person finds out.
+        UpdateAnnouncer.announce(this);
         Updater.onResume(this);
         goFullscreen();
         mark("onResume");
