@@ -112,6 +112,16 @@ jobs:
         # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
         # script cannot pass.
         run: python3 tools/ci/lint-gate-adapter.py --self-test
+      - name: A job that writes a release body takes the one-writer group
+        # FERRY 0.1.13's body was written twice on 15 December - the Android lane at 07:33 with the install
+        # line, desktop finalize at 08:40 with its own sentence - and the install line was gone. The releases
+        # API has no conditional write, so no retry inside a writer can fix it: two writers on one tag have to
+        # be made to queue, and a concurrency group name is repo-wide, so one shared group serialises them
+        # across workflows. The writers that do not take it yet are recorded in
+        # tools/ci/body-writers-baseline.txt, which may only shrink.
+        run: python3 tools/ci/lint-body-writers.py
+      - name: The body-writer lint itself has been seen to fail on a planted writer
+        run: python3 tools/ci/lint-body-writers.py --self-test
       - name: A catch that handles a failed child names the exit status, and says something when it printed nothing
         # Measured 2026-12-14: the opening screen mark check printed "failed: " and nothing else for a whole
         # deploy run, because it read e.stdout and the child wrote to stderr. The rule is
