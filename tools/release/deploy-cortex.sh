@@ -16,6 +16,21 @@ set -euo pipefail
 # CORTEX_SELFTEST=1: a stray environment variable in CI must not be able to point this script at another
 # tree, another host, or another deploy command. Defaults are what every real run uses.
 SITE=${CORTEX_SITE:-cortex/site-src}
+
+# Production is the workflow's to publish, and this script is the workflow's own body - so the refusal is keyed on
+# WHERE it runs, not on what it does. Measured 2026-12-15: this file was callable by hand and would build, stamp and
+# upload from a workstation, which is how the site once came to be served from a tree no workflow had produced.
+# CORTEX_SELFTEST=1 keeps the self-test paths working, because those exercise the refusals themselves.
+if [ "${GITHUB_ACTIONS:-}" != "true" ] && [ "${CORTEX_SELFTEST:-}" != "1" ]; then
+  cat >&2 <<'REFUSED'
+REFUSED: this repository deploys CORTEX through .github/workflows/cortex-web-deploy.yml, and this script is the
+body of that workflow. A local production deploy needs a decision, not an override: a tree published from a
+workstation is a tree no gate saw and no record can trace, which is exactly what the provenance record exists
+to catch. Push to main and let the workflow deploy it, or dispatch the workflow with workflow_dispatch.
+To exercise this script's own refusals without deploying, set CORTEX_SELFTEST=1.
+REFUSED
+  exit 3
+fi
 OUT="$SITE/public"
 # The page that ships has to have inline scripts that parse: a page that cannot parse cannot work, and this is
 # the last moment before it is at a URL. See tools/release/check-inline-scripts.mjs for the ORION case.
