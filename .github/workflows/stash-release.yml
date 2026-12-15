@@ -147,7 +147,13 @@ jobs:
           # yesterday's decision: it refused an APK carrying a third ABI for being more capable than
           # expected, and it could not notice a build that packed fewer ABIs than it was asked for. The
           # dispatched set is the claim; the file has to carry it, and carrying more is not a failure.
-          claim_of() { cat "$1/stash-abis.txt" 2>/dev/null | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//' || true; }
+          # Where the file is, not where it was expected to be: the build uploads the artifact with the
+          # paths it had on the runner, so stash-abis.txt arrives under aethon-desktop/aethon-desktop/
+          # rather than at the artifact root. Until 2026-12-15 this read "$1/stash-abis.txt" and reported
+          # the record as absent on a build that carried it, which refused a correct release (run
+          # 49428043252). The claim is still the build's own record and it is still compared with the
+          # bytes; only the lookup changed.
+          claim_of() { f=$(find "$1" -name 'stash-abis.txt' -type f 2>/dev/null | head -1); if [ -n "$f" ]; then cat "$f" | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//'; fi; true; }
           WANT_ABIS=$(claim_of /tmp/ci)
           [ -n "$WANT_ABIS" ] || { echo "COULD-NOT-RUN: the build's artifact carries no stash-abis.txt, so what that build was asked to pack cannot be compared with what it packed. Refusing to publish a file whose claim was never recorded - a build from before 2026-12-14 carries none, and it is re-built rather than assumed."; exit 1; }
           echo "the build was dispatched with: [$WANT_ABIS]"
