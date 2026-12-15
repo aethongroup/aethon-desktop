@@ -70,6 +70,16 @@ print("harness: inserted the stub shim before the shared handler in index.html")
 print("harness: " + shim.strip().splitlines()[1])
 PY
 
+# The release build puts the callback page in the packaged tree from the app's own www (products.json
+# android.extra: www/auth/index.html). The probe builds its own web tree from lucid-web, so the page is
+# absent unless it is placed the same way - and a run without it cannot exercise the callback at all.
+mkdir -p android/app/src/main/assets/public/auth
+if [ ! -f android/app/src/main/assets/public/auth/index.html ]; then
+  cp "$ROOT/lucid-android-src/www/auth/index.html" android/app/src/main/assets/public/auth/index.html \
+    || { echo "FAIL: the app's callback page is missing at lucid-android-src/www/auth/index.html"; exit 1; }
+  echo "harness: placed the app's callback page in the packaged tree, as the release build does"
+fi
+
 # The callback page carries the shim too. The exchange is made by the handler on whatever document
 # runs it, and in the 302 shape that document is the callback page - which had no shim, so its token
 # request went to the real provider and came back invalid_grant for a code the stub had issued
