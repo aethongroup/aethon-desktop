@@ -3082,3 +3082,33 @@ What to do about it:
   sidecar" - rather than a shared exit code.
 - **Plant the fault the branch exists for.** The sidecar-absent fixture is what made the first two attempts visibly
   wrong; without it, a stub that always answered "both present" would have passed forever.
+
+## A debt count can jump without a workflow being written, and the jump is the lint working
+
+Hygiene went red on 2026-12-15 with fifteen workflows that run a gate without the adapter and were not in
+`tools/ci/gates-without-adapter.txt`. Nothing had been removed from that file: `git log -S` finds none of the fifteen
+ever in it. The lint had not gone blind either. Both had one cause, and it was a fix, not a defect.
+
+The lint derives the gate set from the scripts - any script under `tools/` that can exit 3 is a gate - so a workflow
+becomes an offender when a step names a gate script, not when the workflow is edited to do something worse. Two batches
+of work on the same day put gate scripts into fifteen steps that had previously run something else:
+
+- `85eeed037` replaced eleven hand-written `gh release delete <tag> --cleanup-tag -y ... || true` copies in the numbered
+  PRISM workflows with a call to `tools/release/refuse-existing-release.sh`, which can exit 3 because a guard that
+  cannot read the release must not guess.
+- The clobber fixes (`e75af2f50`, `3cb531a91`, `568c99df6`, `52e78d2ef`, `25d924a0d`) replaced hand-written
+  `gh release upload --clobber` steps with `tools/release/publish-release-asset.sh`, same reason.
+
+Both replaced a copy that could not say "could not measure" with a shared tool that can. That is the fix; the fifteen
+new debt rows are the bill for it, and the count went 111 -> 126 with no gate converted.
+
+What to do about it:
+
+- **Check the file's history before believing it lost entries.** `git log -S"<name>" -- tools/ci/gates-without-adapter.txt`
+  answers "was it ever declared" in one command, and "the debt file was trimmed" is a serious accusation to make without it.
+- **A count that jumps when a shared tool gains an exit 3 is the ratchet doing its job.** Declare the new rows and say
+  in the commit which commits enrolled them, so the next reader does not spend the evening looking for a deleted line.
+- **Declaring is not converting.** These fifteen steps run the publisher or the guard as their action, and the adapter
+  turns exit 3 into a passing step. For a publish step that is the wrong translation unless something after it reads the
+  published state back - which is why the eon publish step sits before its provenance step. The category is worth naming
+  rather than converting in a sweep.
