@@ -136,12 +136,24 @@ jobs:
             exit 1
           }
           printf '%s\n' "$out" | tail -8
+          # The script says "no-op: ..." when the site already serves this build and its release is
+          # published - nothing to deploy, nothing to promote. That is a correct ending, and it used to
+          # read as a failure: run 49620101639 printed the no-op line, found no PREVIEW_URL after it, and
+          # failed "the preview deploy printed no address" over a deploy that had nothing to do. The line
+          # is the script's own verdict, so it is taken as one; anything else still needs an address.
+          noop=$(printf '%s\n' "$out" | sed -n 's/^no-op: //p' | tail -1)
+          if [ -n "$noop" ]; then
+            echo "NO-OP: $noop"
+            echo "noop=$noop" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           url=$(printf '%s\n' "$out" | sed -n 's/^PREVIEW_URL=//p' | tail -1)
           [ -n "$url" ] || { echo "FAIL: the preview deploy printed no address, so there is nothing to prove and nothing is promoted."; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview: $url"
 
       - name: Prove the preview before the alias can move
+        if: steps.preview.outputs.noop == ''
         shell: bash
         env:
           BUILD: ${{ env.BUILD }}
@@ -176,6 +188,7 @@ jobs:
           echo "NOT PROVEN HERE: /api/health - a preview has no production bindings. It is read after the promote."
 
       - name: "Promote: deploy, publish and prove the route"
+        if: steps.preview.outputs.noop == ''
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -207,6 +220,7 @@ jobs:
           bash tools/release/deploy-prism.sh "$BUILD"
 
       - name: /api/health answers as data, not as the shell page
+        if: steps.preview.outputs.noop == ''
         shell: bash
         run: |
           set -euo pipefail
@@ -227,6 +241,7 @@ jobs:
           bash tools/release/gate-exit.sh "PRISM's /api/health on the promoted site" "$rc" /tmp/prism-api-step.txt
 
       - name: The whole site, read back through the shared gate
+        if: steps.preview.outputs.noop == ''
         shell: bash
         # Four questions, not one: the API answers as data, the sign-in page loads the canonical
         # handler, a path that once served a local handler does not serve it now, and the served
@@ -241,6 +256,7 @@ jobs:
             --document ''
 
       - name: The page loads the pack for the language it offers
+        if: steps.preview.outputs.noop == ''
         shell: bash
         # A product can ship ninety-eight pack files that no code path reads. The served-i18n gate above
         # counts files and keys; this reads the rendered page in a real browser, with the language chosen
