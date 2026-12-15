@@ -11,6 +11,13 @@ import java.io.*;
 import java.net.*;
 import org.json.*;
 public class MainActivity extends Activity {
+    // The app is the new version after a replacement; this is where the person finds out. Android
+    // refuses the start a receiver asks for (measured 2026-12-15), so the app says it itself.
+    @Override public void onResume() {
+        super.onResume();
+        UpdateAnnouncer.announce(this);
+    }
+
  WebView web;
  // Injected into index.html before </head>. The page calls fetch('/api/...'); on this origin there is no
  // server, so the call is handed to SentrixNet, which runs it against the live site and returns what the
