@@ -161,25 +161,57 @@ if (!live) {
   process.exit(3);
 }
 
-let newerSeen = [];
-let newerServingLive = [];
-let examined = 0;
-// pagination-cap-ok: the loop stops at the first page whose oldest run is at or below this run's id, so a
-// newer run cannot be on a later page - the list is newest-first. The cap is a ceiling, not a page-through.
-for (let page = 1; page <= 10; page++) {
-  const list = await api(`/actions/workflows/downloads-page.yml/runs?per_page=100&page=${page}`);
-  const runs = Array.isArray(list?.workflow_runs) ? list.workflow_runs : null;
-  if (!runs) {
-    console.log(`COULD-NOT-RUN: the run list (page ${page}) could not be read (${list?.message || 'no workflow_runs'}), so whether a newer green run replaced ${RUN} is unknown. Nothing was measured.`);
-    process.exit(3);
+const collectNewer = async () => {
+  let newerSeen = [];
+  let newerServingLive = [];
+  let examined = 0;
+  // pagination-cap-ok: the loop stops at the first page whose oldest run is at or below this run's id, so a
+  // newer run cannot be on a later page - the list is newest-first. The cap is a ceiling, not a page-through.
+  for (let page = 1; page <= 10; page++) {
+    const list = await api(`/actions/workflows/downloads-page.yml/runs?per_page=100&page=${page}`);
+    const runs = Array.isArray(list?.workflow_runs) ? list.workflow_runs : null;
+    if (!runs) {
+      console.log(`COULD-NOT-RUN: the run list (page ${page}) could not be read (${list?.message || 'no workflow_runs'}), so whether a newer green run replaced ${RUN} is unknown. Nothing was measured.`);
+      process.exit(3);
+    }
+    if (!runs.length) break;
+    examined += runs.length;
+    newerSeen = newerSeen.concat(runs.filter((r) => r.id > Number(RUN)));
+    newerServingLive = newerServingLive.concat(runs.filter((r) => r.id > Number(RUN) && r.conclusion === 'success' && r.head_sha === live));
+    const oldest = Math.min(...runs.map((r) => r.id));
+    if (newerServingLive.length || oldest < Number(RUN) || runs.length < 100) break;
   }
-  if (!runs.length) break;
-  examined += runs.length;
-  newerSeen = newerSeen.concat(runs.filter((r) => r.id > Number(RUN)));
-  newerServingLive = newerServingLive.concat(runs.filter((r) => r.id > Number(RUN) && r.conclusion === 'success' && r.head_sha === live));
-  const oldest = Math.min(...runs.map((r) => r.id));
-  if (newerServingLive.length || oldest < Number(RUN) || runs.length < 100) break;
+  return { newerSeen, newerServingLive, examined };
+};
+
+let seen = await collectNewer();
+let replacement = replacementVerdict({ runId: RUN, live, liveGenerated, ...seen });
+
+/* A cancelled run whose replacement is still in flight is a wait, not a verdict. Measured 2026-12-15 on
+   dl-worker-deploy run 1030: the page run it waited on had been cancelled because a newer arrival took the
+   edge-deploy slot, and this file answered "none has concluded green yet" within seconds while that
+   arrival was still deploying - so the router job went grey on a question that had an answer minutes
+   later. So follow the newest newer run until it concludes, inside the same wait budget the unfinished-run
+   branch above already uses, and re-read the list each time in case another arrival superseded that one
+   too. When the budget runs out the verdict's own sentence is printed, and it names the run it followed:
+   that is "nobody can tell yet", said plainly, rather than a red on a publisher that did nothing wrong. */
+const deadline = Date.now() + WAIT_MS;
+const following = () => seen.newerSeen
+  .filter((r) => UNFINISHED.has(String(r.status || '')))
+  .sort((a, b) => b.id - a.id)[0];
+let followed = null;
+while (replacement.code === 3 && Date.now() < deadline && following()) {
+  const next = following();
+  if (!followed || followed.id !== next.id) {
+    followed = next;
+    console.log(`following run ${next.id} (${next.status}), the newest run that started after ${RUN} was cancelled: it is the one that took the edge-deploy slot, so its outcome is the answer this wait is looking for`);
+  }
+  await sleep(POLL_MS);
+  seen = await collectNewer();
+  replacement = replacementVerdict({ runId: RUN, live, liveGenerated, ...seen });
 }
-const replacement = replacementVerdict({ runId: RUN, live, liveGenerated, newerSeen, newerServingLive, examined });
+if (replacement.code === 3 && followed) {
+  console.log(`COULD-NOT-RUN: run ${RUN} was cancelled and the run that replaced it, ${followed.id}, was still ${following() ? following().status : 'not concluded'} after ${Math.round(WAIT_MS / 60000)} minute(s) of following it, so whether the page sidecar agrees was not measured. This is a wait that ran out, not the publisher failing and not the router failing.`);
+}
 console.log(replacement.line);
 process.exit(replacement.code);
