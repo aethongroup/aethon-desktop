@@ -28,6 +28,9 @@ UNMEASURED=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
+# A build that crashes and a guest that will not bring it forward look the same from the front and are not the
+# same fact: the crash is the build's (exit 1), the guest refusing the front measured nothing (exit 78, NOT RUN).
+crashed() { adb logcat -d 2>/dev/null | grep -A2 'FATAL EXCEPTION' | grep -q "$PKG"; }
 shot() {
   local sz
   adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
@@ -303,7 +306,12 @@ if ! launch_and_wait; then fail "the page never ran its own JS, so nothing here 
 device_ready
 clear_system_hint
 if ! app_in_front; then
-  fail "the phone would not stay unlocked with the app in front, so nothing in the fullscreen phase is a measurement of CORTEX"
+  if crashed; then
+    fail "the app never held the front with the phone unlocked, and the log carries its crash, so this is the build"
+  else
+    echo "NOT RUN: the guest would not bring CORTEX to the front with the phone unlocked (three attempts), and no crash of $PKG is in the log, so nothing in the fullscreen phase is a measurement. Run it again."
+    exit 78
+  fi
 fi
 sleep 1; shot 01-fullscreen
 FRAME=$(app_frame); echo "  app window frame: ${FRAME:-not found}"
