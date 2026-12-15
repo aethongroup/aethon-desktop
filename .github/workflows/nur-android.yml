@@ -981,6 +981,15 @@ jobs:
         run: |
           set -e
           bash nur-android-src/gate/route-test.sh
+      # The verse probes are JavaScript inside shell double-quoted strings, and on 15 Dec a double quote in a
+      # comment inside one of them ended the string: the shell ran the rest of the JavaScript as commands and
+      # verse continuity reported COULD-NOT-RUN for both surahs (run 49512993711). bash -n does not see it, so
+      # the check is its own test, with the break planted.
+      - name: The verse probes carry no double quote, and the check catches the one that broke them
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/probe-quoting-test.sh
       - name: The page probe's one dependency
         shell: bash
         run: |

@@ -103,12 +103,13 @@ START=$(probe "(function(){
               /* The player's own account of whether the next verse was ready BEFORE the seam, which is the
                  thing the fix is supposed to buy. data-priming means a prime is in flight; data-primed means
                  one settled and the element was left holding that exact file. Two different facts, and a row
-                 that reads only the first cannot tell "not ready" from "ready but the decoder was dropped
-                 again": the 15 Dec reading was 0.0 ms of element clock on an element whose prime had settled,
-                 which is the second. */
+                 that reads only the first cannot tell 'not ready' from 'ready but the decoder was dropped
+                 again': the 15 Dec reading was 0.0 ms of element clock on an element whose prime had settled,
+                 which is the second. No double quotes in this block - it is inside a shell double-quoted
+                 string, and the first version of this comment ended that string and ran itself as shell. */
               primed:this.getAttribute('data-primed')?'yes':'no',
               primedFor:((this.getAttribute('data-primed')||'').split('/').pop()||''),
-              forThis:this.getAttribute('data-primed')===this.getAttribute('src')?
+              forThis:this.getAttribute('data-primed')===this.getAttribute('src'),
               src:(this.currentSrc||''), before:window.__vc.trace.slice(-5)});
             window.__vc.endAt=null; }
           /* read the page one second into the verse, when a player that is following would have painted */
