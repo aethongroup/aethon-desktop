@@ -312,9 +312,6 @@ jobs:
               echo "$path answered 302 to the Worker's catch-all and landed on '${landed:-nothing}', which is not the asset the feed names ($want)" >> /tmp/route-failures.txt
               return 0
             fi
-              echo "ok $path" >> /tmp/route-checked.txt
-              return 0
-            fi
             if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
