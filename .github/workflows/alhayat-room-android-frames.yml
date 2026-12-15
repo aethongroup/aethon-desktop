@@ -28,6 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The shared emulator action runs the fleet's own checkers, and it refuses a workspace where they
+      # would come from the tree under test ("this workspace has no harness/tools", run 49636661619).
+      # So the harness is checked out beside the tree and copied over tools/, which is the shape every
+      # other Android lane in this repository uses.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
