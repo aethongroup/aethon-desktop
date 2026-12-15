@@ -45,7 +45,13 @@ on:
         default: 'https://alhayat-789.pages.dev/'
         type: string
       publish:
-        description: 'publish the release, or leave it as a verified draft'
+        # true  - create the release and publish it
+        # false - create it and leave it a verified draft
+        # candidate - build, sign and prove the APK and publish NOTHING: no tag, no release, no pointer
+        #   write. The signed APK still lands in the alhayat-apk artifact, which is what an emulator proof
+        #   against a change not yet released needs. A candidate carries the version the page names, so it
+        #   is never published under that number - it is a build to measure, not a build to ship.
+        description: 'true to publish, false to leave a verified draft, candidate to build and prove without publishing anything'
         required: true
         default: 'true'
         type: string
@@ -269,6 +275,8 @@ jobs:
     name: Publish the release and its digest
     # The one job that creates the release, and it runs only after the build leg has uploaded.
     # Nothing is created here until the bytes are in hand and hash to the digest the build leg made.
+    # A candidate run stops at the build leg on purpose: the APK artifact is the whole product of it.
+    if: inputs.publish != 'candidate'
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 15

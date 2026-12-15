@@ -1,6 +1,7 @@
 package com.datum.alhayat;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -144,6 +145,11 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("http://127.0.0.1:" + port + path);
+        /* Did this launch follow an update? Asked after the page is handed its URL, so the notice lands
+           over a page that is on its way, and answered from the installed package rather than from a
+           build constant. See showUpdateNoticeIfAny for why the app says this itself instead of asking
+           Android to bring it back. */
+        showUpdateNoticeIfAny();
         /* A file the person kept from the picker has a persistable grant. The only honest answer
            to "is it still readable after the app was killed" is to try to open it, so that is what
            happens on every launch, and the result goes to logcat under a tag a test can grep:
@@ -171,6 +177,104 @@ public class MainActivity extends Activity {
                 Log.i("AlHayatFileCheck", "kept=" + kept);
             }
         }).start();
+    }
+
+    /* ---- the update is visible, and the app does not pretend it can relaunch itself ---- */
+    /* WHAT THIS IS FOR, and what it replaces. Measured 2026-12-15 (run 49511929123): a package replacement
+       kills the app's process, ACTION_MY_PACKAGE_REPLACED is delivered to the new build, the receiver asks
+       the system for a LAUNCHER start, and the system refuses it three milliseconds later - "Abort
+       background activity starts from 10126". The update lands and the app cannot bring itself back, and no
+       app can on this Android version.
+       The first attempt at a fix was a notification he could tap. His own rule forbids it: "no program of
+       ours stays running in the background or shows up in the notifications" (2026-12-11, and repeated in
+       this file's header). So the route is the one he takes anyway: he opens the app, and the app says
+       plainly what happened and to which version. Nothing is posted outside the app, nothing is scheduled,
+       and no permission is asked for.
+       Once only: the version it last ran as is kept, so the notice appears on the first launch after the
+       version changes and never again. A fresh install is not an update and says nothing. */
+    private static final String PREF_SEEN_VERSION = "seen.versionName";
+
+    private void showUpdateNoticeIfAny() {
+        final String now = installedVersionName();
+        if (now.isEmpty()) return;
+        String seen = prefs().getString(PREF_SEEN_VERSION, "");
+        if (now.equals(seen)) return;
+        prefs().edit().putString(PREF_SEEN_VERSION, now).apply();
+        if (seen.isEmpty()) {
+            /* No version was ever recorded here. That is either a fresh install, which has nothing to
+               report, or the first launch of the first build that keeps this record - and every phone
+               updating into that build is in the second case, including his. The package's own install
+               and update times tell the two apart without guessing: on a fresh install they are the same
+               moment, and after a replacement the update time is later. */
+            if (!updatedSinceInstall()) {
+                Log.i("AlHayatUpdate", "first-run version=" + now);
+                return;
+            }
+            Log.i("AlHayatUpdate", "update-seen from=unknown to=" + now);
+            notice("", now);
+            if (web != null) {
+                web.post(new Runnable() { @Override public void run() {
+                    try { web.evaluateJavascript("window.__ahUpdated&&window.__ahUpdated('','" + now + "')", null); }
+                    catch (Throwable ignored) {}
+                }});
+            }
+            return;
+        }
+        /* The line a harness reads: it names both versions, so a proof can say which build it saw open
+           without asking the page and without a screenshot being the only evidence. */
+        Log.i("AlHayatUpdate", "update-seen from=" + seen + " to=" + now);
+        /* The page is told as well, for a page that wants to say it in its own words; the app says it
+           itself too, because the page inside the package can be older than this code. */
+        if (web != null) {
+            final String from = seen;
+            web.post(new Runnable() { @Override public void run() {
+                try { web.evaluateJavascript("window.__ahUpdated&&window.__ahUpdated('" + from + "','" + now + "')", null); }
+                catch (Throwable ignored) {}
+            }});
+        }
+        notice(seen, now);
+    }
+
+    /* Whether this package has been replaced since it was first installed. A fresh install has the two
+       times equal; an update leaves the install time where it was. One minute of slack, so a launcher that
+       installs and immediately rewrites the package cannot be read as an update. */
+    private boolean updatedSinceInstall() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.lastUpdateTime - pi.firstInstallTime > 60000L;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String installedVersionName() {
+        try {
+            return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /* Written as \\u escapes on purpose: this file is compiled by whatever encoding the build machine
+       defaults to, and an Arabic literal that arrives mangled is worse than one nobody can read in the
+       source. The text, in order: "\u0627\u0644\u062a\u062d\u062f\u064a\u062b \u062e\u0644\u0635" / "\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0628\u0642\u0649 \u0627\u0644\u0646\u0633\u062e\u0629 <to>\u060c \u0648\u0643\u0627\u0646 <from>." / "\u0623\u0646\u062f\u0631\u0648\u064a\u062f \u0645\u0634 \u0628\u064a\u0633\u0645\u062d \u0644\u0644\u062a\u0637\u0628\u064a\u0642 \u0625\u0646\u0647 \u064a\u0641\u062a\u062d \u0646\u0641\u0633\u0647 \u0628\u0639\u062f \u0627\u0644\u062a\u062d\u062f\u064a\u062b\u060c \u0641\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0628\u064a\u0641\u062a\u062d \u0645\u0646 \u062c\u062f\u064a\u062f \u0644\u0645\u0627 \u062a\u0636\u063a\u0637 \u0639\u0644\u0649 \u0623\u064a\u0642\u0648\u0646\u062a\u0647." / "\u062a\u0645\u0627\u0645" - read the escapes,
+       or run the app once and look. */
+    private void notice(final String from, final String to) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            try {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("\u0627\u0644\u062a\u062d\u062f\u064a\u062b \u062e\u0644\u0635")
+                        .setMessage("\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0628\u0642\u0649 \u0627\u0644\u0646\u0633\u062e\u0629 " + to
+                                + (from == null || from.isEmpty() ? ".\n\n"
+                                   : "\u060c \u0648\u0643\u0627\u0646 " + from + ".\n\n")
+                                + "\u0623\u0646\u062f\u0631\u0648\u064a\u062f \u0645\u0634 \u0628\u064a\u0633\u0645\u062d \u0644\u0644\u062a\u0637\u0628\u064a\u0642 "
+                                + "\u0625\u0646\u0647 \u064a\u0641\u062a\u062d \u0646\u0641\u0633\u0647 \u0628\u0639\u062f \u0627\u0644\u062a\u062d\u062f\u064a\u062b\u060c "
+                                + "\u0641\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0628\u064a\u0641\u062a\u062d \u0645\u0646 \u062c\u062f\u064a\u062f "
+                                + "\u0644\u0645\u0627 \u062a\u0636\u063a\u0637 \u0639\u0644\u0649 \u0623\u064a\u0642\u0648\u0646\u062a\u0647.")
+                        .setPositiveButton("\u062a\u0645\u0627\u0645", null)
+                        .show();
+            } catch (Throwable ignored) {}
+        }});
     }
 
     /* ---- the display, edge to edge ---------------------------------------- */

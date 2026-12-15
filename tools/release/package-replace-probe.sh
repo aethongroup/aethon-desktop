@@ -8,8 +8,17 @@
 # the question this answers is whether the system delivered it and what became of the launch the receiver
 # asked for. The in-app path stays proved by apk-in-app-update.yml (version 2.7.5 -> 2.7.6).
 #
+# Since 2026-12-15 it also answers the question the fix turned on: after the replacement, does anything
+# appear in the shade, and does the app open when the person taps its own icon, saying which version it
+# updated to? The notification permission is GRANTED before that read, on purpose: with it refused, "no
+# notification" would be true for the wrong reason and would prove nothing about the app's code.
+#
+# Exit codes are the gate contract: 0 measured and the supported path works with nothing in the shade,
+# 1 measured and one of those is false, 3 could not measure (and says which instrument failed).
+#
 # Runs inside the emulator action. Both packages are the published, release-signed builds: no signing is
-# touched, nothing is built, nothing is published, no setting on the device is changed.
+# touched, nothing is built, nothing is published. The one setting it changes is the notification grant,
+# on the emulator only, because that is what makes the absence of a notification a measurement.
 #
 #   OLDER_APK, NEWER_APK   local files, already held to their sha256 by the workflow
 #   PKG                    the application id
@@ -72,4 +81,110 @@ G() { # <title> <regex>
   G "a background launch refused by the system" "Abort background|background activity|BAL_BLOCK|Background activity launch blocked|ActivityStarter.*abort"
   G "the app process and its top-resumed state" "am_proc_start.*$PKG|wm_set_resumed_activity.*$PKG|wm_on_top_resumed_gained.*$PKG|am_proc_died.*$PKG|am_kill.*$PKG"
 } | tee "$OUT/probe-evidence.txt"
+
+# ---------------------------------------------------------------------------------------------------
+# What he sees. The update cannot reopen the app (measured above, and it is the system's rule, not a bug
+# to fix), so the route is his own tap on the icon and the app's own word for what happened. This is the
+# half of the row that says the supported path works, and that nothing was left in the shade.
+FAILS=0; NM=0
+fail() { say "FAIL: $*"; FAILS=$((FAILS+1)); }
+nm()   { say "NOT MEASURED: $*"; NM=1; }
+
+say ""
+say "--- the notification permission is granted first, so a notification would appear if anything posted one"
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > "$OUT/grant.txt" 2>&1 \
+  || say "grant: $(tr '\n' ' ' < "$OUT/grant.txt" | cut -c1-160)"
+GRANT=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 'android.permission.POST_NOTIFICATIONS' | sed 's/^ *//')
+case "$GRANT" in
+  *granted=true*) say "POST_NOTIFICATIONS: $GRANT" ;;
+  *) nm "the notification permission could not be granted on this guest ($(printf '%s' "$GRANT" | cut -c1-120)), so 'nothing in the shade' would be true for the wrong reason" ;;
+esac
+
+say ""
+say "--- what the app put in the shade after the replacement"
+adb shell dumpsys notification --noredact > "$OUT/notifications.txt" 2>&1 || true
+if [ -s "$OUT/notifications.txt" ]; then
+  NOTIF=$(grep -ac "pkg=$PKG" "$OUT/notifications.txt" 2>/dev/null || true)
+  case "${NOTIF:-}" in
+    ''|*[!0-9]*) nm "the notification list could not be read, so whether anything is in the shade is unknown" ;;
+    0) say "notifications posted by $PKG: none - nothing of ours is in the shade, which is his rule and this app's design" ;;
+    *) say "notifications posted by $PKG: $NOTIF"; grep -a "pkg=$PKG" "$OUT/notifications.txt" | cut -c1-200 | head -5
+       fail "the app put $NOTIF notification(s) in the shade after the update; his rule is that nothing of ours appears there" ;;
+  esac
+else
+  nm "dumpsys notification wrote nothing, so the shade was not read"
+fi
+
+say ""
+say "--- the supported reopen: HOME, then a tap on the app's own icon"
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 3
+LABEL="الحياة"
+TAP=""
+for attempt in home drawer; do
+  if [ "$attempt" = drawer ]; then
+    adb shell input swipe 540 1400 540 500 300 >/dev/null 2>&1; sleep 3
+  fi
+  adb shell uiautomator dump /sdcard/launcher.xml >/dev/null 2>&1
+  adb pull /sdcard/launcher.xml "$OUT/launcher-$attempt.xml" >/dev/null 2>&1
+  TAP=$(python3 - "$OUT/launcher-$attempt.xml" "$LABEL" <<'PY'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+label = sys.argv[2]
+hit = None
+for m in re.finditer(r'<node[^>]*>', xml):
+    t = m.group(0)
+    if label not in t:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 < 40 or y2 - y1 < 40:
+        continue
+    hit = ((x1 + x2) // 2, (y1 + y2) // 2)
+    if 'content-desc="%s"' % label in t:
+        break
+print("%d %d" % hit if hit else "")
+PY
+)
+  [ -n "$TAP" ] && { say "the app's icon is on the $attempt screen at $TAP (\"$LABEL\")"; break; }
+  say "no node labelled \"$LABEL\" on the $attempt screen ($(grep -ac 'node' "$OUT/launcher-$attempt.xml" 2>/dev/null || echo 0) nodes read)"
+done
+
+if [ -z "$TAP" ]; then
+  nm "the app's own icon was not found on the home screen or in the drawer, so the supported reopen was never tried"
+else
+  adb logcat -c 2>/dev/null || true
+  # shellcheck disable=SC2086
+  adb shell input tap $TAP >/dev/null 2>&1
+  OPENED=no
+  for i in $(seq 1 15); do
+    T=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 "topResumedActivity" | sed 's/^ *//')
+    case "$T" in *"$PKG"*) OPENED="yes, ${i}x2s after the tap"; break ;; esac
+    sleep 2
+  done
+  say "the app was the top resumed activity after the icon tap: $OPENED"
+  [ "$OPENED" = no ] && fail "tapping the app's own icon did not open the app, so the only supported way back after an update does not work"
+  adb logcat -d -s AlHayatUpdate > "$OUT/update-notice.txt" 2>/dev/null || true
+  if [ -s "$OUT/update-notice.txt" ]; then
+    sed 's/^/    /' "$OUT/update-notice.txt" | cut -c1-200 | head -10 | tee -a "$OUT/probe.txt"
+  fi
+  SEEN=$(grep -a -m1 'update-seen' "$OUT/update-notice.txt" 2>/dev/null || true)
+  if [ -z "$SEEN" ]; then
+    nm "the app logged no update-seen line, so whether it told him which version it updated to was not measured (first-run, or a build without the notice)"
+  else
+    case "$SEEN" in
+      *"to=$AFTER"*) say "the app's own account of the update: $(printf '%s' "$SEEN" | sed 's/^.*update-seen/update-seen/')" ;;
+      *) fail "the app reported an update to a version that is not the installed one ($AFTER): $SEEN" ;;
+    esac
+  fi
+fi
+
+say ""
+if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS of the rows above went red on this run"; exit 1; fi
+if [ "$NM" = 1 ]; then say "COULD-NOT-RUN: a row above had nothing to measure (see every NOT MEASURED line); this run is not a verdict"; exit 3; fi
+say "PASS: the update landed, nothing of ours is in the shade, and the app opened from its own icon saying which version it is"
 exit 0
