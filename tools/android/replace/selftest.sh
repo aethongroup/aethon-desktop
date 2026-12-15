@@ -11,6 +11,8 @@
 #   the person's route    nothing reopened and nothing is in the shade, and their own icon still opens it
 #   an unreadable build   the artifact cannot be read, and the line says THAT rather than claiming the build
 #                         declares no receiver - the two are different findings and must never print alike
+#   a guest that will not launch   the app never reaches the front, so nothing about the product was
+#                         measured: that is NOT RUN (78) and must never print as a verdict
 #
 # usage: bash selftest.sh          (or: reopen-check.sh --selftest)
 set -uo pipefail
@@ -41,7 +43,9 @@ case "$*" in
   "shell monkey"*) echo yes > "$S/tapped" ;;
   "shell dumpsys activity activities")
     if [ "$(state)" = before ]; then
+      if [ -f "$S/front-before" ]; then cat "$S/front-before"; else
       echo "  topResumedActivity=ActivityRecord{1a2b3c u0 ${STUB_PKG}/.MainActivity t7}"
+      fi
     elif [ "$(cat "$S/tapped" 2>/dev/null)" = yes ]; then
       echo "  topResumedActivity=ActivityRecord{1a2b3c u0 ${STUB_PKG}/.MainActivity t7}"
     else
@@ -189,6 +193,12 @@ run "$T/c7" "$APK" updated
 expect_case "a notice in the shade fails the design even when the app opens" 1 "expected updated -> FAIL" ""
 
 echo
+# 8. the guest never brings the app to the front: that is NOT RUN (78), and it is not a verdict on the build
+plant "$T/c8"
+printf '%s\n' "$LAUNCHER_LINE" > "$T/c8/front-before"
+run "$T/c8" "$APK" updated
+expect_case "a guest that never brings the app to the front is NOT RUN, not a verdict" 78 "NOT RUN" "did-not-come-back"
+
 if [ "$FAILS" -gt 0 ]; then
   echo "FAIL: $FAILS of $CASES cases did not hold"
   exit 1
