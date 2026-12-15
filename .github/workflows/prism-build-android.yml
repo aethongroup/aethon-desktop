@@ -623,6 +623,21 @@ jobs:
           # stored secret is in play and the fix is a scope on that secret, not a workflow permission.
           TOKEN_LOGIN=$(gh api /user --jq '.login' 2>/dev/null || echo "(could not read /user)")
           echo "publishing as: $TOKEN_LOGIN"
+          # The body names the web build this APK packages AND the build the site was serving when it was
+          # cut. A release that names only the payload tag cannot be checked by whoever reads it next
+          # without fetching a live page, and "is this APK the build the site serves" is the question the
+          # version lane exists to answer. Both numbers are read here: one out of the artifact, one out of
+          # the site, both before the release is written.
+          PACKAGED_BUILD=$(jq -r '.build // empty' /tmp/ident.json 2>/dev/null || true)
+          if [ -z "${PACKAGED_BUILD:-}" ]; then
+            PACKAGED_BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' /tmp/rb/assets/sw.js 2>/dev/null | cut -d'"' -f2 | sed 's/prism-static-//' || true)
+          fi
+          NOTES="PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          if [ -n "${PACKAGED_BUILD:-}" ]; then
+            NOTES=$(printf '%s\n\nPackaged web build: %s. Site build at cut: %s (read from %s before this release was written). A deploy after this cut is a deploy, not a defect in this APK - compare the packaged build with what the site serves now to know whether this APK is still in step.' "$NOTES" "$PACKAGED_BUILD" "${LIVE:-unreadable}" "$SITE")
+          else
+            NOTES=$(printf '%s\n\nPackaged web build: not read from the artifact, so nothing in this release says which build it carries and it cannot be compared with the site it was cut from.' "$NOTES")
+          fi
           # A re-run re-drafts the tag first, so the file at the public URL is never an older attempt's.
           if gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1; then
             PUBLIC=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
@@ -631,9 +646,9 @@ jobs:
               exit 1
             fi
             # release-mutation: draft-only - the read above refuses a public release by name, so only a draft is ever re-drafted here
-            gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
+            gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft --notes "$NOTES"
           else
-            gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --draft --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+            gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --draft --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "$NOTES"
           fi
           # The tag must name the commit that produced the assets in it. A re-run reuses the tag that already
           # exists, so without this the tag keeps naming an earlier attempt's commit while this run replaces
