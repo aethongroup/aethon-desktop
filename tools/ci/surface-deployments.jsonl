@@ -20,3 +20,4 @@
 {"surface":"datum-dl","deployment_id":"1869a87a-3d57-4132-b558-cbb0f4a03ad0","commit":"2acaeefc8e91be5fb8856368ff8ecdc22dbc6194","run_id":49607705736,"run_conclusion":"cancelled","workflow":"downloads-page.yml","at":"2026-12-15T18:08:40.052Z"}
 {"surface":"datum-dl","deployment_id":"e80bb529-211d-46f3-a11e-f0b608bce36d","commit":"182e26d8dabd4a167bc231f5814c7fbd6fe1b5dd","run_id":49612255652,"workflow":"downloads-page.yml","at":"2026-12-15T18:32:54.041Z"}
 {"surface":"datum-dl","deployment_id":"799cb80e-4e39-4375-ad1f-cb060af08fdb","commit":"5d4ddf462257a5c0439cc845dcc20056c5942da8","run_id":49619566942,"run_conclusion":"cancelled","workflow":"downloads-page.yml","at":"2026-12-15T18:57:19.168Z"}
+{"surface":"lucid-aethon","deployment_id":"f987b238-8d1c-45ed-a818-76af8770fe09","commit":"c7495b66c013b8d9fd8ee5cde464550d7ad6f505","run_id":49624873520,"workflow":"lucid-web-deploy.yml","at":"2026-12-15T19:23:33.927Z"}
