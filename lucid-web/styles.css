@@ -1139,3 +1139,35 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 .voice-row.on .voice-pick{border-color:var(--accent);color:var(--accent)}
 .voice-play:disabled{opacity:.5}
 @media(max-width:420px){.voice-acts{flex-direction:column}.voice-play,.voice-pick{padding:5px 8px}}
+
+/* ---- Phone: the settings sheet is the screen ------------------------------------------------
+   It used to float: page visible above and below it, the card 88dvh tall, its last rows cut at the
+   bottom edge with a scrollbar beside them. On a phone that reads as a broken window - he called it an
+   error - so below 600px the sheet takes the whole viewport, pins its head and tabs, scrolls its own
+   body, and stays clear of the status bar and the gesture bar. Desktop keeps the floating card. */
+@media (max-width:600px){
+  #settings{place-items:stretch;padding:0}
+  #settings .modal-card{
+    width:100%;max-width:none;height:100dvh;max-height:100dvh;
+    border:0;border-radius:0;box-shadow:none;
+    display:flex;flex-direction:column;overflow:hidden;
+    padding:calc(10px + var(--sat)) calc(14px + var(--sar)) calc(8px + var(--sab)) calc(14px + var(--sal));
+  }
+  #settings .sheet-head,#settings .tabs{flex:0 0 auto}
+  /* The body is the only thing that scrolls, so the head and the tabs never move under a thumb. */
+  #settings .tab-body:not([hidden]){flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:14px}
+  /* The sticky fade belongs to a card that scrolls as one piece; here the body scrolls, and the fade
+     would sit below it as a 38px stripe. */
+  #settings .modal-card::after{display:none}
+}
+/* The privacy and terms line under the composer is gone: he asked twice for it to be hidden, and the
+   pages are in About. The shared account script still writes the row; the page stops showing it. */
+.privacy-row{display:none}
+/* About: one byline, and no dot with nothing in front of it.
+   The meta line is "tokens · route", and the token count is empty until a chat has one - which left a
+   lone middle dot sitting above the product name, reading as a template slot that never filled. */
+#tokenEst:empty{display:none}
+#tokenEst:empty + .sep{display:none}
+/* The byline is plain text now: the DATUM mark moved off it when the duplicate lockup above it went,
+   and a sentence that starts with a logo glyph and no product name reads as a broken string. */
+.about-credit{color:var(--muted);font-size:12px;margin:10px 0 4px;line-height:1.6}

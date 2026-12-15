@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v9a93e58">
-<meta name="build" content="v9a93e58">
+<meta name="lucid-build" content="v4365761">
+<meta name="build" content="v4365761">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -308,11 +308,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <button class="tab" data-tab="about" data-i18n="About Lucid">About Lucid</button>
     </div>
 
-    <!-- The legal links sit here, under the tabs and outside every panel, so they are on screen the
-         moment Settings opens. They used to be the only copy, inside the About panel's tab-body, which
-         is hidden until that tab is picked: the links were in the DOM, both pages answered 200 in both
-         languages, and nobody could reach them. -->
-    <div class="legal-row"><span data-datum-legal="lucid"></span></div>
+    <!-- The legal links used to sit here, under the tabs, on the argument that a row inside a hidden
+         panel is a row nobody reaches. He asked for them off this sheet twice, so they are gone from it
+         and live in About instead - a tab a person can see, one tap from here, and the pages are not
+         deleted, only moved. -->
 
     <div class="tab-body" data-panel="general">
       <label class="row"><span data-i18n="Interface language">Interface language</span>
@@ -367,10 +366,15 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <div class="about">
         <div class="orb orb-md"></div>
         <h3>LUCID</h3>
-        <div class="about-meta"><span id="tokenEst">0 tokens</span><span class="sep">·</span><span id="routeNote" data-i18n="Auto routing">Auto routing</span></div>
-        <div class="about-brand"><span class="brand-mini brand-mark">LUCID <span class="credit-mark" data-i18n="by DATUM">by DATUM</span></span></div>
+        <!-- The meta line answers "which one have I got": the version the app is actually running, read from
+             the served version.json, not a name printed twice under a heading that already says LUCID. -->
+        <div class="about-meta"><span id="tokenEst">0 tokens</span><span class="sep">·</span><span id="aboutVer" data-ver data-notr>Version —</span></div>
+        <!-- One byline, not two. The lockup that sat here said "LUCID by DATUM" and the credit line
+             under it said "by DATUM. Web 1.0" - the same words twice, and the second one began with the
+             DATUM mark and no product name, which reads as a broken template rather than as a signature.
+             The product name is the heading above; this is the only byline. -->
+        <p class="about-credit" data-i18n="by DATUM. Web 1.0, built from scratch.">by DATUM. Web 1.0, built from scratch.</p>
         <button type="button" class="dl-btn" id="btnInstall" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg><span class="dl-t" data-i18n="Install app">Install app</span></button>
-        <p class="credit-mark" data-i18n="by DATUM. Web 1.0, built from scratch.">by DATUM. Web 1.0, built from scratch.</p>
         <ul class="truth">
           <li data-i18n="Chat, streaming and code: working.">Chat, streaming and code: working.</li>
           <li data-i18n="Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.">Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.</li>
@@ -378,6 +382,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
         </ul>
         <a class="dl-btn" data-dl href="https://datum-dl.pages.dev/dl/lucid/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t" data-i18n="Download app">Download app</span><small class="dl-os"></small></a>
       <div class="dl-arch" data-dl-arch hidden><a href="https://datum-dl.pages.dev/dl/lucid/mac" data-arch="arm64">Apple silicon</a><a href="https://datum-dl.pages.dev/dl/lucid/mac-intel" data-arch="x86">Intel</a></div>
+        <!-- Privacy and Terms, moved here from the Settings sheet. The words and the ?lang still come from
+             the shared account script, in the page's own language; this is the same span, in a place he
+             asked for. -->
+        <div class="legal-row about-legal"><span data-datum-legal="lucid"></span></div>
       </div>
     </div>
   </div>

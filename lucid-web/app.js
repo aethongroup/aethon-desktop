@@ -1253,7 +1253,7 @@ function msgNode(m, c) {
 function renderModelChip() {
   S.autoRoute = true;
   $('#modelChipTxt').textContent = 'Lucid';
-  $('#routeNote').textContent = 'Lucid';
+  var rn = $('#routeNote'); if (rn) rn.textContent = 'Lucid';
 }
 
 function renderUsage() {
@@ -3630,6 +3630,17 @@ function tmSave() {
     if (hit) av = hit[1];
     var plat = (window.aethonDesktop && window.aethonDesktop.platform) ? 'desktop' : (av ? 'app' : 'web');
     el.textContent = [b, av, plat].filter(Boolean).join(' · ');
+    /* About shows the version, from the bytes the site serves rather than from a constant in the page:
+       version.json is what a phone compares against, so it is what this line must say. A failed read
+       leaves the dash, which is a fact about the read and not a version. */
+    var av2 = document.querySelector('[data-ver]');
+    if (av2 && !av2.dataset.asked) {
+      av2.dataset.asked = '1';
+      fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (v) { if (v && v.version) av2.textContent = 'Version ' + v.version; })
+        .catch(function () {});
+    }
   }
   if (document.readyState !== 'loading') verSync();
   else document.addEventListener('DOMContentLoaded', verSync);
