@@ -62,3 +62,23 @@ the line names the instrument that failed, and that is never a verdict on the pr
 guest would not bring the app to the front, so the state a person updates from was never reached and nothing
 about the product was measured. 78 exists so a run list can tell "the machine would not run it" from "we
 looked and the answer is wrong": the answer to a 78 is another run, not a repair.
+
+### 78, and how it was proved
+
+78 is the launch fault: the guest never brought the app to the front, so the state a person updates from was
+never reached and nothing about the build was looked at. It is not 3 (the instrument tried and was blind) and
+not 1 (the build was measured and is wrong); a build that crashes on launch fails as 1, because the branch
+looks for its crash in the log before it will call the fault the machine's.
+
+Proved on 2026-12-15 by making the fault happen: the STASH pair that passes at `launch_seconds=150` was run
+again at `launch_seconds=1` (run 49587891246), so the guest could not have brought the app forward. The gate
+exited 78, `tools/release/gate-exit.sh` printed
+
+    NOT RUN (exit 78): the reopen check, STASH never got as far as measuring the product, so this step is not
+    a verdict and not a pass.
+      the gate's own line: NOT RUN: REOPEN STASH com.aethon.stash 1.1.1 - the app never came to the front
+      before the replacement (no after 1s), so the state a person updates from was never reached and nothing
+      about the product was measured (the guest, not the app: run it again)
+
+and the run is GREEN with a warning annotation titled "NOT RUN - the reopen check". A row is never written
+from such a run: it measured nothing, and the product keeps the verdict its last real check gave it.
