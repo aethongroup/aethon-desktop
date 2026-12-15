@@ -65,6 +65,8 @@ tells a person to install.
 
 ## Two things that cost an hour each, so the next person does not pay again
 
+**A run that measures early and acts late races itself.** Twice on 2026-12-14. The route watch measured the deployed router before its own deploy of the same commit finished, and went red on a router that was already right. The site job generated its feed at 23:46:53Z, a publish landed at 23:48:03Z, and the deploy ran at 23:57:26Z on the tree from eleven minutes earlier - the built-not-served gate then stopped it, correctly, for a race the run created. Both are the same shape: the reading was true when it was taken and false by the time it was acted on. The fix is not a longer timeout, it is to re-read the fact at the moment of acting - the site job now asks the releases again immediately before it deploys, and regenerates rather than deploying a tree a publish has overtaken.
+
 **A guard called from two places drifts.** The site deploy and the downloads page both run the site's
 `tools/deploy.sh`, which carries the look digest guard. One call site passed the class and the other
 passed nothing, so the same 66 locale files were allowed in one place and refused in the other, and the
