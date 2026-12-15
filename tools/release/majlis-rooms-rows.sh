@@ -24,6 +24,9 @@ waitfor() {
   local re=$1 lim=${2:-20} i=0
   while [ $i -lt $((lim*2)) ]; do has "$re" && return 0; sleep 0.5; i=$((i+1)); done; return 1
 }
+# pstate: the permission's own state line (it is the one that carries granted=; the first
+# POST_NOTIFICATIONS line is the requested-permission list and says nothing about the grant).
+pstate() { adb shell dumpsys package app.majlis 2>/dev/null | tr -d '\r' | grep -m1 "POST_NOTIFICATIONS: granted=" ; }
 # line <regex>: the last matching line, for the record.
 line() { grep -aE "$1" "$LOG" | tail -1 | tr -d '\r'; }
 # The sheet is a system dialog: it has real accessibility nodes, so its button is found, not guessed at.
@@ -72,7 +75,7 @@ adb uninstall app.majlis >/dev/null 2>&1
 adb install -r "$APK" > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { say "COULD-NOT-RUN: the APK did not install: $(tail -2 "$OUT/install.txt")"; exit 3; }
 say "installed: $(grep -m1 Success "$OUT/install.txt")"
-say "permission state at install: $(adb shell dumpsys package app.majlis | tr -d '\r' | grep -m1 POST_NOTIFICATIONS)"
+say "permission state at install: $(pstate)"
 
 adb logcat -c >/dev/null 2>&1
 ( adb logcat -s MajlisRooms > "$LOG" 2>&1 & echo $! > /tmp/logcat.pid )
@@ -138,7 +141,7 @@ fi
 
 say ""
 say "--- row 2: a real system notification for the next request, with no sheet in the way"
-GRANTED=$(adb shell dumpsys package app.majlis | tr -d '\r' | grep -m1 POST_NOTIFICATIONS)
+GRANTED=$(pstate)
 say "grant state now: ${GRANTED:-not read}"
 if [ -z "$CODE" ]; then
   nm "row 2 needs the room code row 1 did not produce"
@@ -179,7 +182,7 @@ say ""
 say "--- row 3: denied - nothing posted, the request still in the app, no nagging"
 adb shell pm revoke app.majlis android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
 adb shell am force-stop app.majlis >/dev/null 2>&1
-say "grant state after revoke: $(adb shell dumpsys package app.majlis | tr -d '\r' | grep -m1 POST_NOTIFICATIONS)"
+say "grant state after revoke: $(pstate)"
 if [ -z "$CODE" ]; then
   nm "row 3 needs the room code"
 else
@@ -208,6 +211,26 @@ else
   else
     nm "the denied run never saw the request, so row 3 was not staged"
   fi
+fi
+
+say ""
+say "--- and the link a person actually receives"
+adb shell cmd package query-activities -a android.intent.action.VIEW -d "https://$HOST/r/ABC123" 2>/dev/null \
+  | grep -E "packageName=" | head -5 | sed 's/^/    /' | tee -a "$OUT/probe.txt"
+adb shell am start -a android.intent.action.VIEW -d "https://$HOST/r/ABC123" >/dev/null 2>&1
+TOPPKG=""
+for i in $(seq 1 10); do
+  sleep 1
+  TOPPKG=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 topResumedActivity)
+  case "$TOPPKG" in *app.majlis*) break ;; esac
+done
+say "top resumed after opening a room link: ${TOPPKG:-not read}"
+if [ -z "$TOPPKG" ]; then
+  nm "the window list could not be read, so who took the link was not measured"
+elif printf '%s' "$TOPPKG" | grep -q app.majlis; then
+  say "PASS: the app took the room link"
+else
+  fail "a browser took the room link, not the app: ${TOPPKG#*u0 } - the filter is a plain VIEW filter, not a verified App Link, so any installed browser wins it"
 fi
 
 kill "$(cat /tmp/logcat.pid 2>/dev/null)" 2>/dev/null || true
