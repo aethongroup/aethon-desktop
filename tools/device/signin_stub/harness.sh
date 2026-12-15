@@ -70,27 +70,16 @@ print("harness: inserted the stub shim before the shared handler in index.html")
 print("harness: " + shim.strip().splitlines()[1])
 PY
 
-# The packaged config: this build's own identity, and mixed content so an https page may reach
-# the stub. The hostname is deliberately NOT changed.
-python3 - <<'PY'
-import json
-p = 'android/app/src/main/assets/capacitor.config.json'
-try:
-    d = json.load(open(p))
-except FileNotFoundError:
-    d = json.load(open('capacitor.config.json'))
-d['appId'] = 'com.aethon.lucidprobe'
-d.setdefault('android', {})['allowMixedContent'] = True
-json.dump(d, open(p, 'w'), indent=1)
-print('harness: packaged config appId=%s hostname=%s allowMixedContent=%s'
-      % (d['appId'], d.get('server', {}).get('hostname'), d['android']['allowMixedContent']))
-PY
+# This build's own identity, and mixed content so an https page may reach the stub. The hostname
+# is deliberately NOT changed: the handler's client table is keyed by the page's origin.
 python3 - <<'PY'
 import json
 d = json.load(open('capacitor.config.json'))
 d['appId'] = 'com.aethon.lucidprobe'
 d.setdefault('android', {})['allowMixedContent'] = True
 json.dump(d, open('capacitor.config.json', 'w'), indent=2)
+print('harness: source config appId=%s hostname=%s allowMixedContent=%s'
+      % (d['appId'], d.get('server', {}).get('hostname'), d['android']['allowMixedContent']))
 PY
 
 sed -i 's/applicationId "com.aethon.lucid"/applicationId "com.aethon.lucidprobe"/' android/app/build.gradle
@@ -110,7 +99,17 @@ PY
 
 cp "$ROOT/tools/device/signin_stub/ProbeApp.java" android/app/src/main/java/com/aethon/lucid/ProbeApp.java
 
+# Capacitor writes the packaged config from the source one, so the copy happens after the edit.
 npx cap copy android >/dev/null
+python3 - <<'PY'
+import json
+d = json.load(open('android/app/src/main/assets/capacitor.config.json'))
+assert d.get('appId') == 'com.aethon.lucidprobe', 'the packaged config still names %s' % d.get('appId')
+assert d.get('android', {}).get('allowMixedContent') is True, 'the packaged config forbids mixed content'
+assert d.get('server', {}).get('hostname') == 'lucid-aethon.pages.dev', 'the app origin was changed: %s' % d.get('server')
+print('harness: packaged config appId=com.aethon.lucidprobe hostname=%s mixed content allowed'
+      % d['server']['hostname'])
+PY
 mkdir -p android/app/src/main/assets/shared
 cp "$SHARED/datum-oauth.v1.js" "$SHARED/datum-account.js" android/app/src/main/assets/shared/
 test -f android/app/src/main/assets/public/index.html || { echo "FAIL: the web tree did not reach the APK's assets"; exit 1; }
