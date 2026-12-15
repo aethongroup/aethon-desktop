@@ -221,7 +221,7 @@ async function main() {
      from the host rather than from memory. */
   if (has('projects')) {
     if (!CF_TOKEN || !CF_ACCOUNT) { console.log('COULD-NOT-RUN: --projects needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID'); process.exit(3); }
-    const r = await http(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects?per_page=50`, { Authorization: `Bearer ${CF_TOKEN}` });
+    const r = await http(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/pages/projects`, { Authorization: `Bearer ${CF_TOKEN}` });
     if (!r.ok) { console.log(`COULD-NOT-RUN: the account answered ${r.status || 'nothing'}: ${short(r.body)}`); process.exit(3); }
     for (const p of (r.body.result || [])) console.log(`${p.name}\t${p.subdomain || '(no subdomain)'}\t${(p.domains || []).join(',')}`);
     console.log(`${(r.body.result || []).length} project(s) on the account`);
