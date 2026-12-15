@@ -241,6 +241,27 @@ const specEmitPackScripts = !(prodCfg.web && prodCfg.web.emit_pack_scripts === f
 /* A product whose page loads i18n/<code>.json (products.json emit_pack_scripts: false) must not have .js
  * packs written into its tree: running this stamper over FORGE's source tree put 98 untracked .js files
  * there, one commit away from being committed. The emission is skipped for those products outright. */
+/* Read the commit before anything is written. A stamp that refuses after it has already rewritten index.html
+ * leaves a half-stamped tree behind, and the next run cannot tell that from a tree that was stamped. */
+let buildCommit = '';
+try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
+if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
+  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
+  process.exit(1);
+}
+/* The sha has to exist for a reader, not only for the machine that wrote it. Measured 2026-12-15: a lane
+ * stamped from a throwaway local commit and ident-web/version.json carried f0f32fa4, which no clone can
+ * resolve - and every check stayed green, because the derivation blanks this file whole and never reads the
+ * field. A value that resolves nowhere is worse than no field: it looks like provenance and answers nothing.
+ * HEAD is the commit the tree was built from, which is the parent of whatever commit carries this stamp, so
+ * it is written only when a remote-tracking branch already contains it. */
+let contained = '';
+try { contained = execFileSync('git', ['branch', '-r', '--contains', buildCommit], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
+if (!contained) {
+  console.error(`FAIL [stamp-build]: HEAD ${buildCommit} is not contained in any remote-tracking branch, so source_commit would name a commit nobody else can resolve. Push the tree, or stamp from a commit that exists, then run this again.`);
+  process.exit(1);
+}
+
 if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: this product loads the .json form, so no .js pack was generated'); }
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
@@ -316,12 +337,6 @@ console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(awai
  * become latest by being pushed last. The commit is the only thing that can answer "is this newer than
  * what is published", so a build that cannot name it fails here instead of publishing a row nothing can
  * order. */
-let buildCommit = '';
-try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
-if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
-  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
-  process.exit(1);
-}
 /* The second half of the identity: the files the host reads as configuration (_worker.js, _routes.json,
  * _redirects, _headers). build-id.py leaves them out of the content id on purpose - Pages never serves
  * _headers, so a tree pulled back from the live site cannot contain it and the round trip could never

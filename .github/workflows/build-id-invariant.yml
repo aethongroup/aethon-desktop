@@ -150,6 +150,58 @@ jobs:
           node tools/release/carrier-audit.mjs --selftest
           node tools/release/carrier-audit.mjs --tree eon=.trees/eon/web/public
 
+      - name: Every version.json names a commit a reader can resolve
+        # Measured 2026-12-15: ident-web/version.json carried f0f32fa4, a throwaway local commit that no clone
+        # can resolve, and every check stayed green - the derivation blanks this file whole, so nothing read
+        # the field. A value that resolves nowhere is worse than no field: it looks like provenance and
+        # answers nothing. The clone here is shallow, so a missing commit is fetched once before it is called
+        # dangling; that is the difference between "not in this clone" and "does not exist".
+        run: |
+          set -uo pipefail
+          rc=0
+          python3 - <<'PY' > /tmp/source-commit.log 2>&1 || rc=$?
+          import json, os, subprocess
+
+          def have(sha):
+              if subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], capture_output=True).returncode == 0:
+                  return True
+              # a shallow clone does not carry history; ask the remote for this one commit before judging it
+              subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', sha], capture_output=True)
+              return subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], capture_output=True).returncode == 0
+
+          bad = 0
+          seen = 0
+          for dirpath, dirs, names in os.walk('.'):
+              dirs[:] = [d for d in dirs if d != '.git']
+              if 'version.json' not in names:
+                  continue
+              p = os.path.join(dirpath, 'version.json')
+              try:
+                  d = json.load(open(p))
+              except Exception:
+                  continue
+              sha = (d.get('source_commit') or '').strip()
+              if not sha:
+                  continue
+              if sha == 'unstamped':
+                  # a tree the packer stamps, not the repo: products.json says stamped_in_tree false, and the
+                  # literal is the declaration rather than a commit that went missing
+                  continue
+              if not all(c in '0123456789abcdef' for c in sha) or len(sha) != 40:
+                  print('FAIL: %s names source_commit %r, which is neither a commit sha nor the declared placeholder "unstamped"' % (p, sha))
+                  bad += 1
+                  continue
+              seen += 1
+              if not have(sha):
+                  print('FAIL: %s names source_commit %s, which does not exist in this repository' % (p, sha))
+                  bad += 1
+          print('ok: %d version.json source_commit value(s) resolve' % seen if not bad
+                else '%d of %d version.json file(s) name a commit a reader cannot place' % (bad, seen))
+          raise SystemExit(1 if bad else 0)
+          PY
+          cat /tmp/source-commit.log
+          bash tools/release/gate-exit.sh "version.json source commits" "$rc" /tmp/source-commit.log
+
       - name: No hashed file carries an id-shaped token the normalisation does not blank
         # The carrier comparison above cannot see this one: it asks whether a tree carries the id its bytes
         # derive, and a token that survives normalisation is part of the derivation, so the two agree while
