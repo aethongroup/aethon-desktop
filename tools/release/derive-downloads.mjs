@@ -609,6 +609,8 @@ if (process.argv.includes('--self-test')) {
     if (!winFams.includes('x-desktop-win-v') || !winFams.includes('x-desktop-v')) failures.push(`windows does not consult the per-platform family and the shared one: ${JSON.stringify(winFams)}`);
     if (winFams.includes('x-desktop-linux-v')) failures.push('the linux family leaked into windows');
     if (R.prefixesFor(winBoth, 'linux').includes('x-desktop-win-v')) failures.push('the windows family leaked into linux');
+    const lucidWin = R.prefixesFor(R.PRODUCTS.lucid, 'windows');
+    if (!lucidWin.includes('lucid-desktop-win-v')) failures.push(`the router's lucid windows route does not consult lucid-desktop-win-v: ${JSON.stringify(lucidWin)}`);
     // And the real table: LUCID's linux route must name the linux family, or the key is written and unread.
     const lucidLinux = R.prefixesFor(R.PRODUCTS.lucid, 'linux');
     if (!lucidLinux.includes('lucid-desktop-linux-v')) failures.push(`the router's lucid linux route does not consult lucid-desktop-linux-v: ${JSON.stringify(lucidLinux)}`);
@@ -1527,7 +1529,9 @@ for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
         // linux belongs here beside desk and mac: the router consults a per-platform family for linux the
         // same way it does for mac, so a release whose only claim is a -desktop-linux- tag is routed and
         // this guard calling it unclaimed would stop a deploy over a package the router already serves.
-        return ['desk', 'mac', 'linux', 'win'].some((os) =>
+        // The keys here are the OS names prefixesFor takes, not the family key names: 'win' is the family,
+        // 'windows' is the platform, and asking for 'win' falls through to the default and misses it.
+        return ['desk', 'mac', 'linux', 'windows'].some((os) =>
           (R.prefixesFor(p, os) || []).some((pre) => String(r.tag_name).startsWith(pre)));
       });
       if (claimed) continue;
