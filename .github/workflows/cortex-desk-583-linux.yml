@@ -124,8 +124,8 @@ jobs:
           APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
           export AETHON_NOGPU=1
           ("$APP" --appimage-extract-and-run --remote-debugging-port=9334 --no-sandbox > ev/app.out 2>&1 &)
-          EVIDENCE_DIR=ev node tools/release/cortex-linux-uitest.js
-          code=$?
+          code=0
+          EVIDENCE_DIR=ev node tools/release/cortex-linux-uitest.js || code=$?
           if [ "$code" = 0 ]; then
             # Structure can be right while the frame is empty. Sample the screenshot: a flat fill has
             # almost no spread, a real desktop has icons, a taskbar and a clock.

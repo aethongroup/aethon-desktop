@@ -80,8 +80,8 @@ jobs:
             branch="probe-v$m"
             if [ "$PRODUCTION" = "true" ]; then branch="main"; fi
             echo "== wrangler@$m -> branch $branch"
-            npx --yes "wrangler@$m" pages deploy tree --project-name "$PROJECT" --branch "$branch" --commit-dirty=true > "/tmp/deploy-v$m.txt" 2>&1
-            rc=$?
+            rc=0
+            npx --yes "wrangler@$m" pages deploy tree --project-name "$PROJECT" --branch "$branch" --commit-dirty=true > "/tmp/deploy-v$m.txt" 2>&1 || rc=$?
             tail -8 "/tmp/deploy-v$m.txt"
             url=$(grep -oE 'https://[a-z0-9]+\.'"$PROJECT"'\.pages\.dev' "/tmp/deploy-v$m.txt" | tail -1)
             if [ "$PRODUCTION" = "true" ]; then url="$SITE"; fi
