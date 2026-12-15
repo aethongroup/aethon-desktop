@@ -218,7 +218,11 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -25
+          # Through the throttle adapter. Cloudflare refuses a second Worker deploy that arrives straight
+          # after another one with [code: 10013], which reads to anyone looking at the log as a bad
+          # script; the adapter names it for what it is and retries once. This is the first of the pair in
+          # this job, so no pause before it.
+          bash ../../tools/release/deploy-worker.sh aethon-dl 0 --assets ./public
 
       - name: Give the worker a GitHub token, and read a route back to prove it took
         # This step requires a fully deployed Worker: Cloudflare refuses a secret edit with "you
@@ -303,7 +307,9 @@ jobs:
           set -euo pipefail
           # IDENT 2.2.15's own update check calls datum-dl, and datum-dl was never deployed. The same script
           # under that name is what lets a stranded install update itself instead of waiting for a hand install.
-          npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -12
+          # The second deployment in this job, and the one Cloudflare throttles: 45s after the aethon-dl
+          # deploy so the two do not arrive back to back, and one retry if the refusal comes anyway.
+          bash ../../tools/release/deploy-worker.sh datum-dl 45 -c wrangler.datum-dl.toml
           sleep 5
           echo "== the route an IDENT 2.2.15 install asks (its own update check)"
           curl -sS "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/old-host.json
@@ -609,9 +615,10 @@ jobs:
           fi
           n=$(wc -l < /tmp/corrected.txt)
           echo "$n route(s) corrected from the router's own answer: $(paste -sd, /tmp/corrected.txt)"
-          ( cd tools/release/datum-dl-worker \
-            && npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -6 \
-            && npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
+          # The same pair as the deploy above, with the same 45s between the two: the second is the one
+          # Cloudflare throttles, and the adapter names the code instead of letting it read as a bad script.
+          bash tools/release/deploy-worker.sh aethon-dl 0 --assets ./public \
+            && bash tools/release/deploy-worker.sh datum-dl 45 -c wrangler.datum-dl.toml
           sleep 5
           python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
             --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20
