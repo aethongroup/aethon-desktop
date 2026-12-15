@@ -1,5 +1,5 @@
 /* Service worker: keeps the app shell on the device and swaps versions in place. */
-const VERSION = "1.5.10";
+const VERSION = "1.5.11";
 const CACHE = "alhayat-" + VERSION;
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./sim.js", "./code.js", "./icons/word.svg", "./icons/excel.svg", "./icons/powerpoint.svg", "./icons/access.svg", "./icons/outlook.svg", "./i18n.js", "./manifest.webmanifest", "./brand/alhayat-centre.png"];
 
@@ -26,6 +26,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.endsWith("version.json")) return;            // always ask the server
+  if (url.pathname.indexOf("/.well-known/") === 0) return;      // and the app-links file: a stale copy of a fingerprint is worse than none
   e.respondWith((async () => {
     const hit = await caches.match(e.request, { ignoreSearch: true });
     if (hit) return hit;

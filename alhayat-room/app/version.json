@@ -1,8 +1,8 @@
 {
-  "version": "1.5.10",
+  "version": "1.5.11",
   "date": "2026-12-15",
   "notes": {
-    "ar": "شاشة البداية بتسلّم للتطبيق في ربع ثانية بدل نص ثانية، عشان أول شاشة متبانش من ورا شبح الشاشة الافتتاحية",
-    "en": "The opening hands over in a quarter of a second instead of half, so the first screen is not seen through a ghost of the splash"
+    "ar": "الصفحة اللي بتتقدم بقت بتقول مين هي وأي نسخة، وده اللي بيخلي البرنامج المثبَّت يعرف هو بيلفّ أي صفحة",
+    "en": "The served page now names itself and the version it is, which is how an installed app says which served page it wraps"
   }
 }
