@@ -87,5 +87,5 @@ jobs:
           (cd work && npx --yes electron-builder@25.1.8 --mac --publish never)
           cp work/dist/*.dmg out/
           test $(ls out/*.dmg | wc -l) -ge 2
-          gh release upload omniverse-desktop-v3.8.0 out/*.dmg --repo ${{ github.repository }} --clobber
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" omniverse-desktop-v3.8.0 out/*.dmg --clobber
           gh release edit omniverse-desktop-v3.8.0 --repo ${{ github.repository }} --notes "OMNIVERSE desktop app v3.8.0. Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
