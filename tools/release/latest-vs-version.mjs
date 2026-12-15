@@ -89,6 +89,19 @@ async function finalUrlOf(url) {
 
 // The tag a download address names. Our own /gh door and GitHub's release download path both carry it as a
 // path segment; anything else is reported as unreadable rather than guessed at.
+/* A signed release-assets address names no tag, but GitHub puts the file's name in its rscd parameter:
+   ...?rscd=attachment%3B+filename%3DCORTEX-Linux-5.87.4-x86_64.AppImage&... On 2026-12-15 two cortex rows
+   came back COULD-NOT-RUN for that reason alone, on a /latest that was serving exactly the right file.
+   A filename is a weaker match than a tag - two tags can carry one filename - so callers report it as the
+   weaker match it is, and a filename that disagrees with the feed's row is still a failure. */
+export function fileIn(url) {
+  if (!url) return null;
+  let u = String(url);
+  try { u = decodeURIComponent(u); } catch { /* a string that will not decode is read as it came */ }
+  const m = u.match(/filename=([^&;]+)/);
+  return m ? m[1].trim() : null;
+}
+
 export function tagIn(url) {
   if (!url) return null;
   const u = String(url);
@@ -201,7 +214,16 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
       const versionTag = ver.tag || ver.version || null;
       const latestTag = tagIn(latest.url);
       if (!latestTag) {
-        out(`  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag this can read, so what it serves was not named`);
+        const servedFile = fileIn(latest.url);
+        if (servedFile && want.file && servedFile === want.file) {
+          out(`  ok   ${name}/${os}: /latest landed on a signed address that names no tag, and its filename is ${servedFile}, which is the file the feed's row names - a weaker match than a tag, and the strongest that address allows`);
+          agreed += 1; continue;
+        }
+        if (servedFile && want.file) {
+          out(`  FAIL ${name}/${os}: /latest landed on a signed address naming ${servedFile} while the feed's row names ${want.file}, so the link a person taps hands them another file`);
+          disagree += 1; continue;
+        }
+        out(`  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag and no filename this can read, so what it serves was not named`);
         unmeasured += 1; continue;
       }
       let servedSize = null;
