@@ -286,7 +286,10 @@ jobs:
           # local files that were just uploaded, so it describes the bytes that shipped.
           for f in "${ASSETS[@]}"; do
             ( cd "$(dirname "$f")" && sha256sum "$(basename "$f")" > "$(basename "$f").sha256" )
-            gh release upload "$TAG" "$f.sha256" -R "${{ github.repository }}" --clobber
+            # Through the shared publisher rather than a raw upload with --clobber: it succeeds when the sidecar
+            # is already there with the same bytes (a retry), refuses when the bytes differ, and exits 3 when it
+            # cannot read the release - so a re-run can never replace a published digest with a different one.
+            bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$f.sha256"
             echo "digest published: $(basename "$f").sha256 -> $(cut -d' ' -f1 "$f.sha256")"
           done
           # Read it back the way a person downloads it: the public asset, hashed again. A release that was
