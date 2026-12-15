@@ -1543,7 +1543,13 @@ jobs:
           merge-multiple: true
       - name: Create the release once, and attach every leg
         env:
-          GH_TOKEN: ${{ github.token }}
+          # THE RELEASE IS WRITTEN WITH RELEASE_TOKEN. `gh release create` asks whether the release already
+          # exists before it creates anything, and the job's installation token is refused on that read, so a
+          # default-token publish stops with what looks like a publish failure and is a token-scope failure.
+          # Every caller of this workflow passes `secrets: inherit`, so the token the calling repository holds
+          # is here. When it is empty the step refuses by name below instead of falling back to the default
+          # token: a release written with the default token is the defect this line exists to prevent.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           # A TAG WHOSE TREE CARRIES WORKFLOW FILES CANNOT BE CREATED BY THIS JOB'S TOKEN. Measured
           # 2026-12-14, run 49349937781: the push was refused "refusing to allow a GitHub App to create or
           # update workflow `.github/workflows/hygiene-checks.yml`" - a file that cut never touched - and
@@ -1560,6 +1566,7 @@ jobs:
           # printed, so the log held the ls and then a failure. A step that can fail without a message is
           # the same defect as a gate that reads exit 3 as success - the reader has to guess, and the guess
           # is always "the release is broken" rather than "this command returned non-zero".
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO CREATE THE RELEASE: secrets.RELEASE_TOKEN is empty in this repository, so $TAG cannot be created - the default workflow token cannot write a release. Set RELEASE_TOKEN and re-run."; exit 1; }
           trap 'rc=$?; echo "FAIL: this step stopped at line $LINENO (exit $rc): $BASH_COMMAND"; exit $rc' ERR
           mkdir -p "$GITHUB_WORKSPACE/assets"
           cd "$GITHUB_WORKSPACE/assets"
@@ -1657,15 +1664,18 @@ jobs:
               PUSH_OUT=$(GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0 git push "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
               echo "tag: pushed with RELEASE_TOKEN (the workflow-scope token), not the job token"
             else
-              echo "note: RELEASE_TOKEN is not set here, so the push uses the job token and a tree carrying workflow changes will be refused"
-              PUSH_OUT=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || PUSH_RC=$?
+              # Unreachable while the guard at the top of this step stands, and kept as a second refusal rather
+              # than a silent fallback: a push with the job token cannot create a ref whose tree carries
+              # workflow changes, so "the fallback" was a path that could only fail later and less clearly.
+              echo "::error::REFUSING TO PUSH THE TAG: RELEASE_TOKEN is empty in this repository, and the job token cannot create a ref whose tree carries workflow changes"
+              exit 1
             fi
             TAG_CREATE="push said: $(printf '%s' "${PUSH_OUT:-no answer}" | tr '\n' ' ')"
             echo "tag: the push exited $PUSH_RC at $(date -u +%H:%M:%SZ)"
             if [ "$PUSH_RC" != 0 ]; then
               TAG_PATH="api"
               API_RC=0
-              API_OUT=$(GH_TOKEN="${RELEASE_TOKEN:-$GH_TOKEN}" gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              API_OUT=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
                 -f "ref=refs/tags/${TAG}" -f "sha=${TAG_SHA}" 2>&1) || API_RC=$?
               TAG_CREATE="$TAG_CREATE | api said: $(printf '%s' "${API_OUT:-no answer}" | tr '\n' ' ')"
               echo "the push was refused (exit $PUSH_RC), so the ref was created through the API instead (exit $API_RC)"
@@ -1775,13 +1785,17 @@ jobs:
 
       - name: Publish only when every platform's assets are on the release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The publish is the release write, so it is done with RELEASE_TOKEN and never with the job token.
+          # An empty secret stops it by name in the first line of the step rather than publishing with a
+          # token that cannot.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           PUBLISH: ${{ inputs.publish }}
           LINUX_RESULT: ${{ needs.linux.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           MAC_RESULT: ${{ needs.mac.result }}
         run: |
           set -e
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO PUBLISH: secrets.RELEASE_TOKEN is empty in this repository, so $TAG would be made public with the default workflow token, which cannot write a release. Set RELEASE_TOKEN and re-run."; exit 1; }
           # A platform may be declared missing, and only the one this note has a sentence for. Anything
           # else in this input is a mistake, and a mistake here is what turns "a platform that did not
           # publish is not a release" into a release that quietly lacks one.
@@ -1952,7 +1966,7 @@ jobs:
       - name: Ask the download feed to rebuild
         if: inputs.publish == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches the feed rebuild and writes no release; the release itself was made public by the step above with RELEASE_TOKEN
           # What this step waits for is the feed carrying this release, not the run it dispatched: a run
           # that was superseded is cancelled by the workflow's own group, and holding its id turned ORION
           # 0.5.4's publish red while the feed was catching up. The tag is the subject; the run is how the

@@ -11,8 +11,6 @@
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/cortex-desk-579.yml|job publish writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/cortex-desk-581.yml|job publish writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/cortex-desk-mac.yml|job mac writes a release with github.token",
-  "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/desktop-release.yml|job finalize writes a release with github.token",
-  "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/desktop-release.yml|job finalize writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/eon-apk-160.yml|job test writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/forge-android.yml|job android writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/forge-desktop2.yml|job publish writes a release with github.token",
