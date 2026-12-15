@@ -951,4 +951,4 @@ jobs:
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that
           # dispatches and reports success while the document still names the previous version is the
           # failure this exists for, and it is the gap every "the update never works" report came from.
-          node tools/release/feed-readback.mjs --product eon --os android --version "$VERSION" --wait 300
+          bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product eon --os android --version "$VERSION" --wait 300

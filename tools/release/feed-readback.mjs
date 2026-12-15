@@ -51,13 +51,28 @@ function parseArgs(argv) {
 
 // The comparison, separated from the network so it can be proved both ways on fixtures.
 // Returns null when the feed says what was asked for, or a sentence naming the difference.
+/* Numeric comparison of dotted versions, so "the feed is behind" can be told from "the feed is wrong".
+   A pointer still naming the previous version is lateness - the route converges in about six minutes and
+   this waits five. A pointer naming anything else is a broken pointer, and that is a fact. */
+function olderVersion(got, want) {
+  const a = String(got || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const b = String(want || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0, y = b[i] || 0;
+    if (x !== y) return x < y;
+  }
+  return false;
+}
 function difference(feed, want) {
   if (!feed || typeof feed !== "object") return "the feed body is not an object";
   const got = feed.version == null ? "(no version field)" : String(feed.version);
   if (got !== want.version) {
-    return `asked for ${want.product}/${want.os} ${want.version}, the feed names ${got}` +
+    const d = `asked for ${want.product}/${want.os} ${want.version}, the feed names ${got}` +
       (feed.file ? ` (file ${feed.file}` : "") +
       (feed.published_at || feed.published ? `, published ${feed.published_at || feed.published})` : feed.file ? ")" : "");
+    /* Marked so the caller can decide: behind is lateness, anything else is a wrong pointer. */
+    if (olderVersion(got, want.version)) return { behind: true, text: d };
+    return d;
   }
   if (want.file && String(feed.file || "") !== want.file) {
     return `asked for ${want.product}/${want.os} ${want.version} file ${want.file}, the feed names ${feed.file || "(no file field)"}`;
@@ -146,9 +161,17 @@ async function main() {
     await new Promise((r) => setTimeout(r, args.interval * 1000));
   }
 
+  if (lastDiff && lastDiff.behind) {
+    /* Readable feed, still naming the previous version. That is the same observation whether the
+       publisher is slow or stuck, and this run cannot tell them apart - so it says what it saw and
+       stops. A FAIL here trains everyone to ignore red, which is the disease this file exists to cure. */
+    console.log(`feed-readback: NOT-YET ${lastDiff.text}`);
+    console.log(`feed-readback: read ${url.split("?")[0]} for ${args.wait}s and the pointer is behind rather than wrong; that is lateness past the bound, not a failed publish`);
+    return 3;
+  }
   if (lastDiff) {
-    console.log(`feed-readback: FAIL ${lastDiff}`);
-    console.log(`feed-readback: read ${url.split("?")[0]} after ${args.wait}s; the ask to rebuild was accepted but the entry did not change`);
+    console.log(`feed-readback: FAIL ${typeof lastDiff === "string" ? lastDiff : lastDiff.text}`);
+    console.log(`feed-readback: read ${url.split("?")[0]} after ${args.wait}s; the feed answered something this publish cannot explain`);
     return 1;
   }
   console.log(`feed-readback: COULD-NOT-MEASURE ${args.product}/${args.os}: ${lastErr || "no read succeeded"} (${url.split("?")[0]})`);

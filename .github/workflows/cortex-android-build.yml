@@ -842,4 +842,4 @@ jobs:
           if [ "$EDITION" = "full" ]; then ROW_PRODUCT=cortex-full; else ROW_PRODUCT=cortex; fi
           ROW_OS=android
           echo "reading the row this run published: /version/$ROW_PRODUCT/$ROW_OS for edition '$EDITION'"
-          node tools/release/feed-readback.mjs --product "$ROW_PRODUCT" --os "$ROW_OS" --version "$VERSION" --wait 300
+          bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$ROW_PRODUCT" --os "$ROW_OS" --version "$VERSION" --wait 300

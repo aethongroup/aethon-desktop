@@ -274,5 +274,5 @@ jobs:
               echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new macOS row"
               continue
             fi
-            node tools/release/feed-readback.mjs --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
+            bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
           done

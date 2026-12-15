@@ -626,7 +626,7 @@ jobs:
           fi
           [ -n "$VN" ] || { echo "COULD-NOT-RUN: no manifest reader ($BT/aapt2, aapt2, aapt, apkanalyzer) could read the versionName inside $APK, so the feed was not compared to the APK"; exit 3; }
           echo "the APK carries versionName $VN"
-          node tools/release/feed-readback.mjs --product ident --os android --version "$VN" --wait 300
+          bash tools/release/feed-readback-step.sh "whether the download feed names the version this run published" -- --product ident --os android --version "$VN" --wait 300
 
       - name: The route an existing install asks
         shell: bash
