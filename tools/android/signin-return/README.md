@@ -48,8 +48,9 @@ provider registered.
 
 4. Ship the callback page in the app's web tree at `/auth/index.html`: a page that sets
    `window.__datumOAuthAuto = true` before loading the pinned handler and renders three states -
-   working, finished, failed. `lucid-android-src/www/auth/index.html` is the reference. It is app-only,
-   declared in the APK build's tree-parity allow list. Without it the app falls
+   working, finished, failed. `lucid-android-src/www/auth/index.html` is the reference. It is app-only: declare it in the
+   product's `android.extra` and `android.mirror.allow` in `tools/release/products.json`, which is how
+   the payload stages a file the app carries and the site does not. Without it the app falls
    back to injecting into whatever document is showing, which is the branch that loses codes.
 
 5. The page's handler must accept `(code, state)` and compare `state` against the value it stored when

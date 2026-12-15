@@ -83,11 +83,17 @@
  "www"
  ],
  "web_dir": "www",
- "extra": [],
+ "extra": [
+  {
+   "from": "www/auth/index.html",
+   "to": "auth/index.html"
+  }
+ ],
  "mirror": {
  "dir": "www",
  "allow": [
- "native.js"
+ "native.js",
+ "auth/index.html"
  ]
  },
  "required": [
