@@ -119,6 +119,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def do_OPTIONS(self):
+        """The preflight the browser sends before a request carrying Authorization.
+
+        Without it the fetch never leaves the page: run 49577093666 showed the stub answering 501 to
+        OPTIONS /api/auth/oauth/datum/userinfo, so the identity call never happened and the run reported
+        a successful sign-in with an empty email. A preflight is not a request to measure; it is the
+        browser asking whether it may make one.
+        """
+        self.send_response(204)
+        origin = self.headers.get("Origin") or ""
+        if origin in ("https://lucid-aethon.pages.dev", "http://127.0.0.1:8787"):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _json(self, status, obj):
         self._send(status, json.dumps(obj))
 
