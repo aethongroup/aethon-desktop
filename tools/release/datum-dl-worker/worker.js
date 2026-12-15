@@ -520,6 +520,16 @@ function isFallbackName(name) {
   return /(^|[-_.])universal([-_.]|$)/i.test(n) || /(^|[-_.])arm([-_.]|$)/i.test(n);
 }
 
+/* A file built for emulators and x86 tablets is not the file a phone wants. Measured 2026-12-15: the
+   moment STASH published stash-x86_64.apk beside stash.apk, /latest/stash/android answered with the
+   x86_64 file - every .apk scores the same for android, nothing carried a version, and the tie fell to
+   whatever order the provider listed them in. A phone that installs that file cannot run it. So an
+   emulator-only name is demoted the same way a fallback is: it is served when it is the only candidate,
+   or on the explicit per-ABI route, never in place of the build the platform actually wants. */
+function isEmulatorOnlyName(name) {
+  return /(^|[-_.])(x86_64|x86|amd64|intel)([-_.]|$)/i.test(String(name || ""));
+}
+
 function bestAsset(assets, os) {
   var best = null, bestScore = 0, bestVersioned = false, bestFallback = false;
   for (var i = 0; i < assets.length; i++) {
@@ -527,6 +537,8 @@ function bestAsset(assets, os) {
     if (!s) continue;
     var v = carriesVersion(assets[i]);
     var f = isFallbackName(assets[i]);
+    // For android, an x86_64 file is a demotion on top of the fallback rule: a phone cannot install it.
+    if (os === "android" && isEmulatorOnlyName(assets[i])) f = true;
     /* Both name rules are tie-breaks, not scores. Adding either to the score would let a versioned x64
        build tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. The
        fallback rule outranks the version rule: a fallback that carries its version is still a fallback. */

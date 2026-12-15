@@ -492,7 +492,9 @@ jobs:
           # The version this run publishes; the door step prints it and the first version of this step
           # referenced it without defining it, so a NOT YET row died on an unbound variable instead of
           # saying which build the door was serving.
-          VCODE='${{ inputs.version_code }}' 
+          VCODE='${{ inputs.version_code }}'
+          SHA=$(cut -d' ' -f1 /tmp/apk.sha256 2>/dev/null || echo '')
+          SIZE=$(stat -c%s "$APK_PATH" 2>/dev/null || echo 0)
           case "$DOOR" in
             "") echo "FAIL: DL_WORKER_HOST is empty after stripping the scheme, so the door was not read"; exit 1;;
             */*) echo "FAIL: DL_WORKER_HOST does not reduce to a bare host: [$DL_WORKER_HOST]"; exit 1;;

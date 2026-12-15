@@ -81,6 +81,12 @@ check('android, renamed fallback first', R.bestAsset(['stash-arm.apk', 'stash.ap
 check('android, renamed fallback last', R.bestAsset(['stash.apk', 'stash-arm.apk'], 'android'), 'stash.apk');
 // The rule must not swallow an arm64 file: arm64 is a real platform choice, not a fallback.
 check('android, arm64 is not a fallback', R.bestAsset(['stash-arm64.apk', 'stash.apk'], 'android'), 'stash-arm64.apk');
+// 7. The x86_64 file, 2026-12-15. Adding it to the release made /latest/stash/android hand it to phones,
+//    because every .apk scores the same for android and the tie fell to the provider's order. It is served
+//    when it is the only file, and never in place of the build a phone can install.
+check('android, x86_64 first is demoted', R.bestAsset(['stash-x86_64.apk', 'stash.apk', 'stash-arm.apk'], 'android'), 'stash.apk');
+check('android, x86_64 last is demoted', R.bestAsset(['stash.apk', 'stash-arm.apk', 'stash-x86_64.apk'], 'android'), 'stash.apk');
+check('android, x86_64 alone is still served', R.bestAsset(['stash-x86_64.apk'], 'android'), 'stash-x86_64.apk');
 //    A word that merely starts with the same letters is not the fallback token: this pair is decided by
 //    the version rule above, which could only happen if "universally" were not read as a fallback.
 check('a name that merely starts with the word is not a fallback', R.bestAsset(['stash-universally.apk', 'stash-1.0.15.apk'], 'android'), 'stash-1.0.15.apk');
