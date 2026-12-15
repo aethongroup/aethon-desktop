@@ -2047,7 +2047,8 @@ jobs:
           }
           # The rule itself lives in the script, with its fixture, so this shell cannot drift from it.
           decide() { node tools/release/latest-rules-agree.mjs --verdict "$@"; }
-          ask; first=$?
+          first=0
+          ask || first=$?
           if [ "$first" = 0 ] || [ "$first" = 3 ]; then decide --first "$first"; exit $?; fi
           echo "the edge is behind the feed; asking for the router's static rules to be regenerated"
           # One ask per commit, through the helper, never a dispatch of our own. A direct dispatch evicts the
@@ -2068,7 +2069,8 @@ jobs:
           second=1
           for i in $(seq 1 30); do
             sleep 20
-            ask; second=$?
+            second=0
+            ask || second=$?
             [ "$second" = 0 ] && break
           done
           decide --first 1 --dispatched 1 --second "$second"
