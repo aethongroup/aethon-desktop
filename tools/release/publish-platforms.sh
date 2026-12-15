@@ -130,16 +130,20 @@ if not m:
     print("NOBLOCK"); sys.exit(0)
 print(" ".join(sorted(re.findall(r"^- \*\*([a-z]+): MISSING\*\*", m.group(1), re.M))))')
   WANT=$(printf '%s' "$MISSING" | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//')
+  # The two views, side by side, so nobody has to open the page and the asset list to see the disagreement.
+  echo "  the platform set on the release says missing: ${BLOCK_MISSING}"
+  echo "  the release's own assets say missing:          $MISSING"
   if [ "$BLOCK_MISSING" = "NOBLOCK" ]; then
-    echo "WAITING: $TAG is missing $MISSING and its body does not say so. Nothing was published."
+    echo "WAITING: $TAG is missing $MISSING and its body carries no platform set at all. Nothing was published."
     echo "  Run: tools/release/annotate-platforms.sh $TAG --repo $REPO"
-    echo "  A page that carries a platform set is allowed to be public with a leg absent; one that says nothing is not."
+    echo "  A page that carries a platform set may be public with a leg absent; one that says nothing may not."
     exit 3
   fi
   if [ "$BLOCK_MISSING" != "$WANT" ]; then
-    echo "WAITING: $TAG is missing $MISSING but its platform-set block says missing: ${BLOCK_MISSING:-none}."
-    echo "  The block is stale, so the page would describe a release that is not the one on the release."
-    echo "  Run: tools/release/annotate-platforms.sh $TAG --repo $REPO"
+    echo "WAITING: $TAG's platform set is stale: it says missing: $BLOCK_MISSING, and the assets say missing: $MISSING."
+    echo "  Publishing on a stale block would put a page on the release that describes a different release."
+    echo "  Run: tools/release/annotate-platforms.sh $TAG --repo $REPO, then this again - the block is"
+    echo "  regenerated from the assets by that call, so it is never inherited from an earlier run."
     exit 3
   fi
   echo "publish-platforms: $TAG is missing $MISSING and its own block says so, which is the one condition"

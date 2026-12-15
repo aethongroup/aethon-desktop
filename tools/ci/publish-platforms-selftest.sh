@@ -97,7 +97,15 @@ grep -q -- '--draft=false' <<< "$(edits_of ferry-missing-but-stated)" && echo "P
 
 # 3. a block that is stale - it says linux and mac are missing, but linux is on the release: refused
 mkrel "$st/r-stale.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY.apk,FERRY.apk.sha256' "$BLOCK_MAC_STALE"
-run ferry-stale-block "$st/r-stale.json" 3 "block is stale" ferry-v0.1.15
+run ferry-stale-block "$st/r-stale.json" 3 "platform set is stale" ferry-v0.1.15
+# the refusal has to show both views side by side: what the page says and what the assets say
+out=$(RELJSON="$st/r-stale.json" EDITS="$st/e3" bash "$gate" ferry-v0.1.15 2>&1 || true)
+if printf '%s' "$out" | grep -q "the platform set on the release says missing: linux mac" \
+   && printf '%s' "$out" | grep -q "the release's own assets say missing:          mac"; then
+  echo "PASS self-test: the stale refusal prints both views side by side"
+else
+  bad=$((bad+1)); echo "SELF-TEST FAIL: the stale refusal did not print both views"; printf '%s\n' "$out" | sed 's/^/    /'
+fi
 
 # 4. a complete release publishes
 mkrel "$st/r-full.json" true 'FERRY-x64.exe,FERRY-windows.sha256,latest.yml,FERRY-x86_64.AppImage,FERRY-amd64.deb,FERRY-linux.sha256,FERRY-x64.dmg,FERRY-arm64.dmg,FERRY-mac.sha256,FERRY.apk,FERRY.apk.sha256' ''
@@ -125,7 +133,7 @@ run already-public "$st/r-public.json" 0 "already public" ferry-v0.1.15
   || { bad=$((bad+1)); echo "SELF-TEST FAIL already-public: it edited a release that was already public"; }
 
 if [ "$bad" -eq 0 ]; then
-  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone"
+  echo "SELF-TEST PASS: $n cases - a release missing a platform its family builds for does not publish and names the platform; the same release publishes when its own block says so; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone"
   exit 0
 fi
 echo "SELF-TEST FAILED: $bad of $n cases did not behave"
