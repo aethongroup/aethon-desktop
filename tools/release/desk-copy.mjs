@@ -14,7 +14,7 @@
  *
  * Exit 0 in step, 1 out of step (named file by file), 3 could not look.
  */
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 
 const ROOT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.';
@@ -47,7 +47,15 @@ if (!/^v[0-9a-f]{6,}$/i.test(siteBuild)) {
   process.exit(3);
 }
 
-const files = walk(SITE).filter((f) => !SITE_ONLY.has(f));
+/* The i18n packs are served by the site in two shapes: <code>.json, which is what the app fetches
+   (`wm(t + ".json")` in app.js, and index.json for the language list), and <code>.js, each beginning
+   window.__I18NPACK={ - the site's wire format, which no page in either tree asks for. The desk copy held
+   the .json only before 2026-12-15 (106 packs and a README, no .js). Copying the .js in turned the i18n
+   half-strings gate red on 103 packs it could not parse ("not a keyed object literal") - a red that reads
+   like a translation defect to everyone who sees it later, and was not one. So the .js stays with the
+   site and the desk copy takes the shape its app reads. */
+const SITE_ONLY_FORMAT = /^i18n\/[^/]+\.js$/;
+const files = walk(SITE).filter((f) => !SITE_ONLY.has(f) && !SITE_ONLY_FORMAT.test(f));
 const missing = [], differ = [];
 for (const f of files) {
   const d = join(DESK, f);
@@ -55,7 +63,15 @@ for (const f of files) {
   if (!readFileSync(join(SITE, f)).equals(readFileSync(d))) differ.push(f);
 }
 
+/* A file that arrives in this directory by some other route is the thing this exclusion exists to
+   prevent, so it is named here rather than left for a gate in another workflow to find. */
+const strayJs = walk(join(DESK, 'i18n')).filter((f) => f.endsWith('.js'));
+/* Named rather than deleted by the check, and removed by the sync: a file the desk app cannot read is not
+   a desk-only file the no-delete rule protects, it is the site's serving format in the wrong tree. */
+const strayFindings = strayJs.map((f) => `cortex/desk-src/app/i18n/${f} is a site serving-format pack (.js) in the tree the desk app reads as .json, so nothing loads it and the half-strings gate cannot parse it`);
+
 if (MODE === 'sync') {
+  for (const f of strayJs) { try { unlinkSync(join(DESK, 'i18n', f)); } catch { /* named below if it stays */ } }
   for (const f of [...missing, ...differ]) {
     const to = join(DESK, f);
     mkdirSync(dirname(to), { recursive: true });
@@ -72,6 +88,7 @@ if (MODE === 'sync') {
   process.exit(0);
 }
 
+for (const m of strayFindings) { console.error('FAIL: ' + m); }
 let stampBuild = '';
 try { stampBuild = JSON.parse(readFileSync(STAMP, 'utf8')).build || ''; } catch { /* named below */ }
 let bad = 0;
@@ -88,4 +105,5 @@ if (bad) {
   console.error(`FAIL: ${bad} finding(s). The desk copy is not the site build. Fix with: node tools/release/desk-copy.mjs . --sync (it adds and overwrites only; the desk's own files are left alone)`);
   process.exit(1);
 }
+if (strayFindings.length) { console.error(`FAIL: ${strayFindings.length} site serving-format pack(s) in the desk i18n directory; run: node tools/release/desk-copy.mjs . --sync`); process.exit(1); }
 console.log(`PASS: the desk copy is ${siteBuild}, ${files.length} file(s) compared and every one is the site build's bytes`);
