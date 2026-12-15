@@ -7,9 +7,9 @@
  * upload it would claim something that had not happened yet; called by hand it would claim a run that does not
  * exist, which is exactly the line the check refuses.
  *
- *   node tools/ci/record-deployment.mjs --surface orion-2t5 \
+ *   node tools/ci/record-deployment.mjs --surface almahdy-store \
  *     --deployment-id a75b1246-b67c-475c-b6c0-640e0a64eb70 \
- *     --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow orion-web-deploy.yml
+ *     --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow almahdy-site-deploy.yml
  *
  * Appends one JSON line to tools/ci/surface-deployments.jsonl. Append-only on purpose: the record is a log, and
  * two deploys racing must not lose each other's line (measured 2026-12-15: a read-modify-write record lost 20
