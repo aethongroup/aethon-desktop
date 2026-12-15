@@ -3183,3 +3183,12 @@ code from the wrong command is worse than the defect it was chasing:
   rather than reading it; downloads-page.yml:2062-2075 sit inside a `case` body, not after a fresh command. A
   scan that looks only at the preceding line calls all five of those defects, which is why the count fell from
   41 to 11 once each one was read.
+
+One commit in that sweep undercounts its own change, recorded here because the message is wrong and the
+commit is already on main: 0eb8552f4 says "desk-behind-site: the three gate reads and the fleet run reach the
+adapter, instead of dying first" and actually touches four files - desk-behind-site.yml, lucid-spend-report.yml,
+dl-pages-functions-probe.yml and cortex-desk-583-linux.yml, all the same class-A shape, 12 insertions and 9
+deletions between them. The cause was mechanical: four files were staged and one `git commit` took the index.
+Rewriting it would have meant a force-push over a commit already published, so the message stays wrong and the
+record is corrected here instead. A wrong message that is documented is a footnote; one that is left silently
+is a trap for whoever runs `git log --stat` and trusts the subject.
