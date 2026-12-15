@@ -680,13 +680,18 @@ jobs:
       - name: Publish
         if: ${{ inputs.publish == 'true' }}
         env:
-          # The same token the desktop legs upload with. GITHUB_TOKEN here answered 403 "Resource not
-          # accessible by integration" on POST /releases on 2026-12-12 while the desktop release in the
-          # other repository put five artifacts up through RELEASE_TOKEN without a permission error, and
-          # the workflow file was byte-identical between the last green publish and the reds. A publish
-          # that depends on the repo's own workflow-token policy is a publish that stops when the policy
-          # moves; this names the token the fleet actually publishes with.
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # The token the desktop legs upload with, named and not fallen back from. GITHUB_TOKEN here answered
+          # 403 "Resource not accessible by integration" on POST /releases on 2026-12-12 while the desktop
+          # release in the other repository put five artifacts up through RELEASE_TOKEN without a permission
+          # error, and the workflow file was byte-identical between the last green publish and the reds. A
+          # publish that depends on the repo's own workflow-token policy is a publish that stops when the
+          # policy moves.
+          #
+          # No `|| secrets.GITHUB_TOKEN` fallback: this is the step that creates the release, and a fallback
+          # to the default token is the same defect with a quieter failure - it publishes when the policy
+          # allows and 403s when it does not, which is exactly what org-gate-scripts.py records as
+          # release-write-on-default-token. An unset RELEASE_TOKEN now stops the publish and says so.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           cp EON-Android-*.apk EON-Android-$VERSION.apk
@@ -859,7 +864,13 @@ jobs:
         if: ${{ inputs.publish == 'true' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The token the rest of this job publishes with, not the default one. This step dispatches the
+          # feed rebuild that carries a published APK to the download page, so it is part of the publish
+          # path: the default github.token's ability to dispatch depends on the repository's workflow-token
+          # policy, and a publish path that stops when that policy moves is the defect the org scan exists
+          # to catch. Re-spelling the default token here would have moved the text without fixing it.
+          # RELEASE_TOKEN is what prism-desk-1061 already uses for this same script.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}
           # What this release published, so the release's own route decides instead of the rebuild run's
           # state: a rebuild can be cancelled by any other lane's dispatch, and its conclusion then says
