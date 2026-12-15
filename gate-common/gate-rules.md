@@ -794,6 +794,26 @@ What the rule requires of any deploy step:
 - Never re-deploy to repair the gap. When the bytes are live and the release behind them is not, the recovery is
   the release path for that build (PRISM: rerun prism-web-release.yml), not another deploy of the same tree.
 
+## 49. A read-back polls the artifact it grades, never a proxy for it
+
+2026-12-15, FORGE's site gate. It polled `sw.js` until the new build id appeared there, and then immediately
+hashed the served document. The service worker is a different artifact from the document and its alias lands a
+moment later, so the gate hashed the previous deployment and went red on a deploy that was fine. Run by hand a
+minute later, the same gate passed - which is the signature: a verdict that depends on which second it was
+taken is not a verdict, and the fix is not a longer sleep.
+
+What the rule requires:
+- The thing the poll watches is the thing the row grades. If the row hashes the document, it polls the document
+  for the new build id; a worker, a manifest, a feed or a redirect that carries the same id is a proxy, and a
+  proxy that updates first only proves the deploy started.
+- The row does not grade until its own artifact shows the new build, and it says in its output which artifact
+  it waited on and which it graded, so a reader can see the two are the same.
+- When the artifact never shows the new build inside the bound, the row is could-not-run with the artifact and
+  the build id named - not a red about the product. A stale proxy is not evidence that the bytes are wrong.
+
+**Earned by:** FORGE's site gate on the night of 2026-12-15, which failed a good deploy by grading the served
+document after polling the service worker.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
