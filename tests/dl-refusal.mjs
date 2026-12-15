@@ -22,10 +22,37 @@ const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.in
 const FEED = [rel('cortex-desktop-v5.85.0', ['CORTEX-Setup-5.85.0.exe'], '2026-12-08T13:40:00Z')];
 
 let mode = 'complete';
-globalThis.fetch = async (input) => {
+/* Every endpoint this stub was not told about, printed at the end as a harness failure: the release list
+   is read by cursor over GraphQL since fff0044, and a stub that knows only the REST paths answers 500 for
+   an endpoint it has never seen, which the worker records as an upstream failure. */
+const harnessGaps = new Set();
+globalThis.fetch = async (input, init) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
-  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  if (u.hostname !== 'api.github.com') { harnessGaps.add(u.hostname + u.pathname); return json({ message: 'not stubbed: ' + u.href }, 500); }
+  if (u.pathname === '/graphql') {
+    /* The same three states as the REST branch below, in the shape the worker asks for: a refused
+       allowance, a full first page that leads the walk on, and a clean page. */
+    if (mode === 'partial') {
+      return json({ message: 'API rate limit exceeded' }, 403, {
+        'x-ratelimit-remaining': '0',
+        'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 3600),
+      });
+    }
+    let vars = {};
+    try { vars = (JSON.parse(String((init && init.body) || '{}')).variables) || {}; } catch (e) { vars = {}; }
+    const after = vars.cursor ? Number(String(vars.cursor).replace(/[^0-9]/g, '')) || 0 : 0;
+    const PAGE = 100;
+    const slice = FEED.slice(after, after + PAGE);
+    const next = after + PAGE < FEED.length ? String(after + PAGE) : null;
+    const node = (r) => ({
+      tagName: r.tag_name, isDraft: !!r.draft, isPrerelease: !!r.prerelease,
+      publishedAt: r.published_at || null, createdAt: r.created_at || r.published_at || null,
+      description: r.body || '', url: r.html_url,
+      releaseAssets: { pageInfo: { hasNextPage: false }, nodes: (r.assets || []).map((a) => ({ name: a, digest: 'sha256:' + '0'.repeat(64) })) },
+    });
+    return json({ data: { repository: { releases: { pageInfo: { hasNextPage: !!next, endCursor: next }, nodes: slice.map(node) } } } });
+  }
   if (u.pathname.endsWith('/releases')) {
     const page = Number(u.searchParams.get('page') || '1');
     if (mode === 'partial' && page >= 2) {
@@ -50,6 +77,7 @@ globalThis.fetch = async (input) => {
     return json([]);
   }
   if (u.pathname.includes('/releases/tags/')) return json({ message: 'Not Found' }, 404);
+  harnessGaps.add(u.hostname + u.pathname);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };
 const store = new Map();
@@ -90,5 +118,9 @@ ok(refused,
   'a partly-read feed refuses the route instead of answering no_release (status ' + partial.status + ', error ' + (partial.body && partial.body.error) + ')');
 
 fs.unlinkSync(tmp);
+if (harnessGaps.size) {
+  console.log('HARNESS GAP: this stub had no answer for ' + harnessGaps.size + ' endpoint(s), so the cases above measured the stub and not the worker:');
+  for (const g of harnessGaps) console.log('  not stubbed: ' + g);
+}
 console.log(failures ? 'FAIL: ' + failures + ' case(s)' : 'PASS: a refusal is not a verdict');
-process.exit(failures ? 1 : 0);
+process.exit(failures || harnessGaps.size ? 1 : 0);
