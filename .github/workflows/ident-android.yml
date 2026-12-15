@@ -509,10 +509,14 @@ jobs:
           python3 tools/check-versioncode.py --apk "$F"
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"
-          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
-          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the release tag does not name the dispatch commit"
+          # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
+          # 404 every time (the same defect fixed in ident-desktop-release.yml on 2026-12-15, where it turned
+          # a correct draft into a red). The draft carries target_commitish; the tag is read after publish.
+          draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty")
+          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "$draft_sha" "$GITHUB_SHA"
+          if [ "$draft_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the draft release does not carry the dispatch commit (got '$draft_sha'), so publishing it would put the tag somewhere else"
             exit 1
           fi
           # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
@@ -563,10 +567,14 @@ jobs:
           } > apk/notes-full.md
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
-          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
-          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the release tag does not name the dispatch commit"
+          # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
+          # 404 every time (the same defect fixed in ident-desktop-release.yml on 2026-12-15, where it turned
+          # a correct draft into a red). The draft carries target_commitish; the tag is read after publish.
+          draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty")
+          printf 'draft %s carries target %s; dispatch SHA %s\n' "$TAG" "$draft_sha" "$GITHUB_SHA"
+          if [ "$draft_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the draft release does not carry the dispatch commit (got '$draft_sha'), so publishing it would put the tag somewhere else"
             exit 1
           fi
           # The release was created as a draft, so a run cancelled mid-upload leaves a draft nobody can fetch
