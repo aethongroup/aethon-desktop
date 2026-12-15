@@ -298,6 +298,24 @@ def self_test():
     want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3')]
     ok = got == want and not unreadable and scanned == len(org)
     print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
+    # THE KEY. The same defect re-spelled and re-labelled is the same debt, and a baseline that reads it as
+    # new churns every time a lane renames a job or writes the token the other way round. On 2026-12-15 one
+    # release-write finding arrived four times as four keys for that reason, and a frozen entry for it read
+    # as fixed while its twin read as new.
+    a = {'repo': 'aethongroup/x', 'rule': 'release-write-on-default-token',
+         'path': '.github/workflows/y.yml', 'line': 10,
+         'text': 'job publish writes a release with secrets.GITHUB_TOKEN'}
+    b = dict(a, line=99, text='job finalize writes a release with github.token')
+    c = dict(a, path='.github/workflows/z.yml')
+    key_ok = (key(a) == key(b)) and (key(a) != key(c))
+    print('  baseline key  %s  %s' % ('re-spelled and re-labelled is one key, a different file is two',
+                                      'ok' if key_ok else 'FAILED'))
+    # And an entry written with the old four-field key still reads as the same debt.
+    legacy_ok = frozen_key('aethongroup/x|release-write-on-default-token|.github/workflows/y.yml|'
+                           'job publish writes a release with secrets.GITHUB_TOKEN') == key(a)
+    print('  legacy entry  %s  %s' % ('a frozen line from before this change still matches',
+                                      'ok' if legacy_ok else 'FAILED'))
+    ok = ok and key_ok and legacy_ok
     print('')
     # The third rule, both directions: a release write on the default token is found, and the same write on
     # RELEASE_TOKEN is not, so the rule cannot be satisfied by flagging every workflow that mentions a release.
@@ -335,8 +353,26 @@ def self_test():
 
 
 def key(f):
-    # file plus text, not the line number: an insertion above a frozen finding must not read as a new one.
-    return '%s|%s|%s|%s' % (f['repo'], f['rule'], f['path'], (f['text'] if f['rule'] != 'cross-repo-copy' else ''))
+    """The file and the rule - not the finding's wording, and not the job's name.
+
+    The key used to carry the finding's text, and the text carries the token's spelling and the job's
+    label. On 2026-12-15 that made one defect look like two: the release-write finding frozen as "job
+    publish writes a release with secrets.GITHUB_TOKEN" arrived as "job finalize writes a release with
+    github.token" and "job publish writes a release with secrets.GITHUB_TOKEN" in a renamed job, so the
+    frozen entry read as fixed and the same defect read as new. A debt list is about which file carries
+    which defect; the line number is not part of it either, so an insertion above a frozen finding does
+    not read as a new one.
+    """
+    return '%s|%s|%s' % (f['repo'], f['rule'], f['path'])
+
+
+def frozen_key(line):
+    """A baseline entry's identity, so entries written before this change still match.
+
+    The file's own entries keep the wording they were recorded with - a list of history is not rewritten
+    to suit a new key - and the comparison reads their identity the same way it reads a live finding's.
+    """
+    return '|'.join(str(line).split('|')[:3])
 
 
 def baseline_compare(findings, path, write):
@@ -350,7 +386,7 @@ def baseline_compare(findings, path, write):
         print('baseline written: %d finding(s) to %s' % (len(keys), path))
         return 0
     try:
-        frozen = set(json.load(open(path))['findings'])
+        frozen = {frozen_key(x) for x in json.load(open(path))['findings']}
     except FileNotFoundError:
         frozen = set()
     new = [keys[k] for k in sorted(keys) if k not in frozen]
