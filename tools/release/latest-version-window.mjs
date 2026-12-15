@@ -29,23 +29,24 @@ import { tagFromUrl, doorOf, selfTest as tagSelfTest } from './tag-from-url.mjs'
 
 /* How long the two routes may disagree before that is a defect rather than the shape of a deploy.
  *
- * Measured 2026-12-15 across five runs of this check and forty job-readings: 76 readings agreed at 0 s,
- * and 4 first agreed at 300 s (ident/windows and eon/windows on 48ad359, twice). Nothing converged
- * later than 300 s, and nothing failed to converge. The bound is the worst convergence measured, so a
- * regression past it fails and today's shape passes.
+ * The bound is the window's own end, so the two numbers tell one story: anything that has closed when
+ * the window ends passes and carries its convergence time, and anything still disagreeing at the last
+ * step fails. A bound inside the window would say "the window is 360 s but we secretly demand 300",
+ * which fails a deploy that closes cleanly at 310.
  *
- * The question this check asks is whether a person or an updater can be handed the wrong build. During
- * a deploy that is true for a while by construction - the document lags the release and no deploy that
- * takes minutes can avoid it - so the facts that matter are how long the disagreement lasts and whether
- * it always closes. Demanding agreement at every step, which this check did until today, fails a system
- * that is behaving as it must. */
-const BOUND_S = 300;
+ * Why not tighter: measured 2026-12-15 across five runs and forty job-readings, 76 readings agreed at
+ * 0 s and 4 first agreed at 300 s (ident/windows and eon/windows on 48ad359, twice), none later. A bound
+ * set at the worst observation would fail the next deploy that is ten seconds slower than the slowest
+ * one ever seen, which measures noise rather than regression. The number in the verdict is what makes a
+ * regression visible, so the bound does not have to be tight to be useful. */
+const BOUND_S = 360;
+const DEFAULT_STEPS = '0,60,120,300,360';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const W = (arg('worker', 'https://aethon-dl.aethongroup.workers.dev')).replace(/\/+$/, '');
 const product = arg('product');
 const os = arg('os');
-const steps = String(arg('steps', '0,60,120,300,360')).split(',').map((x) => Number(x.trim())).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
+const steps = String(arg('steps', DEFAULT_STEPS)).split(',').map((x) => Number(x.trim())).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
 const PREFIX = 4 * 1024 * 1024;
 const MB = PREFIX / 1024 / 1024;
 
@@ -145,6 +146,7 @@ function selfTest() {
   ok(convergedAt([r(0,'DISAGREE'), r(360,'DISAGREE')]) === null, 'a window that ends in disagreement never converges');
   ok(convergedAt([r(0,'COULD-NOT-RUN'), r(60,'agree')]) === 60, 'a step that could not run is skipped, not counted as agreement');
   ok(300 <= BOUND_S, 'the bound covers the worst convergence measured on 2026-12-15 (300s), so today\'s shape passes');
+  ok(Number(DEFAULT_STEPS.split(',').pop()) === BOUND_S, 'the bound is the window\'s own end, so the two numbers tell one story');
   ok(420 > BOUND_S, 'and a convergence past it (420s) fails, so the bound is not a comment');
   console.log(`\nlatest-version-window self-test: ${n} checks passed, and every verdict this check can print is reachable from a fixture`);
 }

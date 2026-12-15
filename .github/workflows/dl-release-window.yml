@@ -15,9 +15,11 @@ name: /latest against /version across the release window
 # 120 s and then watched both agree at 300 s. It now passes when they agree by the end of the window and
 # the disagreement never outlasted the bound, fails when they never converge or the bound is passed, and
 # prints the convergence time, because "the document lagged the release for five minutes" is a fact
-# about the system and "failed at step 2" is not. The bound is 300 s, the worst of forty job-readings
-# measured on 2026-12-15 (76 agreed at 0 s, 4 first agreed at 300 s, none later), and it is written into
-# the check beside its date.
+# about the system and "failed at step 2" is not. The bound is the window's own end, 360 s, so the two
+# numbers tell one story: anything that has closed when the window ends passes with its convergence
+# time, and anything still disagreeing at the last step fails. Measured 2026-12-15 over forty
+# job-readings: 76 agreed at 0 s, 4 first agreed at 300 s, none later - so a tighter bound would fail a
+# deploy ten seconds slower than the slowest ever seen, which is noise, not regression.
 # At each step it records three things, because they can disagree separately:
 #   - the tag /version names and the tag /latest names;
 #   - the sha256 of the first 4 MB each route actually serves, so "same tag, different bytes" is visible;
