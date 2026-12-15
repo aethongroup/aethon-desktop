@@ -221,7 +221,14 @@ def tree_id(webdir, definition=None, product=None):
             if ver:
                 break
         if not ver:
-            sys.exit("FAIL: no readable version beside %s (desk package or version.json), so its definition-%d id cannot be derived" % (webdir, d))
+            # The candidates, not only the verdict. On 2026-12-15 this refused in CI while the same call
+            # succeeded by hand, and the message named neither path it had looked in, so the next hour went
+            # into guessing which of the two was different. A refusal that lists what it tried is evidence;
+            # one that says only what it did not find is another run.
+            tried = ", ".join("%s (%s)" % (c, "no such file" if not os.path.exists(c) else "no version field")
+                              for c in _version_sources(webdir, product))
+            sys.exit("FAIL: no readable version beside %s (desk package or version.json), so its definition-%d id "
+                     "cannot be derived. Looked in: %s" % (webdir, d, tried))
         mixed = hashlib.sha256((base + "\0" + ver).encode("utf-8")).hexdigest()
         return "v" + mixed[:7]
     return base
