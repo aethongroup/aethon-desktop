@@ -23,6 +23,10 @@ on:
       - 'tests/lucid-*.sh'
       - 'tests/lucid-upd-card.mjs'
       - 'lucid-web/index.html'
+      - 'lucid-web/styles.css'
+      - 'lucid-web/redesign.css'
+      - 'lucid-web/tests/has-replacement.mjs'
+      - 'tests/no-has-selector.mjs'
       - 'lucid-web/i18n/**'
       - 'lucid-web/i18n-src.json'
       - 'lucid-desk-src/main.js'
@@ -134,3 +138,13 @@ jobs:
       # just the one he happened to hit - is caught here, and it plants one to prove it can see it.
       - name: "No technical string can reach a message he reads"
         run: node tools/release/lucid-no-tech-in-chat.mjs --fault
+      # A WebView older than Chrome 105 refuses to parse :has() and the stylesheet drops the whole rule, so
+      # a :has() rule is not a rule that renders differently there - it is a rule that does not exist. Six
+      # were converted on 2026-12-15 and a seventh survived in the page's own inline style block, because
+      # the fleet read counted the two stylesheets and nobody counted the page. The scan counts the page
+      # too, and proves on a planted pair that it can tell a rule from a comment. The second line proves
+      # the attributes it depends on are written on every open, close and minimise path.
+      - name: No stylesheet asks a question an old WebView would drop
+        run: |
+          node tests/no-has-selector.mjs
+          node lucid-web/tests/has-replacement.mjs

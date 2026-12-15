@@ -1,5 +1,5 @@
-// The three questions the stylesheets used to ask with :has(), and whether the script answers them the same
-// way on every path that changes the answer. A WebView older than Chrome 105 refuses to parse a :has()
+// The questions the stylesheets used to ask with :has(), and whether the script answers them the same way on
+// every path that changes the answer. A WebView older than Chrome 105 refuses to parse a :has()
 // selector, so the CSS cannot ask; the attributes have to be right on every open, close and minimise.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,12 +15,13 @@ function el(tag, attrs = {}) {
     setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
     hasAttribute(k) { return k in this.attrs; } };
 }
-let tree = { overlay: null, call: null, cards: [] };
+let tree = { overlay: null, call: null, card: null, cards: [] };
 const document = {
   body: el('body'),
   querySelector(sel) {
     if (sel.includes('.sheet')) return tree.overlay;
     if (sel.includes('.call-btn.live')) return tree.call;
+    if (sel.includes('#otacard.up')) return tree.card;
     return null;
   },
   querySelectorAll(sel) { return sel === '.modal-card' ? tree.cards : []; },
@@ -52,6 +53,11 @@ tree.call = el('button'); sync();
 check('a call control is live: body says so', document.body.attrs['data-call-live'], '1');
 tree.call = null; sync();
 check('the call ends: the attribute is removed', document.body.hasAttribute('data-call-live'), false);
+
+tree.card = el('div'); sync();
+check('the update card is up: body says so', document.body.attrs['data-otacard-up'], '1');
+tree.card = null; sync();
+check('the card goes away: the attribute is removed', document.body.hasAttribute('data-otacard-up'), false);
 
 const empty = el('div'), full = el('div'); full.children.push(el('p'));
 tree.cards = [empty, full]; sync();
