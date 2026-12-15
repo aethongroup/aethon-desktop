@@ -481,11 +481,30 @@ jobs:
             if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
             echo "page run $id"
           fi
+          hops=0
           for i in $(seq 1 40); do
             s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in
               completed/success) break;;
               completed/*)
+                # FOLLOW THE GENERATION THAT WILL ACTUALLY DEPLOY. A cancelled run was evicted from the
+                # queue - GitHub holds one running and one pending per group, and a new arrival takes the
+                # pending slot - so the run this step dispatched is often not the one whose result matters.
+                # Judging it named a run that never started and reported COULD-NOT-RUN about a generation
+                # that had already been replaced. Measured 2026-12-15: 49493966584 and 49495162126 were
+                # both cancelled while waiting, and this step then said "1 run(s) newer than it exist and
+                # none has concluded green" about a page that shipped minutes later. Three hops is the
+                # bound: a burst longer than that is the queue's business, and the verdict below still
+                # reads the last run it followed.
+                if [ "${s#completed/}" = "cancelled" ] && [ "$hops" -lt 3 ]; then
+                  newer=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+                  if [ "$newer" != "0" ] && [ "$newer" != "$id" ]; then
+                    echo "run $id was cancelled before its deploy could start; run $newer is the generation that will deploy, so this step follows that one instead of judging the run it dispatched"
+                    id=$newer
+                    hops=$((hops + 1))
+                    continue
+                  fi
+                fi
                 echo "the page and feed regeneration did not end green ($s); asking whether a newer generation replaced it in the deploy queue"
                 rc=0
             # A verdict of 3 is COULD-NOT-RUN - the run could not be read, or was still in a queue when
