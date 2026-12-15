@@ -99,17 +99,36 @@ def attach(pkg):
 PAINT = re.compile(r"probe home-painted .*?cards=(\d+)")
 
 
-def wait_for_paint(timeout=90, poll=3):
+# The page's own count of what it has drawn, asked of the page. The log line below is the same fact, but it
+# lives in a buffer the harness clears: gate.sh runs `adb logcat -c` before the story round, so the paint line
+# written at page load is gone by the time the row asks, and the row reported "the page never said it painted"
+# about a page whose own log says `cards=111` (run 49512993711, nur-web-v271). That refusal then pushed the row
+# onto a raw coordinate tap, and its reading was about the tap, not the page. So the page is asked first.
+PAINT_JS = ("(function(){var n=document.querySelectorAll('.story-card, .q-card, .q-row, .q-ayat li').length;"
+            "return JSON.stringify({cards:n, hash:location.hash||''});})()")
+
+
+def wait_for_paint(timeout=90, poll=3, page=None):
     """Wait until the page says it painted, and hand back its own line.
 
     Asked too early, a page honestly answers "no card" - and a row built on that answer goes red
     against an app that was about to draw ninety of them. So the probe does not ask until the page has
-    said it painted. The signal is the page's own, not ours: it prints `probe home-painted ms=... cards=90`
-    once it has rendered. No paint line within the timeout is could-not-ask, never a verdict.
+    said it painted. Two readers, the page first: its own count of the cards on the screen, then the
+    `probe home-painted ms=... cards=90` line it prints once it has rendered. No answer from either within
+    the timeout is could-not-ask, never a verdict.
     """
     deadline = time.time() + timeout
     last = ""
     while time.time() < deadline:
+        if page is not None:
+            try:
+                out = page.ev(PAINT_JS)
+                d = json.loads(out) if isinstance(out, str) else out
+                if isinstance(d, dict) and int(d.get("cards") or 0) > 0:
+                    line = "page cards=%d hash=%s (asked of the page)" % (int(d["cards"]), d.get("hash") or "(empty)")
+                    return line, int(d["cards"])
+            except Exception:
+                pass
         r = adb("logcat", "-d", "-s", "NUR:I")
         text = r.stdout or ""
         if "probe home-painted" not in text:
@@ -563,9 +582,9 @@ def main():
     page = Page(ws)
     cmd = args[0]
     if cmd in ("home", "open-story", "open-quran", "open-surah", "story-split"):
-        line, cards = wait_for_paint()
+        line, cards = wait_for_paint(page=page)
         if not cards:
-            print("COULD-NOT-ASK: the page never said it painted (no probe home-painted line with cards above zero within 90s), so asking it for a card would have produced an answer about a page that had not drawn yet")
+            print("COULD-NOT-ASK: neither the page's own card count nor a probe home-painted line with cards above zero appeared within 90s, so asking it for a card would have produced an answer about a page that had not drawn yet")
             return COULD_NOT_ASK
         sys.stderr.write("page painted: " + line[-160:] + "\n")
     if cmd == "home":
