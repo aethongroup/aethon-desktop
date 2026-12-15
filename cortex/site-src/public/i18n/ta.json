@@ -1155,5 +1155,6 @@
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX கிளவுட் அடையாளம் & ஒத்திசைவு",
  "More actions": "மேலும் செயல்கள்",
  "More": "மேலும்",
- "Turn on phone notifications - two screens": "தொலைபேசி அறிவிப்புகளை திறக்க - இரண்டு கண்காணிப்பு"
+ "Turn on phone notifications - two screens": "தொலைபேசி அறிவிப்புகளை திறக்க - இரண்டு கண்காணிப்பு",
+ "This build of CORTEX cannot ask for this permission.": "இந்த படைப்பு CORTEX இந்த அனுமதி கேட்க முடியாது."
 }

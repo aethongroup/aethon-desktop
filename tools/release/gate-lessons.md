@@ -3222,3 +3222,22 @@ and that the earlier ANR was the guest.
 
 Evidence kept with the verdict: `ev-perms/anr/files/anr_2026-12-15-09-29-39-645` in run 49507790406, and the six
 PASS lines in 49509749499.
+## One string family the instruct reader cannot prove, and how it is written instead (measured 2026-12-15)
+
+The round-trip prover asks two routes to translate a value back to English. On a sentence that reads like a
+permission dialog the instruct route answers about permissions instead of translating: for the zh-TW value of
+"This build of CORTEX cannot ask for this permission." it returned `translated: 0`, `out: null`,
+`raw: "Insufficient Permissions"`, `back: "權限不足"`, while the m2m route returned the correct English in the
+same call. `verdictTwo` treats a missing instruct answer as unproven whatever m2m says, so every cell in this
+family was held. Retrying the instruct reader does not rescue it: the retry was run on zh-TW, ja, ko, ur and
+zh-CN and came back with the same canned sentence each time. Do not spend another pass on retries.
+
+Size at the time of writing: 24 cells held on that one string in CORTEX's site packs alone, in the first 24
+priority locales, and the family is every string shaped like a dialog or a permission prompt.
+
+The way out is the pattern the repo already uses for a route that cannot answer, applied with its label intact:
+prove a sample with both readers, and if the sample holds, write the rest on the m2m reader's word alone. Those
+values are recorded in `tools/release/i18n-single-reader-written.jsonl`, one line each, in words: the m2m route
+translated it back and kept the source's sense, the instruct reader did not answer, and the cell was NOT proven
+by two readers. The file is append-only because four processes rewriting one JSON object lost an entry on the
+day it was introduced. Count the lines before quoting a total.

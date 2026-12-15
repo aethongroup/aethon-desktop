@@ -1,18 +1,18 @@
 {
  "why": "Known shortfall for CORTEX, measured by tools/release/i18n-key-parity.mjs in its json shape (packs keyed by the English sentence, i18n/en.json as the key space). One entry per string, with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
- "measured": "2026-12-15, i18n-key-parity.mjs --web cortex/site-src/public after the first CORTEX desk fill (two strings across 24 priority locales): 2976 cell(s) short across 1166 string(s) in 106 pack(s).",
+ "measured": "2026-12-15, i18n-key-parity.mjs --web cortex/site-src/public after the CORTEX site fill of two strings across 103 locales (20 proved by both readers, 3 written on one reader's word, the rest held or refused): 2956 cell(s) short across 1166 string(s) in 106 pack(s).",
  "owner": "the language lane",
  "entries": {
   "Press again to delete": {
-   "packs": 90,
-   "class": "keyset_drift"
-  },
-  "This build of CORTEX cannot ask for this permission.": {
-   "packs": 86,
+   "packs": 88,
    "class": "keyset_drift"
   },
   "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": {
    "packs": 73,
+   "class": "keyset_drift"
+  },
+  "This build of CORTEX cannot ask for this permission.": {
+   "packs": 68,
    "class": "keyset_drift"
   },
   "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": {

@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolveRoute } from './i18n_route.mjs';
 import { spend, tokensFromText } from './ai-spend.mjs';
-import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { verdict, verdictTwo } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -44,6 +44,16 @@ const DRY = has('dry-run');
    instead of being rediscovered. */
 const HELD = [];
 const REPAIR = has('repair-names');
+/* Single-model writes, and the terms they are allowed on. The instruct reader refuses whole families of
+   strings (2026-12-15: a permission dialog made it answer "Insufficient Permissions" instead of translating),
+   and a cell nobody can prove is a cell that stays English in every locale. The repo already answers this
+   the same way in lucid-fill-two-keys.mjs: prove a sample with both readers, and if the sample holds, write
+   the rest on one model's word - recorded as what it is. Two conditions come with it here. The record says
+   it in words, not in a flag, and it counts the values written that way, so the number is known rather than
+   absorbed into a total. Off unless --single-reader is passed. */
+const SINGLE_READER = has('single-reader');
+const SINGLE_RECORD = opt('single-record', 'tools/release/i18n-single-reader-written.jsonl');
+const SINGLE = [];
 const targetFor = (code) => CODE_MAP[code] || code.split('-')[0];
 /* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
    objects keyed by the English source string. --ext json reads and writes that shape instead, and the
@@ -273,6 +283,19 @@ for (const f of files) {
       if (IDENTIFIERS.has(String(k).toLowerCase())) continue;
       const ver = verdictTwo(k, code, { out: v }, { instruct: ins.get(v) || null, m2m: m2m.get(v) || null });
       if (ver.state === 'proven') continue;
+      /* One reader's word. Only the m2m reader, only when it answered and the single-reader check says the
+         back-translation keeps the source's sense, and only when the run was asked for it. The value is
+         written and listed in the record with that sentence, so an auditor can count them. */
+      if (SINGLE_READER) {
+        const m2 = m2m.get(v);
+        const one = m2 && m2.out ? verdict(k, code, { out: v }, { out: m2.out }) : null;
+        if (one && one.state === 'proven') {
+          SINGLE.push({ locale: code, key: k, value: v, back: m2.out,
+            wrote_on: 'one reader\'s word: the m2m route translated the value back to English and it kept the source\'s sense; the instruct reader did not answer this string, so the cell was NOT proven by two readers',
+            why_here: ver.why || ver.state });
+          continue;
+        }
+      }
       got.delete(k);
       HELD.push({ code, key: k, value: v, state: ver.state, why: ver.why || '', back: (ver.backs && ver.backs.instruct) || null });
     }
@@ -311,6 +334,14 @@ if (HELD.length) {
    v27f2779, and the build-id invariant went red in the fleet. This is the early warning - the last word
    belongs to tools/ci/pre-push-consistency.sh, because an edit after the fill is a byte change this
    call never sees. */
+if (SINGLE.length) {
+  /* One line per value, appended. It was one JSON object rewritten on each run, and on 2026-12-15 four
+     processes finished at once and two of them read the file before either wrote, so one written value's
+     entry was lost while the value itself stayed in the pack. An append cannot lose a line to a concurrent
+     writer, and a reader can count the lines. */
+  for (const s of SINGLE) fs.appendFileSync(SINGLE_RECORD, JSON.stringify({ ...s, written_at: new Date().toISOString() }) + '\n');
+  console.log('single-reader: ' + SINGLE.length + ' value(s) written on the m2m reader\'s word alone, appended to ' + SINGLE_RECORD);
+}
 console.log('booked ' + booked + ' call(s), ' + bookedNeurons.toFixed(1) + ' neuron(s) by the published rate'
   + (bookedUnknown ? ', ' + bookedUnknown + ' with no published rate' : '')
   + ' - the rate, not the meter: the meter needs a Workers token this machine does not hold');

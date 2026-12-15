@@ -1159,5 +1159,6 @@
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Ohita tämä ja paneeli pysyy tyhjänä: CORTEX näyttää vain omat ilmoituksensa, eikä mikään puhelimestasi tavoita sitä.",
  "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Tietosuojakäytäntö ja käyttöehdot ovat englanniksi ja arabiaksi.",
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "Ota CORTEX käyttöön Ilmoitussovelluksessa. Jos se on harmaaksi, avaa ensin sovelluksen tiedot: kolme pistettä, sitten Salli rajoitetut asetukset.",
- "Turn on phone notifications - two screens": "Käynnistä puhelimen ilmoitukset - kaksi näyttöä"
+ "Turn on phone notifications - two screens": "Käynnistä puhelimen ilmoitukset - kaksi näyttöä",
+ "This build of CORTEX cannot ask for this permission.": "Tämä CORTEX-rakennus ei voi pyytää tätä lupaa."
 }
