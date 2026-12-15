@@ -1,0 +1,90 @@
+name: Package-replacement receiver probe (diagnostic, emulator only)
+# Receiver-only. Answers one question about an installed app: when its package is replaced with
+# `adb install -r`, does Android deliver ACTION_MY_PACKAGE_REPLACED to the new build, and what happens to the
+# launch its receiver asks for? It does NOT reproduce the in-app update (no Update button, no PackageInstaller
+# session, so no installer success callback); apk-in-app-update.yml stays the proof of that path. Both builds
+# are published, release-signed APKs held to their sha256; nothing is built, signed, published or changed.
+on:
+  workflow_dispatch:
+    inputs:
+      older_apk_url:
+        description: 'URL of the older published build'
+        required: true
+      older_apk_sha256:
+        description: 'sha256 (or a prefix) the older build must have'
+        required: true
+      newer_apk_url:
+        description: 'URL of the newer published build'
+        required: true
+      newer_apk_sha256:
+        description: 'sha256 (or a prefix) the newer build must have'
+        required: true
+      package:
+        description: 'application id'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Fetch both builds and hold each to its sha256
+        shell: bash
+        env:
+          OLD_URL: ${{ inputs.older_apk_url }}
+          OLD_SHA: ${{ inputs.older_apk_sha256 }}
+          NEW_URL: ${{ inputs.newer_apk_url }}
+          NEW_SHA: ${{ inputs.newer_apk_sha256 }}
+        run: |
+          set -euo pipefail
+          for which in OLD NEW; do
+            url_var="${which}_URL"; sha_var="${which}_SHA"; f=$(echo "$which" | tr A-Z a-z).apk
+            code=$(curl -sSL -o "$f" -w '%{http_code}' "${!url_var}" || true)
+            [ "$code" = "200" ] || { echo "FAIL: $which build answered HTTP $code"; exit 1; }
+            got=$(sha256sum "$f" | cut -d' ' -f1)
+            case "$got" in "${!sha_var}"*) echo "PASS: $which build $(stat -c%s "$f") bytes sha256 $got" ;; *) echo "FAIL: $which build is $got, not ${!sha_var}"; exit 1 ;; esac
+          done
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Replace the package and read what the system logged
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.package }}
+          OLDER_APK: old.apk
+          NEWER_APK: new.apk
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          script: bash tools/release/package-replace-probe.sh
+      - name: What the probe wrote
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -s ev/probe.txt ]; then echo "COULD-NOT-RUN: the emulator step wrote nothing, so nothing was measured"; exit 3; fi
+          cat ev/probe.txt
+          grep -q '^COULD-NOT-RUN' ev/probe.txt && exit 3 || true
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-replace-evidence
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
