@@ -38,6 +38,17 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One writer per release body. The releases API has no conditional write, so two publishes that both
+    # read the body and both write it leave one of them lost - silently, because both exit 0. The group
+    # names the family rather than the tag: a tag computed inside a job cannot be read by a group
+    # expression, and a group that keys on nothing is worse than one that is slightly coarse. It is a
+    # job-level group, so the per-run group above is untouched and no release becomes cancellable.
+    # The trade, stated: GitHub keeps one running and one pending run per group, so a third publish to this
+    # family while one runs and one waits is dropped - and a dropped job shows as skipped, which someone
+    # can see, where a concurrent body write is a silent overwrite that nobody sees.
+    concurrency:
+      group: release-body-alhayat-room
+      cancel-in-progress: false
     steps:
       - name: This repository, at the commit this run names
         uses: actions/checkout@v4
