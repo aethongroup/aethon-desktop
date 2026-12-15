@@ -615,6 +615,17 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    # Serialised per family, because this job writes the release body and a second writer at the same moment
+    # loses one of the two sentences - FERRY 0.1.13 lost its install line that way on 15 December. The group
+    # names the family, not the tag: a tag computed inside a job cannot be seen by a group expression, and a
+    # group that silently keys on nothing is worse than a family that is slightly coarse. It is a job-level
+    # group, so the workflow's own group above is untouched and no release becomes cancellable.
+    # What it costs, stated because it is a real trade: GitHub keeps one running and one pending run per
+    # group, so a third publish to this family while one runs and one waits is dropped. A dropped job shows
+    # as skipped, which someone can see; a concurrent body write is a silent overwrite, which nobody sees.
+    concurrency:
+      group: release-body-cortex
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
