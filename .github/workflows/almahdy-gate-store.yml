@@ -18,15 +18,14 @@ name: Al-Mahdy gate store
 on:
   workflow_dispatch:
     inputs:
-      pin:
-        description: 'PIN for the gate store owner. Never printed; set once and reused by every gate run.'
-        required: true
-        type: string
-      name:
-        description: 'Name of the gate store owner account'
+      note:
+        description: 'what this refresh is for, recorded in the run log'
         required: false
-        default: 'fixture-gate'
+        default: ''
         type: string
+# The owner's name and PIN are SECRETS, not inputs. A workflow input is written into the run's own
+# metadata, so a PIN typed there is a PIN published; these two are the same secrets the gate itself
+# reads (almahdy-android.yml lines 663-664), so one pair serves both and there is nothing to keep in step.
 permissions:
   contents: read
 concurrency:
@@ -117,10 +116,12 @@ jobs:
 
       - name: Seed its owner, which is the fixture the gate signs in as
         env:
-          PIN: ${{ inputs.pin }}
-          NAME: ${{ inputs.name }}
+          PIN: ${{ secrets.ALMAHDY_FIXTURE_PIN }}
+          NAME: ${{ secrets.ALMAHDY_FIXTURE_NAME }}
         run: |
           set -e
+          [ -n "$PIN" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_FIXTURE_PIN is not set, so there is no owner to seed and the gate would still sign nobody in"; exit 3; }
+          [ -n "$NAME" ] || { echo "COULD-NOT-RUN: secrets.ALMAHDY_FIXTURE_NAME is not set, so the owner has no name"; exit 3; }
           # /api/fresh refuses unless the store is wiped, which is exactly the state a new project is in
           # and exactly why this store is safe to seed: there is nothing in it to lose.
           body=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
