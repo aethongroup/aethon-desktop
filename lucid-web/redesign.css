@@ -220,10 +220,11 @@ html[data-theme="light"] .composer{
    controls in one cell is the double button this rule exists to prevent. Both halves are inside the support
    query on purpose: a browser without :has() drops the pair together and keeps the plain swap, so the slot
    can never end up holding two visible buttons. */
-@supports selector(:has(*)){
-  .composer .call-btn.live{visibility:visible !important;pointer-events:auto !important}
-  .composer:has(.call-btn.live) .send-btn{visibility:hidden !important;pointer-events:none !important}
-}
+/* body[data-call-live] is written by the same script as body[data-overlay]: it is set while a call control
+   is live. Both halves stay together, as they did inside the support query - a slot with two visible buttons
+   is the thing this rule exists to prevent - and they now hold on a WebView that cannot parse :has(). */
+.composer .call-btn.live{visibility:visible !important;pointer-events:auto !important}
+body[data-call-live] .composer .send-btn{visibility:hidden !important;pointer-events:none !important}
 .composer .call-btn{width:40px;height:40px;border-radius:50%;border:0 !important;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
 .composer.has-text .call-btn{background:transparent !important;box-shadow:none !important;color:var(--doc-muted) !important}
 /* Recording is still red: the fill above is !important, so the live state needs the same weight or the

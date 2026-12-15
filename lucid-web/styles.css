@@ -947,11 +947,14 @@ html[data-theme="light"] ::selection{background:color-mix(in srgb,var(--accent) 
 /* The update card is an app-level notice and it floats above everything by design (z-index 100001).
    A sheet or a modal is a place the person went to on purpose, so the card steps aside rather than
    sitting on top of it. Guarded: on a browser without :has the card simply behaves as before. */
-@supports selector(body:has(*)){
-  /* animation:none is load-bearing: the card's entrance animation runs with fill-mode both, and a
-     filled animation outranks a normal declaration, so opacity alone would be ignored. */
-  body:has(.sheet:not([hidden]),.modal:not([hidden]),.voice:not([hidden])) #otacard.up{opacity:0;pointer-events:none;animation:none}
-}
+/* The same question, asked in JS and written on the body: body[data-overlay="open"] is set whenever a
+   sheet, a modal or the voice panel is not hidden. It is not :has() because a WebView older than Chrome 105
+   does not merely fail to match :has() - it refuses to parse the selector, and a stylesheet drops a rule it
+   cannot parse, so every :has() rule was silently dead on those devices. CORTEX proved it on a device with
+   "Failed to execute 'querySelector' ... is not a valid selector". */
+/* animation:none is load-bearing: the card's entrance animation runs with fill-mode both, and a
+   filled animation outranks a normal declaration, so opacity alone would be ignored. */
+body[data-overlay="open"] #otacard.up{opacity:0;pointer-events:none;animation:none}
 
 /* Memory panel: the list is what the server holds for this browser's device key. A row wraps its
    text and keeps the delete button on the same line, so a long remembered sentence does not push
@@ -976,7 +979,10 @@ html[data-theme="light"] ::selection{background:color-mix(in srgb,var(--accent) 
   box-shadow:inset 0 -10px 14px -12px rgba(0,0,0,.55);
   pointer-events:none;border-radius:0 0 22px 22px;
 }
-.modal-card:not(:has(*))::after{display:none}
+/* An empty card has nothing to scroll, so it gets no fade. The card says so itself, with data-empty, written
+   by the same script that answers the other two questions - :not(:has(*)) is the third selector an older
+   WebView refuses to parse. */
+.modal-card[data-empty]::after{display:none}
 
 /* the last-five-messages line, above the composer */
 .daily-line{max-width:760px;margin:0 auto 6px;padding:0 16px;font-size:12px;color:var(--muted,#8b8b9a);text-align:center;line-height:1.4}

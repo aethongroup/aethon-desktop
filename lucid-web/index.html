@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="ved7f941">
-<meta name="build" content="ved7f941">
+<meta name="lucid-build" content="vab463ea">
+<meta name="build" content="vab463ea">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -98,6 +98,44 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 <link rel="stylesheet" href="styles.css?v=7dc1259">
 <link rel="stylesheet" href="theme/palettes.css">
 <link rel="stylesheet" href="theme/accent-row.css">
+<script>/* The three questions the stylesheets used to ask with :has(), answered here and written as attributes.
+   A WebView older than Chrome 105 does not merely fail to match a :has() selector - it refuses to parse it
+   ("Failed to execute 'querySelector' ... is not a valid selector"), and a stylesheet drops any rule it cannot
+   parse. So on those devices every :has() rule was silently dead, with nothing but a console line nobody
+   reads. CORTEX proved that on a device; this is LUCID's version of the fix.
+
+   body[data-overlay="open"]  a sheet, a modal or the voice panel is not hidden  (the OTA card steps aside)
+   body[data-call-live]       a call control is live                              (Send steps aside)
+   [data-empty] on .modal-card  the card has no content                          (no scroll fade)
+
+   Where :has() parses this renders exactly as before; where it does not, the rules now apply instead of
+   disappearing. */
+(function(){
+  function sync(){
+    try{
+      var b=document.body; if(!b) return;
+      if(document.querySelector('.sheet:not([hidden]),.modal:not([hidden]),.voice:not([hidden])')) b.setAttribute('data-overlay','open');
+      else b.removeAttribute('data-overlay');
+      if(document.querySelector('.composer .call-btn.live')) b.setAttribute('data-call-live','1');
+      else b.removeAttribute('data-call-live');
+      var cards=document.querySelectorAll('.modal-card');
+      for(var i=0;i<cards.length;i++){
+        if(cards[i].childElementCount===0) cards[i].setAttribute('data-empty','1');
+        else cards[i].removeAttribute('data-empty');
+      }
+    }catch(e){}
+  }
+  window.__lucidWinSync=sync;
+  function start(){
+    sync();
+    try{ new MutationObserver(sync).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','style','aria-hidden']}); }catch(e){}
+    // A state that changes without touching the DOM the observer watches - a class added to a node inside a
+    // shadow-free subtree is covered, but a style recalculated from a JS flag is not - so a slow tick keeps
+    // the attributes honest. It is one querySelector pass a second on a page that is already repainting.
+    setInterval(sync,1000);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();</script>
 <link rel="stylesheet" href="redesign.css?v=7dc1259">
 <link rel="stylesheet" href="looks-bento.css">
 <link rel="stylesheet" href="palette-glass.css">
