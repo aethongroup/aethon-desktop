@@ -152,6 +152,11 @@ BASELINES = {
     'job-writers-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is <workflow>:<job>'),
+    'worker-host-debt.txt': dict(
+        parts=[('lines', None)],
+        note='key is "<check> <file>" - the rule letter and the file that carries the host literal, which is '
+             'the defect; the reader is .github/scripts/no-literal-worker-host.mjs, and it matches on that '
+             'string, never on a line'),
     'actionlint-baseline.json': dict(
         parts=[('records', 'entries')],
         note='key is the file, the rule kind and the message - the defect, not the line it sits on'),
