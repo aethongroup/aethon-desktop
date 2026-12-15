@@ -46,7 +46,6 @@ forge-android.yml
 forge-desktop2.yml
 forge-mac-1017.yml
 forge-main-source-check.yml
-gate-red-reaches-a-person.yml
 gate-scripts-org.yml
 hygiene-checks.yml
 hygiene-full.yml
@@ -134,4 +133,10 @@ wrapper-console-gate.yml
 # ffmpeg reads as an ordinary failure in that workflow today, which is the shape this file exists to end. The
 # row names its owner, the script and the date it became visible, so it can be worked off rather than inherited.
 prism-device-gate.yml            # prism lane, 2026-12-15, runs tools/release/gate/prism-device.sh raw
-sentrix-live-snapshot.yml        # sentrix lane, 2026-12-15, runs tools/catalogue/build.mjs raw
+# Corrected 2026-12-15, two rows removed, both phantom. The sentrix row named sentrix-live-snapshot.yml for
+# tools/catalogue/build.mjs, and that workflow carries no catalogue step at all - it reads the live Worker and
+# compares artifacts; the raw run is in catalogue-check.yml, which now wraps it with gate-exit.sh and guards the
+# checks that read the document it writes. The gate-red row named gate-red-reaches-a-person.yml, whose only
+# mention of tools/ci/run-verdict.sh is a comment explaining the mapping. Both were the same defect in this
+# lint: a bare basename matched prose, so a comment that named a gate counted as running it. The lint now
+# ignores comment lines, with a planted case in its self-test, and these rows are deleted rather than kept.

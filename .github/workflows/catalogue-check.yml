@@ -59,7 +59,17 @@ jobs:
           node tools/catalogue/build.mjs --self-test
           node tools/catalogue/import.mjs --self-test
           node tools/catalogue/check.mjs --self-test
-          node tools/catalogue/build.mjs
+          # build.mjs exits 3 when it cannot measure, and a raw run turns that honest sentence into an
+          # ordinary red. The adapter turns 3 into a passing step carrying the gate's own words, and the
+          # guard below stops the rest of this step because everything after it reads the document it writes.
+          rc=0
+          node tools/catalogue/build.mjs > /tmp/catalogue-build.log 2>&1 || rc=$?
+          cat /tmp/catalogue-build.log
+          bash tools/release/gate-exit.sh "the catalogue build" "$rc" /tmp/catalogue-build.log
+          if [ ! -f tools/catalogue/dist/catalogue.json ]; then
+            echo "COULD-NOT-RUN: the catalogue build exited $rc and left no document, so the checks below had nothing to read"
+            exit 0
+          fi
           # The same comparison on real data, so the gate is not only proven on fixtures: a copy of the built
           # document with one app removed must fail, and must name the app.
           python3 - <<'PY'

@@ -125,9 +125,19 @@ def _name_index(paths):
     return idx
 
 
+def _code_only(step_text):
+    """The lines a shell would actually run. A comment that names a gate is prose about it, not a call:
+    measured 2026-12-15, sentrix-live-snapshot.yml says "as build.mjs does" in a comment explaining how it
+    joins the console sources, and the basename rule below read that sentence as running the catalogue
+    build - so the file sat in the debt list for a step it does not have, while the workflow that really
+    runs it raw was not named at all."""
+    return '\n'.join(line for line in step_text.splitlines() if not line.lstrip().startswith('#'))
+
+
 def runs_gate(step_text, rel, index):
     """True when this step's command runs that script. The path decides it; a bare basename only counts when
     the harness holds exactly one script by that name."""
+    step_text = _code_only(step_text)
     if rel in step_text:
         return True
     base = rel.rsplit('/', 1)[-1]
@@ -384,7 +394,14 @@ def self_test():
     # A lint that found no gate script has read nothing, and its green would mean nothing.
     case('a tree with no gate script at all cannot pass', 1, [], {'d.yml': head + '      - name: nothing\n        run: echo hi\n'}, with_gate=False)
 
-    total = 13
+    # A gate named in a comment is prose, not a call. This is the false positive that put
+    # sentrix-live-snapshot.yml in the debt list on 2026-12-15 for a catalogue step it never had.
+    comment_only = head + ('      - name: joins the sources\n        run: |\n'
+                           '          # the comparison joins the modules exactly as build.mjs does\n'
+                           '          node -e "console.log(1)"\n')
+    case('a gate named only in a comment is not a raw run', 0, [], {'l.yml': comment_only})
+
+    total = 14
     print(f'selftest passed: {total - fails} cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
     return 0 if not fails else 1
 
