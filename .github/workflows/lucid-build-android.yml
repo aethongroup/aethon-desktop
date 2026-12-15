@@ -610,7 +610,7 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -e
-          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host this build's feed may name is unknown}"
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host this build may name in its feed is unknown}"
           cd lucid-android-src/android
           chmod +x gradlew
           # Capacitor's Bridge reads its server config from assets/capacitor.config.json, and nothing in
