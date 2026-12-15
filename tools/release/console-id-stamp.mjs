@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+/* The console's build id, derived from the page it serves - and the check that refuses a page that moved
+ * without one.
+ *
+ * The id the host answers with lives in the page's own <meta name="build">, and the console's service
+ * worker names its cache after it ("sentrix-shell-" plus that value with non-alphanumerics turned into
+ * "-"). Until 15 Dec 2026 it was a literal typed into ident-console/src/063-console_default.mjs and copied
+ * into the record, reading ident-console/e79cb6a/c466cf19116a: a three-segment shape whose parts cannot be
+ * reproduced from this tree at all (e79cb6a is not a commit here, and c466cf19116a is not the page's
+ * digest). So a page could change and keep its id, which kept the cache name and left a returning browser
+ * holding the shell it already had - the same hole Al-Hayat's service worker had, from the other side.
+ *
+ * THE SHAPE CHANGES ONCE, HERE. The id becomes ident-console/<digest12>: two segments, no commit. The first
+ * page stamped by this tool therefore rotates the cache name from sentrix-shell-ident-console-e79cb6a-
+ * c466cf19116a to sentrix-shell-ident-console-<digest12>. That jump is expected, it is the point, and it
+ * happens exactly once.
+ *
+ * What the digest is taken over, and why not the page as served: an id written into the page cannot hash
+ * the page that contains it - it would depend on itself, and stamping would never settle. So the digest is
+ * taken with the id field blanked (<meta name="build" content="">), which is the same rule
+ * tools/release/build-id.py applies to every web tree in this repository ("the id-bearing fields
+ * normalised out, because the stamp writes the id into those fields and an id that hashed itself would
+ * depend on itself"). The page's own sha256 - the number the record and the deploy compare - is printed
+ * beside it, and is a different number on purpose.
+ *
+ * The page is read out of the built bundle by tools/release/console-page-digest.mjs, which is the only
+ * reader of the console_default literal; this file does not have a second copy of that rule.
+ *
+ *   node ident-console/build.mjs
+ *   node tools/release/console-id-stamp.mjs            write the id into the page source and the record
+ *   node tools/release/console-id-stamp.mjs --check    refuse a page whose id is not its own digest
+ *   node tools/release/console-id-stamp.mjs --self-test
+ *
+ * Exit: 0 the id is (or was made) the page's own; 1 it is not (--check); 3 nothing was measured.
+ */
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { pageOf } from './console-page-digest.mjs';
+
+const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : dflt; };
+const BUNDLE = arg('--bundle', 'ident-console/dist/worker.mjs');
+const PAGE = arg('--page', 'ident-console/src/063-console_default.mjs');
+const RECORD = arg('--record', 'ident-console/provenance.json');
+const CHECK = process.argv.includes('--check');
+
+const META = /<meta name="build" content="([^"]*)">/;
+
+export function idFor(pageText) {
+  const blanked = pageText.replace(META, '<meta name="build" content="">');
+  return 'ident-console/' + crypto.createHash('sha256').update(Buffer.from(blanked, 'utf8')).digest('hex').slice(0, 12);
+}
+
+if (process.argv.includes('--self-test')) {
+  const page = '<!doctype html><meta name="build" content="ident-console/old/thing"><p>hello</p>';
+  const a = idFor(page);
+  const b = idFor(page.replace(META, `<meta name="build" content="${a}">`));
+  const ok = a === b && /^ident-console\/[0-9a-f]{12}$/.test(a);
+  console.log(ok ? `selftest ok: stamping is a fixed point (${a}) and the id has the two-segment shape`
+                 : 'selftest FAILED: stamping moved the id, so it would never settle');
+  process.exit(ok ? 0 : 1);
+}
+
+if (!fs.existsSync(BUNDLE)) {
+  console.log(`COULD-NOT-MEASURE: no built bundle at ${BUNDLE}, so the page this tree serves was not read. Run ident-console/build.mjs first.`);
+  process.exit(3);
+}
+const built = pageOf(fs.readFileSync(BUNDLE, 'utf8'));
+if (!built.ok) {
+  console.log(`COULD-NOT-MEASURE: the console_default literal could not be read out of ${BUNDLE}: ${built.why}`);
+  process.exit(3);
+}
+const pageText = fs.readFileSync(PAGE, 'utf8');
+const m = META.exec(pageText);
+if (!m) {
+  console.log(`COULD-NOT-MEASURE: ${PAGE} carries no <meta name="build">, so there is no id to compare`);
+  process.exit(3);
+}
+const carried = m[1];
+const want = idFor(pageText);
+const pageSha = built.sha256;
+
+if (CHECK) {
+  if (carried !== want) {
+    console.log(`FAIL: the page this tree builds carries ${carried}, but its own digest is ${want}.`);
+    console.log(`      The page is ${built.bytes} bytes, sha256 ${pageSha}.`);
+    console.log(`      A page that changes without a restamp keeps its id, and the console's service worker names its cache after that id - so a returning browser keeps the shell it already had. Run: node tools/release/console-id-stamp.mjs`);
+    process.exit(1);
+  }
+  console.log(`id ok: ${carried} is the digest of the page this tree builds (${built.bytes} bytes, sha256 ${pageSha})`);
+  process.exit(0);
+}
+
+if (carried === want) {
+  console.log(`unchanged: ${carried} is already the digest of the page this tree builds`);
+} else {
+  fs.writeFileSync(PAGE, pageText.replace(META, `<meta name="build" content="${want}">`));
+  console.log(`stamped: ${PAGE} now carries ${want} (was ${carried})`);
+}
+
+if (fs.existsSync(RECORD)) {
+  const rec = JSON.parse(fs.readFileSync(RECORD, 'utf8'));
+  if (rec.worker && rec.worker.page && rec.worker.page.build !== undefined) {
+    if (rec.worker.page.build !== want) {
+      rec.worker.page.build = want;
+      fs.writeFileSync(RECORD, JSON.stringify(rec, null, 1) + '\n');
+      console.log(`recorded: ${RECORD} worker.page.build is ${want}`);
+    }
+  }
+}
+console.log(`page ${built.bytes} bytes, sha256 ${pageSha} (the number the record and the deploy compare)`);

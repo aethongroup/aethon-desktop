@@ -12,7 +12,7 @@
    "url": "https://sentrix.aethongroup.workers.dev",
    "bytes": 270826,
    "sha256": "829a131710221b460e68a55e024c4d5acf1517cea05b7308cbd879257bf804ed",
-   "build": "ident-console/e79cb6a/c466cf19116a",
+   "build": "ident-console/f485746b106f",
    "fetched_at": "2026-12-09T06:10:51Z",
    "note": "the page the worker answers with, fetched anonymously here: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. This is the served page, not the script, and it is recorded so the two are never confused again."
   },
@@ -349,13 +349,13 @@
   }
  ],
  "page": {
-  "bytes": 434993,
-  "sha256": "6bb667f75d12e16ff410e114aa0c0773d3ac0e3e49d58a7fe89897f6f3ae06eb",
+  "bytes": 434985,
+  "sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
   "fetched_at": "2026-12-15T19:03:27Z",
   "fetched_by": "corrected in the commit that carries it: this names the page the tree builds (434993 / 6bb667f7), which is what the deploy gate compares. Production still serves the previous page (433851 / 8d8626a1) until this deploys, and the step after the deploy rewrites this object from the host.",
   "verified": false,
-  "declared_sha256": "6bb667f75d12e16ff410e114aa0c0773d3ac0e3e49d58a7fe89897f6f3ae06eb",
+  "declared_sha256": "a7a4232051f8960eeff7dbe1b30e775d8b3049bdf0592b0c92dca3ac0f2bc159",
   "served_sha256": "8d8626a10c67248fbb38261dc62f5caf9c5189f7dcd116906e026669f0355620",
-  "note": "the record was left behind by the phone-parity change: ident-console/src/063-console_default.mjs moved the page from 433851 / 8d8626a1 to 434993 / 6bb667f7 and this file was not moved with it, so ident-console-deploy.yml refused with \"the page this tree builds is the page the record names\". That refusal was correct. This is not the record-only commit of 2026-12-13, which changed the record while the page stood still and deployed over the look the user was looking at; here the page change is already in the tree and only the record catches up to it."
+  "note": "the page this tree builds after the console id was restamped to its own digest (ident-console/f485746b106f): 434985 bytes, sha256 a7a42320... . served_sha256 still names what production answers today, and verified is false because the host has not served this page yet."
  }
 }

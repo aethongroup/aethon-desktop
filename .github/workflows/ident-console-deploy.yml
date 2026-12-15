@@ -119,6 +119,17 @@ jobs:
               print('note: the join is %s / %s and the record names %s / %s - expected when the tree changed; the bundle check decides' % (b, s, d['bytes'], d['sha256']))
           PY
 
+      - name: The console id is the digest of the page this tree builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The page's <meta name="build"> is the id the console's service worker names its cache after, and
+          # it was a typed literal until 15 Dec 2026 - so a page could change and keep its id, and a
+          # returning browser kept the shell it already had. It is derived now, and this refuses a page that
+          # moved without a restamp, naming both digests the way the Al-Hayat stamp gate does. A check that
+          # only exists as a script nobody runs is not a check.
+          node tools/release/console-id-stamp.mjs --check
+
       - name: The page this tree builds is the page the record names
         shell: bash
         run: |
