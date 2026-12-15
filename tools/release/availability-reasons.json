@@ -96,49 +96,49 @@
     "stash": {
       "unavailable": {
         "web": {
-          "status": "not_available",
+          "status": "not_published",
           "code": "not_published",
-          "kind": "product_decision",
+          "kind": "missing_build",
           "reason": "No build is published for this platform.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web",
           "route_error": "not_available"
         },
         "windows": {
-          "status": "not_available",
+          "status": "not_published",
           "code": "not_published",
-          "kind": "product_decision",
+          "kind": "missing_build",
           "reason": "No build is published for this platform.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/windows",
           "route_error": "not_available"
         },
         "linux": {
-          "status": "not_available",
+          "status": "not_published",
           "code": "not_published",
-          "kind": "product_decision",
+          "kind": "missing_build",
           "reason": "No build is published for this platform.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux",
           "route_error": "not_available"
         },
         "linux-deb": {
-          "status": "not_available",
+          "status": "not_published",
           "code": "not_published",
-          "kind": "product_decision",
+          "kind": "missing_build",
           "reason": "No build is published for this platform.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux-deb",
           "route_error": "not_available"
         },
         "mac": {
-          "status": "not_available",
+          "status": "not_published",
           "code": "not_published",
-          "kind": "product_decision",
+          "kind": "missing_build",
           "reason": "No build is published for this platform.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac",
           "route_error": "no_release"
         },
         "mac-intel": {
-          "status": "not_available",
+          "status": "not_published",
           "code": "not_published",
-          "kind": "product_decision",
+          "kind": "missing_build",
           "reason": "No build is published for this platform.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac-intel",
           "route_error": "no_release"
@@ -291,66 +291,7 @@
         }
       }
     },
-    "alhayat-room": {
-      "unavailable": {
-        "web": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/web",
-          "route_error": "not_available"
-        },
-        "windows": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/windows",
-          "route_error": "not_available"
-        },
-        "linux": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/linux",
-          "route_error": "not_available"
-        },
-        "linux-deb": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/linux-deb",
-          "route_error": "not_available"
-        },
-        "mac": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/mac",
-          "route_error": "not_available"
-        },
-        "mac-intel": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/mac-intel",
-          "route_error": "not_available"
-        },
-        "android": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "No build of Al-Hayat Room has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/android",
-          "route_error": "not_available"
-        }
-      }
-    }
+    "alhayat-room": {}
   },
   "_note_ident_web": "IDENT web said not_published until 2026-12-14, measured 2026-12-11 against that day's feed snapshot - and it was true then: ident-web-v* had never been published and GET /version/ident/web answered no_release. The tree was built (ident-web/, generated from the console the Worker serves) and published as ident-web-v0275d27-s756d5a4, so the reason stopped being true and the declaration is removed rather than left to win over a build that exists. A declaration still wins when it is present; that is what makes it a declaration.",
   "_withdrawn": {
@@ -371,5 +312,6 @@
         "replaced_by": "cortex-android-v5.16.24, published 2026-12-12T03:57:38Z, asset 5612060 bytes and answering 200 end to end"
       }
     }
-  }
+  },
+  "_note_alhayat_room": "alhayat-room's seven declarations said 'No build of Al-Hayat Room has been published yet.' Measured 2026-12-15 22:28Z: the router answers 1.5.22 for windows, linux and linux-deb, 1.5.12 for android, no_asset for mac and mac-intel (the desktop release carries no macOS asset), and not_available for web. So the sentence was false for four cells and the wrong sentence for three, and the declarations are removed rather than left to win over builds that exist - the same repair IDENT web got on 2026-12-14."
 }
