@@ -124,21 +124,30 @@ jobs:
           git checkout origin/main -- tools
           ls -l tools/release/
       - name: Build the dmgs, launch the app and publish
+        # THE INPUTS ARRIVE AS ENVIRONMENT, NOT AS ${{ }} INSIDE THE SCRIPT. GitHub templates a run block
+        # that contains an expression, and the template has a hard limit of 21000 characters; this script
+        # grew past it and the whole workflow stopped loading - run 49599737255, 0 jobs, "Invalid workflow
+        # file ... (Line: 130, Col: 14): Exceeded max expression length 21000", which reads like a syntax
+        # error and is a size limit. With the inputs in env the block is a plain script, so its length no
+        # longer decides whether this leg runs at all.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PLAT: mac
+          PAYLOAD_TAG: ${{ inputs.payload_tag }}
+          APP_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -e
           cp -r lucid-desk-src work
           # Take the verified v73 payload from its own release and prove the bytes before packaging.
-          MANIFEST="${{ inputs.payload_tag }}"
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
+          MANIFEST="$PAYLOAD_TAG"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/$GITHUB_REPOSITORY/releases/download/$MANIFEST/lucid-payload-manifest.json"
           _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
           [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
           test "$_jq_payload_tag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
           DESK_NAME=$(jq -r '.assets.desktop.name' /tmp/manifest.json)
           DESK_SHA=$(jq -r '.assets.desktop.sha256' /tmp/manifest.json)
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$DESK_NAME"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/download/$MANIFEST/$DESK_NAME"
           echo "payload: $DESK_NAME expected sha256 $DESK_SHA"
           _got_tmp_payload_tar_gz="$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1 || true)"
           [ -n "${_got_tmp_payload_tar_gz}" ] || { echo "FAIL: nothing was compared: /tmp/payload.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
@@ -151,7 +160,7 @@ jobs:
           # was never the payload's file and its author drifted from the payload's.
           _jq_version="$(jq -r .version /tmp/manifest.json || true)"
           [ -n "${_jq_version}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
-          test "$_jq_version" = "${{ inputs.version }}" || { echo "FAIL: the payload carries version $(jq -r .version /tmp/manifest.json), not ${{ inputs.version }}"; exit 1; }
+          test "$_jq_version" = "$APP_VERSION" || { echo "FAIL: the payload carries version $(jq -r .version /tmp/manifest.json), not $APP_VERSION"; exit 1; }
           cp /tmp/p/package.json work/package.json
           _got_work_package_json="$(shasum -a 256 work/package.json | cut -d' ' -f1 || true)"
           _want_work_package_json="$(jq -r '.desktop_files["package.json"]' /tmp/manifest.json || true)"
@@ -316,7 +325,7 @@ jobs:
             [ -n "${_want_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/app.js"; exit 1; }
             test "$_got_rb_www_app_js" = "$_want_rb_www_app_js" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
           done
-          TAG="${{ inputs.tag }}"
+          TAG="$RELEASE_TAG"
           node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route, so a failed run leaves nothing servable.
           # Create-if-absent, and only on a real absence. On 1.10.16 this step ran `gh release view`
@@ -340,7 +349,7 @@ jobs:
               echo "release $TAG already exists; uploading to it"
               ;;
             no)
-              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop $APP_VERSION" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
               echo "created $TAG as a draft"
               ;;
             *)

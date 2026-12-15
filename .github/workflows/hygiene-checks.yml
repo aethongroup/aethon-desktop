@@ -142,6 +142,14 @@ jobs:
         # block form and its one-line form; continue-on-error on a step that runs the adapter fails; and a
         # 3 that exits 3, a comment about the rule, and a workflow that names the adapter in prose all pass.
         run: python3 tools/ci/lint-gate-exit-bypass.py --self-test
+      - name: No run block that carries an expression is over GitHub's 21000-character limit
+        # lucid-build-mac.yml stopped loading on 15 December: every push made a run with zero jobs, and the
+        # reason - "Exceeded max expression length 21000" at the run: | line - was only in the run's
+        # annotations. YAML parsers and actionlint all accepted the file, so nothing else could have caught it.
+        run: python3 tools/ci/lint-expression-budget.py
+      - name: The expression-budget lint itself has been seen to fire, and to stay quiet
+        run: python3 tools/ci/lint-expression-budget.py --self-test
+
       - name: A job that writes a release body takes the one-writer group
         # FERRY 0.1.13's body was written twice on 15 December - the Android lane at 07:33 with the install
         # line, desktop finalize at 08:40 with its own sentence - and the install line was gone. The releases
