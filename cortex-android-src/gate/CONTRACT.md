@@ -77,6 +77,11 @@ boots and measures on every run; where the two disagree, Al-Mahdi is the proven 
     process dying, which repeated dumps cause, and run 48014507127 was failed for it while the app itself
     logged nothing. Check the `Process:` line of the exception against the app's package before calling it
     a crash.
+20. **A stall says where it went.** On any refusal that saw an ANR or an input dispatch timeout, the trace
+    comes off the device into `ev/anr/` before the row goes red: `/data/anr` pulled (root where the image
+    allows it) and the `data_app_anr` / `system_app_anr` dropbox entries printed. A run that can say "spent
+    5664ms processing FocusEvent" and cannot say what the main thread was doing is half a measurement. If
+    neither source names the app's package, the refusal says so in those words - unexplained, not explained.
 
 ## What the gate has measured on 5.16.8 so far
 
