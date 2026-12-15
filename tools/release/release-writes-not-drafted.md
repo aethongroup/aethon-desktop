@@ -4,7 +4,7 @@ The concurrency rule (tools/ci/concurrency-rule.md) allows a run-scoped publish 
 condition: the release is created as a draft and published only at the end, so a cancelled run leaves a draft nobody
 can fetch and no later run has to repair it.
 
-These 123 workflows create or upload release assets without creating the release as a draft. They are NOT a flip list:
+These 121 workflows create or upload release assets without creating the release as a draft. They are NOT a flip list:
 setting cancel-in-progress: true on any of them lets a superseded run die mid-upload, and with the refuse-by-name
 guards now in place a release left behind its assets would refuse its own repair.
 
@@ -13,7 +13,7 @@ the create names (or "upload only" where the workflow never creates the release)
 the last column is the smallest change that would make the workflow safe to cancel, not a decision about whether it
 should be public at all.
 
-Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, cortex 5, ident 3, lucid 2, nur 2, pub 2, almahdy 1, android 1, desktop 1, eon 1, ferry 1, msix 1, redline 1, retired 1, stash 1.
+Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, cortex 5, ident 3, nur 2, pub 2, almahdy 1, android 1, desktop 1, eon 1, ferry 1, msix 1, redline 1, retired 1, stash 1.
 
 | workflow | family | tag expression | drafts | assets land in | smallest change |
 |---|---|---|---|---|---|
@@ -30,8 +30,6 @@ Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, corte
 | ident-android.yml | ident | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | ident-desktop-release.yml | ident | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | ident-mac-release.yml | ident | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
-| lucid-build-linux.yml | lucid | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
-| lucid-build-win.yml | lucid | upload only (no create here) | no | this repository | find the create that makes this release, draft it there, and publish it once at the end |
 | msix.yml | msix | `"${{` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | nur-android.yml | nur | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
 | nur-publish-from-build.yml | nur | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
@@ -141,6 +139,16 @@ Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, corte
 | styled-release.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | styled-release2.yml | styled | `${{ matrix.tag }}` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 
+## Two rows taken off this list, with the reason
+
+`lucid-build-linux.yml` and `lucid-build-win.yml` were on it and are not findings. Neither creates a release: both take
+`TAG` from their `inputs.tag` and upload into a release that `lucid-build-mac.yml` creates **as a draft** for the same
+tag, then flip it once at the end. So the draft condition is met, by a different workflow in the same family.
+
+What that does mean: the ordering is load-bearing. The mac leg must run before the other two, or they upload into a
+release that does not exist yet. That is a fact about the family's sequencing, not about drafting, and it is why the
+row was wrong rather than the workflow.
+
 ## How to work this list
 
 One product per change, not one sweep. For each: make the create a draft, keep every upload inside the draft, and add
@@ -154,4 +162,5 @@ Two things this list does not answer, and each one is a decision rather than an 
   artefact) and belong as workflow artifacts rather than as releases people can fetch.
 - Whether the tag should be run-scoped. A tag that embeds the run number can only ever be superseded by a newer run;
   a tag that names a version is a fixed target and must never cancel, drafting or not.
+
 
