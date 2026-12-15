@@ -59,6 +59,11 @@ jobs:
         run: |
           set -e
           curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          # Verified at the point of use (kit 839052604 = setup-kit-v2, pinned in tools/release/asset-baseline.json):
+          # the id names which file was asked for, the hash says what arrived.
+          KIT_SHA=698f10e522d5e40d67b9badf4bb17695f9810915c39029de5d3f05141eb0d53c
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: kit asset 839052604 is $got, this workflow pins $KIT_SHA"; exit 1; fi
           tar -xzf kit.tgz
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
