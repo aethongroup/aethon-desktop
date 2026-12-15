@@ -248,4 +248,49 @@ public class LucidUpdatePlugin extends Plugin {
         o.put("opened", true);
         call.resolve(o);
     }
+
+    /**
+     * What the OS says about the permissions this app actually uses, asked at the moment the caller
+     * asks. Not what we remember asking for: checkSelfPermission and canRequestPackageInstalls both
+     * read the live grant, so a permissions screen built on this can show a state it did not invent.
+     *
+     * Only the two the app really has a use for: notifications, which the update notice and the
+     * control service post, and install-unknown-apps, without which a self-update cannot be handed to
+     * the system installer. The microphone is asked and read by the WebView's own getUserMedia path,
+     * so it is not duplicated here.
+     */
+    @PluginMethod
+    public void permState(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("notifications", grantState(android.Manifest.permission.POST_NOTIFICATIONS));
+        /* canRequestPackageInstalls exists from API 26; below that installing from the app is simply
+           allowed and there is no switch to read. */
+        String install;
+        try {
+            install = (android.os.Build.VERSION.SDK_INT >= 26)
+                ? (getContext().getPackageManager().canRequestPackageInstalls() ? "granted" : "denied")
+                : "granted";
+        } catch (Throwable t) {
+            install = "unknown";
+        }
+        o.put("installUnknownApps", install);
+        o.put("sdk", android.os.Build.VERSION.SDK_INT);
+        call.resolve(o);
+    }
+
+    /** granted, denied, or not-asked-yet, read from the package manager rather than from a flag. */
+    private String grantState(String permission) {
+        try {
+            int s = getContext().checkSelfPermission(permission);
+            if (s == android.content.pm.PackageManager.PERMISSION_GRANTED) return "granted";
+            /* A permission the manifest declares and the person has not answered is "prompt": it can
+               still be asked for. A refusal after asking is "denied". Android exposes that difference
+               through shouldShowRequestPermissionRationale only after a first refusal, so the honest
+               mapping here is: not granted and no rationale recorded is prompt, otherwise denied. */
+            if (getActivity() != null && getActivity().shouldShowRequestPermissionRationale(permission)) return "denied";
+            return "prompt";
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
 }
