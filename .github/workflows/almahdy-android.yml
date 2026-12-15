@@ -1124,7 +1124,7 @@ jobs:
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
+            gh release create "$TAG" --draft --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
@@ -1132,6 +1132,23 @@ jobs:
           # without asking. The publisher replaces a draft freely and refuses a published release
           # whose bytes differ, printing both digests.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$APK" "$APK.sha256"
+
+      - name: Publish the draft, now that its asset is up
+        # The release is created as a draft so a run cancelled mid-upload leaves a draft nobody can fetch rather
+        # than a tag behind its assets. The publisher above uploads the APK and its sidecar in one call, so the only
+        # window is between the create and that call, and this step closes it before the feed below reads anything.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
+          if [ "$STATE" != "false" ]; then
+            echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so the feed below would not see it"
+            exit 1
+          fi
+          echo "published $TAG; isDraft=$STATE"
 
       - name: Ask the download feed to rebuild
         shell: bash
