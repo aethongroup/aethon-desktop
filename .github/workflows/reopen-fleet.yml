@@ -12,11 +12,11 @@ permissions:
   contents: read
 jobs:
   reopen:
-    # The caller's own job needs its own ceiling: the reusable workflow it calls declares one for the work, but
-    # this job is what a queue waits on, and a job with no timeout is a job that can hold a runner for ever.
-    # The lint named it (reopen-fleet.yml::reopen has no timeout-minutes), which is exactly the kind of red
-    # worth closing while it is specific.
-    timeout-minutes: 90
+    # No timeout-minutes here, and it is not an omission: GitHub's schema does not allow the key on a job that
+    # calls a reusable workflow, and writing it makes the file one GitHub refuses to load (measured 2026-12-15:
+    # the run appeared with this path as its name and no jobs at all). The ceiling for this work is declared in
+    # package-replace-reopen.yml, which is the workflow this job calls, and the timeout lint skips `uses:` jobs
+    # for the same reason.
     strategy:
       fail-fast: false
       max-parallel: 6

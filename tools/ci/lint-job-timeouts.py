@@ -42,9 +42,12 @@ def hang_prone(job):
 
 
 def scan(paths):
-    """Returns (jobs, gaps) where gaps is a sorted list of "workflow::job" without timeout-minutes."""
+    """Returns (jobs, gaps) where gaps is a sorted list of "workflow::job" without timeout-minutes.
+
+    Jobs that call a reusable workflow are not in either list: see the note in the loop."""
     import yaml
     jobs = []
+    reusable = []
     for f in sorted(paths):
         try:
             d = yaml.safe_load(open(f, encoding='utf-8'))
@@ -56,9 +59,18 @@ def scan(paths):
         for name, job in d['jobs'].items():
             if not isinstance(job, dict):
                 continue
+            # A job that only calls a reusable workflow has no steps of its own, and GitHub's schema does not
+            # allow timeout-minutes on it: the key is not in the set a `uses:` job may carry, so writing it
+            # makes the whole file one GitHub refuses to load - measured 2026-12-15 on reopen-fleet.yml, whose
+            # run appeared with the path as its name and no jobs at all. The ceiling for that work belongs in
+            # the called workflow, where it is declared. Skipping it here is not a gap being excused: there is
+            # no other way to write it, and this line names the job so the count stays honest.
+            if job.get('uses'):
+                reusable.append('%s::%s' % (os.path.basename(f), name))
+                continue
             jobs.append((os.path.basename(f), name, hang_prone(job)))
     gaps = sorted('%s::%s' % (w, j) for (w, j, _) in jobs if not has_timeout(w, j, paths))
-    return jobs, gaps
+    return jobs, gaps, sorted(reusable)
 
 
 def has_timeout(workflow, job, paths):
@@ -91,7 +103,7 @@ def long_timeouts(paths):
         except Exception:
             continue
         for name, job in (d.get('jobs') or {}).items():
-            if not isinstance(job, dict):
+            if not isinstance(job, dict) or job.get('uses'):
                 continue
             m = declared_minutes(job)
             if m and m > 60:
@@ -101,7 +113,7 @@ def long_timeouts(paths):
 
 def main():
     paths = glob.glob(os.path.join(ROOT, '.github/workflows/*.yml'))
-    jobs, gaps = scan(paths)
+    jobs, gaps, reusable = scan(paths)
     if '--write-baseline' in sys.argv:
         json.dump({'note': 'Jobs that had no timeout-minutes when this rule was written, on 2026-12-13. '
                            'This list may only shrink: fix a job, remove its line here.',
@@ -118,6 +130,9 @@ def main():
     print('job timeouts: %d job(s) in %d workflow(s), %d without timeout-minutes, %d of those recorded'
           % (len(jobs), len(glob.glob(os.path.join(ROOT, '.github/workflows/*.yml'))), len(gaps),
              len(set(gaps) & known)))
+    if reusable:
+        print('  %d job(s) call a reusable workflow, where GitHub does not allow timeout-minutes and the '
+              'ceiling is the called workflow\'s: %s' % (len(reusable), ', '.join(reusable)))
     rc = 0
     for g in new:
         print('  NEW      %s has no timeout-minutes' % g)
@@ -162,8 +177,20 @@ def self_test():
     with open(os.path.join(d, 'without.yml'), 'w') as f:
         f.write('jobs:\n  gap:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          for i in $(seq 1 3); do sleep 1; done\n')
     paths = [os.path.join(d, 'with.yml'), os.path.join(d, 'without.yml')]
-    jobs, gaps = scan(paths)
+    jobs, gaps, reusable = scan(paths)
     ok = True
+    # The exemption has its own case: a job that calls a reusable workflow cannot carry timeout-minutes, so it
+    # must not be reported as a gap, and it must be named in the reusable list so the count stays honest.
+    with open(os.path.join(d, 'calls.yml'), 'w') as f:
+        f.write('jobs:\n  calls:\n    uses: ./.github/workflows/other.yml\n    with:\n      a: b\n')
+    jobs3, gaps3, reusable3 = scan(paths + [os.path.join(d, 'calls.yml')])
+    if gaps3 != ['without.yml::gap'] or reusable3 != ['calls.yml::calls']:
+        print('FAIL: self-test expected the reusable-workflow call to be exempt and named, got gaps %r reusable %r'
+              % (gaps3, reusable3))
+        ok = False
+    else:
+        print('ok a job that calls a reusable workflow is exempt from timeout-minutes and is named as such')
+
     if gaps != ['without.yml::gap']:
         print('FAIL: self-test expected exactly without.yml::gap, got %r' % (gaps,))
         ok = False
