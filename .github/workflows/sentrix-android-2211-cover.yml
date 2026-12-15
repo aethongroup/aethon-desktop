@@ -11,7 +11,7 @@ name: Sentrix Android opening-cover gate
 #      #06070d at the same spot before and after the handover.
 concurrency:
   group: release-${{ github.workflow }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 on:
   workflow_dispatch:

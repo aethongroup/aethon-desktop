@@ -7,7 +7,7 @@ name: Sentrix Android 2.2.7 safe-area and launch-sequence gate
 # This gate shoots the same emulator before and after, and records the opening sequence frame by frame.
 concurrency:
   group: release-${{ github.workflow }}-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 on:
   workflow_dispatch:

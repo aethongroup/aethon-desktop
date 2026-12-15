@@ -9,7 +9,7 @@ name: LUCID glass bench (device, cold then warm)
 # the log unchanged.
 concurrency:
   group: glass-bench-${{ github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

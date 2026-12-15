@@ -8,7 +8,7 @@ name: PRISM Android language gate (device language and the saved choice)
 # contention impossible instead of relying on whoever dispatches to remember not to overlap.
 concurrency:
   group: prism-android-language-gate
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

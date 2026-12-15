@@ -9,7 +9,7 @@ name: PRISM Android locale frames (the four modes, screencapped on the phone)
 # had came from two emulator jobs sharing a host.
 concurrency:
   group: prism-android-language-gate
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

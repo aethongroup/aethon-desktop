@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: lucid-qa-gate
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   qa:

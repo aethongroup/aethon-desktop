@@ -72,7 +72,7 @@ concurrency:
   # mid-flight, so three per-leg dispatches in a row leave one leg built and two cancelled (1.10.37,
   # 2026-12-14: 49273656817 and 49273667102 cancelled before any work). Use one dispatch with all.
   group: lucid-desktop-${{ inputs.version }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   guard:

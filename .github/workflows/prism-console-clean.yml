@@ -44,7 +44,7 @@ permissions:
 
 concurrency:
   group: prism-console-clean
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   console:

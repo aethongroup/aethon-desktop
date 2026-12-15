@@ -24,7 +24,7 @@ permissions:
 # of every short page read in the language gate.
 concurrency:
   group: prism-android-language-gate
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest

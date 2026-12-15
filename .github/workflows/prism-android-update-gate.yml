@@ -8,7 +8,7 @@ name: PRISM Android update gate (install over the previous release, keep the dat
 # of every short page read.
 concurrency:
   group: prism-android-language-gate
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   # The last step writes the measured sentence into the release note, so this job needs to edit a release.
