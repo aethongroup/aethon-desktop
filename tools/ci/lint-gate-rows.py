@@ -39,6 +39,9 @@ import findings  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
+# Set while a self-test runs: a planted line must not read as a finding.
+SELFTEST = False
+
 FUNC = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{?')
 EXIT = re.compile(r'^\s*exit\s+([0-9]+)\s*$')
 VERDICT_FUNCS = ('verdict_fail', 'verdict_pass', 'verdict_could_not_run', 'verdict_nm')
@@ -298,6 +301,8 @@ def gate_rows_findings(paths):
 
 
 def self_test():
+    global SELFTEST
+    SELFTEST = True
     cases = {
         'bare exit in a verdict gate': ('''#!/bin/bash
 verdict_fail() { echo "FAIL: $*"; exit 1; }
@@ -477,9 +482,10 @@ def judge_frozen(bad, path=None):
             # line that is not a finding does not need a reader to know which kind it is.
             print('  debt %s:%d  %s  %s' % (rel, i, kind, msg))
     for s_ in sorted(stale):
-        print('  stale frozen entry, no longer matches anything - delete it: %s' % s_)
+        # A self-test provokes this line on purpose; marked so it cannot be read as a finding in a build log.
+        print(('PASS/planted: ' if SELFTEST else '') + '  stale frozen entry, no longer matches anything - delete it: %s' % s_)
     if new or stale:
-        print('FAIL: %d new finding(s), %d stale frozen entr(ies). The frozen list may only shrink; a new row '
+        print(('PASS/planted: ' if SELFTEST else '') + 'FAIL: %d new finding(s), %d stale frozen entr(ies). The frozen list may only shrink; a new row '
               'that can be wrong about what it checks fails the build.' % (len(new), len(stale)))
         return 1
     print('PASS: %d finding(s) in %d file(s) are frozen and named as debt - %d bare exit(s) in a verdict gate, '

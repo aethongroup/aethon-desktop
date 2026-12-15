@@ -138,9 +138,20 @@ def mirror(source, commit, dest):
     return write_manifest(sha, subject, dest)
 
 
+# While a self-test runs, every line a check prints is the planted fault it is proving it catches. They are
+# prefixed so a reader of a build log cannot take one for a finding: on 15 December a planted "eon.css differs
+# from the pinned commit" line was read as a red in this very file, and cost a look.
+SELFTEST = False
+
+
+def plant(text):
+    """A line the self-test provoked, marked so it cannot be read as a finding."""
+    return ('PASS/planted: ' + text) if SELFTEST else text
+
+
 def check(dest, manifest_path=MANIFEST):
     if not os.path.exists(manifest_path):
-        print('FAIL: no manifest at %s, so there is nothing to check the tree against' % manifest_path)
+        print(plant('FAIL: no manifest at %s, so there is nothing to check the tree against' % manifest_path))
         return 1
     with open(manifest_path, encoding='utf-8') as fh:
         manifest = json.load(fh)
@@ -160,9 +171,9 @@ def check(dest, manifest_path=MANIFEST):
     pin = '%s %s@%s (%s %s build %s)' % (manifest['count'], src['repo'], src['commit'][:7],
                                          src.get('product'), src.get('version'), src.get('build'))
     if bad:
-        print('FAIL: %d file(s) of eon-web are not the pinned commit: %s' % (len(bad), pin))
+        print(plant('FAIL: %d file(s) of eon-web are not the pinned commit: %s' % (len(bad), pin)))
         for path, why in bad:
-            print('  %-40s %s' % (path, why))
+            print(plant('  %-40s %s' % (path, why)))
         return 1
     print('PASS: eon-web is %s byte for byte, %d files, %d bytes' % (pin, manifest['count'], manifest['bytes']))
     return 0
@@ -170,6 +181,8 @@ def check(dest, manifest_path=MANIFEST):
 
 def self_test():
     """Plant the three ways a mirror goes wrong on a fixture and require each to fail."""
+    global SELFTEST
+    SELFTEST = True
     tmp = tempfile.mkdtemp(prefix='eon-web-mirror-test-')
     src = os.path.join(tmp, 'eon')
     pub = os.path.join(src, SUBPATH)
@@ -231,6 +244,7 @@ def self_test():
         return 0
     finally:
         MANIFEST, DEST = real_manifest, real_dest
+        SELFTEST = False
         shutil.rmtree(tmp, ignore_errors=True)
 
 
