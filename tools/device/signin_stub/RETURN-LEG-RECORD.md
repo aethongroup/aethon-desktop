@@ -56,6 +56,19 @@ request reached X" comes from a positive observation - a counter that ran, a pro
 never from having seen nothing. A guard must also be seen to stay quiet when nothing is wrong, not only
 to fire when something is.
 
+## What is proved now
+
+Run 49590736937, 15 December, is green: "gate: the sign-in return leg (stub provider) passed". The pass
+case shows the authorize leg, the token request with pkce_match true, userinfo answering
+lucid-probe@signin.test, the handler answering {"ok":true,...,"email":"lucid-probe@signin.test"}, the
+account control rendering the signed-in state with that address, and egress 0. Both planted faults were
+caught by their own signatures, each with egress 0.
+
+It is green because four things changed, each one a defect this record names: the callback page is in the
+probe tree, the whole sign-in surface is stubbed (handler, modal, provider list, favicon, userinfo, the
+preflight), the stub answers `ok` in its userinfo body, and each case clears the app so it cannot inherit
+the previous case's session.
+
 ## What is still unmeasured
 
 Whether a person opening LUCID and signing in gets through. The modal that took over in the script runs
