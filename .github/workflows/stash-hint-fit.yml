@@ -43,6 +43,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-34 build-tools;34.0.0'
+      - name: Pillow, for the row that counts the ink each bottom-bar icon draws
+        # The Library icon drew 16 lit pixels out of 3364 in every locale at both scales and nobody noticed
+        # until a person looked at the screenshot: the drawable's two subpaths cancel under the non-zero fill
+        # rule. Counting ink is how that becomes a row instead of an eye.
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
       - name: The hint strings of the published tag
         shell: bash
         env:

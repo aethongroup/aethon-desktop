@@ -451,6 +451,75 @@ PY
 ); BELOW_RC=$?
 printf '%s\n' "$BELOW" | tee -a "$OUT/probe.txt"
 [ "$BELOW_RC" = 0 ] || FAILS=$((FAILS+1))
+
+# The five bottom-bar icons, each of which must draw a picture. The Library icon drew 16 lit pixels out of
+# 3364 in every locale at both scales on 1.1.3 - a sliver above the word - because its drawable carried two
+# polygons over the same outline wound opposite ways, and under the default non-zero fill rule they cancel.
+# A person looking at a screenshot was the only thing that caught it, so the count is a row now: the icon's
+# box comes from the dump, the ink inside it from the screenshot, and an icon under a quarter of the median
+# of the five is a glyph that did not draw.
+INK=$(python3 - "$OUT" "$LOCALES" <<'PY'
+import sys, os, re, statistics
+import xml.etree.ElementTree as ET
+from PIL import Image
+from collections import Counter
+out, locales = sys.argv[1], sys.argv[2].split()
+def bounds(n):
+    m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', n.get('bounds', ''))
+    return tuple(int(x) for x in m.groups()) if m else None
+def ink(im, box):
+    px = list(im.crop(box).convert('RGB').getdata())
+    bg = Counter(px).most_common(1)[0][0]
+    return sum(1 for p in px if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > 18)
+print('the ink each bottom-bar icon draws, at 1.0 and at 1.3, in every locale:')
+bad = 0
+rows = 0
+for scale in ('1.0', '1.3'):
+    for loc in [''] + locales:
+        f = os.path.join(out, 'ui-%s%s.xml' % (scale, ('-' + loc) if loc else ''))
+        s = os.path.join(out, 'screen-%s%s.png' % (scale, ('-' + loc) if loc else ''))
+        if not (os.path.exists(f) and os.path.exists(s)):
+            continue
+        root = ET.parse(f).getroot()
+        kids = None
+        for n in root.iter('node'):
+            if n.get('class') != 'android.widget.LinearLayout':
+                continue
+            k = [c for c in n if bounds(c)]
+            if len(k) == 5 and all(c.get('clickable') == 'true' for c in k):
+                kids = k
+                break
+        if kids is None:
+            print('  %s %s: NOT MEASURED - no bottom bar in the dump' % (scale, loc or 'en'))
+            bad += 1
+            continue
+        im = Image.open(s)
+        counts = []
+        for c in kids:
+            ic = [m for m in c.iter('node') if m.get('class') == 'android.widget.ImageView' and bounds(m)]
+            counts.append(ink(im, bounds(ic[0])) if ic else None)
+        if any(c is None for c in counts):
+            print('  %s %s: NOT MEASURED - an icon has no view in the dump' % (scale, loc or 'en'))
+            bad += 1
+            continue
+        rows += 1
+        med = statistics.median(counts)
+        worst = min(counts)
+        verdict = 'ok' if worst >= med * 0.25 else 'FAIL'
+        print('  %s %-2s ink %s px (median %d, worst %d) %s'
+              % (scale, loc or 'en', ' '.join('%5d' % c for c in counts), med, worst, verdict))
+        if worst < med * 0.25:
+            print('FAIL: at %s in %s the icon drawing %d px is under a quarter of the median %d - a glyph'
+                  ' that did not draw, not a small one' % (scale, loc or 'en', worst, med))
+            bad += 1
+if rows == 0:
+    print('NOT MEASURED: no scale and locale produced a bottom bar to count')
+    sys.exit(3)
+sys.exit(1 if bad else 0)
+PY
+); INK_RC=$?
+printf '%s\n' "$INK" | tee -a "$OUT/probe.txt"
+[ "$INK_RC" = 0 ] || FAILS=$((FAILS+1))
 [ "$PAIRS_RC" = 0 ] || { say "COULD-NOT-RUN: the pairs below are not a measurement of every locale - a dump was missing, the field was not found, or a width was never read - so whether the hint fits the field is not answered"; exit 3; }
 say ""
 if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS row(s) went red"; exit 1; fi
