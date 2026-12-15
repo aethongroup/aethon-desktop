@@ -861,6 +861,7 @@ jobs:
                 if [ "$C1" = yes ] && [ "$C2" = yes ] && [ "$C3" = yes ]; then
                   echo "this draft carries $GOT from an earlier attempt and nothing was ever published under $TAG;"
                   echo "replacing it with this run's $WANT (no person and no app could have those bytes)"
+                  # release-mutation: draft-only - the three reads above hold or this line is never reached: the tag is this build's own version, the release is still a draft, and it was never published.
                   gh release delete-asset "$TAG" "$(basename "$EXIST")" --repo ${{ github.repository }} --yes
                   # The tag goes with it, under the same three conditions and for the same reason. A draft
                   # release does not create its ref until it is published, so an earlier attempt's
@@ -879,6 +880,7 @@ jobs:
                   [ "${#OLDREF}" -eq 40 ] || OLDREF=""
                   if [ -n "$OLDREF" ] && [ "$OLDREF" != "$GITHUB_SHA" ]; then
                     echo "the tag names $OLDREF from the earlier attempt and this build is $GITHUB_SHA; removing the ref so this run's tag-exact.sh can name its own commit"
+                    # release-mutation: orphan-tag - the same three reads (TC1/TC2/TC3) guard this line, so the ref can only name an earlier attempt of this unpublished draft.
                     gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
                       || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $GITHUB_SHA. Nothing was uploaded."; exit 1; }
                   elif [ -n "$OLDREF" ]; then
@@ -951,6 +953,7 @@ jobs:
           if [ -n "$OLDREF" ] && [ "$OLDREF" != "$APKCOMMIT" ]; then
             if [ "$TC1" = yes ] && [ "$TC2" = yes ] && [ "$TC3" = yes ]; then
               echo "the tag names $OLDREF and this build is $APKCOMMIT; tag-is-this-version=$TC1 still-a-draft=$TC2 never-published=$TC3, so the ref is removed and this run's tag-exact.sh names its own commit"
+              # release-mutation: orphan-tag - the three reads TC1/TC2/TC3 directly above guard this line; a draft's ref names an earlier attempt of this unpublished release.
               gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
                 || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $APKCOMMIT. Nothing was uploaded."; exit 1; }
             else
