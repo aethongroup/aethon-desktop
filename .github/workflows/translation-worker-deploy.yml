@@ -129,8 +129,12 @@ jobs:
           echo "credential, no product: http $NP $(head -c 200 /tmp/spend-noprod.json 2>/dev/null)"
           [ "$NP" = "400" ] || { echo "FAIL: /spend answered $NP to a body that names no product, so a row can be booked under nothing"; exit 1; }
 
+          # Analytics Engine is not instant, and fifty seconds was too short: on 2026-12-15 this step
+          # reported "no row within 50s" for verify-sync-22203, and the row was in ai_spend at the
+          # timestamp of the POST when it was queried four minutes later. Ninety seconds, the same
+          # window the deploy readback below uses.
           sleep 30
-          for i in 1 2; do
+          for i in 1 2 3; do
             CODE=$(curl -sS -o /tmp/ae-sync.txt -w '%{http_code}' -X POST \
               "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/analytics_engine/sql" \
               -H "Authorization: Bearer $CF" \
@@ -153,7 +157,7 @@ jobs:
             fi
             sleep 20
           done
-          echo "FAIL: /spend answered ok to the repository's token but no row appeared in ai_spend within 50s"
+          echo "FAIL: /spend answered ok to the repository's token but no row appeared in ai_spend within 90s"
 
       - uses: actions/checkout@v4
         with:
