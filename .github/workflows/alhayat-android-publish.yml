@@ -362,6 +362,12 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # THE FLOOR, READ FROM WHAT IS PUBLISHED: the versionCode this APK carries must rise above the
+          # highest already published in alhayat-android-v, or a phone holding that build refuses it with
+          # INSTALL_FAILED_VERSION_DOWNGRADE. Read from the releases themselves rather than from
+          # tools/published-versioncode.txt, which has no line for this package at all.
+          python3 tools/release/published-versioncode.py --repo "${{ github.repository }}" \
+            --family alhayat-android-v --apk "$ASSET" --scheme minor100
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             D=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq .isDraft)
             if [ "$D" = "false" ]; then

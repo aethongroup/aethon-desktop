@@ -729,6 +729,12 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          # THE FLOOR, READ FROM WHAT IS PUBLISHED: the versionCode this build carries must rise above the
+          # highest one already published in eon-android-v, or a phone holding that build refuses it with
+          # INSTALL_FAILED_VERSION_DOWNGRADE. This lane never called check-versioncode.py at all; the floor
+          # is read from the releases themselves, not from a file somebody has to remember to update.
+          python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
+            --family eon-android-v --apk "$(ls EON-Android-*.apk | head -1)" --scheme minor100
           cp EON-Android-*.apk EON-Android-$VERSION.apk
           sha256sum EON-Android-$VERSION.apk > EON-Android-$VERSION.sha256
           cat EON-Android-$VERSION.sha256
