@@ -202,7 +202,12 @@ for p in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO; do
 done
 
 echo "=== cold start"; adb logcat -c
-adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
+# The launch time Android itself measured, kept and printed: a comparison that only counts stalls cannot
+# say whether a stall is a 5 s wait on one launch or a build that is slow every time. TotalTime is the
+# activity's own first draw; WaitTime includes the wait before it. Neither replaces the paint probe below,
+# which is what the person actually sees.
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true > ev/start-W.txt 2>&1 || true
+awk -F': ' '/^TotalTime|^WaitTime/{printf "  %s: %s ms\n", $1, $2}' ev/start-W.txt 2>/dev/null || true
 sleep 3; shot 01-open
 if wait_page; then :; else fail "the page never ran its own JS within a minute, so nothing about permissions was tested"; fi
 clear_system_hint

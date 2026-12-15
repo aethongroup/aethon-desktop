@@ -34,8 +34,45 @@ for trial in "${trials[@]}"; do
   status=0
   CORTEX_TEST_APK="$apk" bash cortex-android-src/gate/perms.sh > ev-startup/"$trial".log 2>&1 || status=$?
   if [ -d ev ]; then mv ev "ev-startup/$trial"; fi
-  printf '%s exit=%d\n' "$trial" "$status" | tee -a ev-startup/summary.txt
+  # One line per launch with the numbers a decision needs, not only the verdict: the launch time Android
+  # measured, the paint time the probe saw, whether an ANR was declared, and the main thread's top frames
+  # as the trace recorded them. A stall with no frames is reported as such, never guessed at.
+  log=ev-startup/"$trial".log
+  total=$(grep -m1 -oE 'TotalTime: [0-9]+' "$log" 2>/dev/null | grep -oE '[0-9]+' || true)
+  paint=$(grep -m1 -oE '[0-9]+s after the probe' "$log" 2>/dev/null | grep -oE '^[0-9]+' || true)
+  anr=no; grep -qE 'ANR in com\.aethon\.omniverse' "$log" 2>/dev/null && anr=yes
+  # The trace's frames are indented by however many spaces the dump and the gate's own prefix add, so the
+  # match is "whitespace then at ", not a fixed indent: a fixed four-space pattern matched nothing on a real
+  # log (the fixture with eight spaces proved it) and the row would have said "no frames" about a trace full
+  # of them - the same silent-blindness this whole change exists to stop.
+  frames=$(awk '/the main thread as the trace recorded it:/{f=1;next} f&&/^[ \t]+at /{gsub(/^[ \t]+/,"");print; c++; if(c==4) exit}' "$log" 2>/dev/null | paste -sd'|' -)
+  # The classification is deliberately narrow and says so when it cannot decide: our own code on the main
+  # thread means ours; the render-sync wait with none of our frames means the guest; anything else is a
+  # trace for a person to read, not a verdict this script invents.
+  class=unclear
+  case "${frames:-}" in
+    *com.aethon.omniverse*) class=ours ;;
+    *nSyncAndDrawFrame*|*ThreadedRenderer*|*HardwareRenderer*) class=guest ;;
+    '') [ "$anr" = no ] && class=none ;;
+  esac
+  printf '%s exit=%d anr=%s launch_ms=%s paint_s=%s class=%s frames=%s\n' \
+    "$trial" "$status" "$anr" "${total:-unknown}" "${paint:-unknown}" "$class" "${frames:-none}" \
+    | tee -a ev-startup/summary.txt
   tail -8 ev-startup/"$trial".log
   if [ "$status" -ne 0 ]; then rc=1; fi
 done
+
+# The rate per side, which is the thing a single pass/fail cannot say.
+for side in candidate baseline; do
+  n=$(printf '%s\n' "${trials[@]}" | grep -c "^$side-" || true)
+  stalls=$(grep -E "^$side-[0-9]+ " ev-startup/summary.txt 2>/dev/null | grep -c 'anr=yes' || true)
+  printf '%s: %s launch(es), %s stalled\n' "$side" "${n:-0}" "${stalls:-0}" | tee -a ev-startup/summary.txt
+done
+if grep -E 'class=ours' ev-startup/summary.txt >/dev/null 2>&1; then
+  echo "VERDICT: a stall put our own code on the main thread - the app is the cause, not the guest"
+elif grep -E 'class=unclear' ev-startup/summary.txt >/dev/null 2>&1; then
+  echo "VERDICT: at least one stall has no frames this script can read - read ev-startup/<trial>/anr/main-thread.txt before deciding"
+else
+  echo "VERDICT: every stall this run saw waited in the renderer, with none of our frames on the main thread"
+fi
 exit "$rc"
