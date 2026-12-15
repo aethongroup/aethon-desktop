@@ -1,5 +1,5 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
-const APP_VERSION = "1.5.9";
+const APP_VERSION = "1.5.10";
 
 /* ---------- state ---------- */
 const LS = {
