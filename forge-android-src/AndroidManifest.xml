@@ -8,16 +8,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- installs the update the app downloaded itself: the page's update button downloads the new APK, the app checks its sha256 and opens the system installer, which Android 8 and newer refuse from an app that does not declare this -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- takes a photo for the page when a capture or a form asks for the camera, at the moment it is asked for; the camera is optional hardware, so the app installs on a phone without one -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <!-- records a voice note for the page when someone presses record in a form that asks for one, and asks for the microphone at that moment rather than at launch -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- gives the page a precise location when a form asks for a place, after the person allows it at that moment -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- the approximate location Android 12 and newer let a person choose instead of a precise fix; declared beside the fine permission so that answer still works -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- saves a file the page exported into shared storage on Android 9 and older; from Android 10 on the app writes through MediaStore, which needs no permission, so the ask stops at API 28 -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 <!-- permissions:end -->
   <application android:label="FORGE" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true" android:hardwareAccelerated="true">
     <activity android:name="dev.aethongroup.forge.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">

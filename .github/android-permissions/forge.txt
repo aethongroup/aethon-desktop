@@ -9,14 +9,16 @@
 #   checks its sha256 and opens the system installer; with no permission declared, Android 8 and newer
 #   refused the install and the app showed an update that never happened. Added here, in the manifest, in
 #   forge-android-src/permissions.json and in the manifest check in forge-android.yml together.
+# 2026-12-15, later the same day: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION and
+#   WRITE_EXTERNAL_STORAGE removed. The page's device-access card no longer offers camera, microphone,
+#   notification or location rows (nothing in Forge opens a camera, records audio, shows a notification or
+#   reads position) and WRITE_EXTERNAL_STORAGE had no Java use, so five permissions had no feature behind
+#   them. Removed here, in permissions.json, in the regenerated manifest and in the workflow list together,
+#   with their row mappings out of MainActivity.java. An update that loses a permission the installed app
+#   has is refused by the drift gate on purpose; this note is the decision that gate is asked to accept.
 # package: dev.aethongroup.forge
 
-android.permission.ACCESS_COARSE_LOCATION
-android.permission.ACCESS_FINE_LOCATION
-android.permission.CAMERA
 android.permission.INTERNET
-android.permission.RECORD_AUDIO
-android.permission.WRITE_EXTERNAL_STORAGE
 # note: removed android.permission.POST_NOTIFICATIONS 725ff4e9 the owner's rule of 12 Dec: no program
 #   of ours keeps running in the background or appears in the notification shade, so the app posts
 #   nothing and does not ask for the permission. The APK published before that commit still has it,

@@ -1,6 +1,6 @@
 {
   "product": "FORGE",
-  "note": "The one place FORGE's Android permissions are decided. 'declared' is what forge-android-src/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. FORGE links this manifest with aapt2 rather than merging library manifests, so the APK carries exactly this list and there is nothing merged. 2026-12-15: REQUEST_INSTALL_PACKAGES was added here, in the manifest, in .github/android-permissions/forge.txt and in the hardcoded list in forge-android.yml, all in one change. AethonUpdate.java had been downloading an update, verifying its sha256 and firing ACTION_VIEW with application/vnd.android.package-archive with no permission behind it, so on Android 8 and newer the app said it was updating and nothing happened. This is a decision, not drift: if a later change removes the updater, remove this permission in the same change.",
+  "note": "The one place FORGE's Android permissions are decided. 'declared' is what forge-android-src/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. FORGE links this manifest with aapt2 rather than merging library manifests, so the APK carries exactly this list and there is nothing merged. 2026-12-15: REQUEST_INSTALL_PACKAGES was added here, in the manifest, in .github/android-permissions/forge.txt and in the hardcoded list in forge-android.yml, all in one change, because AethonUpdate.java had been downloading an update, verifying its sha256 and firing ACTION_VIEW with application/vnd.android.package-archive with no permission behind it. 2026-12-15, later the same day: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION and WRITE_EXTERNAL_STORAGE were REMOVED from here, from the manifest, from forge.txt and from the workflow list, and their row mappings were removed from MainActivity.java. The page's device-access card no longer offers camera, microphone, notification or location rows - nothing in Forge opens a camera, records audio, shows a notification or reads the device's position - so those four permissions had no feature behind them, and WRITE_EXTERNAL_STORAGE had no Java use at all. A permission with no feature costs the person trust at install time and tells a store listing a story that is not true. What is left is INTERNET and the updater's REQUEST_INSTALL_PACKAGES. If a feature comes back - voice input, scanning a code, a real notification - it adds its permission here, in the same change, with the reason in store-listing words.",
   "namespace": "dev.aethongroup.forge",
   "declared": [
     {
@@ -10,27 +10,6 @@
     {
       "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
       "why": "installs the update the app downloaded itself: the page's update button downloads the new APK, the app checks its sha256 and opens the system installer, which Android 8 and newer refuse from an app that does not declare this"
-    },
-    {
-      "permission": "android.permission.CAMERA",
-      "why": "takes a photo for the page when a capture or a form asks for the camera, at the moment it is asked for; the camera is optional hardware, so the app installs on a phone without one"
-    },
-    {
-      "permission": "android.permission.RECORD_AUDIO",
-      "why": "records a voice note for the page when someone presses record in a form that asks for one, and asks for the microphone at that moment rather than at launch"
-    },
-    {
-      "permission": "android.permission.ACCESS_FINE_LOCATION",
-      "why": "gives the page a precise location when a form asks for a place, after the person allows it at that moment"
-    },
-    {
-      "permission": "android.permission.ACCESS_COARSE_LOCATION",
-      "why": "the approximate location Android 12 and newer let a person choose instead of a precise fix; declared beside the fine permission so that answer still works"
-    },
-    {
-      "permission": "android.permission.WRITE_EXTERNAL_STORAGE",
-      "maxSdkVersion": "28",
-      "why": "saves a file the page exported into shared storage on Android 9 and older; from Android 10 on the app writes through MediaStore, which needs no permission, so the ask stops at API 28"
     }
   ],
   "merged": []

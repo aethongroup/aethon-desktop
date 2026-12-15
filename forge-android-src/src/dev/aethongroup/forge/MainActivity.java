@@ -132,19 +132,16 @@ public class MainActivity extends Activity {
   // the real Android permission or special-access screen.
   boolean granted(String perm) { return checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED; }
 
+  // 2026-12-15: the camera, microphone, notification and location rows are gone from the page (see
+  // public/index.html, the device-access card), and their permissions are gone from the manifest with them.
+  // A row mapped here to a permission the manifest does not declare is a row that can never be granted, so
+  // the mappings went in the same change. The page's two remaining rows - clipboard and persistent storage -
+  // are browser capabilities and never reach this class.
   boolean hasKey(String k) {
-    if ("notifications".equals(k)) return Build.VERSION.SDK_INT >= 33 ? granted(Manifest.permission.POST_NOTIFICATIONS) : ((android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).areNotificationsEnabled();
-    if ("camera".equals(k)) return granted(Manifest.permission.CAMERA);
-    if ("microphone".equals(k)) return granted(Manifest.permission.RECORD_AUDIO);
-    if ("location".equals(k)) return granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION);
     return false;
   }
 
   String runtimePerm(String k) {
-    if ("notifications".equals(k)) return Build.VERSION.SDK_INT >= 33 ? Manifest.permission.POST_NOTIFICATIONS : null;
-    if ("camera".equals(k)) return Manifest.permission.CAMERA;
-    if ("microphone".equals(k)) return Manifest.permission.RECORD_AUDIO;
-    if ("location".equals(k)) return Manifest.permission.ACCESS_FINE_LOCATION;
     return null;
   }
 
@@ -172,20 +169,11 @@ public class MainActivity extends Activity {
   }
 
   void requestKey(String k) {
+    // 2026-12-15: no row the page offers needs a runtime permission any more - clipboard and persistent
+    // storage are browser capabilities - so this asks for nothing. It stays because the page still calls
+    // window.ForgeNative.request(key), and a feature added back would arrive through runtimePerm().
     String p = runtimePerm(k);
-    if (p != null && !("notifications".equals(k) && Build.VERSION.SDK_INT < 33)) {
-      requestPermissions(new String[]{p}, PERMREQ);
-      return;
-    }
-    // special-access rows: only the OS screens can grant these
-    else if ("notifications".equals(k)) {
-      try {
-        Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-        i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(i);
-      } catch (Exception e) { openScreen(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true); }
-    }
+    if (p != null) requestPermissions(new String[]{p}, PERMREQ);
   }
 
   class Native {
@@ -197,19 +185,10 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void openSettings(final String k) {
       runOnUiThread(new Runnable() { public void run() {
         try {
-          // 386bf01 removed the notifaccess branch and left its `else if`
-          // standing, so this file has not compiled since 14:08 today and the
-          // FORGE APK could not be rebuilt at all. The remaining branch is the
-          // notifications one; it is an `if` again.
-          if ("notifications".equals(k)) {
-            try {
-              Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-              i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-              i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-              startActivity(i);
-            } catch (Exception e2) { openScreen(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true); }
-          }
-          else openScreen(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
+          // 2026-12-15: the notifications row is gone with its permission, so this app's own settings page
+          // is the only destination left. (386bf01 removed the notifaccess branch and left its `else if`
+          // standing, which stopped this file compiling; that is why this is one plain call again.)
+          openScreen(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true);
         } catch (Exception e) { }
       } });
     }

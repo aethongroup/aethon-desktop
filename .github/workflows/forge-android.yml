@@ -3,12 +3,15 @@ name: FORGE Android build, gate and publish
 # APK and served from the app's own assets, with the page's device-access rows
 # mapped to the real Android permissions.
 #
-# Permissions: the web app's ceiling, six of them - notifications, camera,
-# microphone, location, clipboard (needs no manifest entry), storage - plus
-# INTERNET. Contacts, overlay, battery-optimisation exemption and all-files
-# access were declared by 1.0.8 and nothing in the app used them; they are gone
-# from the manifest and from the wrapper's device-access map together, so the
-# page cannot offer a row the app cannot honour.
+# Permissions: the web app's ceiling. As of 2026-12-15 the page's device-access
+# card offers two rows, clipboard and persistent storage, and both are browser
+# capabilities that need no manifest entry; the only declared permissions are
+# INTERNET and REQUEST_INSTALL_PACKAGES for the in-app updater. Camera,
+# microphone, notification and location rows were removed with their permissions
+# the same day (nothing in the app used them), and contacts, overlay,
+# battery-optimisation exemption and all-files access went before them. The rule:
+# the manifest carries what the app really needs, and the page cannot offer a row
+# the app cannot honour.
 #
 # Signing: 1.0.8 shipped signed by the Sentrix key (CN=Sentrix, O=Aethon Group,
 # SHA256 FA:3E:A5:0E:...:4E:76), which is what the FORGE_* secrets hold. An
@@ -168,20 +171,24 @@ jobs:
           # in-app updater downloads an APK and opens the system installer, and without the permission
           # Android 8+ refuses the install, so the app was showing an update that never happened. Same
           # change as forge-android-src/permissions.json and .github/android-permissions/forge.txt.
-          want = sorted(['INTERNET','CAMERA','RECORD_AUDIO','ACCESS_FINE_LOCATION',
-                         'ACCESS_COARSE_LOCATION','WRITE_EXTERNAL_STORAGE','REQUEST_INSTALL_PACKAGES'])
+          # 2026-12-15, later the same day: CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION,
+          # ACCESS_COARSE_LOCATION and WRITE_EXTERNAL_STORAGE left this list with the feature-less rows they
+          # belonged to - the page's device-access card now offers only clipboard and persistent storage, and
+          # none of those five had code behind it. The list is the manifest's list, in the same change as
+          # permissions.json, the manifest and forge.txt.
+          want = sorted(['INTERNET','REQUEST_INSTALL_PACKAGES'])
           print('declared:', ', '.join(got))
           missing = [p for p in want if p not in got]
           extra = [p for p in got if p not in want]
           if missing: print('FAIL: missing', ', '.join(missing)); sys.exit(1)
           if extra: print('FAIL: still declared with nothing using it:', ', '.join(extra)); sys.exit(1)
-          print('manifest: the six the web app asks for, plus INTERNET and the updater')
+          print('manifest: INTERNET and the updater, and nothing the app does not use')
           PY
           # The wrapper must not answer for a capability the manifest no longer
           # declares: a device-access row that can never be granted is a lie on
           # the page.
           SRC=forge-android-src/src/dev/aethongroup/forge/MainActivity.java
-          for k in contacts allfiles overlay battery usage notifaccess; do
+          for k in contacts allfiles overlay battery usage notifaccess camera microphone location notifications; do
             if grep -q "\"$k\".equals(k)" "$SRC"; then
               echo "FAIL: the wrapper still maps the $k row but the manifest does not declare it"; exit 1
             fi
