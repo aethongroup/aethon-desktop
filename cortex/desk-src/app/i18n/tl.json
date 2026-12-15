@@ -1156,5 +1156,6 @@
  "More actions": "Higit pang mga aksyon",
  "More": "Higit pa",
  "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": "Pumunta ito at ang panel ay humihingi: CORTEX ay nagpapakita lamang ng kanyang mga notifications, at walang bagay mula sa iyong telepono ay makipag-ugnay sa kanya.",
- "Turn on phone notifications - two screens": "Pumunta sa mga notifications ng telepono - dalawang screen"
+ "Turn on phone notifications - two screens": "Pumunta sa mga notifications ng telepono - dalawang screen",
+ "This build of CORTEX cannot ask for this permission.": "Ang konstruksyon ng CORTEX na ito ay hindi maaaring mangyaring sa permit na ito."
 }

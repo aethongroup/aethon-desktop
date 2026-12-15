@@ -1155,5 +1155,6 @@
  "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
  "More actions": "Hetsika bebe kokoa",
  "More": "Bebe kokoa",
- "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Ny politika momba ny fiainana manokana sy ny fepetran'ny fampiasana, amin'ny teny Anglisy sy Arabo."
+ "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": "Ny politika momba ny fiainana manokana sy ny fepetran'ny fampiasana, amin'ny teny Anglisy sy Arabo.",
+ "This build of CORTEX cannot ask for this permission.": "Ity famoronana ity amin'ny CORTEX dia tsy afaka mangataka izany fahazoan-dalana izany."
 }
