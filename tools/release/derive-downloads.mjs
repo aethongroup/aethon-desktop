@@ -2510,7 +2510,11 @@ function productSection(product) {
    «مترفعش في الموقع» about the first and held the second off the store until he says.
    So the page carries exactly the products named here. A route with no entry here is reachable and is
    named nowhere on this page - no row, no heading, no note. Adding a product to the store is this line. */
-const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat', 'alhayat-room', 'stash', 'orion', 'ferry'];
+/* Membership is derived from the feed below; this array is the ORDER, and only the order. A product
+   named here is pinned to that position on the page. A product that is not named here follows
+   alphabetically, so a release cannot reshuffle the page under someone reading it, and a product
+   published for the first time appears at the end without anyone editing this line. */
+const PAGE_ORDER = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
 /* A name here that the router does not know is a typo that would silently drop a product from the
    store, so it stops the run instead. The test is a function because --self-test drives it: a refusal
    nobody has seen fire is a refusal that may not work. */
@@ -2518,13 +2522,20 @@ function unknownStoreNames(list, products) {
   return list.filter((p) => !products[p]);
 }
 {
-  const unknown = unknownStoreNames(LISTED, PRODUCTS);
+  const unknown = unknownStoreNames(PAGE_ORDER, PRODUCTS);
   if (unknown.length) {
     console.error(`FAIL: the store list names product(s) the router does not have: ${unknown.join(', ')}. A product that is not in the router's table cannot be listed, and a misspelling here removes a real product from the page.`);
     process.exit(1);
   }
 }
-const visible = LISTED.filter((p) => !UNLISTED.has(p));
+/* On the page: a product the router knows, not opted out, with at least one platform that resolves.
+   That last clause is the one that keeps ORION-SIM off - it has no platform row and seven reasons, and
+   a section of reasons alone would be a section about a product nobody can have. */
+const hasARow = (p) => PAGE_PLATFORMS.some((os) => resolved[p] && resolved[p][os] && resolved[p][os].ok);
+const visible = Array.from(new Set([
+  ...PAGE_ORDER,
+  ...Object.keys(PRODUCTS).filter((p) => !PAGE_ORDER.includes(p)).sort(),
+])).filter((p) => Boolean(PRODUCTS[p]) && !UNLISTED.has(p) && hasARow(p));
 // The product the page's own liveness probe asks the router about: the first one that has anything
 // to serve, so the probe cannot fail on a product that was never published.
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
