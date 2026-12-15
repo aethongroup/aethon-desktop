@@ -46,7 +46,10 @@ for plat, pats in groups:
     else:
         lines.append('- %s: %s' % (plat, ', '.join(sorted(set(found)))))
 if missing:
-    lines += ['', 'This release is incomplete: %s. It cannot be published as it stands.' % ', '.join(missing)]
+    # Not "cannot be published as it stands": a release MAY be public with a platform missing, when this
+    # block names it (tools/release/publish-platforms.sh allows exactly that, and refuses when the block is
+    # absent or stale). A sentence claiming it cannot be published would then be false on a public page.
+    lines += ['', 'This release is incomplete: %s. A platform marked MISSING has no file on it yet.' % ', '.join(missing)]
 else:
     lines += ['', 'Every platform this product builds for is on this release.']
 lines.append('<!-- platform-set:end -->')

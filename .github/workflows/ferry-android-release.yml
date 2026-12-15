@@ -384,8 +384,22 @@ jobs:
           STATE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>"$ERR") \
             || { echo "COULD-NOT-RUN: could not read whether $TAG is a draft, so nothing was published. gh said: $(tr -d '\n' < "$ERR" | cut -c1-300)"; exit 3; }
           if [ "$STATE" = "true" ]; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-            echo "published the draft $TAG"
+            # Not `gh release edit --draft=false`. This lane published FERRY 0.1.14 at 13:54:50Z while the
+            # release still had no desktop file on it, and from that moment its assets were immutable and
+            # its own body said "cannot be published as it stands". The decision belongs in one place:
+            # tools/release/publish-platforms.sh reads the platforms this tag family builds for from
+            # tools/release/products.json, reads what the release actually carries, and publishes only when
+            # every one is there - or when the release's own platform set says which are missing.
+            bash "$GITHUB_WORKSPACE/tools/release/annotate-platforms.sh" "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null \
+              || echo "::warning title=platform set not written::annotate-platforms.sh did not write the platform set onto $TAG, so the publish gate below will refuse to publish it without one"
+            rc=0
+            bash "$GITHUB_WORKSPACE/tools/release/publish-platforms.sh" "$TAG" --repo "$GITHUB_REPOSITORY" || rc=$?
+            case "$rc" in
+              0) echo "published the draft $TAG" ;;
+              3) echo "::warning title=release stays a draft::$TAG is not published: a platform its family builds for is missing and the release does not say so. It stays a draft, nothing is served, and the next leg or a re-run publishes it."
+                 echo "NOT PUBLISHED: $TAG stays a draft, see the platform set above" ;;
+              *) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so the release stays a draft"; exit "$rc" ;;
+            esac
           else
             echo "$TAG was already public (isDraft=$STATE); nothing to publish"
           fi
