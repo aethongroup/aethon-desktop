@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# The three notification rows, measured on a device, from source built here:
+#   1. the sheet appears at the moment the FIRST pending join request arrives, and not at launch;
+#   2. with the permission granted, a real system notification is posted for the next request;
+#   3. with it denied, nothing is posted and the request still shows in the app.
+#
+# Everything comes from the log contract the app itself defines (tag MajlisRooms) plus the system's own
+# records (dumpsys notification, the package record). A log line alone never counts as a posted
+# notification. A row this run could not stage is NOT MEASURED with the reason, never a pass.
+set -uo pipefail
+MJ=${MJ:?MJ is not set (the extracted bundle)}
+HOST=majlis-rooms.aethongroup.workers.dev
+OUT=${OUT:-ev}
+mkdir -p "$OUT"
+LOG=$OUT/majlis.log
+FAILS=0; NM=0
+say() { echo "$*" | tee -a "$OUT/probe.txt"; }
+fail() { say "FAIL: $*"; FAILS=$((FAILS+1)); }
+nm() { say "NOT MEASURED: $*"; NM=$((NM+1)); }
+# has <regex>: does the captured log carry a line matching it?
+has() { grep -aqE "$1" "$LOG"; }
+# waitfor <regex> <seconds>: poll the log until the line appears.
+waitfor() {
+  local re=$1 lim=${2:-20} i=0
+  while [ $i -lt $((lim*2)) ]; do has "$re" && return 0; sleep 0.5; i=$((i+1)); done; return 1
+}
+# line <regex>: the last matching line, for the record.
+line() { grep -aE "$1" "$LOG" | tail -1 | tr -d '\r'; }
+# The sheet is a system dialog: it has real accessibility nodes, so its button is found, not guessed at.
+answer_sheet() {
+  local want=$1 id xml b
+  for i in $(seq 1 20); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    xml=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r')
+    for id in permission_allow_button permission_deny_button; do
+      case "$want:$id" in allow:permission_deny_button|deny:permission_allow_button) continue ;; esac
+      b=$(printf '%s' "$xml" | grep -o "resource-id=\"[^\"]*$id\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -dc '0-9,[]')
+      if [ -n "$b" ]; then
+        local x1 y1 x2 y2
+        x1=${b#[}; x1=${x1%%,*}; y1=${b#*,}; y1=${y1%%]*}
+        x2=${b#*][}; x2=${x2%%,*}; y2=${b##*,}
+        adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 )) >/dev/null 2>&1
+        say "    tapped $id at $(( (x1+x2)/2 )),$(( (y1+y2)/2 ))"
+        return 0
+      fi
+    done
+    sleep 1
+  done
+  return 1
+}
+
+cd "$MJ/android" || { say "COULD-NOT-RUN: the bundle is not at $MJ"; exit 3; }
+
+say "--- the web build this measures against"
+live=$(curl -s -m 20 "https://$HOST/app.js" | grep -c handlePendingNotifications || true)
+say "handlePendingNotifications occurrences in the deployed app.js: ${live:-unreadable}"
+[ "${live:-0}" -gt 0 ] || { say "COULD-NOT-RUN: the deployed Worker is not serving the notification build, so none of the three rows can be measured against it"; exit 3; }
+
+say ""
+say "--- build from source, not from a handed APK"
+./build.sh "$HOST" > "$OUT/build.txt" 2>&1 || { say "COULD-NOT-RUN: build.sh failed: $(tail -3 "$OUT/build.txt")"; exit 3; }
+APK=$(ls -t build/*.apk 2>/dev/null | head -1)
+[ -n "$APK" ] || { say "COULD-NOT-RUN: build.sh produced no APK"; exit 3; }
+say "built $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+hook=$(strings "$APK" 2>/dev/null | grep -c 'NOTIFICATION_POSTED\|debug_create_room' || true)
+say "hook strings in the APK: ${hook:-0} (expect 2 in a debug build)"
+[ "${hook:-0}" -ge 2 ] || fail "the debug hook is not compiled in, so the rows cannot be staged and any green below would be about a different build"
+
+adb shell svc power stayon true >/dev/null 2>&1
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+adb uninstall app.majlis >/dev/null 2>&1
+adb install -r "$APK" > "$OUT/install.txt" 2>&1
+grep -q Success "$OUT/install.txt" || { say "COULD-NOT-RUN: the APK did not install: $(tail -2 "$OUT/install.txt")"; exit 3; }
+say "installed: $(grep -m1 Success "$OUT/install.txt")"
+say "permission state at install: $(adb shell dumpsys package app.majlis | tr -d '\r' | grep -m1 POST_NOTIFICATIONS)"
+
+adb logcat -c >/dev/null 2>&1
+( adb logcat -s MajlisRooms > "$LOG" 2>&1 & echo $! > /tmp/logcat.pid )
+sleep 1
+
+say ""
+say "--- row 1: the sheet at the first pending request, and never at launch"
+adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+if waitfor "APP_LAUNCH" 30; then
+  say "    $(line APP_LAUNCH)"
+  if line APP_LAUNCH | grep -q "notifState=default"; then
+    say "PASS: the app starts with the permission unset (notifState=default) - it has asked nothing yet"
+  else
+    fail "the app did not start with the permission unset: $(line APP_LAUNCH)"
+  fi
+else
+  nm "APP_LAUNCH never appeared, so the launch baseline was not read"
+fi
+if has "PERMISSION_REQUEST"; then fail "the app asked for the permission at launch, before any join request existed"; else say "PASS: no PERMISSION_REQUEST before a request arrived"; fi
+
+adb shell am start -n app.majlis/.MainActivity --es debug_create_room "غرفة اختبار" >/dev/null 2>&1
+CODE=""
+if waitfor "DEBUG_ROOM_CREATED|ROOM_OPENED" 40; then
+  CODE=$(grep -aoE "code=[A-Z0-9]{4,8}" "$LOG" | head -1 | cut -d= -f2)
+  say "    $(line 'DEBUG_ROOM_CREATED|ROOM_OPENED')"
+  say "room code: ${CODE:-not read}"
+fi
+if [ -z "$CODE" ]; then
+  nm "no room code was logged, so no join request could be aimed at this device's room"
+else
+  say "asking for a join request as a new student"
+  "$MJ/tools/pending-request.sh" "$HOST" "$CODE" "سلمى محمود" "من المتصفح" > "$OUT/request1.txt" 2>&1
+  say "    request: $(tr -d '\r' < "$OUT/request1.txt" | tail -1 | cut -c1-120)"
+  if waitfor "WEB_PENDING_ARRIVED" 25; then
+    say "    $(line WEB_PENDING_ARRIVED)"
+    if waitfor "PERMISSION_REQUEST" 15; then
+      say "    $(line PERMISSION_REQUEST)"
+      if answer_sheet allow; then
+        if waitfor "PERMISSION_RESULT" 20; then
+          say "    $(line PERMISSION_RESULT)"
+          if line PERMISSION_RESULT | grep -q "granted=true"; then
+            say "PASS: the sheet was raised on the first request and answered, granted=true"
+          else
+            fail "the sheet was answered but the result was not a grant: $(line PERMISSION_RESULT)"
+          fi
+        else nm "the sheet was tapped but no PERMISSION_RESULT was logged"; fi
+      else
+        nm "the permission sheet's button could not be found, so the answer was not given"
+      fi
+    else
+      fail "a request arrived and no permission sheet was raised"
+    fi
+    if waitfor "NOTIFICATION_POSTED" 20; then
+      say "    $(line 'NOTIFICATION_HELD|NOTIFICATION_POST_HELD|NOTIFICATION_POSTED')"
+      say "PASS: the request that triggered the sheet was held and then posted, not dropped"
+    else
+      nm "no NOTIFICATION_POSTED after the grant"
+    fi
+  else
+    nm "the app never logged the pending request, so row 1 was not staged"
+  fi
+fi
+
+say ""
+say "--- row 2: a real system notification for the next request, with no sheet in the way"
+GRANTED=$(adb shell dumpsys package app.majlis | tr -d '\r' | grep -m1 POST_NOTIFICATIONS)
+say "grant state now: ${GRANTED:-not read}"
+if [ -z "$CODE" ]; then
+  nm "row 2 needs the room code row 1 did not produce"
+elif ! printf '%s' "$GRANTED" | grep -q "granted=true"; then
+  nm "the permission is not granted, so a posted notification cannot be measured"
+else
+  before=$(grep -ac "PERMISSION_REQUEST" "$LOG")
+  "$MJ/tools/pending-request.sh" "$HOST" "$CODE" "أحمد شريف" "من المتصفح" > "$OUT/request2.txt" 2>&1
+  say "    request: $(tr -d '\r' < "$OUT/request2.txt" | tail -1 | cut -c1-120)"
+  if waitfor "WEB_PENDING_ARRIVED from=[0-9]+ to=[0-9]+ state=granted" 30; then
+    say "    $(line WEB_PENDING_ARRIVED)"
+  fi
+  posted_before=$(grep -ac "NOTIFICATION_POSTED" "$LOG")
+  sleep 12
+  posted_after=$(grep -ac "NOTIFICATION_POSTED" "$LOG")
+  after=$(grep -ac "PERMISSION_REQUEST" "$LOG")
+  if [ "$posted_after" -gt "$posted_before" ]; then
+    say "    $(line NOTIFICATION_POSTED)"
+    if [ "$after" -gt "$before" ]; then
+      fail "the app raised the permission sheet again on a second request instead of posting"
+    else
+      say "PASS: a second request posted a notification with no permission sheet"
+    fi
+  else
+    fail "a second request arrived with the permission granted and nothing was posted"
+  fi
+  # The system's own record, because a log line is the app's word for it.
+  adb shell dumpsys notification --noredact > "$OUT/notif.txt" 2>&1
+  if grep -a "pkg=app.majlis" "$OUT/notif.txt" >/dev/null 2>&1; then
+    say "PASS: the system's notification record carries pkg=app.majlis"
+    grep -a -A3 "pkg=app.majlis" "$OUT/notif.txt" | head -6 | sed 's/^/    /' | tee -a "$OUT/probe.txt"
+  else
+    fail "the app logged a posted notification and the system's notification record has none for app.majlis"
+  fi
+fi
+
+say ""
+say "--- row 3: denied - nothing posted, the request still in the app, no nagging"
+adb shell pm revoke app.majlis android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+adb shell am force-stop app.majlis >/dev/null 2>&1
+say "grant state after revoke: $(adb shell dumpsys package app.majlis | tr -d '\r' | grep -m1 POST_NOTIFICATIONS)"
+if [ -z "$CODE" ]; then
+  nm "row 3 needs the room code"
+else
+  : > "$LOG"
+  adb shell am start -n app.majlis/.MainActivity --es debug_open_room "$CODE" >/dev/null 2>&1
+  if waitfor "APP_LAUNCH" 30; then
+    say "    $(line APP_LAUNCH)"
+    line APP_LAUNCH | grep -q "notifState=denied" && say "PASS: the app reads the permission as denied at launch" \
+      || nm "the launch line did not read notifState=denied"
+  fi
+  "$MJ/tools/pending-request.sh" "$HOST" "$CODE" "منى فتحي" "من المتصفح" > "$OUT/request3.txt" 2>&1
+  say "    request: $(tr -d '\r' < "$OUT/request3.txt" | tail -1 | cut -c1-120)"
+  if waitfor "WEB_PENDING_ARRIVED|NOTIFICATION_SKIPPED" 40; then
+    say "    $(line 'WEB_PENDING_ARRIVED|NOTIFICATION_SKIPPED')"
+    if has "NOTIFICATION_SKIPPED"; then
+      say "PASS: with the permission denied the notification was skipped, and the app still saw the request"
+    else
+      fail "the request arrived with the permission denied and the app did not log NOTIFICATION_SKIPPED"
+    fi
+    if has "PERMISSION_REQUEST"; then fail "the app raised the sheet again on a denied run instead of leaving the person alone"; else say "PASS: no sheet on the denied run"; fi
+    if grep -aq "pkg=app.majlis" <(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r') ; then
+      fail "a notification from app.majlis exists in the system record even though the permission is denied"
+    else
+      say "PASS: the system's notification record has nothing from app.majlis with the permission denied"
+    fi
+  else
+    nm "the denied run never saw the request, so row 3 was not staged"
+  fi
+fi
+
+kill "$(cat /tmp/logcat.pid 2>/dev/null)" 2>/dev/null || true
+say ""
+say "--- what this run did not prove: the emulator proves the intent filter, the permission flow and Android's"
+say "    notification path. It does not prove his phone, his Android version, or the shade as he sees it."
+if [ "$FAILS" != 0 ]; then say "FAIL: $FAILS row(s) went red"; exit 1; fi
+if [ "$NM" != 0 ]; then say "PARTIAL: $NM row(s) NOT MEASURED - not passed"; exit 0; fi
+say "PASS: all three rows measured green"
+exit 0

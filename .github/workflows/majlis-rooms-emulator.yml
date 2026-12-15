@@ -1,0 +1,91 @@
+name: Majlis Rooms notification rows (emulator only)
+# The three rows the notification contract names, measured on a device from source built in the run:
+#   1. the permission sheet at the moment the FIRST pending join request arrives, and not at launch;
+#   2. with it granted, a real system notification for the next request, with no sheet in the way;
+#   3. with it denied, nothing posted, the request still in the app, and no nagging.
+#
+# The APK is built here from the Rooms source bundle (javac + d8 + aapt2 + apksigner, no Gradle), never
+# taken from a handed-over artifact, so what is measured is the tree the bundle carries. The join requests
+# are real requests through the deployed Worker's own API, made by a fresh student each time.
+#
+# A row this run could not stage is NOT MEASURED with its reason. It builds and measures; it publishes
+# nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_tag:
+        description: 'Release tag carrying majlis-emulator-src.tar.gz'
+        required: true
+        default: 'ci-handoff-majlis'
+      bundle_name:
+        description: 'Asset name of the source bundle'
+        required: true
+        default: 'majlis-emulator-src.tar.gz'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Fetch the source bundle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.bundle_tag }}
+          NAME: ${{ inputs.bundle_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl \
+            || { echo "COULD-NOT-RUN: $TAG has no readable asset $NAME"; exit 3; }
+          mkdir -p mj && tar xzf "dl/$NAME" -C mj
+          ls mj
+          echo "bundle sha256 $(sha256sum "dl/$NAME" | cut -d' ' -f1)"
+      - name: Build tools the bundle needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "build-tools;34.0.0" "platforms;android-34" >/dev/null 2>&1 || true
+          echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" 2>/dev/null
+      - name: Point build.sh at this machine's JDK and SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=$(find mj -name build.sh -path '*android*' | head -1)
+          echo "editing $f"
+          sed -i "s|^export JAVA_HOME=.*|export JAVA_HOME=${JAVA_HOME}|" "$f"
+          sed -i "s|^BT=.*|BT=${ANDROID_HOME}/build-tools/34.0.0|" "$f"
+          sed -i "s|^PLATFORM=.*|PLATFORM=${ANDROID_HOME}/platforms/android-34/android.jar|" "$f"
+          grep -nE "^export JAVA_HOME|^BT=|^PLATFORM=" "$f"
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure the three rows
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MJ: ${{ github.workspace }}/mj/majlis-emulator-src
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          script: bash tools/release/majlis-rooms-rows.sh
+      - name: The evidence the run wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-rooms-rows
+          path: ev/
+          if-no-files-found: warn
