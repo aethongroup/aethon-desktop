@@ -42,6 +42,15 @@ Not yet measured, only inferred from the same engine being older than 87: `aspec
 `:is()/:where()` (88), logical properties (87 for the `inset-inline` family). `flex gap` (84) and
 `min()/max()/clamp()` (79) are old enough that this engine has them.
 
+## A red that was on the wrong basis
+
+Run 49541599790 failed alhayat for the logical family, and it was wrong to. The checker counted
+`margin-inline-start` (Chrome 69) with the `margin-inline` shorthand (87). The 14 Dec measurement
+above settles which is which: the gate device answers `CSS.supports('margin-inline-start')` true on an
+engine where `inset` is false. The family is now two entries in the floor, the longhands at 69 and the
+shorthands at 87, and the physical rewrites that red caused were reverted. Read that run as a gate
+that was right to run and wrong about the property, not as a page that was broken.
+
 ## What is left, in the order it gets done
 
 The first pass took 26 property/file pairs to 16 (`python3 tools/release/engine-floor-check.py`).
