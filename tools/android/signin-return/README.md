@@ -90,3 +90,24 @@ and a probe activity, and `.github/workflows/signin-return-gate.yml` drives it o
 a fixed fixture callback (`fixture.invalid/auth`, synthetic code and state), no provider contacted, and
 the gate passes only if the fixture handler received the code. It proves callback delivery in a packaged
 Capacitor app. It does not prove a real account session.
+
+## Device proof: what ran and what it showed
+
+Run **49500051756** (`Sign-in return gate`, head `a9f3c3e6`, 2026-12-15 08:42:39Z-08:46:40Z, conclusion
+success). Emulator booted at 08:45:59Z; the guest's logcat carried
+
+    12-15 08:46:26.504  2563  2703 I signin-probe: SIGNIN-DELIVERED code=SYNTH-CODE-1 state=SYNTH-STATE-1
+
+and the gate printed `PASS: the callback was delivered to the handler in the app, with the navigation
+blocked`. The retry action was skipped: the first attempt passed.
+
+**What that is:** in a packaged Capacitor app, on an emulator, Capacitor's own dispatch asked the
+registered component before it decided where the navigation went, the component blocked the load, and the
+page's handler received the code and state. The values were the fixture's synthetic ones.
+
+**What that is not:** a real account session. No provider was contacted, no real code was redeemed, no
+token exists, and nothing here says a provider will complete a sign-in. The first run, 49499277582, is not
+evidence of anything: it stopped at the emulator action's harness guard before a device booted.
+
+**No second identical run is needed.** If the component or its wiring changes, the gate runs again; a
+repeat of a green run answers nothing new.
