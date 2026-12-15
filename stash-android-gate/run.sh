@@ -1113,7 +1113,16 @@ else
   # 5 s poll, so the progress check never had a percentage to see and failed a download that had
   # already finished. Five times the bytes keeps a percentage on screen for several polls and still
   # finishes well inside the 120 s wait below.
-  adb shell input text 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'; sleep 2
+  # The URL is an input now. On 9 December this gate tried a real YouTube link and yt-dlp answered
+  # "Sign in to confirm you're not a bot": that measured YouTube's wall against the runner's IP, not the
+  # app. Whether the app can download from a service is the only question that matters for a downloader,
+  # so the gate takes the link from the run and names the host it used in its evidence, and the default
+  # stays the direct MP4 so an ordinary dispatch still measures the pipeline.
+  URL_UNDER_TEST="${STASH_VIDEO_URL:-https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4}"
+  URL_HOST=$(printf '%s' "$URL_UNDER_TEST" | sed -n 's#^[a-z]*://\([^/]*\)/.*#\1#p')
+  note "the URL this run downloads is on ${URL_HOST:-an unreadable host}: $URL_UNDER_TEST"
+  printf '%s\n' "$URL_UNDER_TEST" > ev/url-under-test.txt
+  adb shell input text "$URL_UNDER_TEST"; sleep 2
   shot 03-url-entered
   ui 03-url-entered
   # The download action, not the Paste button. This matched "paste" once, so the gate tapped Paste,

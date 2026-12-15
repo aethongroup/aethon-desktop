@@ -42,6 +42,11 @@ on:
         required: false
         default: ''
         type: string
+      video_url:
+        description: 'The link the download row is measured on. Empty uses the direct MP4 sample. A real service link is what proves the app can download from that service; the host is named in the evidence either way.'
+        required: false
+        default: ''
+        type: string
       audio_url:
         description: Audio-only source for the conversion sample. The gate taps the MP3 row by name, and asks for M4A as a second audio download when the sheet offers one.
         required: false
@@ -233,7 +238,7 @@ jobs:
           # block carries a trailing newline that splits that line in two - the shell then gets an `if`
           # with no `fi` and the gate dies before it runs a single row (run 49253121726, 2026-12-14).
           script: >-
-            bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
+            export STASH_VIDEO_URL="${{ inputs.video_url }}"; bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
           api-level: '33'
           # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and
           # Al-Mahdi's capture.sh both set wm size 360x640) and 360dp wide at the same time, so a frame
