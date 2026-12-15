@@ -686,6 +686,42 @@ def report(hits, stream=sys.stdout):
         print('%s:%d: %s defaulted to %r, %s%s' % (rel, line, var, default, why, note), file=stream)
 
 
+
+def self_test_floor():
+    """A tree missing a file it tracks must still be refused, and a complete one must not be. Measured 2026-12-15:
+    the constant floor refused a COMPLETE eon checkout (459 files this check reads) on every push. This copies the
+    script into a small git repository, deletes one tracked file, and requires the refusal; then restores it."""
+    import tempfile, subprocess, shutil
+    bad = 0
+    tmp = tempfile.mkdtemp(prefix='floor-fixture-')
+    try:
+        os.makedirs(os.path.join(tmp, 'tools', 'ci'))
+        shutil.copy(os.path.abspath(__file__), os.path.join(tmp, 'tools', 'ci', 'lint-defaulted-inputs.py'))
+        os.makedirs(os.path.join(tmp, '.github', 'workflows'))
+        open(os.path.join(tmp, '.github', 'workflows', 'a.yml'), 'w').write('on: push\njobs:\n  a:\n    steps:\n      - run: echo hi\n')
+        victim = os.path.join(tmp, '.github', 'workflows', 'a.yml')
+        open(victim, 'w').write('# tracked\n')
+        for cmd in (['git', 'init', '-q'], ['git', 'add', '-A'],
+                    ['git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x']):
+            subprocess.run(cmd, cwd=tmp, check=True, capture_output=True)
+        os.remove(victim)
+        script = os.path.join(tmp, 'tools', 'ci', 'lint-defaulted-inputs.py')
+        r = subprocess.run([sys.executable, script], cwd=tmp, capture_output=True, text=True)
+        if r.returncode != 3 or 'files are missing from the walk' not in (r.stdout + r.stderr):
+            bad += 1; print('FAIL: a tree missing a tracked file was not refused (exit %d)' % r.returncode)
+        else:
+            print('ok   a tree missing a tracked file is refused')
+        open(victim, 'w').write('# tracked\n')
+        r2 = subprocess.run([sys.executable, script], cwd=tmp, capture_output=True, text=True)
+        if r2.returncode == 3 and 'files are missing from the walk' in (r2.stdout + r2.stderr):
+            bad += 1; print('FAIL: a complete tree was still refused')
+        else:
+            print('ok   the same tree, complete, is not refused (exit %d)' % r2.returncode)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return bad
+
+
 def self_test():
     import tempfile
     cases = [
@@ -937,6 +973,7 @@ echo "$NOTE"
     bad += (3 - debt_ok)
     total = len(cases) + 8
     print('defaulted-inputs: %d of %d planted cases behave' % (total - bad, total))
+    bad += self_test_floor()
     return 1 if bad else 0
 
 
@@ -950,7 +987,6 @@ PROOFS = [
     # The branch form, planted: the host invented one line after the absence test rather than on it.
     ('shoot-host-in-if.sh', 8, 'SCREENS_HOST'),
 ]
-
 
 def prove():
     bad = 0
@@ -1063,7 +1099,19 @@ def write_exceptions(hits):
 # walked was printed and nobody read it. So the count is now a gate: below this floor the check refuses
 # to answer at all. The repository tree is 1547 files today; a tree under a third of that is not this
 # repository, whatever it claims.
-MIN_FILES = 500
+# The floor is DERIVED, not typed. It was 500, a constant that assumed a repository bigger than eon is, and on a
+# complete checkout of eon (459 files this check reads) it refused on every push from at least 06:48 on 2026-12-15 -
+# the instrument reporting a missing tree when the tree was right there. A constant cannot be right for two
+# repositories of different sizes, and the next small repository trips it the same way. The expectation is the count
+# of TRACKED files this check reads: fewer walked than git says are tracked means files are missing and the check
+# refuses; if git cannot answer (an exported copy with no HEAD) there is no expectation to compare with, and the
+# walk answers - which is what the git_error branch below already says in as many words.
+def expected_from_git():
+    lines, err = git_lines('ls-files', '-z')
+    if err or not lines:
+        return None
+    tracked = [p for p in lines[0].split('\0') if p and wanted(p)]
+    return len(tracked) if tracked else None
 
 
 LEDGER = os.path.join(ROOT, 'tools/ci/pre-existing-gates.json')
@@ -1096,10 +1144,11 @@ def main(argv):
     if '--prove' in argv:
         return prove()
     paths = files()
-    if len(paths) < MIN_FILES:
-        print('defaulted-inputs: REFUSED - walked %d file(s), below the floor of %d, so this is not the '
-              'repository tree and nothing here is an answer. Run it from the repository root.'
-              % (len(paths), MIN_FILES))
+    expected = expected_from_git()
+    if expected is not None and len(paths) < expected:
+        print('defaulted-inputs: REFUSED - walked %d file(s) and this checkout tracks %d that this check reads, '
+              'so files are missing from the walk and nothing here is an answer. Run it from the repository root, '
+              'or from a complete checkout.' % (len(paths), expected))
         return 3
     sha, tree, index, git_error = tree_state()
     if git_error:
