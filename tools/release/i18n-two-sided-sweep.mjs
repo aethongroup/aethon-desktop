@@ -37,13 +37,27 @@ const LIST = opt('list', 'tools/release/i18n-product-transliterations.json');
    measured statement and not an assumption. */
 const PRODUCTS = [
   { name: 'LUCID', shipped: 'lucid-web/l', keyed: 'lucid-web/i18n', src: 'lucid-web/i18n.js', key: 'LUCID_SRC', pack: 'LUCID_PACK', map: 'LUCIDTR' },
-  { name: 'EON web', shipped: 'eon-web/l', keyed: 'eon-web/i18n' },
-  { name: 'EON android', shipped: 'eon-android-src/l', keyed: 'eon-android-src/www/i18n' },
-  { name: 'CORTEX site', shipped: 'cortex/site-src/public/l', keyed: 'cortex/site-src/public/i18n' },
-  { name: 'CORTEX desk', shipped: 'cortex/desk-src/app/l', keyed: 'cortex/desk-src/app/i18n' },
-  { name: 'PRISM', shipped: 'prism/desk-src/app/l', keyed: 'prism/desk-src/app/i18n' },
-  { name: 'SENTRIX', shipped: 'sentrix-desk-src/public/l', keyed: 'sentrix-desk-src/public/i18n' },
 ];
+
+/* Six products used to sit in that list - EON web, EON android, CORTEX site, CORTEX desk, PRISM, SENTRIX - each
+   naming a `<dir>/l` directory that has never existed in either tree. Each printed "one side only", and six rows
+   of that read as coverage of six products when one product was compared: the run's own summary, "96 packs,
+   24192 slots compared: 0 conflicts", was a statement about LUCID alone wearing a fleet's clothes. The rows are
+   gone; what replaces them is the census below, which looks for the pairs instead of remembering them, so a
+   product that grows a second copy is named here rather than assumed absent. */
+function census() {
+  const pairs = [];
+  const walk = (dir, depth) => {
+    let names;
+    try { names = fs.readdirSync(at(dir), { withFileTypes: true }); } catch (e) { return; }
+    const dirs = names.filter((d) => d.isDirectory()).map((d) => d.name);
+    if (dirs.includes('i18n') && dirs.includes('l')) pairs.push(dir === '.' ? '.' : dir);
+    if (depth <= 0) return;
+    for (const d of dirs) if (!['node_modules', '.git', 'l', 'i18n'].includes(d)) walk(dir === '.' ? d : `${dir}/${d}`, depth - 1);
+  };
+  walk('.', 3);
+  return pairs;
+}
 
 /* A slot whose English is the product name itself: English is the correct value there, so an array that carries
    it and a pack that does not is not lost work. */
@@ -158,7 +172,17 @@ for (const r of report) {
   if (r.conflict.length > 10) console.log(`    ... ${r.conflict.length - 10} more conflict(s) in ${r.name}`);
 }
 if (!totalPacks) { console.log('COULD-NOT-RUN: no product with two copies of its strings was read, so nothing was compared. A skip is not a pass.'); process.exit(3); }
-console.log(`\n${totalPacks} pack(s), ${totalSlots} slot(s) compared: ${totalName} product-name disagreement(s), ${totalConflict} conflict(s) that need a person, ${totalArrayOnly} array-only value(s) a rebuild would delete.`);
+/* A pair the tree carries and this tool has no loader for is named, and the gate refuses to vouch for it: an
+   unlisted second copy is exactly the case that made the six phantom rows look like coverage. */
+const compared = report.filter((r) => r.packs).map((r) => r.product);
+const registered = new Set(PRODUCTS.map((p) => p.shipped.replace(/\/l$/, '')));
+const unregistered = census().filter((d) => !registered.has(d));
+for (const d of unregistered) console.log(`${d}: has a keyed pack and a positional array, and no loader in this tool - NOT compared`);
+if (unregistered.length && argv.includes('--gate')) {
+  console.log(`REFUSED: ${unregistered.length} two-sided product(s) this tool cannot read, so "no conflict" would be a claim about nothing.`);
+  process.exit(3);
+}
+console.log(`\n${totalPacks} pack(s), ${totalSlots} slot(s) compared across ${compared.join(', ')}: ${totalName} product-name disagreement(s), ${totalConflict} conflict(s) that need a person, ${totalArrayOnly} array-only value(s) a rebuild would delete.`);
 /* Both buckets stop a rebuild. A conflict is two different values; an array-only slot is a translation the pack
    has nothing for, and rebuilding from the pack deletes it with no diff anyone would read. */
 if (argv.includes('--gate') && (totalConflict || totalArrayOnly)) {
