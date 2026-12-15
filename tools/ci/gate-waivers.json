@@ -1,9 +1,14 @@
 {
-  "waivers": [
-    {
-      "row": "nur-android/audio-probe",
-      "reason": "No audio device in this environment: an emulator with no audio driver cannot prove that a person hears the recitation, and a real phone is the only proof.",
-      "date": "2026-12-11"
-    }
-  ]
+ "waivers": [
+  {
+   "row": "nur-android/audio-probe",
+   "reason": "No audio device in this environment: an emulator with no audio driver cannot prove that a person hears the recitation, and a real phone is the only proof.",
+   "date": "2026-12-11"
+  },
+  {
+   "row": "nur-android/lock-screen",
+   "reason": "This emulator's virtual display never goes dark (mWakefulness stays Awake after two attempts), so the screen-off condition the row needs cannot be produced here; the run and its retry also found the page's clock not moving, so nothing was playing to carry across a lock. The row is UNMEASURED, not passed: a phone with a real display is the only place it can be measured. Waived on the second identical exit-3, at the parent's instruction.",
+   "date": "2026-12-15"
+  }
+ ]
 }
