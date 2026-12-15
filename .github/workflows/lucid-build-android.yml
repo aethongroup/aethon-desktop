@@ -604,8 +604,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.LUCID_KEY_PASSWORD }}
+          # The download Worker's host is one fact in one place (repository variable DL_WORKER_HOST).
+          # The guard below refuses to run when it is empty, because a URL built on an empty host fails
+          # like a network problem rather than a configuration one.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -e
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host this build's feed may name is unknown}"
           cd lucid-android-src/android
           chmod +x gradlew
           # Capacitor's Bridge reads its server config from assets/capacitor.config.json, and nothing in
@@ -670,7 +675,11 @@ jobs:
             */store/release/*) GOT_FLAVOUR=store ;;
             *) GOT_FLAVOUR=unknown ;;
           esac
-          if unzip -p "$APK" 'classes*.dex' 2>/dev/null | strings -a | grep -q 'datum-dl.pages.dev/version/lucid/android'; then
+          # The pattern is built from the variable rather than typed, so the host this reads for is the
+          # same host the rest of the lane uses. The bytes it looks for are unchanged: the direct
+          # flavour compiles https://<host>/version/lucid/android into BuildConfig.
+          FEED_IN_DEX="${DL_WORKER_HOST#https://}/version/lucid/android"
+          if unzip -p "$APK" 'classes*.dex' 2>/dev/null | strings -a | grep -q "$FEED_IN_DEX"; then
             DEX_FEED=yes
           else
             DEX_FEED=no
