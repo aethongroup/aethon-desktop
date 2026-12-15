@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { whyFailed } from '../ci/child-failure.mjs';
 /* Stamp the served page with the build it belongs to.
  *
  * NAME COLLISION, and it cost a wrong instruction on 2026-12-13: there is a second stamp-build.mjs in this
@@ -244,9 +245,10 @@ const specEmitPackScripts = !matchesTree(src, prodCfg.desktop?.stamp_app) && pro
 /* Read the commit before anything is written. A stamp that refuses after it has already rewritten index.html
  * leaves a half-stamped tree behind, and the next run cannot tell that from a tree that was stamped. */
 let buildCommit = '';
-try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
+let revParseWhy = '';
+try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { revParseWhy = whyFailed(e); }
 if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
-  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
+  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}${revParseWhy ? '; git said: ' + revParseWhy : ''}), so a later deploy could not tell whether it moves the site forward`);
   process.exit(1);
 }
 /* The sha has to exist for a reader, not only for the machine that wrote it - and this guard must not cry
@@ -257,7 +259,11 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * look again, and only then decide. A commit this clone cannot resolve is not a commit that does not exist,
  * so that case is COULD-NOT-MEASURE (exit 3) and nothing is written, never a failure. */
 function upstreamSays(sha) {
-  const run = (args) => { try { return { ok: true, out: execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() }; } catch (e) { return { ok: false, err: String((e && e.stderr) || (e && e.message) || e).trim() }; } };
+  /* A git call that fails has to say how it ended and what it printed. This catch used to reach for
+   * e.stderr || e.message, so a git that exited without a word produced the shell's own "Command failed:"
+   * line, and a git killed by a signal produced nothing useful at all. whyFailed names the status and says
+   * plainly when both streams were empty (tools/ci/child-failure.mjs). */
+  const run = (args) => { try { return { ok: true, out: execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() }; } catch (e) { return { ok: false, err: whyFailed(e) }; } };
   const contained = run(['branch', '-r', '--contains', sha]);
   if (contained.ok && contained.out) return { state: 'exists', how: 'a remote-tracking branch contains it' };
   // the checkout may simply not have the branch: ask for that one commit before judging it
