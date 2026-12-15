@@ -39,6 +39,14 @@ on:
         required: false
         default: '3'
         type: string
+      first:
+        description: >
+          startup_compare only: which APK gets the guest's cold first launch. Baseline by default; candidate when
+          the question is whether the candidate stalls on a cold start, which the default order cannot sample.
+        required: false
+        default: baseline
+        type: choice
+        options: [baseline, candidate]
       api_level:
         description: API level of the emulator (34 for the permission controller and gesture bars)
         required: true
@@ -158,7 +166,7 @@ jobs:
           disable-animations: true
           # One line: this action runs the script through /usr/bin/sh, and a multi-line if/exit block did
           # not take once tonight - the step inherited the script's exit code and went red on a pass.
-          script: "set +e; rc=0; if [ '${{ inputs.mode }}' = 'startup_compare' ]; then LAUNCHES='${{ inputs.launches }}' bash cortex-android-src/gate/startup-compare.sh; exit $?; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'perms' ]; then bash cortex-android-src/gate/perms.sh; p=$?; [ $p -ne 0 ] && rc=$p; rm -rf ev-perms; mv ev ev-perms; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'fullscreen' ]; then bash cortex-android-src/gate/fullscreen.sh; f=$?; [ $f -ne 0 ] && rc=$f; rm -rf ev-fullscreen; mv ev ev-fullscreen; fi; exit $rc"
+          script: "set +e; rc=0; if [ '${{ inputs.mode }}' = 'startup_compare' ]; then LAUNCHES='${{ inputs.launches }}' FIRST='${{ inputs.first }}' bash cortex-android-src/gate/startup-compare.sh; exit $?; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'perms' ]; then bash cortex-android-src/gate/perms.sh; p=$?; [ $p -ne 0 ] && rc=$p; rm -rf ev-perms; mv ev ev-perms; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'fullscreen' ]; then bash cortex-android-src/gate/fullscreen.sh; f=$?; [ $f -ne 0 ] && rc=$f; rm -rf ev-fullscreen; mv ev ev-fullscreen; fi; exit $rc"
 
       # The update half. It runs only when an older APK was named, and it fails on "no" and on "not measured",
       # which is this gate's own contract: a verdict it could not reach fails the ship too.

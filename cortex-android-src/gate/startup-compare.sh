@@ -15,12 +15,19 @@ export CORTEX_STARTUP_ONLY=1
 mkdir -p ev-startup
 sha256sum "$base" "${apks[0]}" | tee ev-startup/apks.sha256
 rc=0
+# FIRST decides which side gets the guest's cold first launch. The default keeps the baseline first, which is
+# what every comparison before 2026-12-15 did - and that means the candidate's cold start was never sampled:
+# both ANRs we have happened on a fresh guest's first launch, and the first launch was always the baseline.
+FIRST=${FIRST:-baseline}
+case "$FIRST" in baseline|candidate) ;; *) echo "NOT MEASURED: FIRST=$FIRST is neither baseline nor candidate"; exit 3 ;; esac
 LAUNCHES=${LAUNCHES:-3}
 case "$LAUNCHES" in ''|*[!0-9]*) echo "NOT MEASURED: LAUNCHES=$LAUNCHES is not a count"; exit 3 ;; esac
 [ "$LAUNCHES" -ge 1 ] || { echo "NOT MEASURED: LAUNCHES=$LAUNCHES asks for no launches"; exit 3; }
 trials=()
-for i in $(seq 1 "$LAUNCHES"); do trials+=("baseline-$i" "candidate-$i"); done
-echo "launches per side: $LAUNCHES (${trials[*]})" | tee ev-startup/plan.txt
+for i in $(seq 1 "$LAUNCHES"); do
+  if [ "$FIRST" = candidate ]; then trials+=("candidate-$i" "baseline-$i"); else trials+=("baseline-$i" "candidate-$i"); fi
+done
+echo "launches per side: $LAUNCHES, first: $FIRST (${trials[*]})" | tee ev-startup/plan.txt
 for trial in "${trials[@]}"; do
   case "$trial" in baseline-*) apk=$base ;; *) apk=${apks[0]} ;; esac
   : > ev-startup/"$trial".log
