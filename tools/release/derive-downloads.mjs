@@ -3301,7 +3301,14 @@ for (const [product, body] of Object.entries(all)) {
       routeGaps.push(`${product}/${os}.json: says state "${routeBody.state}" for a ${wantState} route`);
       continue;
     }
-    pendingRoutes.push([join(d, `${os}.json`), JSON.stringify(routeBody, null, 2) + '\n']);
+    /* The path, not the bytes: these documents are written once, at the end, from the finished rows.
+       2026-12-15: they were written here - before the pass that turns a row's url into the release
+       asset - and again, in a poorer shape, for a withheld cell. Two writers of one document, and the
+       two documents of one generation disagreed about the same row: version/lucid/windows.json named
+       our /gh door while versions.json named the asset behind it, and version/alhayat/windows.json
+       carried a github door while the feed carried ours. Same `generated` stamp on both files, so a
+       reader had no way to tell which one was the document. */
+    pendingRoutes.push([join(d, `${os}.json`), product, os]);
   }
 }
 if (routeGaps.length) {
@@ -3311,8 +3318,7 @@ if (routeGaps.length) {
   console.error('      Every route answers either the build or the reason, never both and never neither.');
   process.exit(1);
 }
-for (const [path, content] of pendingRoutes) writeFileSync(path, content);
-console.log(`routes: ${pendingRoutes.length} per-platform file(s) written over ${Object.keys(PRODUCTS).length} product(s) x ${PLATFORMS.length} platform(s), each with exactly one answer`);
+console.log(`routes: ${pendingRoutes.length} per-platform file(s) checked over ${Object.keys(PRODUCTS).length} product(s) x ${PLATFORMS.length} platform(s), each with exactly one answer`);
 
 // The newest published build per product and platform, by the router's own rules and including the
 // products and platforms the page does not show. The store lane's check needs it to tell which feed
@@ -4188,9 +4194,9 @@ if (ASSETS_OUT) {
       };
       writeFileSync(join(versionDir, `${d.product}.json`), JSON.stringify(body, null, 2) + '\n');
       writeFileSync(join(OUT, d.product, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
-      writeFileSync(join(versionDir, d.product, `${d.os}.json`), JSON.stringify({
-        product: d.product, os: d.os, available: false, unavailable: body.unavailable[d.os], generated, generator: GENERATOR
-      }, null, 2) + '\n');
+      /* The per-platform document is written once, at the end, from this same body. This write was the
+         second writer, and it wrote a different shape: no `state`, so the file a client switches on said
+         `available: false` and left absent the field the route contract is built on. */
       console.error(`WITHHELD: ${d.product}/${d.os} - ${d.reason}`);
     }
     /* The record, every run, in one line: which rows went out on this deploy's own authority instead of on
@@ -4678,3 +4684,21 @@ if (quarantined.length) {
   if (rc === 3) console.error("      Exit 3, COULD-NOT-RUN: nothing here is a verdict about a row - the fetches failed, and a run that could not look must not speak in the words of a failure.");
   process.exit(rc);
 }
+
+/* The per-platform documents: one writer, at the end, from the rows versions.json was written from.
+   Written here rather than where they used to be (before the asset pass, and again for a withheld
+   cell) so one `generated` stamp means one content on every document of the generation. */
+for (const [path, product, os] of pendingRoutes) {
+  const body = all[product] || {};
+  const asset = (body.platforms || {})[os];
+  const reason = (body.unavailable || {})[os];
+  const routeBody = routeAnswer(product, os, asset, reason, body, generated);
+  if (!routeBody) {
+    console.error(`FAIL: ${product}/${os}.json cannot be written from the finished rows: ` + (asset
+      ? `it names a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
+      : 'it has neither a download nor a reason'));
+    process.exit(1);
+  }
+  writeFileSync(path, JSON.stringify(routeBody, null, 2) + '\n');
+}
+console.log(`routes: ${pendingRoutes.length} per-platform file(s) written from the finished rows`);
