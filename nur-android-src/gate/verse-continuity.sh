@@ -41,6 +41,9 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.MainActivity" --ez webdebug true >/dev/null 2>&1 || true
 sleep 14
 
+# The probe's own COULD-NOT-RUN line is printed before the exit, not left inside the variable: run
+# 49434276964 exited 3 after this line with the reason captured into START and never shown, so the log said
+# "opening surah 113" and then nothing, and the evidence for what could not be measured was thrown away.
 echo "--- opening surah $SURAH and pressing play once"
 # The measurement lives in the page, not in this shell: the events have to be caught as they happen,
 # and a shell that samples the element would report its own polling interval as the gap.
@@ -153,7 +156,7 @@ START=$(probe "(function(){
       res(JSON.stringify({started:true, control:how, rows:document.querySelectorAll('.q-ayat li, .ayah').length}));
     },1200);
   });
-})()") || exit 3
+})()") || { printf '%s\n' "$START"; exit 3; }
 printf '%s\n' "$START"
 case "$START" in *'"started":true'*) ;; *) echo "COULD-NOT-RUN: playback was never started on this page. Nothing here is a verdict about the app."; exit 3 ;; esac
 
@@ -161,7 +164,7 @@ echo "--- letting it run across the verse boundaries (${RUN_S}s)"
 sleep "$RUN_S"
 
 echo "--- what the audio element did"
-READ=$(probe "JSON.stringify({gapDetail:window.__vc?window.__vc.gapDetail||[]:[],gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),jank:window.__vc?window.__vc.jank||null:null,highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
+READ=$(probe "JSON.stringify({gapDetail:window.__vc?window.__vc.gapDetail||[]:[],gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),jank:window.__vc?window.__vc.jank||null:null,highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || { printf '%s\n' "$READ"; exit 3; }
 printf '%s\n' "$READ"
 
 # The control, not the sound. Its reading is in the payload above: it was pressed one second into the

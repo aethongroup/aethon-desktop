@@ -64,6 +64,18 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           audio: 'true'
+          # THE SAME MACHINE THE APP IS GATED ON. This row used the action's defaults - a 3 GB guest, the
+          # profile's own 1080x1920 panel, google_apis, no permission grants - while nur-android.yml measures
+          # the app on 6 GB, a 540x960@210 panel and the image without Play Services. On run 49434276964 the
+          # app installed, was started, and was gone from the screen before the probe could reach its page:
+          # the evidence screenshot shows the launcher at 1:03 and verse-continuity exited 3 after printing
+          # only its opening line. A continuity number read off a guest that kills the app is not a number
+          # about the app, and the machine it has to be read on is the one the gate already proved.
+          target: default
+          memory: '6144'
+          panel: '540x960@210'
+          app-id: com.aethon.nur
+          gate-timeout-minutes: '22'
           script: |
             set -x
             adb install -r "$GITHUB_WORKSPACE/candidate.apk"
