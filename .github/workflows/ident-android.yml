@@ -565,15 +565,23 @@ jobs:
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
           # 404 every time (the same defect fixed in ident-desktop-release.yml on 2026-12-15, where it turned
           # a correct draft into a red). The draft carries target_commitish; the tag is read after publish.
-          # Read the draft back BY TAG, with a retry, and not off the releases list. The list lags a
-          # release created a second earlier: on 2026-12-15 that is exactly what failed the channel
-          # publish - "the draft release does not carry the dispatch commit (got '')" - while the store
-          # build's own draft, created a minute before, passed the same check. Unreadable after ten
-          # tries is COULD-NOT-RUN (nothing was published), which is a different answer from a draft
-          # that carries the wrong commit (a refusal).
+          # Read the draft back from the releases list, WITH A RETRY, because the list lags a release created
+          # a second earlier. Two earlier attempts at this both failed, in opposite directions, and both are
+          # worth keeping written down:
+          #   1. one immediate read off the list -> "does not carry the dispatch commit (got '')" for the
+          #      channel build, whose draft was a second old, while the store build's passed;
+          #   2. reading it BY TAG instead -> GET /releases/tags/<tag> answers 404 for a DRAFT, because a
+          #      draft has no tag yet (only target_commitish). gh prints that 404 body on stdout, so the
+          #      check compared a JSON error message with the commit and refused.
+          # So: the list, retried, and a value that is not a sha is not accepted as an answer.
           draft_sha=""
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.target_commitish' 2>/dev/null || true)
+            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty" 2>/dev/null || true)
+            case "$draft_sha" in
+              "") ;;                        # not listed yet: the list has not caught up
+              *[!0-9a-f]*) draft_sha="" ;;  # not a sha: the API answered something that is not a target
+            esac
             [ -n "$draft_sha" ] && break
             sleep 3
           done
@@ -642,15 +650,23 @@ jobs:
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
           # 404 every time (the same defect fixed in ident-desktop-release.yml on 2026-12-15, where it turned
           # a correct draft into a red). The draft carries target_commitish; the tag is read after publish.
-          # Read the draft back BY TAG, with a retry, and not off the releases list. The list lags a
-          # release created a second earlier: on 2026-12-15 that is exactly what failed the channel
-          # publish - "the draft release does not carry the dispatch commit (got '')" - while the store
-          # build's own draft, created a minute before, passed the same check. Unreadable after ten
-          # tries is COULD-NOT-RUN (nothing was published), which is a different answer from a draft
-          # that carries the wrong commit (a refusal).
+          # Read the draft back from the releases list, WITH A RETRY, because the list lags a release created
+          # a second earlier. Two earlier attempts at this both failed, in opposite directions, and both are
+          # worth keeping written down:
+          #   1. one immediate read off the list -> "does not carry the dispatch commit (got '')" for the
+          #      channel build, whose draft was a second old, while the store build's passed;
+          #   2. reading it BY TAG instead -> GET /releases/tags/<tag> answers 404 for a DRAFT, because a
+          #      draft has no tag yet (only target_commitish). gh prints that 404 body on stdout, so the
+          #      check compared a JSON error message with the commit and refused.
+          # So: the list, retried, and a value that is not a sha is not accepted as an answer.
           draft_sha=""
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.target_commitish' 2>/dev/null || true)
+            draft_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq "[.[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish] | first // empty" 2>/dev/null || true)
+            case "$draft_sha" in
+              "") ;;                        # not listed yet: the list has not caught up
+              *[!0-9a-f]*) draft_sha="" ;;  # not a sha: the API answered something that is not a target
+            esac
             [ -n "$draft_sha" ] && break
             sleep 3
           done
