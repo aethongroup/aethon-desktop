@@ -553,15 +553,25 @@ function isEmulatorOnlyName(name) {
   return /(^|[-_.])(x86_64|x86|amd64|intel)([-_.]|$)/i.test(String(name || ""));
 }
 
+/* A release row carries its assets as names in some paths and as {name, digest} or {name, size} objects in
+   others - the GraphQL list keeps the digest, a document row keeps the size, the REST list keeps names.
+   The matcher reads a NAME, so it takes one from either shape instead of scoring "[object Object]" as
+   zero. Measured 2026-12-15: two harnesses answered "carries no android asset" about a release that
+   plainly listed CORTEX-Android-5.85.0-release.apk, because the row reached this function as objects. */
+function assetName(a) {
+  return (a && typeof a === "object") ? String(a.name || "") : String(a || "");
+}
+
 function bestAsset(assets, os) {
   var best = null, bestScore = 0, bestVersioned = false, bestFallback = false;
   for (var i = 0; i < assets.length; i++) {
-    var s = scoreAsset(assets[i], os);
+    var name = assetName(assets[i]);
+    var s = scoreAsset(name, os);
     if (!s) continue;
-    var v = carriesVersion(assets[i]);
-    var f = isFallbackName(assets[i]);
+    var v = carriesVersion(name);
+    var f = isFallbackName(name);
     // For android, an x86_64 file is a demotion on top of the fallback rule: a phone cannot install it.
-    if (os === "android" && isEmulatorOnlyName(assets[i])) f = true;
+    if (os === "android" && isEmulatorOnlyName(name)) f = true;
     /* Both name rules are tie-breaks, not scores. Adding either to the score would let a versioned x64
        build tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. The
        fallback rule outranks the version rule: a fallback that carries its version is still a fallback. */
