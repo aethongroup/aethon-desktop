@@ -154,14 +154,13 @@ case "$RC" in
     BOUNDS=$(printf '%s' "$FOUND" | sed -n 's/.*BOUNDS="\(.*\)".*/\1/p')
     LABEL=$(printf '%s' "$FOUND" | sed -n 's/^LABEL=\(.*\) SRC=.*/\1/p')
     SRC=$(printf '%s' "$FOUND" | sed -n 's/.*SRC=\([a-z-]*\).*/\1/p')
-    # shellcheck disable=SC2086
-    set -- $BOUNDS
-    if [ $# -ne 4 ]; then
+    POINT=$(acct_label_point "$FOUND")
+    if [ $? -ne 0 ]; then
       echo "COULD-NOT-MEASURE: the node labelled \"$LABEL\" came back without usable bounds (\"$BOUNDS\"), so where to tap was not established."
       exit 3
     fi
-    X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
-    BW=$(( $3 - $1 )); BH=$(( $4 - $2 ))
+    set -- $POINT
+    X=$1; Y=$2; BW=$3; BH=$4
     if [ "$BW" -gt $(( W * 6 / 10 )) ] || [ "$BH" -gt $(( H / 4 )) ]; then
       echo "COULD-NOT-MEASURE: the only node carrying the name \"$LABEL\" spans ${BW}x${BH} of ${W}x${H}, so this tree does not expose the control on its own and a tap at its centre is a tap on the page, not on the control."
       exit 3

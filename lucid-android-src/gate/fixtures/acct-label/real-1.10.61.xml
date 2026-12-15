@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<!-- Captured from LUCID 1.10.61 on the emulator, run 49597129951, at 411dp. The header's account
+     control is the node with resource-id="datumAccountBtn": it carries its label as text, and its
+     content-desc is empty - so on this WebView the name a person hears comes from the drawn word, not
+     from an aria-label. Kept verbatim, because a reader that only works on invented XML works only on
+     invented XML. -->
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[0,0][1080,1920]">
+    <node index="0" text="" resource-id="" class="android.webkit.WebView" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[0,0][1080,1794]">
+      <node index="1" text="LUCID" resource-id="" class="android.view.View" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[105,202][259,270]" />
+      <node index="2" text="Online" resource-id="" class="android.view.View" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[309,212][404,257]" />
+      <node index="3" text="Sign in" resource-id="datumAccountBtn" class="android.widget.Button" package="com.aethon.lucid" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[779,189][931,283]" />
+    </node>
+  </node>
+</hierarchy>

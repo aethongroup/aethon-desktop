@@ -46,8 +46,33 @@ expect() {
       *) no "$name: found, but not from $wsrc (out: $out)"; return ;;
     esac
   fi
+  # The bounds are parsed by the caller, so their shape is part of the contract. Asserted on every
+  # fixture that is expected to be found, because a bare number is what made the gate exit 3 on a
+  # control it had just found.
+  if [ "$want" = 0 ]; then
+    case "$out" in
+      *'BOUNDS="'*) ;;
+      *) no "$name: found, but the bounds are not quoted, so a caller cannot parse them (out: $out)"; return ;;
+    esac
+  fi
   ok "$name: $file -> exit $rc ${out:+($out)}"
 }
+
+# The tree this reader is actually pointed at, captured from 1.10.61 on the emulator (run 49597129951).
+# It is here because a synthetic fixture cannot show the shape a WebView really publishes.
+expect "the real tree from 1.10.61"    real-1.10.61.xml       0 "Sign in"          text
+case "$(acct_label_find "$(cat "$FIX/real-1.10.61.xml")")" in
+  *'BOUNDS="779 189 931 283"'*) ok "the real tree's bounds are read exactly as the device printed them" ;;
+  *) no "the real tree's bounds are not the ones in the dump ($(acct_label_find "$(cat "$FIX/real-1.10.61.xml")"))" ;;
+esac
+
+# The arithmetic the gate uses on that line, tested on the same real capture: a control at
+# [779,189][931,283] is tapped at 855,236 and is 152x94.
+POINT=$(acct_label_point "$(acct_label_find "$(cat "$FIX/real-1.10.61.xml")")")
+if [ "$POINT" = "855 236 152 94" ]; then ok "the tap point and the span are read from the real tree ($POINT)"
+else no "the tap point is '$POINT', expected '855 236 152 94'"; fi
+if ! acct_label_point 'LABEL=x SRC=text BOUNDS=""' >/dev/null; then ok "a line with no bounds is refused (3), so the gate cannot tap at 0,0"
+else no "a line with no bounds was accepted"; fi
 
 # The two answers the gate depends on.
 expect "a labelled control, English"  labelled-en.xml        0 "Sign in"          content-desc
