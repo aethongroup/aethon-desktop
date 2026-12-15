@@ -320,5 +320,6 @@ window.LUCIDTR["nl-NL"] = {
 ,"Follow the phone":"Volg de telefoon","Attachments not ready":"Bijlagen zijn niet gereed","Audio saved ✓":"Audio opgeslagen ✓","Kept on your device, and not removed when a chat is deleted.":"Wordt op uw apparaat bewaard en wordt niet verwijderd wanneer een chat wordt verwijderd.","Needs internet once to fetch the 3D library. After that it runs from cache.":"Heeft één keer internet nodig om de 3D-bibliotheek op te halen. Daarna wordt het vanuit de cache uitgevoerd.","No conversation":"Geen gesprek","No projects yet":"Nog geen projecten","No saved attachments yet":"Nog geen opgeslagen bijlagen","No saved code yet. In any reply with code, tap “Save code”.":"Nog geen opgeslagen code. Tik in elk antwoord met code op ‘Code opslaan’.","Popup blocked":"Pop-up geblokkeerd","Preparing…":"Voorbereiden…","Project name":"Projectnaam","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projecten groepschats. Als u een project verwijdert, wordt alleen de naam ervan verwijderd; de chats blijven.","Removed; chats kept":"VERWIJDERD; chats gehouden","Restored — reloading":"Hersteld - herladen","Save audio":"Audio opslaan","Saved to codes":"Opgeslagen in codes",
  "The new version is not available yet. What you have still works.": "De nieuwe versie is nog niet beschikbaar.Wat je hebt, werkt nog steeds.",
  "This build cannot open a name field here": "Deze build kan hier geen naamveld openen",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Downloaden"
 };

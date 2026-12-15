@@ -319,5 +319,6 @@ window.LUCIDTR["pl-PL"] = {
 ,"Follow the phone":"Podążaj za telefonem","{n} chats":"{n} czatów","Attachments not ready":"Załączniki nie są gotowe","Audio saved ✓":"Dźwięk zapisany ✓","Full backup exported ✓":"Wyeksportowano pełną kopię zapasową ✓","Kept on your device, and not removed when a chat is deleted.":"Przechowywane na Twoim urządzeniu i nie usuwane po usunięciu czatu.","No conversation":"Żadnej rozmowy","No projects yet":"Nie ma jeszcze żadnych projektów","No saved attachments yet":"Nie ma jeszcze zapisanych załączników","No saved code yet. In any reply with code, tap “Save code”.":"Nie zapisano jeszcze kodu. W dowolnej odpowiedzi zawierającej kod kliknij „Zapisz kod”.","Not a valid backup":"Nieprawidłowa kopia zapasowa","Nothing to read":"Nic do czytania","Popup blocked":"Wyskakujące okienko zablokowane","Preparing…":"Przygotowanie…","Project name":"Nazwa projektu","Projects group chats. Deleting a project only removes its name; the chats stay.":"Projekty czatów grupowych. Usunięcie projektu powoduje jedynie usunięcie jego nazwy; czaty zostają.","Removed; chats kept":"REMOVED; czaty zachowane","Restored — reloading":"Przywrócono — ładuję ponownie","Save audio":"Zapisz dźwięk","Saved to codes":"Zapisane w kodach","code":"kod",
  "The new version is not available yet. What you have still works.": "Nowa wersja nie jest jeszcze dostępna. Co masz nadal działa.",
  "This build cannot open a name field here": "Ta budowa nie może otworzyć pola nazwy tutaj",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Pobierz"
 };

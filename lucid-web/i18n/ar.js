@@ -336,5 +336,6 @@ window.LUCIDTR["ar"] = {
   "Save audio": "حفظ الصوت",
  "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني.",
  "Could not check for updates.": "تعذّر التحقق من التحديثات.",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "Download": "تنزيل"
 };

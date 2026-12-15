@@ -336,5 +336,6 @@ window.LUCIDTR["ca-ES"] = {
 ,"Follow the phone":"Seguiu el telèfon",
  "The new version is not available yet. What you have still works.": "La nova versió encara no està disponible.El que teniu encara funciona.",
  "This build cannot open a name field here": "Aquesta construcció no pot obrir un camp de nom aquí",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Baixa"
 };

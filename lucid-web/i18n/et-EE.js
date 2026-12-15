@@ -336,5 +336,6 @@ window.LUCIDTR["et-EE"] = {
 ,"Follow the phone":"Jälgi telefoni",
  "The new version is not available yet. What you have still works.": "Uus versioon pole veel saadaval.See, mis teil on, töötab ikka veel.",
  "This build cannot open a name field here": "See ülesehitus ei saa siin avada nime",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Laadi alla"
 };

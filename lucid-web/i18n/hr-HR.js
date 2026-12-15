@@ -336,5 +336,6 @@ window.LUCIDTR["hr-HR"] = {
 ,"Follow the phone":"Prati telefon",
  "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna.Što imate još uvijek radi.",
  "This build cannot open a name field here": "Ovaj graditelj ne može otvoriti polje imena ovdje",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Preuzmi"
 };

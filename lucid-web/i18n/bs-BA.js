@@ -335,5 +335,6 @@ window.LUCIDTR["bs-BA"] = {
 ,"Follow the phone":"Pratite telefon",
  "The new version is not available yet. What you have still works.": "Nova verzija još nije dostupna. Ono što imate još uvijek radi.",
  "This build cannot open a name field here": "Ovaj build ne može otvoriti ime polja ovde",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Preuzmi"
 };

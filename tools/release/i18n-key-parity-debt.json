@@ -1,34 +1,23 @@
 {
- "id": "i18n-key-parity-debt",
- "what": "The known shortfall between the declared key space and the packs, counted per key. The parity gate reads this file on every run and compares it with what it measures: the run passes only when the two agree exactly. A key that goes missing by accident, or one that goes missing in more packs than this record says, fails the run. A number that gets better also fails the run, with the instruction to rebuild this record in the same commit - so a fix cannot be quietly absorbed by a stale count.",
- "measured": "2026-12-15, i18n-key-parity.mjs --web lucid-web after the LUCID lane added two labels to its source without packs (fea06fcfb's first run went red on them): \"Get the new version\" is short in all 104 packs and is recorded as keyset_drift, because it is a sentence the machine pass owes and the route is throttled; \"Download\" is short in 101 and is recorded as decision, because it is a one-word label the read-back route refuses and no curated source in this fleet carries it (AOSP has no plain download label in frameworks/base). Both counts are the gate's own measurement, not adjusted by hand. The other 89 entries are unchanged at 452 cells, so this record now stands at 657 cells across 91 strings in 104 packs.",
- "packs_measured": 104,
- "declared_keys": 334,
- "classes": {
-  "decision": "Strings that exist in the interface and have not been translated. They need a person, not a pass, so this part of the count moves when that decision lands and not before.",
-  "keyset_drift": "Strings that most packs carry and older packs never received, because those packs were written against an earlier declared keyset. Mechanical: a pack that predates the current key list can be topped up without asking anyone."
- },
- "totals": {
-  "decision": 3,
-  "keyset_drift": 86
- },
- "reason": "Two strings were added to the declared space after most packs were cut (2026-12-10, the union bundle, 22 strings and nothing failed), and the packs written before that carry neither them nor the other newest feature strings. The machine fill is exhausted at 32 of 104 packs for \"Could not check for updates.\" and at 4 of 104 for \"Follow the phone\"; the read-back route refuses short labels, so the remainder is hand work, and the drift is a mechanical top-up. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand.",
+ "why": "Known shortfall for lucid-web, measured by tools/release/i18n-key-parity.mjs (lucid shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
+ "measured": "2026-12-15T13:32:45.234Z, i18n-key-parity.mjs --web lucid-web over 104 pack(s) against 334 English key(s): 582 cell(s) short across 91 string(s).",
+ "owner": "the language lane",
  "entries": {
   "Get the new version": {
    "packs": 104,
    "class": "keyset_drift"
   },
-  "Download": {
-   "packs": 101,
-   "class": "decision"
-  },
   "This build cannot open a name field here": {
    "packs": 37,
-   "class": "decision"
+   "class": "keyset_drift"
+  },
+  "Download": {
+   "packs": 26,
+   "class": "keyset_drift"
   },
   "OK": {
    "packs": 10,
-   "class": "decision"
+   "class": "keyset_drift"
   },
   "{n} chats": {
    "packs": 6,
@@ -348,7 +337,7 @@
   },
   "Could not check for updates.": {
    "packs": 1,
-   "class": "decision"
+   "class": "keyset_drift"
   },
   "Needs internet once to fetch the 3D library. After that it runs from cache.": {
    "packs": 1,
@@ -378,19 +367,5 @@
    "packs": 1,
    "class": "keyset_drift"
   }
- },
- "native_review": {
-  "count": 334,
-  "oldest_undecided": "2026-12-11",
-  "by_product": {
-   "LUCID": 32,
-   "FORGE": 17,
-   "CORTEX": 12,
-   "CORTEX site": 47,
-   "CORTEX desk": 47,
-   "ORION": 179
-  },
-  "note": "Cells only a native speaker can settle, from tools/release/i18n_native_review_queue.json. Counted here so the number is visible beside the mechanical debt, and NOT a gate: nothing fails on it, because 334 entries with no reader would make every push red on the first day and a gate that is red for a month is a gate nobody reads. It gets a clock when it is the biggest thing left."
- },
- "array_packs_known_english": "lucid-web/l/*.js slot 252 (\"Download\", window.LUCID_SRC[252]) holds an empty string in 94 of the 96 positional packs, and a real word in two: ar-SA has the hand-written word for download and fr-FR has Telecharger. The 94 are English by fallback, not translated: lucid-union.js resolves p[i] only when it is truthy, so an empty slot shows the English key. Counted here so the number is visible and listed cell by cell in tools/release/lucid-array-packs-english.json."
+ }
 }

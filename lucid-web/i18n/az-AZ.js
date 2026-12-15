@@ -335,5 +335,6 @@ window.LUCIDTR["az-AZ"] = {
 ,"Follow the phone":"Telefonu izləyin",
  "The new version is not available yet. What you have still works.": "Yeni versiya hələ mövcud deyil. Sizin əlinizdə olan hələ də işləyir.",
  "This build cannot open a name field here": "Bu bina burada bir ad alanı açmaq mümkün deyil",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Endir"
 };

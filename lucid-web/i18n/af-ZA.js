@@ -335,5 +335,6 @@ window.LUCIDTR["af-ZA"] = {
 ,"Follow the phone":"Volg die telefoon",
  "The new version is not available yet. What you have still works.": "Die nuwe weergawe is nog nie beskikbaar nie. wat jy het, werk nog.",
  "This build cannot open a name field here": "Hierdie bou kan nie 'n naamveld hier oopmaak nie",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Laai af"
 };

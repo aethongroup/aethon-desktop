@@ -334,5 +334,6 @@ window.LUCIDTR["kk-KZ"] = {
  "code": "код"
 ,"Follow the phone":"Телефонды қадағалаңыз","Could not check for updates.":"Жаңартуларды тексеру мүмкін болмады.",
  "The new version is not available yet. What you have still works.": "Жаңа нұсқа әлі қолжетімді емес. Сізде бар нұсқа әлі күні бүгін де жұмыс істейді.",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Жүктеу"
 };

@@ -335,5 +335,6 @@ window.LUCIDTR["is-IS"] = {
 ,"Follow the phone":"Fylgdu símanum","Could not check for updates.":"Gat ekki leitað að uppfærslum.",
  "The new version is not available yet. What you have still works.": "Nýja útgáfan er ekki ennþá í boði. Það sem þú hefur virkar enn.",
  "This build cannot open a name field here": "Þessi bygging getur ekki opnað nafnfelli hér",
- "OK": "OK"
+ "OK": "OK",
+ "Download": "Sækja"
 };

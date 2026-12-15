@@ -335,5 +335,6 @@ window.LUCIDTR["ka-GE"] = {
 ,"Follow the phone":"მიჰყევით ტელეფონს","Could not check for updates.":"განახლებების შემოწმება ვერ მოხერხდა.",
  "The new version is not available yet. What you have still works.": "ახალი ვერსია ჯერ კიდევ არ არის ხელმისაწვდომი. რა თქვენ გაქვთ ჯერ კიდევ მუშაობს.",
  "OK": "OK",
- "This build cannot open a name field here": "ეს ვერსია ვერ გახსნის სახელის ველს აქ"
+ "This build cannot open a name field here": "ეს ვერსია ვერ გახსნის სახელის ველს აქ",
+ "Download": "ჩამოტვირთვა"
 };

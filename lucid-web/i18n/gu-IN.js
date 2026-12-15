@@ -335,5 +335,6 @@ window.LUCIDTR["gu-IN"] = {
 ,"Follow the phone":"ફોન અનુસરો","Could not check for updates.":"અપડેટ્સ માટે તપાસ કરી શકાઈ નથી.",
  "The new version is not available yet. What you have still works.": "નવી આવૃત્તિ હજુ ઉપલબ્ધ નથી. તમારી પાસે જે છે તે હજુ કામ કરે છે.",
  "OK": "OK",
- "This build cannot open a name field here": "આ બિલ્ડ અહીં નામ ફીલ્ડ ખોલી શકતું નથી"
+ "This build cannot open a name field here": "આ બિલ્ડ અહીં નામ ફીલ્ડ ખોલી શકતું નથી",
+ "Download": "ડાઉનલોડ"
 };
