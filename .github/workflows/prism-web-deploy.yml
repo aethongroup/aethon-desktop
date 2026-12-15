@@ -196,6 +196,14 @@ jobs:
           ASSERT_PAGES_API_CONTROL: ${{ vars.ASSERT_PAGES_API_CONTROL }}
         run: |
           set -euo pipefail
+          # Say which control this run is using, in the log, before anything else happens. The variable has
+          # been set since 14 Dec and run 49617547760 still reported it unset, because this step did not pass
+          # it: a gate that cannot see its input reads exactly like a gate that failed, and both read as red.
+          if [ -z "${ASSERT_PAGES_API_CONTROL:-}" ]; then
+            echo "NOTE: ASSERT_PAGES_API_CONTROL reached this step empty, so the API gate below can only answer COULD-NOT-RUN: it will not be able to tell an account-wide outage from a missing Functions bundle. That is a gap in this step, not a verdict on PRISM."
+          else
+            echo "API control for this run: $ASSERT_PAGES_API_CONTROL"
+          fi
           bash tools/release/deploy-prism.sh "$BUILD"
 
       - name: /api/health answers as data, not as the shell page
