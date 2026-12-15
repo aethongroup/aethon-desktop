@@ -630,6 +630,7 @@ jobs:
               echo "FAIL: ${{ inputs.tag }} is already public, and a public tag may already be pinned somewhere, so it is never re-pointed. Cut a new tag for this build."
               exit 1
             fi
+            # release-mutation: draft-only - the read above refuses a public release by name, so only a draft is ever re-drafted here
             gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
           else
             gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --draft --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
@@ -642,9 +643,15 @@ jobs:
           # ref is created here when it is absent and re-pointed when it exists. Measured on a scratch draft
           # on 10 Dec: the ref answered 404, and PATCHing it answered 422 "Reference does not exist".
           if gh api "repos/${{ github.repository }}/git/ref/tags/${{ inputs.tag }}" >/dev/null 2>&1; then
-            gh api --method PATCH "repos/${{ github.repository }}/git/refs/tags/${{ inputs.tag }}" \
-              -f sha="${{ github.sha }}" -F force=true >/dev/null \
-              || { echo "FAIL: the tag ${{ inputs.tag }} could not be re-pointed at ${{ github.sha }}, so it would publish under a name that lies"; exit 1; }
+            # A tag is not force-moved to retry. Re-pointing it makes this run look clean while the earlier
+            # attempt's tag now names a commit it never built, and nothing records that it moved. Reuse is
+            # allowed only when the tag already names exactly this commit; anything else is refused by name.
+            TAG_AT=$(gh api "repos/${{ github.repository }}/git/ref/tags/${{ inputs.tag }}" --jq .object.sha)
+            if [ "$TAG_AT" != "${{ github.sha }}" ]; then
+              echo "REFUSING TO MOVE THE TAG: ${{ inputs.tag }} names $TAG_AT and this run built ${{ github.sha }}. A draft tag is not force-moved to retry, because the move leaves the earlier attempt pointing at a name that no longer means it. Re-run with a tag that names this commit, or delete that draft tag deliberately by hand and re-run."
+              exit 1
+            fi
+            echo "tag ${{ inputs.tag }} already names ${{ github.sha }}, so it is reused as it is and not moved"
           else
             gh api --method POST "repos/${{ github.repository }}/git/refs" \
               -f ref="refs/tags/${{ inputs.tag }}" -f sha="${{ github.sha }}" >/dev/null \

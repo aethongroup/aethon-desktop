@@ -238,6 +238,95 @@ def token_writes(path, text):
             break
     return found
 
+RELEASE_CREATE = re.compile(r'gh release create\b')
+# A mutation is what changes something people may already have: deleting the release, taking the tag with
+# it, overwriting its assets, or moving/deleting the tag ref. A bare create is not one - gh refuses a tag
+# that already carries a release, the step exits non-zero, and the run stops loudly.
+RELEASE_MUTATION = (
+    re.compile(r'gh release delete\b'),
+    re.compile(r'--cleanup-tag\b'),
+    re.compile(r'gh release upload\b[^\n]*--clobber'),
+    re.compile(r'gh release edit\b'),
+)
+TAG_FORCE = re.compile(r'force=true|-F\s+force=(true|1)|git\s+push\b[^\n]*--force|git\s+tag\s+-f\b')
+TAG_DELETE = re.compile(r'--method\s+DELETE[^\n]*git/refs?/tags|git\s+push\b[^\n]*:refs/tags/')
+TAG_REF = re.compile(r'refs?/tags|git/ref/tags|git/refs/tags')
+GUARD_CALL = re.compile(r'refuse-existing-release\.sh|ensure-release\.sh')
+# A mutation that can only ever touch something unpublished is not the defect, but it is exempt only by
+# declaration: a marker on the mutation step, plus the reason, naming which read makes it safe. The scan
+# does not read the surrounding shell and decide for itself that a delete looks draft-shaped - inferring
+# safety from source text is how a gate guesses, and it is wrong the first time the read moves into a
+# helper. A marker with nothing after it is itself reported, the way a bare defaulted-input-ok is.
+MUTATION_MARK = re.compile(r'release-mutation:\s*(draft-only|orphan-tag)\b(.*)')
+MUTATION_MARK_ANY = re.compile(r'release-mutation:')
+
+
+def jobs_of(text):
+    """Yield (name, body, first line number of the body) for each job in a workflow."""
+    m = re.search(r'^jobs:\s*$', text, re.M)
+    if not m:
+        return
+    body = text[m.end():]
+    base = text[:m.end()].count('\n') + 1
+    starts = [(mm.start(), mm.group(1)) for mm in re.finditer(r'^  ([A-Za-z0-9_-]+):\s*$', body, re.M)]
+    for i, (pos, name) in enumerate(starts):
+        end = starts[i + 1][0] if i + 1 < len(starts) else len(body)
+        yield name, body[pos:end], base + body[:pos].count('\n')
+
+
+def release_mutations(path, text):
+    """Two rules about a published release and its tag, narrowed to what actually mutates them.
+
+    release-mutation-without-guard: a job that deletes the release, takes the tag with it, overwrites the
+    assets, or edits it, and then creates the release again. That is the shape that makes a retry look
+    clean while the first attempt's evidence is gone. The guard (tools/release/refuse-existing-release.sh,
+    or the idempotent ensure-release.sh) is what replaces it, so a job without one is the finding.
+
+    A job that only runs `gh release create` is NOT a finding: on a tag that already has a release gh
+    refuses and the step fails loudly, which is the correct behaviour and needs no guard.
+
+    tag-ref-force-moved: force-moving or deleting a tag ref, with or without a create. The tag then names a
+    commit that attempt never built and nothing records the move.
+    """
+    found = []
+    if not path.endswith(('.yml', '.yaml')) or '.github/workflows/' not in path:
+        return found
+    for name, job, line0 in jobs_of(text):
+        lines = job.split('\n')
+        create_at = next((n for n, ln in enumerate(lines, 1) if RELEASE_CREATE.search(ln)), None)
+        mut_at = next((n for n, ln in enumerate(lines, 1)
+                       if any(rx.search(ln) for rx in RELEASE_MUTATION)), None)
+        if create_at and mut_at and mut_at < create_at and not GUARD_CALL.search(job):
+            window = '\n'.join(lines[max(0, mut_at - 4):mut_at])
+            mark = MUTATION_MARK.search(window)
+            if mark and len(mark.group(2).strip(' -:')) > 0:
+                pass          # declared exempt, with its reason
+            elif MUTATION_MARK_ANY.search(window):
+                found.append({'repo': None, 'path': path, 'line': line0 + mut_at - 1,
+                              'rule': 'release-mutation-marker-empty',
+                              'text': 'job %s carries a release-mutation marker with no reason after it, so it excuses nothing' % name})
+            else:
+                found.append({'repo': None, 'path': path, 'line': line0 + mut_at - 1,
+                              'rule': 'release-mutation-without-guard',
+                              'text': 'job %s deletes or overwrites the release and then creates it again, with no guard asking first' % name})
+        for n, ln in enumerate(lines, 1):
+            if (TAG_FORCE.search(ln) and TAG_REF.search(job)) or TAG_DELETE.search(ln):
+                window = '\n'.join(lines[max(0, n - 4):n])
+                mark = MUTATION_MARK.search(window)
+                if mark and len(mark.group(2).strip(' -:')) > 0:
+                    break          # declared exempt, with its reason
+                if MUTATION_MARK_ANY.search(window):
+                    found.append({'repo': None, 'path': path, 'line': line0 + n - 1,
+                                  'rule': 'release-mutation-marker-empty',
+                                  'text': 'job %s carries a release-mutation marker with no reason after it, so it excuses nothing' % name})
+                    break
+                found.append({'repo': None, 'path': path, 'line': line0 + n - 1,
+                              'rule': 'tag-ref-force-moved',
+                              'text': 'job %s force-moves or deletes a tag ref, so the tag can name a commit that attempt never built' % name})
+                break
+    return found
+
+
 def scan(api, only=None):
     findings, unreadable, scanned = [], [], 0
     try:
@@ -274,7 +363,7 @@ def scan(api, only=None):
                                          canon[base],
                                          hashlib.sha256(text.encode()).hexdigest()[:16],
                                          hashlib.sha256((canon_text or '').encode()).hexdigest()[:16])})
-            for f in absent_tool(path, text) + token_writes(path, text):
+            for f in absent_tool(path, text) + token_writes(path, text) + release_mutations(path, text):
                 f['repo'] = repo
                 findings.append(f)
     return findings, unreadable, scanned
@@ -316,10 +405,42 @@ def self_test():
         'aethongroup/phrase-look': {'tools/gate.sh': '#!/bin/sh\ncommand -v gh >/dev/null 2>&1 || { echo "COULD NOT LOOK: no gh here"; exit 3; }\n'},
         'aethongroup/phrase-cannot': {'tools/gate.sh': '#!/bin/sh\ncommand -v python3 >/dev/null 2>&1 || { echo "CANNOT MEASURE: python3 is not on this machine"; exit 3; }\n'},
         'aethongroup/phrase-verdict': {'tools/gate.sh': '#!/bin/sh\ncommand -v jq >/dev/null 2>&1 || { echo "FAIL: no jq, so the gate did not pass"; exit 3; }\n'},
+        # The shape that mutates: delete the release and its tag, then create it again, with no guard.
+        'aethongroup/mutated': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: |\n'
+            '          gh release delete v1 --cleanup-tag -y --repo o/r || true\n'
+            '          gh release create v1 --repo o/r\n'},
+        # The same job with the guard in front of it, which is the fix.
+        'aethongroup/guarded': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: |\n'
+            '          bash tools/release/refuse-existing-release.sh v1 o/r\n'
+            '          gh release create v1 --repo o/r\n'},
+        # A create with nothing in front of it is NOT a finding: gh refuses a taken tag and the step fails loudly.
+        'aethongroup/createonly': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: gh release create v1 --repo o/r\n'},
+        # A mutation declared safe, with its reason, is not a finding; the same marker with no reason is.
+        'aethongroup/marked': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: |\n'
+            '          # release-mutation: draft-only - the isDraft read above is what makes this safe\n'
+            '          gh release delete v1 --cleanup-tag -y --repo o/r || true\n'
+            '          gh release create v1 --repo o/r\n'},
+        'aethongroup/markempty': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: |\n'
+            '          # release-mutation: draft-only\n'
+            '          gh release delete v1 --cleanup-tag -y --repo o/r || true\n'
+            '          gh release create v1 --repo o/r\n'},
+        # A retry that force-moves the tag, and a step that only reads one.
+        'aethongroup/tagmoved': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: gh api --method PATCH repos/o/r/git/refs/tags/v1 -f sha=x -F force=true\n'},
+        'aethongroup/tagread': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: gh api repos/o/r/git/ref/tags/v1 --jq .object.sha\n'},
     }
     findings, unreadable, scanned = scan(Fixture(org))
     got = sorted((f['repo'].split('/')[-1], f['rule']) for f in findings)
-    want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3')]
+    want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3'),
+            ('markempty', 'release-mutation-marker-empty'), ('mutated', 'release-mutation-without-guard'),
+            ('tagmoved', 'tag-ref-force-moved')]
+    want = sorted(want)
     # 'mirrored' is deliberately absent from want: an identical copy is a verified mirror, and only a
     # copy whose digest differs is a finding.
     ok = got == want and not unreadable and scanned == len(org)

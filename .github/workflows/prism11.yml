@@ -63,5 +63,8 @@ jobs:
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1VOSPembm_LQbnlta_m8H9lFaPXP6I8pF&export=download&confirm=t' -o out/PRISM-Android.apk
           ls -l out
-          gh release delete prism-v1.0.5 --cleanup-tag -y --repo ${{ github.repository }} || true
+          # A published release and its tag are never deleted and recreated to retry: the second attempt would
+          # look clean while the first attempt's evidence is gone. This manual workflow publishes only when the tag
+          # is free; the shared guard names the tag in the way and exits 1 without writing anything.
+          bash tools/release/refuse-existing-release.sh prism-v1.0.5 "${{ github.repository }}"
           gh release create prism-v1.0.5 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.5" --notes "PRISM desktop app, phone-first layout fix. Android APK (PRISM-Android.apk), Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
