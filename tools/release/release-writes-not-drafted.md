@@ -161,6 +161,26 @@ Fixed already, for the record: aethon-desktop's redline android and desktop publ
 publish, and overdrive's build.yml (which uploads to aethongroup/redline-downloads) all refuse by name now, exit 3 when
 the asset-name read fails, and name the file in the refusal.
 
+## Clobber sites across the org, counted
+
+A `gh release upload ... --clobber` replaces whatever a person may already have downloaded under that name. Six were
+found by hand this morning - the redline android and desktop paths, almahdy's build-proof publish, overdrive's
+build.yml, nur-publish-from-build, ferry-android-release - and five of those six now refuse by name instead. The
+remaining two are on this list rather than fixed: nur and, until 45684570d, ferry.
+
+The count, measured on main with a grep over every workflow and script:
+
+- **aethon-desktop: 23 clobber sites in 21 workflow files.** alhayat-android-publish.yml, forge-desktop2.yml, lucid-build-android.yml, lucid-build-linux.yml, lucid-build-mac.yml, lucid-build-win.yml (2), nur-android.yml, nur-publish-from-build.yml, omniverse-apk3.yml, omniverse-desktop20.yml, omniverse-v380.yml, omniverse-v390.yml, prism-apk.yml, prism-build-desktop.yml (2), prism-desk-1054.yml, prism-desk-1055.yml, redline-android-lang.yml, retired-eon-android-1125-gate.yml, sentrix-desk-2216.yml, stash-android-emu.yml, stash-release.yml
+- **prism: 8 sites** in its own workflows.
+- **forge: 1 site.**
+- **tools/: 8 sites**, of which `publish-release-asset.sh` is the deliberate one - it clobbers only a draft, which is
+  what a draft is for, and refuses a published release whose bytes differ.
+
+Not every site is a defect: a clobber inside a draft path is a retry nobody can fetch. What makes a site a defect is
+the release being published when the clobber runs, and that is per-file judgement, not a count. Six found by hand in
+one morning is the argument for the count being larger than six; this is the list to work from, one row per file, with
+the same rule each time - refuse by name, exit 3 when the asset-name read fails, prove both directions with a stub.
+
 ## How to work this list
 
 One product per change, not one sweep. For each: make the create a draft, keep every upload inside the draft, and add
