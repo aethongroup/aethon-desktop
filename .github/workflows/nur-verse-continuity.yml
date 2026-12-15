@@ -59,6 +59,15 @@ jobs:
           test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to measure"; exit 1; }
           cp "$APK" candidate.apk
           echo "candidate: $APK $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
+      - name: The probe's one dependency
+        # page-probe.py speaks to the WebView's devtools socket through websocket-client, which is not in the
+        # runner image. nur-android.yml installs it in its own step; this workflow never did, because until
+        # 15 Dec it had never got far enough to need it - the app died on the wrong guest first. Installed
+        # here rather than assumed, and the version printed, so a run that cannot ask the page says why.
+        run: |
+          set -e
+          python3 -m pip install --quiet --disable-pip-version-check websocket-client
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
       - name: Install, open, and play across the verse boundaries
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
