@@ -1,8 +1,8 @@
 {
-  "version": "1.5.14",
+  "version": "1.5.15",
   "date": "2026-12-15",
   "notes": {
-    "ar": "المحرر بقى بيكمّل الكلام: شرايط تحت الصندوق، واقواس بتتقفل لوحدها",
-    "en": "The editor now completes as you type: chips under the box, and brackets that close themselves"
+    "ar": "لون الازرار بقى من لون البرنامج نفسه، ولوحة النتيجة بقت تقول الحقيقة لما تشغّل",
+    "en": "Buttons take the app's own accent colour, and the output panel tells the truth about what a run produced"
   }
 }

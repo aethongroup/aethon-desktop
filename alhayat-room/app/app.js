@@ -17,7 +17,7 @@ const state = {
   pic: LS.get("ah.pic", null),            // his picture: the device keeps it, the account owns it
   picAt: LS.get("ah.picAt", 0),
   cam: null, camBusy: false, picMsg: "", avatars: false,
-  code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false, explain: null },
+  code: { lang: LS.get("ah.code.lang", "javascript"), src: LS.get("ah.code.src", {}), out: null, err: null, frame: null, busy: false, ran: false, explain: null },
   colour: LS.get("ah.colour", { mode: "cycle", pos: 0, dir: 1, seg: 30000 }),
   route: "room",
   banner: null,                                  // {version, notes}
@@ -773,7 +773,7 @@ function viewCode() {
   <div class="ac" id="edAc"></div>
   ${explainPanel()}
   <div class="pane"><span class="lbl">${t("output")}</span>
-    <pre class="out-pre" dir="ltr">${state.code.busy ? t("running") : (state.code.out || t("no_output"))}</pre></div>
+    <pre class="out-pre" dir="ltr">${outputLine()}</pre></div>
   ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}`;
 }
 /* The editor: a textarea he types into, with the painted copy behind it and the numbers beside it.
@@ -922,15 +922,30 @@ function runExplain() {
   render();
 }
 
+/* What the output panel says. The rule: after a run no panel may claim that nothing has run, and
+   before one nothing may claim that something did. HTML's result is the render above, so the panel
+   names it instead of contradicting it; a program that ran and printed nothing says exactly that,
+   which is the only case where "nothing yet" would have been a lie dressed as an empty state. */
+function outputLine() {
+  const c = state.code;
+  if (c.busy) return t("running");
+  if (c.out) return c.out;
+  if (c.err) return t("out_error_below");
+  if (c.frame) return t("out_above");
+  if (c.ran) return t("out_none");
+  return t("no_output");
+}
+
 async function runCodeNow() {
   const ed = document.getElementById("codeEd");
   const langId = state.code.lang;
   state.code.src[langId] = ed.value;
   LS.set("ah.code.src", state.code.src);
-  state.code.busy = true; state.code.out = null; state.code.err = null; state.code.frame = null;
+  state.code.busy = true; state.code.out = null; state.code.err = null; state.code.frame = null; state.code.ran = false;
   render();
   const res = await window.CODE.run(langId, ed.value, ROOM);
   state.code.busy = false;
+  state.code.ran = true;
   state.code.out = res.out || null;
   state.code.err = res.err || null;
   state.code.frame = res.frame || null;
