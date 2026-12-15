@@ -811,14 +811,20 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          VERSION: ${{ inputs.version }}
+          # THE VERSION COMES FROM THE TREE, NOT FROM THE DISPATCH. inputs.version is empty on every
+          # normal run - the tree is the source of record - so this step was handed an empty VERSION and
+          # the readback refused with "--version is required (exit 3: nothing was measured)" while the
+          # step still went green, which is the shape that hides a check that never ran. Run 49563761236
+          # published 5.87.7 and could not say whether the feed named it. env.VERSION is the value the
+          # build resolved from build.gradle at line 141 and the rest of the workflow already reads.
+          VERSION: ${{ env.VERSION }}
           # What this release published, so its own route decides instead of a rebuild run any other lane
           # can cancel. Same shape as eon-android-build, lucid-build-mac and nur-android.
           FEED_BASE: https://datum-dl.pages.dev
           FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
           FEED_PRODUCT: cortex
           FEED_OS: android
-          FEED_VERSION: ${{ inputs.version }}
+          FEED_VERSION: ${{ env.VERSION }}
         run: |
           # Unset means COULD-NOT-RUN naming the variable, never a plausible host: an empty route base
           # would ask nobody and then report "nothing measured" as though it were a verdict.
