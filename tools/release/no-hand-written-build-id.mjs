@@ -107,8 +107,21 @@ function selfTest() {
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` - got ${got}`}`);
     if (ok) pass += 1;
   }
-  console.log(`${pass}/${cases.length + ruleCases.length}`);
-  process.exit(pass === cases.length + ruleCases.length ? 0 : 1);
+  const copyDir = mkdtempSync(join(tmpdir(), 'bid-copy-'));
+  writeFileSync(join(copyDir, 'version.json'), JSON.stringify({ product: 'cortex', build: 'v1234567' }));
+  const bareDir = mkdtempSync(join(tmpdir(), 'bid-bare-'));
+  const copyCases = [
+    ['a desk copy answers for itself from its own version.json', ownerOfCopy(copyDir), 'cortex'],
+    ['a tree with no product in its version.json is still refused', ownerOfCopy(bareDir), null],
+  ];
+  for (const [name, got, want] of copyCases) {
+    const ok = got === want;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` - got ${got}, wanted ${want}`}`);
+    if (ok) pass += 1;
+  }
+  const total = cases.length + ruleCases.length + copyCases.length;
+  console.log(`${pass}/${total}`);
+  process.exit(pass === total ? 0 : 1);
 }
 
 const args = process.argv.slice(2);
@@ -198,6 +211,27 @@ function ownerOf(tree) {
   return null;
 }
 
+/* A desk copy is a copy of a site, not a site: no product declares cortex/desk-src/app as its web.dir, so
+   ownerOf() answers nothing and --update refused every sync of that copy. That refusal was the shape that
+   makes people route around a guard - the copy's carriers still have to be re-derived, so the sync needed a
+   hand-written second commit and the guard stood in the way of the thing it protects. A copy knows what it
+   is: its own version.json carries the product it was copied from, written by the build that made it. That
+   field is the expectation, and this line says where it came from rather than guessing from a directory name. */
+function ownerOfCopy(tree, rootDir = '.') {
+  const rel = relative(rootDir, tree).split(sep).join('/');
+  let product;
+  try { product = String(JSON.parse(readFileSync(join(tree, 'version.json'), 'utf8')).product || ''); }
+  catch { return null; }
+  if (!product) return null;
+  try {
+    const d = JSON.parse(readFileSync(join(rootDir, 'tools/release/products.json'), 'utf8'));
+    if (!Object.prototype.hasOwnProperty.call(d, product)) return null;
+  } catch { return null; }
+  console.log(`expectation: ${rel} is a copy of ${product}, from ${rel}/version.json's own product field - `
+    + 'no products.json web.dir names it, so the copy answers for itself');
+  return product;
+}
+
 function derivedId(product, tree) {
   const r = spawnSync('python3', [join(root, 'tools/release/build-id.py'), product, '--from-tree', tree],
                       { encoding: 'utf8', cwd: root });
@@ -236,7 +270,7 @@ function update(paths) {
       process.exit(3);
     }
     const held = hit.value.trim();
-    const product = ownerOf(tree);
+    const product = ownerOf(tree) || ownerOfCopy(tree, root);
     if (!product) {
       console.error(`COULD-NOT-RUN: no product in products.json declares ${relative(root, tree)} as its web.dir, so which derivation this carrier belongs to was not answered and nothing was written`);
       process.exit(3);
