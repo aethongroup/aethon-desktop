@@ -4324,8 +4324,10 @@ function writeExtensionlessSiblings() {
   if (skipped) console.log(`extensionless documents: ${skipped} skipped because a directory already holds that name`);
   return n;
 }
-const siblings = writeExtensionlessSiblings();
-console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);
+/* Called at the end of the file, after the per-platform documents are written: measured 2026-12-15 on
+   run 49480645000, the walk ran before those files existed, found 74 siblings and the page job refused
+   the generation - "only 74 extensionless document(s), so an app checking for an update would find
+   nothing at its own path" - because an app asks for /version/<product>/<os> with no extension. */
 
 /* The table holds about a hundred entries on this project - measured, not assumed: 99 applied and the
    hundredth did not, on two deployments - and a table that stops partway drops its TAIL. So the rules
@@ -4702,3 +4704,6 @@ for (const [path, product, os] of pendingRoutes) {
   writeFileSync(path, JSON.stringify(routeBody, null, 2) + '\n');
 }
 console.log(`routes: ${pendingRoutes.length} per-platform file(s) written from the finished rows`);
+
+const siblings = writeExtensionlessSiblings();
+console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);
