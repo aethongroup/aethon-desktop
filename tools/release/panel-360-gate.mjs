@@ -54,15 +54,28 @@ const CDP = 9200 + Math.floor(Math.random() * 400);
    could tell from "it is broken". So it tries the names a runner actually uses, and when none of them
    starts it exits 3 - could not measure - which the workflow turns into its own annotation. */
 const CANDIDATES = [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean);
-const chrome = spawn(CANDIDATES[0], ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=' + CDP, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'p360-')), 'about:blank'], { stdio: 'ignore' });
+const chromeArgs = ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=' + CDP, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'p360-')), 'about:blank'];
 const get = u => new Promise((res, rej) => { const r = httpGet(u, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => res(d)); }); r.on('error', rej); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-let up = false;
-for (let i = 0; i < 150; i++) { try { await get(`http://127.0.0.1:${CDP}/json/version`); up = true; break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+/* Each candidate is started and asked for its debugging endpoint; the first that answers is the browser.
+   A binary that is not installed makes spawn emit 'error' (ENOENT) rather than exiting, and an unhandled
+   one crashes the process - which on 15 December would have read as a failure of the panel. The listener
+   is what keeps a missing binary a "could not look" instead of a crash. */
+let chrome = null, up = false;
+for (const bin of CANDIDATES) {
+  chrome = spawn(bin, chromeArgs, { stdio: 'ignore' });
+  chrome.on('error', () => {});
+  for (let i = 0; i < 100; i++) {
+    try { await get(`http://127.0.0.1:${CDP}/json/version`); up = true; break; } catch { await sleep(100); }
+  }
+  if (up) break;
+  try { chrome.kill('SIGKILL'); } catch (e) {}
+}
 if (!up) {
   console.log('COULD-NOT-MEASURE panel-360: no browser to look with (' + CANDIDATES.join(', ') + ' all failed to start),');
   console.log('  so nothing about the panel was measured. This is the instrument, not the panel.');
-  chrome.kill('SIGKILL');
+  try { chrome && chrome.kill('SIGKILL'); } catch (e) {}
   process.exit(3);
 }
 
