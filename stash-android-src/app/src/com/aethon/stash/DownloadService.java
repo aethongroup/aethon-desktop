@@ -195,8 +195,13 @@ public class DownloadService extends Service {
                 // arriving. Whatever state was set when it was stopped stays: stopped, or queued again.
                 t.error = "";
             } else {
-                String why = ErrorText.pick(e.getMessage() == null ? e.toString() : e.getMessage());
-                t.error = why;
+                String rawWhy = e.getMessage() == null ? e.toString() : e.getMessage();
+                String why = ErrorText.pick(rawWhy);
+                // What the queue shows is the person's sentence when the engine's failure is one of the two
+                // that are about the site and not about the app. RetryPolicy still reads the engine's own
+                // words below, because whether a failure is worth retrying is not a question about language.
+                String key = ErrorText.key(rawWhy);
+                t.error = key.length() > 0 ? L10n.t(key) : why;
                 if (RetryPolicy.shouldRetry(why, t.attempts, Prefs.autoRetry(this))) {
                     t.attempts++;
                     t.retryAt = System.currentTimeMillis() + RetryPolicy.delayMs(t.attempts - 1);

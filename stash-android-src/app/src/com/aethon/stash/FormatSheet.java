@@ -252,16 +252,9 @@ public class FormatSheet {
 
     static String shortErr(String e) {
         if (e == null) return "";
-        // The checks read the whole message; what is shown is the one line that says what went wrong.
-        String low = e.toLowerCase(java.util.Locale.ROOT);
-        // YouTube refuses shared and datacentre addresses with this, and a person on a mobile
-        // network will meet it too. Say what it is instead of "something went wrong".
-        if (low.contains("not a bot") || low.contains("sign in to confirm") || low.contains("confirm you")) {
-            return L10n.t("err_bot");
-        }
-        if (low.contains("video unavailable") || low.contains("private video")) {
-            return L10n.t("err_unavailable");
-        }
+        // The classification lives in ErrorText so the download path reads the same sentences as this sheet.
+        String k = ErrorText.key(e);
+        if (k.length() > 0) return L10n.t(k);
         String one = ErrorText.pick(e);
         if (one.length() > 220) return one.substring(0, 220) + "...";
         return one;

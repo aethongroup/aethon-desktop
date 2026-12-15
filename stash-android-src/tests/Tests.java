@@ -16,6 +16,12 @@ public class Tests {
 
     public static void main(String[] a) throws Exception {
         // 1. file names
+        // The two failures that are about the site, not the app: the person must read a sentence in their
+        // own language rather than the engine's English, and the sentences live in the locale files.
+        eq("err-key-bot", ErrorText.key("ERROR: [youtube] aqz: Sign in to confirm you're not a bot. Use --cookies"), "err_bot");
+        eq("err-key-login", ErrorText.key("ERROR: [Instagram] C0Vd: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in"), "err_login");
+        eq("err-key-unavailable", ErrorText.key("ERROR: [youtube] x: Private video. Sign in if you've been granted access"), "err_unavailable");
+        eq("err-key-plain", ErrorText.key("ERROR: unable to write file: No space left on device"), "");
         eq("name-arabic", NameCleaner.clean("أغنية رائعة 😍🔥 - Smule"), "أغنية رائعة - Smule");
         eq("name-percent", NameCleaner.clean("My%20Video%20Name"), "My Video Name");
         eq("name-entities", NameCleaner.clean("Tom &amp; Jerry &quot;Funny&quot;"), "Tom & Jerry Funny");
