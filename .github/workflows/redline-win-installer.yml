@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   win:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - name: The product's own tree, with the token that can read it

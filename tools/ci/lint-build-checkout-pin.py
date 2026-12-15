@@ -41,7 +41,10 @@ SHIP = re.compile(r'publish-release-asset|gh release (upload|create|edit)|action
 # all, which is why tools/mkdesk.py emitted `ref: <branch>` for every LUCID desktop cut and this lint said
 # nothing: the one hole it could not see was the shape it was built for.
 PINNED = re.compile(r'sha|refs/tags/|inputs\.tag|\btag\b|^[0-9a-f]{40}$', re.I)
-CHECKOUT = re.compile(r'^(?P<indent>\s*)-\s+uses:\s*actions/checkout@[^\n]*\n(?P<body>(?:(?P=indent)\s+[^\n]*\n)*)', re.M)
+# [ \t], not \s: \s matches the newline too, so a checkout preceded by a blank line was captured with an
+# empty body and reported as naming no ref - three real checkouts that do pin `ref: ${{ github.sha }}` were
+# red on 2026-12-15 for exactly that. The instrument could not see its subject; the rule was never wrong.
+CHECKOUT = re.compile(r'^(?P<indent>[ \t]*)-\s+uses:\s*actions/checkout@[^\n]*\n(?P<body>(?:(?P=indent)[ \t]+[^\n]*\n)*)', re.M)
 
 
 def blocks(text):
@@ -148,6 +151,11 @@ def self_test():
              '        with:\n          ref: refs/tags/v1.2.3\n      - run: ./gradlew assembleRelease\n', 0),
             ('unpinned, ships only', 'name: x\njobs:\n  b:\n    steps:\n      - uses: actions/checkout@v4\n'
              '      - run: gh release upload v1 app.apk\n', 1),
+            ('pinned after a blank line', 'name: x\njobs:\n  b:\n    steps:\n      - name: harness\n'
+             '        uses: actions/checkout@v4\n\n      - uses: actions/checkout@v4\n        with:\n'
+             '          ref: ${{ github.sha }}\n          path: harness\n      - run: ./gradlew assembleRelease\n', 0),
+            ('unpinned after a blank line', 'name: x\njobs:\n  b:\n    steps:\n      - run: echo one\n\n'
+             '      - uses: actions/checkout@v4\n      - run: ./gradlew assembleRelease\n', 1),
         ]
         bad = 0
         for name, body, want in cases:

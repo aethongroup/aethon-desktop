@@ -374,7 +374,10 @@ jobs:
           echo "body after the write: ${READ:-0} install line(s), ${SRC:-0} provenance line(s)"
           [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
           [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
-          printf '%s\n' "$BODY" | grep -qF "$(cat "$GITHUB_WORKSPACE/source-sha.txt")" || { echo "FAIL: the body of $TAG does not name $(cat "$GITHUB_WORKSPACE/source-sha.txt"), which is the commit these bytes were built from"; exit 1; }
+          # A herestring, not a pipe: under pipefail grep -q exits at the first match and the printf that
+          # was still writing dies of SIGPIPE, so a check that found what it was looking for failed the
+          # step (tools/ci/lint-pipefail-pipes.py, 2026-12-15).
+          grep -qF "$(cat "$GITHUB_WORKSPACE/source-sha.txt")" <<< "$BODY" || { echo "FAIL: the body of $TAG does not name $(cat "$GITHUB_WORKSPACE/source-sha.txt"), which is the commit these bytes were built from"; exit 1; }
 
       - name: Keep the audit output
         if: always()
