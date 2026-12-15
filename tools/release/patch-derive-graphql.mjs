@@ -1,35 +1,28 @@
-/* Second pass on the cursor read: the field a Release carries its files on is releaseAssets, not
- * assets. The first pass asked for assets(first:100) and every run died on it - "undefinedField,
- * typeName Release, fieldName assets" - before reading a single release. This renames the three
- * places the cursor read touches it, and refuses unless each one is found exactly once, so a tree
- * that has drifted cannot be half-fixed.
+/* The page's product list was a hand-kept array of ten names, and a product that is not in it gets no
+ * section however complete its feed rows are. Measured 2026-12-15: the feed at 20:56:14Z carried
+ * alhayat-room with windows, linux, linux-deb and android rows plus three true reasons, and the page
+ * from the same generation carried the word "room" zero times. Four products the feed already answers
+ * for were absent from the array; ORION-SIM has no platform row at all, so it stays out rather than
+ * rendering as an empty section.
+ *
+ * This is the repair, not the cure. The cure is deriving the list from the feed, which is a bigger
+ * change than tonight should carry into a file this size.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const TARGET = 'tools/release/derive-downloads.mjs';
-const swaps = [
-  ['assets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }',
-   'releaseAssets(first:100){ pageInfo{hasNextPage} nodes{ name size digest } }'],
-  ['const assets = (n.assets && n.assets.nodes) || [];',
-   'const assets = (n.releaseAssets && n.releaseAssets.nodes) || [];'],
-  ['if (n.assets && n.assets.pageInfo && n.assets.pageInfo.hasNextPage) {',
-   'if (n.releaseAssets && n.releaseAssets.pageInfo && n.releaseAssets.pageInfo.hasNextPage) {'],
-];
-let s = readFileSync(TARGET, 'utf8');
-const before = s.length;
-for (const [a, b] of swaps) {
-  const c = s.split(a).length - 1;
-  if (c !== 1) {
-    console.error(`FAIL: expected exactly one occurrence of "${a.slice(0, 60)}", found ${c}`);
-    process.exit(1);
-  }
-  s = s.replace(a, b);
-}
-if (/[^e]assets\(first:100\)/.test(s) || s.includes('n.assets')) {
-  console.error('FAIL: a reference to the old field survived, so nothing was written');
+const OLD = "const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];";
+const NEW = "const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat', 'alhayat-room', 'stash', 'orion', 'ferry'];";
+
+const src = readFileSync(TARGET, 'utf8');
+const count = src.split(OLD).length - 1;
+if (count !== 1) {
+  console.error(`FAIL: expected exactly one LISTED array matching the known line, found ${count}`);
   process.exit(1);
 }
-writeFileSync(TARGET, s);
-console.log(`patched ${TARGET}: ${before} -> ${s.length} bytes`);
-console.log(`sha256: ${createHash('sha256').update(s).digest('hex')}`);
+const out = src.replace(OLD, NEW);
+if (out === src) { console.error('FAIL: the replacement changed nothing'); process.exit(1); }
+writeFileSync(TARGET, out);
+console.log(`patched ${TARGET}: LISTED now names ${NEW.split(',').length} products`);
+console.log(`sha256: ${createHash('sha256').update(out).digest('hex')}`);
