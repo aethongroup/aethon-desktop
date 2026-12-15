@@ -27,6 +27,11 @@ on:
         description: The sha256 that asset must have, so this gate cannot test a different file
         required: true
         type: string
+      inject_launch_fault:
+        description: 'Make the launch fault on purpose, to prove the NOT RUN path. The app is installed and deliberately never started, and every attempt says so in the log: a run with this set is not evidence about the build.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -110,6 +115,7 @@ jobs:
           # The version the installed package must report, taken from the tag being gated rather than
           # written into the gate: a gate that only knows 1.9.49 cannot gate 1.9.52.
           EXPECT_VERSION: ${{ inputs.tag }}
+          GATE_INJECT_LAUNCH_FAULT: ${{ inputs.inject_launch_fault && '1' || '' }}
         with:
           # One line, deliberately: the emulator action runs this through /usr/bin/sh, and a multi-line
           # if/exit block did not take - run 47991194240 passed every check, the gate exited 3 to say the
