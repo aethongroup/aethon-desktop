@@ -178,7 +178,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: aethongroup/prism
-          ref: b55e128652e81684b3266ffda1925a913b4d5fb6
+          ref: 5a33cacebe74a83dec302760fd36c71221db7add
           path: pinned
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
