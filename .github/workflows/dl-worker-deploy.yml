@@ -489,10 +489,13 @@ jobs:
             if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
             echo "page run $id"
           fi
+          CONCLUDED=0
           for i in $(seq 1 40); do
-            s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+            # The read gets its own ceiling. A `gh` call with no timeout is the other way this step can hang:
+            # the loop below counts forty tries, but a single try that never returns never reaches the count.
+            s=$(timeout 60 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' || echo "unreadable/-")
             case "$s" in
-              completed/success) break;;
+              completed/success) CONCLUDED=1; break;;
               completed/*)
                 echo "the page and feed regeneration did not end green ($s); asking whether a newer generation replaced it in the deploy queue"
                 rc=0
@@ -512,6 +515,12 @@ jobs:
             esac
             sleep 15
           done
+          # The loop can also end by running out. Saying so is the difference between a could-not-run and a
+          # step that falls through to the next one as if the regeneration had finished.
+          if [ "$CONCLUDED" != 1 ]; then
+            echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded after ten minutes of waiting, so whether the two stores agree was not measured. Nothing here is a verdict on the door."
+            exit 3
+          fi
           python3 - <<'PY'
           import json, sys, time, urllib.request
           def get(u):
