@@ -218,6 +218,11 @@ jobs:
           node tools/release/lucid-pack-align.mjs
           node tools/release/lucid-union-literal-gate.mjs
           node tools/i18n/gen-folder-seeds.mjs --check
+          # The three-way parity between the declared keys, the positional slots and the packs. It runs
+          # as its own workflow on every push, but a deploy is the last moment before bytes go live, and
+          # a pack that stopped parsing or lost a slot has to stop the deploy with a named file rather
+          # than surface later as a build error from whatever wrangler happens to trip over first.
+          node tools/release/i18n-key-parity.mjs
 
       - name: The id is a function of the content, and that is tested before anything is stamped
         # The blanking list in build-id.py is a list someone has to remember to extend. This runs the
