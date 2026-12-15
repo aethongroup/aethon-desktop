@@ -45,32 +45,34 @@ expect() { # expect <want-exit> <label> <must-say> [patch] [delete...]
 
 # 1. The reading that started this, unaltered: it carries no evidence that the tiles moved when the
 #    grid was scrolled, so the judge refuses instead of answering false.
+#    The artifact predates the probe that records the dock skin, so the look is supplied here: the
+#    refusal this case is about is the scroll one, and a missing look would refuse first.
 expect "$GATE_COULD_NOT_RUN" \
   "the 15 Dec reading, which answered false on a pre-scroll rect" \
   "no evidence that the tiles moved" \
-  '{}'
+  '{"look":"1"}'
 
 # 2. The same reading with what the fixed probe records on a scroll that landed: the tiles moved by
 #    the scroll, and the last tile sits inside the box. A state that is genuinely fine passes.
 expect "$GATE_PASS" \
   "the same grid with the scroll confirmed and the last tile inside the box" \
   "PASS: at 844x364" \
-  '{"scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[212,276],"lastTileAfter":"About ORION 212..276","lastTileReachable":true}'
+  '{"look":"1","scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[212,276],"lastTileAfter":"About ORION 212..276","lastTileReachable":true}'
 
 # 3. A real failure: the scroll landed and the last tile is still below the box. The message carries
 #    the rect, so a reader can check the arithmetic instead of trusting the verdict.
 expect "$GATE_FAIL" \
   "the scroll confirmed and the last tile still below the box" \
   "cannot be brought into view" \
-  '{"scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[354,418],"lastTileReachable":false}'
+  '{"look":"1","scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[354,418],"lastTileReachable":false}'
 
 # 4. The probe scrolled, the offset read 142, and the tiles did not move: not a verdict on the page.
 expect "$GATE_COULD_NOT_RUN" \
   "a scroll whose offset moved and whose tiles did not" \
   "planted: the tiles never moved" \
-  '{"scrollConfirmed":false,"scrollMovedPx":0,"lastTileReachable":null,"lastTileWhy":"planted: the tiles never moved"}'
+  '{"look":"1","scrollConfirmed":false,"scrollMovedPx":0,"lastTileReachable":null,"lastTileWhy":"planted: the tiles never moved"}'
 
-BASE='{"scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[212,276],"lastTileReachable":true}'
+BASE='{"look":"1","scrollConfirmed":true,"scrollMovedPx":142,"lastTile":"About ORION","lastTileRectAfter":[212,276],"lastTileReachable":true}'
 PATCH_ICON=$(python3 -c "import json;b=json.loads('''$BASE''');b.update({'top_partialN':1,'top_partial':['Files icon 10..20x4..40 outside its own tile 12..30x6..44']});print(json.dumps(b))")
 PATCH_BELOW=$(python3 -c "import json;b=json.loads('''$BASE''');b.update({'bottom_foldBottomN':1,'bottom_foldBottom':['Store 282..346']});print(json.dumps(b))")
 PATCH_ABOVE=$(python3 -c "import json;b=json.loads('''$BASE''');b.update({'top_foldTopN':1,'top_foldTop':['Files -30..10']});print(json.dumps(b))")
@@ -94,6 +96,14 @@ expect "$GATE_FAIL" \
   "a tile above the box at scroll top" \
   "above the grid box" \
   "$PATCH_ABOVE"
+
+# 8-11. Each of the four facts a height, a fold count or a boundary verdict belongs to. A reading that
+# omits one is refused rather than judged, because two readings that do not name the same four cannot
+# be compared - 12 px came from an unstated renderer and 8 against 39 px from an unstated pin set.
+expect "$GATE_COULD_NOT_RUN" "a reading with no renderer" "which renderer laid it out" "$BASE" ua
+expect "$GATE_COULD_NOT_RUN" "a reading with no pinned app set" "which pinned app set" "$BASE" tiles
+expect "$GATE_COULD_NOT_RUN" "a reading with no dock size" "which dock size" "$BASE" dockRow dockPins
+expect "$GATE_COULD_NOT_RUN" "a reading with no dock skin" "which dock skin" "$BASE" look
 
 rm -f /tmp/fit-case.json
 if [ "$RC" = "0" ]; then echo "PASS: the fit judge refuses what it cannot measure and judges what it can"; fi

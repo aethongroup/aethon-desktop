@@ -3014,12 +3014,25 @@ Neither harness was wrong, and neither was measuring a different page. What made
 expensive was that neither reading said which renderer laid the row out, so the two numbers read as
 a contradiction about the app.
 
+The same night produced a second disagreement from the same omission, and it is the wider lesson: the
+ORION lane reported a convergence defect - the same settings giving an 8 px gap one way and 39 px
+another - and then withdrew it, because it had compared a live state carrying 32 pinned apps against
+sweep rows measured with the 5 default pins. Measured properly, four paths (pins-then-skin,
+skin-then-pins, skin only, pins only) each give one stable result, and the 8 against 39 is the pin set
+and not the path: the launcher snaps its box down to the last whole row that fits, and only when the
+content overflows, so 32 tiles snap to 210 and 5 tiles keep 241.
+
+So a verdict of this kind belongs to four facts, not one: the renderer, the pinned app set, the dock
+size and the dock skin. Two disagreements in one night, each of them from an unstated one of the four.
+
 What this asks of a gate:
 
-- A rule that asserts a row height, a fold count, a column count or a reachability boundary is
-  asserting something the renderer decides. Name the renderer it measured on, in the reading itself,
-  or the next harness that measures the same page somewhere else will disagree and neither number
-  will be checkable.
+- A rule that asserts a launcher height, a row height, a fold count, a column count or a reachability
+  boundary is asserting what those four decide. Name all four in the reading itself, or the next
+  harness that measures the same page somewhere else will disagree and neither number will be
+  checkable.
+- A reading that omits one of the four is refused as COULD-NOT-RUN, not judged: fit.py does this now,
+  and fit-test.sh plants each omission in turn and requires the refusal to name the missing fact.
 - The fit reading already carries the user agent; since this it also carries the rects on both sides
   of the scroll and how far the content moved, so a boundary verdict can be recomputed by a reader
   instead of trusted.

@@ -396,6 +396,12 @@ JS = {
             "out.dockRow={selector:'.tb-pins',id:(pinsRow.id||''),cls:(pinsRow.className||''),scrollLeft:pinsRow.scrollLeft,scrollWidth:pinsRow.scrollWidth,clientWidth:pinsRow.clientWidth,display:cs.display,flexWrap:cs.flexWrap,overflowX:cs.overflowX,gap:cs.gap,padding:cs.padding};"
             "}}}"
             "out.theme=document.documentElement.classList.contains('light')?'light':'dark';"
+            # The dock skin, by name. A launcher height, a fold count and a reachability boundary
+            # are all decided by the look the shell is wearing as well as by the renderer and the
+            # pinned set: on 15 Dec two honest measurements of this page disagreed by 12 px on
+            # renderer text metrics and by 31 px on the pinned set, and neither reading said which
+            # look it had. Recorded so a reading can be compared with another one.
+            "out.look=document.documentElement.getAttribute('data-look')||((typeof S!=='undefined'&&S.settings&&S.settings.look)||'');"
             "out.wallpaper=null;out.labels=[];"
             "if(out.gridFound){"
             "var wall=null;var cands=[].slice.call(document.querySelectorAll('#desktop,#desktop *'));"

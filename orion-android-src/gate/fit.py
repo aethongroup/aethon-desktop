@@ -66,6 +66,30 @@ where = '%sx%s' % (d.get('vw'), d.get('vh'))
 bad = []
 notes = []
 
+# THE FOUR FACTS A HEIGHT, FOLD OR BOUNDARY VERDICT BELONGS TO. A launcher row's height, the number of
+# rows that fold and whether the last tile can be reached are decided by the renderer that laid the row
+# out, the pinned app set, the dock's size and the dock skin - and by nothing else this reading can
+# name. Two honest measurements of this page disagreed twice on 2026-12-15 for exactly this reason:
+# 12 px because one did not say which renderer it used (System Monitor is 64 px tall in the Android
+# WebView and 76 in Chrome), and 8 px against 39 px because one compared 32 pinned apps with sweep rows
+# measured on the 5 default pins. A reading that omits one of the four cannot be compared with another
+# reading, so it is refused rather than judged - the same shape as refusing a reachability verdict
+# whose scroll was never confirmed.
+_missing = []
+if not (d.get('ua') or '').strip():
+    _missing.append('which renderer laid it out (ua)')
+if d.get('tiles') is None:
+    _missing.append('which pinned app set it carried (tiles)')
+if not (d.get('dockRow') or d.get('dockPins')):
+    _missing.append('which dock size it carried (dockRow or dockPins)')
+if not d.get('theme') or d.get('look') is None:
+    _missing.append('which dock skin it carried (theme and look)')
+if _missing:
+    print('COULD-NOT-RUN: at %s the reading does not say %s, so a row height, a fold count or a '
+          'reachability boundary measured here cannot be compared with any other reading of this page '
+          'and is not reported as a verdict on it.' % (where, '; '.join(_missing)))
+    sys.exit(3)
+
 # What surface this reading came from, printed on every run. Two harnesses disagreed at 1280x740 -
 # one measured 770 px of scroll in 462 px of grid with the chevron hidden, the other 554 of 462 with
 # it shown, on the same alias - and neither report named the viewport, the pixel ratio or the user
