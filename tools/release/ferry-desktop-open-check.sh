@@ -260,8 +260,14 @@ if [ "$INSTALLED" = yes ]; then
     # This product's title comes from the page it wraps (Arabic), so a search by the product name alone found
     # nothing while the frame beside it showed the app - measured 2026-12-15, room desktop 1.5.17, run
     # 49608533119, where the sibling proof had already said "window=yes" for the same launch.
+    # Third fallback, and on this display it is the strongest one: the Xvfb server is created for this single
+    # launch, so EVERY window on it belongs to the app under test. Name and class are the app's own claims
+    # about itself and a page can replace the name (this product's title is Arabic and comes from the page);
+    # the display cannot be replaced by the app at all. The largest-window rule below still decides which of
+    # them is the window a person sees, and the frame's content check still decides whether it painted.
     WIN_IDS=$( { xdotool search --name "${PRODUCT:-FERRY}" 2>/dev/null; \
-                 xdotool search --class "$(basename "${BIN:-$PRODUCT}")" 2>/dev/null; } | sort -u )
+                 xdotool search --class "$(basename "${BIN:-$PRODUCT}")" 2>/dev/null; \
+                 xdotool search --name '.' 2>/dev/null; } | sort -u )
     for wid in $WIN_IDS; do
       eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
       area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
