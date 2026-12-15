@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { t, tf } from './i18n.js';
 import { hasNative, hasFilesApi, filesAccess, requestFilesAccess, isLauncherShell, openHomeSettings } from './native.js';
 
 // Permission center: each row shows ON / OFF / UNAVAILABLE and has a working grant / retry / open-settings action.
@@ -17,6 +17,21 @@ const call = (m, ...a) => {
   return undefined;
 };
 const has = (m) => BRIDGES().some((n) => { try { return typeof n[m] === 'function'; } catch { return false; } });
+
+/* What the browser said the last time a row's ask failed, by row id. permList() rebuilds its rows on every
+   draw, so this cannot live in the row: the sentence has to outlive the redraw that shows it. Cleared by the
+   next ask on that row that works. */
+const SAID = new Map();
+/* The browser's own answer, as a sentence a person can act on. Its error names are the only thing that tells
+   "you blocked it" from "this device has nothing to give", and neither name is something anyone can read.
+   Until now the rejection was swallowed: the row stayed OFF, the screen did not change, and a press that
+   failed looked exactly like a press that was ignored. */
+const whyNot = (e, label) => {
+  const n = (e && e.name) || '';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return t('The browser refused it. Allow it in the site settings, then tap Retry.');
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return tf('This device offers no {0} to the browser, so nothing was granted.', { 0: String(label).toLowerCase() });
+  return tf('The browser could not answer the request ({0}), so nothing was granted.', { 0: n || 'Error' });
+};
 
 export function permList() {
   const L = [];
@@ -70,13 +85,19 @@ export function permList() {
     const canAsk = (ns && has('requestPerm')) || typeof webAsk === 'function';
     L.push({ id, label, why, canAsk,
       state: () => ns ? (has('permState') ? nat(nativeId) : 'unknown') : (web ? (q(web) === 'unk' ? 'off' : q(web)) : 'na'),
+      /* What the browser said the last time this row's ask failed, or '' when it worked. Rendered under the
+         row, and part of the redraw signature, so a failed press draws a sentence instead of nothing. */
+      said: () => SAID.get(id) || '',
       /* Ask through the shell when it actually has the method, otherwise ask the browser directly.
          The old line asked the shell whenever hasNative() was true, so on a shell without
          requestPerm the Allow button did nothing at all: no dialog, no error, no change of state. */
       ask: async () => {
         if (!canAsk) return;
         if (ns && has('requestPerm')) { call('requestPerm', nativeId); return; }
-        if (webAsk) { try { await webAsk(); } catch {} }
+        if (webAsk) {
+          try { await webAsk(); SAID.delete(id); }
+          catch (e) { SAID.set(id, whyNot(e, label)); }
+        }
       },
       settings: () => ns ? (has('openPermSettings') ? call('openPermSettings', nativeId) : call('openAppSettings')) : false,
       canSettings: ns ? (has('openPermSettings') || has('openAppSettings')) : false,
@@ -104,7 +125,7 @@ export function renderPerms(host) {
   // v4.9: a tap must never land on rows that are being rebuilt under it. Focus and
   // visibility re-renders wait until no finger is down, and an unchanged state skips the redraw.
   let down = false, queued = false, settle = 0, stuck = 0, last = '';
-  const sig = () => permList().map(p => p.id + ':' + p.state()).join('|');
+  const sig = () => permList().map(p => p.id + ':' + p.state() + (p.said && p.said() ? ':!' : '')).join('|');
   const draw = () => {
     if (!host.isConnected) return;
     const s = sig();
@@ -125,7 +146,7 @@ export function renderPerms(host) {
       const cannot = p.canAsk === false && s !== 'on' && s !== 'always' ? `<p class="small perm-hint">${t('This build of CORTEX cannot ask for this permission.')}</p>` : '';
       const open = canOpen ? `<button class="ghost small" data-perms-open="${p.id}">${t('Open settings')}</button>` : '';
       const btn = ask + (open ? ' ' + open : '');
-      return `<div class="perm-row"><div class="perm-t"><b>${p.label}</b><span class="perm-b ${c}">${b}</span></div><p class="muted small">${p.why}</p>${s === 'denied' ? `<p class="small perm-hint">${p.hint}</p>` : ''}${cannot}${btn}</div>`;
+      return `<div class="perm-row"><div class="perm-t"><b>${p.label}</b><span class="perm-b ${c}">${b}</span></div><p class="muted small">${p.why}</p>${s === 'denied' ? `<p class="small perm-hint">${p.hint}</p>` : ''}${s !== 'denied' && p.said && p.said() ? `<p class="small perm-hint">${p.said()}</p>` : ''}${cannot}${btn}</div>`;
     }).join('');
     host.querySelectorAll('[data-perms-ask]').forEach(b => b.onclick = async () => {
       const p = permList().find(x => x.id === b.dataset.permsAsk); if (!p) return;
