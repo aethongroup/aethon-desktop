@@ -3129,3 +3129,20 @@ clear the old assets first, because any survivor carries the old shell and the p
 The guard that caught it is the stamp comparison in the finalize job, and it did its job: one release, one shell. A
 dispatch that finishes one platform at a tag ref is exactly the shape that produces two shells, which is why the
 refusal named the two stamps rather than the tag.
+
+## A constant where a fact belongs is a harness that says no to a working product
+
+Three times on 2026-12-15, and each one read exactly like a product defect:
+
+- `lucid-android` picked its artifact with find-and-head and then wrote `FLAVOUR=direct` as a literal, so 1.10.52
+  shipped the store flavour whose own dex says it does not update itself. The guard read a claim, not the artifact.
+- `windows-self-update-proof.yml` compared the starting build against the literal `1.12.23` - EON's first build with
+  an updater - inside a workflow twelve products use. On LUCID it refused 1.10.49 as "predates the updater" when
+  LUCID has carried one for dozens of builds, which is why LUCID's Windows self-update cell had never been asked.
+- `verse-continuity.sh` and the story row read their evidence from a log buffer the harness itself clears
+  (`adb logcat -c`), so a page that had painted 111 cards reported "the page never said it painted".
+
+The rule: a shared harness may take a product's fact as an INPUT, never carry one product's value as a constant, and
+never read its evidence from a buffer something else empties. When a harness refuses a build, print which fact it
+compared and where that fact came from; a refusal that cannot say where its number came from is the same defect one
+level up.
