@@ -164,9 +164,7 @@ jobs:
           else
             gh release create "$TAG" "$SIGNED" --repo "$GITHUB_REPOSITORY" --latest=false \
               --title "Majlis Rooms $TAG" \
-              --notes "Signed with the product key. Certificate SHA-256: ${{ inputs.expect_cert }}. Signed bytes: $(basename "$SIGNED"), $SIGNED_BYTES bytes, sha256 $SIGNED_SHA256.
-
-Published by run ${{ github.run_id }} (${{ github.workflow }}), dispatched by the instinct-ci lane on aethon-desktop. The run id is the trail: a release whose actor reads the CI account has no lane name on it otherwise."
+              --notes "Signed with the product key. Certificate SHA-256: ${{ inputs.expect_cert }}. Signed bytes: $(basename "$SIGNED"), $SIGNED_BYTES bytes, sha256 $SIGNED_SHA256. Published by run ${{ github.run_id }} of ${{ github.workflow }}, dispatched by the instinct-ci lane on aethon-desktop." \
           fi
           printf '%s\n' "$SIGNED_SHA256  $(basename "$SIGNED")" > "$RUNNER_TEMP/$NAME.sha256"
           gh release upload "$TAG" "$RUNNER_TEMP/$NAME.sha256" --repo "$GITHUB_REPOSITORY" --clobber=false
