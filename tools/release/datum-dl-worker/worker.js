@@ -788,7 +788,7 @@ function releases(env, repo, refresh, maxPages) {
        what keeps a single request inside Cloudflare's subrequest budget.
        What is refused rather than half-read: a release whose asset list is itself truncated at 100. */
     var pair = String(repo).split("/");
-    var q = "query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){releases(first:100,after:$cursor,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}nodes{tagName isDraft isPrerelease publishedAt createdAt description url assets(first:100){pageInfo{hasNextPage}nodes{name digest}}}}}}";
+    var q = "query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){releases(first:100,after:$cursor,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor}nodes{tagName isDraft isPrerelease publishedAt createdAt description url releaseAssets(first:100){pageInfo{hasNextPage}nodes{name digest}}}}}}";
     var pageCap = (maxPages || 10);
     function page(cursor, n) {
       return fetch("https://api.github.com/graphql", {
@@ -807,7 +807,7 @@ function releases(env, repo, refresh, maxPages) {
           if (!conn || !conn.nodes) throw new Error("release feed answered without a releases connection");
           for (var i = 0; i < conn.nodes.length; i++) {
             var nd = conn.nodes[i];
-            if (nd.assets && nd.assets.pageInfo && nd.assets.pageInfo.hasNextPage) throw new Error("release " + nd.tagName + " carries more than 100 assets, so its file list would be read in part");
+            if (nd.releaseAssets && nd.releaseAssets.pageInfo && nd.releaseAssets.pageInfo.hasNextPage) throw new Error("release " + nd.tagName + " carries more than 100 assets, so its file list would be read in part");
             all.push({
               tag_name: nd.tagName,
               draft: !!nd.isDraft,
@@ -816,7 +816,7 @@ function releases(env, repo, refresh, maxPages) {
               created_at: nd.createdAt || null,
               body: nd.description || "",
               html_url: nd.url || ("https://github.com/" + repo + "/releases/tag/" + encodeURIComponent(nd.tagName)),
-              assets: (nd.assets && nd.assets.nodes ? nd.assets.nodes : []).map(function (a) { return { name: a.name, digest: a.digest || null }; })
+              assets: (nd.releaseAssets && nd.releaseAssets.nodes ? nd.releaseAssets.nodes : []).map(function (a) { return { name: a.name, digest: a.digest || null }; })
             });
           }
           if (conn.pageInfo && conn.pageInfo.hasNextPage && n < pageCap) return page(conn.pageInfo.endCursor, n + 1);
