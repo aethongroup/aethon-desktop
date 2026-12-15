@@ -106,6 +106,7 @@ jobs:
       - name: Fetch the APK and hold it to its digest
         shell: bash
         env:
+          # release-guard-ok: this job's only release write is to $EVIDENCE_REPO with a token chosen by a permission probe (PRIVATE_EVIDENCE_TOKEN or RELEASE_TOKEN); every default-token call here reads this repository's own assets and writes nothing
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
