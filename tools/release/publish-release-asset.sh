@@ -418,12 +418,23 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 _dupe=$(for f in "$@"; do basename "$f"; done | sort | uniq -d | head -1)
 if [ -n "$_dupe" ]; then
   echo "::error::FAIL [publish-asset]: two files in this invocation are both named $_dupe, and an asset name is unique on a release, so uploading both would collide and abort the batch:"
-  for f in "$@"; do [ "$(basename "$f")" = "$_dupe" ] && echo "  $f"; done
+  for f in "$@"; do
+    # The read is asserted before it is compared, the same way the sidecar loop below does it: a basename
+    # that could not be read would decide the comparison as "not the colliding one" and quietly shorten the
+    # list of files this message is naming, which is the one thing the message exists to do.
+    _base=$(basename "$f")
+    [ -n "$_base" ] || continue
+    [ "$_base" = "$_dupe" ] && echo "  $f"
+  done
   echo "  Name each leg's list for its leg (SHA256SUMS-linux.txt, SHA256SUMS-windows.txt), or upload one combined list built from the release itself with tools/release/sums.sh. Nothing was uploaded."
   exit 1
 fi
 for f in "$@"; do
-  [ "$(basename "$f")" = "SHA256SUMS.txt" ] || continue
+  # Same shape as the loop above: the name is read into a variable and asserted before it is compared, so a
+  # read that came back empty cannot pass for "this is not the sums file" and skip the check silently.
+  _fname=$(basename "$f")
+  [ -n "$_fname" ] || continue
+  [ "$_fname" = "SHA256SUMS.txt" ] || continue
   _listed=$(awk 'NF>=2 && $1 !~ /^#/ {print $2}' "$f" | sort)
   # NO `case` INSIDE THIS SUBSTITUTION. macOS runs this file under bash 3.2, whose parser rejects a case
   # statement inside $( ) on one line - "syntax error near unexpected token `;;'" - which is how run
