@@ -3260,3 +3260,20 @@ The i18n records now in that shape: i18n-single-reader-written.jsonl (append), s
 (updateRecordLocked, via the gate's --record-keyset), and the ai-spend ledger (append, already). The parity
 debt records are rewritten only by a deliberate rebuild, so they are a git conflict rather than a silent loss -
 but the same rule applies to anything new.
+
+## The CORTEX build answers about its cwd and its lockfile before it answers about the tree (measured 2026-12-15)
+
+Two attempts at regenerating `cortex/site-src/public/manifest-files.json` after the i18n series landed died
+before reaching the tree, and neither failure named the thing that was wrong:
+
+- Run from the repository root, the build dies with a `Cannot find module` that reads like a file missing from
+  the repo. It is a wrong working directory: the build is `cortex/site-src/build.mjs`, and it resolves its own
+  imports and its `../` reads relative to `cortex/site-src`. Run it from `cortex/site-src`.
+- Its dependencies are declared in `cortex/site-src/package.json` as well as the root one, and the build refuses
+  to stamp while `package-lock.json` is dirty - a lockfile a previous attempt left modified is enough to stop the
+  stamp with a message about the stamp rather than about the lockfile.
+
+Both were paid for once. Neither is a gate defect; both are the shape of the build, and the reason the manifest
+is the site lane's document and not something another lane regenerates: an id this lane cannot derive is an id
+it must not write. The manifest it produced was vf70cfba, the same id the stamper had written into version.json
+from the committed bytes, which is the cross-check that the two documents describe one tree.
