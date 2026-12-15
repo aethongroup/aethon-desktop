@@ -11,6 +11,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BRANCH="${1:?usage: scripts/deploy-preview.sh <branch>}"
+# A preview must not be a way to publish production without the guards. Measured 2026-12-15: this script takes
+# any branch name, and `deploy-preview.sh main` is a production deploy with none of the workflow's guards.
+if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "production" ]; then
+  echo "REFUSED: '$BRANCH' is a production branch, and production is deployed by .github/workflows/cortex-web-deploy.yml." >&2
+  echo "REFUSED: this script runs the build and wrangler and none of that workflow's guards (stamp guard, served-API assertion, site gate)." >&2
+  echo "REFUSED: use a preview branch (preview-<something>), or push to main and let the workflow deploy it." >&2
+  exit 3
+fi
 : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set}"
 echo "deploy-preview: building (branch $BRANCH)"
 BUILD_OUT="$(node build.mjs)"
