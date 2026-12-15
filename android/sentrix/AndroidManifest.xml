@@ -23,7 +23,15 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="https" android:host="sentrix.aethongroup.workers.dev"/>
       </intent-filter>
-    </activity>
+      <intent-filter>
+   <action android:name="android.intent.action.VIEW"/>
+   <category android:name="android.intent.category.DEFAULT"/>
+   <category android:name="android.intent.category.BROWSABLE"/>
+   <!-- The sign-in return: the console answers a sign-in started by this app with this scheme, so the
+        browser hands the token back to the app instead of keeping the session in a tab. -->
+   <data android:scheme="aethon-ident" android:host="auth"/>
+  </intent-filter>
+ </activity>
     <!-- The app has to come back after it replaces itself: the replacement kills this process and the person is
          left on the home screen. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so the launch from here is
          a launch of the new build. Found in LUCID first (77f126311). -->

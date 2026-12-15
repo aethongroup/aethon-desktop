@@ -23,7 +23,7 @@ async function finish(env, id, query, cookieHeader, base, orgLookup = null) {
     const e = (emails || []).find((x) => x.primary && x.verified) || (emails || []).find((x) => x.verified);
     if (!e)
       throw fail(403, "your GitHub account has no verified email");
-    return { email: e.email, verified: true, name: user.name || user.login };
+    return { email: e.email, verified: true, name: user.name || user.login, app: p.app ? 1 : 0 };
   }
   const d = await discover(c);
   const t = await postForm(d.token_endpoint, { grant_type: "authorization_code", code, redirect_uri, client_id: c.id, client_secret: c.secret, code_verifier: p.verifier });
@@ -36,7 +36,7 @@ async function finish(env, id, query, cookieHeader, base, orgLookup = null) {
   const aud = [].concat(cl.aud || []);
   if (trim(cl.iss || "") !== trim(c.issuer) || !aud.includes(c.id) || !(cl.exp * 1e3 > Date.now()) || cl.nonce !== p.nonce)
     throw fail(403, "the ID token failed validation");
-  return { email: cl.email, verified: cl.email_verified === true || cl.email_verified === "true", name: cl.name, wid: isOrg ? p.id.slice(4) : void 0 };
+  return { email: cl.email, verified: cl.email_verified === true || cl.email_verified === "true", name: cl.name, wid: isOrg ? p.id.slice(4) : void 0, app: p.app ? 1 : 0 };
 }
 __name(finish, "finish");
 __name2(finish, "finish");

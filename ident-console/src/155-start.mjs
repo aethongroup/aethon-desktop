@@ -1,4 +1,4 @@
-async function start(env, id, base, org = null) {
+async function start(env, id, base, org = null, app = false) {
   const c = org || providers(env)[id];
   if (!c)
     throw fail(404, "unknown provider");
@@ -13,7 +13,7 @@ async function start(env, id, base, org = null) {
     u = new URL((await discover(c)).authorization_endpoint);
     u.search = new URLSearchParams({ response_type: "code", client_id: c.id, redirect_uri, scope: "openid email profile", state, nonce, code_challenge: await sha256b64u(verifier), code_challenge_method: "S256" }).toString();
   }
-  const body = b64u2(enc2.encode(JSON.stringify({ id: cid, state, nonce, verifier, exp: Date.now() + 6e5 })));
+  const body = b64u2(enc2.encode(JSON.stringify({ id: cid, state, nonce, verifier, exp: Date.now() + 6e5, app: app ? 1 : 0 })));
   const cookie = COOKIE + "=" + body + "." + await mac(env, "oauth:" + body) + "; Path=/auth; Max-Age=600; HttpOnly; Secure; SameSite=Lax";
   return { location: u.toString(), cookie };
 }

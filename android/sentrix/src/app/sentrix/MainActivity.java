@@ -115,7 +115,17 @@ public class MainActivity extends Activity {
       return new WebResourceResponse(ct.split(";")[0].trim(),"utf-8",code,code==200?"OK":"Error",hs,new ByteArrayInputStream(text.getBytes("utf-8")));
     }catch(Exception e2){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}
   }}
- public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
+ public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
+  Uri u=r.getUrl();
+  if("appassets.androidplatform.net".equals(u.getHost())){
+   // The bundled page asks for "/auth/github" as a relative URL, which resolves against this asset
+   // origin and has no server behind it. Point it at the console and say an app started it.
+   String p=u.getPath();
+   if(p!=null&&p.startsWith("/auth/")){openSignIn(SentrixNet.SITE+p+(u.getQuery()==null?"?app=1":"?"+u.getQuery()+"&app=1"));return true;}
+   return false;
+  }
+  try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){}return true;}
+
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
  });web.loadUrl(HOME);
   if(getIntent()!=null&&getIntent().getBooleanExtra("aethon_console_probe",false)){final WebView pv=web;pv.postDelayed(new Runnable(){public void run(){pv.evaluateJavascript("console.log('console-gate probe: this line came from the page')",null);}},3000);}
@@ -149,4 +159,30 @@ private void ownLaunchMark(){
   }
  }catch(Throwable t){}
 }
+  /* A sign-in leaves for the browser and comes back on aethon-ident://auth?token=... The token goes into the
+     page's own storage under the key it reads, so a restart is signed in without another round trip. */
+  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);authReturn(i);}
+  private void authReturn(Intent i){
+   try{
+    Uri d=i==null?null:i.getData();
+    if(d==null||!"aethon-ident".equals(d.getScheme())||!"auth".equals(d.getHost()))return;
+    String t=d.getQueryParameter("token");
+    if(t==null||t.isEmpty())return;
+    final String js="try{localStorage.setItem('sx-key',"+org.json.JSONObject.quote(t)+");}catch(e){}";
+    web.post(new Runnable(){public void run(){web.evaluateJavascript(js,null);web.postDelayed(new Runnable(){public void run(){web.loadUrl(HOME);authReturn(getIntent());}},250);}});
+    Log.i("SENTRIX","sign-in returned to the app");
+   }catch(Throwable e){Log.w("SENTRIX","sign-in return failed: "+e);}
+  }
+  /* Chrome Custom Tabs where Chrome is present, the default browser otherwise: Google refuses an embedded
+     WebView for sign-in, so the page has to leave the app. */
+  private void openSignIn(String url){
+   try{
+    Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+    i.putExtra("android.support.customtabs.extra.EXTRA_ENABLE_INSTANT_APPS",true);
+     i.setPackage("com.android.chrome");
+    startActivity(i);
+   }catch(Exception e){
+    try{Intent i2=new Intent(Intent.ACTION_VIEW,Uri.parse(url));i2.setPackage(null);startActivity(i2);}catch(Exception e2){Log.w("SENTRIX","no browser for sign-in: "+e2);}
+   }
+  }
 }

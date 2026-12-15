@@ -69,12 +69,17 @@ var handler = {
             const r2 = await loginOrg(env, idn2, await config(env, idn2.wid));
             return back("sso=" + encodeURIComponent(r2.token));
           }
+          /* ?app=1 means the Android app started this, so the answer has to go back to the app and not to
+             a browser tab. The flag rides in the sealed state, so a callback cannot claim it: only start()
+             writes that state and it is signed. */
+          const wantsApp = url.searchParams.get("app") === "1";
           if (!path.endsWith("/callback")) {
-            const r2 = await start(env, id, url.origin);
+            const r2 = await start(env, id, url.origin, null, wantsApp);
             return new Response(null, { status: 302, headers: { location: r2.location, "set-cookie": r2.cookie, "cache-control": "no-store" } });
           }
           const idn = await finish(env, id, url.searchParams, request.headers.get("cookie"), url.origin);
           const r = await loginExternal(env, readDoc, writeDoc, idn);
+          if (idn.app) return new Response(null, { status: 302, headers: { location: "aethon-ident://auth?token=" + encodeURIComponent(r.token), "cache-control": "no-store" } });
           return back("sso=" + encodeURIComponent(r.token));
         } catch (e) {
           return back("sso-error=" + encodeURIComponent(e.message || "login failed"));
