@@ -12,9 +12,11 @@ name: Al-Mahdy site deploy
 # has: buildstamp's content id, lint-edits, routegate, smoke, bootguard, the served-bytes comparison and the
 # two 401 assertions. If any of them fails, nothing is uploaded and this job is red.
 #
-# What it needs that it does not have yet: a Cloudflare Pages deploy token for the almahdy-store project, held
-# as the repository secret ALMAHDY_CF_API_TOKEN. Until that exists this workflow stops at the first step with
-# a named reason rather than pretending it deployed something.
+# What it needs: ALMAHDY_REPO_TOKEN, which already exists and is scoped to reading aethongroup/almahdy (measured
+# 2026-12-15: the secret list has it, dated 2026-12-11, and RELEASE_TOKEN is the wrong tool here because it is
+# broader than this needs); and ALMAHDY_CF_API_TOKEN, a Cloudflare Pages deploy token for the almahdy-store
+# project, which does not exist yet. Until the second one does, this workflow stops at its first step with a
+# named reason rather than pretending it deployed something.
 
 on:
   workflow_dispatch:
@@ -43,7 +45,7 @@ jobs:
         id: creds
         env:
           CF: ${{ secrets.ALMAHDY_CF_API_TOKEN }}
-          GH: ${{ secrets.RELEASE_TOKEN }}
+          GH: ${{ secrets.ALMAHDY_REPO_TOKEN }}
         run: |
           set -e
           if [ -z "$CF" ]; then
@@ -51,7 +53,7 @@ jobs:
             exit 3
           fi
           if [ -z "$GH" ]; then
-            echo "COULD-NOT-RUN: secrets.RELEASE_TOKEN is not set, so aethongroup/almahdy cannot be checked out from here."
+            echo "COULD-NOT-RUN: secrets.ALMAHDY_REPO_TOKEN is not set, so aethongroup/almahdy cannot be checked out from here."
             exit 3
           fi
           echo "credentials present"
@@ -67,7 +69,7 @@ jobs:
           repository: aethongroup/almahdy
           ref: main
           path: almahdy
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ secrets.ALMAHDY_REPO_TOKEN }}
 
       - name: The deploy token the script reads, as a file it expects
         env:
