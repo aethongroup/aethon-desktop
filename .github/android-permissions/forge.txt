@@ -5,6 +5,10 @@
 #   the product's decision and this file is the copy; the guard prints the difference instead of
 #   settling it, and nobody edits this list to match an APK without the product saying so.
 # baseline: forge-android-src/AndroidManifest.xml (no FORGE APK has been published, and the build links this manifest directly with aapt2, so the APK carries exactly this list)
+# 2026-12-15: REQUEST_INSTALL_PACKAGES added. The in-app updater (AethonUpdate.java) downloads an APK,
+#   checks its sha256 and opens the system installer; with no permission declared, Android 8 and newer
+#   refused the install and the app showed an update that never happened. Added here, in the manifest, in
+#   forge-android-src/permissions.json and in the manifest check in forge-android.yml together.
 # package: dev.aethongroup.forge
 
 android.permission.ACCESS_COARSE_LOCATION
@@ -17,3 +21,4 @@ android.permission.WRITE_EXTERNAL_STORAGE
 #   of ours keeps running in the background or appears in the notification shade, so the app posts
 #   nothing and does not ask for the permission. The APK published before that commit still has it,
 #   which is what made run 48923193564 refuse this build as an update that would lose a permission.
+android.permission.REQUEST_INSTALL_PACKAGES

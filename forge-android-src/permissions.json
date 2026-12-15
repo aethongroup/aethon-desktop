@@ -1,11 +1,15 @@
 {
   "product": "FORGE",
-  "note": "The one place FORGE's Android permissions are decided. 'declared' is what forge-android-src/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. FORGE links this manifest with aapt2 rather than merging library manifests, so the APK carries exactly this list and there is nothing merged. FINDING, recorded 15 December 2026 and left for the lane that owns FORGE: AethonUpdate.java downloads an update, checks its sha256 and fires ACTION_VIEW with application/vnd.android.package-archive, but no REQUEST_INSTALL_PACKAGES is declared and the build's manifest check pins the list to these six, so the in-app update cannot install on Android 8 or newer. Nothing was changed to hide it; the permission stays absent until this product decides to declare it.",
+  "note": "The one place FORGE's Android permissions are decided. 'declared' is what forge-android-src/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode. FORGE links this manifest with aapt2 rather than merging library manifests, so the APK carries exactly this list and there is nothing merged. 2026-12-15: REQUEST_INSTALL_PACKAGES was added here, in the manifest, in .github/android-permissions/forge.txt and in the hardcoded list in forge-android.yml, all in one change. AethonUpdate.java had been downloading an update, verifying its sha256 and firing ACTION_VIEW with application/vnd.android.package-archive with no permission behind it, so on Android 8 and newer the app said it was updating and nothing happened. This is a decision, not drift: if a later change removes the updater, remove this permission in the same change.",
   "namespace": "dev.aethongroup.forge",
   "declared": [
     {
       "permission": "android.permission.INTERNET",
       "why": "loads the FORGE page the app runs from and reaches the services that page uses, so the app is a working builder rather than a blank screen"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "installs the update the app downloaded itself: the page's update button downloads the new APK, the app checks its sha256 and opens the system installer, which Android 8 and newer refuse from an app that does not declare this"
     },
     {
       "permission": "android.permission.CAMERA",

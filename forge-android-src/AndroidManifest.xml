@@ -6,6 +6,8 @@
          move together. Do not edit the lines below by hand. -->
     <!-- loads the FORGE page the app runs from and reaches the services that page uses, so the app is a working builder rather than a blank screen -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- installs the update the app downloaded itself: the page's update button downloads the new APK, the app checks its sha256 and opens the system installer, which Android 8 and newer refuse from an app that does not declare this -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- takes a photo for the page when a capture or a form asks for the camera, at the moment it is asked for; the camera is optional hardware, so the app installs on a phone without one -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- records a voice note for the page when someone presses record in a form that asks for one, and asks for the microphone at that moment rather than at launch -->
