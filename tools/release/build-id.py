@@ -15,6 +15,19 @@ and an id that hashed itself would depend on itself. Two consequences, both want
 else in the repo cannot move it, and one byte changed inside the web tree always does. A commit cannot
 serve as the id for a tree that stamps the id into itself - the commit carrying the stamp does not
 exist while the deploy runs - which is why the id is the bytes and not the history.
+
+WHICH FLAG IS THE BUILD ID. --from-tree <served dir> is. It walks every git-tracked file under that directory
+with no exclusion list (definition 4), so it answers "what bytes does this tree serve".
+--from-roots <repo root> also prints a build line, and on the same tree it prints a different id: it still
+applies the product's `excluded` list from products.json, which definition 4 stopped using. Measured on
+aethongroup/forge at 93352dc, same tool, same pin:
+  --from-tree public  ->  v13bb264   244 files, _headers and _redirects included
+  --from-roots .      ->  v90b66e5   241 files, version.json, _headers and _redirects dropped
+Both are hashes of the same bytes; the difference is the file set, and _headers/_redirects change what Pages
+serves. So: read --from-roots for its server and deploy lines, which have no other source, and take the build
+id from --from-tree - which is also the mode release-payload.yml's guard compares against. Until product_ids()
+stops passing spec["excluded"], the build line from --from-roots is a definition-2-era number wearing the same
+name as the real one.
 """
 import hashlib, json, os, re, subprocess, sys, urllib.request
 
