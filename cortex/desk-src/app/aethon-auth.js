@@ -99,8 +99,13 @@
     ui.pop.appendChild(ui.mail); ui.pop.appendChild(out); w.appendChild(ui.pop); w.appendChild(ui.btn); document.body.appendChild(w);
     var m = document.createElement('div'); m.className = 'aeth-m'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); if (ar) m.dir = 'rtl';
     m.innerHTML = '<div class="c"><button class="x" aria-label="' + T.close + '">\u00d7</button><h2>' + T.title + '</h2><p>' + T.sub + '</p>' +
-      '<button class="b pri" data-go="1">' + T.e + '</button><div class="or">' + T.or + '</div>' +
-      '<button class="b" data-go="1">' + G + '<span>' + T.g + '</span></button><button class="b" data-go="1">' + H + '<span>' + T.h + '</span></button><small>' + T.note + '</small></div>';
+      /* One button, because there is one sign-in. This modal used to draw "Continue with Google" and
+         "Continue with GitHub" beside "Continue with email", and all three carried data-go="1" into the
+         same signIn(), which takes no argument: pressing Google started the DATUM email sign-in. A button
+         that names a provider and does not use it is worse than no button. They come back when a provider
+         sign-in can actually finish, which needs a credential we do not have yet and a return leg into the
+         app - see tools/android/signin-return/PROVIDER-STATUS.md. */
+      '<button class="b pri" data-go="1">' + T.e + '</button><small>' + T.note + '</small></div>';
     document.body.appendChild(m); ui.modal = m;
     m.addEventListener('click', function (e) { var t = e.target; if (t === m || (t.closest && t.closest('.x'))) { m.classList.remove('o'); return; } if (t.closest && t.closest('[data-go]')) { m.classList.remove('o'); A.signIn(); } });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.classList.remove('o'); });
