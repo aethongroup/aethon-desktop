@@ -73,16 +73,30 @@ jobs:
             exit 3
           fi
           echo "launching: $EXE"
-          ( timeout 180 wine "$EXE" >/tmp/win/run.log 2>&1 & )
+          # The flags are the instrument, not the product: Electron refuses to start where the SUID sandbox
+          # helper is present but unconfigured (the same FATAL our opening-screen workflow hit), and a
+          # GPU-less Xvfb usually needs --disable-gpu as well. Measured 2026-12-15: without them the process
+          # stayed alive for 45 seconds and the root capture held 22 colours - a run that could not tell
+          # "the app did not draw" from "Electron never got to its window".
+          ( timeout 180 wine "$EXE" --no-sandbox --disable-gpu >/tmp/win/run.log 2>&1 & )
           sleep 45
+          # Ask X whether a window is mapped, before deciding anything from pixels: pixels alone cannot tell
+          # an undrawn window from a window that is drawn somewhere this capture is not looking.
+          xwininfo -root -tree > /tmp/win/x-tree.txt 2>&1 || true
+          echo "--- the windows X knows about:"
+          grep -E '^\s+0x[0-9a-f]+ ' /tmp/win/x-tree.txt | head -12 || true
+          MAPPED=$(grep -cE 'Majlis|الحياة|majlis' /tmp/win/x-tree.txt || true)
+          echo "windows whose title names the app: ${MAPPED:-0}"
           import -window root ev/after-launch.png 2>/dev/null || xwd -root -silent 2>/dev/null | convert xwd:- ev/after-launch.png 2>/dev/null || true
           tail -25 /tmp/win/run.log | tee ev/run.log
           SIZE=$(stat -c%s ev/after-launch.png 2>/dev/null || echo 0)
           COLOURS=$(identify -format '%k' ev/after-launch.png 2>/dev/null || echo 0)
           echo "screenshot: $SIZE bytes, ${COLOURS:-0} distinct colour(s)" | tee ev/result.txt
           FAIL=0
-          if [ "$SIZE" -lt 5000 ] || [ "${COLOURS:-0}" -lt 50 ]; then
-            echo "FAIL: the screen shows $SIZE bytes and ${COLOURS:-0} colours - no window was drawn"; FAIL=1
+          if [ "${MAPPED:-0}" -eq 0 ]; then
+            echo "FAIL: X lists no window whose title names the app, so nothing was mapped on the display - this is the window, not the pixels, saying so"; FAIL=1
+          elif [ "$SIZE" -lt 5000 ] || [ "${COLOURS:-0}" -lt 50 ]; then
+            echo "FAIL: a window is mapped (${MAPPED} title(s) name the app) and the screen shows $SIZE bytes and ${COLOURS:-0} colours - the window exists and drew nothing"; FAIL=1
           fi
           if pgrep -f "$(basename "$EXE")" >/dev/null 2>&1; then
             echo "the program is still running after 45s" | tee -a ev/result.txt
