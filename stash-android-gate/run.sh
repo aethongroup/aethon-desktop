@@ -446,6 +446,75 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
 }
 
+open_sheet() { # $1 = the 'sheet open' count before this attempt; opens a format sheet on the link under test
+  # The back row needs a sheet on screen to measure back, and the download's own sheet is gone by the time it
+  # runs. This walks the path a person walks - the Home tab, the URL field, the control that asks the engine
+  # for formats - and names the step that failed, so "no sheet appeared" is never the whole answer.
+  local before now rs i lbl field rc btn
+  before="$1"
+  ui 06c-open-1
+  if ! grep -q 'class="android.widget.EditText"' ev/ui-06c-open-1.xml 2>/dev/null; then
+    for lbl in Home الرئيسية; do
+      if tap_text ev/ui-06c-open-1.xml "$lbl" >/dev/null 2>&1; then
+        note "the app was not on a screen with a URL field, so the gate tapped the $lbl tab"
+        sleep 2
+        ui 06c-open-2
+        break
+      fi
+    done
+  fi
+  [ -f ev/ui-06c-open-2.xml ] || cp ev/ui-06c-open-1.xml ev/ui-06c-open-2.xml 2>/dev/null || true
+  field=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06c-open-2.xml 2>/dev/null | head -1)
+  if [ -z "$field" ]; then
+    note "there is no URL field on the screen even after the Home tab, so no link could be entered (texts: $(audio_rows ev/ui-06c-open-2.xml 2>/dev/null | head -8 | tr '\n' '|'))"
+    return 1
+  fi
+  # The field usually still holds the link this run typed. It is retyped only when the host is not on it,
+  # because typing into a field that already holds the link would produce a URL the engine cannot read.
+  HOST_RE=$(printf '%s' "${URL_HOST:-}" | sed 's/[.]/\\./g')
+  if [ -n "$HOST_RE" ] && grep -q "$HOST_RE" ev/ui-06c-open-2.xml 2>/dev/null; then
+    note "the URL field still holds the link's host ($URL_HOST), so the gate did not retype it"
+  else
+    rc=$(printf '%s' "$field" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+    set -- $rc
+    adb shell input tap "$(( (${1:-0}+${3:-0}) / 2 ))" "$(( (${2:-0}+${4:-0}) / 2 ))" >/dev/null 2>&1
+    sleep 1
+    adb shell input text "$URL_UNDER_TEST"; sleep 2
+    note "the field did not show the host, so the gate tapped the field and typed the link back in"
+  fi
+  btn="${BTN:-}"
+  if [ -z "$btn" ]; then
+    btn=$(audio_rows ev/ui-06c-open-2.xml | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
+  fi
+  if [ -z "$btn" ]; then
+    note "no control whose text reads as download is on the screen, so nothing was tapped to open a sheet"
+    return 1
+  fi
+  if ! tap_text ev/ui-06c-open-2.xml "$btn" >/dev/null 2>&1; then
+    note "the control \"$btn\" is on the screen and its bounds could not be read, so it was not tapped: ${TAP_DIAG:-no diagnostic}"
+    return 1
+  fi
+  note "tapped \"$btn\" to open a sheet on the link already in the field"
+  for i in 1 2 3 4 5 6 7 8; do
+    sleep 3
+    now=$(sheetlog | grep -c 'sheet open' || true)
+    case "${now:-}" in ''|*[!0-9]*) now=0 ;; esac
+    if [ "$now" -gt "$before" ]; then
+      note "the app's own log says a sheet opened ($before -> $now 'sheet open' lines)"
+      return 0
+    fi
+  done
+  ui 06c-open-3
+  rs=$(grep -c 'Choose a format' ev/ui-06c-open-3.xml 2>/dev/null || true)
+  case "${rs:-}" in ''|*[!0-9]*) rs=0 ;; esac
+  if [ "$rs" -gt 0 ]; then
+    note "the app's log gained no 'sheet open' line, but the sheet's own title is in the dump $rs time(s), so a sheet is on screen"
+    return 0
+  fi
+  note "\"$btn\" was tapped and no sheet opened in 24 s: the app's log says $(sheetlog | grep -c 'sheet open') 'sheet open' line(s) in total, against $before before this attempt, and the sheet's own title is in the dump $rs time(s)"
+  return 1
+}
+
 dump_state() { # $1 = what ui() left -> a word for it, never a default standing in for a missing value
   # ui() sets this to exactly one of three values: 1 a dump that landed, 0 uiautomator refused, 2 a
   # photograph standing in for the dump. An empty value is a fourth state - no dump was attempted for
@@ -896,18 +965,27 @@ PY
       unmeasured "the app's stored preferences could not be read after the over-install (root is not available), so whether what the published build had stored survived was not measured"
     else
       if [ "$V4_QUEUE_BEFORE" = yes ]; then
-        if grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
+        # The stored queue is JSON inside an XML attribute, so the link in it is escaped twice over
+        # (&quot; and \/). A plain search for the link could therefore never match, and this arm was dead:
+        # run 49640547156 went red here on a queue that was still stored. The scan that found the queue in
+        # the first place unescapes it the same way, and so does this arm now.
+        if sed 's/&quot;/"/g; s#\\/#/#g' ev/prefs-v4-after.txt 2>/dev/null | grep -qF "$V4_URL"; then
           pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
         else
           # Gone from the queue is not gone. The item may have finished: a completed download leaves the
           # queue on its own, and that is the app working. So the row asks the folder before it calls the
           # upgrade a loss - a file that was not there when the item was queued, and is there now, is the
           # item's own product, and then the queue left because the work was done.
-          adb shell ls -1 /sdcard/Download/STASH 2>/dev/null | tr -d '\r' | grep -v '^$' | sort > ev/v4-folder-after.txt || true
           V4_NEW_FILES=""
-          if [ -s ev/v4-folder-before.txt ]; then
-            V4_NEW_FILES=$(comm -13 ev/v4-folder-before.txt ev/v4-folder-after.txt 2>/dev/null | tr '\n' ' ')
-          fi
+          for _vq in 1 2 3; do
+            adb shell ls -1 /sdcard/Download/STASH 2>/dev/null | tr -d '\r' | grep -v '^$' | sort > ev/v4-folder-after.txt || true
+            V4_NEW_FILES=""
+            if [ -s ev/v4-folder-before.txt ]; then
+              V4_NEW_FILES=$(comm -13 ev/v4-folder-before.txt ev/v4-folder-after.txt 2>/dev/null | tr '\n' ' ')
+            fi
+            [ -n "${V4_NEW_FILES// /}" ] && break
+            [ "$_vq" -lt 3 ] && sleep 10
+          done
           if [ -n "${V4_NEW_FILES// /}" ]; then
             pass "the item left the queue because it finished: $V4_NEW_FILES is in the download folder and was not there when it was queued, so the queue was not lost by the upgrade - the work it described was done"
           else
@@ -1484,62 +1562,13 @@ PYC
       # download - the download starts only when a format row is tapped. If that fails, the row is NOT
       # MEASURED with what the gate read, not a red about an assertion.
       note "no sheet was up when the back press was due, so the gate opens one on purpose before the key"
-      ui 06a-reopen-home
-      REOPEN_BTN="$BTN"
-      if [ -z "$REOPEN_BTN" ]; then
-        REOPEN_BTN=$(grep -o 'text="[^"]*"' ev/ui-06a-reopen-home.xml | sed 's/text="//;s/"$//' \
-              | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
-      fi
-      HOST_RE=$(printf '%s' "${URL_HOST:-}" | sed 's/[.]/\\./g')
-      if [ -n "$HOST_RE" ] && grep -q "$HOST_RE" ev/ui-06a-reopen-home.xml 2>/dev/null; then
-        note "the field still holds the link's host ($URL_HOST), so the gate did not retype it"
-      else
-        RFIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06a-reopen-home.xml 2>/dev/null | head -1)
-        if [ -n "$RFIELD" ]; then
-          RC=$(printf '%s' "$RFIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
-          set -- $RC
-          adb shell input tap "$(( (${1:-0}+${3:-0}) / 2 ))" "$(( (${2:-0}+${4:-0}) / 2 ))" >/dev/null 2>&1
-          sleep 1
-          adb shell input text "$URL_UNDER_TEST"; sleep 2
-          note "the field did not show the host, so the gate tapped the field and typed the link back in"
-        else
-          note "the field did not show the host and no EditText was on the screen, so the link was not retyped"
-        fi
-      fi
       OPENED=0
-      if [ -n "$REOPEN_BTN" ]; then
-        RCOORD=$(python3 - "ev/ui-06a-reopen-home.xml" "$REOPEN_BTN" <<'PY'
-import re, sys
-xml, want = sys.argv[1], sys.argv[2]
-try:
-    s = open(xml, encoding='utf-8', errors='replace').read()
-except OSError:
-    s = ''
-for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
-    if want in m.group(1):
-        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
-        break
-PY
-)
-        set -- $RCOORD
-        adb shell input tap "${1:-0}" "${2:-0}" >/dev/null 2>&1
-        for i in 1 2 3 4 5 6 7 8; do
-          sleep 3
-          if [ "$(sheetlog | grep -c 'sheet open')" -gt "$OPEN_BEFORE" ]; then OPENED=1; break; fi
-        done
-        ui 06a-reopen-sheet
-        RSHEET=$(grep -c 'Choose a format' ev/ui-06a-reopen-sheet.xml 2>/dev/null || true)
-        case "${RSHEET:-}" in ''|*[!0-9]*) RSHEET=0 ;; esac
-        [ "$RSHEET" -gt 0 ] && OPENED=1
-        note "reopening the sheet: tapped \"$REOPEN_BTN\", the app's log now says $(sheetlog | grep -c 'sheet open') open (was $OPEN_BEFORE), and the sheet's own title is in the dump $RSHEET time(s)"
-      else
-        note "no control whose text reads as download was on the screen, so there was nothing to tap to open a sheet"
-      fi
+      if open_sheet "$OPEN_BEFORE"; then OPENED=1; fi
       if [ "$OPENED" = 1 ]; then
         BACK_ROW_MEASURABLE=1
         note "the gate opened a sheet on purpose, so the back row has something to close and is a measurement of the app rather than of an empty screen"
       else
-        unmeasured "no sheet was up when the back press was due and the gate could not open one on purpose (control read as \"${REOPEN_BTN:-none}\", the app's log says ${CLOSED_BEFORE} closed and ${OPEN_BEFORE} open), so whether back closes a sheet was not measured - and the key was not sent, because back with nothing to close exits the app to the launcher"
+        unmeasured "no sheet was up when the back press was due and the gate could not open one on purpose (the app's log says ${CLOSED_BEFORE} closed and ${OPEN_BEFORE} open; the steps it took are named above), so whether back closes a sheet was not measured - and the key was not sent, because back with nothing to close exits the app to the launcher"
         BACK_ROW_MEASURABLE=0
       fi
     else
