@@ -37,6 +37,11 @@
         android:theme="@style/PlayerTheme"/>
     <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
     <service android:name=".AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+    <receiver android:name=".AfterUpdateReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+      </intent-filter>
+    </receiver>
     <provider android:name=".FileProviderLite" android:authorities="com.aethon.stash.files"
         android:exported="false" android:grantUriPermissions="true"/>
   </application>
