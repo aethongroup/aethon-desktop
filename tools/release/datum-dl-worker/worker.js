@@ -520,7 +520,15 @@ function isFallbackName(name) {
   return /(^|[-_.])universal([-_.]|$)/i.test(n) || /(^|[-_.])arm([-_.]|$)/i.test(n);
 }
 
-/* A file built for emulators and x86 tablets is not the file a phone wants. Measured 2026-12-15: the
+/* THE RULE, in one line: for android, the file a phone gets is chosen by what a phone can install, never
+   by the order the provider lists the assets in. A name that carries a version wins a tie; a fallback or
+   an emulator-only file loses one; anything else is decided by those rules and not by upload order. Any
+   new file that lands under a new name must be one of those three, or it becomes the coin toss again.
+   The two failures behind this paragraph were both "a rule that only knew the old name of a thing":
+   stash-universal.apk renamed to stash-arm.apk (2026-12-14) and stash-x86_64.apk arriving beside it
+   (2026-12-15), each of which handed phones a file they could not use.
+
+   A file built for emulators and x86 tablets is not the file a phone wants. Measured 2026-12-15: the
    moment STASH published stash-x86_64.apk beside stash.apk, /latest/stash/android answered with the
    x86_64 file - every .apk scores the same for android, nothing carried a version, and the tie fell to
    whatever order the provider listed them in. A phone that installs that file cannot run it. So an
