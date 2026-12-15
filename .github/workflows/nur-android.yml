@@ -44,6 +44,11 @@ on:
         required: true
         default: 'true'
         type: string
+      allow_unmeasured_rows:
+        description: 'Comma-separated names of gate rows this run may leave unmeasured. Any unmeasured row not named here fails the run, a FAIL is never covered, and the release body lists what was allowed in the gate own words. Empty means no allowance.'
+        required: false
+        default: ''
+        type: string
       allow_permission_drop:
         description: Permissions this release removes on purpose, comma separated (e.g. android.permission.CAMERA). Anything not named here still fails the drift check.
         required: false
@@ -1012,12 +1017,18 @@ jobs:
           # spike follows it. Default is the value the row has always used, so nothing changes unless a
           # run asks.
           RUN_S: ${{ inputs.run_s || '34' }}
+          ALLOW_ROWS: ${{ inputs.allow_unmeasured_rows }}
+          # Where the allowance leaves the rows it allowed, in the gate's own words, for the release body.
+          ALLOW_FILE: ev/allowed-unmeasured.txt
         with:
           # One file, not two commands: the action runs each line of this input as its own sh -c, so a
           # second line would start without the gate's exit code. The wrapper runs the gate and then the
           # NUR lane's verse-continuity row in the same session, and returns the gate's status unless
           # that row measured a real defect.
-          script: bash nur-android-src/gate/gate-and-continuity.sh
+          # The allowance wrapper is what makes "publish with one honest sentence" a thing a workflow
+          # can do rather than a thing a person does by hand: it passes the gate through untouched unless
+          # the gate exited 3, and then only for rows this run named (tools/release/gate-allowance.sh).
+          script: bash tools/release/gate-allowance.sh "$ALLOW_ROWS" -- bash nur-android-src/gate/gate-and-continuity.sh
           audio: 'true'
           # No Play Services on the machine that measures Nur. On 10 Dec the gate's own logcat said why
           # a launch died: "am_kill: [0,5366,com.aethon.nur,0,depends on provider
@@ -1236,6 +1247,14 @@ jobs:
             echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
             echo "signing: $CERT"
           } > "$NOTES"
+          # The gate's own words for whatever this run was allowed to leave unmeasured, if anything. The
+          # file is written by tools/release/gate-allowance.sh; a run that allowed nothing writes nothing
+          # and the body is what it always was.
+          ALLOWED=$(find "$GITHUB_WORKSPACE" -name allowed-unmeasured.txt -type f 2>/dev/null | head -1 || true)
+          if [ -n "$ALLOWED" ] && [ -s "$ALLOWED" ]; then
+            echo "" >> "$NOTES"
+            cat "$ALLOWED" >> "$NOTES"
+          fi
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
           # The candidate APK itself, not the tree it was built from: the signed bytes are what a phone
