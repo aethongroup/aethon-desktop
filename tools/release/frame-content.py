@@ -225,6 +225,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--frame")
     ap.add_argument("--accent", action="append", default=[])
+    ap.add_argument("--profile", choices=["ferry"], help="one product's own accent source and floors, so every caller shares one definition")
     ap.add_argument("--accents-from", help="a stylesheet to read the accents from, with --style")
     ap.add_argument("--style", default="", help="the data-style look whose accents --accents-from reads")
     ap.add_argument("--min-accent", type=int, default=100)
@@ -239,7 +240,17 @@ def main(argv):
     # flat rectangle carry none (630 sampled accent pixels on EON's page, 0 on a splash).
     ap.add_argument("--min-colours", type=int, default=800)
     ap.add_argument("--self-test", action="store_true")
+    ap.set_defaults(min_accent_set=False)
     a = ap.parse_args(argv)
+    if a.profile == "ferry":
+        # FERRY: accents read from the committed page's own stylesheet, floors measured on its 1280x800 frames
+        # (see tools/release/ferry-desktop-open-check.sh for the numbers). A flag given alongside still wins.
+        a.accents_from = a.accents_from or "ferry/page/themes.css"
+        a.style = a.style or "mix"
+        if "--min-accent" not in argv:
+            a.min_accent = 1000
+        if "--min-colours" not in argv:
+            a.min_colours = 300
     if a.self_test:
         return self_test()
     if not a.frame:

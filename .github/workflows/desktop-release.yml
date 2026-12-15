@@ -1579,7 +1579,11 @@ jobs:
           # release's tag. The thing that made a draft look unfindable was GET /releases/tags/<tag>, which
           # answers 404 for a draft while the same release comes back fine under the alias. Resolve a draft
           # by id (gh release view --json databaseId), never through the tag endpoint.
-          git tag "$TAG" >/dev/null 2>&1; TAG_LOCAL_RC=$?
+          # `cmd; rc=$?` is not "ignore the failure" under set -e with an ERR trap: the trap fires on the failing
+          # command and the step dies before the next line reads $?. A tag that already exists makes this exit
+          # 128, and FERRY's android leg publishes its tag first, so this killed the desktop finalize on 2026-12-15
+          # (run 49497009471) - on the one line whose own message says the result is ignored.
+          TAG_LOCAL_RC=0; git tag "$TAG" >/dev/null 2>&1 || TAG_LOCAL_RC=$?
           echo "tag: local 'git tag $TAG' exit $TAG_LOCAL_RC at $(date -u +%H:%M:%SZ)$([ "$TAG_LOCAL_RC" -ne 0 ] && echo ' - ignored: the ref below is what decides' || true)"
           # A tag push that fails for any reason other than "already there" used to be swallowed by a note,
           # and the failure then surfaced three lines later as "tag <tag> doesn't exist in the repo, aborting

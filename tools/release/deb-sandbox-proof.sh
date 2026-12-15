@@ -167,7 +167,11 @@ fi
 SIZE=$(stat -c %s "$EV/frame-first.png")
 # A frame that exists is not a frame that shows anything: an all-black 1280x800 PNG is a few hundred bytes and
 # would pass a size test. The lane's own content checker judges it.
-if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" > "$EV/frame-content.txt" 2>&1; then
+# FERRY's page is amber by day and the shared default is teal, so FERRY is judged by its own profile: accents read
+# from the stylesheet the package was built from, floors measured on its frames. Everyone else: the shared default.
+PROFILE_ARGS=()
+if [ "$PRODUCT" = FERRY ] && [ -f ferry/page/themes.css ]; then PROFILE_ARGS=(--profile ferry); fi
+if ! python3 "$(dirname "$0")/frame-content.py" --frame "$EV/frame-first.png" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then
   echo "FAIL: the window was photographed but the frame has no content in it (see $EV/frame-content.txt):"
   tail -5 "$EV/frame-content.txt" | sed 's/^/  /'
   exit 1

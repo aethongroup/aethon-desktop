@@ -364,7 +364,7 @@ if [ "$INSTALLED" = yes ]; then
       # Colours cannot separate the page from the splash (771 vs 552, one real page frame), so the colour
       # floor is only a flat-field guard (300) and the accent count carries the decision: 1000 sits 10x above
       # the splash and 16x below the page.
-      ACCENT_ARGS=(--accents-from ferry/page/themes.css --style mix --min-accent 1000 --min-colours 300)
+      ACCENT_ARGS=(--profile ferry)
     fi
     if python3 tools/release/frame-content.py --frame "$SHOT" ${ACCENT_ARGS[@]+"${ACCENT_ARGS[@]}"} > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
     tail -2 "$EV/frame-content.txt"
