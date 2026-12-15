@@ -52,6 +52,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The tag this publish goes under, empty meaning the derived name. Set once here so every step that
+    # derives a tag sees the same answer; the first attempt at this input left it unset in the steps and
+    # the guard correctly refused to rewrite the existing tag.
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
