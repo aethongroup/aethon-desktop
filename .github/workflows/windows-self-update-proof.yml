@@ -58,6 +58,16 @@ on:
         description: 'Product label, for the artifact name'
         required: true
         default: 'EON'
+      first_with_updater:
+        # This used to be the literal 1.12.23 in the guard below - EON's first build with an updater - in a
+        # workflow every product uses. On LUCID that literal refuses 1.10.49 as "predates the updater" when
+        # LUCID has had one for dozens of builds, which is a harness saying no to a product that can update.
+        # Left empty, the comparison is not made and the run reads the installed build's own update.log instead
+        # of trusting a number.
+        description: 'The first build of THIS product that carries the updater (empty: do not compare versions)'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -86,8 +96,13 @@ jobs:
           # nothing to press and nothing to write, so the proof would wait out its timeout and report a
           # failure of the app. Measured on 1.12.21, run 49251340138: zero mentions of update.log in the
           # installed archive.
-          FIRST_WITH_UPDATER="1.12.23"
+          FIRST_WITH_UPDATER="${{ inputs.first_with_updater }}"
           FROM="${{ inputs.from_version }}"
+          if [ -z "$FIRST_WITH_UPDATER" ]; then
+            echo "no first-with-updater version was given for ${{ inputs.label }}, so the starting build is not refused on its number; the run will read the installed build's own update.log to say whether it carries the updater at all"
+            echo "starting build $FROM (no version guard for this product)"
+            exit 0
+          fi
           LOWEST=$(printf '%s\n%s\n' "$FIRST_WITH_UPDATER" "$FROM" | sort -V | head -1)
           if [ "$LOWEST" != "$FIRST_WITH_UPDATER" ]; then
             echo "COULD-NOT-RUN: the starting build $FROM predates the updater. The first build that carries it is $FIRST_WITH_UPDATER, and a build older than that has no update code to press and writes no update.log, so this proof would time out and blame the app for a build that cannot update at all."
