@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""One assertion per generation: the page and the version documents must cover the feed.
+
+This exists because of 2026-12-13 13:10 EET. A generation (build.json commit ba4ff85b, feed stamp
+2026-12-13T11:00:29Z) published a page carrying nine product rows while the feed carried a build row
+for the tenth, ALMAHDY, and a worker answering /version with 503 {"error":"incomplete"} for forge,
+eon, cortex, alhayat and almahdy. Ten minutes later the next generation (6864277a, 11:10:30Z) had all
+ten rows and clean version documents. The six-hourly link sweep happened to be running and caught it;
+that was luck. A page that silently loses a product is the failure he would notice first, so it is
+asserted here, every time a generation lands, and cheaply: one page, one feed, one build stamp and one
+request per advertised product. The link and route sweep stays in datum-dl-check.py as the backstop.
+
+Exit 0 when everything the feed carries is on the page and named by the worker.
+Exit 1 with one line per fault.
+Exit 3 when the source itself cannot be read, so a broken run is never a green.
+"""
+import json, re, sys, time, urllib.error, urllib.request
+
+BASE = "https://datum-dl.pages.dev"
+WORKER = "https://aethon-dl.aethongroup.workers.dev"
+# The expected set is DERIVED from the feed, not a fixed list. A fixed list of ten names could not notice
+# an eleventh product: it went green by construction, which is the instrument defining the truth instead of
+# measuring it (measured 2026-12-15: the feed went from 14 to 15 products and this check did not move).
+# Every product that carries build rows must either have a page row or be listed here with the reason it
+# does not; anything else fails, so a person decides rather than a list deciding for them. The reasons
+# below are main's, given 2026-12-15 23:02 EET, not mine.
+NOT_ON_PAGE = {
+    "alhayat-room": "a client's app - the building-materials yard's own app, built for someone else; not a DATUM product and never on the company site",
+    "cortex-full": "a build variant of CORTEX, not a separate product: same product, larger payload",
+    "ferry": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
+    "orion": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
+    "stash": "a real DATUM product, deliberately not on the site yet; adding a product to the company site is his decision and he has not made it",
+}
+EXPECTED = []
+SLUG = {}   # filled from the feed: the page label is the product key, upper-cased
+
+
+def fetch(url, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": "page-version-check", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, r.read().decode("utf-8", "replace")
+
+
+def main():
+    cb = int(time.time())
+    fails, could_not_run = [], []
+
+    try:
+        _, html = fetch(f"{BASE}/?cb={cb}")
+    except Exception as e:
+        print(f"COULD-NOT-RUN: the page could not be read ({e})")
+        return 3
+
+    try:
+        _, build = fetch(f"{BASE}/build.json?cb={cb}")
+        stamp = json.loads(build)
+        print(f"SOURCE: build.json commit {stamp.get('commit', 'unknown')[:8]} "
+              f"generated {stamp.get('generated', 'unknown')} generator {stamp.get('generator', 'unknown')}")
+    except Exception as e:
+        print(f"COULD-NOT-RUN: build.json could not be read ({e}), so this run cannot say which generation it judged")
+        return 3
+
+    try:
+        _, feed_raw = fetch(f"{BASE}/versions.json?cb={cb}")
+        feed = json.loads(feed_raw)
+    except Exception as e:
+        print(f"COULD-NOT-RUN: the feed could not be read ({e})")
+        return 3
+
+    feed_rows = {}
+    for prod, body in (feed.get("products") or {}).items():
+        rows = {plat: row for plat, row in ((body or {}).get("platforms") or {}).items()
+                if isinstance(row, dict) and row.get("state") == "build"}
+        if rows:
+            feed_rows[prod] = rows
+    print(f"FEED: generated {feed.get('generated', 'unknown')} | {sum(len(v) for v in feed_rows.values())} "
+          f"build row(s) over {len(feed_rows)} product(s)")
+
+    # A heading match is on letters and digits only. The page writes the product names as a person reads
+    # them ("Al-Hayat", "LUCID AI") while this list holds the feed's slugs ("ALHAYAT", "LUCID"), and a
+    # literal match called a row that is plainly on the page a missing row: measured 2026-12-15 17:28 EET,
+    # "FAIL page: no row for ALHAYAT" against a page whose heading is Al-Hayat, repeated every generation
+    # for an hour and a half. Normalising both sides is the fix; the direction of the error it removes is
+    # "row present but spelled differently", never "row missing".
+    def _norm(s):
+        return re.sub(r"[^a-z0-9]", "", s.lower())
+    headings = {_norm(h) for h in re.findall(r"<h[23][^>]*>(.*?)</h[23]>", html, re.I | re.S)}
+    # Derived from the feed, so an eleventh product fails this check the first time it appears
+    # instead of being invisible to a fixed list.
+    EXPECTED = [p.upper() for p in sorted(feed_rows) if p not in NOT_ON_PAGE]
+    SLUG.clear(); SLUG.update({p: p for p in feed_rows})
+    print(f"EXPECTED: {len(EXPECTED)} of {len(feed_rows)} feed product(s) must have a page row | "
+          f"{len(NOT_ON_PAGE)} excluded with a reason")
+
+    shown = {p for p in EXPECTED
+             if any(_norm(p) in h for h in headings)
+             or re.search(r"<h2[^>]*>([^<]* )?" + p, html, re.I)}
+    for p in EXPECTED:
+        if p in shown:
+            continue
+        slug = SLUG.get(p, p.lower())
+        carried = len(feed_rows.get(slug, {}))
+        fails.append(f"FAIL page: no row for {p}" +
+                     (f", while the feed carries {carried} build row(s) for {slug}" if carried else ""))
+
+    # The path that matters is the one the updaters use: /version/<product>/<os>, with the OS in the
+    # path. Measured 2026-12-13 13:38 EET: all 27 product/platform pairs answer 200 on both
+    # aethon-dl.aethongroup.workers.dev and datum-dl.pages.dev, with the version the feed carries. The
+    # whole-product document /version/<product> answers 503 {"error":"incomplete"} on both hosts, and
+    # nothing in the fleet reads it - an assertion on that path would have called a working updater
+    # broken, which is what this probe did until it was corrected here.
+    served_ok = {}
+    for label in EXPECTED:
+        slug = SLUG.get(label, label.lower())
+        if slug not in feed_rows:
+            continue
+        for plat, row in sorted(feed_rows[slug].items()):
+            try:
+                code, body = fetch(f"{WORKER}/version/{slug}/{plat}?cb={cb}", timeout=25)
+                doc = json.loads(body or "{}")
+            except urllib.error.HTTPError as e:
+                code = e.code
+                try:
+                    doc = json.loads(e.read().decode() or "{}")
+                except Exception:
+                    doc = {}
+            except Exception as e:
+                could_not_run.append(f"COULD-NOT-MEASURE: /version/{slug}/{plat} could not be read ({e})")
+                continue
+            if code != 200:
+                fails.append(f"FAIL version {label}/{plat}: the updater's own path answered {code} "
+                             f"while the feed carries {row.get('tag')} - error {doc.get('error') or 'unknown'}")
+                continue
+            served_ok[(slug, plat)] = True
+            served = doc.get("version") or doc.get("tag") or ""
+            stated = row.get("version") or row.get("tag") or ""
+            if served and stated and str(served) != str(stated):
+                fails.append(f"FAIL version {label}/{plat}: the updater is told {served} while the feed "
+                             f"carries {stated}")
+
+    # The aggregate document is printed, and it stops being informational the moment its own claim
+    # disagrees with what the per-platform paths serve: a document that calls a platform failed while
+    # that platform answers 200 is telling a lie about itself. Measured 2026-12-13 before the worker
+    # fix: /version/forge called all seven platforms failed while every /version/forge/<os> answered 200.
+    for label in EXPECTED:
+        slug = SLUG.get(label, label.lower())
+        if slug not in feed_rows:
+            continue
+        try:
+            code, body = fetch(f"{WORKER}/version/{slug}?cb={cb}", timeout=25)
+            doc = json.loads(body or "{}")
+        except urllib.error.HTTPError as e:
+            # A 503 is an answer, and its body is the claim to compare. Only a body that cannot be
+            # parsed leaves this unmeasured.
+            code = e.code
+            try:
+                doc = json.loads(e.read().decode() or "{}")
+            except Exception:
+                could_not_run.append(f"COULD-NOT-MEASURE: /version/{slug} answered {code} with a body that is not JSON")
+                continue
+        except Exception as e:
+            could_not_run.append(f"COULD-NOT-MEASURE: /version/{slug} could not be read ({e})")
+            continue
+        claims = set(doc.get("failed") or []) | set(doc.get("absent") or [])
+        for plat, entry in (doc.get("platforms") or {}).items():
+            if isinstance(entry, dict) and entry.get("error"):
+                claims.add(plat)
+        wrong = [plat for plat in claims if served_ok.get((slug, plat))]
+        if wrong:
+            fails.append(f"FAIL aggregate /version/{slug} disagrees with its own per-platform answers: it "
+                         f"calls {', '.join(sorted(wrong))} unavailable or failed while "
+                         f"/version/{slug}/<os> serves each of them")
+        elif code != 200:
+            print(f"INFO whole-product /version/{slug} answers {code} ({doc.get('error') or 'unknown'}); "
+                  f"no per-platform answer contradicts it")
+
+    for line in could_not_run:
+        print(line)
+    if fails:
+        for line in fails:
+            print(line)
+        return 1
+    if could_not_run:
+        return 3
+    print(f"OK {len(shown)} of {len(EXPECTED)} product rows present, every advertised product's version "
+          f"document answers clean, {len(feed_rows)} product(s) with build rows in the feed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
