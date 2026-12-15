@@ -66,6 +66,12 @@ jobs:
           Xvfb :99 -screen 0 1280x900x24 >/tmp/win/xvfb.log 2>&1 &
           sleep 2
           wineboot -u >/tmp/win/wineboot.log 2>&1 || true
+          # A crash under Wine used to open winedbg's "Program Error" dialog and block, so the run reported
+          # "X lists no window whose title names the app" and lost the reason: measured 2026-12-15, the tree
+          # held winedbg's dialog and an "Unhandled exception 0x80000003" with no backtrace anywhere. With the
+          # dialog off, Wine prints the exception and its backtrace to stderr and exits, which is the difference
+          # between "nothing was mapped" and "the app died at this address".
+          wine reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f >/dev/null 2>&1 || true
           EXE=$(find /tmp/win -iname "$EXE_NAME" -not -path '*resources*' | head -1)
           if [ -z "$EXE" ]; then
             echo "COULD-NOT-RUN: no $EXE_NAME inside the zip, so there was nothing to launch"
@@ -93,7 +99,14 @@ jobs:
           COLOURS=$(identify -format '%k' ev/after-launch.png 2>/dev/null || echo 0)
           echo "screenshot: $SIZE bytes, ${COLOURS:-0} distinct colour(s)" | tee ev/result.txt
           FAIL=0
-          if [ "${MAPPED:-0}" -eq 0 ]; then
+          # The app's own death comes first: an exception is a fact about the build, and reading the window list
+          # afterwards would describe the debugger's dialog as the screen.
+          if grep -qaE 'Unhandled exception' /tmp/win/run.log 2>/dev/null; then
+            echo "--- the app died under Wine:"
+            grep -aA 25 -E 'Unhandled exception' /tmp/win/run.log | head -30 | tee -a ev/run.log
+            echo "FAIL: $(basename "$EXE") died under Wine with an unhandled exception before it mapped a window - the exception and, when Wine printed one, its backtrace are above. This is the build failing on this Wine, not the window list failing to see it."
+            FAIL=1
+          elif [ "${MAPPED:-0}" -eq 0 ]; then
             echo "FAIL: X lists no window whose title names the app, so nothing was mapped on the display - this is the window, not the pixels, saying so"; FAIL=1
           elif [ "$SIZE" -lt 5000 ] || [ "${COLOURS:-0}" -lt 50 ]; then
             echo "FAIL: a window is mapped (${MAPPED} title(s) name the app) and the screen shows $SIZE bytes and ${COLOURS:-0} colours - the window exists and drew nothing"; FAIL=1
