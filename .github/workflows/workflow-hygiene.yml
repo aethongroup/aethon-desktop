@@ -1851,6 +1851,28 @@ jobs:
       - name: No release is created from a guard that cannot tell absent from unreadable
         run: python3 tools/ci/lint-release-guard.py
 
+  no-has-selector:
+    name: No unguarded :has() in a stylesheet this fleet ships
+    # A WebView older than Chrome 105 does not fail to match a :has() selector, it refuses to parse it, and a
+    # stylesheet drops a rule it cannot parse: the rule is silently dead on those devices with no error
+    # anywhere but a console nobody reads. CORTEX proved it on a device on 2026-12-15 and moved its six; EON's
+    # eleven moved onto a class the same day (aa491301). The debt file names what is left and only shrinks -
+    # an entry whose finding is gone fails the run, so the row cannot outlive the defect.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The rule still catches a planted :has(), and a @supports guard is not a finding
+        if: always()
+        run: node tools/release/no-has-selector.mjs --self-test
+      - name: No unguarded :has() outside the named debt
+        if: always()
+        run: node tools/release/no-has-selector.mjs
+
   release-stamp:
     name: The stamp reader measures the page, and names the file it read
     # ORION 0.5.4's linux and mac legs failed with "carries more than one build stamp: ... f74c6e0ac03b"

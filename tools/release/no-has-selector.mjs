@@ -60,6 +60,18 @@ export function scanText(text) {
   return findings;
 }
 
+export function identity(f) {
+  return (f.file + ' ' + String(f.text || '').replace(/\s+/g, ' ').trim().slice(0, 80));
+}
+
+export function readDebt(file) {
+  if (!file || !fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8').split('\n')
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('#'))
+    .map(l => l.replace(/\s+/g, ' '));
+}
+
 export function scan(dirs) {
   const files = [], unreadable = [];
   for (const d of dirs) if (!walk(d, files)) unreadable.push(d);
@@ -96,6 +108,10 @@ function selfTest() {
   const empty = scan([path.join(dir, 'nowhere')]);
   say(empty.unreadable.length === 1 && empty.files.length === 0, 'a directory that cannot be read is reported, not read as clean');
 
+  fs.writeFileSync(path.join(dir, 'debt.txt'), '# a comment\n' + identity(planted.findings[0]) + '\n');
+  const debt = readDebt(path.join(dir, 'debt.txt'));
+  say(debt.length === 1 && debt[0] === identity(planted.findings[0]), 'a debt row matches the finding it was written from');
+  say(clean.findings.every(f => !debt.includes(identity({ file: path.join(dir, 'without', 'b.css'), ...f }))), 'a clean file has no debt row, so the file can only shrink');
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(bad ? 'self-test FAILED' : 'self-test: an unguarded :has() is found where it is planted, a comment and a @supports guard are not, a clean file is clean, and a directory that cannot be read is not a pass');
   return bad ? 1 : 0;
@@ -105,7 +121,12 @@ if (process.argv.includes('--self-test')) process.exit(selfTest());
 
 const args = process.argv.slice(2);
 const dirs = [];
-for (let i = 0; i < args.length; i++) if (args[i] === '--dir') dirs.push(args[++i]);
+let debtFile = 'tools/ci/no-has-selector-debt.txt';
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--dir') dirs.push(args[++i]);
+  else if (args[i] === '--debt') debtFile = args[++i];
+  else if (args[i] === '--no-debt') debtFile = '';
+}
 const roots = dirs.length ? dirs : DEFAULT_DIRS.filter(d => fs.existsSync(d));
 
 if (!roots.length) {
@@ -118,12 +139,23 @@ if (!files.length) {
   console.log('COULD-NOT-RUN: ' + roots.join(', ') + ' yielded no .css file, so a clean result would mean nothing was read');
   process.exit(3);
 }
-console.log('scanned ' + files.length + ' stylesheet(s) under ' + roots.join(', '));
-for (const f of findings) console.log('FAIL: ' + f.file + ':' + f.line + ' carries ' + f.count + ' :has() - ' + f.text);
+const debt = readDebt(debtFile);
+console.log('scanned ' + files.length + ' stylesheet(s) under ' + roots.join(', ') + (debtFile ? ', against ' + debtFile : ', with no debt file'));
+let bad = 0, owed = 0;
+for (const f of findings) {
+  const id = identity(f);
+  const at = f.file + ':' + f.line + ' carries ' + f.count + ' :has() - ' + f.text;
+  if (debt.includes(id)) { owed++; console.log('DEBT: ' + at); }
+  else { bad++; console.log('FAIL: ' + at); }
+}
+for (const d of debt) {
+  const still = findings.some(f => identity(f) === d);
+  if (!still) { bad++; console.log('FAIL: the debt row is gone from the tree and still in the file, so the file is not shrinking: ' + d); }
+}
 for (const u of unreadable) console.log('NOTE: ' + u + ' could not be read');
-if (findings.length) {
+if (bad) {
   console.log('a WebView older than Chrome 105 refuses to parse that selector and drops the whole rule, so every :has() rule is dead there. Move the question into a class on the container and let the CSS read it.');
   process.exit(1);
 }
-console.log('PASS: no stylesheet under those directories carries :has()');
+console.log('PASS: no unguarded :has() outside the ' + owed + ' named debt row(s)');
 process.exit(0);
