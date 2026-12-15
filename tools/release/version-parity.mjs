@@ -40,7 +40,11 @@ export const PRODUCTS = {
   // the feed served 1.12.17 and 1.0.122.
   forge: { desk: ['forge-desktop-v'], mac: ['forge-mac-v', 'forge-desktop-v'], android: ['forge-android-v', 'forge-v'], web: ['forge-web-v'] },
   eon: { desk: ['eon-desktop-v'], mac: ['eon-mac-v', 'eon-desktop-v'], android: ['eon-android-v'], web: ['eon-web-v'] },
-  lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v', 'lucid-desktop-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
+  // lucid-desktop-mac-v joins the mac list here in the same push that added it to the router: the feed's
+  // mac row was resolving from it while parity did not know the family, so the parity self-test refused
+  // the generation and the download page could not deploy. Deriving this table from the router's own
+  // PRODUCTS is the real fix and is parked; this line is what unblocks the page tonight.
+  lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v', 'lucid-desktop-mac-v', 'lucid-desktop-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
   ident: { desk: ['ident-v', 'sentrix-v'], mac: ['ident-mac-v', 'sentrix-mac-v', 'ident-v', 'sentrix-v'], android: ['ident-android-v', 'sentrix-android-v'], web: ['ident-web-v', 'sentrix-web-v'] },
   prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
   // omniverse-desktop-v is here because the router declares it retired for cortex/desk and cortex/mac
