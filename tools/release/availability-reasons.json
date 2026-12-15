@@ -11,8 +11,8 @@
     "of this product by decision or by release policy. code and kind carry the finer classification, and",
     "release_defect marks a published release that should have carried an asset and did not."
   ],
-  "measured": "2026-12-11",
-  "source": "platform-availability-decisions, 98 cells checked against the feed snapshot of 2026-12-11T01:34:40.799Z",
+  "measured": "2026-12-15",
+  "source": "platform-availability-decisions. This table holds 31 cells, and its provenance is not one date: alhayat-room's seven and STASH's six were re-measured on 2026-12-15 at 22:28Z against the live router (/version/<product>/<os> on aethon-dl.aethongroup.workers.dev), which is why the room's seven were removed and STASH's six were kept; every other cell still carries the 2026-12-11 measurement against the feed snapshot of 2026-12-11T01:34:40.799Z and has not been checked since. The per-product note says which is which: a product listed in _remeasured was checked tonight, and anything absent from it is 2026-12-11 evidence.",
   "products": {
     "ident": {
       "unavailable": {}
@@ -313,5 +313,15 @@
       }
     }
   },
-  "_note_alhayat_room": "alhayat-room's seven declarations said 'No build of Al-Hayat Room has been published yet.' Measured 2026-12-15 22:28Z: the router answers 1.5.22 for windows, linux and linux-deb, 1.5.12 for android, no_asset for mac and mac-intel (the desktop release carries no macOS asset), and not_available for web. So the sentence was false for four cells and the wrong sentence for three, and the declarations are removed rather than left to win over builds that exist - the same repair IDENT web got on 2026-12-14."
+  "_note_alhayat_room": "alhayat-room's seven declarations said 'No build of Al-Hayat Room has been published yet.' Measured 2026-12-15 22:28Z: the router answers 1.5.22 for windows, linux and linux-deb, 1.5.12 for android, no_asset for mac and mac-intel (the desktop release carries no macOS asset), and not_available for web. So the sentence was false for four cells and the wrong sentence for three, and the declarations are removed rather than left to win over builds that exist - the same repair IDENT web got on 2026-12-14.",
+  "_remeasured": {
+    "2026-12-15T22:28Z": {
+      "against": "the live router, /version/<product>/<os> for each of the thirteen cells",
+      "products": [
+        "alhayat-room",
+        "stash"
+      ],
+      "result": "alhayat-room: seven declarations removed (four answered builds, two answered no_asset for a desktop release with no macOS asset, web answered not_available). stash: six kept (five answered no_release, web answered not_available)."
+    }
+  }
 }
