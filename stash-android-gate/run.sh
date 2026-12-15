@@ -1098,31 +1098,6 @@ fi
 : "${HOME_READY:?the Home-screen check never set HOME_READY, so the URL step cannot know which screen it is about}"
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
-FIELD=""
-[ "$HOME_READY" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
-if [ "$HOME_READY" != yes ]; then
-  note "the URL step was skipped: the app was not confirmed back on Home, and tapping coordinates read off a different screen is exactly the fault this gate exists to catch"
-elif [ -z "$FIELD" ]; then
-  unmeasured "no text field was on $HOME_DUMP, the screen the URL step was about to type into, so no URL was entered and no download was attempted; that screen's own texts were: $(audio_rows "$HOME_DUMP" 2>/dev/null | head -10 | tr '\n' '|')"
-else
-  B=$(printf '%s' "$FIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
-  set -- $B
-  X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
-  adb shell input tap "$X" "$Y"; sleep 2
-  # A direct media URL, deliberately: on 9 Dec this run tapped "Get formats", the engine was asked,
-  # and yt-dlp came back with "Sign in to confirm you're not a bot" because YouTube refuses the
-  # runner's IP. That measured YouTube's wall, not the app's download, so the pipeline - engine,
-  # naming, save path, landed file - is measured against a file that cannot bot-wall us.
-  # YouTube needing a sign-in from a shared network is a separate, known limitation.
-  # 5 MB, not 1 MB: the 1 MB sample was fetched and written in 13 s on 9 Dec, which is shorter than one
-  # 5 s poll, so the progress check never had a percentage to see and failed a download that had
-  # already finished. Five times the bytes keeps a percentage on screen for several polls and still
-  # finishes well inside the 120 s wait below.
-  # The URL is an input now. On 9 December this gate tried a real YouTube link and yt-dlp answered
-  # "Sign in to confirm you're not a bot": that measured YouTube's wall against the runner's IP, not the
-  # app. Whether the app can download from a service is the only question that matters for a downloader,
-  # so the gate takes the link from the run and names the host it used in its evidence, and the default
-  # stays the direct MP4 so an ordinary dispatch still measures the pipeline.
   # The app's own updater card sits over Home when a newer build is published: on 15 December the dump read
   # "Version 1.1.5 is ready|STASH 1.1.5|CANCEL|INSTALL" and the URL step found no field at all, so the run
   # reported NOT MEASURED about a screen the card was covering. Dismissed here, before anything is read - the
@@ -1149,6 +1124,31 @@ PYC
     fi
   fi
 
+FIELD=""
+[ "$HOME_READY" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
+if [ "$HOME_READY" != yes ]; then
+  note "the URL step was skipped: the app was not confirmed back on Home, and tapping coordinates read off a different screen is exactly the fault this gate exists to catch"
+elif [ -z "$FIELD" ]; then
+  unmeasured "no text field was on $HOME_DUMP, the screen the URL step was about to type into, so no URL was entered and no download was attempted; that screen's own texts were: $(audio_rows "$HOME_DUMP" 2>/dev/null | head -10 | tr '\n' '|')"
+else
+  B=$(printf '%s' "$FIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  set -- $B
+  X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
+  adb shell input tap "$X" "$Y"; sleep 2
+  # A direct media URL, deliberately: on 9 Dec this run tapped "Get formats", the engine was asked,
+  # and yt-dlp came back with "Sign in to confirm you're not a bot" because YouTube refuses the
+  # runner's IP. That measured YouTube's wall, not the app's download, so the pipeline - engine,
+  # naming, save path, landed file - is measured against a file that cannot bot-wall us.
+  # YouTube needing a sign-in from a shared network is a separate, known limitation.
+  # 5 MB, not 1 MB: the 1 MB sample was fetched and written in 13 s on 9 Dec, which is shorter than one
+  # 5 s poll, so the progress check never had a percentage to see and failed a download that had
+  # already finished. Five times the bytes keeps a percentage on screen for several polls and still
+  # finishes well inside the 120 s wait below.
+  # The URL is an input now. On 9 December this gate tried a real YouTube link and yt-dlp answered
+  # "Sign in to confirm you're not a bot": that measured YouTube's wall against the runner's IP, not the
+  # app. Whether the app can download from a service is the only question that matters for a downloader,
+  # so the gate takes the link from the run and names the host it used in its evidence, and the default
+  # stays the direct MP4 so an ordinary dispatch still measures the pipeline.
   URL_UNDER_TEST="${STASH_VIDEO_URL:-https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4}"
   URL_HOST=$(printf '%s' "$URL_UNDER_TEST" | sed -n 's#^[a-z]*://\([^/]*\)/.*#\1#p')
   note "the URL this run downloads is on ${URL_HOST:-an unreadable host}: $URL_UNDER_TEST"
