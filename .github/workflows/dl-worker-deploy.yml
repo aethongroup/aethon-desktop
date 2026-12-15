@@ -476,6 +476,15 @@ jobs:
           # red on a regeneration the fleet's own queue had eaten. Read the group first; if one is already
           # queued or running, rely on that one and add no arrival.
           echo "waiting on: the downloads-page regeneration this step reuses or dispatches; the run it picks is printed below, and this step gives up after 10 minutes rather than holding the deploy group"
+          # The wait has a budget, not just a step timeout. Measured 2026-12-15 on run 49625441505: the
+          # regeneration this step followed sat queued for about nine minutes and was then cancelled by a
+          # newer arrival, so the verdict call had no time left and the step died on its own 10-minute
+          # timeout with "Error: The action ... has timed out" - no verdict line at all, which is the one
+          # outcome the three states exist to prevent. Eight minutes of waiting leaves two for the verdict
+          # and the annotations, and every loop below asks the budget before it sleeps again.
+          STEP_START=$SECONDS
+          STEP_BUDGET=480
+          left() { echo $(( STEP_BUDGET - (SECONDS - STEP_START) )); }
           inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
             --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
           if [ -n "$inflight" ]; then
@@ -497,6 +506,10 @@ jobs:
           fi
           CONCLUDED=0
           for i in $(seq 1 40); do
+            if [ "$(left)" -le 120 ]; then
+              echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded when this step's wait budget ran out ($(left)s left of ${STEP_BUDGET}s), so whether the two stores agree was not measured. This is a wait that ran out, not the publisher failing and not the door failing."
+              exit 3
+            fi
             # The read gets its own ceiling. A `gh` call with no timeout is the other way this step can hang:
             # the loop below counts forty tries, but a single try that never returns never reaches the count.
             s=$(timeout 60 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' || echo "unreadable/-")
@@ -510,7 +523,7 @@ jobs:
                 # edge-deploy exists", the page itself landed, and this line was read as a failure.
                 echo "the page and feed regeneration was cancelled ($s): a newer arrival took the edge-deploy slot, which is the queue working rather than a publisher that failed. Asking whether a newer generation replaced it, and following that run if it is still going."
                 rc=0
-                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
+                VERDICT_WAIT_SECONDS=$(left) SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
                 cat /tmp/page-verdict.txt
                 bash tools/release/gate-exit.sh "the publisher run this page names" "$rc" /tmp/page-verdict.txt || exit $?
                 if [ "$rc" != 0 ]; then exit 1; fi
@@ -523,7 +536,7 @@ jobs:
             # words: it leaves the job with 3 so the next person reads "nobody has looked yet" rather
             # than hunting a red in the publisher. Measured 2026-12-12: a queued run was reported as
             # "FAIL: run ... could not be read (no conclusion)".
-                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
+                VERDICT_WAIT_SECONDS=$(left) SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
                 cat /tmp/page-verdict.txt
                 # Through the adapter, so a verdict of 3 - the run could not be read, or was still queued -
                 # is NOT VERIFIED with the verdict's own sentence rather than a red step. The adapter maps
