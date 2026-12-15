@@ -27,8 +27,11 @@ h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.01em; }
 .sub { color: var(--dim); font-size: 13px; margin: 0 0 20px; }
 h2 { font-size: 15px; margin: 22px 0 6px; letter-spacing: .02em; }
 p, li { font-size: 14px; color: var(--ink); opacity: .92; }
-ul { padding-inline-start: 20px; margin: 6px 0; }
+ul { padding-left: 20px; padding-right: 0; margin: 6px 0; }
 li { margin: 3px 0; }
 .note { font-size: 12.5px; color: var(--dim); border-top: 1px solid var(--line); margin-top: 22px; padding-top: 14px; }
 code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 6px; }
 html[dir="rtl"] body { direction: rtl; }
+
+/* the same indent on the other side, for the Arabic pages */
+html[dir="rtl"] ul { padding-left: 0; padding-right: 20px; }

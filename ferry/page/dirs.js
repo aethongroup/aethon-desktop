@@ -126,7 +126,12 @@
     var video = document.createElement('video');
     video.setAttribute('playsinline', '');
     video.muted = true;
-    box.appendChild(video);
+    /* The square is made by a wrapper with padding, not by aspect-ratio: the phone's WebView is
+     * older than that property and would collapse the video to nothing. */
+    var vwrap = document.createElement('div');
+    vwrap.className = 'vidwrap';
+    vwrap.appendChild(video);
+    box.appendChild(vwrap);
     var note = el('div', 'scan-note', T('scanHint'));
     box.appendChild(note);
     var close = el('button', 'dr-btn dr-btn-ghost scan-close', T('cancel'));

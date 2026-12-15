@@ -989,7 +989,9 @@ html.theme-light .rd-ring .dial-ticks line { stroke: var(--ink-faint); }
 /* the scanner: a full-screen sheet with the camera in it, closed by the button or the backdrop */
 .scan-ov { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 120; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 20px; }
 .scan-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
-.scan-box video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-lg); background: #000; }
+.scan-box .vidwrap { position: relative; width: 100%; padding-bottom: 100%; }
+.scan-box video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;
+  border-radius: var(--r-lg); background: #000; }
 .scan-note { color: #eaf6f7; font-size: 13px; text-align: center; }
 .scan-close { background: rgba(255,255,255,.12); color: #eaf6f7; border-color: transparent; }
 
