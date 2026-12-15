@@ -28,6 +28,16 @@ on:
         required: false
         default: ''
         type: string
+      release_tag:
+        description: >
+          Optional. The tag this publish goes under. Empty means the derived name, stash-android-v<version>.
+          Set it only to republish bytes that are already correct under a tag that already exists: a tag is
+          never rewritten, so a build that needs a different release gets a different tag, even when the old
+          one is minutes old. The APK's own versionName is unchanged by this - it states what it states.
+        required: false
+        default: ''
+        type: string
+
 permissions:
   contents: write
   actions: read
@@ -225,7 +235,15 @@ jobs:
           set -euo pipefail
           VNAME='${{ inputs.version_name }}'
           VCODE='${{ inputs.version_code }}'
-          TAG="stash-android-v$VNAME"
+          TAG="${RELEASE_TAG:-stash-android-v$VNAME}"
+          # A tag is never rewritten. Measured 2026-12-15: stash-android-v1.1.0 had its Android asset
+          # replaced under the existing tag, 99,241,409 bytes became 55,757,823 with a different hash, and
+          # every recorded hash for that tag became wrong - the feed refused, correctly. So an existing tag
+          # stops this step before anything is uploaded, and the fix is a new tag, never a new upload.
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "FAIL: $TAG already exists - a tag is never rewritten. Republish under a new tag (release_tag), never by replacing bytes under this one."
+            exit 1
+          fi
           SIZE=$(stat -c%s "$APK_PATH")
           SHA=$(cut -d' ' -f1 /tmp/apk.sha256)
           NOTES=$(mktemp)
@@ -346,7 +364,7 @@ jobs:
           set -euo pipefail
           VNAME='${{ inputs.version_name }}'
           VCODE='${{ inputs.version_code }}'
-          TAG="stash-android-v$VNAME"
+          TAG="${RELEASE_TAG:-stash-android-v$VNAME}"
 
           # The code the pointer carries is the one the APK's own manifest states. A guessed code is a
           # phone that never updates, because the pointer then looks older than what is installed.
@@ -441,7 +459,7 @@ jobs:
             "") echo "FAIL: DL_WORKER_HOST is empty after stripping the scheme, so the door was not read"; exit 1;;
             */*) echo "FAIL: DL_WORKER_HOST does not reduce to a bare host: [$DL_WORKER_HOST]"; exit 1;;
           esac
-          TAG="stash-android-v${{ inputs.version_name }}"
+          TAG="${{ inputs.release_tag || format('stash-android-v{0}', inputs.version_name) }}"
           LOC=$(curl -sSI --max-time 20 "https://$DOOR/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
           echo "/latest/stash/android -> ${LOC:-<no location>}"
           case "$LOC" in
