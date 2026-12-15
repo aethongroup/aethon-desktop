@@ -78,18 +78,17 @@ rotation_word() {  # portrait | landscape | unknown, from the input system's own
   esac
 }
 
-bar_state() {  # visible | hidden | unknown, from the window manager's own record of the navigation bar window
+bar_state() {  # visible | hidden | unknown - the window manager's record first, the app's own insets second
   # The dump is written to a file first and the awk reads the file. The awk exits on its first match, and with
   # `adb | tr | awk ... exit` that exit closes the pipe, `tr` takes SIGPIPE, pipefail turns it into 141 and the
-  # whole script dies - which is exactly what happened on run 48959443349: the bars row printed its heading and
-  # the run ended with "exit 141 at line 1668, in: BAR_BEFORE=$(bar_state)". A reader of a file kills nobody.
+  # whole script dies - which is exactly what happened on run 48959443349: the bars row printed its heading
+  # and the run ended with "exit 141 at line 1668, in: BAR_BEFORE=$(bar_state)". A reader of a file kills nobody.
   local f=/tmp/orion-bar-dump.txt
   # THE DUMP IS RETRIED, AND AN EMPTY ONE SAYS SO. On 2026-12-14 this row reported "the window manager gave no
   # readable NavigationBar window" and the parse was not the problem: the same awk prints true on the dump the
-  # same run kept in ev/safe-dumpsys-windows.txt (line 157 "Window #6 Window{7cd86c9 u0 NavigationBar0}:", line
-  # 204 "isVisible=true"). What failed was the read - a dump that came back short or empty, with nothing in the
-  # log saying which. Three attempts, and a short dump is named as a read that did not happen rather than left
-  # to look like a window manager with no navigation bar.
+  # same run kept in ev/safe-dumpsys-windows.txt. What failed was the read - a dump that came back short or
+  # empty, with nothing in the log saying which. Three attempts, and a short dump is named as a read that did
+  # not happen rather than left to look like a window manager with no navigation bar.
   local i n=0
   for i in 1 2 3; do
     adb shell dumpsys window 2>/dev/null | tr -d '\r' > "$f" || true
@@ -99,23 +98,51 @@ bar_state() {  # visible | hidden | unknown, from the window manager's own recor
   done
   if [ "${n:-0}" -le 20 ]; then
     echo "=== the window manager's dump was ${n:-0} line(s) after three attempts, so its answer is not a reading" >&2
+    echo "unknown"
     return 0
   fi
-  awk '
+  # READING 1: the NavigationBar window's own isVisible field, as the words the rest of this file compares
+  # against. Until 2026-12-15 this printed the raw field - "true" or "false" - while every caller compared it
+  # with visible|hidden, so the bars row could never pass and always reported NOT MEASURED. Run 49437069419
+  # shows it: "the navigation bar, from the window manager, before the swipe: false", a reading that had
+  # arrived and was thrown away, and exit 3 for the whole run behind it. A reader and its callers have to
+  # speak the same words; the mapping belongs here, where the words are chosen.
+  local raw
+  raw=$(awk '
     /Window #[0-9]+ Window\{.*NavigationBar/ { inbar = 1; next }
     inbar && /isVisible=/ {
       for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub(/^isVisible=/, "", $i); print $i; exit }
     }
     inbar && /^\s*$/ { inbar = 0 }
-  ' "$f" 2>/dev/null || true
-  if [ -z "$(awk '/Window #[0-9]+ Window\{.*NavigationBar/ {print "found"; exit}' "$f" 2>/dev/null || true)" ]; then
-    echo "=== the dump is ${n} line(s) and names no NavigationBar window; what it says about the bar:" >&2
-    grep -m3 -i 'navigationbar' "$f" 2>/dev/null | cut -c1-200 | sed 's/^/      /' >&2 || true
-  fi
-  # No `| head -1` after the awk: awk exits on the first match, so head would have nothing to cut, and
-  # under pipefail a head that closes the pipe kills the writer with SIGPIPE - the whole script then dies
-  # with exit 141 the moment this helper is first called. That is what happened on run 48949462393: the bars
-  # row printed its heading and the run ended, with no line saying why.
+  ' "$f" 2>/dev/null || true)
+  case "$raw" in
+    true)  echo "visible"; return 0 ;;
+    false) echo "hidden";  return 0 ;;
+  esac
+  # Reading 1 did not answer. Print the dump it read - the bar's own window block, not the whole file - so the
+  # next reader can see what the window manager actually said instead of being told "false".
+  echo "=== reading 1 (the window manager's NavigationBar window) gave '${raw:-nothing}' in a ${n}-line dump; the dump's own record of the bar:" >&2
+  awk '/Window #[0-9]+ Window\{.*NavigationBar/ {p=1} p {print "      "$0; c++} p && /isVisible=/ {exit}' "$f" 2>/dev/null | cut -c1-200 >&2 || true
+  grep -m3 -i 'navigationbar' "$f" 2>/dev/null | cut -c1-200 | sed 's/^/      /' >&2 || true
+  # READING 2: the app's own inset values. A gesture-navigation image need not have a NavigationBar window at
+  # all, and "there is no such window" is not a measurement of whether the bar is up. The wrapper prints what
+  # the platform told it on every inset pass ("insets status=.. nav=.."), which is the same fact from the side
+  # that always answers, so the row reads that before it gives up.
+  local ins
+  ins=$(adb logcat -d -s ORION:I 2>/dev/null | grep -o 'insets status=[a-z]* nav=[a-z]*' | tail -1 || true)
+  case "$ins" in
+    *nav=true*)
+      echo "=== reading 2 answered from the app's own insets: '${ins}' - the navigation bar is shown, so it is back" >&2
+      echo "visible"; return 0 ;;
+    *nav=false*)
+      echo "=== reading 2 answered from the app's own insets: '${ins}' - the navigation bar is not shown" >&2
+      echo "hidden"; return 0 ;;
+  esac
+  # Neither reading answered: say which ones were tried and what each of them said, so the row reports a
+  # measurement that did not happen rather than a state of the phone.
+  echo "=== reading 2 (the app's own insets line, 'insets status=.. nav=..') gave '${ins:-nothing}'" >&2
+  echo "=== neither reading could say whether the navigation bar is up: reading 1 '${raw:-nothing}', reading 2 '${ins:-nothing}'" >&2
+  echo "unknown"
 }
 mode_word() {  # phone | desktop | empty - the shell's own answer, from the up line it prints beside what=
   # mode= is emitted on the shell's up line ("up now=273 fp=121 what=desktop mode=phone"), not on the layout=
@@ -174,6 +201,33 @@ tap_report() {  # <label> <pattern> [wait-seconds]
     4) echo "  tap: $label - PRESSED AND THE SCREEN DID NOT ANSWER: $(printf '%s\n' "$out" | grep -m1 'still on screen' || echo 'the match survived the wait')" ;;
     *) echo "  tap: $label - COULD NOT RUN (exit $rc): $(printf '%s\n' "$out" | head -1)" ;;
   esac
+  return "$rc"
+}
+tap_until() { # <label> <pattern> <attempts> [wait-seconds] -> 0 when a tap landed, otherwise the last code
+  local label="$1" pat="$2" tries="${3:-6}" wait="${4:-10}" i rc=0 out="" last=""
+  # A tap that landed means the dialog is gone. Trying again can only report "nothing on screen matches"
+  # about a dialog this gate has already pressed, and that is what run 49437069419 printed: the camera
+  # dialog appeared and the first tap answered it (line 1197 "tapping 'Allow ORION to take pictures and
+  # record video?'"), the permission came back granted (line 1204 "perm android.permission.CAMERA -> 0",
+  # line 1205 "page permission answered true") and the row PASSED - behind five "NOTHING MATCHED" lines
+  # from the loop's remaining attempts. Those lines are a correct measurement of a dialog that is no
+  # longer there, and they read as a dialog that never appeared. A loop that cannot tell the two apart
+  # teaches everyone to skip the line, which is how a real missing dialog gets ignored later.
+  #
+  # Each attempt's sentence is captured rather than printed, so that a run where nothing lands says it
+  # once with the count instead of six times, and a run where the first tap lands prints that one line
+  # and nothing else.
+  for i in $(seq 1 "$tries"); do
+    rc=0
+    out=$(tap_report "$label" "$pat" "$wait" 2>&1) || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      printf '%s\n' "$out"
+      return 0
+    fi
+    last="$out"
+    [ "$i" -lt "$tries" ] && sleep 3
+  done
+  echo "  tap: $label - NOTHING LANDED in ${tries} attempt(s). The last attempt said: $(printf '%s' "$last" | sed -n 's/^ *tap: [^-]* - //p' | tail -1)"
   return "$rc"
 }
 
@@ -2138,7 +2192,7 @@ BAR_BEFORE=$(bar_state)
 echo "  the navigation bar, from the window manager, before the swipe: ${BAR_BEFORE:-no record of it}"
 case "$BAR_BEFORE" in
   visible|hidden) : ;;
-  *) echo "  NOT MEASURED: the window manager gave no readable NavigationBar window (${BAR_BEFORE:-nothing}), so whether the app can give the bars back was not measured"
+  *) echo "  NOT MEASURED: neither reading answered before the swipe (bar_state said '${BAR_BEFORE:-nothing}'), so whether the app can give the bars back was not measured - the two readings it tried, and what each said, are printed above"
      NM=1 ;;
 esac
 # No `${BAR_BEFORE:-}` fallback on this comparison. tools/ci/lint-defaulted-inputs.py names the shape:
@@ -2168,7 +2222,7 @@ if [ -n "$BAR_BEFORE" ] && { [ "$BAR_BEFORE" = visible ] || [ "$BAR_BEFORE" = hi
         hidden)
           verdict_fail "a swipe up from the bottom edge inside the gesture zone (from ($SX,$SY0) to ($SX,$SY1) on a ${DW}x${DH} display) did not bring the navigation bar back: the window manager still reports it hidden, so a person on a phone has no system control to reach" ;;
         *)
-          echo "  NOT MEASURED: the window manager gave no readable NavigationBar window after the swipe (${BAR_AFTER:-nothing}), so whether the bar came back was not measured"
+          echo "  NOT MEASURED: neither reading answered after the swipe (bar_state said '${BAR_AFTER:-nothing}'), so whether the bar came back was not measured - the two readings it tried, and what each said, are printed above"
           NM=1 ;;
       esac ;;
   esac
@@ -2212,10 +2266,7 @@ if [ "$ASKED" != yes ]; then
 fi
 adb shell screencap -p /sdcard/orion-av-prompt.png || true
 adb pull /sdcard/orion-av-prompt.png ev/orion-6-av-prompt.png || true
-for i in $(seq 1 6); do
-  tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10 || true
-  sleep 3
-done
+tap_until 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 6 10 || true
 ANSWERED=no
 for i in $(seq 1 8); do
   if adb logcat -d -s ORION:I | grep -qE 'page permission answered true|page permission granted'; then ANSWERED=yes; break; fi
@@ -2299,11 +2350,10 @@ done
 adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
 MIC_TAP=0
 if [ "$MASKED" = yes ]; then
-  for i in $(seq 1 6); do
-    tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10 || MIC_TAP=$?
-    [ "$MIC_TAP" = 0 ] && break
-    sleep 3
-  done
+  # This is the microphone's dialog. It used to be labelled "the camera permission dialog", so the log of
+  # a run whose camera passed and whose microphone was asked a minute later showed two camera lines and no
+  # microphone one (run 49437069419, line 1214).
+  tap_until 'the microphone permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 6 10 || MIC_TAP=$?
 fi
 # A dialog still on screen here means this harness never answered Android, so the microphone bridge was
 # not measured. It must not come out the other side looking green: the row says so and the run ends as
