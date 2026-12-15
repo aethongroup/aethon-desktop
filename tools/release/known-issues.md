@@ -4,6 +4,45 @@ Product defects that are not release blockers. Each one names what was observed,
 still unknown, so a later cut can pick it up without re-deriving it.
 
 
+## 1,034 translated values sit where their app cannot read them (measured 2026-12-15)
+
+`tools/release/i18n_misplaced_sweep.mjs` counts a value that is in a pack file and unreachable by the reader, in
+four shapes: shadowed (a duplicate key, so the last one wins and the earlier translation is gone), non-string (an
+object or array where the reader expects a string), orphan (a key the English reference does not carry, so no code
+path ever asks for it), and stray (a non-English literal outside the dictionary object). The tool had never
+finished a run - it threw `refKeysSet is not defined` on the first product - so this is the first measurement of
+the class, and the numbers are the tool's first real output.
+
+Measured on the tree at `55ee3321`:
+
+| product | packs | rows | shadowed | non-string | orphan | stray | reference |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CORTEX desk | 104 | 488 | 56 | 0 | 432 | 0 | 1,156 keys, 114 of them in packs and not in the reference |
+| CORTEX site | 104 | 488 | 56 | 0 | 432 | 0 | the same 1,156 |
+| PRISM | 97 | 57 | 0 | 0 | 57 | 0 | 633 keys, 1 in the packs and not in it |
+| LUCID | 105 | 1 | 0 | 0 | 0 | 1 | its English pack carries 0 keys while the packs carry 332 |
+| EON | 97 | 0 | 0 | 0 | 0 | 0 | no English pack, so no reference |
+
+The two CORTEX rows are one key space counted twice: `cortex/desk-src/app/i18n` (.js) and
+`cortex/site-src/public/i18n` (.json) carry the same locales and the same keys. Its 488 rows are 432 orphan rows
+over 95 distinct keys in 80 locales, plus 56 shadowed rows from a single key - "The new version is not available
+yet..." - written twice in each of 56 packs.
+
+Checked against the files, not only against the tool: the sample orphan key is absent from `en.json` (`has(key)`
+is false), and the sample shadowed key appears twice in `af.json`.
+
+Reproduce:
+
+    node tools/release/i18n_misplaced_sweep.mjs --json /tmp/misplaced.json
+
+Deliberately not a gate. A run that reds with 1,034 rows on its first day teaches everyone to skip it, so no
+workflow calls it yet. Wire it into `i18n-source-gate.yml` when the count is small enough that one new finding is
+visible; until then this table is the count, and this file is where it moves.
+
+Not known yet: which of the 95 orphan keys a person would keep (an orphan can as easily be a key the code should
+be asking for as one to delete), and whether LUCID's empty English pack is a defect in the pack or in how the
+sweep finds it.
+
 ## 134 release jobs write their release with the repository's default token (measured 2026-12-15)
 
 `tools/ci/org-gate-scripts.py` rule `release-write-on-default-token` fires on a job that runs `gh release
