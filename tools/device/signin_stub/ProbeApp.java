@@ -161,8 +161,15 @@ public class ProbeApp extends Application {
                 // stylesheets, scripts and fonts. Counting those made the first version of this guard
                 // fire on the app itself (run 49559357303), which would have been a guard that reports
                 // a defect every time it runs - as useless as one that never fires.
-                if (host != null && !PRODUCT_HOST.equals(host) && !APP_HOST.equals(host)
-                        && !"127.0.0.1".equals(host)) {
+                // The provider host is only local for the paths this client answers itself: the two
+                // shared scripts and the authorize leg. Any other path on it is a request to the real
+                // provider, and that is exactly the leak the count exists to catch - excluding the host
+                // outright hid it, and the run then printed "0" while the exchange went to production
+                // (runs 49554881390 and 49563784070).
+                boolean servedHere = PRODUCT_HOST.equals(host) && path != null
+                        && ("/datum-oauth.v1.js".equals(path) || "/datum-account.js".equals(path)
+                            || path.startsWith("/api/auth/oauth/datum/authorize"));
+                if (host != null && !servedHere && !APP_HOST.equals(host) && !"127.0.0.1".equals(host)) {
                     Log.i(TAG, "SIGNIN-STUB EGRESS to " + host + (path == null ? "" : path));
                 }
                 if (!PRODUCT_HOST.equals(host) || path == null) return super.shouldInterceptRequest(view, request);
