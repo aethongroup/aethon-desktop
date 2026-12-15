@@ -32,11 +32,14 @@ for name in z.namelist():
     except Exception as e:
         print("unreadable %s in %s" % (e.__class__.__name__, name)); raise SystemExit
     # The class names are a LIST of the products' own updater classes, not one product's: LUCID's plugin,
-    # the SelfUpdater some builds carry, and Al-Hayat's own com.datum.alhayat.Updater. Measured 2026-12-14:
-    # every Al-Hayat APK, including the 2.5.0 fixture this file used as its "no updater" case, carries
-    # Lcom/datum/alhayat/Updater; with checkUpdate, so the list without it answered "carries no updater code"
-    # for a build that can update itself - and that refusal, not a tap, is what stopped the in-app proof.
-    for cls in (b"LucidUpdatePlugin", b"SelfUpdater", b"Lcom/datum/alhayat/Updater;"):
+    # the SelfUpdater some builds carry, Al-Hayat's own com.datum.alhayat.Updater, and NUR's own
+    # com.aethon.nur.Updater. Measured 2026-12-14: every Al-Hayat APK, including the 2.5.0 fixture this file
+    # used as its "no updater" case, carries Lcom/datum/alhayat/Updater; with checkUpdate, so the list without
+    # it answered "carries no updater code" for a build that can update itself - and that refusal, not a tap,
+    # is what stopped the in-app proof. Measured 2026-12-15 on the published nur-android-v1.0.8 APK: its dex
+    # carries Lcom/aethon/nur/Updater; and REQUEST_INSTALL_PACKAGES, so without it the same wrong refusal
+    # would have been made about NUR, which can update itself.
+    for cls in (b"LucidUpdatePlugin", b"SelfUpdater", b"Lcom/datum/alhayat/Updater;", b"Lcom/aethon/nur/Updater;"):
         if cls in blob:
             print("present %s" % cls.decode()); raise SystemExit
 print("absent")
@@ -103,6 +106,27 @@ PY
   else
     echo "FAIL: an APK whose dex carries the class - exit $rc, said: $(printf '%s' "$out" | tail -1)"; FAILS=$((FAILS+1))
   fi
+  # NUR's own updater class, in a case of its own: a product added to the list above is only taught to the
+  # reader until something asserts the reader names it. The NUR APK is 161 MB, so it is not a fixture here;
+  # the case plants the class in a dex member the same way planted fault 2 plants LUCID's, and asserts the
+  # answer names NUR's class rather than merely exiting 0.
+  CASES=$((CASES+1))
+  python3 - "$FIX" "$T/nur.apk" <<'PY'
+import sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w") as b:
+    for it in a.infolist():
+        if it.filename.endswith(".dex"):
+            continue
+        b.writestr(it, a.read(it.filename))
+    b.writestr("classes98.dex", b"\x00dex\n035\x00Lcom/aethon/nur/Updater;\x00")
+PY
+  out=$(bash "${BASH_SOURCE[0]}" "$T/nur.apk" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'aethon/nur/Updater'; then
+    echo "PASS: an APK whose dex carries com.aethon.nur.Updater is accepted (exit 0, named it)"
+  else
+    echo "FAIL: an APK whose dex carries NUR's updater class - exit $rc, said: $(printf '%s' "$out" | tail -1)"; FAILS=$((FAILS+1))
+  fi
   # planted fault 3: bytes that are not an APK are "could not look", never "it has none"
   CASES=$((CASES+1))
   printf 'not an apk\n' > "$T/text.apk"
@@ -124,6 +148,6 @@ PY
 R=$(read_dex "$1")
 case "$R" in
   present\ *) echo "updater: $R - $1 can update itself"; exit 0 ;;
-  absent)     echo "COULD-NOT-RUN: $1 carries no updater code (no LucidUpdatePlugin, no SelfUpdater in any dex), so no tap in it could ever move the version"; exit 3 ;;
+  absent)     echo "COULD-NOT-RUN: $1 carries no updater code (none of LucidUpdatePlugin, SelfUpdater, com.datum.alhayat.Updater or com.aethon.nur.Updater in any dex), so no tap in it could ever move the version"; exit 3 ;;
   *)          echo "COULD-NOT-RUN: could not read $1 - ${R#unreadable }"; exit 3 ;;
 esac
