@@ -53,14 +53,49 @@ echo "installed helper: $SB owner $OWNER mode $MODE"
 # holding, the proof says so instead of a note somewhere claiming it was fine.
 [ "$OWNER" = root:root ] || { echo "FAIL: $SB is owned by $OWNER, so a 4755 helper is a SUID binary an ordinary user can replace - worse than the 0755 this fix was written for"; exit 1; }
 
+# Which command does this package actually install?
+#
+# This used to be `awk '{print $1}'` on the desktop entry's Exec line, which reads "/opt/Al-Hayat" out of
+# Exec=/opt/Al-Hayat Room/al-hayat-room and then reports COULD-NOT-RUN because a directory is not a
+# command. Measured 2026-12-15 on run 49571721827: the linux leg of the Al-Hayat Room desktop release
+# exited 3 for a package that had installed perfectly, and the finalize job behind it then had no asset
+# to publish. A name with a space in it is not an edge case; it is this product.
+#
+# So the desktop entry is only a hint. The package's own file list is the answer: dpkg -L names every
+# file it installed, and the command is the executable one it puts in a bin directory.
+resolve_app_bin() { # resolve_app_bin <desktop-entry-or-empty> <package-or-empty>
+  local desk=$1 pkg=$2 exec_line cand f
+  if [ -n "$desk" ]; then
+    exec_line=$(grep -m1 '^Exec=' "$desk" 2>/dev/null | sed 's/^Exec=//' || true)
+    # Field codes (%U, %F, %i...) are not part of the command.
+    exec_line=$(printf '%s' "$exec_line" | sed 's/[[:space:]]*%[a-zA-Z]//g')
+    # A quoted command keeps its spaces; an unquoted one is the whole line, because the path itself may
+    # carry spaces. Both are tried as a path before falling back to the package.
+    for cand in "$(printf '%s' "$exec_line" | sed 's/^["'"'"']//; s/["'"'"']$//')" "$(printf '%s' "$exec_line" | sed 's/^["'"'"']//; s/["'"'"']$//' | cut -d' ' -f1)"; do
+      [ -n "$cand" ] && [ -x "$cand" ] && { printf '%s\n' "$cand"; return 0; }
+    done
+  fi
+  if [ -n "$pkg" ]; then
+    dpkg -L "$pkg" 2>/dev/null | while IFS= read -r f; do
+      case "$f" in
+        */chrome-sandbox|*.so|*.so.*|*.pak|*.bin|*/locales/*|*/resources/*) continue ;;
+      esac
+      if [ -f "$f" ] && [ -x "$f" ]; then printf '%s\n' "$f"; break; fi
+    done | head -1
+    return 0
+  fi
+  return 0
+}
+
 DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
-BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true)
+PKG=$( [ -n "$DESK" ] && dpkg -S "$DESK" 2>/dev/null | cut -d: -f1 | head -1 || true)
+BIN=$(resolve_app_bin "$DESK" "$PKG")
 # Two different things were one line: a package that names no command, and a runner that does not have the
 # command the package names. The first is a defect in the package; the second is this machine, and the fleet's
 # scheme says so - 0 pass, 1 fail, 3 could-not-measure. It used to exit 1 for both, so a runner without the
 # app installed reported the package as broken.
-[ -n "$BIN" ] || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none})"; exit 1; }
-command -v "$BIN" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the package names $BIN, which is not installed on this machine, so whether it launches was not measured"; exit 3; }
+[ -n "$BIN" ] || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none}, package: ${PKG:-unknown})"; exit 1; }
+[ -x "$BIN" ] || { echo "COULD-NOT-RUN: the package names $BIN, which is not installed on this machine, so whether it launches was not measured"; exit 3; }
 echo "launching $BIN from $DESK, with no --no-sandbox"
 
 DISPNUM=${DISPNUM:-97}
