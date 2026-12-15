@@ -389,3 +389,65 @@ html[dir="ltr"] .composer #input{direction:ltr;text-align:left}
 .composer #webChip{order:2}
 .composer #input{order:3}
 .composer .send-group{order:4}
+
+/* ---- Lift: the button treatment he picked, carried into LUCID's own palette ----
+   A filled gradient, a dark label, a real shadow; pressed it drops 3px and the shadow collapses to a
+   tight one; disabled it is flat and dim with no shadow at all.
+
+   Action buttons only. Nav items, chips, swatches and list rows keep their own look: the geometry and
+   the behaviour travel, the colour does not - LUCID stays violet, Al-Hayat stays mint. Secondary
+   buttons (ghost) stay secondary; making every control a filled button would flatten the hierarchy
+   that tells a person which one commits something. */
+:root{
+  --lift-a:#8B6DFF;
+  --lift-b:#6C4BF0;
+  --lift-ink:#0D0A1A;
+  --lift-1:0 8px 18px rgba(108,75,240,.42), 0 2px 4px rgba(8,6,20,.38);
+  --lift-1-press:0 2px 6px rgba(108,75,240,.30), 0 1px 2px rgba(8,6,20,.30);
+}
+html[data-theme="light"]{
+  --lift-a:#9B80FF;
+  --lift-b:#7350F5;
+  --lift-1:0 8px 18px rgba(115,80,245,.30), 0 2px 4px rgba(30,26,60,.18);
+  --lift-1-press:0 2px 6px rgba(115,80,245,.22), 0 1px 2px rgba(30,26,60,.16);
+}
+.lift,
+.confirm-row button.primary,
+.ota-go,
+#permAllow{
+  background:linear-gradient(180deg,var(--lift-a),var(--lift-b));
+  color:var(--lift-ink);
+  border:0;
+  font-weight:800;
+  box-shadow:var(--lift-1);
+  transform:translateY(0);
+  transition:transform 90ms ease, box-shadow 90ms ease, filter 90ms ease;
+}
+.lift:hover:not(:disabled):not([disabled]),
+.confirm-row button.primary:hover:not(:disabled),
+.ota-go:hover:not(:disabled),
+#permAllow:hover:not(:disabled){ filter:brightness(1.04); }
+.lift:active:not(:disabled):not([disabled]),
+.confirm-row button.primary:active:not(:disabled),
+.ota-go:active:not(:disabled),
+#permAllow:active:not(:disabled){
+  transform:translateY(3px);
+  box-shadow:var(--lift-1-press);
+}
+.lift:disabled,
+.lift[disabled],
+.confirm-row button.primary:disabled,
+.ota-go:disabled,
+#permAllow:disabled{
+  background:var(--panel2,#1b1a24);
+  color:var(--muted,#8b8b9a);
+  border:1px solid var(--line,rgba(255,255,255,.08));
+  box-shadow:none;
+  transform:none;
+  filter:saturate(.25);
+  opacity:.65;
+  cursor:default;
+}
+@media (prefers-reduced-motion:reduce){
+  .lift,.confirm-row button.primary,.ota-go,#permAllow{ transition:none; }
+}
