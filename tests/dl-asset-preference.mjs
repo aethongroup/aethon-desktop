@@ -73,6 +73,14 @@ check('android, split listed first', R.bestAsset([...apks].reverse(), 'android')
 check('android, fallback carries the version', R.bestAsset(['stash.apk', 'stash-universal-1.0.15.apk'], 'android'), 'stash.apk');
 check('android, split carries the version', R.bestAsset(['stash-1.0.15.apk', 'stash-universal.apk'], 'android'), 'stash-1.0.15.apk');
 check('a fallback is still the answer when it is the only apk', R.bestAsset(['stash-universal.apk'], 'android'), 'stash-universal.apk');
+// 6. The rename, 2026-12-15. The both-ABI file is now stash-arm.apk, and the rule only knew the word
+//    "universal", so it stopped recognising its own fallback and the door went back to upload order -
+//    measured live: /latest/stash/android answered with the 99 MB file. Both orders are checked, because
+//    the bug WAS the order.
+check('android, renamed fallback first', R.bestAsset(['stash-arm.apk', 'stash.apk'], 'android'), 'stash.apk');
+check('android, renamed fallback last', R.bestAsset(['stash.apk', 'stash-arm.apk'], 'android'), 'stash.apk');
+// The rule must not swallow an arm64 file: arm64 is a real platform choice, not a fallback.
+check('android, arm64 is not a fallback', R.bestAsset(['stash-arm64.apk', 'stash.apk'], 'android'), 'stash-arm64.apk');
 //    A word that merely starts with the same letters is not the fallback token: this pair is decided by
 //    the version rule above, which could only happen if "universally" were not read as a fallback.
 check('a name that merely starts with the word is not a fallback', R.bestAsset(['stash-universally.apk', 'stash-1.0.15.apk'], 'android'), 'stash-1.0.15.apk');

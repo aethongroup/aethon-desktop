@@ -508,7 +508,16 @@ function carriesVersion(name) {
    fallback and twice the bytes. Upload order decided it, which is the same coin toss this function
    already refuses for versioned names. */
 function isFallbackName(name) {
-  return /(^|[-_.])universal([-_.]|$)/i.test(String(name || ""));
+  /* On 2026-12-14 the both-ABI file was renamed from stash-universal.apk to stash-arm.apk, because
+     "universal" was a lie: it carries the two ARM ABIs and an x86_64 device cannot install it. The rule
+     below kept matching only the old word, so the renamed file stopped being recognised as a fallback and
+     the door went back to upload order - measured 2026-12-15, /latest/stash/android still answered with
+     the 99 MB file while stash.apk was 55 MB. A name rule that only knows the old name of a thing is a
+     rule that silently stops working the day the thing is renamed.
+     -arm matches the both-ABI file; arm64 does not, because the word boundary after "arm" is what the
+     expression requires and "arm64" has a digit there. */
+  var n = String(name || "");
+  return /(^|[-_.])universal([-_.]|$)/i.test(n) || /(^|[-_.])arm([-_.]|$)/i.test(n);
 }
 
 function bestAsset(assets, os) {
