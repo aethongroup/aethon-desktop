@@ -91,6 +91,15 @@ const line = JSON.stringify({
   at: new Date().toISOString(),
 });
 fs.mkdirSync(path.dirname(file), { recursive: true });
+/* One line per deployment. Two listener runs can see the same host deployment (measured 2026-12-15: lucid-aethon
+   had two lines for 4120a0d1 from runs 49533801043 and 49533804592), and two lines for one deployment read as two
+   deploys. The line is written only if this deployment id is not already recorded. */
+if (fs.existsSync(file)) {
+  const already = fs.readFileSync(file, 'utf8').split('\n').some((l) => {
+    try { return JSON.parse(l).deployment_id === deploymentId; } catch { return false; }
+  });
+  if (already) { console.log(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
+}
 fs.appendFileSync(file, line + '\n');
 console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (${BY === 'local' ? `local deploy by ${OPERATOR}` : `run ${runId}`}) in ${file}`);
 console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');

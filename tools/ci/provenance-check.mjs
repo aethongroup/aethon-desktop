@@ -143,6 +143,15 @@ async function checkSurface(ctx, s) {
   if (rec.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the record - ${rec.unreadable}` };
   const bad = rec.rows.find((r) => r.__bad);
   if (bad) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${s.record || ctx.recordDefault} line ${bad.__bad} is not JSON: ${bad.__raw}` };
+  /* The boundary is the earliest line in this record, with the run that wrote it - not a constant and not a
+     separate file. A deployment made before the record existed cannot be in it, and calling that a bypass is
+     wrong; a boundary that can be widened by hand would be the hole this check exists to close, so it is
+     derived from the record and printed in the line that uses it. */
+  const allRows = rec.rows.filter((r) => !r.__bad && r.at);
+  const earliest = allRows.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)))[0] || null;
+  if (earliest && host.created && String(host.created) < String(earliest.at)) {
+    return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: the host's newest deployment ${host.id} was made ${host.created}, before this record's earliest line (${earliest.at}, run ${earliest.run_id || 'local'}) - a deployment older than the record cannot be in it, so it is not counted as a bypass` };
+  }
   const rows = rec.rows.filter((r) => r.surface === s.surface);
   const row = rows.find((r) => r.deployment_id === host.id);
   if (!row) {
@@ -166,11 +175,13 @@ function selfTest() {
     { surface: 's-norecord', project: 'p', repo: 'o/r', record: 'missing.jsonl', workflow: 'w.yml' },
     { surface: 's-nohost', project: 'down', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
-    down: null
+    down: null,
+    old: { id: 'dep-ancient', created_on: '2026-12-13T00:00:00Z', deployment_trigger: { metadata: { commit_hash: 'aaaa11112222' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -184,6 +195,7 @@ function selfTest() {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
     http: async (url) => {
       if (url.includes('/pages/projects/down/')) return { ok: false, status: 500, body: 'boom' };
+      if (url.includes('/pages/projects/old/')) return { ok: true, status: 200, body: { result: [hostFor.old] } };
       if (url.includes('/pages/projects/')) return { ok: true, status: 200, body: { result: [hostFor.p] } };
       if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
       if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
@@ -196,7 +208,9 @@ function selfTest() {
     's-pass': 'pass', 's-absent': 'red', 's-norun': 'red', 's-deadrun': 'red',
     's-norecord': 'could-not-run', 's-nohost': 'could-not-run', 's-wrongsha': 'red',
     /* A local deploy is named, not passed: it is a deployment no run proves, and saying so is the point. */
-    's-local': 'could-not-run'
+    's-local': 'could-not-run',
+    /* A deployment older than the record is named with the boundary, not called a bypass. */
+    's-predates': 'could-not-run'
   };
   return { cfg, ctx, expect };
 }
