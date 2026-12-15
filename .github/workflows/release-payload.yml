@@ -152,7 +152,7 @@ jobs:
               [ "$TAGS_RC" -eq 0 ] || { echo "FAIL: the tag list could not be read from origin (git exited $TAGS_RC): $(head -c 200 /tmp/tags.err 2>/dev/null). Nothing was packed."; exit 1; }
               LAST=$(printf '%s\n' "$TAGS" | sed 's#.*refs/tags/##' | grep -oE '[0-9]+$' | sort -n | tail -1 || true)
               [ -n "$LAST" ] || { echo "FAIL: $PRODUCT's payload tags are counted, and no ${PREFIX}<N> tag exists to count from, so this payload would start the counter at 1 under a product that already has payloads"; exit 1; }
-              TAG="${PREFIX}v$(( LAST + 1 ))"
+              TAG="${PREFIX}$(( LAST + 1 ))"
               echo "tag: $TAG (the next counter after $LAST)" ;;
             *)
               TAG=$(printf '%s' "$FMT" | sed "s/{site_build}/$SITE_BUILD/") ;;
