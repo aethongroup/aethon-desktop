@@ -69,12 +69,18 @@ jobs:
     # release feed they read has not changed between them. Two rules, both cheap: never start while a
     # run of this watch is already queued or running, and on a push, not more than one walk an hour.
     # A schedule and a hand dispatch are never skipped.
+    # Named, because an unnamed job with one multi-line step is displayed as "Run set -uo pipefail" and
+    # on 2026-12-15 another lane read run 49480641121's green as the watch having passed when what had
+    # passed was this decision to skip it. A job whose name says what it decides cannot be mistaken for
+    # the walk.
+    name: Do not stack walks on top of each other
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
       - id: decide
+        name: Decide whether this push needs a walk
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
