@@ -3192,3 +3192,33 @@ deletions between them. The cause was mechanical: four files were staged and one
 Rewriting it would have meant a force-push over a commit already published, so the message stays wrong and the
 record is corrected here instead. A wrong message that is documented is a footnote; one that is left silently
 is a trap for whoever runs `git log --stat` and trusts the subject.
+
+## An input-dispatch timeout with the main thread in `nSyncAndDrawFrame` is an emulator render stall, not an app ANR.
+
+Measured 2026-12-15. Run 49507790406 reported an ANR on the exact CORTEX candidate: 5,004 ms waiting for
+`FocusEvent(hasFocus=true)`, with the Android ANR dialog in the screenshot. It looked like a real regression and
+held a publish. The trace said something else:
+
+```
+Subject: Input dispatching timed out (... Waited 5004ms for FocusEvent(hasFocus=true))
+"main" prio=5 tid=1 Native
+  at android.graphics.HardwareRenderer.nSyncAndDrawFrame(Native method)
+  at android.view.ThreadedRenderer.draw -> ViewRootImpl.performDraw -> performTraversals -> doTraversal
+  at android.view.Choreographer.doFrame
+```
+
+The main thread was in the draw path, waiting on the render thread inside libhwui, while a focus event was
+dispatched. That is a frame that took five seconds on a guest with a software renderer. It is not a lock, not a
+JS deadlock, and not something the app chooses.
+
+The test that settles it is interleaved, not a retry for green: three fresh installs of the candidate and three
+of the hash-verified shipped build on one guest, alternating. Run 49509749499 did that - six launches, six PASS,
+no ANR on either side - which says the comparison shows neither a candidate regression nor a shipped defect,
+and that the earlier ANR was the guest.
+
+  An "Input dispatching timed out waiting for FocusEvent" whose trace shows the main thread in
+  `HardwareRenderer.nSyncAndDrawFrame` on a cold API 34 guest is an emulator render stall, not an app ANR.
+  Prove it with interleaved baseline launches before treating it as a regression.
+
+Evidence kept with the verdict: `ev-perms/anr/files/anr_2026-12-15-09-29-39-645` in run 49507790406, and the six
+PASS lines in 49509749499.
