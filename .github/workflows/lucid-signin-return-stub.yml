@@ -65,30 +65,9 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           target: default
-          script: |
-            set +e
-            mkdir -p /tmp/evidence
-            LOG=/tmp/evidence/gate.log
-            : > "$LOG"
-            rc=0
-            # One case at a time, each in its own evidence directory, every word of each in one log so
-            # the adapter can hand the gate's own sentence to the annotation.
-            run_case() {
-              local out="$1"; shift
-              echo "== case $out $*" >> "$LOG"
-              OUT="/tmp/evidence/$out" bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" "$@" >> "$LOG" 2>&1
-              local r=$?
-              tail -n 30 "$LOG"
-              return $r
-            }
-            run_case pass --expect pass --answer script; [ $? -eq 0 ] || rc=1
-            run_case no-token --expect fail --fault no_token --answer script; [ $? -eq 0 ] || rc=1
-            run_case state-mismatch --expect fail --fault state_mismatch --answer script; [ $? -eq 0 ] || rc=1
-            echo "== recorded, not gated: a provider that answers with a 302 instead of a scripted navigation" | tee -a "$LOG"
-            OUT=/tmp/evidence/redirect-shape bash tools/device/signin_stub/run.sh "$RUNNER_TEMP/probe.apk" --expect pass --answer redirect >> "$LOG" 2>&1 \
-              || echo "   (the 302 shape did not deliver the callback: rc=$?)" | tee -a "$LOG"
-            echo "NOT COVERED: the provider exchange, a real DATUM account, a real credential." | tee -a "$LOG"
-            bash tools/release/gate-exit.sh "the sign-in return leg (stub provider)" "$rc" "$LOG" || exit $?
+          # One line: the emulator action runs this through /usr/bin/sh, and a multi-line block with
+          # functions and quoting came back as "Unterminated quoted string" in run 49512582921.
+          script: "bash tools/device/signin_stub/drive.sh \"$RUNNER_TEMP/probe.apk\""
 
       - name: Keep the evidence, whatever happened
         if: always()

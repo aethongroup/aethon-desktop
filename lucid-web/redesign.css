@@ -238,7 +238,10 @@ html[data-theme="light"] .composer.has-text .call-btn{background:#fff !important
 
 /* ---------- the welcome screen ---------- */
 .welcome{gap:12px}
-.welcome .orb-hero{width:104px;height:104px;margin-block-start:6px}
+.welcome .orb-hero{width:120px;height:120px;margin-block-start:6px}
+/* 120 at a phone. 150 is 38% of a 390-wide screen and pushes the five suggestions below the
+   fold on a 667-tall phone, so it is only allowed where there is width for it. */
+@media (min-width:430px){ .welcome .orb-hero{width:150px;height:150px} }
 .welcome h1{font-size:clamp(25px,6.6vw,32px);line-height:1.24;letter-spacing:-.02em;max-width:14ch}
 .welcome p{font-size:14px;line-height:1.65;max-width:36ch;color:var(--doc-muted)}
 .suggest{grid-template-columns:1fr;gap:9px;max-width:520px;margin-top:14px}
