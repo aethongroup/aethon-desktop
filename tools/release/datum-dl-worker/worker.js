@@ -1636,7 +1636,17 @@ var PAGE_PLATFORMS = [
 /* The name a person reads. The document carries a label per product, and three of them are the route
    name in lower case (nur, alhayat, ferry), so those three are named here rather than shown as they
    are filed. A product added later falls back to the document's label, then to its own name. */
-var PAGE_LABELS = { alhayat: "Al-Hayat", nur: "NUR", ferry: "FERRY" };
+var PAGE_LABELS = { alhayat: "Al-Hayat", "alhayat-room": "Al-Hayat Room", nur: "NUR", ferry: "FERRY" };
+
+/* One line under the name, because two products can share a family of names and a list of them is a coin
+   toss for whoever is holding the phone. Written from the difference main stated on 2026-12-15: alhayat is
+   the classroom and its code editor, alhayat-room is the room you join with a code. If the document ever
+   carries a description per product, this map goes and the page reads that field instead - the page is
+   allowed its own markup, not its own facts about what a product is. */
+var PAGE_DESCRIPTIONS = {
+  alhayat: "The classroom: lessons, a code editor and your progress.",
+  "alhayat-room": "The room you join with a code: chat, screen share and voice."
+};
 
 function pageLabel(doc, key) {
   if (PAGE_LABELS[key]) return PAGE_LABELS[key];
@@ -1677,7 +1687,8 @@ var PAGE_CSS = [
   'li em{font-style:normal;color:#8b95a3;font-size:.83rem;margin-left:.4rem}',
   'li .ver{color:#7fb0ff;white-space:nowrap}',
   'li>span.row .ver{color:#6d7885;font-size:.83rem;text-align:right;white-space:normal;max-width:62%}',
-  '.note{color:#6d7885;font-size:.83rem;margin:.9rem 0 0}'
+  '.note{color:#6d7885;font-size:.83rem;margin:.9rem 0 0}',
+  '.what{color:#c3ccd8;margin:-.1rem 0 .6rem;font-size:.98rem}'
 ].join("\n");
 
 function pageOut(html, status) {
@@ -1707,6 +1718,18 @@ function whyNoBuild(doc, key, os) {
   var p = doc && doc.products && doc.products[key];
   if (p && p.no_builds && p.no_builds.reason && (!p.platforms || !Object.keys(p.platforms).length)) return p.no_builds.reason;
   return noBuildMessage(key, os);
+}
+
+/* Who gets the page. The first version of this asked for Accept: text/html, which is what a browser sends
+   and is not what a bare request sends: curl with no headers sends nothing, and a plain request for
+   /dl/alhayat was answered 400 os_required in JSON - measured 2026-12-15 by main, opening the page as a
+   stranger would. A downloads page a person cannot open is worse than no page, because the direct links
+   still work and nobody notices.
+   So the page is the default, and the one thing that still gets JSON is a client that says it wants JSON
+   and does not say it wants HTML - a contract an updater can rely on and a browser never sends. */
+function prefersJson(request) {
+  var a = request.headers.get("accept") || "";
+  return /application\/json/i.test(a) && !/text\/html/i.test(a);
 }
 
 async function productPage(request, env, product, refresh) {
@@ -1739,7 +1762,9 @@ async function productPage(request, env, product, refresh) {
   var sub = anyBuild ? "The newest build we publish, per platform. Pick yours below."
                      : "Nothing of " + label + " is published for download yet.";
   if (mine === "ios") sub = label + " has no iOS build. The platforms it does build are listed below.";
-  var body = "<h1>" + escHtml(label) + "</h1><p class=\"sub\">" + escHtml(sub) + "</p>";
+  var body = "<h1>" + escHtml(label) + "</h1>";
+  if (PAGE_DESCRIPTIONS[key]) body += "<p class=\"what\">" + escHtml(PAGE_DESCRIPTIONS[key]) + "</p>";
+  body += "<p class=\"sub\">" + escHtml(sub) + "</p>";
 
   if (primary && primary.row) {
     var small = [primary.row.version, humanSize(primary.row.size), primary.pp.note].filter(Boolean).join(" · ");
@@ -2034,7 +2059,7 @@ async function handle(request, env) {
          before the user agent is sniffed, because sniffing is the behaviour this replaces. Anything that
          does not say it renders HTML - an updater, curl, a plain * / * - falls through to the routes
          below, unchanged: same 302, same file, same headers. Nothing in this branch resolves an asset. */
-      if (!lm[2] && /^\/dl\//.test(url.pathname) && /text\/html/i.test(request.headers.get("accept") || "")) {
+      if (!lm[2] && /^\/dl\//.test(url.pathname) && !prefersJson(request)) {
         return await productPage(request, env, product2, refresh);
       }
       var os2 = normOs(lm[2]) || sniffOs(request);
