@@ -2,9 +2,21 @@ import { t } from './i18n.js';
 import { hasNative, hasFilesApi, filesAccess, requestFilesAccess, isLauncherShell, openHomeSettings } from './native.js';
 
 // Permission center: each row shows ON / OFF / UNAVAILABLE and has a working grant / retry / open-settings action.
-const N = () => window.OmniNative || null;
-const call = (m, ...a) => { try { const n = N(); return n && typeof n[m] === 'function' ? n[m](...a) : undefined; } catch { return undefined; } };
-const has = (m) => { const n = N(); return !!(n && typeof n[m] === 'function'); };
+/* THE HOST REGISTERS TWO BRIDGES AND THEY ARE NOT THE SAME OBJECT. MainActivity registers class Bridge as
+   "OmniApp" and class Native (NativeFull on the full edition) as "OmniNative" (MainActivity.java:1333-1336).
+   permState, requestPerm and openPermSettings live on Bridge, so they are on OmniApp; Native has the apps,
+   files and launcher calls. This file looked only at OmniNative, so has('requestPerm') was false on every
+   build, the Allow button fell through to the browser's getUserMedia path, and in a WebView that is a refusal
+   with no dialog - which the gate measured as "tapping the app's own CAMERA row raised no system permission
+   sheet" (run 49486974790), and which the screen showed as CANNOT TELL beside an Allow that could not work.
+   One resolver, both names, whichever object actually exposes the method; a missing method stays missing and
+   the row says so instead of offering a button that does nothing. */
+const BRIDGES = () => [window.OmniApp, window.OmniNative].filter(Boolean);
+const call = (m, ...a) => {
+  for (const n of BRIDGES()) { try { if (typeof n[m] === 'function') return n[m](...a); } catch { /* next */ } }
+  return undefined;
+};
+const has = (m) => BRIDGES().some((n) => { try { return typeof n[m] === 'function'; } catch { return false; } });
 
 export function permList() {
   const L = [];
@@ -53,12 +65,16 @@ export function permList() {
   const nat = (id) => { const v = call('permState', id); return v === 'on' || v === 'denied' || v === 'off' ? v : 'unknown'; };
   const mk = (id, label, why, web, nativeId, webAsk) => {
     const ns = hasNative();
-    L.push({ id, label, why,
+    /* Whether this row has any way to ask at all. A row that cannot ask must not draw an Allow: the tap would
+       do nothing, and a control that does nothing is worse than a sentence saying why. */
+    const canAsk = (ns && has('requestPerm')) || typeof webAsk === 'function';
+    L.push({ id, label, why, canAsk,
       state: () => ns ? (has('permState') ? nat(nativeId) : 'unknown') : (web ? (q(web) === 'unk' ? 'off' : q(web)) : 'na'),
       /* Ask through the shell when it actually has the method, otherwise ask the browser directly.
          The old line asked the shell whenever hasNative() was true, so on a shell without
          requestPerm the Allow button did nothing at all: no dialog, no error, no change of state. */
       ask: async () => {
+        if (!canAsk) return;
         if (ns && has('requestPerm')) { call('requestPerm', nativeId); return; }
         if (webAsk) { try { await webAsk(); } catch {} }
       },
@@ -99,10 +115,12 @@ export function renderPerms(host) {
       // handler with the wallpaper one: the Open settings button was drawn, wired, and dead (found by
       // clicking it through a simulated shell bridge, 2026-12-08).
       const canOpen = p.canSettings === true;
-      const ask = s === 'on' || s === 'always' || s === 'na' ? '' : `<button class="cta small" data-perms-ask="${p.id}">${s === 'denied' ? t('Retry') : t('Allow')}</button>`;
+      /* No Allow on a row that has nothing to call: the sentence below it says what is true instead. */
+      const ask = s === 'on' || s === 'always' || s === 'na' || p.canAsk === false ? '' : `<button class="cta small" data-perms-ask="${p.id}">${s === 'denied' ? t('Retry') : t('Allow')}</button>`;
+      const cannot = p.canAsk === false && s !== 'on' && s !== 'always' ? `<p class="small perm-hint">${t('This build of CORTEX cannot ask for this permission.')}</p>` : '';
       const open = canOpen ? `<button class="ghost small" data-perms-open="${p.id}">${t('Open settings')}</button>` : '';
       const btn = ask + (open ? ' ' + open : '');
-      return `<div class="perm-row"><div class="perm-t"><b>${p.label}</b><span class="perm-b ${c}">${b}</span></div><p class="muted small">${p.why}</p>${s === 'denied' ? `<p class="small perm-hint">${p.hint}</p>` : ''}${btn}</div>`;
+      return `<div class="perm-row"><div class="perm-t"><b>${p.label}</b><span class="perm-b ${c}">${b}</span></div><p class="muted small">${p.why}</p>${s === 'denied' ? `<p class="small perm-hint">${p.hint}</p>` : ''}${cannot}${btn}</div>`;
     }).join('');
     host.querySelectorAll('[data-perms-ask]').forEach(b => b.onclick = async () => {
       const p = permList().find(x => x.id === b.dataset.permsAsk); if (!p) return;
@@ -143,6 +161,7 @@ export async function ensurePerm(id) {
   const before = p.state();
   if (before === 'on' || before === 'always' || before === 'na') return before;
   if (before === 'denied') return 'denied';
+  if (p.canAsk === false) return before;
   try { await p.ask(); } catch {}
   return p.state();
 }
