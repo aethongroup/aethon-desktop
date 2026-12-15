@@ -46,8 +46,12 @@ jobs:
           # printed "FAIL: LUCID 1.10.56 is short its family" and the job still concluded success, because the
           # step output never reached the step that reads it - a green that cannot go red, which is the exact
           # class this lane exists to stop. A file cannot fail to propagate.
+          # No pipeline. The default shell here is `bash -e` without pipefail, so `node ... | tee` returns tee's
+          # status and the check's exit code is lost - measured 2026-12-15 on run 49546390594, which printed
+          # "FAIL: LUCID 1.10.56 is short its family" and still concluded success. Redirect, then print.
           rc=0
-          node tools/ci/family-completeness.mjs | tee /tmp/families.txt || rc=$?
+          node tools/ci/family-completeness.mjs > /tmp/families.txt 2>&1 || rc=$?
+          cat /tmp/families.txt
           echo "$rc" > /tmp/families.rc
           exit 0
 
