@@ -40,6 +40,25 @@ STAMP_FILES=${STAMP_FILES:-'build\.json|version\.json|files\.txt|manifest\.webma
 ID_FILES='index\.html'
 LEDGER=${LEDGER:-}
 
+# The build id must be the only thing that changed on the page. Both routes need this and, until
+# 2026-12-15, only the list route ran it: the ledger route asked whether every changed path was listed,
+# and every real stamp lists index.html - the ship bumps the ?v= stamp inside it - so a commit that kept
+# the live build id and edited the page satisfied it. Planted on the real tree: an index.html title change
+# keeping build id 6cdcd9311844 gave skip=true and "every path this commit changed is listed", a green run
+# that deployed nothing, while the list route refused the same commit. One route calling the check the
+# other already had, not a new rule.
+id_only() { # <repo> <sha> <oldid> <newid> <file> -> 0 when the id is the only difference
+  local repo=$1 sha=$2 oldid=$3 newid=$4 f=$5 rem add
+  # Strip the id from both sides and compare what is left, rather than counting lines: a diff always has a
+  # removed and an added line, so counting them says "changed" about a commit where the id was the only
+  # difference. That was wrong in the first draft of this file and the first fixture caught it.
+  rem=$(git -C "$repo" diff "$sha^" "$sha" -- "$f" | grep -E '^-[^-]' \
+        | sed -e 's/^-//' -e "s/${oldid}//g" -e "s/${newid}//g" | sort || true)
+  add=$(git -C "$repo" diff "$sha^" "$sha" -- "$f" | grep -E '^\+[^+]' \
+        | sed -e 's/^+//' -e "s/${oldid}//g" -e "s/${newid}//g" | sort || true)
+  [ "$rem" = "$add" ]
+}
+
 decide() { # <repo> <sha>
   local repo=$1 sha=$2 author files other oldid newid bad f
   author=$(git -C "$repo" log -1 --format=%ae "$sha" 2>/dev/null || true)
@@ -85,6 +104,27 @@ for r in rows:
           printf '%s\n' "$files" | grep -vxF -f <(printf '%s\n' "$entry") | sed 's/^/  /'
           return 0
         fi
+        # Every changed path being listed is not enough on its own: index.html is listed by every real
+        # stamp, so a commit that edits the page and keeps the id satisfies that check. Run the same
+        # id-only comparison the list route runs, whenever the page is one of the changed paths.
+        if printf '%s\n' "$files" | grep -qxE "^($ID_FILES)$"; then
+          local lold lnew
+          lold=$(git -C "$repo" show "$sha^:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p' || true)
+          lnew=$(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p' || true)
+          if [ -z "$lold" ] || [ -z "$lnew" ]; then
+            echo "skip=false"
+            echo "DEPLOY: this commit lists index.html and its build id could not be read on one side, so whether the page changed beyond the id was not measured."
+            return 0
+          fi
+          for f in $(printf '%s\n' "$files" | grep -E "^($ID_FILES)$" || true); do
+            if ! id_only "$repo" "$sha" "$lold" "$lnew" "$f"; then
+              echo "skip=false"
+              echo "DEPLOY: $f changed beyond the build id, so this is not a stamp commit."
+              return 0
+            fi
+          done
+          echo "ledger: index.html differs from its parent only where the build id differs, so the page this commit ships is the page that was already live."
+        fi
         echo "skip=true"
         echo "SKIP: every path this commit changed is listed by the build's own ledger entry for $(git -C "$repo" show "$sha:build.json" 2>/dev/null | sed -n 's/.*"build": *"\([^"]*\)".*/\1/p')."
         return 0
@@ -103,16 +143,7 @@ for r in rows:
     echo "skip=false"; echo "DEPLOY: this commit's build id could not be read on one side, so it is not treated as a stamp."; return 0
   fi
   for f in $(printf '%s\n' "$files" | grep -E "^($ID_FILES)$" || true); do
-    # The id must be the only thing that changed on the line: strip it from both sides and compare.
-    # Strip the id from both sides and compare what is left, rather than counting lines: a diff always has a
-    # removed and an added line, so counting them says "changed" about a commit where the id was the only
-    # difference. This was wrong in the first draft of this file and the first fixture caught it.
-    local rem add
-    rem=$(git -C "$repo" diff "$sha^" "$sha" -- "$f" | grep -E '^-[^-]' \
-          | sed -e 's/^-//' -e "s/${oldid}//g" -e "s/${newid}//g" | sort || true)
-    add=$(git -C "$repo" diff "$sha^" "$sha" -- "$f" | grep -E '^\+[^+]' \
-          | sed -e 's/^+//' -e "s/${oldid}//g" -e "s/${newid}//g" | sort || true)
-    if [ "$rem" != "$add" ]; then
+    if ! id_only "$repo" "$sha" "$oldid" "$newid" "$f"; then
       echo "skip=false"
       echo "DEPLOY: $f changed beyond the build id, so this is not a stamp commit."
       return 0
@@ -204,6 +235,19 @@ PY2
   out=$(LEDGER=tools/build-stamps.json decide "$d" "$s" 2>&1 | grep -A3 '^DEPLOY' | grep -c '  sw.js' || true)
   [ "$out" = "1" ] && echo "PASS self-test: the deploy names the path the ledger does not list" \
     || { echo "SELF-TEST FAIL: the deploy did not name sw.js as unlisted"; bad=1; }
+  # THE HOLE, PLANTED: the same shape as ledgerA - every changed path listed, index.html among them, as it is
+  # in every real stamp - with the page's title changed as well while the id it just wrote is kept. Before
+  # this fix that was skip=true and "every path this commit changed is listed": a green run that deployed
+  # nothing, which is the failure this guard exists for.
+  d=$(mk ledgerD); ledger_repo "$d"; s=$(ledger_stamp "$d" "$ALL")
+  sed -i 's/<title>ORION<\/title>/<title>ORION 2<\/title>/' "$d/index.html"
+  git -C "$d" add -A
+  git -C "$d" -c user.name=ci -c user.email=dev@aethongroup.example commit -q --amend --no-edit
+  s=$(git -C "$d" rev-parse HEAD)
+  LEDGER=tools/build-stamps.json case_it false "a ledger stamp whose index.html changed beyond the id deploys" "$d" "$s"
+  named=$(LEDGER=tools/build-stamps.json decide "$d" "$s" 2>&1 | grep -c 'index.html changed beyond the build id' || true)
+  [ "$named" = "1" ] && echo "PASS self-test: the deploy names index.html as changed beyond the id" \
+    || { echo "SELF-TEST FAIL: the deploy did not name index.html as changed beyond the id"; bad=1; }
   # A ledger entry without a file list cannot answer, so the old rule must still decide: here a commit that only
   # moves the build id and the page's own id, which the list route skips.
   # A ledger entry without a file list cannot answer, so the old rule must still decide: here the commit only
@@ -217,7 +261,7 @@ PY2
   LEDGER=tools/build-stamps.json case_it true "an entry with no file list falls back to the list route, which still skips a build-id stamp" "$d" "$s"
   LEDGER=
   rm -rf "$T" "$d2"
-  [ "$bad" = 0 ] && { echo "deploy-guard-content: 10 cases"; exit 0; }
+  [ "$bad" = 0 ] && { echo "deploy-guard-content: 11 cases"; exit 0; }
   exit 1
 fi
 
