@@ -70,7 +70,9 @@ if [ "${1:-}" = "--self-test" ]; then
 import http.server, json, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.startswith('/api/stamp'):
+        if self.path.startswith('/version.json'):
+            b=json.dumps({"build":"v522f655"}).encode(); t='application/json; charset=utf-8'; c=200
+        elif self.path.startswith('/api/stamp'):
             b=json.dumps({"generated":"2026-12-13T00:07:58Z"}).encode(); t='application/json; charset=utf-8'; c=200
         elif self.path.startswith('/api/'):
             b=json.dumps({"ok":True}).encode(); t='application/json; charset=utf-8'; c=200
@@ -117,12 +119,20 @@ PYS
       case_fail "a declared no-artifact deploy does not print that it did not measure the bundle"
     fi
     st_case 3 "a no-artifact declaration with no reason is refused" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --no-artifact ""
+    # The alias, which exists because Functions do not run on a per-deployment host: on 2026-12-15 the probe
+    # asked one, got 404 text/html, and the CORTEX deploy left by 3 over a deployment that had landed. The
+    # probe asks the alias now and the stamp still comes from the deployment's own record - so the alias has
+    # to be proved to be serving THIS run's build, and the three cases are that it does, that it serves
+    # another, and that it cannot say.
+    st_case 0 "an alias serving this run's build is VERIFIED" -- --address "$U" --alias "$U" --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    st_case 1 "an alias serving another build fails" -- --address "$U" --alias "$U" --expect-build vDEADBEE --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    st_case 3 "an alias that answers no build is COULD NOT MEASURE" -- --address "$U" --alias "$U/missing" --expect-build v522f655 --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
     kill $SRV 2>/dev/null; wait $SRV 2>/dev/null
   else
     echo "CANNOT MEASURE: python3 is not here, so the four cases that need an answer were not run"; FAILS=$((FAILS+1))
   fi
   rm -rf "$T"
-  if [ "$FAILS" = "0" ]; then echo "selftest passed: 12 cases, none of them needing the network"; exit 0; fi
+  if [ "$FAILS" = "0" ]; then echo "selftest passed: 15 cases, none of them needing the network"; exit 0; fi
   echo "SELF-TEST FAIL: $FAILS case(s)"; exit 1
 fi
 
