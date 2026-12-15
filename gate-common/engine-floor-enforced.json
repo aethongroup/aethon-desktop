@@ -3,6 +3,7 @@
   "_updated": "2026-12-15",
   "surfaces": [
     "ferry/page",
-    "ferry/android/assets"
+    "ferry/android/assets",
+    "android/sentrix"
   ]
 }
