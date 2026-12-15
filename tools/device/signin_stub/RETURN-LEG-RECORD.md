@@ -48,6 +48,35 @@ counter, a modal - produced a reading that looked like evidence and was not.
    that something failed and not what, and a reader will supply the wrong cause. The fix here was the
    header; the lesson is that an error name is part of the instrument.
 
+7. "PASS: the screen changed after the tap" (device run 49593684123, the sign-in gate on 1.10.61). The
+   before-frame was the splash: the app had not drawn its home screen when the tree was read and the tap
+   was placed. So the row compared a splash against the sign-in sheet and would have passed whatever the
+   tap did - the failure this gate's own comment has warned about since 1.10.24. The same run printed
+   "NOT FOUND IN THE ACCESSIBILITY TREE: falling back to the header's right end at 90dp and tapping
+   853,236", then PASSed: its own line said it guessed, so the PASS contradicted it. And the search that
+   said "not found" grepped `text=` only, while the control's name is an aria-label, which a WebView
+   publishes as `content-desc`. The control may well have been named the whole time; the gate never
+   looked, and it did not keep the tree it read, so nobody could check.
+
+### What the tree actually said
+
+Run 49597129951, with the gate reading the tree after the app settled, answers the question run
+49593684123 raised. The account control is there:
+
+    <node text="Sign in" resource-id="datumAccountBtn" class="android.widget.Button"
+          package="com.aethon.lucid" content-desc="" clickable="true" enabled="true"
+          bounds="[779,189][931,283]" />
+
+So the control carries its name as the drawn word, in the tree, and `content-desc` is empty: on this
+WebView the accessible name comes from the text, not from an aria-label. The earlier run found nothing
+because its dump was taken while the app was still on its splash, when the header did not exist yet - not
+because the control is unnamed. The label was never missing.
+
+That run then refused to tap: "the node labelled Sign in came back without usable bounds", which was
+true, and was my bug - the reader printed the bounds bare and the gate parsed for quotes. Exit 3, no tap
+at 0,0, which is the guard working. The self-test now asserts the whole line and the tap arithmetic
+(855,236 on a 152x94 control), and a real capture from 1.10.61 is one of its fixtures.
+
 ## The rule that follows
 
 A probe names its own subject before it draws a verdict: which leg it exercised, with which parts
