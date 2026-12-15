@@ -59,6 +59,92 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The worker's copy of the spend token is set from the repository's copy, here, before anything is
+      # deployed. One value, two stores, and nobody carries it between them: the same secret this writes
+      # into the worker is the one the verification at the end of this job sends in x-spend-token, so the
+      # two cannot drift apart at the next deploy. It goes through the API rather than wrangler because
+      # this step runs before the pin is checked out, and the value is read from the environment, never
+      # echoed and never written anywhere: what this prints is a fingerprint.
+      - name: The worker's spend token is the repository's copy of it
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+          REPO_SPEND_TOKEN: ${{ secrets.SPEND_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REPO_SPEND_TOKEN:-}" ]; then
+            echo "FAIL: the repository secret SPEND_TOKEN is not set, so the worker's copy cannot be set from it."
+            exit 1
+          fi
+          if [ -z "${CF:-}" ]; then
+            echo "COULD-NOT-RUN: CF_API_TOKEN is not readable in this run, so the worker's secret was not set."
+            exit 3
+          fi
+          python3 -c 'import json,os; print(json.dumps({"name":"SPEND_TOKEN","text":os.environ["REPO_SPEND_TOKEN"],"type":"secret_text"}))' > /tmp/spend-secret.json
+          CODE=$(curl -sS -o /tmp/spend-secret.out -w '%{http_code}' -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/secrets" \
+            -H "Authorization: Bearer $CF" -H 'content-type: application/json' --data @/tmp/spend-secret.json || echo 000)
+          rm -f /tmp/spend-secret.json
+          if [ "$CODE" != "200" ]; then
+            echo "COULD-NOT-RUN: setting the worker's SPEND_TOKEN answered HTTP $CODE, so whether the two stores now agree was not measured: $(head -c 300 /tmp/spend-secret.out)"
+            exit 3
+          fi
+          echo "the worker's SPEND_TOKEN is now the repository's copy (sha256 fingerprint $(printf '%s' "$REPO_SPEND_TOKEN" | sha256sum | cut -c1-12))"
+
+      # What the sync above is worth is decided here, on the running route, and all three answers are
+      # asked for: a caller with no credential must be refused, a caller that names no product must be
+      # refused, and the repository's own token must still be accepted and still book a row. A guard that
+      # only refuses is a route nobody can use; a route that only accepts is the hole this closed.
+      - name: The guard is on the running script, and the repository's token is the one it takes
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          S="https://$WORKER.aethongroup.workers.dev/spend"
+          NO=$(curl -sS -o /tmp/spend-nocred.json -w '%{http_code}' -X POST "$S" \
+            -H 'content-type: application/json' -d '{"product":"verify-nocred","model":"verify","route":"verify","neurons":0.5}' || echo 000)
+          echo "no credential: http $NO $(head -c 200 /tmp/spend-nocred.json 2>/dev/null)"
+          [ "$NO" = "401" ] || { echo "FAIL: /spend answered $NO to a request carrying no credential, so the ingest path is open to any caller"; exit 1; }
+
+          NP=$(curl -sS -o /tmp/spend-noprod.json -w '%{http_code}' -X POST "$S" \
+            -H 'content-type: application/json' -H "x-spend-token: ${{ secrets.SPEND_TOKEN }}" -d '{"hours":24}' || echo 000)
+          echo "credential, no product: http $NP $(head -c 200 /tmp/spend-noprod.json 2>/dev/null)"
+          [ "$NP" = "400" ] || { echo "FAIL: /spend answered $NP to a body that names no product, so a row can be booked under nothing"; exit 1; }
+
+          PRODUCT="verify-sync-$RANDOM"
+          OK=$(curl -sS -o /tmp/spend-sync.json -w '%{http_code}' -X POST "$S" \
+            -H 'content-type: application/json' -H "x-spend-token: ${{ secrets.SPEND_TOKEN }}" \
+            -d "{\"product\":\"$PRODUCT\",\"model\":\"verify\",\"route\":\"verify\",\"neurons\":0.5}" || echo 000)
+          echo "credential and product: http $OK $(head -c 200 /tmp/spend-sync.json 2>/dev/null)"
+          [ "$OK" = "200" ] || { echo "FAIL: /spend answered $OK to the repository's own token, so the worker's copy and the repository's copy are not the same value"; exit 1; }
+
+          sleep 30
+          for i in 1 2; do
+            CODE=$(curl -sS -o /tmp/ae-sync.txt -w '%{http_code}' -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/analytics_engine/sql" \
+              -H "Authorization: Bearer $CF" \
+              --data "SELECT blob1, count() AS rows FROM ai_spend WHERE blob1 = '$PRODUCT' AND timestamp > NOW() - INTERVAL '1' HOUR GROUP BY blob1 FORMAT JSON" || echo 000)
+            if [ "$CODE" != "200" ]; then
+              echo "COULD-NOT-MEASURE: the ai_spend query answered HTTP $CODE, so whether the row landed was not measured: $(head -c 200 /tmp/ae-sync.txt)"
+              exit 3
+            fi
+            if python3 - "$PRODUCT" <<'PY'
+          import json, sys
+          want = sys.argv[1]
+          rows = json.load(open('/tmp/ae-sync.txt')).get('data') or []
+          hit = [r for r in rows if r.get('blob1') == want]
+          print('ai_spend rows for %s: %s' % (want, json.dumps(hit)))
+          sys.exit(0 if hit else 1)
+          PY
+            then
+              echo "PASS: the token the repository holds is the token the worker takes, and the row it booked is in ai_spend"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "FAIL: /spend answered ok to the repository's token but no row appeared in ai_spend within 50s"
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
