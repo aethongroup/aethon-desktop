@@ -45,6 +45,13 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+    // The app is the new version after a replacement; this is where the person finds out. Android
+    // refuses the start a receiver asks for (measured 2026-12-15), so the app says it itself.
+    @Override public void onResume() {
+        super.onResume();
+        UpdateAnnouncer.announce(this);
+    }
+
   static final String HOST = "appassets.androidplatform.net";
   static final String HOME = "https://" + HOST + "/index.html";
   static final String BACKEND = "https://aethonforge.pages.dev";
