@@ -2071,7 +2071,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
+          # TAG is not set here from inputs.tag. A step-level env wins over $GITHUB_ENV, so naming the raw
+          # input here overwrote the tag the step above had just resolved from VERSION-ORDER - and for the
+          # one product that leaves version empty (FERRY), that meant reading a release called "ferry-v".
+          # Run 49494959521 died here with "the assets of ferry-v could not be read" while the legs it was
+          # judging had built 0.1.13 correctly. A product that passes its tag explicitly never sees this,
+          # which is why it survived every desktop release before FERRY's.
           SLUG: ${{ inputs.slug }}
         run: |
           set -uo pipefail
