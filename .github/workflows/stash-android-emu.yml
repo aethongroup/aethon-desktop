@@ -81,6 +81,11 @@ on:
         required: false
         default: false
         type: boolean
+      mac_label:
+        description: 'Which macOS runner label the arm64 probe asks for. macos-latest, macos-15 and macos-26 are all arm64; capacity differs by label and by hour, so the probe checks the queue times this repository has actually seen on each and asks for the one that has been served fastest.'
+        required: false
+        default: 'macos-latest'
+        type: string
       shipping_sha256:
         description: 'sha256 the shipping APK must have before it is installed on anything.'
         required: false
@@ -404,7 +409,12 @@ jobs:
   # and is not claimed by this job.
   arm64-mac-probe:
     if: ${{ inputs.arm64_probe }}
-    runs-on: macos-latest
+    # The label is an input because arm64 macOS capacity is the thing that failed on 15 Dec: the job sat
+    # queued for fifteen minutes and GitHub cancelled it ("The job was not acquired by Runner of type hosted
+    # even after multiple attempts"). macos-latest, macos-15 and macos-26 are all arm64 hosts and they are
+    # served out of different pools, so the probe asks for whichever one this repository's own recent runs
+    # were actually given.
+    runs-on: ${{ inputs.mac_label }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
