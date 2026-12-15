@@ -25,6 +25,12 @@ on:
       - '.github/workflows/lucid-build-refusal.yml'
 permissions:
   contents: read
+concurrency:
+  # One run per workflow per ref, and a new push supersedes its predecessor: this checks and reports and
+  # publishes nothing (tools/ci/concurrency-rule.md, rules 1 and 2).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   refusal:
     runs-on: ubuntu-latest

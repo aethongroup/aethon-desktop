@@ -27,6 +27,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A publish never cancels its predecessor (tools/ci/concurrency-rule.md, rule 3): this retires a live host, and
+  # a cancelled retire that never re-runs leaves the host serving what it was meant to take down.
+  group: retire-pages-host
+  cancel-in-progress: false
+
 jobs:
   retire:
     runs-on: ubuntu-latest
