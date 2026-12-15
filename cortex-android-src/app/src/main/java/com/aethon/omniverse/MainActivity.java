@@ -1685,6 +1685,11 @@ public class MainActivity extends Activity {
             this.pendingGeoOrigin = null;
             this.pendingGeoCallback = null;
         }
+        // A system permission dialog can leave the WebView visible without a JS focus/visibility
+        // change. Notify the page after Android has answered; the page reads the current state itself.
+        if ((i == PERM || i == GEO) && this.web != null) {
+            this.web.evaluateJavascript("window.dispatchEvent(new Event('cortex-permissions-changed'))", null);
+        }
     }
 
     @Override // android.app.Activity

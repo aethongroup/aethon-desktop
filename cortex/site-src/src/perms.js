@@ -146,9 +146,16 @@ export function renderPerms(host) {
   draw();
   const re = () => {
     if (host.isConnected) flush();
-    else { document.removeEventListener('visibilitychange', re); window.removeEventListener('focus', re); }
+    else {
+      document.removeEventListener('visibilitychange', re);
+      window.removeEventListener('focus', re);
+      window.removeEventListener('cortex-permissions-changed', re);
+    }
   };
   document.addEventListener('visibilitychange', re); window.addEventListener('focus', re);
+  // Android's modal can finish without changing JS visibility or focus. This event carries no state:
+  // re-read the native permission just as on focus, and keep the old path for browsers and older APKs.
+  window.addEventListener('cortex-permissions-changed', re);
   return draw;
 }
 
