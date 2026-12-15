@@ -113,14 +113,28 @@ jobs:
           # between "the package lists nothing on PATH" (a fact the row then reports) and a run that dies
           # holding it.
           LINKED=$(dpkg -L "$PKG" 2>/dev/null | grep -E '^/usr/bin/' | head -1 || true)
+          # A desktop app does not have to put a command on PATH, and demanding one failed a package that had
+          # installed and would launch: LUCID 1.10.51 installs /opt/LUCID/lucid-desktop and a menu entry at
+          # /usr/share/applications/lucid-desktop.desktop whose Exec names it, and lists nothing under
+          # /usr/bin. So the question is not "is there a file in /usr/bin" but "how does a person start this",
+          # and the package answers that itself, in its desktop entry. /usr/bin is still read first, because a
+          # command on PATH is the easier thing to launch from.
+          ENTRY=$(dpkg -L "$PKG" 2>/dev/null | grep -E '\.desktop$' | head -1 || true)
+          EXEC_BIN=""
+          if [ -n "$ENTRY" ] && [ -r "$ENTRY" ]; then
+            EXEC_BIN=$(sed -n 's/^Exec=//p' "$ENTRY" | head -1 | awk '{print $1}' || true)
+          fi
           if [ -n "$LINKED" ] && [ -x "$LINKED" ]; then
             echo "PASS: column 1 - the postinst left $LINKED"
             echo "BIN_PATH=$LINKED" >> "$GITHUB_ENV"
+          elif [ -n "$EXEC_BIN" ] && [ -x "$EXEC_BIN" ]; then
+            echo "PASS: column 1 - a person starts it from ${ENTRY}, whose Exec is ${EXEC_BIN}; the package puts no command on PATH, which is normal for a desktop app and not a defect"
+            echo "BIN_PATH=$EXEC_BIN" >> "$GITHUB_ENV"
           elif [ -x "/usr/bin/$BIN" ]; then
             echo "PASS: column 1 - the postinst left /usr/bin/$BIN"
             echo "BIN_PATH=/usr/bin/$BIN" >> "$GITHUB_ENV"
           else
-            echo "FAIL: the package lists no executable under /usr/bin and /usr/bin/$BIN does not exist, so there is nothing to launch"
+            echo "FAIL: the package lists no executable under /usr/bin, carries no desktop entry naming one (entry '${ENTRY:-none}', exec '${EXEC_BIN:-none}'), and /usr/bin/$BIN does not exist - so there is nothing to launch"
             dpkg -L "$PKG" 2>/dev/null | head -20 || true
             exit 1
           fi
