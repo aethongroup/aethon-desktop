@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+/*
+ * Provenance check: is the thing the host is serving a thing a workflow deployed?
+ *
+ * The problem this exists for, measured 2026-12-15: a push made by a workflow with its own GITHUB_TOKEN
+ * creates no workflow run (GitHub suppresses runs for GITHUB_TOKEN-caused events), so a guard placed on the
+ * push event can never see the ship's own stamp commit. Cloudflare's "source: null" cannot tell a
+ * workstation upload from a CI upload either, because `wrangler pages deploy` is a direct upload and never
+ * records a git source. Both of the obvious places to look are blind. So this reads the HOST, and asks the
+ * only question that has an answer there: does the newest production deployment on this surface appear in
+ * the owner repository's deployment record, and does the record name a workflow run that actually
+ * succeeded on that commit?
+ *
+ * Exit codes are the fleet's: 0 pass, 1 red, 3 could-not-run.
+ *
+ *   0  every surface read, and every newest deployment is recorded and its run verified
+ *   1  a surface's newest deployment is not in its record, or the record's run does not verify
+ *   3  nothing failed, but at least one surface could not be read (no credential, host error, no record
+ *      file yet). A surface that cannot be read is named; it is never counted as a pass.
+ *
+ * The record is a JSONL file in the owner repository, one line per deployment a workflow made:
+ *
+ *   {"surface":"orion-2t5","deployment_id":"a75b1246-b67c-475c-b6c0-640e0a64eb70",
+ *    "commit":"6d6a3a9bf4bf996c1dfd643905da7bf5946f017f","run_id":49516884395,
+ *    "workflow":"orion-web-deploy.yml","at":"2026-12-15T10:24:25Z"}
+ *
+ * Adding a line by hand does not silence this: the line's run_id must be a real run of that workflow that
+ * concluded successfully on that commit. A hand-added id with no run behind it fails with "recorded, but the
+ * run it names does not exist", which is the whole point - the record is where a deployment is PROVED, not
+ * where it is hidden.
+ *
+ * Usage:
+ *   node tools/ci/provenance-check.mjs                 # live: reads Cloudflare and GitHub
+ *   node tools/ci/provenance-check.mjs --self-test      # no network: planted cases, every verdict exercised
+ *   node tools/ci/provenance-check.mjs --surfaces tools/ci/surfaces.json --only orion-2t5
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const has = (k) => argv.includes('--' + k);
+
+const SURFACES = opt('surfaces', path.join('tools', 'ci', 'surfaces.json'));
+const ONLY = opt('only', '');
+const CF_TOKEN = process.env.CF_API_TOKEN || '';
+const CF_ACCOUNT = process.env[process.env.CF_ACCOUNT_ENV || 'CLOUDFLARE_ACCOUNT_ID'] || process.env.CLOUDFLARE_ACCOUNT_ID || '';
+const GH_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+
+/* One HTTP call, shaped so the self-test can stand in for it. Returns {ok, status, body} and never throws:
+   an unreachable host is a verdict about the reading, not a crash in the reader. */
+async function http(url, headers = {}) {
+  try {
+    const r = await fetch(url, { headers });
+    const text = await r.text();
+    let body = null;
+    try { body = JSON.parse(text); } catch { body = text; }
+    return { ok: r.ok, status: r.status, body };
+  } catch (e) {
+    return { ok: false, status: 0, body: String(e && e.message || e) };
+  }
+}
+
+/* The newest production deployment of one surface, from the host. */
+async function newestDeployment(ctx, project) {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${ctx.account}/pages/projects/${project}/deployments?env=production&per_page=1`;
+  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.cfToken}` });
+  if (!r.ok) return { unreadable: `the host answered ${r.status || 'nothing'}: ${short(r.body)}` };
+  const d = (r.body && r.body.result && r.body.result[0]) || null;
+  if (!d) return { unreadable: 'the host returned no production deployment for this project' };
+  const meta = (d.deployment_trigger && d.deployment_trigger.metadata) || {};
+  /* commit_hash is what wrangler records when it can see git; a direct upload from a directory may carry
+     none, and that is reported as no commit rather than treated as a mismatch. */
+  return { id: d.id, created: d.created_on || '', commit: meta.commit_hash || d.commit_hash || '', branch: meta.branch || '', url: d.url || '' };
+}
+
+/* The owner repository's record, as text. Absence is reported, not guessed at. */
+async function readRecord(ctx, repo, recordPath) {
+  const url = `https://api.github.com/repos/${repo}/contents/${recordPath}?ref=main`;
+  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github.raw' });
+  if (r.status === 404) return { missing: `no ${recordPath} in ${repo}` };
+  if (!r.ok) return { unreadable: `the repository answered ${r.status || 'nothing'}: ${short(r.body)}` };
+  const text = typeof r.body === 'string' ? r.body : '';
+  const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+  const rows = [];
+  for (const [i, line] of lines.entries()) {
+    try { rows.push(JSON.parse(line)); } catch { rows.push({ __bad: i + 1, __raw: line.slice(0, 120) }); }
+  }
+  return { rows };
+}
+
+/* Does the record line's run exist, succeed, and belong to this commit? */
+async function verifyRun(ctx, repo, row) {
+  if (!row.run_id) return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
+  const url = `https://api.github.com/repos/${repo}/actions/runs/${row.run_id}`;
+  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+  if (r.status === 404) return `recorded, but the run it names (${row.run_id}) does not exist in ${repo}`;
+  if (!r.ok) return { unreadable: `the run lookup answered ${r.status || 'nothing'}: ${short(r.body)}` };
+  const run = r.body || {};
+  if (run.conclusion !== 'success') return `recorded, but run ${row.run_id} concluded ${run.conclusion || run.status}, so nothing successful deployed this`;
+  const sameCommit = (a, b) => {
+    const n = Math.min(String(a).length, String(b).length);
+    return n > 0 && String(a).slice(0, n) === String(b).slice(0, n);
+  };
+  if (row.commit && run.head_sha && !sameCommit(run.head_sha, row.commit)) {
+    return `recorded, but run ${row.run_id} ran on ${run.head_sha.slice(0, 12)} and the record claims ${row.commit.slice(0, 12)}`;
+  }
+  if (row.workflow && run.path && !run.path.endsWith('/' + row.workflow)) {
+    return `recorded, but run ${row.run_id} is ${run.path}, not ${row.workflow}`;
+  }
+  return null;
+}
+
+function short(v) {
+  const s = typeof v === 'string' ? v : JSON.stringify(v);
+  return (s || '').replace(/\s+/g, ' ').slice(0, 160);
+}
+
+/* One surface, one verdict: {surface, verdict: pass|red|could-not-run, line}. */
+async function checkSurface(ctx, s) {
+  const host = await newestDeployment(ctx, s.project);
+  if (host.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the host - ${host.unreadable}` };
+  const rec = await readRecord(ctx, s.repo, s.record || ctx.recordDefault);
+  if (rec.missing) {
+    return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${rec.missing}, so the deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}) cannot be traced to a run - the deploy path does not write its record yet` };
+  }
+  if (rec.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the record - ${rec.unreadable}` };
+  const bad = rec.rows.find((r) => r.__bad);
+  if (bad) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${s.record || ctx.recordDefault} line ${bad.__bad} is not JSON: ${bad.__raw}` };
+  const rows = rec.rows.filter((r) => r.surface === s.surface);
+  const row = rows.find((r) => r.deployment_id === host.id);
+  if (!row) {
+    const newest = rows.slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
+    const has_ = newest ? `the record's newest entry is ${String(newest.deployment_id).slice(0, 12)} on ${String(newest.commit || '').slice(0, 12)} at ${newest.at}` : `the record holds no entry for ${s.surface} at all`;
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}), which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}` };
+  }
+  const why = await verifyRun(ctx, s.repo, row);
+  if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
+  if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
+  return { surface: s.surface, verdict: 'pass', line: `${s.surface}: deployment ${host.id} is recorded and run ${row.run_id} succeeded on ${String(row.commit || '').slice(0, 12)}` };
+}
+
+/* ---------- self-test: every verdict this can return, from planted facts, no network ---------- */
+function selfTest() {
+  const cfg = { surfaces: 'x', record_default: 'tools/ci/surface-deployments.jsonl', surfacesList: [
+    { surface: 's-pass', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-absent', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-norun', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-deadrun', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-norecord', project: 'p', repo: 'o/r', record: 'missing.jsonl', workflow: 'w.yml' },
+    { surface: 's-nohost', project: 'down', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+  ]};
+  const hostFor = {
+    p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
+    down: null
+  };
+  const record = [
+    JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
+    JSON.stringify({ surface: 's-norun', deployment_id: 'dep-1', commit: 'c0ffee123456', at: '2026-12-15T10:24:25Z' }),
+    JSON.stringify({ surface: 's-deadrun', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 999, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
+    JSON.stringify({ surface: 's-wrongsha', deployment_id: 'dep-1', commit: 'beef00000000', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
+    JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' })
+  ].join('\n');
+  const ctx = {
+    account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
+    http: async (url) => {
+      if (url.includes('/pages/projects/down/')) return { ok: false, status: 500, body: 'boom' };
+      if (url.includes('/pages/projects/')) return { ok: true, status: 200, body: { result: [hostFor.p] } };
+      if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
+      if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
+      if (url.includes('/actions/runs/111')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
+      if (url.includes('/actions/runs/999')) return { ok: false, status: 404, body: 'Not Found' };
+      return { ok: false, status: 404, body: 'unexpected ' + url };
+    }
+  };
+  const expect = {
+    's-pass': 'pass', 's-absent': 'red', 's-norun': 'red', 's-deadrun': 'red',
+    's-norecord': 'could-not-run', 's-nohost': 'could-not-run', 's-wrongsha': 'red'
+  };
+  return { cfg, ctx, expect };
+}
+
+async function main() {
+  if (has('self-test')) {
+    const { cfg, ctx, expect } = selfTest();
+    let bad = 0;
+    for (const s of cfg.surfacesList) {
+      const v = await checkSurface(ctx, s);
+      const want = expect[s.surface];
+      const ok = v.verdict === want;
+      if (!ok) bad++;
+      console.log(`${ok ? 'ok  ' : 'FAIL'} ${s.surface}: ${v.verdict} (wanted ${want}) - ${v.line}`);
+    }
+    /* The two properties that matter more than the verdicts: an unreadable host is never a pass, and a
+       hand-added id with no run behind it is never a pass. */
+    const noHost = await checkSurface(ctx, cfg.surfacesList.find((s) => s.surface === 's-nohost'));
+    if (noHost.verdict === 'pass') { bad++; console.log('FAIL the unreadable host counted as a pass'); }
+    const noRun = await checkSurface(ctx, cfg.surfacesList.find((s) => s.surface === 's-norun'));
+    if (noRun.verdict === 'pass') { bad++; console.log('FAIL a record line with no run counted as a pass'); }
+    console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
+    process.exit(bad ? 1 : 0);
+  }
+
+  const declared = JSON.parse(fs.readFileSync(SURFACES, 'utf8'));
+  let list = declared.surfaces || [];
+  if (ONLY) list = list.filter((s) => s.surface === ONLY || s.project === ONLY);
+  if (!list.length) { console.log(`FAIL: --only ${ONLY} names no surface in ${SURFACES}`); process.exit(1); }
+  const ctx = { account: CF_ACCOUNT, cfToken: CF_TOKEN, ghToken: GH_TOKEN, recordDefault: declared.record_default, http };
+
+  const missing = [];
+  if (!CF_TOKEN) missing.push('CF_API_TOKEN (Cloudflare read)');
+  if (!GH_TOKEN) missing.push('GITHUB_TOKEN (record and run read)');
+  if (!CF_ACCOUNT) missing.push('CLOUDFLARE_ACCOUNT_ID');
+  if (missing.length) {
+    console.log(`COULD-NOT-RUN: this run holds no ${missing.join(', ')}, so no surface can be read - not one of them is a pass`);
+    process.exit(3);
+  }
+
+  const verdicts = [];
+  for (const s of list) verdicts.push(await checkSurface(ctx, s));
+  for (const v of verdicts) console.log(`${v.verdict === 'pass' ? 'PASS' : v.verdict === 'red' ? 'FAIL' : 'COULD-NOT-RUN'}: ${v.line}`);
+
+  const red = verdicts.filter((v) => v.verdict === 'red');
+  const cnr = verdicts.filter((v) => v.verdict === 'could-not-run');
+  const pass = verdicts.filter((v) => v.verdict === 'pass');
+  console.log(`\n${pass.length} traced to a run, ${red.length} deployed outside their workflow, ${cnr.length} could not be read`);
+  if (red.length) process.exit(1);
+  if (cnr.length) process.exit(3);
+  process.exit(0);
+}
+
+main().catch((e) => { console.log(`COULD-NOT-RUN: the check itself failed before it could read a surface: ${e && e.message || e}`); process.exit(3); });
