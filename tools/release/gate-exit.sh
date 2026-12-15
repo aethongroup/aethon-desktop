@@ -27,6 +27,13 @@
 #         the tooling, not a result, and it must never pass quietly through a helper that knows three
 #         numbers.
 #
+# NOBODY FIXES A RED BY REMOVING THE RED. Since 3 stopped being green (2026-12-15), the tempting repair is
+# to wrap a call in `|| true`, add `continue-on-error: true`, or copy this script into a local path and edit
+# the branch - and each of those turns a gate into decoration while leaving the log looking tidy. A lane
+# whose measurement cannot work brings what it cannot see to main and the three of us decide: fix the
+# instrument, declare the measurement impossible in that path's own report, or delete a path that was
+# measuring the wrong thing. There is no fourth answer, and none of them is a wrapper around this file.
+#
 # Usage: tools/release/gate-exit.sh "<label>" <code> [<log file the gate wrote>]
 #   The log file is required for 3 and for 4, because that is where the sentence lives - for 4 it is the
 #   artifact's own declaration of why there is nothing to measure.
