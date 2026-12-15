@@ -104,7 +104,16 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1870,7 +1879,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1933,6 +1951,17 @@ jobs:
       # for tools/release/update-route-from-bytes.mjs: the release was published and the gate that says it
       # is reachable could not run at all.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
@@ -1971,7 +2000,20 @@ jobs:
             case "$(basename "$f")" in *"$VER"*) ;; *) echo "FAIL: $(basename "$f") does not carry the version, so the next release would reuse the name"; exit 1;; esac
           done
           echo "every published name carries $VER"
-          gh release create ${{ matrix.tag }} win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
+          ref_rc=0
+          git ls-remote --exit-code --refs origin "refs/tags/${{ matrix.tag }}" || ref_rc=$?
+          case "$ref_rc" in
+            0) echo "REFUSED: Git tag ${{ matrix.tag }} already exists; nothing was published or deleted"; exit 1 ;;
+            2) ;;
+            *) echo "COULD-NOT-RUN: could not establish that tag ${{ matrix.tag }} is absent; nothing was published or deleted"; exit 3 ;;
+          esac
+          gh release create ${{ matrix.tag }} --target "$GITHUB_SHA" win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/${{ matrix.tag }}" --jq '.object.sha')
+          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "${{ matrix.tag }}" "$tag_sha" "$GITHUB_SHA"
+          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the release tag does not name the dispatch commit"
+            exit 1
+          fi
       - name: The files this release published answer
         # The release's own files, asked directly. This is what a person downloads, and it is the part of this
         # job that must be true: 2.2.45 and 2.2.46 both published fine while the feed lagged, and a green run

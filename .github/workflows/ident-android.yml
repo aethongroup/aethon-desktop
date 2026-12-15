@@ -72,7 +72,16 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -487,8 +496,14 @@ jobs:
           # against the APK's own manifest. app.sentrix is shared with Sentrix, so the floor is theirs
           # too - one install slot, one floor.
           python3 tools/check-versioncode.py --apk "$F"
-          gh release create "$TAG" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
+          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the release tag does not name the dispatch commit"
+            exit 1
+          fi
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
       - name: Publish the channel build
@@ -525,8 +540,14 @@ jobs:
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
-          gh release create "$TAG" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
+          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the release tag does not name the dispatch commit"
+            exit 1
+          fi
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
 
       - name: Ask the download feed to rebuild
@@ -655,7 +676,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -57,6 +57,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -377,6 +386,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: The checkout is the dispatch commit
+        shell: bash
+        run: |
+          resolved=$(git rev-parse HEAD)
+          printf 'resolved source SHA %s; dispatch SHA %s\n' "$resolved" "$GITHUB_SHA"
+          if [ "$resolved" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the checkout is not the commit this release was dispatched for"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: ident-mac-${{ inputs.version }}
@@ -412,7 +430,13 @@ jobs:
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
           cat mac/*.dmg.sha256
-          gh release create "$TAG" --repo ${{ github.repository }} --target main --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
+          gh release create "$TAG" --repo ${{ github.repository }} --target "$GITHUB_SHA" --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          printf 'release tag %s resolves to %s; dispatch SHA %s\n' "$TAG" "$tag_sha" "$GITHUB_SHA"
+          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the release tag does not name the dispatch commit"
+            exit 1
+          fi
           echo "--- the release must carry both dmgs and both sha256 files, by name"
           ASSETS=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets -q '.assets[].name')
           echo "$ASSETS"
