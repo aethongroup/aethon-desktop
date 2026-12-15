@@ -115,7 +115,11 @@ jobs:
           set -e
           git config user.name 'aethon-ci-agent'
           git config user.email 'ci@aethon.group'
-          if git diff --quiet -- tools/ci/surface-deployments.jsonl; then
+          # Not `git diff --quiet`: the record file does not exist in the repository until the first line is
+          # written, and diff ignores untracked files - measured 2026-12-15 on run 49528588391, which wrote its
+          # line, said "nothing to commit", and left the record absent. The question is whether the path
+          # differs from HEAD in any way, which is what status answers.
+          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
             echo 'nothing to commit: the line was already recorded'; exit 0
           fi
           git add tools/ci/surface-deployments.jsonl
