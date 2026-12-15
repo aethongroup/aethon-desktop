@@ -5,24 +5,35 @@
 # provider's sign-in page is on another host, and the registered callback is on a third host that is not
 # the app's. Capacitor sends every one of those navigations to the system browser unless the host is in
 # server.allowNavigation, and the app's account control reads its session from the app's own origin. So
-# the failure this gate is built to catch is: the tap on "Se connecter" leaves the app.
+# the failure this gate is built to catch is: the tap on the account control leaves the app.
 #
-#   check 1  the tap does not start another activity (no Chrome, no Custom Tab): the sign-in page is
+#   check 0  the app has settled on the screen the tap acts on, and the tree says so: a frame taken while
+#            the splash is still up cannot attribute a change to the tap, and on 15 December it did not
+#   check 1  the account control is in the accessibility tree under a name it can carry, in both
+#            languages, and the tap is placed on that node. A control with no name is a FAIL, not a
+#            coordinate: a blind person cannot press what has no name
+#   check 2  the tap does not start another activity (no Chrome, no Custom Tab): the sign-in page is
 #            drawn inside the app, and the app is still the resumed activity after it
-#   check 2  the screen actually changed: a tap that missed is a failure, not a pass
+#   check 3  the screen actually changed from the settled before-frame: a tap that missed is a failure
 #
 # It cannot prove the last leg, that the control shows a real email, because that needs a real password
 # and a password does not go into CI. That leg is the user's own tap, and it is named as NOT VERIFIED in
 # the output so nobody reads this run as more than it is.
 #
-# Every check prints PASS or FAIL with what it saw. A screencap that comes back empty, a missing input
-# and a step that did not run are all failures: absence of evidence is never a pass here.
+# Every check prints PASS or FAIL with what it saw, and every verdict names its subject. A screencap that
+# comes back empty, a missing input and a step that did not run are all failures: absence of evidence is
+# never a pass here. A tree that could not be read is exit 3 - the instrument could not look - and never
+# a FAIL, because a red that is really a blind instrument teaches everyone to ignore red.
 set -u
 PKG=com.aethon.lucid
 APK="${APK:?set APK to the published apk path}"
 OUT="${OUT:-/tmp/lucid-signin}"
 ADB="${ADB:-adb}"
 mkdir -p "$OUT"
+# The reader that asks whether the control is in the accessibility tree under a name, shared with its
+# self-test and with anything else that needs the same answer. It reads text= AND content-desc=; the
+# version of this gate that ran on 15 December read text= only and called the miss a fact about the app.
+. "$(cd "$(dirname "$0")" && pwd)/acct-label.sh"
 # Everything this gate says, kept in a file as well as printed. On 14 December it failed twice for 1.10.48 and
 # left nothing to read: the emulator action does not surface the inner script's stdout in the job log, and the
 # evidence artifact was empty because no screenshot had been taken yet. A gate that cannot say why it failed is
@@ -39,6 +50,7 @@ shot() {
   echo "  shot $1.png ($sz bytes)"
   if [ "$sz" -lt 1000 ]; then fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that step"; fi
 }
+dump_tree() { adb_t shell uiautomator dump /sdcard/lucid-signin-ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/lucid-signin-ui.xml 2>/dev/null | tr -d '\r'; }
 resumed() { adb_t shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -2 | tr -d '\r'; }
 focused() { adb_t shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r'; }
 # A browser started by this tap is the failure this gate exists for. Checked as an activity that is
@@ -91,53 +103,93 @@ fi
 case "$(focused)" in *"$PKG"*) ok "the app is in front after launch";; *) fail "the app is not in front after launch ($(focused))";; esac
 shot signin-00-home
 
+echo "== wait for the screen the tap will act on"
+# THE BEFORE-FRAME HAS TO BE THE SCREEN UNDER TEST. On run 49593684123 it was not: the app was still on
+# its splash when the tree was read and the tap was placed, so "the screen changed after the tap" compared
+# a splash against the sign-in sheet and would have passed whatever the tap did - the exact failure this
+# gate's own comment has warned about since 1.10.24, happening again. So the gate now waits for the app to
+# settle and says how it knows: a tree with a page in it, and two frames two seconds apart that match.
+SETTLED=""; NODES=0; UI=""
+for i in $(seq 1 30); do
+  UI=$(dump_tree); NODES=$(acct_label_nodes "$UI")
+  if [ "${NODES:-0}" -ge 15 ]; then
+    F1=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+    sleep 2
+    F2=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+    if [ -n "${F1:-}" ] && [ "$F1" = "$F2" ]; then
+      SETTLED=1
+      echo "  the app settled: the tree carries $NODES node(s) and two frames 2s apart are identical ($F1)"
+      break
+    fi
+  fi
+  sleep 2
+done
+if [ -z "$SETTLED" ]; then
+  echo "COULD-NOT-MEASURE: the app did not settle within about two minutes (the last tree carried $NODES node(s)), so there is no frame that is the screen under test and a tap placed now would be a guess about which screen it lands on."
+  echo "NOT VERIFIED: the sign-in leg, because the screen the tap acts on was never established."
+  exit 3
+fi
+printf '%s' "$UI" > "$OUT/ui-tree.xml"
+echo "  the tree it read is kept at ui-tree.xml ($NODES node(s)); the nodes that carry a label:"
+acct_label_list "$UI" | head -25
+
 echo "== tap the account control"
 SIZE=$(adb_t shell wm size | tr -d '\r' | awk -F'[: x]+' '{print $(NF-1)" "$NF}')
 W=$(echo "$SIZE" | awk '{print $1}'); H=$(echo "$SIZE" | awk '{print $2}')
 DENS=$(adb_t shell wm density | tr -d '\r' | awk -F': ' '{print $2}' | awk -F' ' '{print $1}')
 [ -n "${W:-}" ] && [ -n "${H:-}" ] || { echo "FAIL: the screen size did not come back, so no tap can be placed"; exit 1; }
 DENS=${DENS:-420}
-# Where the account control is, asked rather than assumed.
+
+# Where the account control is, asked rather than assumed, and required rather than guessed.
 #
-# This used to be a fixed 88% across and 40dp down, from the belief that the header sits just under the
-# status bar. On the 1.10.24 build the header is drawn lower than that: the tap landed in empty space
-# above it, the screen did not change, and the gate said so. Earlier runs had reported PASS on the same
-# tap, because the first screenshot was still the splash and the second caught the home screen - the
-# screen changed for a reason that had nothing to do with the tap. A coordinate that misses is a gate
-# that measures nothing, so the control is looked up in the accessibility tree, by its text, and the
-# fixed point is only a fallback that names itself in the output.
-CONTROL=""
-UI=$(adb_t shell uiautomator dump /sdcard/lucid-signin-ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/lucid-signin-ui.xml 2>/dev/null | tr -d '\r')
-if [ -n "$UI" ]; then
-  # Every node with a label, with its bounds; the first one whose label is the account control wins.
-  CONTROL=$(printf '%s' "$UI" | grep -o '<node[^>]*>' | grep -Ei 'text="[^"]*(sign in|sign-in|account|profile|تسجيل الدخول|الحساب)' | head -1)
-fi
-if [ -n "$CONTROL" ]; then
-  BOUNDS=$(printf '%s' "$CONTROL" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
-  LABEL=$(printf '%s' "$CONTROL" | sed -n 's/.*text="\([^"]*\)".*/\1/p')
-  if [ -n "$BOUNDS" ]; then
-    X=$(( ( $(echo "$BOUNDS" | awk '{print $1}') + $(echo "$BOUNDS" | awk '{print $3}') ) / 2 ))
-    Y=$(( ( $(echo "$BOUNDS" | cut -d' ' -f2) + $(echo "$BOUNDS" | cut -d' ' -f4) ) / 2 ))
-    echo "  the account control is the node labelled \"$LABEL\" at $BOUNDS, so the tap goes at $X,$Y on ${W}x${H} at ${DENS}dpi"
-  else
-    CONTROL=""
-  fi
-fi
-if [ -z "$CONTROL" ]; then
-  # No labelled node: the app is a WebView and its accessibility tree is not always exposed on this image.
-  # The fallback is the header's right end at 90dp, which is where the control is drawn on the current
-  # layout, and it says so, so a green from this path is read as the guess it is.
-  X=$(( W * 79 / 100 ))
-  Y=$(( DENS * 90 / 160 ))
-  echo "  NOT FOUND IN THE ACCESSIBILITY TREE: falling back to the header's right end at 90dp and tapping $X,$Y on ${W}x${H} at ${DENS}dpi"
-fi
-BEFORE=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+# This used to fall back to the header's right end when the tree had no labelled node, and on 15 December
+# that fallback fired and the run still passed. Two things were wrong with it. The search could only see
+# text=, so a control whose name is an aria-label - which is what datum-account.js paints into this button -
+# read as unnamed; and a coordinate tap that happens to land on the control is a tap on a picture of a
+# button, which is not evidence that a person can find it. A control with no name is a FAIL here, and the
+# gate does not tap it: a blind person cannot press what has no name, and neither should this gate.
+FOUND=$(acct_label_find "$UI"); RC=$?
+case "$RC" in
+  0)
+    BOUNDS=$(printf '%s' "$FOUND" | sed -n 's/.*BOUNDS="\(.*\)".*/\1/p')
+    LABEL=$(printf '%s' "$FOUND" | sed -n 's/^LABEL=\(.*\) SRC=.*/\1/p')
+    SRC=$(printf '%s' "$FOUND" | sed -n 's/.*SRC=\([a-z-]*\).*/\1/p')
+    # shellcheck disable=SC2086
+    set -- $BOUNDS
+    if [ $# -ne 4 ]; then
+      echo "COULD-NOT-MEASURE: the node labelled \"$LABEL\" came back without usable bounds (\"$BOUNDS\"), so where to tap was not established."
+      exit 3
+    fi
+    X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
+    BW=$(( $3 - $1 )); BH=$(( $4 - $2 ))
+    if [ "$BW" -gt $(( W * 6 / 10 )) ] || [ "$BH" -gt $(( H / 4 )) ]; then
+      echo "COULD-NOT-MEASURE: the only node carrying the name \"$LABEL\" spans ${BW}x${BH} of ${W}x${H}, so this tree does not expose the control on its own and a tap at its centre is a tap on the page, not on the control."
+      exit 3
+    fi
+    ok "the account control is in the accessibility tree: \"$LABEL\" from $SRC at [$BOUNDS], so the tap goes at $X,$Y on ${W}x${H} at ${DENS}dpi"
+    ;;
+  1)
+    fail "the account control is not in the accessibility tree under any name it can carry. Looked for Sign in / تسجيل الدخول / DATUM account / حساب DATUM / In / دخول, in both text= and content-desc=, across $NODES node(s). A control that exists only as pixels cannot be found by a person who cannot see it, and this gate will not tap a guess at where it is drawn."
+    echo "SUBJECT: the account control carries a name in the accessibility tree, so a person who cannot see it can find it."
+    echo "NOT THIS: the sign-in leg, which this run did not reach."
+    echo "RESULT: FAIL ($FAILS failure(s))"
+    exit 1
+    ;;
+  *)
+    echo "COULD-NOT-MEASURE: the accessibility tree could not be read ($NODES node(s)), so whether the control carries a name was not looked at. That is this instrument on this image, not the app."
+    echo "NOT VERIFIED: the sign-in leg, because the tree it is read from was not there."
+    exit 3
+    ;;
+esac
+
+# The frame the tap acts on, taken immediately before it and kept as the before-frame.
+shot signin-00-home
+BEFORE_FILE=$(md5sum "$OUT/signin-00-home.png" | cut -d' ' -f1)
 adb_t shell input tap "$X" "$Y"
 sleep 8
 shot signin-01-after-tap
 
 AFTER=$(md5sum "$OUT/signin-01-after-tap.png" | cut -d' ' -f1)
-BEFORE_FILE=$(md5sum "$OUT/signin-00-home.png" | cut -d' ' -f1)
 
 echo "== check 1: nothing else came to the front"
 B=$(browser_in_front)
@@ -148,16 +200,18 @@ else
 fi
 case "$(resumed)" in *"$PKG"*) ok "the app is still the resumed activity";; *) fail "the app is not the resumed activity after the tap ($(resumed))";; esac
 
-echo "== check 2: the screen changed"
+echo "== check 3: the screen changed from the settled before-frame"
 if [ "$BEFORE_FILE" = "$AFTER" ]; then
   fail "the screen is byte-identical before and after the tap, so the tap did not reach the account control and nothing was proven (signin-00-home.png and signin-01-after-tap.png are both $AFTER)"
 else
-  ok "the screen changed after the tap"
+  ok "the screen changed after the tap, and the frame before it was the settled one this run established"
 fi
 
 echo "== what the page logged"
 adb_t logcat -d 2>/dev/null | grep -Ei "datum|signin|CONSOLE|Chromium" | tail -20
 
+echo "SUBJECT: the account control, found by its name in the accessibility tree, opens LUCID's own sign-in sheet and no browser takes the person out of the app."
+echo "NOT THIS: that a person completes a sign-in and the control then shows their email. That needs a password, a password does not go into CI, and this run did not measure it."
 echo "NOT VERIFIED: the account control showing a real email after a real sign-in. That needs a password and a password does not go into CI."
 echo "RESULT: $([ "$FAILS" = 0 ] && echo PASS || echo FAIL) ($FAILS failure(s))"
 [ "$FAILS" = 0 ] || exit 1

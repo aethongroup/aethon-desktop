@@ -75,6 +75,13 @@ jobs:
             echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this gate was told to test"; exit 1; }
           cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
 
+      - name: The account-control reader fires on a pixel-only control, and stays quiet on a labelled one
+        # Six fixtures and no emulator. This is the half of the guard that costs a second, and it is the
+        # half that was missing: on 15 December the gate searched text=" only, so a control whose name is
+        # an aria-label read as unnamed and the run tapped a coordinate and passed. A reader is not a guard
+        # until it has been seen to fire on the fault and to stay quiet when nothing is wrong.
+        run: bash lucid-android-src/gate/acct-label-selftest.sh
+
       - name: Install it, tap the account control, and photograph what happens
         uses: ./.github/actions/android-emu
         env:

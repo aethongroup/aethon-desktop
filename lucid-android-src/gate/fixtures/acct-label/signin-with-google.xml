@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[0,0][1080,1920]">
+    <node index="0" text="Welcome back" resource-id="" class="android.view.View" package="com.aethon.lucid" content-desc="" clickable="false" enabled="true" focused="false" bounds="[56,240][600,320]" />
+    <node index="1" text="Sign in with Google" resource-id="" class="android.widget.Button" package="com.aethon.lucid" content-desc="Sign in with Google" clickable="true" enabled="true" focused="false" bounds="[56,900][1024,996]" />
+  </node>
+</hierarchy>
