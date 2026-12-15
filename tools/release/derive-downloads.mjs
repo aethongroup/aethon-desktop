@@ -3165,6 +3165,7 @@ const droppedResolved = [];
    that the two layers now agree. The guard below uses it to tell a note that was resolved from a note
    that simply could not be re-measured. */
 const edgeAnsweredRoutes = new Set();
+const askedRoutes = new Set();
 if (previousFeed && previousFeed.products) {
   for (const [product, prevBody] of Object.entries(previousFeed.products)) {
     const nextBody = all[product];
@@ -3205,7 +3206,13 @@ if (previousFeed && previousFeed.products) {
             carried_at: generated,
             /* The age belongs in the sentence a reader sees, not only in a field beside it: "this
                generation" was true on the first carry and a lie by the thirty-fifth. */
-            carried_reason: `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since, because the edge has not answered for /latest/${product}/${os}. Nothing here says the two layers agree now.`,
+            carried_reason: (function () {
+              const route = `/latest/${product}/${os}`;
+              if (!askedRoutes.has(route)) {
+                return `Not measured now, and the route was NOT ASKED this generation: the feed carried no ${route} line for it, so nothing read the edge and nothing can say the edge was silent. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and carried forward ${carriedCount} generation(s).`;
+              }
+              return `Not measured now. The comparison was measured at ${prevRow.disagreement.first_seen || 'an unrecorded time'} and has been carried forward ${carriedCount} generation(s) since; ${route} was read this generation and did not answer with a build. Nothing here says the two layers agree now.`;
+            })(),
           };
           carriedNotes.push(`${product}/${os}`);
           /* Not a refusal and not a field change: a note carried a long time is a measurement problem
@@ -4214,6 +4221,12 @@ if (ASSETS_OUT) {
   });
   for (const r of edge.rules || []) edgeAnsweredRoutes.add(String(r).split(' ')[0]);
   for (const d of edge.disagreements || []) edgeAnsweredRoutes.add(d.route);
+  // Which routes were ASKED at all. A route with no /latest line in the feed is never read, and the carry
+  // below used to record that as "the edge has not answered" - a sentence about a subject, for a read that
+  // never happened. Measured 2026-12-15: eon/android and eon/web carried 121 and 123 generations on that
+  // sentence while both routes answer 302 to a plain read. Not asked, answered-empty and failed are three
+  // different facts and only one of them is the edge's fault.
+  for (const r of latestInFeed) askedRoutes.add(String(r).split(' ')[0]);
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
   /* A route the two layers disagree about is served once before it is withheld: the row keeps the file
