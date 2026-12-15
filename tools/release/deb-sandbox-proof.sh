@@ -55,7 +55,12 @@ echo "installed helper: $SB owner $OWNER mode $MODE"
 
 DESK=$(ls -t /usr/share/applications/*.desktop 2>/dev/null | head -1 || true)
 BIN=$( [ -n "$DESK" ] && grep -m1 '^Exec=' "$DESK" | sed 's/^Exec=//' | awk '{print $1}' || true)
-[ -n "$BIN" ] && command -v "$BIN" >/dev/null 2>&1 || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none})"; exit 1; }
+# Two different things were one line: a package that names no command, and a runner that does not have the
+# command the package names. The first is a defect in the package; the second is this machine, and the fleet's
+# scheme says so - 0 pass, 1 fail, 3 could-not-measure. It used to exit 1 for both, so a runner without the
+# app installed reported the package as broken.
+[ -n "$BIN" ] || { echo "FAIL: the package names no runnable command (desktop entry: ${DESK:-none})"; exit 1; }
+command -v "$BIN" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the package names $BIN, which is not installed on this machine, so whether it launches was not measured"; exit 3; }
 echo "launching $BIN from $DESK, with no --no-sandbox"
 
 DISPNUM=${DISPNUM:-97}
