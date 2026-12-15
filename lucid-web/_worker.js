@@ -944,30 +944,14 @@ async function handleSearch(url) {
 }
 
 
-const REL_REPO = 'aethongroup/aethon-desktop';
-const DL = {
-  'android': ['lucid-android-v', /^LUCID-Android-[\d.]+\.apk$/],
-  'windows': ['lucid-desktop-v', /^LUCID-Setup\.exe$/],
-  'linux': ['lucid-desktop-v', /\.AppImage$/],
-  'linux-deb': ['lucid-desktop-v', /\.deb$/],
-  'mac': ['lucid-mac-v', /arm64\.dmg$/],
-  'mac-intel': ['lucid-mac-v', /^LUCID-[\d.]+\.dmg$/]
-};
-async function relList() {
-  const key = new Request('https://lucid-cache.invalid/releases');
-  const cache = caches.default;
-  const hit = await cache.match(key);
-  if (hit && Date.now() - Number(hit.headers.get('x-t') || 0) < 180000) return hit.json();
-  try {
-    const r = await timeout(fetch('https://api.github.com/repos/' + REL_REPO + '/releases?per_page=100', { headers: { 'user-agent': 'lucid-aethon-site', accept: 'application/vnd.github+json' } }), 8000);
-    if (r.ok) {
-      const body = await r.text();
-      await cache.put(key, new Response(body, { headers: { 'x-t': String(Date.now()), 'cache-control': 'max-age=86400', 'content-type': 'application/json' } }));
-      return JSON.parse(body);
-    }
-  } catch (e) {}
-  return hit ? hit.json() : null;
-}
+/* A release list used to be read here: a single page of a hundred releases, newest lucid-* tag by
+   prefix. Nothing called it - every download resolves through datum-dl in handleDl - so it was dead
+   code that would have been wrong the moment it was wired up: the repo takes hundreds of releases a
+   day from other products, and a hundred of them can land between two LUCID cuts. Removed rather than
+   paged, because paging a function nobody calls is a maintenance bill with no reader.
+   tests/lucid-worker-releases.mjs keeps it that way: a single-page release read may not come back
+   without a loop and a named bound. */
+
 /* One release table only: downloads are resolved by datum-dl, never here. */
 /* Every id the page can ask for has to be here. 'mac-intel' and 'linux-deb' were in the page's
    own list and in datum-dl, but not in this one, so both answered 404 'unknown platform': an Intel
