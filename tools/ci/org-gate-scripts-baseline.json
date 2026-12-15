@@ -112,7 +112,6 @@
   "aethongroup/prism|cross-repo-copy|tools/release/gate/prism-device.sh|",
   "aethongroup/prism|cross-repo-copy|tools/release/i18n_coverage.mjs|",
   "aethongroup/prism|cross-repo-copy|tools/release/i18n_register.py|",
-  "aethongroup/prism|cross-repo-copy|tools/release/i18n_surface_gate.mjs|",
   "aethongroup/prism|cross-repo-copy|tools/release/manifest-drift.py|",
   "aethongroup/prism|cross-repo-copy|tools/release/mirror-live.mjs|",
   "aethongroup/prism|cross-repo-copy|tools/release/stamp-build.mjs|",
