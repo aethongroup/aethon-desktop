@@ -278,6 +278,34 @@ public class LucidUpdatePlugin extends Plugin {
         call.resolve(o);
     }
 
+    /**
+     * Raise the system's notification sheet, from the place in the app that is about to need it.
+     *
+     * The launch-time ask existed because the receiver that posts the update notice cannot raise a
+     * prompt from the background. That made the sheet arrive with no reason attached. This is the same
+     * grant asked at a moment that has one: the person has just started an update.
+     */
+    @PluginMethod
+    public void askNotifications(final PluginCall call) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 33
+                    || getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                       == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                JSObject o = new JSObject();
+                o.put("notifications", "granted");
+                call.resolve(o);
+                return;
+            }
+            if (getActivity() == null) { call.reject("no activity to ask from"); return; }
+            getActivity().requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 0x4C57);
+            JSObject o = new JSObject();
+            o.put("asked", true);
+            call.resolve(o);
+        } catch (Throwable t) {
+            call.reject("the notification permission could not be asked for: " + t);
+        }
+    }
+
     /** granted, denied, or not-asked-yet, read from the package manager rather than from a flag. */
     private String grantState(String permission) {
         try {
