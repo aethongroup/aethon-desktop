@@ -586,9 +586,15 @@ var __shlDone=false;
    colours, the card box 0.0% drawn) and the store only arrived 1.4 s later. A mark that stays until
    the card's own frame is up leaves nothing to see in between - and if the display lags the signal by
    a frame, what it lags on is the mark, not an empty screen. */
-function shellReady(){if(__shlDone)return;__shlDone=true;
+/* then: run once the shell has been signalled. The order matters and it is the whole point of this
+   function: the shell is what a person sees first, so its signal has to reach the wrapper before the
+   numbers do. Until 2026-12-16 the page asked for both at the same moment and the data marker landed
+   33 ms before the shell marker on a cold launch - the numbers were on screen before the frame around
+   them had been acknowledged, which is a flash of unstyled content on anything slower than an
+   emulator. So the caller hands in what should happen after, and it runs from here. */
+function shellReady(then){if(__shlDone){if(then)then();return}__shlDone=true;
  try{pgrep('shellReady, bridge shell='+(window.AlmahdyProbe?typeof window.AlmahdyProbe.shell:'no AlmahdyProbe'))}catch(_){}
- try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.shell!=='function')return}catch(_){return}
+ try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.shell!=='function'){if(then)then();return}}catch(_){if(then)then();return}
  var n=0;
  var tick=function(){n++;var painted=false,boxed=false;
   try{painted=performance.getEntriesByType('paint').length>0}catch(_){painted=true}
@@ -606,6 +612,7 @@ function shellReady(){if(__shlDone)return;__shlDone=true;
    if(asked){try{window.AlmahdyProbe.cardPainted()}catch(_){asked=false}}
    if(asked)setTimeout(function(){dropMark('ack-timeout')},400);else dropMark('page-frame-no-wrapper');
    try{window.AlmahdyProbe.shell()}catch(_){}
+   if(then)then();
    return}
   requestAnimationFrame(tick)};
  requestAnimationFrame(function(){requestAnimationFrame(tick)})}
@@ -616,7 +623,13 @@ window.__mahdyCardPainted=function(){try{pgrep('wrapper says the card is drawn a
 /* جوه التطبيق العلامة مبتنزلش هنا: البيانات بتيجي قبل ما الكارت يرسم، وده بالظبط اللي كان بيخلي
    شاشة فاضية بين العلامة والمتجر. الستارة بتتشال في shellReady، أول ما الكارت يرسم، والـfailsafe
    بتاع 6 ثواني في أول الصفحة هو الحد. */
-function hideSpl(){netrep('data landed');if(window.__APPMODE){shellReady();signalReady();return}dropMark('browser-hideSpl');signalReady()}
+function hideSpl(){netrep('data landed');if(window.__APPMODE){
+ /* The numbers wait for the shell's own signal. The data is rendered - it is in the DOM either way -
+    but the page does not tell the wrapper it is ready until the shell has been acknowledged, so the
+    marker order is the order a person meets them in. The 1200 ms fallback is the floor: if the
+    wrapper never answers, the data still signals and the opening is not held open by a missing ack. */
+ var done=false,go=function(){if(done)return;done=true;signalReady()};
+ shellReady(go);setTimeout(go,1200);return}dropMark('browser-hideSpl');signalReady()}
 setTimeout(hideSpl,6000);
 function maybeWelcome(){try{if(!WEL_ON||!S||!S.me||DEMO)return;const k='mh_wel_'+S.me.id;if(localStorage.getItem(k)&&!QS.has('welcome'))return;if(!QS.has('welcome')&&!/مدير/.test(S.me.name||''))return;if(document.getElementById('wel'))return;const m=$('#m');m.insertAdjacentHTML('afterbegin',`<div class="wel" id="wel"><img class="wm" src="/icon-512.png?v=__BUILD__" width="64" height="64" alt="" draggable="false"><h2>أهلًا يا ${esc((S.wel&&S.wel.to)||S.me.name||'')}</h2><p>البرنامج ده اتعمل مخصوص عشانك، علشان حسابات التشوينة تبقى أسهل وأوضح.</p><p>أتمنى يعجبك ويفيدك.</p>${(S.wel&&S.wel.from)?`<div class="sg">${esc(S.wel.from)}</div>`:''}<button onclick="closeWel()">تمام</button></div>`)}catch(e){}}
 function closeWel(){try{localStorage.setItem('mh_wel_'+S.me.id,'1')}catch(e){}const e=document.getElementById('wel');if(e)e.remove()}
