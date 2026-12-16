@@ -145,15 +145,26 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           BUILD: ${{ env.BUILD }}
         run: |
-          set -euo pipefail
-          # PRISM_PREVIEW=1 deploys to a preview branch and stops before the alias can move: no readback, no
-          # release dispatch, because both are claims about production and production has not moved.
-          out=$(PRISM_PREVIEW=1 bash tools/release/deploy-prism.sh "$BUILD" 2>&1) || {
-            printf '%s\n' "$out" | tail -25
-            echo "FAIL: the preview deploy did not land, so nothing is promoted and production is untouched."
+          # The script's output is printed as it arrives and kept, because swallowing it into a variable made
+          # a stalled run unreadable: 49796101180 and 49801461820 each sat on this step past the job's own
+          # budget with an empty log and no artifact, and the call they were stuck in could not be named. The
+          # whole script is also bounded here, outside the script's own preview bound, so a hang upstream of
+          # the preview branch - the build, the stamp, a gate's curl - ends in twenty minutes with its last
+          # lines printed instead of eating the job ceiling.
+          LOG=/tmp/prism-deploy-out.txt
+          set +e
+          PRISM_PREVIEW=1 timeout 1200 bash tools/release/deploy-prism.sh "$BUILD" 2>&1 | tee "$LOG"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" = "124" ]; then
+            echo "FAIL: the preview deploy had not returned after 20 minutes and was stopped; the last lines above are everything it said, nothing is promoted and production is untouched."
             exit 1
-          }
-          printf '%s\n' "$out" | tail -8
+          fi
+          if [ "$rc" != "0" ]; then
+            echo "FAIL: the preview deploy did not land (exit $rc), so nothing is promoted and production is untouched."
+            exit 1
+          fi
+          out=$(cat "$LOG")
           # The script says "no-op: ..." when the site already serves this build and its release is
           # published - nothing to deploy, nothing to promote. That is a correct ending, and it used to
           # read as a failure: run 49620101639 printed the no-op line, found no PREVIEW_URL after it, and
@@ -169,6 +180,14 @@ jobs:
           [ -n "$url" ] || { echo "FAIL: the preview deploy printed no address, so there is nothing to prove and nothing is promoted."; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview: $url"
+
+      - name: Keep the deploy's own words, whatever this run decides
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-deploy-out
+          path: /tmp/prism-deploy-out.txt
+          if-no-files-found: warn
 
       - name: Prove the preview before the alias can move
         if: steps.preview.outputs.noop == ''
