@@ -93,6 +93,16 @@ function versionIsNewer(a, b, pre) {
    Two tags from different families cannot be compared with one prefix, so each is parsed with the
    prefix it actually carries. A tag that does not parse loses to one that does. */
 function newestTagFor(env, repo, prefixes, refresh) {
+  /* Held for the same minute the edge holds the answer, because this is the expensive part of a version
+     check: it reads the release list. Measured 2026-12-16 22:37: two reads of /version/prism/android
+     took about eight seconds each and the edge cached neither, so every phone checking for an update was
+     paying a GitHub read. A cached miss is one request a minute per family rather than one per caller. */
+  var newestKey = "https://dl.edge-cache/" + CACHE_VERSION + "/newest/" + repo + "/" + (prefixes || []).join(",");
+  return cachedJson(newestKey, refresh, function () { return computeNewestTag(env, repo, prefixes, refresh); })
+    .then(function (t) { return t || null; });
+}
+
+function computeNewestTag(env, repo, prefixes, refresh) {
   /* By PUBLICATION TIME, from the release list, which is already ordered by it.
      This used to sort tag names with cmpTagsDesc, which parses a version out of the name. That is right
      for a tag that carries one (eon-desktop-v1.2.3) and wrong for a tag that carries a commit-derived

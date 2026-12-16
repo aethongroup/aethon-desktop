@@ -44,7 +44,7 @@ function extract(name) {
   return null;
 }
 
-const wanted = ["familyMatch", "semverParts", "versionIsNewer", "cmpTagsDesc", "newestTagFor", "newerAcross", "documentIsBehind"];
+const wanted = ["familyMatch", "semverParts", "versionIsNewer", "cmpTagsDesc", "newestTagFor", "computeNewestTag", "newerAcross", "documentIsBehind"];
 const pieces = [];
 const missing = [];
 for (const name of wanted) {
@@ -68,11 +68,17 @@ const scope = {
   Promise,
   tagsFor: async (_env, _repo, pre) => ({ ok: true, tags: fixtures.tags[pre] || [] }),
   releases: async () => fixtures.releases,
+  /* newestTagFor holds its answer in the edge cache for a minute; here the cache is a pass-through, so a
+     case still measures the ordering and not the caching. */
+  cachedJson: async (_key, _refresh, produce) => produce(),
+  CACHE_VERSION: 'test',
 };
 const factory = new Function(
   "scope",
   `var tagsFor = scope.tagsFor;
    var releases = scope.releases;
+   var cachedJson = scope.cachedJson;
+   var CACHE_VERSION = scope.CACHE_VERSION;
    ${pieces.join("\n")}
    return { newestTagFor, versionIsNewer, familyMatch, documentIsBehind: typeof documentIsBehind === "function" ? documentIsBehind : null };`
 );
