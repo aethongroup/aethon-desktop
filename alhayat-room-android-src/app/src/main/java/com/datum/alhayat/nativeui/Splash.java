@@ -50,7 +50,9 @@ final class Splash {
         centre.addView(mark, mlp);
 
         final TextView name = new TextView(root.act);
-        name.setText(root.t("الحياة", "Al-Hayat"));
+        /* the brand name, in the language it is a name in. It is not translated: he picked الحياة, and
+           an English-locale phone must not turn the opening into a different picture. */
+        name.setText("الحياة");
         name.setTextSize(34f);
         name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
         name.setTextColor(root.p.text);

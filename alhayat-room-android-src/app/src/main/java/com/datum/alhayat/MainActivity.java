@@ -93,6 +93,12 @@ public class MainActivity extends Activity {
             /* The launch may point a debug build at another room server. A release build ignores it, so a
                shipped APK cannot be sent to a server by whoever starts it. */
             if (BuildConfig.DEBUG && it != null) nativeRoot.setBase(it.getStringExtra("base"));
+            /* A debug build may also be launched in a chosen language, so a walk can photograph the
+               opening and the screens as an Arabic phone sees them without changing the guest's locale.
+               A release build ignores it, the same way it ignores base. */
+            if (BuildConfig.DEBUG && it != null && it.getStringExtra("lang") != null) {
+                nativeRoot.setLang(it.getStringExtra("lang"));
+            }
             setContentView(nativeRoot);
             nativeRoot.start();
             Updater.check(this, FEED_URL);

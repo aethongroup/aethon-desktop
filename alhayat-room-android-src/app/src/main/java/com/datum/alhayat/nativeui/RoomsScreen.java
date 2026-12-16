@@ -55,6 +55,7 @@ final class RoomsScreen implements NativeRoot.Screen {
         tools.addView(langBtn);
 
         Button themeBtn = small(r, r.dark() ? "\u2600" : "\u263e");
+        themeBtn.setContentDescription(r.dark() ? "theme-toggle dark" : "theme-toggle light");
         LinearLayout.LayoutParams thlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         thlp.setMarginStart(Palette.dp(r.act, 8));

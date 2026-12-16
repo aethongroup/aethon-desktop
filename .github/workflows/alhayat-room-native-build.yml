@@ -262,14 +262,17 @@ jobs:
           GOT=""
           BAD=""
           say "1. the entry screen"
-          adb shell am start -W -n "$LAUNCHER" --es base "$BASE" 2>&1 | sed 's/^/  /'
+          # Launched in Arabic, because that is what a student's phone is and what he asked to see: the
+          # guest's own locale is English, and the app follows it, so without this every picture would be
+          # the English app. A debug build takes the language from the launch; a release build ignores it.
+          adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang ar 2>&1 | sed 's/^/  /'
           # The opening, photographed before it clears. -W returns when the launch is complete and the
           # opening holds for 1.25s after that, so this lands inside it - the one picture that shows the
           # app has an opening rather than starting on the entry screen. If the machine is slow enough to
           # miss the window the picture is the entry screen, which the log will show next to 1-entry.
-          shot 0-opening
+          shot 0-opening-ar
           sleep 8
-          shot 1-entry
+          shot 1-entry-ar
           GOT="entry"
 
           say "2. an account on the harness's own server, then the rooms screen"
@@ -298,6 +301,21 @@ jobs:
           else
             BAD="$BAD rooms"
             echo "FAIL: the rooms screen never appeared after the account was made - the entry screen is still what is on the guest, and the line above says what it is showing"
+          fi
+
+          # Both palettes, on the rooms screen, where the two switches live, with the language the launch asked for. The theme
+          # control says in its own accessibility label which palette the app is in, so the file names are
+          # what the app reported rather than what the walk assumed.
+          THEME=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
+          shot "2-rooms-ar-${THEME:-unknown}"
+          if tap "theme-toggle"; then
+            sleep 2
+            THEME2=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
+            shot "2-rooms-ar-${THEME2:-unknown}"
+            tap "theme-toggle" || true
+            sleep 1
+          else
+            say "  the theme switch did not answer on the entry screen"
           fi
 
           say "3. the classroom"
