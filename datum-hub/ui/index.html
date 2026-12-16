@@ -2,6 +2,10 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8" />
+<!-- Without this a phone lays the page out at a 980px default viewport and scales it down, so every
+     @media rule keyed to the real width - the single-column computer catalogue at 520px and below -
+     never matched, and a phone got a squeezed three-column grid instead of the one-column one. -->
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src https:" />
 <title>DATUM</title>
 <link rel="stylesheet" href="style.css" />
