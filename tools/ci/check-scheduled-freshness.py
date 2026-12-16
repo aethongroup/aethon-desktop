@@ -354,22 +354,34 @@ def self_test():
         decl = load_declaration()
         watched = decl.get('watched', {})
         have = scheduled_workflows()
+        wrong = 0
         for name, entry in watched.items():
             why = entry.get('why') if isinstance(entry, dict) else entry
             owner = entry.get('owner') if isinstance(entry, dict) else None
             if name not in have:
                 print(f"FAIL: the declaration watches {name}, which is not a workflow file with a cron in this tree")
                 bad = 1
+                wrong += 1
             elif not str(why).strip():
                 print(f"FAIL: the declaration watches {name} with no reason written down")
                 bad = 1
+                wrong += 1
             elif not str(owner or '').strip():
                 print(f"FAIL: the declaration watches {name} with no owner, so a finding about it names nobody to ask")
                 bad = 1
+                wrong += 1
         if not watched:
             print("FAIL: the declaration watches nothing, so this check would pass on every tree")
             bad = 1
-        print(f"PASS declaration: {len(watched)} watched workflow(s), every one a file with a cron, a reason and an owner")
+            wrong += 1
+        # The pass line used to print unconditionally, so a run that had just reported a bad entry said
+        # "every one a file with a cron, a reason and an owner" in the next breath - a failure and a pass in
+        # the same output, which leaves the reader to decide which to believe. It now says which it is.
+        if wrong:
+            print(f"FAIL declaration: {wrong} of {len(watched)} watched workflow(s) is not a file with a cron, a "
+                  f"reason and an owner - the FAIL lines above name which")
+        else:
+            print(f"PASS declaration: {len(watched)} watched workflow(s), every one a file with a cron, a reason and an owner")
     except SystemExit as e:
         print(f"FAIL: {e}")
         bad = 1
