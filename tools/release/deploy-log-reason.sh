@@ -86,7 +86,29 @@ reason() {
       # across two lanes. Preferred over the generic wording, and only when the line is there: most reds
       # genuinely are outside a gate, and a reader that always claims a STOP would be the opposite failure.
       for (i = 1; i <= n; i++) if (lines[i] ~ /^STOP:[[:space:]]*[^[:space:]]/) { print "the deploy refused with its own STOP line: " lines[i]; exit 0 }
-      for (i = 1; i <= n; i++) if (lines[i] ~ /^VERDICT:/) { print "no gate recorded a failing exit in this log; the verdict line reads: " lines[i]; exit 0 }
+      # A verdict line can INTRODUCE its reason rather than carry it: the deploy exit trap prints
+      # "VERDICT: FAIL 1 ... the last line that names a reason was:" and the reason itself is the next line.
+      # Measured 2026-12-16 on run 49816529658, where the annotation the site job posted ended at "was:" and
+      # the reason - "lucid/linux: FETCH FAILED ... no answer in 20000ms" - was never quoted to anybody.
+      # A sentence that stops where the reason starts reads as if the instrument had looked and found nothing.
+      # No apostrophes in this block: it is inside single quotes, and one would end the awk program.
+      for (i = 1; i <= n; i++) if (lines[i] ~ /^VERDICT:/) {
+        v = lines[i]
+        if (v ~ /:[[:space:]]*$/) {
+          j = 0
+          for (k = i + 1; k <= n; k++) if (lines[k] ~ /[^[:space:]]/) { j = k; break }
+          if (j) {
+            r = lines[j]
+            sub(/^[[:space:]]+/, "", r)
+            print "no gate recorded a failing exit in this log; the verdict line reads: " v " " r
+            exit 0
+          }
+          print "no gate recorded a failing exit in this log; the verdict line reads: " v " the log ends with no reason line"
+          exit 0
+        }
+        print "no gate recorded a failing exit in this log; the verdict line reads: " v
+        exit 0
+      }
       # Strict on purpose: with no gate record nothing says the line is a failure, so only a line that says so in
       # its own last word is named. The colon shape is not enough here - "PAGE ASSETS: every page resolves every
       # asset it names" is a pass, and naming it would be the same lie one layer down.
@@ -150,6 +172,17 @@ LOG
   case_ "a log with no gates still has its verdict named" "$T/flat.log" 0 "FEED NEWEST FAILED"
   printf 'VERDICT: FAIL 1 the tree is not the commit this run was created for\n' > "$T/verdict.log"
   case_ "the canonical VERDICT line is preferred" "$T/verdict.log" 0 "VERDICT: FAIL 1"
+  # Run 49816529658's real log: the verdict line introduces the reason on the next line, and the annotation
+  # posted to the run ended at "was:" without it. The continuation is the reason and it is quoted.
+  cat > "$T/verdict-intro.log" <<'LOG'
+== deploy.sh  started 2026-12-16T14:38:35Z at 3899f8b
+VERDICT: FAIL 1 the deploy stopped outside a gate, so no gate recorded a failing exit; the log's last line that names a reason was:
+      lucid/linux: FETCH FAILED https://aethon-dl.aethongroup.workers.dev/latest/lucid/linux - no answer in 20000ms
+LOG
+  case_ "a verdict that introduces its reason quotes the line after it" "$T/verdict-intro.log" 0 "no answer in 20000ms"
+  # And when nothing follows, it says so in those words instead of stopping at the colon.
+  printf 'VERDICT: FAIL 1 the deploy stopped outside a gate; the log last line that names a reason was:\n\n' > "$T/verdict-empty.log"
+  case_ "a verdict with nothing after it says the log ends with no reason line" "$T/verdict-empty.log" 0 "the log ends with no reason line"
   # The real refusal of run 49750687207: the deploy stopped on its own terms, with a STOP line and no gate
   # exit to read. The STOP line is the reason and it is named as one.
   cat > "$T/stop.log" <<'LOG'
