@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-16T19:26:02.019Z",
+  "generated": "2026-12-16T22:55:38.026Z",
   "families": {
     "forge": {
       "windows": [
@@ -285,7 +285,9 @@
       "mac-intel": [
         "hub-v"
       ],
-      "android": null,
+      "android": [
+        "hub-v"
+      ],
       "web": null
     },
     "datum-tv": {
@@ -567,7 +569,9 @@
       "mac": [
         "hub-v"
       ],
-      "android": null,
+      "android": [
+        "hub-v"
+      ],
       "web": null
     },
     "datum-tv": {
