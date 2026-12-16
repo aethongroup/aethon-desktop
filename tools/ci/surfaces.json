@@ -117,7 +117,7 @@
   ],
   "_note_projects": "The project name is NOT the pages.dev host name: the account lists prism, alhayat, nur and orion, whose hosts are prism-axd, alhayat-789, nur-bpc and orion-2t5. Measured from /accounts/<acct>/pages/projects on 2026-12-15 with --projects; a name that is not a project answers 404 exactly like a token that cannot read one.",
   "unrecorded_deployments": {
-    "_note": "Deployments that are live and carry no record line, named here so the gap is visible instead of silent. This is a declaration about a deployment, not a record of one: nothing in this file makes a deployment traceable, and provenance-check does not read this key yet - it is here so the next person who opens the check, or asks why a host answers that nothing accounts for, finds the answer already written down. An entry is removed when the deployment it names is gone, not when someone writes a line for it. STATE AS OF 2026-12-17: the cause is closed. downloads-page.yml's site job now passes CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to site-datum's deploy, which is what record-deployment.mjs reads, so datumhq deployments from that job are recorded from that commit on. The two entries below are the ones that went out before it and stay named as history.",
+    "_note": "Deployments that are live and carry no record line, named here so the gap is visible instead of silent. This is a declaration about a deployment, not a record of one: nothing in this file makes a deployment traceable, and provenance-check does not read this key yet - it is here so the next person who opens the check, or asks why a host answers that nothing accounts for, finds the answer already written down. An entry is removed when the deployment it names is gone, not when someone writes a line for it. datumhq's record file is site-datum's own tools/ci/surface-deployments.jsonl, not this repository's. STATE AS OF 2026-12-17: the cause is closed. downloads-page.yml's site job now passes CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to site-datum's deploy, which is what record-deployment.mjs reads, so datumhq deployments from that job are recorded from that commit on. The two entries below are the ones that went out before it and stay named as history.",
     "8dd9d6b2-8871-4316-bc7c-211cf2d4f739": {
       "surface": "datumhq",
       "live_url": "https://8dd9d6b2.datumhq.pages.dev",
@@ -125,7 +125,8 @@
       "created": "2026-12-16T23:16:56Z",
       "shipped_by_run": 49926113914,
       "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
-      "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is known now: site-datum 4d09807 made the deploy print what the recorder said, and the next datumhq deploy from this job (f0788410) printed it - \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". So the recorder refused because the site job does not hand it Cloudflare credentials; it is not a commit mismatch, and it is not this deployment's fault. Every datumhq deploy from that job carries the same gap until the step is given the account and token. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one."
+      "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is known now: site-datum 4d09807 made the deploy print what the recorder said, and the next datumhq deploy from this job (f0788410) printed it - \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". So the recorder refused because the site job does not hand it Cloudflare credentials; it is not a commit mismatch, and it is not this deployment's fault. Every datumhq deploy from that job carries the same gap until the step is given the account and token. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one.",
+      "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl"
     },
     "f0788410-222a-4f21-8cb1-cc6dc833ad4a": {
       "surface": "datumhq",
@@ -134,7 +135,16 @@
       "created": "2026-12-16T23:38:49Z",
       "shipped_by_run": 49927920608,
       "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
-      "why": "Same gap as 8dd9d6b2, and this is the one that named it: the deploy printed the recorder's own sentence, \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". The site job has no Cloudflare credentials for the recorder, so no datumhq deploy from it can be recorded. Not written after the fact, for the same reason as the entry above."
+      "why": "Same gap as 8dd9d6b2, and this is the one that named it: the deploy printed the recorder's own sentence, \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". The site job has no Cloudflare credentials for the recorder, so no datumhq deploy from it can be recorded. Not written after the fact, for the same reason as the entry above.",
+      "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl"
+    },
+    "e80be556-774e-4d4e-8d6e-cfb36426f3a1": {
+      "surface": "datumhq",
+      "live_url": "https://e80be556.datumhq.pages.dev",
+      "commit": "8057205c7461eb88bd2eecab804c05e5f6d2b709",
+      "created": "2026-12-16T22:01:49Z",
+      "record_file": "aethongroup/site-datum/tools/ci/surface-deployments.jsonl",
+      "why": "The one the provenance check names: run 49924469306 reported 'datumhq: the host is serving deployment e80be556 ... which is not in aethongroup/site-datum/tools/ci/surface-deployments.jsonl'. Same cause as the two below - the site job gave the recorder none of the names it reads - and it is listed here because the gate's own line is what a reader will follow. That record file is the one datumhq is recorded in, not this repository's."
     }
   }
 }
