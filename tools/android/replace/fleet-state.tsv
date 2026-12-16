@@ -22,18 +22,20 @@
 # granted the notice permission and taps it) and fleet run 49538381114 (six of eleven measured the refusal
 # naming their own uid, three measured no receiver in the bytes at all).
 
-# WHERE THE FLEET STANDS (written 2026-12-15 21:23Z, and it is a sentence about the file, not a verdict):
-#   nine rows are a measured PASS: LUCID 1.10.61, PRISM 1.0.133, CORTEX 5.87.7, EON 1.12.27, ORION 0.5.2,
+# WHERE THE FLEET STANDS (written 2026-12-16 05:15Z, and it is a sentence about the file, not a verdict):
+#   nine rows are a measured PASS: LUCID 1.10.64, PRISM 1.0.133, CORTEX 5.87.7, EON 1.12.27, ORION 0.5.2,
 #   ALMAHDY 1.0.24, NUR 1.0.12, ALHAYAT 2.7.7, STASH 1.1.5.
 #   two rows are a measured did-not-come-back from the fleet run: FORGE 1.0.42 and IDENT 2.2.53, whose
-#   published bytes predate the standard shape and carry no announcer.
-#   three rows are a PASS whose published bytes are NOT yet the standard shape: ALMAHDY 1.0.24 carries neither
-#   receiver nor announcer, FORGE and IDENT carry no announcer. They behave correctly and their in-app
+#   published bytes predate the standard shape and carry no announcer. IDENT has since published 2.2.59,
+#   whose served bytes DO carry the receiver and all three announcer literals, and that pair is waiting on
+#   the runner queue to be measured; its row still carries the 2.2.53 verdict until then.
+#   two rows are a PASS whose published bytes are NOT yet the standard shape: ALMAHDY 1.0.24 carries
+#   neither receiver nor announcer, and FORGE carries no announcer. They behave correctly and their
 #   "Updated to X" does not exist yet in what people download.
 #   The closing fleet run is owed when the last of those rebuilds publishes, and it is only closing evidence
 #   if no row in it comes back NOT RUN: a run with launch faults re-measures nothing and the file has to say so.
 product	package	receiver commit	published	receiver in the bytes	announcer in the bytes	announcer on main	verdict
-LUCID	com.aethon.lucid	8e5b010	1.10.63	yes (com.aethon.lucid.update.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49620750366, expect=updated, 1.10.56 -> 1.10.61 (the pair this verdict is about): updated - the package moved to 1.10.61; the data directory went 24 KB -> 3168 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. The feed has since served 1.10.63: its bytes were read (versionCode 20063, receiver and announcer both present) and it is NOT yet measured - the check waits on the runner queue, and this row's verdict stays the 1.10.56 -> 1.10.61 pair until it runs.
+LUCID	com.aethon.lucid	96b7ddf	1.10.64	yes (com.aethon.lucid.update.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49722007625, expect=updated, 1.10.61 -> 1.10.64 (the pair this verdict is about; 1.10.63 was published and never measured, so this is the pair a person actually holds): updated - the package moved to 1.10.64; the data directory went 24 KB -> 6440 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS. This run was provisional under queued load (label LUCID-PROVISIONAL, launch_seconds=300, dispatched 2026-12-16 04:54Z with 29 runs in progress): the older build still came to the front 4s after install and the replacement was measured on the same run, so the longer wait did not paper over a slow start.
 PRISM	dev.aethongroup.prism	edbcdcf	1.0.133	yes (dev.aethongroup.prism.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49602928900, expect=updated: updated - the package moved to 1.0.133; the data directory went 24 KB -> 1012 KB; 0 from the package in the shade; the person's route opened it: yes after 2s | shade: 0 | person's route: the app's icon was not found by name (the build's label is not a literal, so its icon cannot be found by name), so it was opened with monkey instead - opened it: yes after 2s | expected updated -> PASS
 CORTEX	com.aethon.omniverse	8c64d73	5.87.7	yes (com.aethon.omniverse.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49569486348, expect=updated: updated - the package moved to 5.87.7; the data directory went 24 KB -> 912 KB; 0 from the package in the shade; the person's route opened it: yes after 2s -> PASS
 EON	com.aethon.eon	a609d2f	1.12.27	yes (com.aethon.eon.AfterUpdateReceiver)	yes	yes - UpdateAnnouncer.announce() from onResume	check 49580616984, expect=updated: updated - the package moved to 1.12.27; the data directory went 24 KB -> 756 KB; 0 from the package in the shade; the person's route opened it: yes after 4s -> PASS
