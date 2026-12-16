@@ -270,6 +270,7 @@
     "tools/ci/lint-tree-guard-annotation.py",
     "tools/ci/lint-workflow-needs.py",
     "tools/ci/lint-workflow-shell.py",
+    "tools/ci/pages-sources.mjs",
     "tools/ci/provenance-check.mjs",
     "tools/ci/refusal-contract.py",
     "tools/ci/refusals.mjs",
@@ -281,9 +282,11 @@
     "tools/gate/verdict.sh",
     "tools/release/apk-behind-coverage.py",
     "tools/release/apk-page-digest.sh",
+    "tools/release/apk-page-vs-store.sh",
     "tools/release/assert-asset-url.sh",
     "tools/release/assert-cortex-site-shape.sh",
     "tools/release/assert-pages-api.sh",
+    "tools/release/assert-router-shapes.mjs",
     "tools/release/build-phone-page.mjs",
     "tools/release/build-refusal-probe.mjs",
     "tools/release/check-cortex-routes.sh",
@@ -293,6 +296,7 @@
     "tools/release/check-inline-scripts.mjs",
     "tools/release/check-shell-modules-load.mjs",
     "tools/release/check-update-card.mjs",
+    "tools/release/check-version-docs.mjs",
     "tools/release/console-id-stamp.mjs",
     "tools/release/console-page-sync.mjs",
     "tools/release/deb-sandbox-gate.sh",
@@ -354,7 +358,7 @@
     "tools/release/web-payload-gate.sh",
     "tools/release/workflow-shell-syntax.mjs"
   ],
-  "unread_note": "Named, not counted: every script that exposes --self-test and is called by no workflow, read from the same discovery as the unread count. tools/ci/run-unread-selftests.sh runs every one of them, honours unread_skip with its reason, and fails on a real failure. A name may only leave this list by being run here or by being declared skip with a reason that says what it needs.",
+  "unread_note": "Named, not counted: every script that exposes --self-test and is called by no workflow, read from the same discovery as the unread count. tools/ci/run-unread-selftests.sh runs every one of them, honours unread_skip with its reason, and fails on a real failure. A name may only leave this list by being run here or by being declared skip with a reason that says what it needs. Named 2026-12-17 from the Hygiene full run on e0baa6c (49925561648), which reported 9 unnamed: the four added here are the download lane's (pages-sources.mjs, apk-page-vs-store.sh, assert-router-shapes.mjs, check-version-docs.mjs). The other five stay unnamed on purpose - feed-reask.sh, ident-offline-executor.py, ident-webview.py, tree-drift.mjs, version-document.py - because naming another lane's scripts is that lane's call; the count falls by four here and the five left are written down so the next run does not have to rediscover them.",
   "unread_skip": {
     "tools/release/assert-worker-source.sh": "needs both worker.js and wrangler.toml on its own command line, which --self-test does not pass it: it answers COULD-NOT-RUN and measures nothing, so a dispatch or a caller with a built worker has to run it (measured 2026-12-16)",
     "tools/ci/run-unread-selftests.sh": "it mentions --self-test in its own usage text, so discovery counts it, but it is the runner: it runs every other unread test and has no self-test of its own to run (measured 2026-12-16)"
