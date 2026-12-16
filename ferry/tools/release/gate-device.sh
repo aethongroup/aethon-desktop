@@ -635,6 +635,17 @@ else
 fi
 shot set-language-applied
 cmp -s "$EV/set-language.png" "$EV/set-language-applied.png" && bad "pressing Arabic changed nothing" || echo "pressing Arabic applied a language"
+# What the page itself said while it was failing. The WebView writes every console error to logcat
+# under the "chromium" tag, and until now the gate kept only its own FERRY lines - so a row that
+# opened nothing could be described but not explained, and the run that reported it had to guess at
+# the cause. The error, if there is one, is in this file.
+adb logcat -d 2>/dev/null | grep -ai "chromium" | grep -aiE "console|error|uncaught|exception" > "$EV/webview-console-language.txt" || true
+if [ -s "$EV/webview-console-language.txt" ]; then
+  echo "the page's console during the language step ($(wc -l < "$EV/webview-console-language.txt") line(s)):"
+  tail -5 "$EV/webview-console-language.txt"
+else
+  echo "the page's console said nothing during the language step"
+fi
 
 # appearance: system -> dark -> light, and the row redraws with what it landed on
 reopen_settings
@@ -1404,6 +1415,10 @@ adb logcat -d -b crash > "$EV/logcat-crash.txt" || true
 grep -a "Process: app.ferry" "$EV/logcat-crash.txt" > "$EV/logcat-fatal.txt" || true
 grep -a "Process: " "$EV/logcat-crash.txt" | sort -u > "$EV/crash-processes.txt" || true
 echo "--- processes with a crash entry (only app.ferry counts)"; cat "$EV/crash-processes.txt"
+# The whole log, kept once, so a later question about this run can be answered from the evidence
+# instead of from a re-run.
+adb logcat -d > "$EV/logcat-full.txt" 2>/dev/null || true
+grep -ai "chromium" "$EV/logcat-full.txt" | grep -aiE "console|uncaught|exception" > "$EV/webview-console.txt" || true
 adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > "$EV/resumed.txt" || true
 [ -s "$EV/logcat-fatal.txt" ] && bad "FERRY threw: see logcat-fatal.txt"
 shot final
@@ -1425,20 +1440,12 @@ sleep 8
 adb shell wm size >> "$EV/his-size.txt" 2>&1 || true
 adb shell wm density >> "$EV/his-size.txt" 2>&1 || true
 cat "$EV/his-size.txt"
-# The app restarts in the mode it was left in, and the folder probe left it in the files mode. The
-# frame below is the screen a person lands on, so the app is put back on it before the first one is
-# taken - otherwise the "home" frame is a mode the gate walked into, which is what it was last run.
-if rows_now; then
-  if jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1 || ! jq -e '.rects.qr' "$EV/rows.json" >/dev/null 2>&1; then
-    to_send_step
-    rows_now || true
-  fi
-fi
-shot his-size-home
-
-# His flow, asserted and not assumed. On 16 December he corrected the order: the choice first, then
-# the scan or the code, and files only after the two devices are connected. The app opens on the
-# choice, so this is the first thing the run can check: two controls, and neither a code nor a file.
+# His flow, asserted and not assumed, and asserted FIRST. On 16 December he corrected the order: the
+# choice first, then the scan or the code, and files only after the two devices are connected. The
+# app opens on the choice, so this is the first thing the run can check - and the first thing it must
+# check, because a gate that navigates before it asserts is asserting its own navigation. Run
+# 49853245917 did exactly that: it pressed choose-send to reach the send screen, then reported
+# "the first screen is not the choice (qr=1)" about the screen it had just opened itself.
 say "the flow he corrected: the choice first, and nothing else on that screen"
 if rows_now; then
   h_send=$(jq -r 'if .rects["choose-send"] then 1 else 0 end' "$EV/rows.json" 2>/dev/null)
@@ -1451,6 +1458,8 @@ if rows_now; then
     bad "the first screen is not the choice he asked for (send=$h_send receive=$h_recv files=$h_files qr=$h_qr) - he asked for the choice and nothing else"
   fi
 fi
+# The frame a person lands on, taken before anything is pressed.
+shot his-size-home
 # Back to the send mode before the shape checks: the folder press above leaves the files mode in
 # front, and both checks below are about the screen a person lands on, not about the mode the gate
 # happened to walk into while proving the picker.
@@ -1459,6 +1468,9 @@ if ! jq -e '.rects.qr' "$EV/rows.json" >/dev/null 2>&1 || jq -e '.rects.folder' 
   to_send_step
   rows_now || true
 fi
+# The frame the code press is compared against: the send step, photographed before the press, so
+# "the code button changed nothing" is a comparison with the same screen rather than with the choice.
+shot his-size-send
 # The send step carries the code and, with no second device on this emulator, no file control:
 # "اختر الملفات" does not exist at the scan step. A run with a peer present would legitimately show
 # one, which is why the line says which it saw rather than only failing.
@@ -1557,7 +1569,7 @@ fi
 if tap_named qr; then
   sleep 3
   shot his-size-code
-  if cmp -s "$EV/his-size-home.png" "$EV/his-size-code.png"; then
+  if cmp -s "$EV/his-size-send.png" "$EV/his-size-code.png"; then
     bad "the code button changed nothing on screen, so it does not do what its label says"
   else
     echo "the code button opened something; what it is, is in his-size-code.png"

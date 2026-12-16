@@ -195,6 +195,7 @@
 
   var state = {
     present: [],
+    sheetKind: null,
     info: null,
     lang: 'en',
     S: EN,
@@ -418,6 +419,12 @@
   }
 
   function openLangSheet() {
+    /* Which sheet is open, not just whether one is. The settings sheet is repainted whenever the
+     * update state changes, and the page now polls the engine every four seconds for who is on the
+     * hotspot - so a repaint landed on top of an open language sheet, replaced the 98 rows with the
+     * settings rows, and the list was gone before a person could press anything. On the device gate
+     * that read as "the Language row opens nothing" and the app never left English. */
+    state.sheetKind = 'lang';
     var body = $('sheetBody');
     $('sheetTitle').textContent = T('langTitle');
     body.innerHTML = '';
@@ -433,15 +440,23 @@
       list.innerHTML = '';
       var ql = (q || '').toLowerCase();
       var shown = 0;
-      for (var i = 0; i < state.langs.length; i++) {
-        var L = state.langs[i];
-        if (ql && L.native.toLowerCase().indexOf(ql) < 0 && L.english.toLowerCase().indexOf(ql) < 0 &&
-            L.code.toLowerCase().indexOf(ql) < 0) continue;
+      var langs = state.langs || [];
+      if (!langs.length) {
+        /* A row that opens nothing is the fault this screen just had on the device. If the list did
+         * not arrive, the sheet still opens and says so, rather than swallowing the press. */
+        list.appendChild(el('div', 'empty', 'The language list did not load. Close this and open it again.'));
+        return;
+      }
+      for (var i = 0; i < langs.length; i++) {
+        var L = langs[i];
+        var nat = String(L.native || L.code || ''), eng = String(L.english || '');
+        if (ql && nat.toLowerCase().indexOf(ql) < 0 && eng.toLowerCase().indexOf(ql) < 0 &&
+            String(L.code || '').toLowerCase().indexOf(ql) < 0) continue;
         var b = el('button', 'lang-item' + (L.code === state.lang ? ' is-on' : ''));
         b.type = 'button';
         b.setAttribute('data-row', 'lang-' + L.code);
-        var left = el('span', null, L.native);
-        var right = el('span', 'lang-native', L.code === 'en' ? 'EN' : L.english);
+        var left = el('span', null, nat);
+        var right = el('span', 'lang-native', L.code === 'en' ? 'EN' : eng);
         b.appendChild(left);
         b.appendChild(right);
         (function (code) {
@@ -619,7 +634,7 @@
     } else if (kind === 'failed' || kind === 'badhash') {
       upd.state = 'failed';
     }
-    if (state.settingsOpen) openSettingsSheet();
+    if (state.settingsOpen && state.sheetKind !== 'lang') openSettingsSheet();
   };
 
   function openUpdate() {
@@ -686,6 +701,7 @@
   }
 
   function openSettingsSheet() {
+    state.sheetKind = 'settings';
     $('sheetTitle').textContent = T('setTitle');
     var body = $('sheetBody');
     body.innerHTML = '';
@@ -967,7 +983,7 @@
       rectTimer = setTimeout(reportRects, 120);
     }, true);
   } catch (e) {}
-  function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; }
+  function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; state.sheetKind = null; }
 
   /* ------------------------------------------------------------------ access
    *
