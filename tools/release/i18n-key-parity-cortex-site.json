@@ -1,54 +1,82 @@
 {
- "why": "Known shortfall for CORTEX, measured by tools/release/i18n-key-parity.mjs in its json shape (packs keyed by the English sentence, i18n/en.json as the key space). One entry per string, with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it.",
- "measured": "2026-12-15, i18n-key-parity.mjs --web cortex/site-src/public: 2956 cell(s) short across 1166 English key(s) in 106 packs, plus the two strings the CORTEX lane declared in i18n-src.json that en.json never carried - \"CANNOT TELL\" (the permission badge for an unknown state) and \"this space\" (the fallback name in \"Press again to delete ...\"). They are now in en.json, so every check measures them; both are recorded as keyset_drift with the count the gate measured.",
+ "why": "Known shortfall for CORTEX, measured by tools/release/i18n-key-parity.mjs in its json shape (packs keyed by the English sentence, i18n/en.json as the key space). One entry per string, with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. Seven keys the packs carry and the app source shows - the Android 13 notification-access hint, the camera and microphone permission lines, and three browser-refusal lines - were added to the English reference on 2026-12-16 after the source gate named them, so they are declared keys now and their shortfall is counted here.",
+ "measured": "2026-12-16T08:34:56.690Z, i18n-key-parity.mjs --web cortex/site-src/public over 105 pack(s) against 1174 English key(s): 3878 cell(s) short across 1174 string(s).",
  "owner": "the language lane",
  "entries": {
   "CANNOT TELL": {
-   "packs": 105,
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "Sites you open in the browser can use the camera. Android asks you each time.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "Sites you open in the browser can use the microphone. Android asks you each time.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "The browser could not answer the request ({0}), so nothing was granted.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "The browser refused it. Allow it in the site settings, then tap Retry.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "This app could not be opened. Close it and try again.": {
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "This device offers no {0} to the browser, so nothing was granted.": {
+   "packs": 104,
    "class": "keyset_drift"
   },
   "this space": {
-   "packs": 105,
+   "packs": 104,
+   "class": "keyset_drift"
+  },
+  "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file": {
+   "packs": 102,
    "class": "keyset_drift"
   },
   "Press again to delete": {
-   "packs": 88,
+   "packs": 87,
    "class": "keyset_drift"
   },
   "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.": {
-   "packs": 73,
+   "packs": 72,
    "class": "keyset_drift"
   },
   "This build of CORTEX cannot ask for this permission.": {
-   "packs": 68,
-   "class": "keyset_drift"
-  },
-  "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": {
    "packs": 67,
    "class": "keyset_drift"
   },
   "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": {
-   "packs": 67,
-   "class": "keyset_drift"
-  },
-  "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": {
    "packs": 66,
    "class": "keyset_drift"
   },
+  "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.": {
+   "packs": 66,
+   "class": "keyset_drift"
+  },
+  "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.": {
+   "packs": 65,
+   "class": "keyset_drift"
+  },
   "Press again to erase everything on this device": {
-   "packs": 60,
+   "packs": 59,
    "class": "keyset_drift"
   },
   "Turn on phone notifications - two screens": {
-   "packs": 55,
+   "packs": 54,
    "class": "keyset_drift"
   },
   "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.": {
-   "packs": 50,
+   "packs": 49,
    "class": "keyset_drift"
   },
   "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.": {
-   "packs": 49,
+   "packs": 48,
    "class": "keyset_drift"
   },
   "More": {
@@ -4576,10 +4604,6 @@
    "class": "keyset_drift"
   },
   "d ago": {
-   "packs": 2,
-   "class": "keyset_drift"
-  },
-  "disabled": {
    "packs": 2,
    "class": "keyset_drift"
   },

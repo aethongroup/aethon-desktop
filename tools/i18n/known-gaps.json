@@ -7,6 +7,7 @@
   "Your entities and keys are saved on this device.": "not in the app source and not an OS label: pending a reading before it is called dead",
   "creative": "not in the app source and not an OS label: pending a reading before it is called dead",
   "fact checking": "not in the app source and not an OS label: pending a reading before it is called dead",
-  "practical": "not in the app source and not an OS label: pending a reading before it is called dead"
+  "practical": "not in the app source and not an OS label: pending a reading before it is called dead",
+  "Contacts": "the Android permission-group label: the permission row is assembled at runtime from the OS list, so no app literal carries it; the packs translate it and the gate cannot see the source"
  }
 }
