@@ -50,7 +50,23 @@ const OPERATOR = opt('operator', process.env.USER || process.env.LOGNAME || '');
    failed, or a run that shipped nothing, leaves someone else's deployment at the top of that list, and
    recording it would be a claim about a deployment this run did not make. */
 const FROM_HOST = has('from-host');
-const project = opt('project', surface);
+/* The Pages project name lives in tools/ci/surfaces.json and nowhere else. It is not the surface: prism-axd is
+   served by project `prism`, alhayat-789 by `alhayat`, orion-2t5 by `orion`, nur-bpc by `nur`. A caller that
+   passes the surface name asks the API for a project that does not exist and the answer is "Project not found",
+   which reads like a credential problem. Measured 2026-12-16: surface-record.yml passed --project "$SURFACE", so
+   every surface whose project differs from its name had no listener-written line at all, while provenance-check
+   read the same host through the right name and reported the deployment as unattributable. --project still wins
+   when a caller passes it, for the one deploy that names a project deliberately. */
+function projectForSurface(name) {
+  try {
+    const spec = JSON.parse(fs.readFileSync(path.join('tools', 'ci', 'surfaces.json'), 'utf8'));
+    const row = (spec.surfaces || []).find((x) => x.surface === name);
+    return (row && row.project) || '';
+  } catch {
+    return '';
+  }
+}
+const project = opt('project', '') || projectForSurface(surface) || surface;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const cfToken = process.env.CF_API_TOKEN || '';
 

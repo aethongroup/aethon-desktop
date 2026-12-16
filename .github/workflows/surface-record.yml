@@ -107,7 +107,11 @@ jobs:
             echo "run $RUN concluded '$CONC' with failing step: ${STEP:-none named}; recording only if the host shows it shipped"
           fi
           rc=0
-          node tools/ci/record-deployment.mjs --surface "$SURFACE" --project "$SURFACE" --from-host \
+          # No --project here on purpose: the Pages project name comes from tools/ci/surfaces.json inside the
+          # script. Passing "$SURFACE" asked the API for a project called prism-axd, alhayat-789, orion-2t5 or
+          # nur-bpc - none of which exist - so the recorder answered "Project not found" and every surface whose
+          # project differs from its name went unrecorded (measured 2026-12-16 on prism-axd).
+          node tools/ci/record-deployment.mjs --surface "$SURFACE" --from-host \
             --commit "$SHA" --run-id "$RUN" --workflow "$(basename "${{ github.event.workflow_run.path || '' }}")" \
             --run-conclusion "$CONC" --failed-step "$STEP" \
             --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" \
