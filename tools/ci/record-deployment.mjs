@@ -77,12 +77,24 @@ const project = opt('project', '') || ROW.project || surface;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const cfToken = process.env.CF_API_TOKEN || '';
 
+/* A vendored surface is built from another repository's commit and deployed by a commit of this one, so two
+   different commits are in play and a line naming one of them lets a later reader take it for the other.
+   Measured 2026-12-16: run 49813803738 deployed almahdy-store from aethon-desktop 557ecf3, whose payload was
+   aethongroup/almahdy 7eeb6e8, and the host records 557ecf3. The workflow passed the product commit and the
+   check refused it - correctly. So commit is always the commit the deployment was made from (what the host
+   names), and source_commit is always the product commit the surface was built from. A surface that
+   surfaces.json marks vendored must supply both, or nothing is written. */
+const SOURCE_COMMIT = opt('source-commit', '');
+const VENDORED = !!ROW.vendored;
+
 const missing = [];
 if (BY === 'local' && !OPERATOR) missing.push('--operator (a local deploy must name who made it)');
 if (!surface) missing.push('--surface');
 if (!deployment && !FROM_HOST) missing.push('--deployment-id');
 if (!commit && !HOST_WATCH) missing.push('--commit (or GITHUB_SHA)');
 if (!runId && BY !== 'local' && !HOST_WATCH) missing.push('--run-id (or GITHUB_RUN_ID)');
+if (VENDORED && !HOST_WATCH && !SOURCE_COMMIT) missing.push('--source-commit (this surface is vendored: it is built from another repository\'s commit, and a line naming only the deploying commit would read as if that commit were the product)');
+if (!VENDORED && SOURCE_COMMIT) missing.push('--source-commit (tools/ci/surfaces.json does not mark ' + surface + ' as vendored, so a product commit here would be a second name for the same commit)');
 if (HOST_WATCH && !FROM_HOST) missing.push('--from-host (a host watch records what the host says, and nothing else)');
 if (missing.length) {
   console.log(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
@@ -132,6 +144,13 @@ const line = JSON.stringify({
   surface,
   deployment_id: deploymentId,
   commit: deploymentCommit,
+  ...(VENDORED
+    ? {
+        source_commit: SOURCE_COMMIT,
+        commit_role: 'the repository commit the deployment was made from',
+        source_commit_role: 'the product commit the surface was built from',
+      }
+    : {}),
   ...(BY === 'local'
     ? { by: 'local', operator: OPERATOR }
     : HOST_WATCH
@@ -153,5 +172,5 @@ if (fs.existsSync(file)) {
   if (already) { console.log(`already recorded: ${surface} deployment ${deploymentId} is in ${file}, so nothing was added`); process.exit(0); }
 }
 fs.appendFileSync(file, line + '\n');
-console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host; its deploy run lives in ${ROW.repo || 'another repository'}` : `run ${runId}`}) in ${file}`);
+console.log(`recorded ${surface} deployment ${deploymentId} on ${deploymentCommit.slice(0, 12)}${VENDORED ? ` (built from ${SOURCE_COMMIT.slice(0, 12)})` : ''} (${BY === 'local' ? `local deploy by ${OPERATOR}` : HOST_WATCH ? `read from the host; its deploy run lives in ${ROW.repo || 'another repository'}` : `run ${runId}`}) in ${file}`);
 console.log('commit this file with the deploy, so the record and the tree that was deployed travel together');

@@ -129,8 +129,14 @@ jobs:
         run: |
           set -e
           rc=0
+          # commit is the commit this run deployed from - the one the host records - and source_commit is the
+          # product commit the payload was built from. Two different commits: passing the product one as --commit
+          # made the host check refuse (run 49813803738), and dropping the product one would leave the record
+          # unable to say which bytes it deployed.
           node tools/ci/record-deployment.mjs --surface almahdy-store --project almahdy-store --from-host \
-            --commit "$(python3 -c 'import json;print(json.load(open("almahdy-store-src/PROVENANCE.json"))["source_commit"])')" --run-id "$GITHUB_RUN_ID" \
+            --commit "$GITHUB_SHA" \
+            --source-commit "$(python3 -c 'import json;print(json.load(open("almahdy-store-src/PROVENANCE.json"))["source_commit"])')" \
+            --run-id "$GITHUB_RUN_ID" \
             --workflow almahdy-site-deploy.yml || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"
