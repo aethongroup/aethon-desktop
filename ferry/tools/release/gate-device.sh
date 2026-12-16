@@ -769,6 +769,16 @@ grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the
 # is evidence about that frame, not about the screen in front of you.
 # Two controls that overlap are one control with two names. Checked before the press, because after it
 # the only evidence is a picker that opened, and which one it was does not say why.
+# The two pickers live in the files mode of the picked screen, so the gate goes there first. What this
+# step proves is unchanged: the folder control opens the folder picker, not the file picker.
+if rows_now; then
+  if ! jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1; then
+    echo "the screen in front carries no folder control; opening the files mode to reach it"
+    tap_named mode-files || true
+    sleep 4
+    rows_now || true
+  fi
+fi
 if rows_now; then
   ov=$(jq -r 'if (.rects and .rects.files and .rects.folder) then
         ([.rects.files, .rects.folder] | .[0] as $a | .[1] as $b |
@@ -1422,7 +1432,16 @@ if rows_now; then
       echo "the page reported no ring or radar box, so the ring's size was not measured"
     fi
   else
-    bad "the page reports no ring (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json")), so the dial area is a gap with an address floating in it"
+    # Nothing is moving, so the picked screen has no ring to draw: what fills the top of it is the
+    # card carrying the code. The assertion is the same one - the top of the screen is a real shape
+    # with a real size, not a gap - pointed at whichever state is actually in front.
+    qr_w=$(jq -r '.qrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+    qr_h=$(jq -r '.qrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+    if [ "${qr_w:-0}" -gt 40 ] 2>/dev/null && [ "${qr_h:-0}" -gt 40 ] 2>/dev/null; then
+      echo "nothing is moving, so the screen carries the code card instead of a ring: ${qr_w}x${qr_h}"
+    else
+      bad "the page reports no ring and no code card (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json"), qrrect $(jq -c '.qrrect // "absent"' "$EV/rows.json")), so the top of the screen is a gap"
+    fi
   fi
 fi
 # The theme row cycles system -> dark -> light, and the window strip outside the page has to follow

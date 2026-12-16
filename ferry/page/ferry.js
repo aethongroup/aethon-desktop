@@ -787,7 +787,7 @@
       // The ring is a shape, not a control, and it is reported so the gate can say whether it is
       // there: a ring that renders at zero height is invisible on the screen and invisible in every
       // check that only looks for controls.
-      add('ring', document.querySelector('.ph-ring'));
+      add('ring', document.querySelector('.ph-ring') || document.querySelector('.mx-ring'));
       // The ring's size is reported whether or not it has one, so a ring that is not on screen says
       // why instead of just being absent: "no ring" and "a ring with no height" are different faults
       // and the gate cannot tell them apart from a missing key.
@@ -797,7 +797,7 @@
         // querySelector('.ph-ring') returned something other than the ring a person can see. The
         // report now measures the largest ring, says how many there are, and gives the chain of
         // parents it sits in, so the next run names the element instead of leaving it to inference.
-        var rings = document.querySelectorAll('.ph-ring');
+        var rings = document.querySelectorAll('.ph-ring, .mx-ring');
         var ringEl = null, bestArea = -1;
         for (var ri = 0; ri < rings.length; ri++) {
           var rb2 = rings[ri].getBoundingClientRect();
@@ -822,6 +822,16 @@
       // what an inset:0 box looks like inside a parent of no width, and the parent's width is
       // min(92vw,380px) - zero exactly when the window is zero wide. Without this the report cannot
       // tell "the ring is not drawn" from "the page had no width when it was measured".
+      /* The picked screen has no ring until a file moves; what fills the top of it then is the card
+       * carrying the code. Its size is reported the same way the ring's is, so the gate can assert
+       * that the top of the screen is a real shape and not a gap, on whichever state is in front. */
+      try {
+        var qrCard = document.querySelector('[data-row="qr"]');
+        if (qrCard) {
+          var qr = qrCard.getBoundingClientRect();
+          out.qrrect = [Math.round(qr.width), Math.round(qr.height)];
+        } else out.qrrect = 'no-element';
+      } catch (e) { out.qrrect = 'error'; }
       out.vw = window.innerWidth; out.vh = window.innerHeight;
       // The engine the page is actually running on. `dumpsys webviewupdate` names a package and its
       // version, which on the emulator said 83 while a flex gap rendered - so the package is not

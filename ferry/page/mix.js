@@ -63,9 +63,34 @@
     return queue().filter(function (x) { return x.status === 'waiting'; });
   }
   function pctOf(it) { return it && it.size ? Math.min(100, (it.sent / it.size) * 100) : 0; }
+  /* The address this screen may draw a code for. The engine says which of its addresses another
+   * device can dial: `main` is the one it chose, `usable` are the ones on a hotspot or the same
+   * network. A carrier address is in the list and is not reachable from anywhere else, so taking
+   * addresses[0] drew a code for 10.180.62.110 and told nobody why it would not work. */
   function addr() {
     var i = info();
-    return (i.addresses && i.addresses.length) ? String(i.addresses[0].url || '').replace(/\/$/, '') : '';
+    var pick = i.main || (i.usable && i.usable.length ? i.usable[0] : null);
+    var url = pick ? pick.url : '';
+    if (!url && i.addresses && i.addresses.length && i.addresses[0].kind !== 'carrier') url = i.addresses[0].url;
+    return String(url || '').replace(/\/$/, '');
+  }
+
+  /* What the screen has to say when there is no reachable address, in the pack's own words. The
+   * gate reads these back and compares them with the Arabic pack, so a sentence that lives only in
+   * this file would be a sentence nothing checks. */
+  function sayAddressState() {
+    var st = A().state;
+    if (!st) return;
+    if (addr()) { st.addrState = 'ok'; st.addrWords = ''; return; }
+    st.addrState = 'none';
+    st.addrWords = T('needHotspot') + ' ' + T('openHotspot') + ' ' + T('devicesEmptyNoAddr');
+  }
+
+  function openHotspot() {
+    try {
+      if (window.FerryNative && window.FerryNative.openHotspotSettings) { window.FerryNative.openHotspotSettings(); return; }
+    } catch (e) {}
+    if (A().toast) A().toast(T('openHotspot'));
   }
 
   /* The code the screen shows instead of an address.
@@ -245,7 +270,11 @@
   /* ---------------------------------------------------------------- the way in */
 
   function wayIn() {
-    var card = el('div', 'mx-glass mx-in');
+    var card = el('button', 'mx-glass mx-in mx-qrcard');
+    card.type = 'button';
+    card.setAttribute('data-row', 'qr');
+    card.setAttribute('aria-label', T('showQr'));
+    card.addEventListener('click', function () { press('btnQr'); });
     var a = addr();
     var qr = el('div', 'mx-qr');
     card.appendChild(qr);
@@ -256,6 +285,24 @@
     setTimeout(function () {
       try { if (A().drawQR) A().drawQR(qr, a || location.href, 168); } catch (e) {}
     }, 0);
+    return card;
+  }
+
+  /* Nothing another device can reach: no code is drawn, because a code for an address that cannot
+   * be dialled is a code that wastes the only minute a person gives it. The screen says why, in the
+   * pack's words, and carries the control that opens the phone's hotspot settings. */
+  function noAddress() {
+    var card = el('div', 'mx-glass mx-in');
+    var mark = el('div', 'mx-noaddr-mark');
+    mark.innerHTML = SHAPE.screen;
+    card.appendChild(mark);
+    card.appendChild(el('div', 'mx-noaddr-text', T('needHotspot')));
+    var open = el('button', 'mx-stop');
+    open.type = 'button';
+    open.setAttribute('data-row', 'hotspot');
+    open.appendChild(el('span', null, T('openHotspot')));
+    open.addEventListener('click', openHotspot);
+    card.appendChild(open);
     return card;
   }
 
@@ -335,10 +382,10 @@
       }
       return frag;
     }
-    frag.appendChild(wayIn());
+    frag.appendChild(addr() ? wayIn() : noAddress());
     var devs = devices();
     var dcard = el('div', 'mx-glass mx-rows');
-    if (!devs.length) dcard.appendChild(el('div', 'mx-empty', T('notPaired')));
+    if (!devs.length) dcard.appendChild(el('div', 'mx-empty', T(addr() ? 'notPaired' : 'devicesEmptyNoAddr')));
     for (var j = 0; j < devs.length; j++) dcard.appendChild(deviceRow(devs[j]));
     frag.appendChild(dcard);
     var stagedRows = staged();
@@ -430,6 +477,7 @@
     if (sig === lastSig && host.firstChild) { tickLive(); return; }
     lastSig = sig;
     refs = {};
+    sayAddressState();
     host.innerHTML = '';
     host.appendChild(render());
     try { var A_ = A(); if (A_.reportRects) setTimeout(A_.reportRects, 60); } catch (e) {}
