@@ -12,7 +12,7 @@
    "url": "https://sentrix.aethongroup.workers.dev",
    "bytes": 270826,
    "sha256": "829a131710221b460e68a55e024c4d5acf1517cea05b7308cbd879257bf804ed",
-   "build": "ident-console/d071cc1081b0",
+   "build": "ident-console/5bf75702ef29",
    "fetched_at": "2026-12-09T06:10:51Z",
    "note": "the page the worker answers with, fetched anonymously here: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. This is the served page, not the script, and it is recorded so the two are never confused again."
   },

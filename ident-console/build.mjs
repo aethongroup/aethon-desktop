@@ -13,6 +13,7 @@
 // against what the provider serves, and it lives in the workflow step after this one.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 
 const prov = JSON.parse(readFileSync(new URL('./provenance.json', import.meta.url), 'utf8'));
 const dir = new URL('./src/', import.meta.url);
@@ -64,3 +65,15 @@ if (!process.argv.includes('--expect') && prov.worker && prov.worker.sha256 === 
 mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./dist/worker.mjs', import.meta.url), body);
 console.log('src/ joined to dist/worker.mjs: %d bytes, sha256 %s - this is the input to the bundler, not the served script', bytes, sha);
+
+/* The page is a template literal, so every escape in it is resolved twice: by the Worker's JavaScript when it
+ * answers, and by resolve() in tools/release/console-page-digest.mjs when the desk copy and the digest are
+ * taken. Those two disagreed on one line for as long as the line has existed (16 Dec: \b became a backspace
+ * in the served page and a bare b in the desk copy), so the build now refuses a page whose two readings differ,
+ * or one that carries a control character other than a newline or a tab. */
+try {
+  execFileSync(process.execPath, [new URL('../tools/release/guard-page-escapes.mjs', import.meta.url).pathname, new URL('./dist/worker.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+} catch {
+  console.error('build stopped: the page the bundle builds does not survive its own escapes');
+  process.exit(1);
+}
