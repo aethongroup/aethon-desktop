@@ -1038,14 +1038,32 @@ function render() {
   document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "5"));
   const view = document.getElementById("view");
   let html = "";
-  if (route === "room") html = viewRoom();
-  else if (route === "subjects") html = viewSubjects();
-  else if (route === "subject") html = viewSubject(arg);
-  else if (route === "lesson") html = viewLesson(arg);
-  else if (route === "progress") html = viewProgress();
-  else if (route === "settings") html = viewSettings();
-  else if (route === "code") html = viewCode();
-  else if (route === "welcome") html = viewWelcome();
+  /* A view is never left empty. Two things used to be able to do it: a route nothing matches, which
+     renders "" while the nav below is drawn normally, and a builder that throws, which leaves whatever
+     was there before - or nothing, on a first render. Both look identical on a phone: a blank screen
+     with the nav still there, which reads as broken even when it recovers a moment later. So an empty
+     result or a throw falls back to the last screen that did render, and the reason is kept for the log
+     rather than shown as an invented placeholder. */
+  try {
+    if (route === "room") html = viewRoom();
+    else if (route === "subjects") html = viewSubjects();
+    else if (route === "subject") html = viewSubject(arg);
+    else if (route === "lesson") html = viewLesson(arg);
+    else if (route === "progress") html = viewProgress();
+    else if (route === "settings") html = viewSettings();
+    else if (route === "code") html = viewCode();
+    else if (route === "welcome") html = viewWelcome();
+  } catch (e) {
+    state.renderError = { route: state.route, message: String(e && e.message || e) };
+    try { console.error("render failed for " + state.route, e); } catch {}
+    html = "";
+  }
+  if (!html) {
+    html = state.lastHtml || viewRoom();
+    if (!state.lastHtml) state.renderError = state.renderError || { route: state.route, message: "no view for route" };
+  } else {
+    state.lastHtml = html;
+  }
   view.innerHTML = html;
   const target = pendingScroll !== null ? pendingScroll : 0;
   view.style.scrollBehavior = "auto";
