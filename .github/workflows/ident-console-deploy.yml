@@ -29,6 +29,7 @@ on:
       # does so at the workflow level - the run shows zero jobs and a bare "failure", which is how this was
       # found (run 49044281320).
       - '!ident-console/provenance.json'
+      - 'sentrix-desk-src/src/ui/i18n-all.json'
       - '.github/workflows/ident-console-deploy.yml'
   workflow_dispatch:
     inputs:
@@ -124,6 +125,9 @@ jobs:
               # bundle check below, where the number is comparable to what production serves.
               print('note: the join is %s / %s and the record names %s / %s - expected when the tree changed; the bundle check decides' % (b, s, d['bytes'], d['sha256']))
           PY
+
+      - name: The console serves every language in its index
+        run: node ident-console/tests/i18n-assets.mjs
 
       - name: The console id is the digest of the page this tree builds
         shell: bash

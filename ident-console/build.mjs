@@ -21,7 +21,24 @@ if (!files.length) {
   console.error('FAIL: src/ holds no modules');
   process.exit(1);
 }
-const body = files.map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+// The Worker has no static asset mount. Bundle the same canonical packs used by ident-web/build.mjs
+// and generate the public index from exactly the keys the Worker can serve.
+const packsFile = new URL('../sentrix-desk-src/src/ui/i18n-all.json', import.meta.url);
+const packs = JSON.parse(readFileSync(packsFile, 'utf8'));
+const codes = Object.keys(packs).sort();
+if (!codes.length) throw new Error('i18n-all.json names no languages');
+const i18n = { '/i18n/index.json': JSON.stringify({ languages: codes }) };
+for (const code of codes) {
+  const pack = packs[code];
+  const strings = pack?.strings ?? pack;
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]+)*$/i.test(code) || code === 'index' ||
+      !strings || typeof strings !== 'object' || Array.isArray(strings) || !Object.keys(strings).length) {
+    throw new Error(`i18n-all.json has an invalid language pack: ${code}`);
+  }
+  i18n[`/i18n/${code}.json`] = JSON.stringify(pack);
+}
+const source = files.map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+const body = `const identLanguageAssets = ${JSON.stringify(i18n)};\n${source}`;
 const bytes = Buffer.byteLength(body);
 const sha = createHash('sha256').update(Buffer.from(body, 'utf8')).digest('hex');
 

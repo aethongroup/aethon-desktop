@@ -1,4 +1,10 @@
 function pwaResponse(path) {
+  if (path.startsWith('/i18n/')) {
+    const body = Object.hasOwn(identLanguageAssets, path) ? identLanguageAssets[path] : null;
+    return new Response(body, { status: body === null ? 404 : 200, headers: {
+      'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache'
+    } });
+  }
   if (path === "/privacy")
     return new Response(null, { status: 302, headers: { location: "https://datum-legal.pages.dev/ident/privacy", "cache-control": "public, max-age=300" } });
   if (path === "/get" || path === "/app")
