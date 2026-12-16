@@ -125,7 +125,16 @@
       "created": "2026-12-16T23:16:56Z",
       "shipped_by_run": 49926113914,
       "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
-      "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is not recoverable from anything the run kept, so this entry cannot say why the recorder refused. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one."
+      "why": "The upload succeeded and the record did not. site-datum's tools/deploy.sh ran tools/ci/record-deployment.mjs straight after the upload returned; the recorder refused and the shell captured its answer into a variable, so the run printed 'DEPLOY LANDED, NOT RECORDED: ... (the reason is on the line above)' and the line above was wrangler's 'Deployment complete!'. The reason is known now: site-datum 4d09807 made the deploy print what the recorder said, and the next datumhq deploy from this job (f0788410) printed it - \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". So the recorder refused because the site job does not hand it Cloudflare credentials; it is not a commit mismatch, and it is not this deployment's fault. Every datumhq deploy from that job carries the same gap until the step is given the account and token. The capture is fixed in site-datum 4d09807, which prints both streams into the deploy log. The line is deliberately not written after the fact: a record written by a later run is a provenance claim the shipping run never made, and a hand-written line would look exactly like a verified one."
+    },
+    "f0788410-222a-4f21-8cb1-cc6dc833ad4a": {
+      "surface": "datumhq",
+      "live_url": "https://f0788410.datumhq.pages.dev",
+      "commit": "4d098076f4d27fc94a6e63bd2a558a215f696b07",
+      "created": "2026-12-16T23:38:49Z",
+      "shipped_by_run": 49927920608,
+      "shipped_by_workflow": "downloads-page.yml, job 'site (site-datum main, not this run's commit)'",
+      "why": "Same gap as 8dd9d6b2, and this is the one that named it: the deploy printed the recorder's own sentence, \"COULD-NOT-RUN: the host cannot be asked without CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID, and this run holds neither\". The site job has no Cloudflare credentials for the recorder, so no datumhq deploy from it can be recorded. Not written after the fact, for the same reason as the entry above."
     }
   }
 }
