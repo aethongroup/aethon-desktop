@@ -510,6 +510,31 @@ public class Tests {
         ok("sheet-height-is-language-blind", SheetMetrics.cardHeightDp(844, 3) == SheetMetrics.cardHeightDp(844, 3),
             "the model takes no language");
 
+        // 15. deleting from the library removes one file and refuses a folder
+        // The library's delete button is offered over a list that includes whatever folders sit in the
+        // download folder. One confirmation naming one item must not take a folder of the person's files.
+        java.io.File dl = new java.io.File(System.getProperty("java.io.tmpdir"), "stash-del-" + System.nanoTime());
+        dl.mkdirs();
+        java.io.File inside = new java.io.File(dl, "song.mp3");
+        java.io.File sub = new java.io.File(dl, "a folder of mine");
+        sub.mkdirs();
+        java.io.File inSub = new java.io.File(sub, "thesis.txt");
+        boolean wrote = false;
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(inside);
+            o.write(new byte[]{1, 2, 3}); o.close();
+            o = new java.io.FileOutputStream(inSub);
+            o.write(new byte[]{4}); o.close();
+            wrote = true;
+        } catch (Throwable t) { }
+        ok("delete-setup", wrote, "could not write the fixture files");
+        ok("delete-removes-a-file", Library.delete(inside) && !inside.exists(), "a file was not deleted");
+        ok("delete-refuses-a-folder", !Library.delete(sub), "a folder was deleted");
+        ok("delete-left-the-folder-alone", sub.isDirectory() && inSub.isFile(), "the folder or its contents went with it");
+        ok("delete-refuses-null", !Library.delete(null), "null was accepted as a file to delete");
+        ok("delete-refuses-a-missing-file", !Library.delete(new java.io.File(dl, "not-there.mp4")), "a missing file reported success");
+        inSub.delete(); sub.delete(); dl.delete();
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

@@ -169,9 +169,15 @@ public class LibraryScreen {
                 .setMessage(L10n.t("lib.delete") + " " + f.getName() + "?")
                 .setPositiveButton(L10n.t("lib.delete"), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        Library.delete(f);
-                        a.toast(L10n.t("toast_deleted"));
-                        a.show(2);
+                        // The button says Delete over one item and one file is what goes. A folder is
+                        // refused and says so: "Deleted" over a folder that is still there is the app
+                        // claiming something it did not do.
+                        if (Library.delete(f)) {
+                            a.toast(L10n.t("toast_deleted"));
+                            a.show(2);
+                        } else {
+                            a.toast(L10n.t("err_generic"));
+                        }
                     }
                 })
                 .setNegativeButton(L10n.t("sheet.cancel"), null)

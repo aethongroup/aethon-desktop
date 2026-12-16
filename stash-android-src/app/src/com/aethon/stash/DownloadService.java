@@ -185,6 +185,11 @@ public class DownloadService extends Service {
                 File af = new File(t.path);
                 Log.d("STASH", "audio check: " + af.getName() + " " + af.length() + " bytes, file says " + Remux.describe(af));
             }
+            // A stop that lands between the check above and this line used to turn a stopped task into a
+            // finished one, and the queue then reported a file that was never written. Checked again here,
+            // after the last thing that can take time, so the only way to reach DONE is to be unstopped at
+            // the moment the task is marked done.
+            if (t.stop) throw new Exception("stopped");
             t.pct = 100;
             t.attempts = 0;
             t.state = Store.DONE;

@@ -100,11 +100,16 @@ public final class Library {
         return f;
     }
 
-    public static void delete(File f) {
-        if (f.isDirectory()) {
-            File[] fs = f.listFiles();
-            if (fs != null) for (int i = 0; i < fs.length; i++) delete(fs[i]);
-        }
-        f.delete();
+    /**
+     * Deletes one file, and refuses a directory.
+     *
+     * The refusal is the point. This used to walk a directory recursively, and the library's delete button
+     * is offered over a list that includes whatever folders are in the download folder - so a folder of the
+     * person's own files inside Download/STASH went with one confirmation that named a single item. Nothing
+     * of the app's own is refused here: STASH creates no folder in the library.
+     */
+    public static boolean delete(File f) {
+        if (f == null || !f.isFile()) return false;
+        return f.delete();
     }
 }
