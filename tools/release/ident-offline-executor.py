@@ -326,31 +326,38 @@ def _main():
                frames.W, frames.H, pkg, os.path.basename(apk)))
     print("booted: %s" % boot)
 
-    # The console must paint before anything is driven, and a console that never paints stops the run here
-    # rather than producing four COULD-NOT-RUN rows that look like findings about the app.
+    # The page is asked what it is showing, and that is the readiness signal. The uiautomator dump was the
+    # readiness signal until the 20:31 run, and it said "the console's tab bar never painted" about a page
+    # whose own text carries the tab row - the same accessibility tree that reports the tabs with zero area.
+    # A page that can be read is ready; a page that cannot is a refusal with the page's short lines attached.
+    wv = load_webview()
+    sock, page_url = wv.attach(pkg)
+    p.wv, p.sock = wv, sock
+    print("attached to the page: %s" % page_url)
+    ready, txt = False, ""
     deadline = time.time() + 60
-    painted = False
     while time.time() < deadline:
-        # Read as text anywhere in the dump, not through the bounds-filtered reader: on this build the nav
-        # row reports bounds="[0,0][0,0]" and the filtered reader returns nothing for a screen that is right.
-        xml = frames.dump()
-        if "Workflows" in xml or "Templates" in xml:
-            painted = True
+        try:
+            txt = wv.page_text(sock) or ""
+        except Exception as e:
+            txt = ""
+            print("  page read failed: %r" % e)
+        if any(k in txt for k in ("Workflows", "Templates", "Connect")):
+            ready = True
             break
         time.sleep(2.0)
-    if not painted:
-        frames.fail("the console's tab bar never painted with the radio off, so no step could be driven", outdir)
+    if not ready:
+        lines = [l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40]
+        frames.fail("the page never showed a console control in 60s with the radio off, so no step could be "
+                    "driven. The page reads: %s" % (" | ".join(lines[:30]) or "<empty>"), outdir)
+    print("  page is ready; it reads: %s" % " | ".join([l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40][:12]))
     p.f.capture(p.out, "0-console-offline")
 
     # From here the page is asked directly. The first run drove it through the accessibility tree and lost
     # every control: 127 of 161 nodes carried bounds="[0,0][0,0]", the nav buttons among them, and a node with
     # no area has no coordinate to press. The APK publishes a DevTools socket, so the page can be asked what
     # it contains and told what to press, in its own DOM, by its own text.
-    wv = load_webview()
-    sock, page_url = wv.attach(pkg)
-    print("attached to the page: %s" % page_url)
-    print("  page says it is showing: %r" % (wv.page_text(sock)[:120].replace("\n", " | ")))
-    p.wv, p.sock = wv, sock
+
 
     def press(label, settle=2.5):
         """Press, or refuse in words. A control that is not on the screen is a harness finding, not evidence
