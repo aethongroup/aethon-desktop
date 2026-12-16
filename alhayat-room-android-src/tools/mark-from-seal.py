@@ -30,15 +30,25 @@ RING_CUT = 168                                     # radius, in the seal's own p
 
 # Every surface that draws the mark, and the size it is drawn at. 74dp at the densities the app supports
 # is 148/222/296; the launcher foreground is 108..432; the page and the desktop shell use the 296 file.
+# The launcher, at the sizes Android actually draws. An adaptive icon's canvas is 108dp and only the middle
+# 66dp is guaranteed visible: a circular or squircle mask clips anything outside it, which is what the first
+# attempt did at exactly the size nobody looks at. So the mark is drawn inside SAFE of the canvas on the
+# foreground and the monochrome silhouette, and the legacy square icon carries the same mark on the app's own
+# ground for launchers that have no adaptive icon at all.
+SAFE = 0.51                                       # the lane's measured proportion: 220px of a 432px canvas
+GROUND = (233, 237, 245, 255)                     # the light ground the app opens on
+MONO = (255, 255, 255, 255)                       # themed icons tint the silhouette themselves
+
+DENSITIES = [('mdpi', 108), ('hdpi', 162), ('xhdpi', 216), ('xxhdpi', 324), ('xxxhdpi', 432)]
+
 OUTPUTS = [
-    ('app/src/main/assets/brand/alhayat-mark.png', 296),
-    ('page/brand/alhayat-mark.png', 296),
-    ('app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png', 108),
-    ('app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png', 162),
-    ('app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png', 216),
-    ('app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png', 324),
-    ('app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png', 432),
+    ('app/src/main/assets/brand/alhayat-mark.png', 296, 'mark'),
+    ('page/brand/alhayat-mark.png', 296, 'mark'),
 ]
+for _d, _px in DENSITIES:
+    OUTPUTS.append(('app/src/main/res/mipmap-%s/ic_launcher_foreground.png' % _d, _px, 'foreground'))
+    OUTPUTS.append(('app/src/main/res/mipmap-%s/ic_launcher_monochrome.png' % _d, _px, 'monochrome'))
+    OUTPUTS.append(('app/src/main/res/mipmap-%s/ic_launcher.png' % _d, int(round(_px * 4 / 9.0)), 'legacy'))
 
 
 def emblem(seal_path=SEAL, cut=RING_CUT):
@@ -73,7 +83,7 @@ def main():
 
     seal = Image.open(args.seal)
     source = min(seal.size)
-    bad = [(p, s) for p, s in OUTPUTS if s > source]
+    bad = [(p, s) for p, s, _k in OUTPUTS if s > source]
     if bad:
         for p, s in bad:
             print('FAIL: %s wants the mark at %dpx and the seal it is cut from is %dpx. This mark is a crop of the'
@@ -81,18 +91,34 @@ def main():
                   ' bigger upscale.' % (p, s, source))
         return 1
     if args.check:
-        biggest = max(s for _, s in OUTPUTS)
+        biggest = max(s for _, s, _k in OUTPUTS)
         print('ok: the largest surface that draws the mark is %dpx, and the seal is %dpx - every use is a downscale'
               % (biggest, source))
         return 0
 
     mark = emblem(args.seal)
     print('emblem: %dx%d cut from the %dpx seal beyond radius %d' % (mark.size[0], mark.size[1], source, RING_CUT))
-    for path, size in OUTPUTS:
+
+    def silhouette(img):
+        out = Image.new('RGBA', img.size, MONO)
+        out.putalpha(img.getchannel('A'))
+        return out
+
+    for path, size, kind in OUTPUTS:
         dest = os.path.join(ROOT, path)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        mark.resize((size, size), Image.LANCZOS).save(dest)
-        print('  %s  %dpx' % (path, size))
+        if kind == 'mark':
+            mark.resize((size, size), Image.LANCZOS).save(dest)
+        else:
+            canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0) if kind != 'legacy' else GROUND)
+            inner = int(round(size * SAFE))
+            piece = mark.resize((inner, inner), Image.LANCZOS)
+            if kind == 'monochrome':
+                piece = silhouette(piece)
+            off = (size - inner) // 2
+            canvas.alpha_composite(piece, (off, off))
+            canvas.save(dest)
+        print('  %s  %dpx  %s' % (path, size, kind))
     return 0
 
 
