@@ -1,0 +1,32 @@
+{
+  "product": "ALHAYAT",
+  "note": "The one place ALHAYAT's Android permissions are decided. 'declared' is what alhayat-android-src/app/src/main/AndroidManifest.xml carries, and its permission block is generated from this file by tools/android/permissions-agree.mjs in write mode, so a permission cannot be declared in one place and expected in another. Every entry needs a reason a person could read in a store listing. Voice is a feature of the classroom, not of the app shell: the push-to-talk button in the room, declared and asked for at the moment the student presses it, because Android denies an undeclared permission with no dialog and the path fails silently. The only notification this app posts is the screen-share one, which Android requires while the person is sharing and which stops when they stop.",
+  "namespace": "com.datum.alhayat",
+  "declared": [
+    {
+      "permission": "android.permission.INTERNET",
+      "why": "loads the classroom page the app runs from and carries the room's messages and shared files while a lesson is open"
+    },
+    {
+      "permission": "android.permission.RECORD_AUDIO",
+      "why": "push-to-talk in the classroom: the student's voice is recorded only while they hold the button, and the microphone is asked for at that moment"
+    },
+    {
+      "permission": "android.permission.FOREGROUND_SERVICE",
+      "why": "keeps the screen share alive while the person is sharing and the app is not in front of them; it starts when they pick share screen and stops when they stop"
+    },
+    {
+      "permission": "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+      "why": "the type Android 14 and newer require beside FOREGROUND_SERVICE for a screen-share service; the share begins only when the person chooses to share their screen"
+    },
+    {
+      "permission": "android.permission.POST_NOTIFICATIONS",
+      "why": "the screen-share notification Android requires while someone is sharing; it appears when the share starts, disappears when it stops, and nothing else in the app posts one"
+    },
+    {
+      "permission": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "why": "installs the update the app downloaded: Updater.java asks for the install-unknown-apps setting and hands the APK to the system installer, which Android 8 and newer refuse from an app that does not declare this"
+    }
+  ],
+  "merged": []
+}

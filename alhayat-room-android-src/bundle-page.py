@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Turn the Al-Hayat Room web app into the single HTML file the Android package carries.
+
+    python3 bundle-page.py --src ../alhayat-room/app --out app/src/main/assets/app.html \
+        --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat --version 1.5.16
+
+Why one file: the package serves the page from a socket on 127.0.0.1 (see MainActivity), and a page
+that still has to fetch a stylesheet, a font or an icon from the internet is not an app that opens
+without one. Everything the page needs is inlined here: the six scripts, both stylesheets, the
+fonts as data URIs, the subject icons and the centre mark.
+
+Two things are injected and must not be lost:
+  * window.AH_ROOM_BASE - the room server, as an absolute https address. Inside the package the
+    page's own origin is http://127.0.0.1:<port>, so a page that derives the server from its origin
+    would talk to itself and every room call would fail.
+  * an alhayat-web-<x.y.z> stamp in the head, which is what the build reads its version from.
+"""
+import argparse, base64, os, re, sys
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--src', required=True)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--room-base', required=True)
+    ap.add_argument('--version', required=True)
+    a = ap.parse_args()
+    S = a.src
+    read = lambda p: open(os.path.join(S, p), 'rb').read()
+    html = read('index.html').decode('utf-8')
+
+    def datauri(path, mime):
+        return 'data:%s;base64,%s' % (mime, base64.b64encode(read(path)).decode())
+
+    fonts_css = ''
+    for sheet in ('cairo.css', 'mono.css', 'plex.css'):
+        t = read('fonts/' + sheet).decode('utf-8')
+        t = re.sub(r'url\(([^)]+\.woff2)\)',
+                   lambda m: 'url(%s)' % datauri('fonts/' + m.group(1), 'font/woff2'), t)
+        fonts_css += t + '\n'
+        html = html.replace('<link rel="stylesheet" href="fonts/%s">' % sheet, '')
+    css = re.sub(r'url\(([^)]+\.woff2)\)',
+                 lambda m: 'url(%s)' % datauri('fonts/' + m.group(1), 'font/woff2'),
+                 read('styles.css').decode('utf-8'))
+    html = html.replace('<link rel="manifest" href="manifest.webmanifest">', '')
+    html = html.replace('brand/alhayat-centre.png', datauri('brand/alhayat-centre.png', 'image/png'))
+
+    for js in ('i18n.js', 'content.js', 'sim.js', 'code.js', 'explain.js', 'app.js'):
+        src = read(js).decode('utf-8')
+        if js == 'app.js':
+            old = ('const ROOM = LS.get("ah.room", location.protocol === "https:" ? '
+                   'location.origin + "/room/hayat" : "http://127.0.0.1:8100")')
+            new = ('const ROOM = (window.AH_ROOM_BASE || LS.get("ah.room", '
+                   'location.protocol === "https:" ? location.origin + "/room/hayat" '
+                   ': "http://127.0.0.1:8100"))')
+            if old not in src:
+                sys.exit('refusing: the room base line is not where this script expects it')
+            src = src.replace(old, new)
+            src = re.sub(r'navigator\.serviceWorker\.register\([^)]*\)', 'Promise.resolve()', src)
+        # the centre mark is drawn from a template string in app.js as well as from index.html
+        src = src.replace('brand/alhayat-centre.png',
+                          datauri('brand/alhayat-centre.png', 'image/png'))
+        src = src.replace('</script>', '<\\/script>')
+        html = html.replace('<script src="%s"></script>' % js, '<script>\n%s\n</script>' % src)
+
+    # the subject icons are built at runtime from a path, so the files themselves are inlined
+    for name in ('access', 'excel', 'outlook', 'powerpoint', 'word'):
+        p = 'icons/%s.svg' % name
+        if os.path.exists(os.path.join(S, p)):
+            html = html.replace('"%s"' % p, '"%s"' % datauri(p, 'image/svg+xml'))
+
+    html = html.replace('<link rel="stylesheet" href="styles.css">',
+                        '<style>\n%s\n%s\n</style>' % (fonts_css, css))
+    html = html.replace('<script>',
+                        '<script>window.AH_ROOM_BASE="%s";</script>\n<script>' % a.room_base, 1)
+    html = html.replace('<head>', '<head>\n<!-- alhayat-web-%s -->' % a.version, 1)
+
+    left = sorted(set(re.findall(r'["\']((?:icons|brand|fonts)/[^"\']+)["\']', html)))
+    if left:
+        sys.exit('refusing: the page still points at files it would have to fetch: %s' % left)
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    open(a.out, 'w', encoding='utf-8').write(html)
+    print('%s  %d bytes  alhayat-web-%s' % (a.out, os.path.getsize(a.out), a.version))
+
+if __name__ == '__main__':
+    main()
