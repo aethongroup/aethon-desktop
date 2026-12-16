@@ -285,6 +285,10 @@ if [ "$DEPLOY_RC" != "0" ]; then
   fail "wrangler exited non-zero, so nothing is known about what this deploy published"
 fi
 printf '%s\n' "$DEPLOY_OUT" > "$DEPLOY_LOG"
+# Copied here rather than only at exit, because the read-back below grades this file and the script may stop
+# before the trap runs: on 2026-12-16 the run reported "no Functions upload line" while the artifact it
+# uploaded held "Uploading Functions bundle". The capture has to exist before anything reads it.
+cp -f "$DEPLOY_LOG" "$KEEP_LOG" 2>/dev/null || true
 printf '%s\n' "$DEPLOY_OUT" | tail -3
 DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
 [ -n "$DEPLOYED_AT" ] || fail "wrangler printed no deployment address, so the deployment cannot be asked what it carries - and every later step here grades the alias, not this deploy"
@@ -311,7 +315,17 @@ bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --alias "$BAS
 # stop. 1 is the read-back's only "the bundle did not ship"; 3 is cannot measure; anything else is neither.
 case "$RB" in
   0) ;;
-  1) fail "the deployment at $DEPLOYED_AT did not answer /api/health as data and this deploy's own output carries no Functions upload line (both above), so the bundle provably did not ship" ;;
+  1) # This sentence used to assert that the deploy's output carried no Functions upload line, without
+     # looking: on 2026-12-16 it said so on a run whose captured output held "Uploading Functions bundle", so
+     # a reader was told the bundle had not shipped when it had. It reads the capture now and says which of
+     # the two it found. Both spellings are accepted because wrangler has already renamed this line once
+     # (4.173.1 prints "Uploading Worker bundle"), and a guard that pins another program's wording expires.
+     BUNDLE_SEEN=$(grep -cE 'Uploading (Functions|Worker) bundle' "$KEEP_LOG" 2>/dev/null || true); BUNDLE_SEEN=${BUNDLE_SEEN:-0}
+     if [ "$BUNDLE_SEEN" = "0" ]; then
+       fail "the read-back refused this deploy and its own captured output ($KEEP_LOG) carries no Functions upload line either - it looked for 'Uploading Functions bundle' or 'Uploading Worker bundle' - so the bundle provably did not ship. The read-back's own sentence is above."
+     else
+       fail "the read-back refused this deploy, but its own captured output ($KEEP_LOG) carries the Functions upload line x$BUNDLE_SEEN, so the bundle did go up and what failed is the read-back's sentence above, not the upload."
+     fi ;;
   3) echo "COULD-NOT-RUN: the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published. The deploy itself published: its stamp is this run's own. This is not a verdict on the deploy, and it is still not a green: since 2026-12-15 gate-exit.sh fails a step that exits 3, so a deploy whose read-back could not see stops here and a person decides. Until then this sentence said gate-exit reads 3 as green-with-a-warning, which stopped being true the same day."
      exit 3 ;;
   *) fail "the read-back exited $RB, which is neither a verdict nor a measurement (its own output is above), so nothing here knows what this deploy published" ;;
@@ -395,7 +409,7 @@ while :; do
   tries=$((tries + 1))
   if [ "$tries" -ge 6 ]; then
     printf '%s\n' "$CONTRACT_OUT"
-    BUNDLE=$(grep -c 'Uploading Functions bundle' "$DEPLOY_LOG" || true)
+    BUNDLE=$(grep -cE 'Uploading (Functions|Worker) bundle' "$KEEP_LOG" 2>/dev/null || true)
     [ -n "$BUNDLE" ] || BUNDLE=0
     WANT_CSS=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
     GOT_CSS=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/app.css" 2>/dev/null | sha256sum | cut -d' ' -f1) || GOT_CSS=""
