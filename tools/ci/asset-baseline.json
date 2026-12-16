@@ -1,0 +1,23 @@
+{
+  "_if_an_id_changes": "A re-upload keeps the id and changes the bytes. When one of these differs, do NOT update this file to match: that is a replaced kit and it needs to fail loudly at every point of use until a person says the replacement is intended.",
+  "_measured": "2026-12-16, by downloading each asset from the GitHub API with Accept: application/octet-stream and hashing what came back - not from release metadata.",
+  "_what": "The setup-kit assets this fleet downloads by numeric id, with the bytes each id served when measured. lint-kit-downloads.mjs compares against this file; a point of use that downloads one of these ids and does not verify it against this baseline is the finding that rule exists for.",
+  "assets": {
+    "824802027": {
+      "bytes": 70769,
+      "sha256": "a14eed30fedb4cfd035ddf362a221f707d2bf58759eb026c5a3cb30308a8e86f"
+    },
+    "826902814": {
+      "bytes": 72450,
+      "sha256": "0069c86225b13ea5876f000bb7de64b898724fe83d0de1c5b4bff554a29df167"
+    },
+    "839052604": {
+      "bytes": 73862,
+      "sha256": "698f10e522d5e40d67b9badf4bb17695f9810915c39029de5d3f05141eb0d53c"
+    },
+    "863448804": {
+      "bytes": 85141,
+      "sha256": "6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be"
+    }
+  }
+}
