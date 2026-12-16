@@ -20,10 +20,14 @@
 //        --base https://example.test/version                          (a different host)
 //   node tools/release/feed-readback.mjs --self-test                  (planted faults, both ways)
 //
-// Exit codes, the same three this repo's gates use:
+// Exit codes:
 //   0  the feed names the version (and file/sha256 when given) that was asked for
-//   1  it does not, and it printed both versions
+//   1  it names a different version, and it printed both - wrong rather than late
 //   3  the feed could not be read at all - which is not a pass
+//   4  the feed is readable and still names an older version: behind, not wrong. On 2026-12-16 the mac
+//      leg of 1.10.64 published both dmgs, the feed caught up a few minutes later, and the run's badge
+//      read failure because this case was 3. A person can act on a blind instrument; nobody can act on
+//      a pointer that is simply late, so the two are told apart here and the step wrapper decides.
 //
 // --wait is a bound, not a hope: the loop stops at the deadline and reports what the feed said.
 
@@ -167,7 +171,11 @@ async function main() {
        stops. A FAIL here trains everyone to ignore red, which is the disease this file exists to cure. */
     console.log(`feed-readback: NOT-YET ${lastDiff.text}`);
     console.log(`feed-readback: read ${url.split("?")[0]} for ${args.wait}s and the pointer is behind rather than wrong; that is lateness past the bound, not a failed publish`);
-    return 3;
+    /* 4, not 3. Behind and unreadable are different observations: one is a pointer that has not caught
+       up with a release that is already published, the other is an instrument that could not see. The
+       step wrapper turns 4 into "published, feed pending" and leaves 3 red, because a person can act on
+       a blind instrument and nobody can act on a pointer that is simply late. */
+    return 4;
   }
   if (lastDiff) {
     console.log(`feed-readback: FAIL ${typeof lastDiff === "string" ? lastDiff : lastDiff.text}`);

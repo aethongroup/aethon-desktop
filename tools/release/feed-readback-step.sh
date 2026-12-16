@@ -9,6 +9,11 @@
 #   bash tools/release/feed-readback-step.sh "<label>" -- --product lucid --os linux --version 1.10.56
 #
 # The label is what the warning annotation says, so it names the question rather than the script.
+# FOUR EXIT CODES, FOUR CONCLUSIONS. 0 is a pass. 1 is a wrong pointer (the feed names something this
+# publish cannot explain) and is red. 3 is a blind instrument and is red. 4 is a pointer that is merely
+# behind and is GREEN with "published, feed pending" - the release is real, the pointer is late, and a
+# person cannot act on late. Before this, behind and blind were both 3 and both went red: on 2026-12-16
+# the LUCID mac leg published both dmgs, the feed caught up minutes later, and the run read as a failure.
 # COULD-NOT-MEASURE IS NOT A PASS. This wrapper used to hand 3 to gate-exit.sh, which turns it green with a
 # warning annotation, and on 2026-12-15 that made a step green that had measured nothing at all: the feed
 # readback ran with an empty --version, printed "FAIL --version is required (exit 3: nothing was measured)"
@@ -31,6 +36,18 @@ case "$rc" in
     echo "FAIL: $label reported a failure (exit 1) - the feed answered something this publish cannot explain."
     rm -f "$log"
     exit 1 ;;
+  4)
+    # Behind, not wrong. The release this run published is real and the feed's pointer has not caught up
+    # yet; the readback printed the pointer's own version and date. That is a state a person should be
+    # able to see and cannot act on, so the step is green and says so in as many words - a red here is
+    # how three correct releases on 2026-12-15 and 16 taught everyone to ignore red.
+    SENT=$(grep -E '^feed-readback: (NOT-YET)' "$log" | tail -1)
+    [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
+    echo "PUBLISHED, FEED PENDING (exit 4): $label - the feed is readable and still names an older version. Nothing about this release is wrong; the pointer has not caught up."
+    [ -n "$SENT" ] && echo "  the instrument's own line: $SENT"
+    echo "::notice title=published, feed pending::$label - the feed still names an older version. The release is published; only the pointer is late."
+    rm -f "$log"
+    exit 0 ;;
   3)
     SENT=$(grep -E '^feed-readback: (COULD-NOT-MEASURE|NOT-YET|FAIL)' "$log" | tail -1)
     [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$log" | tail -1)
