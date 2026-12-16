@@ -110,14 +110,21 @@ function newestTagFor(env, repo, prefixes, refresh) {
        newest-first - so a "first match" would have been right in production and wrong in the gate, and a
        gate that is wrong about the thing it checks is worse than no gate. Publication time is the order
        this function is defined by, so it is the order it applies. */
+    /* releases() hands back a normalised list - {tag, v, url, assets, digests, at} - not the raw GitHub
+       shape. Reading tag_name here found nothing on any entry and the function answered null, which is
+       "nothing is behind" for every row: the tests caught it, and the first version of this fix was
+       reading fields the list does not carry. Both shapes are accepted so a caller holding raw releases
+       cannot break it. */
+    var tagOf = function (r) { return String((r && (r.tag || r.tag_name || r.tagName)) || ""); };
     var when = function (r) {
-      var t = Date.parse(String((r && (r.published_at || r.created_at)) || ""));
+      var raw = r && r.at;
+      var t = typeof raw === "number" && isFinite(raw) ? raw : Date.parse(String((r && (r.published_at || r.created_at)) || ""));
       return isFinite(t) ? t : 0;
     };
     var sorted = (list || []).slice().sort(function (a, b) { return when(b) - when(a); });
     var found = null;
     sorted.some(function (r) {
-      var tag = String((r && (r.tag_name || r.tagName)) || "");
+      var tag = tagOf(r);
       if (!tag) return false;
       if ((prefixes || []).some(function (pre) { return familyMatch(tag, pre); })) { found = tag; return true; }
       return false;

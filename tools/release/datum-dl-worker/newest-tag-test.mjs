@@ -146,9 +146,12 @@ let bad = 0;
 for (const c of cases) {
   fixtures.tags = c.tags;
   /* The release list for this case, newest first, built from the publication times it declares. */
+  /* In the shape releases() actually returns: {tag, at}, where at is epoch milliseconds. The first
+     version of this harness used tag_name/published_at and the function under test read neither, so the
+     fixture was measuring a shape the worker never sees. */
   fixtures.releases = Object.entries(c.published || {})
-    .map(([tag_name, published_at]) => ({ tag_name, published_at, created_at: published_at, assets: [] }))
-    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+    .map(([tag, published_at]) => ({ tag, at: Date.parse(published_at), assets: [] }))
+    .sort((a, b) => b.at - a.at);
   let gotNewest, gotBehind, err = null;
   try {
     gotNewest = await newest(MAC_PREFIXES);
