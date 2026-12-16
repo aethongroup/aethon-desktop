@@ -4054,8 +4054,15 @@ async function verifiedParts() {
     if (!line) throw new Error('refusing to publish ' + part.path + ': ' + sums.name + ' carries no line for ' + part.file);
     const digest = line.trim().split(/\s+/)[0].toLowerCase();
     if (digest !== part.sha256.toLowerCase()) throw new Error('refusing to publish ' + part.path + ': the release publishes ' + digest + ' and iso-parts.mjs declares ' + part.sha256 + ', so the bytes are not the ones this record describes');
+    /* The row records the check that just happened. It states a sha256, and the generation compared that
+       digest against the release's own SHA256SUMS and its size against the API a few lines above - but the row
+       said nothing about when, so feed-behind.mjs read it as a row whose link check was lost and reported the
+       live feed as behind on every run since 11:28Z. Measured 2026-12-16: the two ORION ISO parts,
+       orion-os-0.9-amd64.iso.7z.001 and .002 under orion-v0.9.0-b158. checkedAt is this generation's moment and
+       checkedSha256 is the digest that was compared, which is exactly what the other rows mean by those keys. */
     out[part.path] = {
       repo: part.repo, tag: part.tag, file: part.file, url: partUrl(part), size: part.size, sha256: part.sha256,
+      checkedAt: generated, checkedSha256: part.sha256,
     };
   }
   return out;
