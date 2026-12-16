@@ -704,9 +704,11 @@ var __shlDone=false;
    33 ms before the shell marker on a cold launch - the numbers were on screen before the frame around
    them had been acknowledged, which is a flash of unstyled content on anything slower than an
    emulator. So the caller hands in what should happen after, and it runs from here. */
-function shellReady(then){if(__shlDone){if(then)then();return}__shlDone=true;
+var __shlThen=[];
+function __shlFire(){var q=__shlThen;__shlThen=[];for(var i=0;i<q.length;i++){try{q[i]()}catch(_){}}}
+function shellReady(then){if(then)__shlThen.push(then);if(__shlDone)return;__shlDone=true;
  try{pgrep('shellReady, bridge shell='+(window.AlmahdyProbe?typeof window.AlmahdyProbe.shell:'no AlmahdyProbe'))}catch(_){}
- try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.shell!=='function'){if(then)then();return}}catch(_){if(then)then();return}
+ try{if(!window.AlmahdyProbe||typeof window.AlmahdyProbe.shell!=='function'){__shlFire();return}}catch(_){__shlFire();return}
  var n=0;
  var tick=function(){n++;var painted=false,boxed=false;
   try{painted=performance.getEntriesByType('paint').length>0}catch(_){painted=true}
@@ -724,7 +726,7 @@ function shellReady(then){if(__shlDone){if(then)then();return}__shlDone=true;
    if(asked){try{window.AlmahdyProbe.cardPainted()}catch(_){asked=false}}
    if(asked)setTimeout(function(){dropMark('ack-timeout')},400);else dropMark('page-frame-no-wrapper');
    try{window.AlmahdyProbe.shell()}catch(_){}
-   if(then)then();
+   __shlFire();
    return}
   requestAnimationFrame(tick)};
  requestAnimationFrame(function(){requestAnimationFrame(tick)})}
