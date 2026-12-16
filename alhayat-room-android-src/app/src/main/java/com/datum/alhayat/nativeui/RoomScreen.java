@@ -79,6 +79,22 @@ final class RoomScreen implements NativeRoot.Screen {
         backBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { back(); }
         });
+        /* the way into the room's code section, which stays a page and opens in the app's chrome */
+        Button codeBtn = new Button(r.act);
+        codeBtn.setText(root.t("الكود", "Code"));
+        codeBtn.setAllCaps(false);
+        codeBtn.setTextSize(13f);
+        codeBtn.setTextColor(r.p.text);
+        codeBtn.setBackground(r.p.rounded(r.p.card, 12, r.act));
+        codeBtn.setStateListAnimator(null);
+        codeBtn.setContentDescription("room-code");
+        LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cblp.setMarginEnd(Palette.dp(r.act, 8));
+        codeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { root.go(new CodeScreen(root)); }
+        });
+        head.addView(codeBtn, cblp);
         head.addView(backBtn);
         outer.addView(head);
 

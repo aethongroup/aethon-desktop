@@ -360,6 +360,32 @@ jobs:
             fail "FAIL: no room-lessons control answered on the rooms screen - the guest is showing: $(texts)"
           fi
 
+          say "2c. the room's code section, and a real back press out of it"
+          if say_tap "room code" "room-code" "الكود" "Code"; then
+            sleep 6
+            shot 2c-room-code-ar
+            # the way out is the system's back, not the header button: a page with no exit is how it
+            # became unreachable in the first place
+            adb shell input keyevent 4 >/dev/null 2>&1 || true
+            sleep 3
+            shot 2c-back-in-room-ar
+            FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+            say "  after the back press, the focused window is: $FOCUS"
+            case "$FOCUS" in
+              *com.alhayat.room*) ;;
+              *) fail "the back press out of the code section left the app - focused window: $FOCUS"; BAD="$BAD code-back" ;;
+            esac
+            if texts | grep -qE "ابعت|Send|اكتب رسالة|Write a message"; then
+              say "back in the room after the back press"
+            else
+              BAD="$BAD code-back-screen"
+              fail "the back press did not return to the room; the screen says: $(texts)"
+            fi
+          else
+            BAD="$BAD room-code-control"
+            fail "no room-code control answered on the room screen"
+          fi
+
           say "3. the classroom"
           # The classroom's own entry, by the label the app carries: الفصول / Classroom. It was الدروس /
           # Lessons until the room's lessons got their own screen (دروس الغرفة / Room lessons) and the two
