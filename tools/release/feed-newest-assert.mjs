@@ -27,18 +27,20 @@
  * USAGE
  *   node tools/release/feed-newest-assert.mjs
  *   node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json
- *   node tools/release/feed-newest-assert.mjs --feed f.json --releases-json r.json --families fam.json   (offline)
+ *   node tools/release/feed-newest-assert.mjs --feed f.json --releases-json r.json --families fam.json   (offline: releases JSON keyed by repository; legacy array = default repository only)
  *   node tools/release/feed-newest-assert.mjs --self-test
  *
  * EXIT: 0 every row is the newest it can be; 1 a row names an older release than one that can serve it;
  *       3 the release list could not be read, so nothing was asserted (could-not-run, never a pass).
  */
 import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const REPO = arg('repo', 'aethongroup/aethon-desktop');
-const FEED = arg('feed', 'downloads/versions.json');
-const FAMILIES = arg('families', 'tools/release/router-families.json');
+const FEED = resolve(arg('feed', fileURLToPath(new URL('../../downloads/versions.json', import.meta.url))));
+const FAMILIES = resolve(arg('families', fileURLToPath(new URL('./router-families.json', import.meta.url))));
 const RELEASES_JSON = arg('releases-json', '');
 const TOKEN = process.env.GITHUB_TOKEN || process.env.RELEASE_TOKEN || '';
 
@@ -71,12 +73,14 @@ const newerThan = (a, b) => {
 
 /* The whole judgement, as a function of three documents, so a fixture can drive it in both directions
    with no network. Returns { failures, skipped } and never throws on a row it cannot judge. */
-export function check(feed, releases, families) {
+export function check(feed, releasesByRepo, families, sources = {}, defaultRepo = REPO) {
   const failures = [];
   const skipped = [];
   const unseen = [];
-  const published = releases.filter((r) => !r.draft && (r.published_at || r.created_at));
+  const byRepo = Array.isArray(releasesByRepo) ? { [defaultRepo]: releasesByRepo } : releasesByRepo;
   for (const [product, body] of Object.entries(feed.products || {})) {
+    const repo = sources[product]?.repo || defaultRepo;
+    const published = (byRepo[repo] || []).filter((r) => !r.draft && (r.published_at || r.created_at));
     for (const [platform, row] of Object.entries(body.platforms || {})) {
       const serves = SERVES[platform];
       const prefixes = ((families[product] || {})[platform]) || [];
@@ -105,16 +109,16 @@ export function check(feed, releases, families) {
   return { failures, skipped, unseen };
 }
 
-async function readReleases() {
-  if (RELEASES_JSON) return JSON.parse(readFileSync(RELEASES_JSON, 'utf8'));
+async function readRepoReleases(repo) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`invalid recorded repository: ${repo}`);
   const out = [];
   for (let page = 1; page <= 10; page++) {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, {
       headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) }
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      const err = new Error(`the release list for ${REPO} answered ${res.status}: ${body.slice(0, 300)}`);
+      const err = new Error(`the release list for ${repo} answered ${res.status}: ${body.slice(0, 300)}`);
       err.status = res.status;
       throw err;
     }
@@ -174,27 +178,52 @@ function selfTest() {
     'a hash-tagged release from five days ago is not "newer" than the one the feed names');
   ok(newerThan({ tag: 'lucid-android-v1.10.65', published: '2026-12-16T07:42:26Z' }, { tag: 'lucid-android-v1.10.64', published: '2026-12-15T22:31:36Z' }),
     'a release published after the row is newer');
+  const redline = { products: { redline: { platforms: { windows: { tag: 'v1.0.0', file: 'setup.exe', published: '2026-12-15T00:00:00Z' } } } } };
+  const rf = { redline: { windows: ['v'] } };
+  const redRepo = 'example/redline-downloads';
+  const sources = { redline: { repo: redRepo } };
+  const base = rel('v1.0.0', '2026-12-15T00:00:00Z', ['setup.exe']);
+  const next = rel('v1.1.0', '2026-12-16T00:00:00Z', ['new.exe']);
+  r = check(redline, { [REPO]: [next], [redRepo]: [base] }, rf, sources);
+  ok(r.failures.length === 0 && r.unseen.length === 0, 'a same-prefix tag from another repository does not make a REDLINE row stale');
+  r = check(redline, { [REPO]: [base], [redRepo]: [base, next] }, rf, sources);
+  ok(r.failures.length === 1 && r.failures[0].newest === next.tag_name, 'a newer serving release in the recorded REDLINE repository does make its row stale');
+  r = check(redline, { [REPO]: [base] }, rf, sources);
+  ok(r.unseen.length === 1 && r.failures.length === 0, 'an unread REDLINE repository leaves the row unjudged even if another repository has its tag');
   console.log(`\nself-test: ${n} checks passed`);
 }
 
 if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
 
-const feed = JSON.parse(readFileSync(FEED, 'utf8'));
-if (!existsSync(FAMILIES)) {
-  console.error(`COULD-NOT-RUN: the tag-family record ${FAMILIES} is not in this checkout, so no row can be compared with a family.`);
-  process.exit(3);
+function readInput(path, label) {
+  if (!existsSync(path)) throw new Error(`the ${label} input does not exist at ${path}`);
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    throw new Error(`the ${label} input at ${path} could not be read as JSON (${e.message})`);
+  }
 }
-const families = JSON.parse(readFileSync(FAMILIES, 'utf8')).families || {};
 
-let releases;
+let feed, record, releases;
 try {
-  releases = await readReleases();
+  feed = readInput(FEED, 'feed');
+  record = readInput(FAMILIES, 'tag-family');
+  if (!feed?.products || !Object.values(feed.products).some((p) => Object.keys(p?.platforms || {}).length)) {
+    throw new Error(`the feed input at ${FEED} contains no platform rows`);
+  }
+  if (!record?.families || !Object.keys(record.families).length) throw new Error(`the tag-family input at ${FAMILIES} contains no families`);
+  if (RELEASES_JSON) {
+    releases = readInput(resolve(RELEASES_JSON), 'releases');
+  } else {
+    const repos = new Set(Object.keys(feed.products).map((product) => record.raw?.[product]?.repo || REPO));
+    releases = Object.fromEntries(await Promise.all([...repos].map(async (repo) => [repo, await readRepoReleases(repo)])));
+  }
 } catch (e) {
-  console.error(`COULD-NOT-RUN: the release list could not be read (${e.message}), so nothing about the feed was asserted. This is not a feed that is behind.`);
+  console.error(`COULD-NOT-RUN: ${e.message}. No feed row was compared with a release.`);
   process.exit(3);
 }
 
-const { failures, skipped, unseen } = check(feed, releases, families);
+const { failures, skipped, unseen } = check(feed, releases, record.families, record.raw);
 console.log(`feed generated ${feed.generated || 'unknown'}; ${failures.length} row(s) behind, ${skipped.length} row(s) skipped, ${unseen.length} row(s) not judged`);
 if (skipped.length) console.log('  skipped (the family was read and carries no file for that platform): ' + skipped.join(', '));
 if (unseen.length) console.error('COULD-NOT-JUDGE: no release in the family of these rows was in the release list that was read: ' + unseen.join(', '));
