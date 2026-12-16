@@ -44,11 +44,14 @@ alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
 # runtime, so there was no packaged page for anything to read and the verdict was NOT MEASURED. No hold was
 # written for it, because a hold covers a decision and cannot cover an artifact nobody can read.
 #
-# Open question for the lane, not a red: the site's web version is 1.5.17 while the packaged page stamp is
-# 1.5.16, and the gate pairs versionName with versionName rather than the page stamp with the web version. So
-# the app's offline page is one web release behind and this row still says IN STEP. Whether the gate should ask
-# the page question for a bundling family is a change to the reader's pairing rules for every family, so it is
-# recorded here rather than made quietly.
+# The row's verdict is BEHIND, and that is the page question being asked properly. The site's web version moved
+# to 1.5.17 after the build was cut, so the packaged page is one release behind the page a person online reads,
+# and apk-vs-site.py now compares the artifact's pageStamp with the page the site publishes before it compares
+# anything else (changed 2026-12-16, with a case for agreement and a case for one release behind). Before that
+# the reader paired versionName with versionName, which asks whether the installer is the one the site hands out
+# - true here, since the site's sha256 cdc85692... and size 3,920,447 match this APK - and said IN STEP while an
+# offline install read the older page. What he installs being the file the site offers is not the same question
+# as what he reads once it opens.
 alhayat-room-android		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM	al-hayat lane
 ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against

@@ -82,6 +82,11 @@ def ids_from(doc):
     pm = page_md5_of_doc(doc)
     if pm:
         out['pageMd5'] = pm
+    # The page a bundling package carries, named as a version rather than a digest: the Al-Hayat Room app writes
+    # pageStamp beside its payload, and the site publishes the web version it serves. Kept out of ID_KEYS on
+    # purpose - it is not one of the ids that can be paired freely, it is the answer to one specific question.
+    if usable(doc.get('pageStamp')):
+        out['pageStamp'] = doc['pageStamp'].strip()
     return out
 
 
@@ -270,6 +275,18 @@ CASES = [
     # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
     ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'IN STEP'),
+    # THE PAGE QUESTION, both directions (2026-12-16). The Al-Hayat Room package states the page it bundled as
+    # pageStamp, and its site publishes the web version it serves; the site's versionName names the APK it hands
+    # out, which is what this reader used to pair and call IN STEP while the packaged page was a release behind.
+    ('the packaged page is the page the site serves',
+     {'assets/build-identity.json': '{"product":"room","pageStamp":"1.5.16","versionName":"1.5.16","commit":"e8a2be91d59b"}'},
+     '{"version":"1.5.16","versionName":"1.5.16","versionCode":10516}', 0, 'packaged page: 1.5.16'),
+    ('the packaged page matches the page stamp the site publishes',
+     {'assets/build-identity.json': '{"product":"hayat","pageStamp":"2.7.7","versionName":"2.7.7","commit":"e8a2be91d59b"}'},
+     '{"versionName":"2.7.7","pageStamp":"2.7.7","versionCode":20707}', 0, 'packaged page: 2.7.7'),
+    ('the packaged page is one release behind the page the site serves',
+     {'assets/build-identity.json': '{"product":"room","pageStamp":"1.5.16","versionName":"1.5.16","commit":"e8a2be91d59b"}'},
+     '{"version":"1.5.17","versionName":"1.5.16","versionCode":10516}', 1, 'packages page 1.5.16'),
     # The shape CORTEX's package carries from 2026-12-14: the site's version named site_version, and the
     # app's own version beside it. The site still publishes `version`, and the two have to compare - so the
     # case carries no build id at all, because with one the comparison would be made on the build and this
@@ -374,7 +391,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 20
+CASES_DECLARED = 23
 
 
 def self_test():
@@ -505,6 +522,48 @@ def main():
               'whose md5 is %s. A digest cannot say which side is newer and it does not have to: an APK that '
               'packages different bytes from the page the site serves is the CORTEX 5.16.24 shape whatever '
               'the order.' % (label, p_page, s_page))
+        return 1
+
+    # THE PAGE QUESTION WINS WHEN THE ARTIFACT NAMES THE PAGE IT PACKAGED. A package that bundles its web - the
+    # Al-Hayat Room app ships assets/app.html beside assets/content.json - states the page it carries as
+    # pageStamp, and the site publishes the web version it serves. Comparing anything else answers a different
+    # question: until 2026-12-16 this reader paired versionName with versionName for that family and said IN STEP
+    # while the packaged page was 1.5.16 and the site was serving 1.5.17. The person who matters runs the
+    # packaged page, because the whole point of the package is that it opens with the network off; if it is a
+    # release behind, they read something different from someone online, and no other check would notice.
+    # Both sides have to be versions: ALMAHDY's pageStamp is a shell stamp (t270-...), and a shell stamp against a
+    # web version is not a comparison - it is two different questions, so it falls through to the pairs below.
+    p_stamp = next(((src, ids['pageStamp']) for src, ids in cands if ids.get('pageStamp')), None)
+    # The site side of the page question, in the order it can be trusted: the site's own pageStamp when it has one
+    # (AL-HAYAT's pointer carries the stamp of the page inside its APK), otherwise the web version it serves.
+    s_web, s_web_key = None, None
+    for k in ('pageStamp', 'version'):
+        if usable(sids.get(k)) and kind(sids[k]) == 'version':
+            s_web, s_web_key = sids[k], k
+            break
+    if p_stamp and s_web and kind(p_stamp[1]) == 'version':
+        pstamp, pstamp_src = p_stamp[1], p_stamp[0]
+        print('packaged page: %s  [%s]' % (pstamp, pstamp_src))
+        print('site page:     %s  [%s %s]' % (s_web, ssrc, s_web_key))
+        print('comparing the page inside the package against the page the site serves')
+        if pstamp == s_web:
+            print('IN STEP: %s packages the page its site is serving (%s), so what he reads offline is what '
+                  'the page shows.' % (label, pstamp))
+            return 0
+        po = order(pstamp, s_web)
+        if po == 'ahead':
+            print('AHEAD: %s packages page %s and the site still serves page %s. The package carries a page '
+                  'the site does not serve yet - a legitimate ship order, printed so nobody reads it as in '
+                  'step.' % (label, pstamp, s_web))
+            return 0
+        if po == 'behind':
+            print('BEHIND: %s packages page %s and the site serves page %s, so an install that opens with the '
+                  'network off reads a page one release behind the one online.' % (label, pstamp, s_web))
+            return 1
+        print('BEHIND (order unreadable): %s packages page %s and the site serves page %s. The two differ and '
+              'the versions do not order them, so which is newer cannot be read from the artifact - and a '
+              'package carrying a different page from the one the site serves is the CORTEX 5.16.24 shape '
+              'whatever the order.' % (label, pstamp, s_web))
         return 1
 
     # Like with like, chosen by SHAPE first and key name second. Every id either side offers is a candidate,
