@@ -393,12 +393,12 @@ jobs:
             "dist/payload/$MANIFEST" > /tmp/manifest.json
           mv /tmp/manifest.json "dist/payload/$MANIFEST"
           jq '{payload_tag, version, web_build, site_build_at_pack, assets: (.assets|map_values(.name))}' "dist/payload/$MANIFEST"
-          jq -e '.site_build_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
+          bash tools/release/jqbody.sh --file "dist/payload/$MANIFEST" '.site_build_at_pack | type == "string" and length > 0' > /dev/null \
             || { echo "FAIL: the manifest did not keep site_build_at_pack"; exit 1; }
           # The URL is the other half of the same fact: a build id proves what was measured, the URL says
           # where. Without it a preview payload and a production payload with the same build id are
           # indistinguishable, and the next job cannot tell which one it was handed.
-          jq -e '.site_url_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
+          bash tools/release/jqbody.sh --file "dist/payload/$MANIFEST" '.site_url_at_pack | type == "string" and length > 0' > /dev/null \
             || { echo "FAIL: the manifest did not keep site_url_at_pack"; exit 1; }
           echo "packed against $SITE, which was serving $SITE_BUILD_AT_PACK"
           # The tag was derived from the build the site served a moment before the pack. If the site deployed

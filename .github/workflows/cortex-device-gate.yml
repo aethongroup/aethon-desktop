@@ -153,7 +153,7 @@ jobs:
           asset=CORTEX-Android-5.87.4-release.apk
           mkdir -p startup-baseline
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > startup-baseline/release.json
-          expected=$(jq -er --arg asset "$asset" 'select(.draft == false) | [.assets[] | select(.name == $asset)] | select(length == 1) | .[0].digest | select(test("^sha256:[a-f0-9]{64}$")) | sub("^sha256:"; "")' startup-baseline/release.json)
+          expected=$(bash tools/release/jqbody.sh --file startup-baseline/release.json -er --arg asset "$asset" 'select(.draft == false) | [.assets[] | select(.name == $asset)] | select(length == 1) | .[0].digest | select(test("^sha256:[a-f0-9]{64}$")) | sub("^sha256:"; "")')
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir startup-baseline
           printf '%s  %s\n' "$expected" "startup-baseline/$asset" | sha256sum -c -
       - name: Install, open and measure it

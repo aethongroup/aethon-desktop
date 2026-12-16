@@ -498,7 +498,7 @@ jobs:
           # The stamp has to parse before anything is read out of it: the first build wrote a line with a
           # comma inside a string, and the failure surfaced as jq's "Invalid numeric literal at line 1,
           # column 166" rather than as a statement about the package.
-          jq -e . /tmp/apk-stamp.json >/dev/null || { echo "FAIL: the build stamp inside the APK is not valid JSON"; exit 1; }
+          bash tools/release/jqbody.sh --file /tmp/apk-stamp.json . >/dev/null || { echo "FAIL: the build stamp inside the APK is not valid JSON"; exit 1; }
           S=$(jq -r '.stamp // empty' /tmp/apk-stamp.json)
           PIN=$(jq -r '.build.stamp // empty' nur-desktop/nur-files.json)
           test -n "$S" || { echo "FAIL: the APK's stamp file carries no stamp"; exit 1; }

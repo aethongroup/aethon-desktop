@@ -251,7 +251,7 @@ jobs:
           fi
           view=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,publishedAt,assets)
           printf '%s\n' "$view" | jq -r '"draft=\(.isDraft) published=\(.publishedAt) assets=\(.assets|length)"'
-          printf '%s\n' "$view" | jq -e '.isDraft == false and (.publishedAt != null)' >/dev/null \
+          printf '%s\n' "$view" | bash tools/release/jqbody.sh '.isDraft == false and (.publishedAt != null)' >/dev/null \
             || { echo "FAIL: $TAG still reads as a draft after the promotion, so it is not public"; exit 1; }
           want=$(grep -cE '^[0-9a-f]{64}  [^ ]' "$RUNNER_TEMP/digests.txt")
           got=$(printf '%s\n' "$view" | jq -r '.assets|length')

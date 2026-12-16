@@ -380,7 +380,7 @@ jobs:
               f.write("\n")
           print("version.json written from the identity: " + json.dumps(v, sort_keys=True))
           PY
-          jq -e --slurpfile i "$A/build-identity.json" '.build==$i[0].build and .version==$i[0].versionName and .source_commit==$i[0].commit and .product==$i[0].product' "$A/version.json" >/dev/null \
+          bash tools/release/jqbody.sh --file "$A/version.json" --slurpfile i "$A/build-identity.json" '.build==$i[0].build and .version==$i[0].versionName and .source_commit==$i[0].commit and .product==$i[0].product' >/dev/null \
             || { echo "FAIL: assets/version.json disagrees with assets/build-identity.json"; cat "$A/version.json"; exit 1; }
       - name: The permission file and the manifest agree, before anything is built
         # PRISM's permission block is generated from prism-android-src/gate/permissions.json, and the APK gate at

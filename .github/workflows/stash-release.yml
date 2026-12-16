@@ -470,7 +470,7 @@ jobs:
           # fail the run if it does not name this build.
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/stash-channel" > chan.json
           CHAN=$(jq -r '.assets[] | select(.name=="update.json") | .browser_download_url' chan.json)
-          curl -fsSL "$CHAN" | jq -e --arg tag "$TAG" --argjson code "$VCODE" --arg sha "$SHA" \
+          curl -fsSL "$CHAN" | bash tools/release/jqbody.sh --arg tag "$TAG" --argjson code "$VCODE" --arg sha "$SHA" \
             '.tag_name==$tag and .versionCode==$code and (.sha256|length)==64 and .sha256==$sha and .size>0' >/dev/null \
             || { echo "FAIL: stash-channel does not carry this build - the phones still read a pointer that names nothing"; exit 1; }
 

@@ -258,7 +258,9 @@ jobs:
               body=$(curl -sS -H "$AUTH" -H 'Accept: application/vnd.github+json' -w '\n%{http_code}' "$API/releases/tags/$TAG")
               code=$(printf '%s' "$body" | tail -1)
               body=$(printf '%s' "$body" | sed '$d')
-              if printf '%s' "$body" | jq -e .id >/dev/null 2>&1; then printf '%s' "$body"; return 0; fi
+              # jqbody, not jq -e: an empty body exits 0 under jq -e, so this returned an empty release and
+              # the caller read it as the tag's JSON.
+              if printf '%s' "$body" | bash tools/release/jqbody.sh .id >/dev/null 2>&1; then printf '%s' "$body"; return 0; fi
               if [ "$code" = "403" ] || [ "$code" = "429" ] || printf '%s' "$body" | grep -qi 'rate limit'; then
                 wait=$(( try * 15 ))
                 echo "RATE LIMITED reading $TAG (HTTP $code, attempt $try of 8): waiting ${wait}s for the installation limit to reset" >&2

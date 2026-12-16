@@ -300,7 +300,7 @@ jobs:
             echo "== $apk"
             unzip -p "$apk" assets/build.txt > /tmp/apk-build.txt || { echo "FAIL: $apk carries no assets/build.txt"; exit 1; }
             unzip -p "$apk" assets/version.json > /tmp/apk-version.json || { echo "FAIL: $apk carries no assets/version.json"; exit 1; }
-            jq -e '(.product|length>0) and (.build|length>0) and (.payload|length>0) and (.version|length>0) and (.source_commit|length>0)' /tmp/apk-version.json > /dev/null \
+            bash tools/release/jqbody.sh --file /tmp/apk-version.json '(.product|length>0) and (.build|length>0) and (.payload|length>0) and (.version|length>0) and (.source_commit|length>0)' > /dev/null \
               || { echo "FAIL: $apk carries a version.json that does not name its product, build, payload, version and commit"; cat /tmp/apk-version.json; exit 1; }
             jq -r '"   build \(.build) payload \(.payload) version \(.version) commit \(.source_commit[0:12])"' /tmp/apk-version.json
             grep -q '^build=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no build= line"; exit 1; }

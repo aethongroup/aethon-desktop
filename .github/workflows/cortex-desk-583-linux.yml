@@ -290,7 +290,9 @@ jobs:
             # The route answers pretty-printed JSON, so a grep for "version":"x" never matches and
             # this step reported a false failure on a release that was already servable. Parse the
             # field instead of matching its spacing.
-            if echo "$V" | jq -e --arg v "$VERSION" '.version == $v' >/dev/null 2>&1; then
+            # jqbody, not jq -e: an empty answer from the route used to exit 0 here (jq -e with no input
+            # says yes to nothing), so a route that answered nothing read as "route reports version $VERSION".
+            if printf '%s' "$V" | bash tools/release/jqbody.sh --arg v "$VERSION" '.version == $v' >/dev/null 2>&1; then
               echo "route reports version $(echo "$V" | jq -r '.version') tag $(echo "$V" | jq -r '.tag') file $(echo "$V" | jq -r '.file')"
               OK=1; break
             fi

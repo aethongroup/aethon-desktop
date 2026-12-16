@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           v=$(curl -fsS --retry 3 https://aethon-eon.pages.dev/version.json)
-          echo "$v" | jq -e . >/dev/null
+          printf '%s' "$v" | bash tools/release/jqbody.sh . >/dev/null
           build=$(echo "$v" | jq -r '.build // .fingerprint // ""')
           test -n "$build" || { echo "COULD-NOT-RUN: the host version.json names no build: $v"; exit 3; }
           echo "live build $build"
