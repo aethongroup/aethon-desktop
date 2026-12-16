@@ -2335,6 +2335,14 @@ adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
 # lines rather than by a pid-pinned grep, and a press that never arrives is a
 # could-not-measure instead of a product red.
 BACK_COUNT_OK=1
+# The log is read before it is counted. Until 2026-12-16 these two lines were the other way round: the
+# count was taken from a file that the loop below had not written yet, so on every run the file did not
+# exist, grep printed nothing, and the guard under this line read that as "the count itself unreadable".
+# The back row then reported COULD-NOT-MEASURE on every run of this gate - run 49777355776 measured 38
+# rows and this was the one it could not resolve - and no press could ever have changed that, because the
+# number was never a number. Measured here: grep -c on a missing file prints nothing and exits 2, while on
+# a file it has read it prints 0 and exits 1, which is the difference the guard was meant to see.
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
 BACK_LINES_BEFORE=$(grep -cE " I ALMAHDY : back=" /tmp/almahdy-back-log2.txt 2>/dev/null || true)
 # A log that could not be counted is not a log with no lines in it: defaulting this to 0 would let
 # the first line found afterwards read as "the press arrived" on a file nothing had counted.
