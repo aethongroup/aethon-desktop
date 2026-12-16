@@ -1,0 +1,144 @@
+name: DATUM hub
+
+# The hub ships from this repo like the rest of the fleet, but it is the one program built from
+# source rather than wrapping a published page, so it carries its own release workflow instead of a
+# caller for desktop-release.yml.
+#
+# Cut a release by tagging hub-v<version> (for example hub-v1.0.0). Two build jobs run in parallel -
+# Linux (AppImage and deb, gzip rather than xz) and Windows (nsis installer) - and neither creates a
+# release. The release job waits for both, refuses to publish if any of the three files is missing,
+# and then creates the one release carrying all three. Nothing large is uploaded from a laptop.
+#
+# No macOS leg on purpose: the macOS runner queue is account capacity this repo has already measured
+# as scarce, and a release should not wait on it.
+#
+# The hub reads the fleet from fleet.json at the root of this repo and from the releases API, so a
+# build that lands anywhere in this repo appears in the hub without the hub being released again.
+#
+# Unsigned, like the rest of the fleet's desktop builds: Windows shows a SmartScreen warning.
+on:
+  push:
+    tags:
+      - 'hub-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and attach to an existing release (1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datum-hub-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - id: v
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            V="${{ github.event.inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#hub-v}"
+          fi
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "The version has to look like 1.0.0, got '$V'." >&2
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=hub-v$V" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build the Linux packages
+        working-directory: datum-hub
+        run: |
+          npm install --no-audit --no-fund
+          npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          npx electron-builder --linux AppImage deb --publish never
+          ls -la dist
+      - name: Check the Linux packages are there
+        working-directory: datum-hub
+        run: |
+          test -n "$(ls -1 dist/*.AppImage 2>/dev/null)" || { echo "No AppImage was built." >&2; exit 1; }
+          test -n "$(ls -1 dist/*.deb 2>/dev/null)" || { echo "No deb was built." >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            datum-hub/dist/*.AppImage
+            datum-hub/dist/*.deb
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build the Windows installer
+        working-directory: datum-hub
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npm version --no-git-tag-version --allow-same-version "${{ needs.version.outputs.version }}"
+          npx electron-builder --win nsis --publish never
+          ls -la dist
+      - name: Check the Windows installer is there
+        working-directory: datum-hub
+        shell: bash
+        run: |
+          test -n "$(ls -1 dist/*.exe 2>/dev/null)" || { echo "No Windows installer was built." >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: datum-hub/dist/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: [version, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Refuse to publish a release that is missing a platform
+        run: |
+          ls -la artifacts
+          test -n "$(ls -1 artifacts/*.AppImage 2>/dev/null)" || { echo "The release has no AppImage; not publishing." >&2; exit 1; }
+          test -n "$(ls -1 artifacts/*.deb 2>/dev/null)" || { echo "The release has no deb; not publishing." >&2; exit 1; }
+          test -n "$(ls -1 artifacts/*.exe 2>/dev/null)" || { echo "The release has no Windows installer; not publishing." >&2; exit 1; }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ needs.version.outputs.tag }}"
+          VERSION="${{ needs.version.outputs.version }}"
+          NOTES="datum-hub/RELEASE-NOTES.md"
+          # electron-builder already names them DATUM-<version>.AppImage, datum-hub_<version>_amd64.deb
+          # and DATUM-<version>-Setup.exe, so the files on the release say which program and which
+          # version they are.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "DATUM hub $VERSION" \
+              --notes-file "$NOTES"
+          fi
