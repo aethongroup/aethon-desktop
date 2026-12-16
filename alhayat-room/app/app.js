@@ -1,15 +1,19 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
 /* The version this page is. The bundler writes an alhayat-web-<x.y.z> stamp into the head of the
-   packaged page, so the package can never claim a version other than the one it was built from; a
-   page served from the site falls back to the number below, which must be bumped in the same commit
-   as version.json. A page that is behind the feed shows a banner nobody can clear, which is exactly
-   what 1.5.11 under a 1.5.16 feed did. */
+   packaged page, so the package can never claim a version other than the one it was built from.
+   The fallback below is 0.0.0 on purpose: it is what the page says when it cannot find a stamp, and
+   "unknown" is the only honest answer there. It used to hold a number that had to be bumped by hand in
+   the same commit as version.json, and nobody bumped it from 1.5.16 - so for three releases the
+   packaged page claimed a version in its stamp and a different one in its own constant, and the
+   published 1.5.20 APK was a 1.5.16 program wearing the new number. A fallback that has to be
+   maintained by hand is a second version source; this one cannot disagree with the build because it
+   never claims to be the build. tools/apk-version.sh refuses a page whose claims disagree. */
 const APP_VERSION = (function () {
   try {
     const m = document.documentElement.outerHTML.match(/alhayat-web-(\d+\.\d+\.\d+)/);
     if (m) return m[1];
   } catch {}
-  return "1.5.16";
+  return "0.0.0";
 })();
 function verCmp(a, b) {
   const x = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
