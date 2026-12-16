@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Ez a készülék",
   "addrHint": "Nyissa meg ezt a címet a másik eszközön. Ugyanaz a hálózat, nincs szükség internetre.",
@@ -163,5 +163,11 @@
   "mixFiles": "Fájlok",
   "mixReceive": "Fogadás",
   "mixSend": "Elküldés",
-  "screen_mix": "A kiválasztott képernyő"
+  "screen_mix": "A kiválasztott képernyő",
+  "net_hotspot": "Interaktív terület",
+  "net_wifi": "Ugyanaz a Wi-Fi",
+  "net_carrier": "Mobiladat-forgalom",
+  "needHotspot": "Még nincs hotspot. Kapcsolja be a hotspotot, és a másik telefon meg tudja nyitni ezt a címet.",
+  "openHotspot": "Hotspot-beállítások megnyitása",
+  "otherAddresses": "Egyéb címek ({n})"
 }

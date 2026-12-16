@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "यो उपकरण",
   "addrHint": "अर्को उपकरणमा यो ठेगाना खोल्नुहोस्। एउटै नेटवर्क, इन्टरनेट चाहिँदैन।",
@@ -162,5 +162,11 @@
   "mixFiles": "फाइल",
   "mixReceive": "प्राप्त गर्नुहोस्",
   "mixSend": "पठाउनुहोस्",
-  "screen_mix": "चयन गरिएको स्क्रिन"
+  "screen_mix": "चयन गरिएको स्क्रिन",
+  "net_hotspot": "हटस्पट",
+  "net_wifi": "उही Wi-Fi",
+  "net_carrier": "मोबाइल डाटा",
+  "needHotspot": "अहिलेसम्म कुनै हटस्पट छैन । हटस्पट अन गर्नुहोस् र अर्को फोनले यो ठेगाना खोल्न सक्ने छ ।",
+  "openHotspot": "हटस्पट सेटिङहरू खोल्नुहोस्",
+  "otherAddresses": "अन्य ठेगाना ({n})"
 }

@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Bu cihaz",
   "addrHint": "Bu ünvanı digər cihazda açın. Eyni şəbəkə, internetə ehtiyac yoxdur.",
@@ -163,5 +163,11 @@
   "mixFiles": "Fayllar",
   "mixReceive": "Al",
   "mixSend": "Göndər",
-  "screen_mix": "Seçilmiş ekran"
+  "screen_mix": "Seçilmiş ekran",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Eyni Wi-Fi",
+  "net_carrier": "Mobil internet",
+  "needHotspot": "Hələlik hotspot yoxdur. Hotspotu aktiv edin və digər telefon bu ünvanı aça bilsin.",
+  "openHotspot": "Hotspot parametrlərini açın",
+  "otherAddresses": "Digər ünvanlar ({n})"
 }

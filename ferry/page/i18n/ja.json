@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "このデバイス",
   "addrHint": "もう一方のデバイスでこのアドレスを開いてください。同じネットワークなら、インターネットは要りません。",
@@ -162,5 +162,11 @@
   "mixFiles": "ファイル",
   "mixReceive": "受信",
   "mixSend": "送信",
-  "screen_mix": "ピック済み画面"
+  "screen_mix": "ピック済み画面",
+  "net_hotspot": "ホットスポット",
+  "net_wifi": "同じWi-Fi",
+  "net_carrier": "モバイルデータ",
+  "needHotspot": "まだホットスポットがありません。ホットスポットをオンにすると、他のスマートフォンでこのアドレスを開くことができます。",
+  "openHotspot": "ホットスポット設定を開く",
+  "otherAddresses": "その他のアドレス ({n})"
 }

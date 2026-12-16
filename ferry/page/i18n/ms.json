@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Peranti ini",
   "addrHint": "Buka alamat ini pada peranti satu lagi. Rangkaian sama, tanpa internet.",
@@ -162,5 +162,11 @@
   "mixFiles": "Fail",
   "mixReceive": "Terima",
   "mixSend": "Hantar",
-  "screen_mix": "Skrin yang dipilih"
+  "screen_mix": "Skrin yang dipilih",
+  "net_hotspot": "Kawasan Khas",
+  "net_wifi": "Wi-Fi yang sama",
+  "net_carrier": "wayar sambungan",
+  "needHotspot": "Belum ada hotspot. Hidupkan hotspot dan telefon lain boleh membuka alamat ini.",
+  "openHotspot": "Buka tetapan hotspot",
+  "otherAddresses": "Lain- lain Alamat ({n})"
 }

@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Dit apparaat",
   "addrHint": "Iepsette dit adres op it oare apparaat. Itsilde netwurk, gjin ynternet nedich.",
@@ -167,5 +167,6 @@
   "net_carrier": "Mobiele data",
   "needHotspot": "Noch gjin hotspot. Skeakelje de hotspot oan en de oare tillefoan kin dit adres iepenje.",
   "openHotspot": "Hotspot-ynstellingen iepenje",
-  "otherAddresses": "Oare adressen ({n})"
+  "otherAddresses": "Oare adressen ({n})",
+  "net_hotspot": "Hotspot"
 }

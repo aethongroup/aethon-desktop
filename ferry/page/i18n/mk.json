@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Овој уред",
   "addrHint": "Отворете ја оваа адреса на другиот уред. Иста мрежа, не треба интернет.",
@@ -162,5 +162,11 @@
   "mixFiles": "Датотеки",
   "mixReceive": "Прими",
   "mixSend": "Испрати",
-  "screen_mix": "Екранот за избрани производи"
+  "screen_mix": "Екранот за избрани производи",
+  "net_hotspot": "Јавна безжична мрежа",
+  "net_wifi": "Иста Wi-Fi мрежа",
+  "net_carrier": "Мобилни податоци",
+  "needHotspot": "Сѐ уште нема пристапна точка. Вклучете ја пристапната точка и другиот телефон ќе може да ја отвори оваа адреса.",
+  "openHotspot": "Отвори ги подесувањата за пристапна точка",
+  "otherAddresses": "Други адреси ({n})"
 }

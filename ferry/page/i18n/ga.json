@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "An gléas seo",
   "addrHint": "Oscail an seoladh seo ar an ngléas eile. An líonra céanna, gan aon idirlíon.",
@@ -162,5 +162,11 @@
   "mixFiles": "Comhaid",
   "mixReceive": "Faigh",
   "mixSend": "Seol",
-  "screen_mix": "An scáileán 'Roghnaithe'"
+  "screen_mix": "An scáileán 'Roghnaithe'",
+  "net_hotspot": "ball te",
+  "net_wifi": "An Wi-Fi céanna",
+  "net_carrier": "Sonraí móibíleacha",
+  "needHotspot": "Níl aon bpointe te ann go fóill. Cas air an pointe te agus beidh an fón eile ábalta an seoladh seo a oscailt.",
+  "openHotspot": "Oscail socruithe an bhuíon phointe",
+  "otherAddresses": "Seoltaí Eile ({n})"
 }

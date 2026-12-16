@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Ĉi tiu aparato",
   "addrHint": "Malfermu ĉi tiun adreson sur la alia aparato. Sama reto, sen interreto.",
@@ -162,5 +162,11 @@
   "mixFiles": "Dosieroj",
   "mixReceive": "Ricevi",
   "mixSend": "Sendi",
-  "screen_mix": "La elektita ekrano"
+  "screen_mix": "La elektita ekrano",
+  "net_hotspot": "Retpunkto",
+  "net_wifi": "La sama Wi-Fi",
+  "net_carrier": "Poŝtelefonaj datumoj",
+  "needHotspot": "Ankoraŭ ne estas retpunkto. Ŝaltu la retpunkton, kaj la alia telefono povos malfermi ĉi tiun adreson.",
+  "openHotspot": "Malfermi agordojn de retpunkto",
+  "otherAddresses": "Aliaj adresoj ({n})"
 }

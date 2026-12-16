@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "இந்த சாதனம்",
   "addrHint": "இந்த முகவரியை மற்ற சாதனத்தில் திறக்கவும். அதே நெட்வொர்க், இணையம் தேவையில்லை.",
@@ -163,5 +163,8 @@
   "mixFiles": "கோப்புகள்",
   "mixReceive": "பெறுக",
   "mixSend": "அனுப்பவும்",
-  "screen_mix": "தேர்ந்தெடுக்கப்பட்ட திரை"
+  "screen_mix": "தேர்ந்தெடுக்கப்பட்ட திரை",
+  "net_hotspot": "பகிரலை",
+  "net_wifi": "அதே Wi-Fi",
+  "net_carrier": "மொபைல் தரவு"
 }

@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Ta naprava",
   "addrHint": "Odprite ta naslov v drugi napravi. Isto omrežje, internet ni potreben.",
@@ -163,5 +163,11 @@
   "mixFiles": "Datoteke",
   "mixReceive": "DCC",
   "mixSend": "Pošlji",
-  "screen_mix": "Zaslon z izbranimi izdelki"
+  "screen_mix": "Zaslon z izbranimi izdelki",
+  "net_hotspot": "Vroča točka",
+  "net_wifi": "Isto omrežje Wi-Fi",
+  "net_carrier": "Mobilni podatki",
+  "needHotspot": "Dostopne točke še ni. Vklopite dostopno točko, da bo drugi telefon lahko odprl naslov.",
+  "openHotspot": "Odpri nastavitve dostopne točke",
+  "otherAddresses": "Drugi naslovi ({n})"
 }

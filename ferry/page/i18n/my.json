@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ဤစက်",
   "addrHint": "အခြားစက်တွင် ဤလိပ်စာကို ဖွင့်ပါ။ ကွန်ရက်တူရုံပါ၊ အင်တာနက် မလိုပါ။",
@@ -162,5 +162,11 @@
   "mixFiles": "ဖိုင်များ",
   "mixReceive": "လက်ခံရရှိပါမည်",
   "mixSend": "အီးမေးလ်ပို။ ပါ",
-  "screen_mix": "ရွေးချယ်ထားသော စခရင်"
+  "screen_mix": "ရွေးချယ်ထားသော စခရင်",
+  "net_hotspot": "ဟော့စပေါ့",
+  "net_wifi": "တူညီသော Wi-Fi",
+  "net_carrier": "မိုဘိုင်းဒေတာ",
+  "needHotspot": "ဟော့စပော့တ် မရှိသေးပါ။ ဟော့စပော့တ်ကိုဖွင့်ပါ၊ ထို့နောက် အခြားဖုန်းက ဤလိပ်စာကို ဖွင့်နိုင်ပါမည်။",
+  "openHotspot": "ဟော့စပော့ဆက်တင်များကို ဖွင့်ပါ",
+  "otherAddresses": "အခြားလိပ်စာများ ({n})"
 }

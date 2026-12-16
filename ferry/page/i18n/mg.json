@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Ity fitaovana ity",
   "addrHint": "Sokafy ity adiresy ity amin'ny fitaovana ilay iray. Tambajotra iray ihany, tsy mila internet.",
@@ -162,5 +162,11 @@
   "mixFiles": "Rakitra",
   "mixReceive": "Mandray",
   "mixSend": "Handefa",
-  "screen_mix": "Ny efijery voafantina"
+  "screen_mix": "Ny efijery voafantina",
+  "net_hotspot": "Toerana misy fifandraisana amin'ny aterineto",
+  "net_wifi": "Wi-Fi mitovy",
+  "net_carrier": "Data finday",
+  "needHotspot": "Mbola tsy misy hotspot. Alefaso ny hotspot ary ho afaka hanokatra ity adiresy ity ilay finday iray hafa.",
+  "openHotspot": "Sokafy ny fikirana hotspot",
+  "otherAddresses": "Adiresy hafa ({n})"
 }

@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Aquest dispositiu",
   "addrHint": "Obre aquesta adreça a l'altre dispositiu. Mateixa xarxa, sense internet.",
@@ -162,5 +162,11 @@
   "mixFiles": "El Fitxers",
   "mixReceive": "Rebre",
   "mixSend": "Enviar",
-  "screen_mix": "La pantalla Recollits"
+  "screen_mix": "La pantalla Recollits",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "La mateixa xarxa wifi",
+  "net_carrier": "Dades mòbils",
+  "needHotspot": "Encara no hi ha cap punt d'accés. Activa'l perquè l'altre telèfon pugui obrir aquesta adreça.",
+  "openHotspot": "Obre la configuració del punt d'accés",
+  "otherAddresses": "Altres adreces ({n})"
 }

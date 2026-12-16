@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "این دستگاه",
   "addrHint": "این آدرس را در دستگاه دیگر باز کنید. همان شبکه، بدون نیاز به اینترنت.",
@@ -163,5 +163,11 @@
   "mixFiles": "فایل",
   "mixReceive": "این سایت مجاز به دریافت به روز رسانی خودکار است.",
   "mixSend": "ارسال",
-  "screen_mix": "صفحه انتخاب شده"
+  "screen_mix": "صفحه انتخاب شده",
+  "net_hotspot": "هات اسپات",
+  "net_wifi": "همان Wi-Fi",
+  "net_carrier": "داده‌های موبایل",
+  "needHotspot": "هنوز نقطه اتصال وجود ندارد. نقطه اتصال را روشن کنید تا تلفن دیگر بتواند این آدرس را باز کند.",
+  "openHotspot": "تنظیمات نشانه",
+  "otherAddresses": "نشانیهای دیگر ({n})"
 }

@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Four labels on 2026-12-16 came from api.mymemory.translated.net; where that service echoed the English back (bg, ha) the value was written by the FERRY lane, not by a machine."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Four labels on 2026-12-16 came from api.mymemory.translated.net; where that service echoed the English back (bg, ha) the value was written by the FERRY lane, not by a machine. Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Това устройство",
   "addrHint": "Отворете този адрес на другото устройство. Същата мрежа, не е необходим интернет.",
@@ -163,5 +163,11 @@
   "mixFiles": "Файлове",
   "mixSend": "Изпращане",
   "screen_mix": "Екранът за избрани артикули",
-  "mixReceive": "Получаване"
+  "mixReceive": "Получаване",
+  "net_hotspot": "Хотспот",
+  "net_wifi": "Същата Wi-Fi мрежа",
+  "net_carrier": "Мобилни данни",
+  "needHotspot": "Все още няма хотспот. Включете хотспота и другият телефон ще може да отвори този адрес.",
+  "openHotspot": "Отваряне на настройките за хотспот",
+  "otherAddresses": "Други адреси ({n})"
 }

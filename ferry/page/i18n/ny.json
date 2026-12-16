@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Chipangizo ichi",
   "addrHint": "Tsegulani adilesi iyi pa chipangizo china. Netiweki imodzi, palibe intaneti yofunika.",
@@ -162,5 +162,11 @@
   "mixFiles": "Mafayilo",
   "mixReceive": "Landirani",
   "mixSend": "Tumizani",
-  "screen_mix": "Chithunzi chosankhidwa"
+  "screen_mix": "Chithunzi chosankhidwa",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Wi-Fi yomweyo",
+  "net_carrier": "Data ya mafoni",
+  "needHotspot": "Palibe hotspot panopa. Yatsani hotspot ndipo foni ina ikhoza kutsegula adilesi iyi.",
+  "openHotspot": "Tsegulani zoikamo za hotspot",
+  "otherAddresses": "Maadilesi ena ({n})"
 }

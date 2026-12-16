@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ეს მოწყობილობა",
   "addrHint": "გახსენით ეს მისამართი სხვა მოწყობილობაზე. იგივე ქსელი, ინტერნეტი არ არის საჭირო.",
@@ -163,5 +163,11 @@
   "mixFiles": "ფაილები",
   "mixReceive": "მიღება",
   "mixSend": "გაგზავნა",
-  "screen_mix": "არჩეული ეკრანი"
+  "screen_mix": "არჩეული ეკრანი",
+  "net_hotspot": "ჰოტსპოტი",
+  "net_wifi": "იგივე Wi‑Fi",
+  "net_carrier": "მობილური ინტერნეტი",
+  "needHotspot": "ჯერ არ არის ჰოსპოტი. ჩართეთ ჰოსპოტი, რომ მეორე ტელეფონმა გახსნას ეს მისამართი.",
+  "openHotspot": "ჰოსპოინტის პარამეტრების გახსნა",
+  "otherAddresses": "სხვა მისამართები ({n})"
 }

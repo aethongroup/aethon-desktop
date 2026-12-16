@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-13",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Dit apparaat",
   "addrHint": "Open dit adres op het andere apparaat. Hetzelfde netwerk, geen internet nodig.",
@@ -163,5 +163,11 @@
   "mixFiles": "Bestanden",
   "mixReceive": "Ontvangen",
   "mixSend": "Verzenden",
-  "screen_mix": "Het gekozen scherm"
+  "screen_mix": "Het gekozen scherm",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Dezelfde wifi",
+  "net_carrier": "Mobiele data",
+  "needHotspot": "Nog geen hotspot. Schakel de hotspot in, zodat de andere telefoon dit adres kan openen.",
+  "openHotspot": "Hotspot Instellingen",
+  "otherAddresses": "ANDERE ADRESSEN ({n})"
 }

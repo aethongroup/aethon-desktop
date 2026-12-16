@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Kifaa hiki",
   "addrHint": "Fungua anwani hii kwenye kifaa kingine. Mtandao mmoja, hakuna intaneti inayohitajika.",
@@ -162,5 +162,8 @@
   "mixFiles": "Faili",
   "mixReceive": "POKEA.",
   "mixSend": "Tuma",
-  "screen_mix": "Skrini iliyochaguliwa"
+  "screen_mix": "Skrini iliyochaguliwa",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Wi-Fi ileile",
+  "net_carrier": "Data ya simu ya mkononi"
 }

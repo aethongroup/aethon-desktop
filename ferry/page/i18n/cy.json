@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Y ddyfais hon",
   "addrHint": "Agor y cyfeiriad hwn ar y ddyfais arall. Yr un rhwydwaith, dim angen rhyngrwyd.",
@@ -162,5 +162,11 @@
   "mixFiles": "Ffeiliau",
   "mixReceive": "Derbyn",
   "mixSend": "Anfon",
-  "screen_mix": "Y sgrin a ddewiswyd"
+  "screen_mix": "Y sgrin a ddewiswyd",
+  "net_hotspot": "Man Mwynhau",
+  "net_wifi": "Yr un Wi-Fi",
+  "net_carrier": "Data symudol",
+  "needHotspot": "Dim man poeth eto. Trowch y man poeth ymlaen a gall y ffôn arall agor y cyfeiriad hwn.",
+  "openHotspot": "Agor gosodiadau'r man mynediad",
+  "otherAddresses": "Cyfeiriadau eraill ({n})"
 }

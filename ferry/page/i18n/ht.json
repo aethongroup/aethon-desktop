@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Aparèy sa a",
   "addrHint": "Louvri adrès sa a sou lòt aparèy la. Menm rezo a, pa bezwen entènèt.",
@@ -162,5 +162,11 @@
   "mixFiles": "Fichye yo",
   "mixReceive": "Resevwa",
   "mixSend": "Voye ale",
-  "screen_mix": "Ekran ki chwazi a"
+  "screen_mix": "Ekran ki chwazi a",
+  "net_hotspot": "Pwen aksè",
+  "net_wifi": "Menm Wi-Fi",
+  "net_carrier": "Done mobil",
+  "needHotspot": "Pa gen okenn pwen aksè pou kounye a. Limen pwen aksè a epi lòt telefòn nan ka ouvri adrès sa a.",
+  "openHotspot": "Ouvri paramèt pwen aksè a",
+  "otherAddresses": "Lòt adrès ({n})"
 }

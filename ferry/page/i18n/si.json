@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "මෙම උපාංගය",
   "addrHint": "අනෙක් උපාංගයේ මෙම ලිපිනය විවෘත කරන්න. එකම ජාලය, අන්තර්ජාලය අවශ්‍ය නැත.",
@@ -162,5 +162,11 @@
   "mixFiles": "ගොනු",
   "mixReceive": "ලබා ගන්න",
   "mixSend": "යවන්න",
-  "screen_mix": "තෝරාගත් තිරය"
+  "screen_mix": "තෝරාගත් තිරය",
+  "net_hotspot": "හොට්ස්පොට්",
+  "net_wifi": "එකම Wi-Fi",
+  "net_carrier": "ජංගම දත්ත",
+  "needHotspot": "තවම හොට්ස්පොට් එකක් නැත. හොට්ස්පොට් එක ක්‍රියාත්මක කරන්න, එවිට අනෙක් දුරකථනයට මෙම ලිපිනය විවෘත කළ හැක.",
+  "openHotspot": "හොට්ස්පොට් සැකසුම් විවෘත කරන්න",
+  "otherAddresses": "වෙනත් ලිපින ({n})"
 }

@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Lenei masini",
   "addrHint": "Tatala le tuatusi lenei i le isi masini. Tasi le fesootaiga, e le manaomia le initaneti.",
@@ -162,5 +162,11 @@
   "mixFiles": "Faila",
   "mixReceive": "Maua",
   "mixSend": "Auina atu",
-  "screen_mix": "O le lau filifilia"
+  "screen_mix": "O le lau filifilia",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Wi-Fi tutusa",
+  "net_carrier": "Faʻamatalaga feaveaʻi",
+  "needHotspot": "E leai se hotspot i le taimi nei. Fakaaoga le hotspot ma e mafai e le isi telefoni ona tatalaina lenei tuatusi.",
+  "openHotspot": "Tatala faʻatulagaina o le hotspot",
+  "otherAddresses": "O isi tuatusi ({n})"
 }

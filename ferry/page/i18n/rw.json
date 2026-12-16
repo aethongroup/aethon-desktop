@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Iki gikoresho",
   "addrHint": "Fungura iyi aderesi ku kindi gikoresho. Umuyoboro umwe, nta interineti ikenewe.",
@@ -162,5 +162,11 @@
   "mixFiles": "IDOSIYE",
   "mixReceive": "Akira",
   "mixSend": "Kohereza",
-  "screen_mix": "Agapapuro k'ibyahiswemo"
+  "screen_mix": "Agapapuro k'ibyahiswemo",
+  "net_hotspot": "Aho interineti yoroshye kuboneka",
+  "net_wifi": "Wi-Fi imwe",
+  "net_carrier": "Amakuru yo kuri terefoni igendanwa",
+  "needHotspot": "Nta murongo wa interineti wihariye uraboneka. Fungura umurongo wa interineti wihariye maze undi telefoni izashobore gufungura iyi aderesi.",
+  "openHotspot": "Fungura amagenamiterere ya hotspot",
+  "otherAddresses": "Izindi aderesi ({n})"
 }

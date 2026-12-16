@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-13",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Tämä laite",
   "addrHint": "Avaa tämä osoite toisella laitteella. Sama verkko, nettiä ei tarvita.",
@@ -163,5 +163,11 @@
   "mixFiles": "Tiedostot",
   "mixReceive": "Vastaanota",
   "mixSend": "Lähetä",
-  "screen_mix": "Valittu näyttö"
+  "screen_mix": "Valittu näyttö",
+  "net_hotspot": "Klikattava alue",
+  "net_wifi": "Sama wifi",
+  "net_carrier": "Mobiilidata",
+  "needHotspot": "Ei vielä jakamisaluetta. Ota jakamisalue käyttöön, jotta toinen puhelin voi avata tämän osoitteen.",
+  "openHotspot": "Avaa hotspot-asetukset",
+  "otherAddresses": "Muut osoitteet ({n})"
 }

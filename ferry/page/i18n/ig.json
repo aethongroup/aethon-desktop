@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Ngwaọrụ a",
   "addrHint": "Mepee adreesị a na ngwaọrụ nke ọzọ. Otu netwọk, ọ dịghị mkpa ịntanetị.",
@@ -162,5 +162,11 @@
   "mixFiles": "Faịlụ",
   "mixReceive": "Nata",
   "mixSend": "Ziga",
-  "screen_mix": "Ihuenyo ahọrọrọ"
+  "screen_mix": "Ihuenyo ahọrọrọ",
+  "net_hotspot": "Ebe ntanetị",
+  "net_wifi": "Otu Wi-Fi ahụ",
+  "net_carrier": "Data ekwentị",
+  "needHotspot": "Enwebeghị ebe ntanetị. Gbanye ebe ntanetị ahụ ka ekwentị nke ọzọ wee nwee ike imeghe adreesị a.",
+  "openHotspot": "Mepee ntọala hotspot",
+  "otherAddresses": "Adreesị ndị ọzọ ({n})"
 }

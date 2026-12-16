@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Αυτή η συσκευή",
   "addrHint": "Ανοίξτε αυτήν τη διεύθυνση στην άλλη συσκευή. Ίδιο δίκτυο, δεν χρειάζεται internet.",
@@ -163,5 +163,11 @@
   "mixFiles": "Αρχεία",
   "mixReceive": "Λήψη",
   "mixSend": "Αποστολή",
-  "screen_mix": "Η οθόνη επιλεγμένων"
+  "screen_mix": "Η οθόνη επιλεγμένων",
+  "net_hotspot": "Σημείο πρόσβασης",
+  "net_wifi": "Ίδιο Wi-Fi",
+  "net_carrier": "Δεδομένα Κινητής",
+  "needHotspot": "Δεν υπάρχει ακόμη hotspot. Ενεργοποιήστε το hotspot και το άλλο τηλέφωνο θα μπορεί να ανοίξει αυτήν τη διεύθυνση.",
+  "openHotspot": "Ρυθμίσεις επίκεντρου",
+  "otherAddresses": "Άλλες διευθύνσεις ({n})"
 }

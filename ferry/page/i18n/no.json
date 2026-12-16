@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-13",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Four labels on 2026-12-16 came from api.mymemory.translated.net; where that service echoed the English back (bg, ha) the value was written by the FERRY lane, not by a machine."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Four labels on 2026-12-16 came from api.mymemory.translated.net; where that service echoed the English back (bg, ha) the value was written by the FERRY lane, not by a machine. Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Denne enheten",
   "addrHint": "Åpne denne adressen på den andre enheten. Samme nettverk, ingen internett nødvendig.",
@@ -163,5 +163,11 @@
   "mixFiles": "Filer",
   "mixReceive": "Mottak",
   "screen_mix": "Den valgte skjermen",
-  "mixSend": "Send"
+  "mixSend": "Send",
+  "net_hotspot": "hotspot",
+  "net_wifi": "Samme Wi-Fi",
+  "net_carrier": "Mobildata",
+  "needHotspot": "Ingen hotspot ennå. Slå på hotspoten, så kan den andre telefonen åpne denne adressen.",
+  "openHotspot": "Åpne innstillingene for hotspot",
+  "otherAddresses": "Andre adresser ({n})"
 }

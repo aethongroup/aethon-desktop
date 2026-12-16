@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "এই ডিভাইস",
   "addrHint": "অন্য ডিভাইসে এই ঠিকানাটি খুলুন। একই নেটওয়ার্ক, ইন্টারনেটের প্রয়োজন নেই।",
@@ -163,5 +163,11 @@
   "mixFiles": "ফাইলসমূহ",
   "mixReceive": "প্রাপ্তি",
   "mixSend": "পাঠিয়ে দিন",
-  "screen_mix": "পিক করা স্ক্রিন"
+  "screen_mix": "পিক করা স্ক্রিন",
+  "net_hotspot": "হটস্পট",
+  "net_wifi": "একই ওয়াই-ফাই",
+  "net_carrier": "মোবাইল ডেটা",
+  "needHotspot": "এখনও কোনও হটস্পট নেই। হটস্পট চালু করুন এবং অন্য ফোনটি এই ঠিকানাটি খুলতে পারবে।",
+  "openHotspot": "হটস্পট সেটিংস খুলুন",
+  "otherAddresses": "অন্যান্য ঠিকানা যোগ করুন ({n})"
 }

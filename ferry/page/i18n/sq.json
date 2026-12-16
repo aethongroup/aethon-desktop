@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Kjo pajisje",
   "addrHint": "Hap këtë adresë në pajisjen tjetër. E njëjta rrjetë, nuk duhet internet.",
@@ -162,5 +162,10 @@
   "mixFiles": "Skedarët",
   "mixReceive": "Arkëtim",
   "mixSend": "Dërgo",
-  "screen_mix": "Ekrani i artikujve të zgjedhur"
+  "screen_mix": "Ekrani i artikujve të zgjedhur",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "I njëjti Wi-Fi",
+  "net_carrier": "Të dhënat celulare",
+  "needHotspot": "Ende nuk ka pikë aksesi. Aktivizo pikën e aksesit dhe telefoni tjetër mund ta hapë këtë adresë.",
+  "openHotspot": "Hap cilësimet e pikës së qasjes"
 }

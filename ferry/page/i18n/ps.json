@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "دا وسیله",
   "addrHint": "دا پته په بل وسیله پرانیزئ. ورته شبکه، هیڅ انټرنیټ ته اړتیا نلري.",
@@ -163,5 +163,11 @@
   "mixFiles": "فائيلونه",
   "mixReceive": "ترلاسه کړئ",
   "mixSend": "ولېږئ",
-  "screen_mix": "غوره شوی سکرین"
+  "screen_mix": "غوره شوی سکرین",
+  "net_hotspot": "هټ سپټ",
+  "net_wifi": "ورته وائی فای",
+  "net_carrier": "موبائل ډیټا",
+  "needHotspot": "تر اوسه هیڅ هاټ سپاټ نشته. هاټ سپاټ فعال کړئ او بل تلیفون کولی شي دا ادرس خلاص کړي.",
+  "openHotspot": "د هاټ سپاټ تنظیمات خلاص کړئ",
+  "otherAddresses": "نور ادرسونه ({n})"
 }

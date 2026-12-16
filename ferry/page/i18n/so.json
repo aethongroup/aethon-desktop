@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Qalabkan",
   "addrHint": "Fur furan cinwaankan qalabka kale. Isla shabakad, internet looma baahna.",
@@ -162,5 +162,10 @@
   "mixFiles": "Faylalka",
   "mixReceive": "Hel",
   "mixSend": "Dir",
-  "screen_mix": "Shaashadda la doortay"
+  "screen_mix": "Shaashadda la doortay",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Wi-Fi isku mid ah",
+  "net_carrier": "Xogta moobilka",
+  "needHotspot": "Weli ma jiro hotspot. Daari hotspot-ka oo taleefanka kale ayaa furi kara cinwaankan.",
+  "openHotspot": "Fur dejimaha hotspot-ka"
 }

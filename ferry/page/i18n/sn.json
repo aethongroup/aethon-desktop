@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Chishandiso ichi",
   "addrHint": "Vhura kero iyi pachishandiso chimwe. Network imwe chete, hapana internet inodiwa.",
@@ -162,5 +162,11 @@
   "mixFiles": "Mafaira",
   "mixReceive": "Gamuchira",
   "mixSend": "Tumira",
-  "screen_mix": "Iyo yakasarudzwa skrini"
+  "screen_mix": "Iyo yakasarudzwa skrini",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Wi-Fi Imwechete",
+  "net_carrier": "Dhaata yemufoni",
+  "needHotspot": "Hachisati hwave nehotspot. Bata hotspot kuti rimwe foni rigone kuvhura kero iyi.",
+  "openHotspot": "Vhura marongero ehotspot",
+  "otherAddresses": "Mamwe makero ({n})"
 }

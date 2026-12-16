@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Энэ төхөөрөмж",
   "addrHint": "Энэ хаягийг нөгөө төхөөрөмж дээр нээнэ үү. Нэг сүлжээ, интернет шаардлагагүй.",
@@ -162,5 +162,11 @@
   "mixFiles": "ФАЙЛУУД",
   "mixReceive": "Хүлээн авах",
   "mixSend": "Илгээх",
-  "screen_mix": "Сонгосон дэлгэц"
+  "screen_mix": "Сонгосон дэлгэц",
+  "net_hotspot": "хот-спот",
+  "net_wifi": "Ижил Wi-Fi",
+  "net_carrier": "Мобайл дата",
+  "needHotspot": "Одоогоор халуун цэг байхгүй байна. Халуун цэгийг асаахад нөгөө утас энэ хаягийг нээх боломжтой.",
+  "openHotspot": "Хотспотын тохиргоог нээх",
+  "otherAddresses": "Бусад хаягууд ({n})"
 }

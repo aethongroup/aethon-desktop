@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Šī ierīce",
   "addrHint": "Atveriet šo adresi citā ierīcē. Tas pats tīkls, nav nepieciešams internets.",
@@ -163,5 +163,11 @@
   "mixFiles": "Faili",
   "mixReceive": "Saņemt",
   "mixSend": "Nosūtīt",
-  "screen_mix": "Izvēlētais ekrāns"
+  "screen_mix": "Izvēlētais ekrāns",
+  "net_hotspot": "aktīvais punkts",
+  "net_wifi": "Tas pats Wi-Fi",
+  "net_carrier": "Mobilie Dati",
+  "needHotspot": "Pagaidām nav neviena tīklāja. Ieslēdziet tīklāju, un otrs tālrunis varēs atvērt šo adresi.",
+  "openHotspot": "Atvērt tīklājpa piekļuves punkta iestatījumus",
+  "otherAddresses": "Citas adreses ({n})"
 }

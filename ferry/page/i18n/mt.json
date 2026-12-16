@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Dan it-tagħmir",
   "addrHint": "Iftaħ dan l-indirizz fuq it-tagħmir l-ieħor. L-istess netwerk, m'hemmx bżonn l-internet.",
@@ -162,5 +162,11 @@
   "mixFiles": "Fajls",
   "mixReceive": "Irċievi",
   "mixSend": "Ibgħat",
-  "screen_mix": "L-iskrin tal-oġġetti magħżula"
+  "screen_mix": "L-iskrin tal-oġġetti magħżula",
+  "net_hotspot": "Hotspot:",
+  "net_wifi": "L-istess Wi-Fi",
+  "net_carrier": "Dejta tal-mowbajl",
+  "needHotspot": "Għad m'hemm l-ebda hotspot. Ixgħel il-hotspot u l-mowbajl l-ieħor jista' jiftaħ dan l-indirizz.",
+  "openHotspot": "Iftaħ is-settings tal-hotspot",
+  "otherAddresses": "Indirizzi oħra ({n})"
 }

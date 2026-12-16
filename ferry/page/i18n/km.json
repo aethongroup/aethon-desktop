@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ឧបករណ៍នេះ",
   "addrHint": "បើកអាសយដ្ឋាននេះនៅលើឧបករណ៍ផ្សេង។ បណ្តាញដូចគ្នា មិនត្រូវការអ៊ីនធឺណិតទេ។",
@@ -162,5 +162,11 @@
   "mixFiles": "ឯកសារ",
   "mixReceive": "ទទួល",
   "mixSend": "ផ្ញើរ",
-  "screen_mix": "អេក្រង់ដែលបានជ្រើសរើស"
+  "screen_mix": "អេក្រង់ដែលបានជ្រើសរើស",
+  "net_hotspot": "ហតស្ពត",
+  "net_wifi": "Wi-Fi ដូចគ្នា",
+  "net_carrier": "អ៊ីធឺណិតប្រើស៊ីម",
+  "needHotspot": "មិនទាន់មានហត់ស្ពត់នៅឡើយទេ។ បើកហត់ស្ពត់ ហើយទូរសព្ទផ្សេងទៀតអាចបើកអាសយដ្ឋាននេះបាន។",
+  "openHotspot": "បើកការកំណត់ហត់ស្ពត់",
+  "otherAddresses": "អាសយដ្ឋាន​ផ្សេង​ទៀត ({n})"
 }

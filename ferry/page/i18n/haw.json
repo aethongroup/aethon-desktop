@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Kēia polokalamu",
   "addrHint": "E wehe i kēia helu wahi ma kekahi polokalamu. Hoʻokahi pūnaewele, ʻaʻohe pono o ka ipuʻukū.",
@@ -162,5 +162,11 @@
   "mixFiles": "Nā faila",
   "mixReceive": "Loaʻa",
   "mixSend": "Hoʻouna",
-  "screen_mix": "ʻO ka pale i koho ʻia"
+  "screen_mix": "ʻO ka pale i koho ʻia",
+  "net_hotspot": "Wahi Wela",
+  "net_wifi": "Wi-Fi like",
+  "net_carrier": "ʻIkepili kelepona",
+  "needHotspot": "ʻAʻohe wahi wela i kēia manawa. E hoʻā i ka wahi wela a hiki i ke kelepona ʻē aʻe ke wehe i kēia helu wahi.",
+  "openHotspot": "E wehe i nā hoʻonohonoho wahi wela",
+  "otherAddresses": "Nā helu wahi ʻē aʻe ({n})"
 }

@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "આ ઉપકરણ",
   "addrHint": "અન્ય ઉપકરણ પર આ સરનામું ખોલો. સમાન નેટવર્ક, ઇન્ટરનેટની જરૂર નથી.",
@@ -163,5 +163,11 @@
   "mixFiles": "ફાઇલો",
   "mixReceive": "મેળવો",
   "mixSend": "મોકલો",
-  "screen_mix": "પિક કરેલી સ્ક્રીન"
+  "screen_mix": "પિક કરેલી સ્ક્રીન",
+  "net_hotspot": "હોટસ્પોટ",
+  "net_wifi": "એ જ Wi-Fi",
+  "net_carrier": "મોબાઇલ ડેટા",
+  "needHotspot": "હજી સુધી કોઈ હોટસ્પોટ નથી. હોટસ્પોટ ચાલુ કરો અને બીજો ફોન આ સરનામું ખોલી શકશે.",
+  "openHotspot": "હોટસ્પોટ સેટિંગ્સ ખોલો",
+  "otherAddresses": "અન્ય સરનામાંઓ ({n})"
 }

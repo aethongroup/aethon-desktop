@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Toto zariadenie",
   "addrHint": "Otvorte túto adresu na inom zariadení. Rovnaká sieť, nie je potrebný internet.",
@@ -163,5 +163,11 @@
   "mixFiles": "Súbory",
   "mixReceive": "Získajte",
   "mixSend": "Poslať",
-  "screen_mix": "Obrazovka s vybranými položkami"
+  "screen_mix": "Obrazovka s vybranými položkami",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Rovnaká Wi-Fi sieť",
+  "net_carrier": "Mobilné dáta",
+  "needHotspot": "Zatiaľ žiadny hotspot. Zapnite hotspot a druhý telefón bude môcť otvoriť túto adresu.",
+  "openHotspot": "Otvoriť nastavenia hotspotu",
+  "otherAddresses": "Iné adresy ({n})"
 }

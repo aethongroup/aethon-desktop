@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ഈ ഉപകരണം",
   "addrHint": "ഈ വിലാസം മറ്റൊരു ഉപകരണത്തിൽ തുറക്കുക. ഒരേ നെറ്റ്‌വർക്ക്, ഇൻ്റർനെറ്റ് ആവശ്യമില്ല.",
@@ -163,5 +163,11 @@
   "mixFiles": "ഫയലുകള്‍",
   "mixReceive": "സ്വീകരിക്കുക",
   "mixSend": "അയക്കുക",
-  "screen_mix": "തിരഞ്ഞെടുത്ത സ്ക്രീൻ"
+  "screen_mix": "തിരഞ്ഞെടുത്ത സ്ക്രീൻ",
+  "net_hotspot": "ഹോട്ട്‌സ്‌പോട്ട്",
+  "net_wifi": "ഒരേ വൈ-ഫൈ",
+  "net_carrier": "മൊബൈൽ ഡാറ്റ",
+  "needHotspot": "ഇതുവരെ ഹോട്ട്‌സ്‌പോട്ട് ഇല്ല. ഹോട്ട്‌സ്‌പോട്ട് ഓണാക്കുക, മറ്റേ ഫോണിന് ഈ വിലാസം തുറക്കാൻ കഴിയും.",
+  "openHotspot": "ഹോട്ട്‌സ്‌പോട്ട് ക്രമീകരണങ്ങൾ തുറക്കുക",
+  "otherAddresses": "മറ്റ് വിലാസങ്ങൾ ({n})"
 }

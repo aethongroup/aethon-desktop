@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "See seade",
   "addrHint": "Avage see aadress teises seadmes. Sama võrk, internetti pole vaja.",
@@ -163,5 +163,11 @@
   "mixFiles": "Failid",
   "mixReceive": "Võta vastu",
   "mixSend": "Saada",
-  "screen_mix": "Valitud kuva"
+  "screen_mix": "Valitud kuva",
+  "net_hotspot": "Tulipunkt",
+  "net_wifi": "Sama WiFi-võrk",
+  "net_carrier": "Mobiilne andmeside",
+  "needHotspot": "Tööpunkti veel pole. Lülitage tööpunkt sisse ja teine telefon saab selle aadressi avada.",
+  "openHotspot": "Ava pääsupunkti seaded",
+  "otherAddresses": "Teised aadressid ({n})"
 }

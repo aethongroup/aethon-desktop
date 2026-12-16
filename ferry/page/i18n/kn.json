@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ಈ ಸಾಧನ",
   "addrHint": "ಇನ್ನೊಂದು ಸಾಧನದಲ್ಲಿ ಈ ವಿಳಾಸವನ್ನು ತೆರೆಯಿರಿ. ಅದೇ ನೆಟ್ವರ್ಕ್, ಇಂಟರ್ನೆಟ್ ಅಗತ್ಯವಿಲ್ಲ.",
@@ -163,5 +163,11 @@
   "mixFiles": "ಕಡತಗಳು",
   "mixReceive": "ಸ್ವೀಕರಿಸಿ",
   "mixSend": "ನಾನು ನಾಳೆ ನಿಮಗೆ ಹಣವನ್ನು ನೀಡುತ್ತೇನೆ",
-  "screen_mix": "ಆರಿಸಿದ ಸ್ಕ್ರೀನ್"
+  "screen_mix": "ಆರಿಸಿದ ಸ್ಕ್ರೀನ್",
+  "net_hotspot": "ಹಾಟ್‌ಸ್ಪಾಟ್",
+  "net_wifi": "ಅದೇ Wi-Fi",
+  "net_carrier": "ಸೆಲ್ಯುಲಾರ್ ಡೇಟಾ",
+  "needHotspot": "ಇನ್ನೂ ಹಾಟ್‌ಸ್ಪಾಟ್ ಇಲ್ಲ. ಹಾಟ್‌ಸ್ಪಾಟ್ ಅನ್ನು ಆನ್ ಮಾಡಿ ಮತ್ತು ಇನ್ನೊಂದು ಫೋನ್ ಈ ವಿಳಾಸವನ್ನು ತೆರೆಯಬಹುದು.",
+  "openHotspot": "ಹಾಟ್‌ಸ್ಪಾಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ",
+  "otherAddresses": "ಇತರ ವಿಳಾಸಗಳು ({n})"
 }

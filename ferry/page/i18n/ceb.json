@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Kini nga device",
   "addrHint": "Ablihi kining addressa sa pikas device. Parehas nga network, walay internet nga gikinahanglan.",
@@ -162,5 +162,11 @@
   "mixFiles": "Mga file",
   "mixReceive": "Pagdawat",
   "mixSend": "Ipadala...",
-  "screen_mix": "Ang gipili nga screen"
+  "screen_mix": "Ang gipili nga screen",
+  "net_hotspot": "Hotdpot",
+  "net_wifi": "Parehas nga Wi-Fi",
+  "net_carrier": "Mobile data",
+  "needHotspot": "Wala pa'y hotspot. Ablihi ang hotspot ug ang laing telepono makabukas niini nga address.",
+  "openHotspot": "Ablihi ang mga setting sa hotspot",
+  "otherAddresses": "Ubang mga adres ({n})"
 }

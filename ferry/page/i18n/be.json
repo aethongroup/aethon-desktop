@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Гэта прылада",
   "addrHint": "Адкрыйце гэты адрас на іншай прыладзе. Тая ж сетка, інтэрнэт не патрэбны.",
@@ -163,5 +163,11 @@
   "mixFiles": "Файлы",
   "mixReceive": "Атрымаць",
   "mixSend": "Адправіць",
-  "screen_mix": "Экран «Выбрана»"
+  "screen_mix": "Экран «Выбрана»",
+  "net_hotspot": "Пункт доступу",
+  "net_wifi": "Той самы Wi-Fi",
+  "net_carrier": "мабільныя дадзеныя",
+  "needHotspot": "Пакуль няма кропкі доступу. Уключыце кропку доступу, і іншы тэлефон зможа адкрыць гэты адрас.",
+  "openHotspot": "Адкрыць налады хот-спота",
+  "otherAddresses": "Іншыя адрасы ({n})"
 }

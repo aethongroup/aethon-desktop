@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ይህ መሣሪያ",
   "addrHint": "ይህን አድራሻ በሌላኛው መሣሪያ ላይ ይክፈቱ። አንድ አውታረ መረብ፣ በይነመረብ አያስፈልግም።",
@@ -162,5 +162,11 @@
   "mixFiles": "ፋይሎች",
   "mixReceive": "ተቀበል",
   "mixSend": "ላክ",
-  "screen_mix": "የተመረጠው ማያ ገጽ"
+  "screen_mix": "የተመረጠው ማያ ገጽ",
+  "net_hotspot": "ሆትስፖት",
+  "net_wifi": "ተመሳሳይ ዋይ-ፋይ",
+  "net_carrier": "የሞባይል ዳታ",
+  "needHotspot": "ገና ምንም ሆትስፖት የለም። ሆትስፖቱን ያብሩ እና ሌላኛው ስልክ ይህን አድራሻ መክፈት ይችላል።",
+  "openHotspot": "የሆትስፖት ቅንብሮችን ይክፈቱ",
+  "otherAddresses": "ሌሎች አድራሻዎች ({n})"
 }

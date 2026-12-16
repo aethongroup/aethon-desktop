@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Ev amûr",
   "addrHint": "Vê navnîşanê li ser cîhaza din vekin. Heman torê, înternet ne hewce ye.",
@@ -163,5 +163,11 @@
   "mixFiles": "Pelên",
   "mixReceive": "وەری دەگرێ،، پێ دەگات، دەستێنێت، وەری دەگرێ، وەرگرتن",
   "mixSend": "Bişîne",
-  "screen_mix": "Ekrana hilbijartî"
+  "screen_mix": "Ekrana hilbijartî",
+  "net_hotspot": "Xala germ",
+  "net_wifi": "Eynî Wi-Fi",
+  "net_carrier": "Daneyên mobîl",
+  "needHotspot": "Hîn xala germ tune ye. Xala germ vekin û telefona din dikare vê navnîşanê veke.",
+  "openHotspot": "Mîhengên xala gihîştina înternetê veke",
+  "otherAddresses": "Navnîşanên din ({n})"
 }

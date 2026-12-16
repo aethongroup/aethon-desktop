@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Acest dispozitiv",
   "addrHint": "Deschideți această adresă pe celălalt dispozitiv. Aceeași rețea, nu este nevoie de internet.",
@@ -163,5 +163,11 @@
   "mixFiles": "Fișiere",
   "mixReceive": "Contul tău nu este conectat la Stripe. Conectați-vă contul Stripe pentru a primi plăți.",
   "mixSend": "Trimitere",
-  "screen_mix": "Ecranul cu articolele selectate"
+  "screen_mix": "Ecranul cu articolele selectate",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Aceeași rețea Wi-Fi",
+  "net_carrier": "Date Mobile",
+  "needHotspot": "Încă nu există un hotspot. Activați hotspotul și celălalt telefon va putea deschide această adresă.",
+  "openHotspot": "Setări hotspot",
+  "otherAddresses": "Alte adrese: ({n})"
 }

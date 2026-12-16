@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Бул түзмөк",
   "addrHint": "Бул даректи экинчи түзмөктө ачыңыз. Бир эле тармак, интернет керек эмес.",
@@ -162,5 +162,11 @@
   "mixFiles": "Медиа файлдар",
   "mixReceive": "Алуу",
   "mixSend": "Жөнөтүү",
-  "screen_mix": "Тандалган экран"
+  "screen_mix": "Тандалган экран",
+  "net_hotspot": "Хоспот",
+  "net_wifi": "Ошол эле Wi-Fi",
+  "net_carrier": "Мобилдик маалыматтар",
+  "needHotspot": "Азырынча хотспот жок. Хотспотту күйгүзүңүз, анда экинчи телефон бул даректи ача алат.",
+  "openHotspot": "Хоспойнт жөндөөлөрүн ачуу",
+  "otherAddresses": "Башка даректер ({n})"
 }

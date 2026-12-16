@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "ອຸປະກອນນີ້",
   "addrHint": "ເປີດທີ່ຢູ່ນີ້ໃນອຸປະກອນອື່ນ. ເຄືອຂ່າຍດຽວກັນ, ບໍ່ຕ້ອງການອິນເຕີເນັດ.",
@@ -162,5 +162,11 @@
   "mixFiles": "ໄຟ້",
   "mixReceive": "ໄດ້ຮັບ:",
   "mixSend": "ສົ່ງ...",
-  "screen_mix": "ໜ້າຈໍທີ່ເລືອກ"
+  "screen_mix": "ໜ້າຈໍທີ່ເລືອກ",
+  "net_hotspot": "ຈຸດເຊື່ອມຕໍ່ອິນເຕີເນັດ",
+  "net_wifi": "Wi-Fi ອັນດຽວກັນ",
+  "net_carrier": "ຂໍ້ມູນມືຖື",
+  "needHotspot": "ຍັງບໍ່ມີຮອດສະປອດ. ເປີດຮອດສະປອດ ແລະ ໂທລະສັບອີກເຄື່ອງໜຶ່ງສາມາດເປີດທີ່ຢູ່ນີ້ໄດ້.",
+  "openHotspot": "ເປີດການຕັ້ງຄ່າຮອດສະປອດ",
+  "otherAddresses": "ທີ່ຢູ່ອື່ນໆ ({n})"
 }

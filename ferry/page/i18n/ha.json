@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Four labels on 2026-12-16 came from api.mymemory.translated.net; where that service echoed the English back (bg, ha) the value was written by the FERRY lane, not by a machine."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Four labels on 2026-12-16 came from api.mymemory.translated.net; where that service echoed the English back (bg, ha) the value was written by the FERRY lane, not by a machine. Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
   },
   "thisDevice": "Wannan na'ura",
   "addrHint": "Buɗe wannan adireshi a ɗaya na'urar. Hanya ɗaya, ba a bukatar intanet.",
@@ -162,5 +162,11 @@
   "mixReceive": "Karɓa",
   "mixSend": "Aika",
   "screen_mix": "Allon da aka zaɓa",
-  "mixFiles": "Fayiloli"
+  "mixFiles": "Fayiloli",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Hakanan Wi-Fi",
+  "net_carrier": "Bayanan waya",
+  "needHotspot": "Babu wurin haɗin intanet tukuna. kunna wurin haɗin intanet kuma wayar ɗaya za ta iya buɗe wannan adireshin.",
+  "openHotspot": "Buɗe saitunan hotspot",
+  "otherAddresses": "Sauran adireshin ({n})"
 }
