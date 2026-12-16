@@ -185,6 +185,9 @@ function selfTest() {
   r = check(feedStamped, lateReleases, families);
   ok(r.failures.length === 0 && r.late.length === 2 && r.late.every((f) => f.row.startsWith('lucid/mac')),
     'a file attached after the feed generation is REGENERATION DUE, not a stale row (' + r.late.length + ')');
+  const lateLine = lateSentence(r.late);
+  ok(/lucid\/mac/.test(lateLine) && /lucid-desktop-v1\.10\.65/.test(lateLine) && /2026-12-16T09:43:30Z/.test(lateLine),
+    'the COULD-NOT-RUN sentence names the row, the release and the time the file attached, not only a count');
   const earlyReleases = releasesWithDmg.map((x) => x.tag_name === 'lucid-desktop-v1.10.65'
     ? { ...x, assets: x.assets.map((a) => ({ ...a, created_at: '2026-12-16T07:33:38Z' })) }
     : x);
@@ -233,6 +236,21 @@ function readInput(path, label) {
   }
 }
 
+/* The line a red reader sees, with its rows in it.
+ *
+ * Run 49812343109, 2026-12-16: the deploy job asserted a feed generated at 13:52:20Z while alhayat-room's
+ * v1.5.18 APK attached at 14:12:07Z, so the row was correct when it was computed and the verdict was
+ * COULD-NOT-RUN. The annotation that reached the run said "1 row(s) ... due a regeneration" and named
+ * nothing else, and the per-row REGENERATION DUE lines above it lived in the deploy log rather than in the
+ * annotation - so the person reading the run had to find the row themselves. A verdict that does not name
+ * its row costs whoever reads it the same investigation the verdict was meant to save. */
+function lateSentence(late) {
+  const rows = late
+    .map((f) => `${f.row} names ${f.names} and ${f.newest} carries ${f.newest_file}, attached ${f.attached} after the feed was generated ${f.generated}`)
+    .join('; ');
+  return `COULD-NOT-RUN: ${late.length} row(s) name the newest release whose file existed when the feed was generated; a newer file attached afterwards, so this feed is due a regeneration before it can be asserted: ${rows}.`;
+}
+
 let feed, record, releases;
 try {
   feed = readInput(FEED, 'feed');
@@ -276,7 +294,7 @@ if (late.length) {
   /* Not a stale row and not a pass. The assertion cannot say the feed is wrong - it was right when it was
      written - and it will not call a feed that predates the file current. Exit 3 is the honest verdict, and
      the fix is a regeneration, not a re-pin. */
-  console.error(`COULD-NOT-RUN: ${late.length} row(s) name the newest release whose file existed when the feed was generated; a newer file attached afterwards, so this feed is due a regeneration before it can be asserted.`);
+  console.error(lateSentence(late));
   process.exit(3);
 }
 console.log('every row names the newest published release that can serve it');
