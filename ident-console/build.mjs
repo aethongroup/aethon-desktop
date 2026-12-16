@@ -73,6 +73,9 @@ console.log('src/ joined to dist/worker.mjs: %d bytes, sha256 %s - this is the i
  * or one that carries a control character other than a newline or a tab. */
 try {
   execFileSync(process.execPath, [new URL('../tools/release/guard-page-escapes.mjs', import.meta.url).pathname, new URL('./dist/worker.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+  /* A WebView has no alert(), confirm() or prompt(): the call is silence, not a dialog. This reads the page the
+     bundle builds and refuses one, so the next handler that reaches for a native dialog cannot ship. */
+  execFileSync(process.execPath, [new URL('../tools/release/guard-no-native-dialogs.mjs', import.meta.url).pathname, new URL('./dist/worker.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 } catch {
   console.error('build stopped: the page the bundle builds does not survive its own escapes');
   process.exit(1);
