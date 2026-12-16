@@ -137,6 +137,20 @@ if (CHECK) {
     console.log(`      Run this tool without --check on this tree, and commit the record with the page it names.`);
     process.exit(1);
   }
+  /* A record can hold two deployed answers to one question, and then the day someone compares them is the day
+     nobody can tell which is true. Measured 16 Dec: worker.page carried a 9 Dec fetch (270826 bytes / 829a1317)
+     beside the deploy's own readback in .page (401955 / 20a8aca7), and the argument over which number was right
+     was really an argument over which file each one described. One record, one served pair: .page is written by
+     the deploy after the host answers, so a second pair beside it is either stale or a different artifact. */
+  const fresh = rec.page || {};
+  if (page.sha256 && fresh.served_sha256 && page.sha256 !== fresh.served_sha256) {
+    console.log(`FAIL: ${RECORD} holds two deployed page readbacks that disagree.`);
+    console.log(`      worker.page.sha256 ${page.sha256} (fetched ${page.fetched_at || 'at an unrecorded time'})`);
+    console.log(`      .page.served_sha256 ${fresh.served_sha256} (fetched ${fresh.fetched_at || 'at an unrecorded time'})`);
+    console.log(`      Only one can be the page the host serves. Keep .page, which the deploy writes after the host answers, and drop the other.`);
+    process.exit(1);
+  }
+
   const deployed = page.sha256 ? ` (deployed: ${page.sha256})` : '';
   console.log(`id ok: ${carried} is the digest of the page this tree builds (${pageBytes} bytes, sha256 ${pageSha}${deployed})`);
   process.exit(0);

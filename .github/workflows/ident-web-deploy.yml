@@ -1,0 +1,256 @@
+name: IDENT web deploy - the static tree is the web app, and the web app is the tree
+# ident-web.pages.dev served 2.2.43 at id_def 3 on 16 Dec while this repository's ident-web tree was stamped
+# 2.2.60 at v15a7d29: seventeen versions behind, and nothing noticed, because no workflow deploys this tree.
+# The only places ident-web appeared were the build-id invariant (which reads it) and ident-console-deploy's
+# --check (which compares it to the console).
+#
+# The console host is not this site. sentrix.aethongroup.workers.dev answers / with a page that lives inside
+# its Worker script as a template literal, and it carries no version.json at all - its own service worker says
+# so, and reads the build from <meta name="build"> instead. A check that expected a 200 there was checking a
+# file that host does not serve. This workflow is the other half: the static tree a person opens, which is the
+# half that had no deploy path in CI.
+#
+# The order is the order today's failures taught. Refuse a tree that is not what the console at HEAD builds,
+# because the page is generated from ident-console/src and a stamp written against the previous page describes
+# a file nobody will serve. Stamp from the tree's own bytes and re-derive, so the stamp is proved to agree with
+# itself. Refuse a version behind what the site serves, and refuse new bytes under a version that did not move.
+# Deploy. Then read the served bytes back against the tree that was deployed, which is the only step that can
+# tell a deploy that worked from a deploy that reported success.
+on:
+  push:
+    branches: [main]
+    # The filter is derived from what this workflow reads, not from what it is about: the tree, the console
+    # source the page is generated from, the package that owns the number the whole family shares, every tool
+    # it calls, and its own file - so a change that adds a call site re-triggers the deploy.
+    paths:
+      - 'ident-web/**'
+      - 'ident-console/src/**'
+      - 'ident-console/build.mjs'
+      - 'sentrix-desk-src/package.json'
+      - 'tools/release/build-id.py'
+      - 'tools/release/stamp-build.mjs'
+      - 'tools/release/web-bytes-guard.sh'
+      - 'tools/release/build-stamp-gate.mjs'
+      - 'tools/release/check-deploy.mjs'
+      - 'tools/release/deploy-version-has-release.sh'
+      - 'tools/release/products.json'
+      - 'tests/build-id-invariant.mjs'
+      - '.github/workflows/ident-web-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, in order. Two runs racing would each stamp from their own tree, and the loser's
+# readback would compare the site against bytes it did not deploy and call that a failure of the deploy.
+concurrency:
+  group: ident-web-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://ident-web.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The tree is what the console at HEAD builds
+        # 16 Dec: the native-dialog sweep landed in ident-console/src and regenerated ident-web/index.html in
+        # the same commit, so a stamp written before that sweep described the pre-sweep page. The deploy's own
+        # step 1 refused it. This is the same question asked before a stamp is written rather than after a
+        # release waits behind it, and it is the check that notices a page change that forgot the tree.
+        run: node ident-web/build.mjs --check
+
+      - name: The tree carries the id its own bytes derive
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py ident --from-tree ident-web)
+          C=$(grep -o 'const C = "[^"]*"' ident-web/sw.js | head -1 | sed 's/.*"\(.*\)"/\1/')
+          M=$(grep -o '<meta name="build" content="[^"]*"' ident-web/index.html | head -1 | sed 's/.*"\(.*\)"/\1/')
+          V=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('build') or '')")
+          echo "tree derives $B; sw.js $C; page meta $M; version.json $V"
+          test "$C" = "$B" || { echo "FAIL: ident-web/sw.js carries '$C' and the tree's own bytes derive $B. A tree that was changed and never restamped refuses at deploy step 1, so it is refused here."; exit 1; }
+          test "$M" = "$B" || { echo "FAIL: ident-web/index.html carries '$M' and the tree's own bytes derive $B"; exit 1; }
+          test "$V" = "$B" || { echo "FAIL: ident-web/version.json carries '$V' and the tree's own bytes derive $B"; exit 1; }
+
+      - name: The stamp is written from the tree's own bytes, and re-derived after writing it
+        # Writing the id normalises the id's own literals out, which is what stops the stamp moving the number
+        # it describes. That is a property, so it is checked rather than trusted: derive, stamp, derive again.
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py ident --from-tree ident-web)
+          node tools/release/stamp-build.mjs --src ident-web --product ident --version-from sentrix-desk-src/package.json
+          GOT=$(python3 tools/release/build-id.py ident --from-tree ident-web)
+          test "$GOT" = "$B" || { echo "FAIL: the tree derived $B before stamping and $GOT after, so writing the stamp moved the id"; exit 1; }
+          echo "BUILD=$B" >> "$GITHUB_ENV"
+          echo "this deploy is $B"
+
+      - name: The version this tree advertises is not behind what the site already serves
+        # A tree can be behind the site it deploys to, and then a stamper writes the advertised version
+        # backwards. The site is read rather than a record, because a record is exactly what goes stale.
+        run: |
+          set -uo pipefail
+          SERVED=$(curl -sS --max-time 20 "$SITE/version.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          if [ -z "$SERVED" ]; then
+            echo "COULD-NOT-RUN: $SITE/version.json could not be read, so this tree's version was not compared with what the site serves"
+            exit 3
+          fi
+          TREE=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('version') or '')")
+          if [ -z "$TREE" ]; then
+            echo "COULD-NOT-RUN: ident-web/version.json carries no version, so there is nothing to compare with the served $SERVED"
+            exit 3
+          fi
+          echo "SERVED_VERSION=$SERVED" >> "${GITHUB_ENV:-/dev/null}"
+          python3 - "$TREE" "$SERVED" <<'PY'
+          import sys
+          tree, served = sys.argv[1], sys.argv[2]
+          def parts(v):
+              p = v.split('.')
+              return None if len(p) != 3 or not all(x.isdigit() for x in p) else tuple(int(x) for x in p)
+          t, s = parts(tree), parts(served)
+          if t is None or s is None:
+              print(f"COULD-NOT-RUN: this tree says {tree!r} and the site says {served!r}; one of them is not x.y.z, so they were not compared")
+              sys.exit(3)
+          if t < s:
+              print(f"FAIL: this tree advertises {tree} and the site already serves {served}. Deploying it would move the advertised version backwards. Put {served} in the tree, or deploy the commit that carries it.")
+              sys.exit(1)
+          print(f"this tree advertises {tree} and the site serves {served}; not behind it")
+          PY
+
+      - name: The bytes do not move under a version that did not
+        # The same guard LUCID's and CORTEX's deploys run, over the same rule: a payload is packed against the
+        # site, an installed app compares versions, so new bytes under an unmoved label strand the release two
+        # steps later. ident's site is declared in tools/release/products.json, which is where the guard reads it.
+        run: bash tools/release/web-bytes-guard.sh ident
+
+      - name: version.json carries the product version, not only a build id
+        # The download feed reads this field for its web row, and one version number belongs to the family:
+        # the web label must equal the desk package, or the next payload and APK cut disagree with the site.
+        run: |
+          set -e
+          PV=$(python3 -c "import json;print(json.load(open('sentrix-desk-src/package.json'))['version'])")
+          V=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('version') or '')")
+          test "$V" = "$PV" || { echo "FAIL: version.json says '$V' and sentrix-desk-src/package.json says '$PV'; the family shares one number"; exit 1; }
+          echo "version.json carries $V"
+
+      - name: version.json names the commit this deploy ships, and the definition that stamped it
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          p = 'ident-web/version.json'
+          d = json.load(open(p))
+          d['source_commit'] = os.environ['GITHUB_SHA']
+          now = datetime.now(timezone.utc)
+          d['generated'] = now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)
+          # The definition is read from the product's declaration, never typed: a typed literal re-stamped a
+          # wrong definition into a live version.json once already (LUCID, 15 Dec), and two ids derived under
+          # different definitions are not a disagreement about the tree, they are an unanswerable question.
+          spec = json.load(open('tools/release/products.json'))['ident']['web']['build']
+          d['id_def'] = spec['id_def']
+          with open(p, 'w') as f:
+              json.dump(d, f, indent=2)
+              f.write('\n')
+          print(f"version.json names commit {d['source_commit'][:8]}, id_def {d['id_def']}, generated {d['generated']}")
+          PY
+          # version.json is excluded from the hashed tree, so these fields move no build id - and that is
+          # checked here rather than assumed, because the day it stops being excluded the deploy would ship a
+          # build id that no longer describes what it uploaded.
+          GOT=$(python3 tools/release/build-id.py ident --from-tree ident-web)
+          test "$GOT" = "$BUILD" || { echo "FAIL: writing the commit stamp moved the build id from $BUILD to $GOT, so version.json is inside the hashed tree"; exit 1; }
+
+      - name: Whether a build already carries this version, said out loud and not used as a gate
+        # A label that runs ahead of an installable build is a claim nobody can act on, and 2.2.60 has no
+        # published desktop or APK behind it yet - the desktop cut is the next step and the release lane owns
+        # its order. Informational, so the web surface is not held behind a build it does not depend on, and
+        # not silent, so nobody has to discover it later.
+        run: |
+          set +e
+          OUT=$(bash tools/release/deploy-version-has-release.sh ident-web --repo "$GITHUB_REPOSITORY" --tag-prefix ident-v 2>&1); RC=$?
+          set -e
+          printf '%s\n' "$OUT"
+          echo "informational: exit $RC (0 a build carries this version, 1 nothing published yet, 3 could not measure). This does not gate the deploy."
+
+      - name: No page in this tree is an empty file, before any of it is uploaded
+        run: node tools/release/check-deploy.mjs ident-web
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -e
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'FAIL: CF_API_TOKEN is not set for this repository'; exit 1; }
+          npx --yes wrangler@4 pages deploy ident-web --project-name=ident-web --branch=main --commit-dirty=$([ -z "$(git status --porcelain -- ident-web)" ] && echo false || echo true) 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
+          grep -qF 'ident-web.pages.dev' /tmp/deploy.txt || { echo 'FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'; exit 1; }
+
+      - name: The site serves the bytes this tree builds
+        # Pages uploads the directory, so the served document must be the file in the tree byte for byte - and
+        # this is the step that separates a deploy that worked from a deploy that printed Success. The stamp
+        # gate then reads the three numbers that describe one build on the served side: the page's meta, the
+        # app's own build, and the service worker's cache name.
+        run: |
+          set -euo pipefail
+          SJ=$(curl -sS --max-time 20 "$SITE/version.json")
+          python3 - "$SJ" "$BUILD" "$(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")" <<'PY'
+          import json, sys
+          raw, build, version = sys.argv[1], sys.argv[2], sys.argv[3]
+          d = json.loads(raw)
+          bad = []
+          if d.get('build') != build: bad.append(f"build {d.get('build')!r} != {build!r}")
+          if d.get('version') != version: bad.append(f"version {d.get('version')!r} != {version!r}")
+          if bad:
+              print("FAIL: the site's version.json does not name this deploy: " + "; ".join(bad))
+              sys.exit(1)
+          print(f"the site's version.json names build {build} and version {version}")
+          PY
+          curl -sS --max-time 30 --compressed "$SITE/" -o /tmp/served.html
+          WANT=$(sha256sum ident-web/index.html | cut -d' ' -f1)
+          GOT=$(sha256sum /tmp/served.html | cut -d' ' -f1)
+          if [ "$WANT" != "$GOT" ]; then
+            echo "FAIL: the site serves a page this tree does not build."
+            echo "      tree:   $(stat -c%s ident-web/index.html) bytes, sha256 $WANT"
+            echo "      served: $(stat -c%s /tmp/served.html) bytes, sha256 $GOT"
+            exit 1
+          fi
+          echo "the site serves the tree's own page: $(stat -c%s /tmp/served.html) bytes, sha256 $WANT"
+          # The three numbers that describe one build, read on the served side. build-stamp-gate.mjs is not
+          # used here because it compares a page's <meta name="lucid-build"> with its <meta name="build">, and
+          # ident's page carries only the second - a generic version of that gate would compare one number with
+          # itself and pass for a reason that is not about the deploy.
+          SW=$(curl -sS --max-time 20 "$SITE/sw.js")
+          SC=$(printf '%s' "$SW" | grep -o 'const C = "[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/')
+          SM=$(grep -o '<meta name="build" content="[^"]*"' /tmp/served.html | head -1 | sed 's/.*"\(.*\)"/\1/')
+          echo "served: page meta $SM, sw cache name $SC, version.json $BUILD"
+          test "$SC" = "$BUILD" || { echo "FAIL: the served service worker caches under '$SC' and this deploy is $BUILD"; exit 1; }
+          test "$SM" = "$BUILD" || { echo "FAIL: the served page carries '$SM' and this deploy is $BUILD"; exit 1; }
+
+      - name: The site's API answers as data, not with the shell page
+        # The fail-open class: a Pages deploy that loses its _worker.js answers every /api/* path with the app
+        # page and a 200 - alive-looking, wrong, and no error anywhere. One request closes it.
+        run: |
+          set -e
+          CT=$(curl -sS --max-time 20 -o /tmp/api.json -w '%{http_code} %{content_type}' "$SITE/api/auth-status")
+          echo "api: $CT"; head -c 200 /tmp/api.json; echo
+          case "$CT" in
+            "200 application/json"*) ;;
+            *) echo "FAIL: $SITE/api/auth-status answered '$CT', so the origin proxy this tree carries is not live"; exit 1 ;;
+          esac
+          python3 -c "import json;d=json.load(open('/tmp/api.json'));assert 'authed' in d, d" || { echo "FAIL: the API answer is not the console's JSON"; exit 1; }
+
+      - name: What this deploy served
+        run: |
+          {
+            echo "### ident-web deployed"
+            echo "- site: $SITE"
+            echo "- build: $BUILD, version $(python3 -c "import json;print(json.load(open('ident-web/version.json'))['version'])")"
+            echo "- commit: $GITHUB_SHA"
+            echo "- served page: $(sha256sum /tmp/served.html | cut -d' ' -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"

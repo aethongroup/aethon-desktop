@@ -525,6 +525,7 @@
     }
   },
   "ident": {
+    "site": "https://ident-web.pages.dev",
     "_note_owner": "IDENT's desktop and console trees live in this repository (sentrix-desk-src, ident-console); its Android tree does not, so no android.dir is declared and the parity check will not pretend to read one. The product was called SENTRIX, and the old name survives in tag prefixes and in some file names - both are listed below rather than silently renamed, because a tag family is what the download worker and the updater feed already serve.",
     "_note_version": "One number for the product, read from sentrix-desk-src/package.json. On 11 December the three lanes carried 2.2.24 (windows and linux), 2.2.16 (macOS) and 2.2.31 (android) at once, because each lane typed its own: the desktop lane pinned a per-version workflow file, the macOS lane wrote the number into package.json instead of checking the tree carried it, and the Android lane took versionName as a dispatch default. A lane that types the number can disagree with the others and nothing notices until someone installs one version and is told they have another.",
     "desktop": {

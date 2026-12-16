@@ -3511,3 +3511,21 @@ the record and refuses a declared page the tree does not build.
 The second rule is the one that made the difference: a digest is only meaningful with the step that produced it
 named. "399,633" was true and "398,660" was true, of different things, and the argument was about which tree each
 one described.
+## A check that reads a file the host does not serve is not a weak check, it is a check of a different thing (measured 2026-12-16)
+
+IDENT's console host answered 404 for /version.json and two lanes spent a morning treating that as a routing
+defect. It was correct: that Worker answers "/" with a page that lives inside its own script as a template
+literal and serves no version.json at all, and its service worker says so in its header and reads the build from
+`<meta name="build">` instead. The version document belongs to the static web tree on its own host
+(ident-web.pages.dev), which is where the readback had to be asked. The 404 was the host answering the question
+truthfully.
+
+The rule: before a readback is called broken, establish that the file it reads is a file the host is supposed to
+serve. A readback of something that was never published cannot distinguish a broken deploy from a correct
+absence, and it will keep reporting the second as the first for as long as nobody asks which it is.
+
+The same morning's second case, same shape at the record: worker.page held a 9 December fetch of the served page
+(270,826 bytes / 829a1317) beside the deploy's own readback in .page (401,955 / 20a8aca7), and the argument over
+which number was right was really an argument over which file each described. One record, one served pair;
+console-id-stamp --check now refuses a record that holds two that disagree, proved by restoring the stale pair
+and watching it go red.
