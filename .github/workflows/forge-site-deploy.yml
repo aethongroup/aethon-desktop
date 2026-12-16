@@ -132,6 +132,34 @@ jobs:
           print('all present')
           PY
 
+      - name: Declare the one difference between the tree and what is uploaded
+        shell: bash
+        # forge@f069528 declares <meta name="build" content="forge-v13bb264">, and so does the live page at
+        # 596,218 bytes: two different builds carrying the same name. The lane never bumped the stamp, so the
+        # page's own declaration cannot identify it. This step rewrites that one line in the staged copy to the
+        # id derived from the bytes, and records the before and after in build.json, so the difference is
+        # declared rather than silent. Everything else stays byte-identical to the tree, which the step above
+        # already proved before this one ran.
+        run: |
+          set -e
+          python3 - <<PY
+          import json, re, sys
+          path = '/tmp/stage/public/index.html'
+          html = open(path, encoding='utf-8').read()
+          m = re.search(r'<meta name="build" content="([^"]*)"', html)
+          if not m:
+              print('REFUSING: the page declares no build id, so it cannot be made to name what it is')
+              sys.exit(1)
+          before = m.group(1)
+          after = "${{ steps.id.outputs.id }}"
+          html = html[:m.start(1)] + after + html[m.end(1):]
+          open(path, 'w', encoding='utf-8').write(html)
+          json.dump({"file": "index.html", "field": 'meta[name="build"]', "before": before, "after": after},
+                    open('/tmp/declared-difference.json', 'w'), indent=2, sort_keys=True)
+          print('declared difference: %s -> %s' % (before, after))
+          PY
+          grep -o '<meta name="build" content="[^"]*"' /tmp/stage/public/index.html
+
       - name: Name the deployment
         shell: bash
         run: |
@@ -147,6 +175,7 @@ jobs:
               "version": open('/tmp/forge-src/VERSION').read().strip(),
               "run_id": "$GITHUB_RUN_ID",
               "workflow": "forge-site-deploy.yml",
+              "declared_difference": json.load(open('/tmp/declared-difference.json')),
           }, open('/tmp/stage/public/build.json', 'w'), indent=2, sort_keys=True)
           print(open('/tmp/stage/public/build.json').read())
           PY
@@ -194,6 +223,9 @@ jobs:
           SERVED=$(printf '%s' "$S" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
           [ "$SERVED" = "${{ steps.id.outputs.id }}" ] || { echo "RED: served id $SERVED, this run named ${{ steps.id.outputs.id }}"; exit 1; }
           echo "served id matches: $SERVED"
+          SERVEDMETA=$(curl -fsS -H 'cache-control: no-cache' "$BASE/" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
+          echo "served page declares: $SERVEDMETA"
+          [ "$SERVEDMETA" = "${{ steps.id.outputs.id }}" ] || { echo "RED: the served page declares $SERVEDMETA, this run named ${{ steps.id.outputs.id }}"; exit 1; }
           # The Functions bundle propagates after the assets do: measured 2026-12-16 on run 49748805137, the
           # upload log said "Uploading Functions bundle" and /api/health answered 404 one second later, then
           # 200 when asked again. So this waits, and it names how long it waited - a single sample here reads a
