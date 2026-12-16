@@ -1995,13 +1995,17 @@ jobs:
           # A run replaced in the queue ends cancelled and its deploy job has no log at all, so the run
           # that did publish has to say so plainly enough that the cancelled one is unambiguous to whoever
           # reads the list next: this is the generation the edge serves, from this run.
-          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
-            | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
-          echo "PUBLISHED GENERATION ${live:-unreadable} from run ${GITHUB_RUN_ID} at $(date -u +%FT%TZ)"
+          # Two facts, not one. A commit is not a generation: several generations share one commit, so a
+          # commit alone cannot say which build the edge is on - and on 2026-12-16 an hour went into
+          # deciding whether the edge was behind because the run printed a sha and no stamp.
+          body=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+          live=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          live_gen=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+          echo "PUBLISHED GENERATION ${live:-unreadable} generated ${live_gen:-unreadable} from run ${GITHUB_RUN_ID} at $(date -u +%FT%TZ)"
           {
             echo "### Published"
             echo ""
-            echo "The edge serves generation \`${live:-unreadable}\`, deployed by run ${GITHUB_RUN_ID}."
+            echo "The edge serves commit \`${live:-unreadable}\`, generated \`${live_gen:-unreadable}\`, deployed by run ${GITHUB_RUN_ID}."
             echo ""
             echo "A run whose deploy job shows **cancelled** was replaced in the \`edge-deploy\` queue by a"
             echo "newer run: nothing failed, and the generation that published is named above."
@@ -2315,6 +2319,55 @@ jobs:
           path: ${{ runner.temp }}/deploy-logs
           if-no-files-found: warn
 
+  # The alias, re-read at the end of the run that deployed to it.
+  #
+  # Every other proof of the alias is taken inside the deploy job, seconds after the upload. Nothing looked
+  # at it again, so anything that changed it afterwards - a rollback, a late deploy from a queued run, an
+  # out-of-band deploy - left the run green and was only found an hour later by the freshness probe, if a
+  # release happened to be new enough for that probe to judge. On 2026-12-15 run 49676251532 went green at
+  # 23:41 with its deploy job's own alias check passing, and at 00:03 the alias answered
+  # {"commit":"d01999b5...","generated":"2026-12-15T21:54:17.186Z"} - a generation from 21:52, two hours
+  # older. Nothing in this repository moved it, and nothing in that run would have noticed if it had.
+  #
+  # So the last word about the alias is taken here, after the site and edge jobs, and it names both facts:
+  # the commit and the generation stamp. A promotion that did not take fails the run it belongs to.
+  alias:
+    needs: [deploy, site, edge]
+    # Only a run that deployed can speak for the alias. A run whose deploy was skipped yielded to a newer
+    # one, and asking it to prove the alias would blame it for that run's generation.
+    if: always() && needs.deploy.result == 'success' && needs.site.result == 'success' && inputs.skip_deploy != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The alias still serves the generation this run deployed
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          # build.json is max-age=0, must-revalidate, so this is the origin's answer and not an edge copy.
+          # The loop is for a deploy that is still moving the alias, not tolerance for a wrong one: it
+          # stops at the first read that matches, and it prints every read it takes.
+          commit=""; generated=""
+          for i in $(seq 1 12); do
+            body=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+            commit=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+            generated=$(printf '%s' "$body" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+            echo "read $i: the alias serves commit '${commit:-unreadable}' generated '${generated:-unreadable}'; this run is $GITHUB_SHA"
+            [ "$commit" = "$GITHUB_SHA" ] && break
+            sleep 10
+          done
+          {
+            echo "### The alias, at the end of this run"
+            echo ""
+            echo "datum-dl.pages.dev answers build.json with commit \`${commit:-unreadable}\`, generated \`${generated:-unreadable}\`."
+            echo ""
+            echo "This run deployed \`$GITHUB_SHA\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$commit" = "$GITHUB_SHA" ] || {
+            echo "FAIL: the alias serves commit '${commit:-unreadable}' generated '${generated:-unreadable}', not this run's $GITHUB_SHA - a promotion that did not take, or something moved the alias after it did"
+            exit 1
+          }
+
   # A run is green only if the jobs that prove the release actually ran. GitHub reports a skipped job as
   # nothing at all in the runs list, so five jobs with one skipped reads as success - and on 2026-12-11
   # that green meant "we did not try". This job is the sentence that makes the summary honest: if the site
@@ -2327,7 +2380,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    needs: [decide, page, deploy, site]
+    needs: [decide, page, deploy, site, alias]
     # Unchanged on a normal run: the second clause is only ever false when a restore skipped the page job.
     if: always() && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
     runs-on: ubuntu-latest
@@ -2338,7 +2391,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}"
+          echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }} alias=${{ needs.alias.result }}"
           # Skipped is its own answer. The page job runs only when the decide job finds the feed behind, so a
           # skipped page means nothing the workflow watches changed and nothing about the page or the site was
           # measured in this run. Counting that as a failure - which this job did until 2026-12-12, three runs
