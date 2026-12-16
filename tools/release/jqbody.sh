@@ -31,10 +31,16 @@ if [ "${1:-}" = "--file" ]; then
   body=$(cat "$file") || { echo "jqbody: NOT MEASURED (exit 3): $file could not be read" >&2; exit 3; }
 else
   body=$(cat)
-  if [ -z "${body//[[:space:]]/}" ]; then
-    echo "jqbody: NOT MEASURED (exit 3): the body was empty, so no field was read. jq -e alone would have answered yes to nothing." >&2
-    exit 3
-  fi
+  # The emptiness test is a glob, not a substitution. "${body//[[:space:]]/}" builds a copy of the entire body
+  # to answer "is there one non-space character", and on the 12 MB release list it took longer than the caller
+  # was willing to wait: measured 2026-12-16 on 10.9 MB of the same shape, the substitution did not finish in
+  # 100 seconds and the whole check was killed at 120, while this case pattern answers in 0.16s. That was the
+  # 170 seconds the PRISM deploy spent with its release list already in hand and nothing printed.
+  case "$body" in
+    *[![:space:]]*) ;;
+    *) echo "jqbody: NOT MEASURED (exit 3): the body was empty, so no field was read. jq -e alone would have answered yes to nothing." >&2
+       exit 3 ;;
+  esac
 fi
 
 printf '%s' "$body" | jq -e "$@"
