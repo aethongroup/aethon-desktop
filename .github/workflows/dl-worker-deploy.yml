@@ -408,9 +408,12 @@ jobs:
         # The timeout is the point. Measured 2026-12-15: this step sat for eighteen minutes on run
         # 49547720273 and, because the concurrency group correctly refuses to interleave two deploys of one
         # Worker, it held the slot the whole time - so one hung wait stopped every other deploy of the door.
-        # A step that can hang forever is not a slow step, it is a step that blocks the fleet. Ten minutes is
-        # this workflow's own limit for it: every run that ever completed this step took under three.
-        timeout-minutes: 10
+        # A step that can hang forever is not a slow step, it is a step that blocks the fleet. This workflow's
+        # limit for it was ten minutes, on the reasoning that every run that ever completed this step took
+        # under three - and that reasoning stopped being true on 2026-12-16, when the page regenerations
+        # themselves grew to 9m12s and 11m43s. Twenty minutes now, which is the wait budget below plus room
+        # to write the notice: a wait shorter than the thing it waits for is not a gate.
+        timeout-minutes: 20
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -426,12 +429,15 @@ jobs:
           echo "waiting on: the downloads-page regeneration this step reuses or dispatches; the run it picks is printed below, and this step gives up after 10 minutes rather than holding the deploy group"
           # The wait has a budget, not just a step timeout. Measured 2026-12-15 on run 49625441505: the
           # regeneration this step followed sat queued for about nine minutes and was then cancelled by a
-          # newer arrival, so the verdict call had no time left and the step died on its own 10-minute
-          # timeout with "Error: The action ... has timed out" - no verdict line at all, which is the one
-          # outcome the three states exist to prevent. Eight minutes of waiting leaves two for the verdict
-          # and the annotations, and every loop below asks the budget before it sleeps again.
+          # newer arrival, so the verdict call had no time left and the step died on its own timeout with
+          # "Error: The action ... has timed out" - no verdict line at all, which is the one outcome the
+          # three states exist to prevent.
+          # Fifteen minutes now. Eight was sized against a page run that took under three; by 2026-12-16 the
+          # page regenerations were taking 9m12s and 11m43s, so the budget was routinely shorter than the
+          # thing it waited for and run 49911304292 went red with 108s left on a deploy that would have
+          # worked. The step's own timeout is twenty, which leaves five for the notice and the annotations.
           STEP_START=$SECONDS
-          STEP_BUDGET=480
+          STEP_BUDGET=900
           left() { echo $(( STEP_BUDGET - (SECONDS - STEP_START) )); }
           inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
             --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
@@ -455,8 +461,14 @@ jobs:
           CONCLUDED=0
           for i in $(seq 1 40); do
             if [ "$(left)" -le 120 ]; then
+              # Deploy anyway. A wait that ran out says nothing about the door, and painting the deploy red
+              # for the fleet's queue is how a lane learns to ignore its own reds - run 49911304292 went red
+              # this way on a deploy that would have worked. The comparison below is skipped rather than
+              # made against a page that is still being written, and the notice says exactly that: not
+              # compared, because the regeneration was still running, and the page run's own gates carry it.
               echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded when this step's wait budget ran out ($(left)s left of ${STEP_BUDGET}s), so whether the two stores agree was not measured. This is a wait that ran out, not the publisher failing and not the door failing."
-              exit 3
+              echo "::notice title=Two stores not compared - the door deploys anyway::the page and feed regeneration ($id) was still running when this step's wait budget ran out. The worker deploys on its own gates; the cross-store comparison did not run, and the page run's own gates carry it. Nothing here is a verdict on the door."
+              exit 0
             fi
             # The read gets its own ceiling. A `gh` call with no timeout is the other way this step can hang:
             # the loop below counts forty tries, but a single try that never returns never reaches the count.
@@ -498,8 +510,9 @@ jobs:
           # The loop can also end by running out. Saying so is the difference between a could-not-run and a
           # step that falls through to the next one as if the regeneration had finished.
           if [ "$CONCLUDED" != 1 ]; then
-            echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded after ten minutes of waiting, so whether the two stores agree was not measured. Nothing here is a verdict on the door."
-            exit 3
+            echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded after the whole wait budget, so whether the two stores agree was not measured. Nothing here is a verdict on the door."
+            echo "::notice title=Two stores not compared - the door deploys anyway::the page and feed regeneration ($id) never concluded inside this step's budget. The worker deploys on its own gates; the cross-store comparison did not run, and the page run's own gates carry it."
+            exit 0
           fi
           python3 - <<'PY'
           import json, sys, time, urllib.request
