@@ -265,7 +265,9 @@ for (const label of EXPECTED) {
          runs seconds after that document was deployed. On 2026-12-16 it read IDENT/web as 5f6635293e70
          from the previous document while the feed it had just read carried 2.2.52 - the check was
          measuring the worker's cache and calling it a disagreement between endpoints. deploy-prism.sh
-         asks the same route the same way. */
+         asks the same route the same way. A cached answer is not a measurement: a check that reads a
+         worker route without asking it to look again is comparing the present to the past, and the
+         difference reads exactly like a defect in the thing being checked. */
       r = await getJson(`${WORKER}/version/${slug}/${plat}?refresh=1&cb=${cb}`);
     } catch (e) {
       couldNotRun.push(`COULD-NOT-RUN: /version/${slug}/${plat} could not be read (${e.message})`);
