@@ -83,3 +83,4 @@
 {"surface":"datum-dl","deployment_id":"db265355-11d9-4eac-a153-de484334a82c","commit":"36c38782fe60e65520da332dc0a8a502e2a34f60","run_id":49792006447,"workflow":"downloads-page.yml","at":"2026-12-16T12:13:26.560Z"}
 {"surface":"datumhq","deployment_id":"2be10ab0-f6d6-4428-b53b-f75fcbdffade","commit":"fd523de1e93544295185cf23e6457cf96a450867","by":"host-watch","deployed_from":"aethongroup/site-datum","workflow":"heads","at":"2026-12-16T12:37:06.481Z"}
 {"surface":"aethon-eon","deployment_id":"fcbf4959-fcab-4ebb-8c58-7590b488e9d5","commit":"b5803e5fd7f9f269b8ca6d825f869ab1acf4e574","by":"host-watch","deployed_from":"aethongroup/eon","workflow":"heads","at":"2026-12-16T12:37:10.034Z"}
+{"surface":"nur-bpc","deployment_id":"d1498630-b062-49f0-a53f-beb463605e1d","commit":"02e887d1e583ada1116cfb17eaf806fee0a6a596","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-16T12:37:13.346Z"}
