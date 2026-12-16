@@ -593,6 +593,45 @@ def fold_sidecars(entries, label):
     return [(n, d) for n, d, _s in folded]
 
 
+# A content-addressed web build: <product>-v<id>-web.zip and its .tar.gz sibling. The id is a hash of the
+# tree, so every web release is a name nobody has seen before and no baseline can ever catch up. The
+# family is what is stable: one entry per product, and the questions worth asking are whether the family
+# still has exactly one id per release and whether its newest member's digest is the one the release states.
+WEB_FAMILY = re.compile(r"^(?P<product>[a-z0-9]+)-v(?P<id>[0-9a-f]{3,})-web\.(?:zip|tar\.gz)$", re.I)
+
+
+def fold_web_families(entries, releases_of, label):
+    """One entry per product's web family, with the members' ids kept inside it.
+
+    Returns (folded entries, reds). A red is a family carrying two different ids in the SAME release:
+    that is the ambiguity this class was created for - one product, one release, two builds claiming to
+    be it - and it is invisible when each id is counted as its own name. Two ids across two releases is
+    the normal shape (each release has its own tree) and is not a red.
+    """
+    families, plain, reds = {}, [], []
+    for name, digests in entries:
+        m = WEB_FAMILY.match(name or "")
+        if not m:
+            plain.append((name, digests))
+            continue
+        key = m.group("product").lower() + "-web"
+        fam = families.setdefault(key, {"ids": set(), "names": [], "by_release": {}})
+        fam["ids"].add(m.group("id").lower())
+        fam["names"].append(name)
+        for rel in releases_of(name) or []:
+            fam["by_release"].setdefault(rel, set()).add(m.group("id").lower())
+    folded = list(plain)
+    for key, fam in sorted(families.items()):
+        for rel, ids in sorted(fam["by_release"].items()):
+            if len(ids) > 1:
+                reds.append(f"{key} carries {len(ids)} different build ids in release {rel}: {', '.join(sorted(ids))}")
+        folded.append((key, sorted(fam["ids"])))
+    if families:
+        print(f"WEB FAMILIES {label}: {len(families)} family entr(ies) folded from {sum(len(f['names']) for f in families.values())} "
+              f"content-addressed name(s): " + ", ".join(f"{k}({len(f['ids'])} id)" for k, f in sorted(families.items())))
+    return folded, reds
+
+
 def classify_name(name, tags):
     """payload / checksum / installer, the same rule the feed writes.
 
@@ -882,8 +921,20 @@ def main():
     # rather than a quiet drop of twenty names.
     payload_names = fold_sidecars(payload_names, "payload")
     other_names = fold_sidecars(other_names, "installer/other")
-    basis_label = (("duplicate-names.json payload/installer, sidecars folded" if file_only
-                    else "release lists classify_name, sidecars folded"))
+    # Which releases carry each name, for the family check below: from the file's own entries when the
+    # file is the source, from the release list when the lists are.
+    if dupfeed is not None:
+        _rels = {str(e.get("name") or ""): [str(r) for r in (e.get("releases") or [])]
+                 for e in (fpay + foth) if isinstance(e, dict) and e.get("name")}
+        releases_of = lambda n: _rels.get(n, [])
+    else:
+        _by_name = dict(dupes)
+        releases_of = lambda n: [str(x.get("tag") or "") for x in (_by_name.get(n) or [])]
+    payload_names, web_reds_p = fold_web_families(payload_names, releases_of, "payload")
+    other_names, web_reds_o = fold_web_families(other_names, releases_of, "installer/other")
+    web_reds = web_reds_p + web_reds_o
+    basis_label = (("duplicate-names.json payload/installer, sidecars and web families folded" if file_only
+                    else "release lists classify_name, sidecars and web families folded"))
     rev = reviewed_baseline(REVIEWED_BASELINE, basis_label)
     classes = {"basis": basis_label, "payload": len(payload_names), "other": len(other_names),
                "payload_names": sorted(n for n, _ in payload_names),
@@ -891,6 +942,12 @@ def main():
                "total": len(payload_names) + len(other_names),
                "measured_from_feed": (dupfeed or {}).get("generated") or feed.get("generated") or "unknown",
                "source": source, **classes_extra}
+    if web_reds:
+        # A family with two ids in one release is the ambiguity the payload class exists for, and it is
+        # not a growth: it is wrong now, whatever the count says.
+        for line in web_reds:
+            print("RED: " + line)
+        return 1
     dp = classes["payload"] - rev["payload"] if rev else 0
     do = classes["other"] - rev["other"] if rev else 0
     payload_grew = bool(rev) and dp > 0
