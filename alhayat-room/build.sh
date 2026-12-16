@@ -57,6 +57,38 @@ h = h.replace("<head>", "<head>\n<!-- alhayat-web-" + v + " -->");
 fs.writeFileSync(p, h);
 console.log("page version marker: alhayat-web-" + v);
 '
+# The web payload's own version document, at /version/web.json.
+#
+# /version.json is the Android pointer: apk, sha256, size, versionCode. A guard that reads it as the web
+# payload's version compares the Android build against the web tree and invents collisions instead of
+# finding them. So the web build names itself, from the same version.json the rest of the build reads,
+# with the two markers the deploy is already proved by: the page's build meta and the service worker's
+# cache name. Nothing here is typed twice, and a deploy that lands can be told from the last one by
+# reading one document.
+node -e '
+const fs = require("fs");
+const v = JSON.parse(fs.readFileSync("app/version.json", "utf8")).version;
+if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error("version.json names " + JSON.stringify(v) + ", which is not a x.y.z version");
+const sha = (process.env.GITHUB_SHA || "").trim();
+let commit = sha.slice(0, 40);
+if (!commit) {
+  try { commit = require("child_process").execSync("git rev-parse HEAD", { cwd: __dirname }).toString().trim(); } catch (e) { commit = ""; }
+}
+const doc = {
+  product: "alhayat-room",
+  os: "web",
+  version: v,
+  build: "alhayat-room-web-" + v,
+  page: "alhayat-web-" + v,
+  serviceWorker: "alhayat-" + v,
+  commit: commit,
+  generated: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+  source: "build"
+};
+fs.mkdirSync("deploy/public/version", { recursive: true });
+fs.writeFileSync("deploy/public/version/web.json", JSON.stringify(doc, null, 1) + "\n");
+console.log("web version document: /version/web.json " + doc.build + (doc.commit ? " at " + doc.commit.slice(0, 8) : ""));
+'
 node check/build-stamp.mjs deploy/public
 cp server/room-server.js deploy/room-server.js
 cp SHELLS.md deploy/SHELLS.md
