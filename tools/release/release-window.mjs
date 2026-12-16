@@ -21,6 +21,9 @@
  *   const stop = stopBefore({ fullList, previousGenerated, now });
  *   node tools/release/release-window.mjs --self-test
  */
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 export const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -36,14 +39,23 @@ export function stopBefore({ fullList = false, previousGenerated = null, now = D
   return Math.min(prev, now - windowMs);
 }
 
-const SELF = process.argv.includes('--self-test');
-if (SELF) {
+/**
+ * The window's own cases. Returns the failures by name, and prints one line per case.
+ *
+ * This runs when the caller asks for it, not when this file is imported. It used to run at import time and
+ * call process.exit, and derive-downloads.mjs imports stopBefore from here: so `derive-downloads.mjs
+ * --self-test` - which downloads-page.yml:420 and workflow-hygiene.yml:1373 both run - printed these six
+ * cases and exited before a single case of its own ran. Both workflows were green for that whole time while
+ * every rule planted in derive-downloads was unexercised, which is how a reader that turned a failed body
+ * read into 'ok' survived. A self-test that exits the process it was imported into is not a check.
+ */
+export function releaseWindowSelfTest() {
   const now = Date.parse('2026-12-15T04:00:00Z');
   const H = 60 * 60 * 1000;
-  let fail = 0;
+  const failures = [];
   const case_ = (name, got, want) => {
     const ok = got === want;
-    if (!ok) fail++;
+    if (!ok) failures.push(name + ' -> ' + got + ' (wanted ' + want + ')');
     console.log((ok ? 'PASS: ' : 'FAIL: ') + name + ' -> ' + got + (ok ? '' : ' (wanted ' + want + ')'));
   };
   // 1. INSIDE THE WINDOW. A release published three hours ago, and a previous generation one hour ago: the
@@ -69,6 +81,12 @@ if (SELF) {
   // 6. The boundary itself: a stamp exactly at the window edge keeps the stamp.
   case_('a stamp exactly at the window edge is the stop',
     stopBefore({ previousGenerated: new Date(now - 24 * H).toISOString(), now }), now - 24 * H);
-  console.log(fail ? 'release-window self-test: FAILED' : 'release-window self-test: 6 passed');
-  process.exit(fail ? 1 : 0);
+  return failures;
+}
+
+const IS_ENTRY = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+if (process.argv.includes('--self-test') && IS_ENTRY) {
+  const failures = releaseWindowSelfTest();
+  console.log(failures.length ? 'release-window self-test: FAILED' : 'release-window self-test: 6 passed');
+  process.exit(failures.length ? 1 : 0);
 }

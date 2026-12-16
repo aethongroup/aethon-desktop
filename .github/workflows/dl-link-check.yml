@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       link_fault:
-        description: 'none, transient (first row fails its first attempt, must be retried and pass) or mismatch (first row answers 404, must fail at once)'
+        description: 'none, transient (first row fails its first attempt, must be retried and pass), mismatch (first row answers 404, must fail at once) or shortread (first row answers 200 and its body ends at 11,861,593 of 103,615,031 bytes, must be could-not-measure, never a size mismatch)'
         required: false
         default: 'none'
         type: string

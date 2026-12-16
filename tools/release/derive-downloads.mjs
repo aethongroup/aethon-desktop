@@ -51,7 +51,7 @@
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { stopBefore } from './release-window.mjs';
+import { stopBefore, releaseWindowSelfTest } from './release-window.mjs';
 import { disagreement } from './row-agrees-with-door.mjs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
@@ -65,6 +65,45 @@ import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROUTER = resolve(HERE, 'datum-dl-worker/worker.js');
+
+/* Read a response body to its end and hash it. Three answers, never two: a body that ended (gotSha set),
+   a body that failed mid-read (error set, gotSha empty), and a body that ended short of the length its
+   own headers declared (error set). The first version had two - a for-await inside a try, and a verdict
+   of 'ok' decided from the STATUS, which was already 200 before the body was read. Measured 2026-12-16 on
+   EON mac-intel: EON-1.12.27-x64.dmg is 103,615,031 bytes on the release and in the feed row, and the
+   read ended at 11,861,593 with an error. gotSha stayed empty, `row.sha256 && gotSha` skipped the one
+   check that would have caught it, and the partial count was then compared against the row's size, which
+   quarantined a correct row as a size mismatch. The file was never wrong; the reader was. */
+async function readBodyAndHash(body, declaredLength = null) {
+  const h = createHash('sha256');
+  let gotLen = 0;
+  try {
+    for await (const chunk of body) { gotLen += chunk.length; h.update(chunk); }
+  } catch (e) {
+    return { gotLen, gotSha: '', error: `the body read failed after ${gotLen} byte(s): ${String((e && e.message) || e).slice(0, 120)}` };
+  }
+  if (declaredLength !== null && gotLen !== declaredLength) {
+    return { gotLen, gotSha: '', error: `the body ended at ${gotLen} byte(s) and its own content-length says ${declaredLength}` };
+  }
+  return { gotLen, gotSha: h.digest('hex'), error: '' };
+}
+
+/* The recorded case, replayed: a 200 whose body ends after 11,861,593 bytes of a 103,615,031 byte asset.
+   FEED_LINK_FAULT=shortread puts this in front of row 0, so the answer is measured on every dispatch
+   instead of being remembered, and the self-test below holds it to the same standard without a network. */
+function shortReadResponse() {
+  const total = 103615031, short = 11861593, chunk = 65536;
+  let sent = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (sent >= short) { controller.error(new Error('the connection ended early (FEED_LINK_FAULT=shortread)')); return; }
+      const n = Math.min(chunk, short - sent);
+      controller.enqueue(new Uint8Array(n));
+      sent += n;
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'content-length': String(total) } });
+}
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
@@ -495,8 +534,29 @@ export function priorDisagreement(feed, product, os) {
 
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
-  // Three planted cases, each one of the rules or of the "cannot be compared" answer.
+  // Planted cases, each one of the rules or of the "cannot be compared" answer.
   const failures = [];
+  /* Say which file is running. Until this line existed, `--self-test` here printed six release-window cases
+     and exited, because importing that module ran its self-test and process.exit; the log looked like a
+     pass and this block never ran. Two workflows run this command. */
+  console.log('derive-downloads self-test: running this file\'s cases and the window cases from release-window.mjs');
+  // The window rules belong to release-window.mjs and come with it, so a run of this file still covers them.
+  for (const f of releaseWindowSelfTest()) failures.push('release-window: ' + f);
+  /* The EON mac-intel short read, replayed from the recorded numbers. A body that ends after 11,861,593
+     bytes of a 103,615,031 byte asset is a measurement that did not happen: it must come back with an
+     error and no digest, so the row is could-not-measure and never reaches the size comparison that
+     quarantined it. Without this case the reader can regress to "ok with an empty hash" and every other
+     case here still passes - which is exactly what happened. */
+  {
+    const short = await readBodyAndHash(shortReadResponse().body, 103615031);
+    if (!short.error) failures.push('a body that ended at 11,861,593 of 103,615,031 bytes was accepted as a complete read');
+    if (short.gotSha) failures.push('a body that ended early produced a digest (' + short.gotSha + ')');
+    if (short.gotLen !== 11861593) failures.push('the short read counted ' + short.gotLen + ' bytes, not the recorded 11861593');
+    const noLen = await readBodyAndHash(shortReadResponse().body, null);
+    if (!noLen.error) failures.push('a body whose stream failed was accepted when the response declared no content-length');
+    const whole = await readBodyAndHash(new Response(new Uint8Array(1024)).body, 1024);
+    if (whole.error || !whole.gotSha) failures.push('a body that ended exactly on its declared length was not read: ' + JSON.stringify(whole));
+  }
   // 1. the EON incident replayed: the release list offers 1.11.9, the previous feed served 1.12.11.
   const r1 = { eon: { windows: { ok: true, product: 'eon', os: 'windows', version: '1.11.9', tag: 'eon-desktop-v1.11.9', file: 'EON-1.11.9-x64.exe', url: 'u1', size: 11, published: '2026-12-09T12:21:16Z', sha256: 'a' } } };
   const p1 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 12, published: '2026-12-09T09:07:35Z', sha256: 'b' } } } } };
@@ -2844,6 +2904,10 @@ if (CHECK_LINKS || SAMPLE > 0) {
     let verdict = null, detail = '', gotSha = '', gotLen = 0;
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       let status = null, err = '';
+      /* Each attempt measures from zero. gotLen used to accumulate across attempts, so a row that failed
+         once and succeeded on the retry was compared against a count that included the failed attempt's
+         bytes - a size mismatch invented by the retry itself. */
+      gotSha = ''; gotLen = 0;
       try {
         if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
         if ((FAULT === 'mismatch' || FAULT === 'missing') && i === 0) status = 404;
@@ -2860,7 +2924,9 @@ if (CHECK_LINKS || SAMPLE > 0) {
           const fetchTarget = (FAULT === 'directmap' && !useProxy)
             ? target.replace('/releases/download/', '/')
             : target;
-          const res = await fetch(fetchTarget, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+          const res = (FAULT === 'shortread' && i === 0)
+            ? shortReadResponse()
+            : await fetch(fetchTarget, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
           status = res.status;
           if (status === 200) {
             // FEED_CHECK_FAKE_SHA=<hex> answers with that hash; =row answers with the row's own, which is how
@@ -2868,15 +2934,27 @@ if (CHECK_LINKS || SAMPLE > 0) {
             if (FAKE_SHA === 'row') gotSha = row.sha256 || '';
             else if (FAKE_SHA) gotSha = FAKE_SHA;
             else {
-              const h = createHash('sha256');
-              for await (const chunk of res.body) { gotLen += chunk.length; h.update(chunk); }
-              gotSha = h.digest('hex');
+              const cl = res.headers.get('content-length');
+              const declared = cl && /^\d+$/.test(cl) ? Number(cl) : null;
+              const read = await readBodyAndHash(res.body, declared);
+              gotLen = read.gotLen;
+              gotSha = read.gotSha;
+              /* A body that did not arrive whole is a measurement that did not happen, and the retry loop
+                 below is where that belongs: status null makes this attempt transient, so it is retried and
+                 then reported as could-not-measure. It is never 'ok', and it never reaches the size
+                 comparison that would call a correct row a mismatch. */
+              if (read.error) { err = read.error; status = null; }
             }
           }
         }
       } catch (e) {
         err = String((e && e.message) || e).slice(0, 140);
       }
+      /* 'ok' is a claim that the bytes were read to their end and hashed. Without this line an answer
+         with no digest could still be 'ok', and every check that keys off gotSha would then skip in
+         silence - which is the shape of the EON incident. FAKE_SHA is the one case where a digest is
+         supplied rather than computed, and it is test-only. */
+      if (status === 200 && !gotSha && !FAKE_SHA) { err = 'the body was answered but no digest was completed'; status = null; }
       if (status === 200) { verdict = 'ok'; break; }
       let transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
       detail = err !== '' ? err : `HTTP ${status}`;
