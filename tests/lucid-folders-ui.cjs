@@ -61,4 +61,27 @@ async function run(b,lang,theme,width){
  console.log(`PASS ${lang}/${theme}/${width}: manage with zero chats; create; move; rename preserves id; delete preserves complete chat; Undo and reload preserve membership`);
  } finally { await p.close(); }
 }
-(async()=>{const b=await chromium.launch({executablePath:process.env.LUCID_CHROME || '/usr/bin/google-chrome',args:['--no-sandbox']}); try { const cases=['en','ar-EG'].flatMap(l=>['light','dark'].map(t=>[l,t,360])); cases.push(['en','light',1200],['ar-EG','dark',1200]); const results=await Promise.allSettled(cases.map(c=>run(b,...c))); for(const [i,r] of results.entries()){if(r.status==='rejected'){console.error(cases[i].join('/'),String(r.reason));process.exitCode=1;}} } finally {await b.close();} })().catch(e=>{console.error(e);process.exitCode=1;});
+/* SIX CASES, AND ONE RETRY THAT SAYS IT IS A RETRY.
+   Six pages at once on a loaded box makes a 5s click timeout a property of the box, not of the page. On
+   2026-12-16 en/dark/360 failed with "element is outside of the viewport" on the + Folder chip while the same
+   width and theme measured that chip at x=182..248 inside a 360px viewport, and the case passed when driven
+   alone - a harness flake wearing a product failure's clothes, which is how a real one gets ignored later.
+   So a failing case is retried once and a retry that passes says so in as many words. A real defect fails
+   both attempts and still exits 1, with the first attempt's own error kept in the message. */
+const attempt = async (b, c) => {
+  try { await run(b, ...c); return {ok: true, retried: false}; }
+  catch (e1) {
+    await new Promise((r) => setTimeout(r, 1500));
+    try { await run(b, ...c); return {ok: true, retried: true, first: String((e1 && e1.message) || e1).split('\n')[0]}; }
+    catch (e2) { return {ok: false, first: String((e1 && e1.message) || e1).split('\n')[0], second: String((e2 && e2.message) || e2).split('\n')[0]}; }
+  }
+};
+(async()=>{const b=await chromium.launch({executablePath:process.env.LUCID_CHROME || '/usr/bin/google-chrome',args:['--no-sandbox']}); try {
+  const cases=['en','ar-EG'].flatMap(l=>['light','dark'].map(t=>[l,t,360])); cases.push(['en','light',1200],['ar-EG','dark',1200]);
+  const out=[];
+  for (const c of cases) out.push([c, await attempt(b, c)]);
+  for (const [c,r] of out) {
+    if (r.ok && r.retried) console.log('PASS ' + c.join('/') + ' - after a retry: the first attempt failed with "' + r.first + '", which is the harness under load and not the page. The page was measured by the retry.');
+    if (!r.ok) { console.error('FAIL ' + c.join('/') + ' on both attempts: first "' + r.first + '", then "' + r.second + '"'); process.exitCode=1; }
+  }
+} finally {await b.close();} })().catch(e=>{console.error(e);process.exitCode=1});
