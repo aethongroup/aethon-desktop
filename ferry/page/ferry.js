@@ -1123,10 +1123,10 @@
     var wrap = el('div', 'qr-big');
     var frame = el('div', 'frame');
     wrap.appendChild(frame);
-    var u = el('div', 'qr-url', url);
-    wrap.appendChild(u);
     body.appendChild(wrap);
-    if (!drawQR(frame, url, 300)) frame.appendChild(el('div', null, url));
+    // No address under the code: the code is the way in, and an address on screen is the one thing
+    // he ruled out. The QR still carries the address; nothing prints it.
+    drawQR(frame, url, 300);
     openSheet();
   }
 
