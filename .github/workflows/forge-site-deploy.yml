@@ -194,9 +194,18 @@ jobs:
           SERVED=$(printf '%s' "$S" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
           [ "$SERVED" = "${{ steps.id.outputs.id }}" ] || { echo "RED: served id $SERVED, this run named ${{ steps.id.outputs.id }}"; exit 1; }
           echo "served id matches: $SERVED"
-          H=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")
-          echo "/api/health -> $H"
-          [ "$H" = '200' ] || { echo "RED: the deployment does not answer /api/health (HTTP $H), so Pages Functions did not publish"; exit 1; }
+          # The Functions bundle propagates after the assets do: measured 2026-12-16 on run 49748805137, the
+          # upload log said "Uploading Functions bundle" and /api/health answered 404 one second later, then
+          # 200 when asked again. So this waits, and it names how long it waited - a single sample here reads a
+          # propagation delay as a broken deploy, which is the instrument reporting on itself.
+          H=''
+          for i in $(seq 1 15); do
+            H=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")
+            [ "$H" = '200' ] && break
+            sleep 6
+          done
+          echo "/api/health -> $H after $i sample(s)"
+          [ "$H" = '200' ] || { echo "RED: /api/health still answers HTTP $H after $i samples over ~$((i*6))s, so Pages Functions did not publish"; exit 1; }
 
       - name: Record it, so provenance can trace this surface to this run
         if: inputs.publish == 'true' && inputs.branch == 'main'
