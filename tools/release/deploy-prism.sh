@@ -21,7 +21,7 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
 #      Do not redeploy to fix it; rerun prism-web-release.yml for the build.
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
-# A child python that buffers its output makes the log lie about where the run is. Run 49853924142 stopped at
+# A child python that buffers its output makes the log lie about where the run is: run 49853924142 stopped at
 # its outer bound with 1319 bytes in its artifact, and 49870854496 stopped at the same bound with 1319 bytes
 # again after tee was already line-buffered - the same count twice, because the build-id notes were still in
 # python's buffer when the step was killed. Unbuffered, the log is the run's own account of where it was.
@@ -463,8 +463,8 @@ if [ "$_liveb" = "$B" ]; then
     SKIP_UPLOAD=0
   else
     # A cut lookup must not read as "not published": the two land on opposite sides of this branch, and the
-    # one that answers "not published" skips the upload and writes a row. So the lookup is bounded AND its
-    # own ending is read, and a call that did not answer stops the deploy instead of choosing for it.
+    # one that answers "not published" skips the upload and writes a row. So the lookup is bounded AND its own
+    # ending is read, and a call that did not answer stops the deploy instead of choosing for it.
     _rv_rc=0
     timeout 60 gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1 || _rv_rc=$?
     if [ "$_rv_rc" = "124" ]; then

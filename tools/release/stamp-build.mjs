@@ -26,7 +26,7 @@ import { whyFailed } from '../ci/child-failure.mjs';
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { emitPacks } from '../i18n/pack_source.mjs';
 
 const argv = process.argv.slice(2);
@@ -258,13 +258,42 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * not fetched the branch that commit lives on. So: look in the local refs, then ask the remote for that
  * exact commit and read its answer, and only then decide. A commit the remote says it does not hold is a
  * failure; a remote that could not be asked at all is COULD-NOT-MEASURE (exit 3) and nothing is written. */
-function upstreamSays(sha) {
+/* A git call with a wall bound that actually stops it. `execFileSync({timeout})` looks like a bound and is
+ * not one: it signals the child it started, and a git that has started a helper of its own leaves that helper
+ * alive holding the pipes, so the call waits for it. Measured 2026-12-16 while bounding exactly this: a
+ * 2000ms timeout on a fetch whose child outlived the signal ran for the full 60s of the outer test. So the
+ * child gets its own process group and the group is killed, the same shape as tools/release/bounded-call.sh. */
+function runBounded(args, ms) {
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawn('git', args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    catch (e) { resolve({ ok: false, err: whyFailed(e), timedOut: false }); return; }
+    let out = '', err = '', settled = false, timedOut = false;
+    const finish = (ok, why) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ ok, out: out.trim(), err: (err || why || '').trim(), timedOut });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { try { child.kill('SIGKILL'); } catch (e2) {} }
+    }, ms);
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('error', (e) => finish(false, whyFailed(e)));
+    child.on('close', (code) => finish(code === 0, code === 0 ? '' : `git ${args[0]} exited ${code}`));
+  });
+}
+
+async function upstreamSays(sha) {
   /* A git call that fails has to say how it ended and what it printed. This catch used to reach for
    * e.stderr || e.message, so a git that exited without a word produced the shell's own "Command failed:"
    * line, and a git killed by a signal produced nothing useful at all. whyFailed names the status and says
    * plainly when both streams were empty (tools/ci/child-failure.mjs). */
-  const run = (args) => { try { return { ok: true, out: execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() }; } catch (e) { return { ok: false, err: whyFailed(e) }; } };
-  const contained = run(['branch', '-r', '--contains', sha]);
+  const GIT_TIMEOUT_MS = Number(process.env.STAMP_GIT_TIMEOUT_MS || 60000);
+  const run = (args) => runBounded(args, GIT_TIMEOUT_MS);
+  const contained = await run(['branch', '-r', '--contains', sha]);
   if (contained.ok && contained.out) return { state: 'exists', how: 'a remote-tracking branch contains it' };
   /* The local refs cannot answer this on a runner: actions/checkout fetches one commit by sha and creates
    * no remote-tracking branch at all, so `branch -r --contains` is empty there for every commit, good or
@@ -272,15 +301,21 @@ function upstreamSays(sha) {
    * origin by sha, and this guard still called it unmeasured and stopped the deploy. So ask the remote for
    * that exact commit and read its answer: a fetch of a commit the remote does not hold fails with
    * "not our ref" / "couldn't find remote ref", which is the commit being absent, not the instrument. */
-  const fetched = run(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
+  console.error(`asking the remote whether it holds ${sha} (bounded at ${GIT_TIMEOUT_MS}ms)`);
+  const fetched = await run(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
   if (fetched.ok) return { state: 'exists', how: 'the remote served that commit when it was asked for it' };
+  /* A fetch that never answered is not evidence about the commit: it is the instrument failing. Classifying it
+   * as absent would refuse a good tree, so it is unmeasured - exit 3, nothing written. */
+  if (fetched.timedOut) {
+    return { state: 'unmeasured', why: `the remote did not answer within ${GIT_TIMEOUT_MS}ms, which says nothing about whether that commit exists` };
+  }
   const err = fetched.err || '';
   if (/not our ref|couldn't find remote ref|could not find remote ref/i.test(err)) {
     return { state: 'absent', why: 'the remote answered that it does not hold that commit' };
   }
   return { state: 'unmeasured', why: `the remote could not be asked (${err.split('\n')[0]})` };
 }
-const upstream = upstreamSays(buildCommit);
+const upstream = await upstreamSays(buildCommit);
 if (upstream.state === 'absent') {
   console.error(`FAIL [stamp-build]: HEAD ${buildCommit} is not a commit the remote holds - ${upstream.why} - so a reader who clones this repository could not resolve the build identity this tree would carry`);
   process.exit(1);
