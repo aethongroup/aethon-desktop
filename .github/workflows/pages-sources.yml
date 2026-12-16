@@ -1,0 +1,46 @@
+name: Pages sources - does any project build from git on its own
+# Read-only. It answers one question for every Pages project the fleet serves: is it deployed only by a token,
+# or is a git integration building it on push with no workflow, no gate and no record line?
+#
+# Why it exists, measured 2026-12-16: datumhq, aethon-eon, almahdy-store and orion-2t5 were each serving a
+# commit that no run of any workflow names, while the deploy runs that should have carried those commits were
+# red or had failed minutes earlier. A deployment of a main commit with no run behind it has one explanation:
+# Cloudflare built the push itself. This check names that per project. It changes no configuration - a git
+# source disconnected on a project that relies on it takes a site down, so the disconnection is a decision, and
+# this is the reading that decision needs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    name: Every Pages project's source, and whether it deploys itself
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The reader knows the two shapes and says nothing it did not read
+        run: node tools/ci/pages-sources.mjs --self-test
+      - name: Read every project's source
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '958e5017e0e74e6858938ea978382ae9' }}
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/ci/pages-sources.mjs | tee /tmp/sources.txt || rc=$?
+          {
+            echo '### Pages sources'
+            echo ''
+            echo '```'
+            cat /tmp/sources.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # exit 1 means a project builds from git on push - a finding, and the job says so in red so it is
+          # seen. exit 3 means a project could not be read, which is not a pass either.
+          exit "$rc"
