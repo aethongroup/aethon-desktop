@@ -959,3 +959,49 @@ jobs:
           # mistake happens. A preview that reaches here exits non-zero and names itself.
           if [ "${PREVIEW}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           node tests/lucid-tts-stream-gate.mjs
+
+      # The line that makes this deployment traceable. Surface provenance found this project serving a
+      # deployment no workflow recorded - "FAIL: lucid-aethon: the host is serving deployment
+      # 45bf1940-1422-4a6b-967d-82b022677953 (216fec5d7240, 2026-12-15T22:33:44.756007Z)" - because
+      # nothing in this chain wrote one. It is written last, after every read-back above, so it cannot
+      # claim a deployment that did not land; and it is skipped for a preview, which deploys a branch
+      # URL and leaves production where it was, so --from-host would find someone else's deployment at
+      # the top of the list and refuse (correctly).
+      #
+      # --commit "$GITHUB_SHA" is right for THIS surface and was checked: the deployment provenance
+      # named (216fec5d) is a commit in this repository, and the Deploy step runs wrangler with the CI
+      # environment, so the host records this run's commit. alhayat's record takes its site tree's
+      # commit instead because its host names bench-alhayat's.
+      - name: Record it, so provenance can trace this surface to this run
+        if: ${{ inputs.preview != '1' }}
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+        run: |
+          set -euo pipefail
+          rc=0
+          node tools/ci/record-deployment.mjs --surface lucid-aethon --project lucid-aethon --from-host \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --workflow lucid-web-deploy.yml > /tmp/record.txt 2>&1 || rc=$?
+          cat /tmp/record.txt
+          bash tools/release/gate-exit.sh "the deployment record for lucid-aethon" "$rc" /tmp/record.txt
+        id: rec
+
+      - name: Commit the line
+        if: ${{ inputs.preview != '1' && steps.rec.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'aethon-ci-agent'
+          git config user.email 'ci@aethon.group'
+          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
+            echo 'nothing to commit: the line was already recorded'; exit 0
+          fi
+          git add tools/ci/surface-deployments.jsonl
+          git commit -m "surface record: lucid-aethon deployment from run $GITHUB_RUN_ID"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            git pull --rebase origin main
+          done
+          echo 'FAIL: could not push the record after three attempts'; exit 1
