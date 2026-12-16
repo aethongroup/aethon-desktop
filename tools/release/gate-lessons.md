@@ -3413,3 +3413,16 @@ To judge a past state, use a record taken at that moment - the generation, the r
 was served then. Where no such record exists, the honest answer is that the history is not available from the
 API, not an inference from the newest timestamps. A release's asset history has no reader; do not build one
 out of `created_at`.
+
+## A single sample of a thing that propagates reads a delay as a failure (measured 2026-12-16)
+
+A Cloudflare Pages upload publishes its assets and its Functions bundle at different moments. On run 49748805137
+the log said "Uploading Functions bundle", and one second later `/api/health` answered 404; asked again by hand
+a minute after, the same URL answered 200. The check sampled once, so it reported "the deploy dropped Pages
+Functions" about a deployment that had them.
+
+The rule: when the thing being measured arrives by propagation - a Functions bundle, a DNS record, a cache, a
+rollout - one sample measures the clock, not the thing. Sample until it answers or a bound is reached, and
+print how many samples it took. The count is what separates a measurement from a longer sleep: 200 after one
+sample says the path works, 200 after nine says the path works and is slow, and 404 after fifteen says it does
+not work.
