@@ -80,6 +80,12 @@ reason() {
       # No gate recorded a failing exit. Only a line that reads like a verdict may be named here: the first
       # line of a log is a header, and naming it would be the same lie in a new place.
       n = split(all, lines, "\n")
+      # A deploy that refuses on its own terms says STOP: <reason>, and that line is the reason. Measured
+      # 2026-12-16: the site-datum deploy printed "STOP: install/versions.json differs from HEAD." and the run
+      # reported "the deploy stopped outside a gate", which named the shape and cost a round of guessing
+      # across two lanes. Preferred over the generic wording, and only when the line is there: most reds
+      # genuinely are outside a gate, and a reader that always claims a STOP would be the opposite failure.
+      for (i = 1; i <= n; i++) if (lines[i] ~ /^STOP:[[:space:]]*[^[:space:]]/) { print "the deploy refused with its own STOP line: " lines[i]; exit 0 }
       for (i = 1; i <= n; i++) if (lines[i] ~ /^VERDICT:/) { print "no gate recorded a failing exit in this log; the verdict line reads: " lines[i]; exit 0 }
       # Strict on purpose: with no gate record nothing says the line is a failure, so only a line that says so in
       # its own last word is named. The colon shape is not enough here - "PAGE ASSETS: every page resolves every
@@ -144,6 +150,19 @@ LOG
   case_ "a log with no gates still has its verdict named" "$T/flat.log" 0 "FEED NEWEST FAILED"
   printf 'VERDICT: FAIL 1 the tree is not the commit this run was created for\n' > "$T/verdict.log"
   case_ "the canonical VERDICT line is preferred" "$T/verdict.log" 0 "VERDICT: FAIL 1"
+  # The real refusal of run 49750687207: the deploy stopped on its own terms, with a STOP line and no gate
+  # exit to read. The STOP line is the reason and it is named as one.
+  cat > "$T/stop.log" <<'LOG'
+== deploy.sh  started 2026-12-16T08:22:16Z at 96a0ffc
+pins compared in install/versions.json: 24 row(s)
+STOP: install/versions.json differs from HEAD.
+  2 row(s) differ, by product and platform:
+    lucid/mac: this build lucid-desktop-v1.10.65, HEAD lucid-desktop-v1.10.64
+LOG
+  case_ "a deploy's own STOP line is named as the reason" "$T/stop.log" 0 "STOP: install/versions.json differs from HEAD."
+  # And the other direction: a log with no STOP line must still get the generic wording, not a STOP.
+  printf 'building\nsomething else went wrong\n' > "$T/nostop.log"
+  case_ "a log with no STOP line is not made to name one" "$T/nostop.log" 3 "COULD-NOT-RUN"
   # A gate that failed and printed only detail: the gate itself is named, with its first line.
   printf '== gate: node tools/x.mjs\n  some indented detail\n== gate exit: 1\n' > "$T/detail.log"
   case_ "a gate that printed only detail still names the gate" "$T/detail.log" 0 "node tools/x.mjs (exit 1):   some indented detail"
