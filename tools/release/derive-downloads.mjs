@@ -2409,30 +2409,12 @@ for (const product of Object.keys(WEB_APPS)) {
        which is how PRISM's row came to say "unstamped" while its live app reported 1.0.122.
        When the app declares nothing, the row says so in as many words rather than leaving a build id in
        the version field and calling it unparsed. */
-    /* The file's version wins, not the app's.
-       A version document that names a file has to advertise that file's version, because that is the
-       comparison a client makes: it reads the number, decides it is behind, downloads the file the same
-       document names, and compares again. On 2026-12-16 five /web documents failed exactly there - IDENT
-       advertised 5f6635293e70 beside a zip named for 506d94d, PRISM 1.0.133 beside v140bd5d - so the
-       download a client was told to take could never be the build the number promised.
-       The app's own number is still recorded, in the note, and it is still what a visitor runs; it is no
-       longer the number the document claims about a file it is not. */
-    if (assetV) {
-      w.version = assetV;
-      w.versionSource = `asset:${w.file}`;
-      if (declared && declared !== assetV) {
-        w.versionNote = `The zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the file's own version, because a document that names a file must advertise that file's version.`;
-      } else if (fromAsset.cached) {
-        w.versionNote = `Read from the asset when its tag was published${w.published ? ` (${w.published})` : ''}; the tag has not moved since, so the asset was not downloaded again.`;
-      } else if (fromAsset.ok) {
-        w.versionNote = `Read from the asset ${w.file || ''} on ${generated}; it carries ${assetV}.`;
-      } else {
-        delete w.versionNote;
-      }
-    } else if (declared) {
+    if (declared) {
       w.version = declared;
       w.versionSource = app + 'version.json';
-      {
+      if (assetV && assetV !== declared) {
+        w.versionNote = `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the app's own version, because that is what a visitor runs.`;
+      } else {
         /* A note explains a disagreement between two numbers read in the same generation. When the asset
            and the live app now state the same version there is nothing left to explain, and carrying the
            old sentence writes a document that argues with its own version field: on 2026-12-14 lucid/web
@@ -2440,6 +2422,19 @@ for (const product of Object.keys(WEB_APPS)) {
            numbers and no way for a reader to tell which one is current. A note about a value is generated
            with the value or it is not there; its absence is the row saying the two agree, which is a
            state, not a lost field (see the guard below). */
+        delete w.versionNote;
+      }
+    } else if (assetV) {
+      w.version = assetV;
+      w.versionSource = `asset:${w.file}`;
+      if (fromAsset.cached) {
+        w.versionNote = `Read from the asset when its tag was published${w.published ? ` (${w.published})` : ''}; the tag has not moved since, so the asset was not downloaded again.`;
+      } else if (fromAsset.ok) {
+        /* A fresh read this generation, so the sentence describes this generation's read and carries the
+           date it happened. Carrying the previous generation's sentence instead put an old method beside
+           a current value, which is the same defect as the versionNote above. */
+        w.versionNote = `Read from the asset ${w.file || ''} on ${generated}${assetV ? `; it carries ${assetV}` : ''}.`;
+      } else {
         delete w.versionNote;
       }
     } else {
