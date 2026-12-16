@@ -1510,6 +1510,12 @@ jobs:
           ATTEMPTS=0
           START=$(date +%s)
           DEADLINE=420
+          # The rows that disagreed, kept from the first attempt that had any. Two uses: the annotation on a
+          # red, and the sentence on a green that took more than one read. On 2026-12-16 run 49745997642
+          # failed here and reached the run summary as "Process completed with exit code 1." - no product,
+          # no tag, no row - while two lanes argued for an hour about which rows were behind. By 10:14Z all
+          # 78 rows agreed, so the red had healed and nobody could see that it had.
+          FIRSTROWS=""; FIRSTATTEMPT=0; ROWS=""
           while : ; do
             ATTEMPTS=$((ATTEMPTS + 1))
             node tools/release/latest-vs-version.mjs --site "$SITE" \
@@ -1518,6 +1524,11 @@ jobs:
               > /tmp/readback-links.txt 2>&1
             RB=$?
             ELAPSED=$(( $(date +%s) - START ))
+            # The gate's own rows, read back out of its file so this step can name them itself. The file is
+            # written by the tool and cats every line, which is why the rows were in the log all along; what
+            # was missing is a reader that puts them where a person looks.
+            ROWS=$(grep -E '^[[:space:]]*FAIL ' /tmp/readback-links.txt | sed -e 's/^[[:space:]]*FAIL //' -e 's/[[:space:]]*$//' || true)
+            if [ -n "$ROWS" ] && [ -z "$FIRSTROWS" ]; then FIRSTROWS="$ROWS"; FIRSTATTEMPT=$ATTEMPTS; fi
             echo "latest-vs-version attempt ${ATTEMPTS} at ${ELAPSED}s exited ${RB}"
             cat /tmp/readback-links.txt
             # 0 is agreement and 3 is could-not-run: neither is a reason to read again.
@@ -1534,6 +1545,25 @@ jobs:
           # needed, which a green on the first attempt cannot say.
           if [ "$ATTEMPTS" -gt 1 ] && [ "$RB" -eq 0 ]; then
             echo "GREEN ON ATTEMPT ${ATTEMPTS} after ${ELAPSED}s: the routes needed that long to answer this generation, and the first read could not have known it"
+            if [ -n "$FIRSTROWS" ]; then
+              echo "  these rows disagreed on attempt ${FIRSTATTEMPT} and agree now, so the red that would have been raised then was a propagation window, not a wrong row:"
+              printf '%s\n' "$FIRSTROWS" | sed 's/^/    /'
+            fi
+          fi
+          # A red here names its rows in the annotation. gate-exit.sh's exit-1 branch carries the label and
+          # nothing else, deliberately - it is one sentence for every gate in the repo - so the rows have to
+          # be put where a run reader sees them from here, before the verdict is handed over.
+          if [ "$RB" -eq 1 ] && [ -n "$ROWS" ]; then
+            N=0
+            while IFS= read -r rowline; do
+              [ -n "$rowline" ] || continue
+              N=$((N + 1))
+              if [ "$N" -le 10 ]; then
+                ESC=$(printf '%s' "$rowline" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
+                echo "::error title=download link and version disagree::$ESC"
+              fi
+            done <<< "$ROWS"
+            echo "  ${N} disagreeing row(s); the first ten are the annotations above, and the gate's own file names every one"
           fi
           set -e
           bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
