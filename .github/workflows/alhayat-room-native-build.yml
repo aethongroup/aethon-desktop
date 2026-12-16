@@ -382,7 +382,30 @@ jobs:
           # مفيش حد في الغرفة, افتح الغرفة, دروس الغرفة, الفصول and nothing called الدروس. The matcher names
           # this one control and no other: a pattern that accepted anything containing دروس would also match
           # the lessons screen's own button, and the walk would then prove the wrong screen and pass.
-          if say_tap "الفصول" "Classroom"; then
+          # ONE EXPERIMENT, TWO TAPS, BOTH PRINTED. Two runs have now died here with الفصول visibly in the
+          # dump, and the bounds are not the explanation: [42,615][678,706], centre (360,660), well inside a
+          # 720x1280 root. So the question is whether the instrument's text-to-bounds step fails or whether
+          # the screen is refusing presses at that moment. When the text tap does not answer, the same
+          # control is tapped by the centre of its own bounds, read straight out of the live dump with no
+          # text matching involved, and both verdicts are printed side by side. tap-text.py is untouched:
+          # the exit code line it now prints is what makes the two distinguishable at all.
+          CLASS_TEXT=no
+          if say_tap "الفصول" "Classroom"; then CLASS_TEXT=yes; fi
+          CLASS_COORD=not-run
+          if [ "$CLASS_TEXT" = no ]; then
+            XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'text="الفصول"' | head -1 | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | sed -E 's/[^0-9]+/ /g' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+            if [ -n "${XY:-}" ]; then
+              say "  the same control by coordinate: الفصول centre $XY"
+              adb shell input tap $XY
+              sleep 8
+              if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then CLASS_COORD=yes; else CLASS_COORD=no; fi
+              shot 3-classroom-by-coordinate
+            else
+              say "  the dump carried no الفصول bounds, so no coordinate tap was made"
+            fi
+          fi
+          say "  classroom: text tap $CLASS_TEXT | coordinate tap $CLASS_COORD"
+          if [ "$CLASS_TEXT" = yes ] || [ "$CLASS_COORD" = yes ]; then
             sleep 9
             shot 3-classroom
             if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then :; else
