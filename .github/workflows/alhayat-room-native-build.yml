@@ -16,6 +16,11 @@ name: Al-Hayat Room native build check - compiles it, publishes nothing
 on:
   workflow_dispatch:
     inputs:
+      ref:
+        description: 'Branch or tag to compile. Empty means the ref this dispatch was made on. A branch dispatch needs this: GitHub only starts a workflow that exists on the default branch, and it answers 422 on a branch ref.'
+        required: false
+        default: ''
+        type: string
       version:
         description: 'versionName to compile with - a build-check value, nothing is published'
         required: false
@@ -40,6 +45,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The branch to compile, named by the dispatch rather than implied by the ref it was made on:
+          # a workflow is only startable from the default branch, so the branch under test travels as an
+          # input and the checkout honours it. Empty means the ref the dispatch was made on.
+          ref: ${{ inputs.ref || github.ref }}
 
       - uses: actions/setup-java@v4
         with:
@@ -69,6 +79,26 @@ jobs:
           node tools/alhayat-room/gen-android-content.mjs
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
+
+      - name: The classroom page, fetched the way the build fetches it
+        shell: bash
+        run: |
+          set -euo pipefail
+          # build-apk.sh fetches this at build time and refuses bytes without a classroom stamp, and the
+          # tree copy is deliberately not used: a build from the tree would ship a stale classroom inside
+          # a current app. The same fetch runs here, so this check proves the CI environment can reach
+          # the host - and an APK from this workflow carries a real classroom page rather than none.
+          ASSETS=alhayat-room-android-src/app/src/main/assets
+          test -f "$ASSETS/app.html" || { echo "FAIL: no app.html in the tree at $ASSETS"; exit 1; }
+          URL="${AH_CLASSROOM_URL:-https://alhayat-789.pages.dev/}"
+          curl -fsSL --max-time 120 "$URL" -o "$ASSETS/classroom.html" \
+            || { echo "COULD-NOT-RUN: the classroom page could not be fetched from $URL in this environment, so this build has no classroom in it and nothing here is a verdict on the app"; exit 3; }
+          STAMP=$(grep -o 'alhayat-web-[0-9][0-9.]*' "$ASSETS/classroom.html" | sort -u | tail -1)
+          case "$STAMP" in
+            alhayat-web-2.*) ;;
+            *) echo "FAIL: $ASSETS/classroom.html does not carry a classroom stamp (found: ${STAMP:-none})"; exit 1 ;;
+          esac
+          echo "classroom page: $STAMP, $(wc -c < "$ASSETS/classroom.html") bytes, sha256 $(sha256sum "$ASSETS/classroom.html" | cut -d' ' -f1)"
 
       - name: Compile it
         working-directory: alhayat-room-android-src
