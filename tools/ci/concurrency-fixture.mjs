@@ -31,16 +31,41 @@ function field(text, name) {
 /* Enough of a GitHub expression evaluator for the keys this repository writes: dotted paths, string
    literals, ==, &&, ||, and parentheses. Anything else throws rather than being guessed at. */
 /* A key is literal text with ${{ }} expressions in it, and GitHub concatenates the parts. So the outer level
-   is substitution, and only the inside of each ${{ }} is an expression this evaluates. */
+   is substitution, and only the inside of each ${{ }} is an expression this evaluates.
+
+   The scan below matches BRACES rather than stopping at the first '}'. It used to stop there, and the key it
+   reads has format('manual-{0}', github.run_id) in it, so the first '}' inside that literal ended the match
+   early, no substitution happened at all, and every arrival compared equal to every other. Measured
+   2026-12-16: the fixture failed "two arrivals for different releases do not share a group", "with the release
+   in the key, nothing is cancelled" and "every arrival regenerates (2 of 6)" - three failures about a key it
+   had never evaluated. A reader that cannot read must not answer "the same" for everything it is shown. */
 function keyExpr(expr, ctx) {
-  return expr.replace(/\$\{\{([^}]*)\}\}/g, (_, inner) => {
+  let out = '';
+  let i = 0;
+  while (i < expr.length) {
+    const open = expr.indexOf('${{', i);
+    if (open < 0) { out += expr.slice(i); break; }
+    out += expr.slice(i, open);
+    let depth = 0;
+    let j = open + 3;
+    for (; j < expr.length; j += 1) {
+      if (expr[j] === '{') depth += 1;
+      else if (expr[j] === '}') {
+        if (depth === 0 && expr[j + 1] === '}') break;
+        depth -= 1;
+      }
+    }
+    if (j >= expr.length) throw new Error(`an unclosed dollar-brace in the key: ${expr}`);
+    const inner = expr.slice(open + 3, j);
     const v = evaluate(inner, ctx);
-    return v === undefined || v === null || v === false ? '' : String(v);
-  });
+    out += v === undefined || v === null || v === false ? '' : String(v);
+    i = j + 2;
+  }
+  return out;
 }
 
 function evaluate(expr, ctx) {
-  const toks = expr.match(/'[^']*'|\|\||&&|==|!=|\(|\)|[A-Za-z_][\w.-]*/g) || [];
+  const toks = expr.match(/'[^']*'|\|\||&&|==|!=|\(|\)|,|[A-Za-z_][\w.-]*/g) || [];
   let i = 0;
   const peek = () => toks[i];
   const next = () => toks[i++];
@@ -49,6 +74,17 @@ function evaluate(expr, ctx) {
   function atom() {
     const t = next();
     if (t === '(') { const v = or(); if (next() !== ')') throw new Error('unbalanced ('); return v; }
+    /* format('manual-{0}', github.run_id): the one function the keys here use. Read as a function, not as an
+       identifier followed by punctuation, so a key that calls it is evaluated instead of thrown out. */
+    if (t === 'format') {
+      if (next() !== '(') throw new Error('format( expected');
+      const lit = next();
+      if (!lit || !lit.startsWith("'")) throw new Error("format's first argument must be a string literal");
+      if (next() !== ',') throw new Error('format( needs a comma');
+      const arg = atom();
+      if (next() !== ')') throw new Error('unbalanced format(');
+      return lit.slice(1, -1).replace(/\{0\}/g, String(arg));
+    }
     if (t && t.startsWith("'")) return t.slice(1, -1);
     return path(t);
   }
@@ -121,7 +157,7 @@ if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow
 // declaration against the run. It is not the number of refusal sites - a refusal is a line that can say
 // FAIL, a case is one property proved - and two of the properties here would still be proved if the file
 // printed no FAIL line at all.
-const CASES_DECLARED = 9;
+const CASES_DECLARED = 10;
 const problems = [];
 let casesRun = 0;
 const say = (ok, msg) => {
@@ -136,6 +172,11 @@ const base = { github: { workflow: 'Downloads page', event: {} }, inputs: {} };
 const sameReleaseA = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
 const sameReleaseB = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.44' } } } });
 const otherRelease = keyFor({ ...base, github: { ...base.github, event: { release: { tag_name: 'ident-android-v2.2.45' } } } });
+// The key was actually evaluated. Every property below compares keys, so a reader that could not substitute
+// left the literal text in place and made every arrival look like every other one - the 2026-12-16 shape,
+// where three properties failed about a key the fixture had never read. A key that still holds the dollar
+// braces is a reader that gave up, and that is its own finding rather than three mysterious ones.
+say(!sameReleaseA.includes('${{'), `the key this fixture reads is evaluated, not left as literal text (${sameReleaseA.slice(0, 80)})`);
 say(sameReleaseA === sameReleaseB, `two arrivals for the same release share a group (${sameReleaseA})`);
 say(sameReleaseA !== otherRelease, `two arrivals for different releases do not (${sameReleaseA} vs ${otherRelease})`);
 
