@@ -77,7 +77,20 @@ console.log("page version marker: alhayat-web-" + v);
 # with the two markers the deploy is already proved by: the page's build meta and the service worker's
 # cache name. Nothing here is typed twice, and a deploy that lands can be told from the last one by
 # reading one document.
-node -e '
+# The id, derived from app/ - the committed tree this deploy is cut from - and not from deploy/public, which
+# is generated and gitignored: build-id.py refuses a directory it cannot read through git rather than hashing
+# whatever is on disk ("a disk walk would hash untracked files and give the same commit two ids").
+#
+# Until this existed the document named its build from the version ("alhayat-room-web-1.5.19"), which agrees
+# with the tree whenever the versions agree - including when the bytes moved - so the bytes guard could not see
+# a rebuild with the same commit, and the comparison it shipped with had to be an interim that compared
+# commits. A tree whose id cannot be derived stops the build rather than writing a document naming no build.
+WEB_ID=$(python3 ../tools/release/build-id.py alhayat-room --from-tree app 2>/dev/null | tail -1)
+[ -n "$WEB_ID" ] || {
+  echo "COULD-NOT-RUN: the content id of this tree could not be derived, so the document this deploy serves would name no build and the bytes guard could not compare it"
+  exit 3
+}
+WEB_ID="$WEB_ID" node -e '
 const fs = require("fs");
 const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
 // `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
@@ -94,7 +107,7 @@ const doc = {
   product: "alhayat-room",
   os: "web",
   version: v,
-  build: "alhayat-room-web-" + v,
+  build: process.env.WEB_ID,
   page: "alhayat-web-" + v,
   serviceWorker: "alhayat-" + v,
   commit: commit,
