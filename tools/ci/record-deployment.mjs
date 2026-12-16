@@ -57,6 +57,12 @@ const OPERATOR = opt('operator', process.env.USER || process.env.LOGNAME || '');
    failed, or a run that shipped nothing, leaves someone else's deployment at the top of that list, and
    recording it would be a claim about a deployment this run did not make. */
 const FROM_HOST = has('from-host');
+/* A Worker is not a Pages project, and this file could only read Pages deployments - so the one surface this
+   fleet serves from a Worker had no way to be recorded at all. The Worker's own document is the evidence:
+   build.sh derives a content id from the committed tree, writes it into /version/web.json beside the commit
+   it was built from, and the host serves it. Reading that is reading the host, not inferring from a run that
+   finished - which is the difference a green line has to mean. */
+const FROM_WORKER_DOC = opt('from-worker-doc', '');
 /* The Pages project name lives in tools/ci/surfaces.json and nowhere else. It is not the surface: prism-axd is
    served by project `prism`, alhayat-789 by `alhayat`, orion-2t5 by `orion`, nur-bpc by `nur`. A caller that
    passes the surface name asks the API for a project that does not exist and the answer is "Project not found",
@@ -90,12 +96,12 @@ const VENDORED = !!ROW.vendored;
 const missing = [];
 if (BY === 'local' && !OPERATOR) missing.push('--operator (a local deploy must name who made it)');
 if (!surface) missing.push('--surface');
-if (!deployment && !FROM_HOST) missing.push('--deployment-id');
+if (!deployment && !FROM_HOST && !FROM_WORKER_DOC) missing.push('--deployment-id');
 if (!commit && !HOST_WATCH) missing.push('--commit (or GITHUB_SHA)');
 if (!runId && BY !== 'local' && !HOST_WATCH) missing.push('--run-id (or GITHUB_RUN_ID)');
 if (VENDORED && !HOST_WATCH && !SOURCE_COMMIT) missing.push('--source-commit (this surface is vendored: it is built from another repository\'s commit, and a line naming only the deploying commit would read as if that commit were the product)');
 if (!VENDORED && SOURCE_COMMIT) missing.push('--source-commit (tools/ci/surfaces.json does not mark ' + surface + ' as vendored, so a product commit here would be a second name for the same commit)');
-if (HOST_WATCH && !FROM_HOST) missing.push('--from-host (a host watch records what the host says, and nothing else)');
+if (HOST_WATCH && !FROM_HOST && !FROM_WORKER_DOC) missing.push('--from-host or --from-worker-doc (a host watch records what the host says, and nothing else)');
 if (missing.length) {
   console.log(`COULD-NOT-RUN: nothing was written, because the line would not be verifiable without ${missing.join(', ')}`);
   process.exit(3);
@@ -140,9 +146,40 @@ if (FROM_HOST) {
   deploymentCommit = hostCommit;
 }
 
+let WORKER_BUILD = '';
+if (FROM_WORKER_DOC) {
+  const docUrl = FROM_WORKER_DOC;
+  const r = await fetch(docUrl, { headers: { 'user-agent': 'record-deployment', 'cache-control': 'no-cache' } })
+    .then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) }))
+    .catch((e) => ({ ok: false, status: 0, body: String(e) }));
+  if (!r.ok || !r.body) {
+    console.log(`COULD-NOT-RUN: the Worker's own document at ${docUrl} answered ${r.status} and no JSON, so which deployment the host serves was not read and nothing was recorded`);
+    process.exit(3);
+  }
+  const hostCommit = String(r.body.commit || '');
+  const hostBuild = String(r.body.build || '');
+  if (!hostCommit) {
+    console.log(`COULD-NOT-RUN: the document at ${docUrl} names no commit, so it cannot be tied to a run - a Worker record needs the commit the host was built from, not just its build name`);
+    process.exit(3);
+  }
+  if (!hostBuild) {
+    console.log(`COULD-NOT-RUN: the document at ${docUrl} names no build, so there is no id to record for this deployment`);
+    process.exit(3);
+  }
+  const n = HOST_WATCH ? 0 : Math.min(hostCommit.length, commit.length);
+  if (!HOST_WATCH && hostCommit.slice(0, n) !== commit.slice(0, n)) {
+    console.log(`COULD-NOT-RUN: the Worker serves the document built from ${hostCommit.slice(0, 12)} (${hostBuild}) and this run is for ${commit.slice(0, 12)} - nothing was recorded, because recording it would claim a deployment this run did not make`);
+    process.exit(3);
+  }
+  deploymentId = hostBuild;
+  deploymentCommit = hostCommit;
+  WORKER_BUILD = hostBuild;
+}
+
 const line = JSON.stringify({
   surface,
   deployment_id: deploymentId,
+  ...(WORKER_BUILD ? { kind: 'worker', deployment_id_role: 'the build id the Worker serves in its own version document, not a Pages deployment id' } : {}),
   commit: deploymentCommit,
   ...(VENDORED
     ? {
