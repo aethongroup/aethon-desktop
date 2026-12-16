@@ -51,8 +51,12 @@ def format_finding(path, line, objection):
     """The finding as one line, in the shape parse() and gate-vs-base read."""
     where = 0 if line in (None, '', 0) else int(line)
     text = ' '.join(str(objection).split())
+    # The note goes first, not last: a reader scanning for path:line met the zero before they met the
+    # sentence that explains it, and a zero at the end of a line reads as a line number somebody got
+    # wrong. The machine token is unchanged - still path:0, still parsed as line 0 - so a grep for
+    # path:line still finds the finding, and the first words now say why the number is zero.
     if where == 0:
-        text = '%s %s' % (text, WHOLE_FILE_NOTE)
+        text = '%s %s' % (WHOLE_FILE_NOTE, text)
     return '%s:%d  %s' % (path, where, text)
 
 
@@ -61,13 +65,30 @@ def emit(path, line, objection, stream=None):
     print(format_finding(path, line, objection), file=stream or sys.stdout)
 
 
+def strip_whole_file_note(objection):
+    """The objection with the whole-file note removed from either end.
+
+    The note is the format's, not the finding's. It moved from the end of the line to the front on
+    2026-12-16, and gate-vs-base compares a base tree's log against this tree's: if the note counted as
+    part of the objection, every whole-file finding would read as new on the one push that moved it, and
+    a defect the base already had would be called this push's. Stripping it on both sides keeps the
+    identity the same finding on either side of that change.
+    """
+    text = ' '.join(str(objection).split())
+    while text.startswith(WHOLE_FILE_NOTE):
+        text = text[len(WHOLE_FILE_NOTE):].strip()
+    while text.endswith(WHOLE_FILE_NOTE):
+        text = text[:-len(WHOLE_FILE_NOTE)].strip()
+    return text
+
+
 def parse(text):
     """Every finding in text, as (path, line, objection). The identity a comparison uses is path+objection."""
     out = []
     for raw in str(text).splitlines():
         m = SHAPE.match(raw)
         if m:
-            out.append((m.group(1), int(m.group(2)), ' '.join(m.group(3).split())))
+            out.append((m.group(1), int(m.group(2)), strip_whole_file_note(m.group(3))))
     return out
 
 
@@ -97,17 +118,32 @@ def self_test():
         print('SELF-TEST FAIL: emit and parse do not agree: %r' % emitted)
         bad += 1
     whole = format_finding('package.json', None, 'the address is gone')
+    if not whole.startswith('package.json:0  ' + WHOLE_FILE_NOTE):
+        print('SELF-TEST FAIL: a whole-file finding must print line 0 and say the position is unknown '
+              'before the objection, so the reader meets the reason before the zero: %r' % whole)
+        bad += 1
     got = parse(whole)
-    if not got or got[0][1] != 0 or WHOLE_FILE_NOTE not in got[0][2]:
-        print('SELF-TEST FAIL: a whole-file finding must print line 0 and say the position is unknown: %r'
-              % whole)
+    if not got or got[0][1] != 0 or got[0][2] != 'the address is gone':
+        print('SELF-TEST FAIL: a whole-file finding must parse as line 0 with the note stripped from '
+              'the objection: %r' % (got,))
+        bad += 1
+    # The planted case for the day the note moved. gate-vs-base compares a base tree's log, written by
+    # the old format, against this tree's, and a finding is identified by its file and objection: if the
+    # note counted as part of the objection, every whole-file finding would read as new on this push and
+    # a defect the base already had would be called this push's. Both spellings must be one identity.
+    old_format = 'package.json:0  the address is gone %s' % WHOLE_FILE_NOTE
+    old_got, new_got = parse(old_format), parse(whole)
+    if not old_got or not new_got or identity(old_got[0][0], old_got[0][2]) != identity(new_got[0][0], new_got[0][2]):
+        print('SELF-TEST FAIL: the note moved to the front of the line and the same finding now reads as '
+              'two: old %r vs new %r' % (old_got, new_got))
         bad += 1
     if bad:
         print('SELF-TEST FAIL: %d case(s) wrong' % bad)
         return 1
     print('SELF-TEST PASS: a plain finding and a colon separator parse, a whole-file finding prints line 0 '
-          'and says the position is unknown, a word before the path is still refused, a missing line is '
-          'refused, and emit and parse agree in both directions')
+          'with the note in front of the objection, the note is stripped so the old and new spellings are '
+          'one identity, a word before the path is still refused, a missing line is refused, and emit and '
+          'parse agree in both directions')
     return 0
 
 

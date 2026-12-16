@@ -23,7 +23,9 @@ const WHOLE_FILE_NOTE = '(no line: this finding is about the whole file)';
 export function formatFinding(path, line, objection) {
   const where = (line === null || line === undefined || line === '' || Number(line) === 0) ? 0 : Number(line);
   let text = String(objection).replace(/\s+/g, ' ').trim();
-  if (where === 0) text = `${text} ${WHOLE_FILE_NOTE}`;
+  // The note goes first, not last, for the same reason it does in findings.py: a reader met the zero
+  // before the sentence explaining it. The machine token is unchanged, still path:0.
+  if (where === 0) text = `${WHOLE_FILE_NOTE} ${text}`;
   return `${path}:${where}  ${text}`;
 }
 
@@ -40,11 +42,20 @@ export function emitShaped(text) {
   console.log(String(text));
 }
 
+/* The objection with the whole-file note removed from either end: the note is the format's, not the
+   finding's, so the two spellings either side of the day it moved are one identity. See findings.py. */
+export function stripWholeFileNote(objection) {
+  let text = String(objection).replace(/\s+/g, ' ').trim();
+  while (text.startsWith(WHOLE_FILE_NOTE)) text = text.slice(WHOLE_FILE_NOTE.length).trim();
+  while (text.endsWith(WHOLE_FILE_NOTE)) text = text.slice(0, -WHOLE_FILE_NOTE.length).trim();
+  return text;
+}
+
 export function parse(text) {
   const out = [];
   for (const raw of String(text).split('\n')) {
     const m = SHAPE.exec(raw);
-    if (m) out.push([m[1], Number(m[2]), m[3].replace(/\s+/g, ' ').trim()]);
+    if (m) out.push([m[1], Number(m[2]), stripWholeFileNote(m[3])]);
   }
   return out;
 }
@@ -72,14 +83,25 @@ if (process.argv.includes('--self-test')) {
     bad++;
   }
   const whole = formatFinding('package.json', null, 'the address is gone');
+  if (!whole.startsWith(`package.json:0  ${WHOLE_FILE_NOTE}`)) {
+    console.log(`SELF-TEST FAIL: a whole-file finding must print line 0 and say the position is unknown before the objection: ${whole}`);
+    bad++;
+  }
   const gotWhole = parse(whole);
-  if (!gotWhole.length || gotWhole[0][1] !== 0 || !gotWhole[0][2].includes(WHOLE_FILE_NOTE)) {
-    console.log(`SELF-TEST FAIL: a whole-file finding must print line 0 and say the position is unknown: ${whole}`);
+  if (!gotWhole.length || gotWhole[0][1] !== 0 || gotWhole[0][2] !== 'the address is gone') {
+    console.log(`SELF-TEST FAIL: a whole-file finding must parse as line 0 with the note stripped: ${JSON.stringify(gotWhole)}`);
+    bad++;
+  }
+  // The planted case for the day the note moved: the base tree's log was written with the note last,
+  // this tree writes it first, and both must be the same finding or a pre-existing defect reads as new.
+  const oldFormat = parse(`package.json:0  the address is gone ${WHOLE_FILE_NOTE}`);
+  if (!oldFormat.length || oldFormat[0][0] !== gotWhole[0][0] || oldFormat[0][2] !== gotWhole[0][2]) {
+    console.log(`SELF-TEST FAIL: the note moved and the same finding now reads as two: ${JSON.stringify(oldFormat)} vs ${JSON.stringify(gotWhole)}`);
     bad++;
   }
   let refused = false;
   try { emitShaped('  NEW tools/ci/x.sh:12  a bound is fixed'); } catch { refused = true; }
   if (!refused) { console.log('SELF-TEST FAIL: emitShaped accepted a line that is not the shape'); bad++; }
   if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) wrong`); process.exit(1); }
-  console.log('SELF-TEST PASS: the six shape cases behave, emit and parse agree in both directions, a whole-file finding prints line 0 and says so, and a pre-built line that is not the shape is refused');
+  console.log('SELF-TEST PASS: the six shape cases behave, emit and parse agree in both directions, a whole-file finding prints line 0 with the note in front of the objection, the old and new spellings are one identity, and a pre-built line that is not the shape is refused');
 }
