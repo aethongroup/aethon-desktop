@@ -96,7 +96,7 @@ function documentProblems(doc, got) {
      - the build id the row carries appears in the file's name, so the file a person downloads is the build
        the document is about;
      - and the file answers, which readAsset already settles. */
-function webDocumentProblems(doc, row) {
+function webDocumentProblems(doc, row, product) {
   const problems = [];
   const url = String((doc && (doc.apk || doc.url)) || '');
   const file = String((doc && doc.file) || url.split('/').pop() || '');
@@ -111,7 +111,12 @@ function webDocumentProblems(doc, row) {
   }
   if (tag && rowTag && tag !== rowTag) problems.push(`it names tag ${tag} while the feed row serves ${rowTag}`);
   if (rowFile && file !== rowFile) problems.push(`it names file ${file} while the feed row serves ${rowFile}`);
-  if (build && file && !file.includes(build)) {
+  /* The build id is written with the product in front on some rows (forge-vf17b3cd) and bare on others
+     (v1a50dd0), so the comparison is on the digest the two share: strip a leading v and a leading
+     "<product>-", and ask whether what is left appears in the file name. */
+  const slug = String(product || doc.product || row.product || '').replace(/[^a-z0-9-]/gi, '');
+  const buildCore = build.replace(/^v/, '').replace(slug ? new RegExp('^' + slug + '-', 'i') : /(?!)/, '');
+  if (buildCore && file && !file.includes(buildCore)) {
     problems.push(`the row's build is ${build} and the file it names is ${file} - the file a person downloads is not the build this document describes`);
   }
   return problems;
@@ -256,7 +261,12 @@ for (const label of EXPECTED) {
   for (const [plat, row] of Object.entries(feedRows[slug].rows)) {
     let r;
     try {
-      r = await getJson(`${WORKER}/version/${slug}/${plat}?cb=${cb}`);
+      /* refresh=1 as well as the cache-buster: the worker caches the generated document, and this check
+         runs seconds after that document was deployed. On 2026-12-16 it read IDENT/web as 5f6635293e70
+         from the previous document while the feed it had just read carried 2.2.52 - the check was
+         measuring the worker's cache and calling it a disagreement between endpoints. deploy-prism.sh
+         asks the same route the same way. */
+      r = await getJson(`${WORKER}/version/${slug}/${plat}?refresh=1&cb=${cb}`);
     } catch (e) {
       couldNotRun.push(`COULD-NOT-RUN: /version/${slug}/${plat} could not be read (${e.message})`);
       continue;
@@ -278,7 +288,7 @@ for (const label of EXPECTED) {
     if (doc.apk || doc.url) {
       const assetUrl = doc.apk || doc.url;
       const got = await readAsset(assetUrl);
-      const problems = plat === 'web' ? webDocumentProblems(doc, row) : documentProblems(doc, got);
+      const problems = plat === 'web' ? webDocumentProblems(doc, row, slug) : documentProblems(doc, got);
       for (const problem of problems) {
         fails.push(`FAIL document ${label}/${plat}: ${problem}`);
       }
@@ -328,7 +338,7 @@ if (fails.length) {
      had. Two people spent that evening hunting a shared helper across a hundred documents. A gate that
      cannot say how bad it is sends its reader to run it by hand. */
   const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
-  const named = fails.map((l) => ((l.match(/^(?:FAIL page: no row for|FAIL document) ([^:]+?)(?:,|:|$)/) || [, '?'])[1] || '?').trim());
+  const named = fails.map((l) => ((l.match(/^(?:FAIL page: no row for|FAIL document|FAIL version) ([^:]+?)(?:,|:|$)/) || [, '?'])[1] || '?').trim());
   console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`);
   process.exit(1);
 }
