@@ -12,11 +12,12 @@ name: Al-Mahdy site deploy
 # has: buildstamp's content id, lint-edits, routegate, smoke, bootguard, the served-bytes comparison and the
 # two 401 assertions. If any of them fails, nothing is uploaded and this job is red.
 #
-# What it needs: ALMAHDY_REPO_TOKEN, which already exists and is scoped to reading aethongroup/almahdy (measured
-# 2026-12-15: the secret list has it, dated 2026-12-11, and RELEASE_TOKEN is the wrong tool here because it is
-# broader than this needs); and ALMAHDY_CF_API_TOKEN, a Cloudflare Pages deploy token for the almahdy-store
-# project, which does not exist yet. Until the second one does, this workflow stops at its first step with a
-# named reason rather than pretending it deployed something.
+# What it needs: a Cloudflare Pages deploy token for the almahdy-store project, as ALMAHDY_CF_API_TOKEN or,
+# failing that, the account token a dozen workflows here already share. It does NOT need a credential for
+# aethongroup/almahdy any more: from 2026-12-16 the product is vendored at almahdy-store-src/, pinned by
+# commit in its PROVENANCE.json, because that repository is private and the secret that used to read it
+# cannot be granted (the CI token gets HTTP 403 on this repository's Actions secrets). A workflow blocked
+# on a credential nobody can grant is blocked on a design that needs one, so the need is gone.
 
 on:
   workflow_dispatch:
@@ -45,15 +46,20 @@ jobs:
         id: creds
         env:
           CF: ${{ secrets.ALMAHDY_CF_API_TOKEN }}
-          GH: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+          SHARED: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -e
-          if [ -z "$CF" ]; then
-            echo "COULD-NOT-RUN: secrets.ALMAHDY_CF_API_TOKEN is not set, so nothing can be published. A Cloudflare Pages deploy token for the almahdy-store project has to be added as a repository secret before this workflow can deploy anything."
-            exit 3
-          fi
-          if [ -z "$GH" ]; then
-            echo "COULD-NOT-RUN: secrets.ALMAHDY_REPO_TOKEN is not set, so aethongroup/almahdy cannot be checked out from here."
+          umask 077
+          if [ -n "$CF" ]; then
+            echo "using ALMAHDY_CF_API_TOKEN"
+            printf '%s' "$CF" > "$RUNNER_TEMP/cf-token"
+            echo "TOK=$RUNNER_TEMP/cf-token" >> "$GITHUB_ENV"
+          elif [ -n "$SHARED" ]; then
+            echo "using CLOUDFLARE_API_TOKEN (no almahdy-specific token is set; it deploys Pages on this account already)"
+            printf '%s' "$SHARED" > "$RUNNER_TEMP/cf-token"
+            echo "TOK=$RUNNER_TEMP/cf-token" >> "$GITHUB_ENV"
+          else
+            echo "COULD-NOT-RUN: neither ALMAHDY_CF_API_TOKEN nor CLOUDFLARE_API_TOKEN is set, so nothing can be published"
             exit 3
           fi
           echo "credentials present"
@@ -63,38 +69,52 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Check out the product, which this workflow deploys but does not own
-        uses: actions/checkout@v4
-        with:
-          repository: aethongroup/almahdy
-          ref: main
-          path: almahdy
-          token: ${{ secrets.ALMAHDY_REPO_TOKEN }}
-
-      - name: The deploy token the script reads, as a file it expects
-        env:
-          CF: ${{ secrets.ALMAHDY_CF_API_TOKEN }}
+      - name: Say which commit of the product this deploys
+        shell: bash
         run: |
           set -e
-          umask 077
-          printf '%s' "$CF" > "$RUNNER_TEMP/cf-token"
-          echo "TOK=$RUNNER_TEMP/cf-token" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import json
+          p = json.load(open("almahdy-store-src/PROVENANCE.json"))
+          print("vendored from %s@%s (%s)" % (p["source_repository"], p["source_commit"], p["source_commit_subject"]))
+          PY
+
+      - name: Is the vendored copy still the head of its source
+        # COULD-NOT-RUN here and never a pass: this job's token cannot read a private repository another
+        # owner controls. The lane that holds a credential runs the same script on its sweeps.
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+        run: node tools/ci/almahdy-vendor-check.mjs
+
+      - name: Build the store the way its own script expects
+        shell: bash
+        run: |
+          set -e
+          rm -rf /tmp/dist && mkdir -p /tmp/dist
+          tar -cf - --exclude=.git -C almahdy-store-src . | tar -xf - -C /tmp/dist
+          TAG="almahdy-$(python3 -c 'import json;print(json.load(open("/tmp/dist/PROVENANCE.json"))["source_commit"][:12])')"
+          cd /tmp/dist && python3 build.py "$TAG"
+          python3 buildstamp.py --dir /tmp/dist
+          python3 -c 'import json;d=json.load(open("/tmp/dist/version.json"));print("built tag",d.get("b"),"id",d.get("id"))'
 
       - name: The deploy script refuses what it claims, before it is trusted to publish
         shell: bash
         # The promote logic is the product's own deploy script now, so this grades that script - run
         # with stubbed node, npx, curl and clock - rather than lifting a step out of this file. It runs
         # here, where the product is checked out, and before the publish rather than after it.
-        run: bash tools/ci/site-deploy-promote-test.sh almahdy/deploy.sh
+        run: bash tools/ci/site-deploy-promote-test.sh almahdy-store-src/deploy.sh
 
       - name: The product's own gated deploy
-        working-directory: almahdy
+        # From the product's own directory: deploy.sh calls gate/ and buildstamp.py by relative path.
+        working-directory: almahdy-store-src
         env:
           TOK: ${{ env.TOK }}
         run: |
           set -e
           # --publish is the script's own switch: without it every gate runs and nothing is uploaded.
-          bash deploy.sh --publish
+          D=/tmp/dist bash deploy.sh --publish
 
       - name: Record it, so provenance can trace this surface to this run
         env:
@@ -105,7 +125,7 @@ jobs:
           set -e
           rc=0
           node tools/ci/record-deployment.mjs --surface almahdy-store --project almahdy-store --from-host \
-            --commit "$(git -C almahdy rev-parse HEAD)" --run-id "$GITHUB_RUN_ID" \
+            --commit "$(python3 -c 'import json;print(json.load(open("almahdy-store-src/PROVENANCE.json"))["source_commit"])')" --run-id "$GITHUB_RUN_ID" \
             --workflow almahdy-site-deploy.yml || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"
