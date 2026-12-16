@@ -49,13 +49,86 @@ def digest(url):
     return n, h.hexdigest()
 
 
-def main():
+def st_ok(name, rc):
+    print("PASS self-test: %s -> exit %d, and it said why" % (name, rc))
+
+
+def st_bad(name, rc, want, out):
+    print("SELF-TEST FAIL %s: exit %d, wanted %d" % (name, rc, want))
+    print("\n".join("    " + l for l in out.splitlines()))
+
+
+def self_test():
+    """Every refusal, and the pass, exercised against a feed and a door this test writes itself.
+
+    A fixture here is a local feed file and a local door file: the property being proved is the comparison,
+    not the network, and a case that needed datum-dl.pages.dev would be a case that goes red when the site
+    is down rather than when the check is wrong.
+    """
+    import contextlib
+    import io
+    import os
+    import tempfile
+
+    n = bad = 0
+
+    def case(name, feed, want_rc, want_text):
+        nonlocal n, bad
+        d = tempfile.mkdtemp(prefix="feed-bytes-")
+        fp = os.path.join(d, "feed.json")
+        with open(fp, "w", encoding="utf-8") as fh:
+            json.dump(feed(d) if callable(feed) else feed, fh)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["--feed", "file://" + fp, "--quiet"])
+        out = buf.getvalue()
+        n += 1
+        if rc != want_rc or want_text not in out:
+            bad += 1
+            st_bad(name, rc, want_rc, out)
+        else:
+            st_ok(name, rc)
+
+    def payload(d):
+        """A door file and a row that describes it exactly."""
+        f = os.path.join(d, "LUCID-1.0.apk")
+        with open(f, "wb") as fh:
+            fh.write(b"the bytes a person downloads")
+        import hashlib as _h
+        h = _h.sha256(b"the bytes a person downloads").hexdigest()
+        return (f, len(b"the bytes a person downloads"), h)
+
+    def feed_with(d, size_delta=0, sha=None, door=None):
+        f, size, real = payload(d)
+        return {"generated": "2026-12-16T00:00:00Z",
+                "products": {"lucid": {"platforms": {"android": {
+                    "state": "build", "door": door or ("file://" + f), "file": "LUCID-1.0.apk",
+                    "size": size + size_delta, "sha256": sha or real}}}}}
+
+    case("a row that serves exactly the bytes it states passes", feed_with, 0, "PASS: 1 row(s)")
+    case("a row whose size is wrong is a disagreement, naming the row",
+         lambda d: feed_with(d, size_delta=1), 1, "DISAGREES: lucid/android")
+    case("a row whose sha256 is wrong is a disagreement",
+         lambda d: feed_with(d, sha="0" * 64), 1, "DISAGREES: lucid/android")
+    case("a door that does not serve is not a green",
+         lambda d: feed_with(d, door="file:///nonexistent/door.apk"), 3, "NOT A GREEN")
+    case("a feed with no stamp is could-not-run", {"products": {}}, 3, "without a stamp")
+    if bad:
+        print("SELF-TEST FAILED: %d of %d case(s) did not behave" % (bad, n))
+        return 1
+    print("SELF-TEST PASS: %d cases - a row that matches its door passes, a wrong size and a wrong sha256 each "
+          "disagree by name, a door that does not serve is not a green, and a feed with no stamp is "
+          "could-not-run" % n)
+    return 0
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--products", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--feed", default=FEED, help="feed URL; a fixture can point this at a local file")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     only = {p.strip() for p in a.products.split(",") if p.strip()}
     try:
         feed = get_feed(a.feed)
@@ -109,4 +182,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        sys.exit(self_test())
     sys.exit(main())

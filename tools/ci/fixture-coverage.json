@@ -1192,6 +1192,18 @@
    "refusals": 4,
    "state": "cases"
   },
+  "tools/release/feed-bytes-verify.py": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "6bd4ee8cd7e5c79a",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
+  },
   "tools/release/feed-readback.mjs": {
    "cases": 11,
    "covered": [],
@@ -1948,6 +1960,18 @@
    "refusals": 8,
    "region": "949ce63a12c7bd27",
    "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/require-gate-store-run.sh": {
+   "backed": null,
+   "cases": 10,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 26,
+   "region": "110fc86e4b6ed34d",
+   "state": "cases",
+   "unbacked_delegations": [],
    "unreadable": []
   },
   "tools/release/returning-user.mjs": {

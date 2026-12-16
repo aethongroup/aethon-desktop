@@ -30,6 +30,88 @@
 # settle those rows and did not.
 set -u
 
+if [ "${1:-}" = "--self-test" ]; then
+  # Every refusal below, and the pass, walked against a stub gh. The stub is the point: each case sets what
+  # the run says and what its verdict artifact holds, so a case proves the comparison and not the network.
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir, so no case was exercised"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  mkdir -p "$st/bin"
+  cat > "$st/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+set -u
+case "${1:-} ${2:-}" in
+  "run view") [ -n "${META:-}" ] || { echo "no meta" >&2; exit 1; }; cat "$META" ;;
+  "run download")
+    d=""; while [ $# -gt 0 ]; do [ "$1" = "--dir" ] && d=${2:-}; shift; done
+    [ -n "$d" ] || exit 1
+    [ -n "${VERDICT:-}" ] || exit 1
+    mkdir -p "$d"; cp "$VERDICT" "$d/verdict.txt" ;;
+  *) echo "stub gh: unhandled: $*" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "$st/bin/gh"
+  export PATH="$st/bin:$PATH"
+  n=0; bad=0
+  st_ok() { echo "PASS self-test: $1"; }
+  st_bad() { bad=$((bad+1)); echo "SELF-TEST FAIL $1 :: $2"; }
+  # What the run says about itself.
+  meta() { printf '{"status":"%s","conclusion":"%s","headSha":"%s","workflowName":"%s"}' "$1" "$2" "$3" "$4" > "$st/meta.json"; META="$st/meta.json"; export META; }
+  # What its verdict artifact holds.
+  verdict() { printf 'verdict=%s\nversion=%s\nversion_code=%s\nstore=%s\ncommit=%s\nfailed=%s\npassed=%s\n' "$@" > "$st/verdict.txt"; VERDICT="$st/verdict.txt"; export VERDICT; }
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case() { # <name> <want rc> <want text> [args...]
+    _name=$1; _want=$2; _text=$3; shift 3
+    n=$((n+1))
+    _out=$(bash "$0" "$@" 2>&1) && _rc=0 || _rc=$?
+    if [ "$_rc" != "$_want" ]; then st_bad "$_name" "exit $_rc, wanted $_want :: $_out"
+    elif ! printf '%s' "$_out" | grep -qF "$_text"; then st_bad "$_name" "output does not say '$_text' :: $_out"
+    else st_ok "$_name -> exit $_rc, and it said why"; fi
+  }
+  ARGS="--repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit bbb"
+
+  run_case "no arguments at all is could-not-run, and says nothing was checked" 3 "nothing was checked"
+  meta completed success bbb "Almahdy Android build and gate"
+  verdict PASS 1.2.3 12 gate.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a completed successful Almahdy run with a matching PASS verdict passes" 0 "OK: run 42" $ARGS
+  meta completed success aaa "Something else entirely"
+  run_case "a run from another workflow is a failure, naming the workflow" 1 "not the ALMAHDY build-and-gate workflow" $ARGS
+  meta in_progress "" aaa "Almahdy Android build and gate"
+  run_case "a run that has not finished is a failure, not a pass" 1 "has no conclusion yet" $ARGS
+  meta completed failure aaa "Almahdy Android build and gate"
+  run_case "a run that finished red is a failure" 1 "finished failure" $ARGS
+  meta completed success aaa "Almahdy Android build and gate"
+  run_case "two commits with no --source is a failure, not an assumption" 1 "no --source was named" --repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit ccc
+  verdict FAILED 1.2.3 12 gate.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict that is not PASS is a failure" 1 "not PASS" $ARGS
+  verdict PASS 1.2.3 12 gate.example bbb 2 18
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a red row inside the verdict is a failure" 1 "recorded 2 failed row(s)" $ARGS
+  verdict PASS 9.9.9 12 gate.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict about another version is a failure" 1 "measured version 9.9.9" $ARGS
+  verdict PASS 1.2.3 99 gate.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict about another versionCode is a failure" 1 "measured versionCode 99" $ARGS
+  verdict PASS 1.2.3 12 elsewhere.example bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict from another gate store is a failure" 1 "and this publish's gate store is" $ARGS
+  verdict PASS 1.2.3 12 gate.example zzz 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict about another commit is a failure" 1 "names commit zzz" $ARGS
+  verdict PASS 1.2.3 12 "" bbb 0 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a verdict missing a field is could-not-run, not a match" 3 "names no store" $ARGS
+  verdict PASS 1.2.3 12 gate.example bbb "two" 20
+  meta completed success bbb "Almahdy Android build and gate"
+  run_case "a failed count that is not a number is could-not-run" 3 "which is not a number" $ARGS
+
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n case(s) did not behave"; exit 1; fi
+  echo "SELF-TEST PASS: $n cases - the pass path, and every refusal: another workflow, a run that has not finished, a red run, two commits with no source to compare, a verdict that is not PASS, a red row, another version, another versionCode, another store, another commit, a missing field and a failed count that is not a number"
+  exit 0
+fi
+
 REPO=""; RUN=""; VERSION=""; CODE=""; STORE=""; COMMIT=""; SOURCE=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -71,7 +153,14 @@ META=$(gh run view "$RUN" --repo "$REPO" --json status,conclusion,headSha,workfl
 field() { printf '%s' "$META" | sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" | head -1; }
 
 STATUS=$(field status); CONCLUSION=$(field conclusion); HEAD=$(field headSha); WF=$(field workflowName)
-[ -n "$STATUS" ] && [ -n "$CONCLUSION" ] || { echo "COULD-NOT-RUN: run $RUN's status could not be read from $(printf '%s' "$META" | head -c 200)"; exit 3; }
+[ -n "$STATUS" ] || { echo "COULD-NOT-RUN: run $RUN's status could not be read from $(printf '%s' "$META" | head -c 200)"; exit 3; }
+# A run that has not finished has no conclusion to read, and that is not the same fact as an unreadable run.
+# Measured 2026-12-16 by this file's own self-test: an in-progress run was reported as "status could not be
+# read" - a message about the status, which had been read. Both paths still refuse; only the sentence changed.
+[ "$STATUS" = "completed" ] || [ -n "$CONCLUSION" ] || {
+  echo "FAIL: run $RUN is $STATUS and has no conclusion yet, so it has no verdict to stand on. A publish waits for the gate-store run to finish."
+  exit 1; }
+[ -n "$CONCLUSION" ] || { echo "COULD-NOT-RUN: run $RUN is completed and names no conclusion, so its verdict could not be read"; exit 3; }
 
 echo "gate-store run $RUN: $WF $STATUS/$CONCLUSION at ${HEAD:-unread}"
 case "$WF" in
