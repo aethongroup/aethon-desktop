@@ -177,15 +177,30 @@ def attach(pkg="app.sentrix", local_port=9333):
 PRESS_JS = """
 (() => {
   const want = %s;
-  const norm = s => (s || '').replace(/\\s+/g, ' ').trim().toLowerCase();
-  const els = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li, div, span')];
-  const hits = els.filter(e => norm(e.textContent) === want && e.offsetParent !== null);
-  if (!hits.length) return {ok: false, reason: 'no element whose own text is ' + JSON.stringify(want)};
-  const e = hits.sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height
-                              - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0];
-  e.scrollIntoView({block: 'center'});
-  e.click();
-  return {ok: true, tag: e.tagName, cls: e.className || '', text: norm(e.textContent)};
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const vis = e => e.offsetParent !== null;
+  const els = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li, div, span, label')];
+  const smaller = list => list.sort((a, b) => {
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    return ra.width * ra.height - rb.width * rb.height;
+  })[0];
+  // Three rules, in order, and the report says which one answered.
+  //   1. the element's own text is exactly the label
+  //   2. its accessible name is exactly the label (aria-label, or title)
+  //   3. its own text STARTS with the label and carries only a short tail - a tab with a count, such as
+  //      "Templates 12". Rule 1 missed every tab on the 20:14 run because of tails like that, and the
+  //      accessible tree reported the same tabs with zero area, so bounds were not an alternative.
+  const exact = els.filter(e => vis(e) && norm(e.textContent) === want);
+  if (exact.length) { const e = smaller(exact); e.scrollIntoView({block:'center'}); e.click();
+    return {ok: true, rule: 'exact text', tag: e.tagName, text: norm(e.textContent)}; }
+  const aria = els.filter(e => vis(e) && (norm(e.getAttribute('aria-label')) === want || norm(e.title) === want));
+  if (aria.length) { const e = smaller(aria); e.scrollIntoView({block:'center'}); e.click();
+    return {ok: true, rule: 'accessible name', tag: e.tagName, text: norm(e.getAttribute('aria-label') || e.title)}; }
+  const lead = els.filter(e => { const t = norm(e.textContent);
+    return vis(e) && t.startsWith(want) && (t.length - want.length) <= 6; });
+  if (lead.length) { const e = smaller(lead); e.scrollIntoView({block:'center'}); e.click();
+    return {ok: true, rule: 'text with a short tail', tag: e.tagName, text: norm(e.textContent)}; }
+  return {ok: false, reason: 'no element whose own text, accessible name or short-tail text is ' + JSON.stringify(want)};
 })()
 """
 

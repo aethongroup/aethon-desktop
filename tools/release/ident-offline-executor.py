@@ -29,6 +29,7 @@ Exit: 0 the four steps were driven and each has a verdict (findings included, wh
 """
 import contextlib
 import importlib.util
+import traceback
 import io
 import os
 import re
@@ -167,6 +168,7 @@ class Proof:
         print("  before: %s" % before)
         self.f.capture(self.out, "%s-1-before" % name)
         self.log_clear()
+        presses_before = len(self.press_log)
         # The driver's fail() writes its reason to stderr and exits with a code, so catching the exit alone
         # reports "refused: 1" - which is what the 13:47 run did on all four steps, and it cost the answer
         # that run existed to produce. The reason is captured here and carried into the table.
@@ -179,7 +181,7 @@ class Proof:
             why = why.replace("FAIL: ", "", 1) if why.startswith("FAIL:") else why
             why = why or "the driver exited %s without saying why" % e
             print("  COULD-NOT-RUN: %s" % why)
-            self.rows.append((name, "COULD-NOT-RUN", why[:300], before, ""))
+            self.rows.append((name, "COULD-NOT-RUN", why[:300], before, "", self.press_log[presses_before:]))
             return False
         time.sleep(2.0)
         xml = self.f.dump()
@@ -189,6 +191,7 @@ class Proof:
         except Exception as e:
             print("  assertion raised: %r" % e)
         after = self.net_lines(name + "-after")
+        used = self.press_log[presses_before:]
         slice_text = self.log_slice(name)
         self.f.capture(self.out, "%s-2-after" % name)
         verdict = classify(done, slice_text)
@@ -197,8 +200,10 @@ class Proof:
             hit = [ln for ln in slice_text.splitlines() if NET_FAILURE.search(ln)]
             detail = (hit[0].strip()[:160] if hit else "a network failure appears in the slice")
         print("  after:  %s" % after)
+        if used:
+            print("  presses: %s" % ", ".join("%r by %s" % (l, r) for l, r in used))
         print("  %s: %s%s" % (name, verdict, (" - " + detail) if detail else ""))
-        self.rows.append((name, verdict, detail, before, after))
+        self.rows.append((name, verdict, detail, before, after, used))
         return done
 
     # --- the report -------------------------------------------------------------------------------------
@@ -207,22 +212,82 @@ class Proof:
         with open(path, "w") as f:
             f.write("# IDENT offline executor proof\n\n")
             f.write("Device: %s\n\n" % boot)
-            f.write("| step | verdict | evidence | connectivity before | connectivity after |\n")
-            f.write("| --- | --- | --- | --- | --- |\n")
-            for name, verdict, detail, before, after in self.rows:
-                f.write("| %s | **%s** | %s | %s | %s |\n"
-                        % (name, verdict, detail or "-", before, after))
+            f.write("| step | verdict | evidence | pressed | connectivity before | connectivity after |\n")
+            f.write("| --- | --- | --- | --- | --- | --- |\n")
+            near = []
+            for name, verdict, detail, before, after, used in self.rows:
+                presses = ", ".join("%s (%s)" % (l, r) for l, r in (used or [])) or "-"
+                f.write("| %s | **%s** | %s | %s | %s | %s |\n"
+                        % (name, verdict, detail or "-", presses, before, after))
+                for label, rule in (used or []):
+                    if rule == "text with a short tail":
+                        near.append("%s pressed %r by a near-match (%s)" % (name, label, rule))
+            if near:
+                f.write("\n**Near-matches:** " + "; ".join(near) + ". A press that answered on a short-tail "
+                        "match can land on a different screen than the label names, so a verdict in that row "
+                        "is about whatever that screen was, not necessarily the step it is labelled with.\n")
+            f.write("\nThe app has not been given a chance to answer until a row carries a verdict other than "
+                    "COULD-NOT-RUN. A refusal here is a statement about this harness, not about the product.\n")
             f.write("\nPer-step evidence in this directory: `net-<step>-before.txt`, `net-<step>-after.txt`, "
                     "`log-<step>.txt` (full), `log-<step>-app.txt` (filtered), and the before/after frames.\n")
             f.write("\nA step marked COULD-NOT-RUN was not measured. It is not a pass and it is not a finding "
                     "about the app: it means this harness could not drive or read that step on this build.\n")
         print("\nreport: %s" % path)
-        for name, verdict, _, _, _ in self.rows:
+        for name, verdict, *_ in self.rows:
             print("  %-16s %s" % (name, verdict))
         return path
 
 
 def main():
+    """A run that dies must still leave a report.
+
+    The 19:19 run on 16 Dec raised before write_report and the job summary said only "the run produced no
+    ev/executor.md, so no step has a verdict" - true, and useless to whoever reads it next. The traceback is
+    kept, and a report is written with the harness as the step that failed, so the artifact always says what
+    happened.
+    """
+    outdir = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[1].startswith("--") else None
+
+    class Tee(io.StringIO):
+        """Keep what the driver said while still showing it: the FAIL line is the only account of a run that
+        died before a step, and it used to go straight to the job log where nobody read it."""
+        def write(self, s):
+            sys.__stderr__.write(s)
+            return super().write(s)
+
+    captured = Tee()
+    real_stderr = sys.stderr
+    sys.stderr = captured
+    try:
+        return _main()
+    except SystemExit:
+        said = " ".join(captured.getvalue().split()).strip()
+        if outdir and not os.path.exists(os.path.join(outdir, "executor.md")):
+            p = Proof(None, outdir)
+            p.rows.append(("harness", "COULD-NOT-RUN",
+                           "the driver exited before the first step: %s" % (said[-300:] or "it said nothing"),
+                           "", "", []))
+            p.write_report("(the run ended before the device was described)")
+        raise
+    except Exception:
+        tb = traceback.format_exc()
+        sys.stderr.write(tb)
+        if not outdir:
+            return 1
+        os.makedirs(outdir, exist_ok=True)
+        with open(os.path.join(outdir, "traceback.txt"), "w") as f:
+            f.write(tb)
+        p = Proof(None, outdir)
+        p.rows.append(("harness", "COULD-NOT-RUN",
+                       "the driver raised: %s (full traceback in traceback.txt)" % tb.strip().splitlines()[-1][:200],
+                       "", "", []))
+        p.write_report("(the run ended before the device was described)")
+        return 1
+    finally:
+        sys.stderr = real_stderr
+
+
+def _main():
     if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
         return self_test()
     if len(sys.argv) < 3:
@@ -293,9 +358,16 @@ def main():
             # A refusal has to say what the page did show, or the next run is another guess. The 18:26 run
             # named the missing label and nothing else; the page's own text is one call away and is what
             # tells a wrong label from a screen that never loaded.
+            # The page's SHORT LINES, not its first 400 characters. The 20:14 run reported the page as
+            # "IDENT console Connect English عربي Afrikaans ..." - the language list - because that is what
+            # fills the opening characters, while the tab row it was looking for sat further down the same
+            # page. A refusal that quotes the wrong end of the page reads as evidence that the control is
+            # absent when it is only out of frame.
             seen = ""
             try:
-                seen = " ".join((wv.page_text(sock) or "").split())[:400]
+                lines = [l.strip() for l in (wv.page_text(sock) or "").splitlines()]
+                short = [l for l in lines if 0 < len(l) <= 40]
+                seen = " | ".join(short[:30])
             except Exception as e:
                 seen = "the page could not be read back: %r" % e
             frames.fail("the page has no control whose own text is %r (%s), so this step was never asked. "
