@@ -141,13 +141,20 @@ for (const [name, spec] of Object.entries(products)) {
        that do not have an id. The ref lives only in this throwaway work tree, names the commit this run is
        measuring, and goes away with it. */
     execFileSync('git', ['-C', work, 'update-ref', `refs/remotes/origin/fleet-measured-${name}`, 'HEAD'], { stdio: 'pipe' });
-    const tree = join(work, web.dir);
+    const tree = join(work, (web.derive_from || web.dir));
     /* The work tree must be clean before anything is stamped. A fresh work tree at HEAD is clean by
        construction, but saying so is what keeps this check about the commit rather than about the machine:
        if a step ever leaves a file behind, the next measurement is of that file. */
     const dirty = execFileSync('git', ['-C', work, 'status', '--porcelain'], { encoding: 'utf8' }).trim();
     if (dirty) throw new Error(`the work tree at ${work} is not clean before stamping, so what this measures is the machine and not the commit: ${dirty.split('\n')[0]}`);
     const idFile = join(tree, web.build.file);
+    /* A carrier that the build writes rather than the tree carrying is not in this tree, and there is nothing
+       here to stamp. The room's version/web.json is written by build.sh from the tree it derived - deploy/public
+       is generated and gitignored - so reading a stamped file back would measure build.sh instead of the id.
+       Its properties are measured on the derivation itself: derived twice is the same id, one byte of content
+       moves it, and an untracked file does not. */
+    const carrierInTree = existsSync(idFile);
+    const readBack = () => (carrierInTree ? idFromFile(name, idFile) : derive());
     /* A product whose id is content-addressed is asked for the derivation, not for whatever value its
        service worker happens to hold: the value in the file is what the stamp wrote, so reading it back
        proves the stamp ran and proves nothing about whether the id follows the content. products.json's
@@ -157,11 +164,12 @@ for (const [name, spec] of Object.entries(products)) {
     const derived = contentAddressed ? derive() : idFromFile(name, idFile);
     row.id = derived;
 
-    stamp(name, tree, row.id);
-    const first = idFromFile(name, idFile);
-    stamp(name, tree, row.id);
-    const second = idFromFile(name, idFile);
+    if (carrierInTree) stamp(name, tree, row.id);
+    const first = readBack();
+    if (carrierInTree) stamp(name, tree, row.id);
+    const second = readBack();
     row.idempotent = first === second && first === row.id ? 'yes' : `no (${row.id} -> ${first} -> ${second})`;
+    if (!carrierInTree) row.carrier = `no carrier in ${web.derive_from || web.dir} (${web.build.file} is written by the build), so the id was measured by deriving it twice rather than by reading a stamp back`;
 
     const target = biggestShippedJs(tree);
     if (!target) row.why = 'no shipped .js/.css/.html to change';
@@ -210,7 +218,7 @@ for (const r of rows) {
   if (!ok && claims) failed++;
   if (!ok && !claims) typed++;
   const label = ok ? 'ok  ' : (claims ? 'FAIL' : 'typed');
-  console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}   untracked file leaves it: ${r.untracked === undefined ? 'not run' : r.untracked}${r.why ? '   ' + r.why : ''}`);
+  console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}   untracked file leaves it: ${r.untracked === undefined ? 'not run' : r.untracked}${r.carrier ? '   ' + r.carrier : ''}${r.why ? '   ' + r.why : ''}`);
 }
 if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
 if (away) console.log(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
@@ -238,5 +246,11 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   } catch (e) { /* a missing summary file is not a finding about a product */ }
 }
 /* 1 is a finding about a product; 3 is a run that could not measure one. Different numbers because they
-   route differently: a red goes to the product's lane, a 3 goes to whoever broke the checkout. */
-process.exit(failed ? 1 : (unmeasured ? 3 : 0));
+   route differently: a red goes to the product's lane, a 3 goes to whoever broke the checkout.
+   A row whose stamp never ran is counted as failed when the product claims a content-addressed id, and that is
+   what made run 49848230378 red on 2026-12-16 - the cause was this check being pointed at the generated
+   deploy/public instead of app/, so the derivation refused and all three of the row's columns read "not run".
+   For a product that does NOT claim one, a refusal used to be printed and passed, which is the same silence in
+   a smaller place; counting refusals here closes it. */
+const refusedRows = rows.filter((r) => !r.away && !r.unmeasured && r.idempotent === 'not run');
+process.exit(failed ? 1 : (unmeasured || refusedRows.length ? 3 : 0));
