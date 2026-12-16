@@ -48,11 +48,19 @@ on:
     inputs:
       run_id:
         description: 'the deploy run to record (workflow_dispatch only)'
-        required: true
+        # Not required any more: a dispatch may be asking for the clock's job instead (watch: true), which
+        # records no run at all. A dispatch without a run id and without watch still fails, in the record job,
+        # where the missing run is the thing it names.
+        required: false
         type: string
       surface:
         description: 'the surface that run deployed (e.g. lucid-aethon)'
-        required: true
+        required: false
+        type: string
+      watch:
+        description: 'run the clock''s job now, reading each cross-repository surface from its host'
+        required: false
+        default: 'false'
         type: string
 
 permissions:
@@ -69,7 +77,8 @@ jobs:
   record:
     name: Record the deployment this run made, if the host agrees it did
     # The clock path has no run to record; it has its own job below, which reads the host instead of a run.
-    if: github.event_name != 'schedule'
+    # A dispatch asking for that job says watch: true, and this one stays out of its way.
+    if: github.event_name != 'schedule' && inputs.watch != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -169,7 +178,10 @@ jobs:
   # project this token cannot see - those are named and left alone.
   watch:
     name: Record each surface whose deploy this repository cannot hear
-    if: github.event_name == 'schedule'
+    # The clock, and a dispatch that asks for the clock. GitHub delays scheduled runs by minutes and the
+    # schedule only exists once this file is on the default branch, so the proof of the job must not depend on
+    # waiting for the scheduler: `--field watch=true` runs exactly the same steps.
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.watch == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
