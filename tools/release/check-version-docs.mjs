@@ -206,13 +206,29 @@ try {
 
 let feed = null;
 let build = null;
+/* Bounded re-read, because this runs seconds after the deployment that wrote these two files. The
+   cache-buster defeats the edge cache; it does not defeat the alias, which can answer the previous
+   deployment for a while after an upload - measured 2026-12-16, when this check read a worker's cached
+   document and reported it as a disagreement between endpoints. A read that arrives before the write it
+   is asking about is not a measurement, so it is re-read, with the reason printed once. */
+const readWithRetry = async (url, valid, label) => {
+  let lastErr = null;
+  for (let i = 0; i < 6; i++) {
+    try {
+      const r = await getJson(url);
+      if (valid(r.body)) return r;
+      lastErr = new Error(label + ' carried nothing usable');
+    } catch (e) { lastErr = e; }
+    if (i === 0) console.log(`  ${label} was not readable on the first read (${String(lastErr.message).slice(0, 120)}); re-reading for up to 30s, because this runs seconds after the deployment that wrote it`);
+    await new Promise((res) => setTimeout(res, 5000));
+  }
+  throw lastErr;
+};
 try {
-  const r = await getJson(`${BASE}/build.json?cb=${cb}`);
+  const r = await readWithRetry(`${BASE}/build.json?cb=${cb}`, (b) => b && b.generated, 'build.json');
   build = r.body;
-  if (!build || !build.generated) throw new Error('build.json carried no generated stamp');
-  const f = await getJson(`${BASE}/versions.json?cb=${cb}`);
+  const f = await readWithRetry(`${BASE}/versions.json?cb=${cb}`, (b) => b && b.products, 'versions.json');
   feed = f.body;
-  if (!feed || !feed.products) throw new Error('versions.json carried no products');
 } catch (e) {
   console.log(`COULD-NOT-RUN: the source could not be read (${e.message}), so this run cannot say which generation it judged`);
   process.exit(3);

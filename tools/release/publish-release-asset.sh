@@ -789,3 +789,13 @@ fi
 if [ "${#repair[@]}" -gt 0 ]; then
   gh release upload "$tag" "${repair[@]}" --repo "$repo" --clobber
 fi
+
+# NOTHING IS READ BACK HERE, deliberately, and this line is the statement of that.
+# A release's asset list is written a moment after the bytes land, so a reader that arrives too early finds
+# an empty release: measured 2026-12-16 22:13, prism-web-v626647d was published at 22:12:48 and the servable
+# gate asked at 22:13:07 and reported "has no assets" - the zip and its SHA256SUMS.txt were there seconds
+# later. That read-back belongs to the gate that asks next: assert-published.mjs confirms the release lists
+# every artifact, and since 2026-12-16 it waits up to 90s for the assets of a release younger than its
+# upload before calling it unservable. A confirmation loop was tried in this file and taken out again - it
+# doubled the self-test's runtime and changed the verdict of the release-created-empty case, which exists to
+# prove this file's own refusal. Two writers of one question is how they end up disagreeing.

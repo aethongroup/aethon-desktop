@@ -134,10 +134,17 @@ for (const a of assets) {
 }
 
 for (const r of routes) {
-  let p;
-  try { p = probe(r, false); } catch (e) { fail('route ' + r + ' could not be reached: ' + String(e.message).slice(0, 120)); continue; }
+  let p = null;
+  /* Bounded re-read: a route handed to this script is one a publish step has just moved, and the alias
+     answers the previous deployment for a while after an upload. Six reads over 30s, then the verdict. */
+  for (let i = 0; i < 6; i++) {
+    try { p = probe(r, false); } catch (e) { p = { code: 0, bytes: -1, err: String(e.message).slice(0, 120) }; }
+    if ((p.code === 200 || p.code === 206 || p.code === 302) && p.bytes >= 0) break;
+    if (i === 0) console.log(`  ${r} answered ${p.code || 'nothing'} on the first read; re-reading for up to 30s, because a route a publish step just moved can still be answering the previous deployment`);
+    sleepMs(5000);
+  }
   if ((p.code === 200 || p.code === 206 || p.code === 302) && p.bytes >= 0) ok('route answers ' + p.code + ': ' + r);
-  else fail('route answers ' + p.code + ': ' + r);
+  else fail('route answers ' + (p.code || 'nothing') + ': ' + r + (p.err ? ' (' + p.err + ')' : ''));
 }
 
 console.log(bad ? '\nFAILED: the release is not servable as published' : '\nthe release is published and its bytes answer from outside');
