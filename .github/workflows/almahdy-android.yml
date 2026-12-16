@@ -592,7 +592,7 @@ jobs:
           # || true so a runner with no build-tools fails on the check below with a reason,
           # not on the assignment with none.
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
-          test -n "$AAPT" || { echo "FAIL: no aapt2 under $ANDROID_HOME/build-tools"; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 1; }
+          test -n "$AAPT" || { echo "COULD-NOT-RUN: no aapt2 under $ANDROID_HOME/build-tools, so the APK's resource table could not be read and nothing about the app was measured here. That is a fact about this runner's SDK, not the build."; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 3; }
           if ! "$AAPT" dump badging "$APK" > /tmp/badging.txt 2>/tmp/badging.err; then
             echo "COULD-NOT-RUN: aapt2 could not read the package's badging ($(head -1 /tmp/badging.err)), so nothing on this row is a verdict about the APK"; exit 3
           fi
