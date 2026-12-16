@@ -60,7 +60,7 @@ jobs:
             if [ "$b" = "$BUILD" ]; then commit="$c"; break; fi
           done
           if [ -z "$commit" ]; then
-            echo "COULD-NOT-RUN: no commit in the last 80 that touched web/public/version.json carries build $BUILD, so which source produced what the host serves is unknown and nothing was mirrored"
+            echo "COULD-NOT-RUN: aethon-eon.pages.dev is serving build $BUILD and no commit in the last 80 that touched aethongroup/eon web/public/version.json carries it, so the site is serving a build this repository cannot account for and nothing was mirrored. That is the shape of a deploy no run explains: find what published it before regenerating anything."
             exit 3
           fi
           echo "source commit $commit"
