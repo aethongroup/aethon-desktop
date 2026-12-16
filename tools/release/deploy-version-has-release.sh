@@ -115,7 +115,7 @@ check() {  # check <tree>; 0 or 3
     if ! gh api "repos/$REPO/releases?per_page=100" --paginate > /tmp/.dvr.json 2>/tmp/.dvr.err; then
       die3 "the release list could not be read ($(tail -1 /tmp/.dvr.err 2>/dev/null)), so whether $tag exists was not measured - nothing is deployed on a guess"
     fi
-    jq -e . /tmp/.dvr.json >/dev/null 2>&1 || die3 "the release list did not come back as JSON, so whether $tag exists was not measured - nothing is deployed on a guess"
+    bash "$(dirname "$0")/jqbody.sh" --file /tmp/.dvr.json . >/dev/null 2>&1 || die3 "the release list did not come back as JSON, so whether $tag exists was not measured - nothing is deployed on a guess"
     # Three states, three answers. A draft is not a downloadable build: if the site served 1.10.15 while its
     # release was a draft, every download link on the page would 404 for the person who tapped it, which is
     # the failure this gate exists to prevent. So a draft is refused and named as what it is, which is a

@@ -163,7 +163,7 @@ judge() { # version tag repo product
     echo "COULD NOT LOOK: the release list could not be read (${_http:-no HTTP status reported}: ${_why:-empty response}), so whether $tag is published was not measured"
     return 3
   fi
-  if ! printf '%s' "$list" | jq -e . >/dev/null 2>&1; then
+  if ! printf '%s' "$list" | bash "$(dirname "$0")/jqbody.sh" . >/dev/null 2>&1; then
     _http=$(printf '%s' "$list" | grep -oE '\(HTTP [0-9]+\)' | head -1)
     echo "COULD NOT LOOK: the release list did not come back as JSON (${_http:-no HTTP status reported}: $(printf '%s' "$list" | head -1 | cut -c1-120)), so whether $tag is published was not measured"
     return 3

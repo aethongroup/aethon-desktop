@@ -25,7 +25,17 @@ test -f "$PJ" || { echo "HARNESS: $PJ is missing, so nothing was compared"; exit
 # entry", which is a gate refusing a product it cannot look at rather than one it caught. The gap is real
 # and it is named: these three declare no desktop tree, so their release number is checked against nothing
 # until products.json says where it lives.
-if ! jq -e --arg p "$P" 'has($p)' "$PJ" >/dev/null; then
+# Three outcomes, and they must not collapse into two. 3 from jqbody means the file was missing or empty,
+# which is a gate that could not look - and this branch used to answer that with SKIP and exit 0, because
+# `jq -e` on an empty file exits 0 and the `!` turned it into "no entry". A products.json that failed to
+# arrive would have been read as a product that declares no desktop tree: a green for a file nobody read.
+_rc=0
+bash "$(dirname "$0")/jqbody.sh" --file "$PJ" --arg p "$P" 'has($p)' >/dev/null 2>&1 || _rc=$?
+if [ "$_rc" = 3 ]; then
+  echo "COULD-NOT-RUN: $PJ is missing or empty, so whether $P declares a desktop tree was not measured. Nothing compared the release number $WANT against a tree."
+  exit 3
+fi
+if [ "$_rc" != 0 ]; then
   echo "SKIP: $PJ has no $P entry, so $P declares no desktop tree and nothing compared the release number $WANT against a tree. Add the product's desktop.dir (or version_from) to $PJ to have this checked."
   exit 0
 fi

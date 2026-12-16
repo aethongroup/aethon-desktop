@@ -140,7 +140,7 @@ for page in 1 2 3 4 5; do
     echo "COULD-NOT-RUN: reading page $page of the releases in $REPO failed: $(head -c 200 "$tmp/err")" >&2
     exit 3
   fi
-  if ! jq -e 'type == "array"' "$tmp/page$page.json" >/dev/null 2>&1; then
+  if ! bash "$(dirname "$0")/jqbody.sh" --file "$tmp/page$page.json" 'type == "array"' >/dev/null 2>&1; then
     echo "COULD-NOT-RUN: page $page of the releases in $REPO is not a JSON array" >&2
     exit 3
   fi
@@ -161,7 +161,7 @@ fi
 # The runs, so a draft can be tied to the run that made it. A failure here is not fatal: it only
 # costs the second class its run id, and those drafts then come out KEPT with a reason.
 gh api "repos/$REPO/actions/runs?per_page=100" > "$tmp/runs.json" 2>/dev/null || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
-jq -e 'type == "object"' "$tmp/runs.json" >/dev/null 2>&1 || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
+bash "$(dirname "$0")/jqbody.sh" --file "$tmp/runs.json" 'type == "object"' >/dev/null 2>&1 || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
 
 # A tag's version is the first -v<digits.dots> in it, not the one at the end: lucid-android-v1.9.95-panel
 # and -v1.9.94-diag carry versions and used to be reported as carrying none, which reads like a finding

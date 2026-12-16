@@ -329,7 +329,7 @@ if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z 
   jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
   echo "version.json: the tree carries the unstamped placeholder, so this deploy writes the product version $PV into it"
 fi
-jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
+bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 # ---- the advertised version must have something a person can install -------------------------------
 # A site deploy is the moment a version becomes a claim: /version.json names it and every download button on
@@ -618,7 +618,7 @@ VJ=""; VJB=""
 # when the retries run out.
 for i in $(seq 1 6); do
   VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
-  printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
+  printf '%s' "$VJ" | bash "$(dirname "$0")/jqbody.sh" . >/dev/null 2>&1 \
     || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
   VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
   [ "$VJB" = "$B" ] && break
