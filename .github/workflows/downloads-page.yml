@@ -2335,7 +2335,12 @@ jobs:
     needs: [deploy, site, edge]
     # Only a run that deployed can speak for the alias. A run whose deploy was skipped yielded to a newer
     # one, and asking it to prove the alias would blame it for that run's generation.
-    if: always() && needs.deploy.result == 'success' && needs.site.result == 'success' && inputs.skip_deploy != 'true'
+    #
+    # The site job is NOT part of that gate. It deploys datumhq from site-datum's own tree; its failure
+    # says nothing about whether this run's generation reached datum-dl. Requiring it threw the alias
+    # reading away for an unrelated reason on 2026-12-16 run 49743939838 - the site went red on its feed
+    # assertion and the only evidence about this run's deployment was skipped with it.
+    if: always() && needs.deploy.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
