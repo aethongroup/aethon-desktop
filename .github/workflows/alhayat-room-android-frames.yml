@@ -124,7 +124,7 @@ jobs:
             # went looking for the subjects label and found nothing, and with no frame of the moment after the
             # create tap there was no way to tell a refused account from a screen that never moved.
             adb exec-out screencap -p > frames/1-after-create.png
-            adb logcat -d > frames/logcat-after-create.txt || true
+            timeout 60 adb logcat -d > frames/logcat-after-create.txt || true
             python3 tools/android/tap-text.py "الدروس"
             sleep 1
             python3 tools/android/tap-text.py "الانجليزي"
@@ -146,15 +146,20 @@ jobs:
             adb exec-out screencap -p > frames/5-settings-dark.png
             ls -l frames
             # what the app itself says happened, so the frames have a log beside them
-            adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
+            timeout 60 adb logcat -d -s AlHayatRoomUpdate:* | tail -20 || true
 
       - name: What the app said, whether or not the drive got through
         if: always()
+        # Every command here is bounded. On 2026-12-17 this step ran for twenty-five minutes after the drive
+        # had already failed: adb logcat -d against a guest that had stopped answering blocks forever, the job
+        # hit its timeout, and the artifact never uploaded - so a run that had failed at one tap produced no
+        # log and no frames at all, and the failure could not be read. A step whose job is to leave evidence
+        # must not be the reason there is none.
         run: |
           set -e
           mkdir -p frames
-          adb logcat -d > frames/logcat-full.txt || echo "COULD-NOT-RUN: no logcat" > frames/logcat-full.txt
-          adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" > frames/focus.txt || true
+          timeout 60 adb logcat -d > frames/logcat-full.txt || echo "COULD-NOT-RUN: no logcat within 60s (the guest stopped answering adb)" > frames/logcat-full.txt
+          timeout 30 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" > frames/focus.txt || true
           ls -l frames
 
       - name: Keep the frames
