@@ -67,7 +67,12 @@ EOF
 
   # The delegate is the thing that refuses, so prove the wiring reaches it: an unknown product must
   # never fall through to the delegate with an empty pin, which would compare nothing to nothing.
-  out=$("$0" ORION "$tmp/record.txt" 2>&1); rc=$?
+  # Two things were wrong with this case and neither was the reader. It named ORION, and
+  # tools/android/published-signers.txt grew an ORION line on 2026-12-16 - so a real product was passed
+  # through to the comparator instead of being refused. And it passed the temp record path as the APK
+  # argument, which is the second positional, so the comparator was asked to read a certificate out of a
+  # record file. The product is now one no record can carry, and the argument is an APK path.
+  out=$("$0" NO-SUCH-PRODUCT-XYZ "$tmp/not-an.apk" 2>&1); rc=$?
   if [ "$rc" = "3" ] && printf '%s' "$out" | grep -q "no recorded signing identity"; then
     echo "PASS self-test: an unmeasured product exits 3 and says so"
   else echo "FAIL self-test: an unmeasured product exited $rc with: $out"; fails=$((fails+1)); fi
