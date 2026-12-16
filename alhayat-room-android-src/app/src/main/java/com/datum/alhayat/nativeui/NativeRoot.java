@@ -82,7 +82,12 @@ public final class NativeRoot extends FrameLayout {
 
     /* What the app opens on: the entry screen until the phone has an account, then the rooms. */
     public void start() {
-        go(signedIn() ? new RoomsScreen(this) : new EntryScreen(this));
+        /* the opening first, then the screen behind it - the splash never blocks the app, it only covers
+           it for the second and a quarter he picked */
+        final boolean in = signedIn();
+        Splash.show(this, new Runnable() {
+            @Override public void run() { go(in ? new RoomsScreen(NativeRoot.this) : new EntryScreen(NativeRoot.this)); }
+        });
     }
 
     /* The hardware back button, routed from the activity. */
