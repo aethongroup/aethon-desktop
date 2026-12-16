@@ -254,6 +254,14 @@ jobs:
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          # The ship writes the record line immediately after its upload returns, and the recorder reads
+          # the account API - it wants CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID by those names. This step
+          # exported only CLOUDFLARE_API_TOKEN, so on 2026-12-16 run 49905402601 deployed prism-axd and then
+          # said "COULD-NOT-RUN: --from-host needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and this run
+          # holds neither": a live deployment nobody can trace to a run, which is the state the record
+          # exists to prevent. Both are passed here, under the names the recorder reads.
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           BUILD: ${{ env.BUILD }}
           # The deploy refuses a build whose commit is not ahead of the published one, and this is the only
           # way past it. It is a word rather than a checkbox so that a rollback is a decision someone made,
@@ -275,6 +283,16 @@ jobs:
           GITHUB_WORKFLOW_FILE: prism-web-deploy.yml
         run: |
           set -euo pipefail
+          # Asked BEFORE the upload, not after it. A ship that deploys and only then discovers it cannot
+          # write the record leaves a live site nobody can trace to a run, and the only repair is another
+          # deploy. Run 49905402601 did exactly that.
+          for v in CF_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN; do
+            if [ -z "${!v:-}" ]; then
+              echo "FAIL: $v is empty in this step, and the ship needs it both to deploy and to write the record line. Refusing before the upload rather than deploying a site that cannot be traced to this run."
+              exit 1
+            fi
+          done
+          echo "record env present: CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are set for the ship's record line"
           # Say which control this run is using, in the log, before anything else happens. The variable has
           # been set since 14 Dec and run 49617547760 still reported it unset, because this step did not pass
           # it: a gate that cannot see its input reads exactly like a gate that failed, and both read as red.
