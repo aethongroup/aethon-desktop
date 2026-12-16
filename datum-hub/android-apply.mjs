@@ -34,9 +34,14 @@ fs.mkdirSync(path.join(res, 'mipmap-anydpi-v26'), { recursive: true });
 fs.copyFileSync(path.join('build', 'android-icons', 'icon-512.png'), path.join(res, 'icon-512.png'));
 
 // 2. Full screen: no action bar, no status bar drawn over the app, and the app's own colours.
-fs.writeFileSync(path.join(res, 'values', 'styles.xml'), `<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+//    Merge into the styles Capacitor generated; never replace the file. The generated
+//    AndroidManifest.xml names AppTheme and AppTheme.NoActionBarLaunch, so a styles.xml holding only
+//    our own style fails resource linking with "resource style/AppTheme not found" (2026-12-16).
+const stylesPath = path.join(res, 'values', 'styles.xml');
+let styles = fs.existsSync(stylesPath)
+  ? fs.readFileSync(stylesPath, 'utf8')
+  : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
+const fullScreenStyle = `    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
@@ -45,9 +50,27 @@ fs.writeFileSync(path.join(res, 'values', 'styles.xml'), `<?xml version="1.0" en
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/datumBackground</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-    </style>
-</resources>
-`);
+    </style>`;
+// Capacitor's template writes this style self-closing (<style ... />) in some versions and as a
+// block in others, so match both, or the merge would add a second copy and fail with a duplicate.
+const ourStyle = /[ \t]*<style\s+name="AppTheme\.NoActionBar"[^>]*?(?:\/>|>[\s\S]*?<\/style>)/;
+if (ourStyle.test(styles)) {
+  styles = styles.replace(ourStyle, fullScreenStyle);
+} else if (styles.includes('</resources>')) {
+  styles = styles.replace('</resources>', `${fullScreenStyle}\n</resources>`);
+} else {
+  styles = `${styles.replace(/\s*$/, '\n')}<resources>\n${fullScreenStyle}\n</resources>\n`;
+}
+// The three styles the generated manifest names have to exist exactly once after the merge.
+for (const needed of ['AppTheme', 'AppTheme.NoActionBarLaunch', 'AppTheme.NoActionBar']) {
+  const re = new RegExp(`<style\\s+name="${needed.replace(/\./g, '\\.')}"`, 'g');
+  const count = (styles.match(re) || []).length;
+  if (count !== 1) {
+    console.error(`android-apply: styles.xml has ${count} of ${needed} after the merge, and the manifest names it`);
+    process.exit(1);
+  }
+}
+fs.writeFileSync(stylesPath, styles);
 fs.writeFileSync(path.join(res, 'values', 'colors.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="datumBackground">#08090C</color>
