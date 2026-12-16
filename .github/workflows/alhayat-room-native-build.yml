@@ -318,6 +318,41 @@ jobs:
             echo "FAIL: no lessons control answered on the rooms screen, so the classroom was never opened"
           fi
 
+          say "4. the room, two people: the harness sends and the app must receive"
+          say_tap "open the room" "افتح الغرفة" "Open the room" || true
+          sleep 5
+          shot 4-room
+          # The second person is a plain client on the same server: no browser, no app, the same /send route
+          # a phone uses. Nothing here is special-cased for a test.
+          HARNESS_TEXT="harness-$(date +%s)"
+          curl -fsS -m 5 -X POST "$BASE/send" -H 'content-type: application/json' \
+            -d "{\"text\":\"$HARNESS_TEXT\",\"name\":\"harness\",\"device\":\"harness\"}" > /dev/null 2>&1 \
+            || could "the harness could not post to the room server it started, so nothing was asked of the app"
+          sleep 3
+          shot 5-received
+          if texts | grep -q "$HARNESS_TEXT"; then
+            GOT="$GOT room"; say "the app showed a message another person sent: $HARNESS_TEXT"
+          else
+            BAD="$BAD chat-receive"
+            echo "the app is in the room and never showed the message the other person sent ($HARNESS_TEXT)"
+          fi
+
+          say "5. and the other way: the app sends and the harness must receive"
+          APP_TEXT="app-$(date +%s)"
+          (curl -fsS -m 25 -N "$BASE/events?name=harness&device=harness2" > "$OUT/app-stream.txt" 2>/dev/null &) || true
+          sleep 2
+          if tap "message-field"; then adb shell input text "$APP_TEXT"; else say "  the message field did not answer"; fi
+          adb shell input keyevent 4 >/dev/null 2>&1 || true
+          say_tap "send" "ابعت" "Send" || true
+          sleep 4
+          shot 6-sent
+          if grep -q "$APP_TEXT" "$OUT/app-stream.txt" 2>/dev/null; then
+            say "the harness received the app's message on the room's stream: $APP_TEXT"
+          else
+            BAD="$BAD chat-send"
+            echo "the app's message never reached another client on the room's stream ($APP_TEXT)"
+          fi
+
           adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
           say "captured: $GOT"
           say "kept: $(ls -1 "$OUT" | tr '\n' ' ')"
@@ -327,7 +362,7 @@ jobs:
             echo "FAIL: the walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the app was fine on screens it never showed."
             exit 1
           fi
-          say "all three screens were reached and photographed"
+          say "every screen in the walk was reached and photographed"
           SMOKE
           cat > "$GITHUB_WORKSPACE/paint.py" <<'PAINT'
           import sys, zlib, struct
