@@ -124,6 +124,15 @@ win = new BaseWindow(winOpts);
     content.webContents.insertCSS('html{scrollbar-width:none}html::-webkit-scrollbar{width:0;height:0}').catch(() => {});
   });
   content.webContents.setWindowOpenHandler(({url}) => { shell.openExternal(url); return {action: 'deny'}; });
+  /* A subresource that never arrives is the whole page: measured 2026-12-16, a copy missing app.js opened
+     this window and left it empty, the renderer printed only the CSP warning, and the only trace was
+     net::ERR_FILE_NOT_FOUND in the main process - which is not a console line anyone watching the page sees.
+     Name it where a person reads it. */
+  try {
+    content.webContents.session.webRequest.onErrorOccurred({urls: ['app://*/*']}, (d) => {
+      try { console.log('FAIL [desk]: ' + d.url + ' did not load (' + d.error + ') - the page cannot paint without it'); } catch (e) {}
+    });
+  } catch (e) {}
   content.webContents.loadURL('app://omniverse/index.html');
   // First launch after install: use the language picked in the installer wizard.
   content.webContents.once('did-finish-load', () => {
