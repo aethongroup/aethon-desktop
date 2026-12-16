@@ -225,8 +225,20 @@ jobs:
           grep -qiE 'What are you on\?|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser, so that address serves something else"; exit 1; }
           # The page states its own build from this file, so the edge must serve this run's commit. A page
           # that names a build it is not is worse than one that names nothing.
-          STAMP=$(curl -sS --max-time 20 "$ALIAS/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
-          [ "$STAMP" = "$GITHUB_SHA" ] || { echo "FAIL: $ALIAS/build.json says commit '$STAMP', not this run's $GITHUB_SHA" >&2; exit 1; }
+          # Read with a retry, because the edge answers the PREVIOUS deployment for a while after an upload.
+          # Measured on run 49909887048: the read-back at 21:32:39 found an empty commit and failed the run, and
+          # the same URL was serving this run's own commit minutes later. A good deploy that reads as a failure
+          # is how a real failure stops being believed, so this waits for the answer it expects rather than
+          # taking the first one. It never retries into a wrong answer: what it returns after the last try is
+          # what the assertion below is applied to.
+          STAMP=""
+          for i in 1 2 3 4 5 6; do
+            STAMP=$(curl -sS --max-time 20 "$ALIAS/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+            if [ "$STAMP" = "$GITHUB_SHA" ]; then echo "build.json names this run on attempt $i: $STAMP"; break; fi
+            echo "  attempt $i: $ALIAS/build.json says commit '${STAMP:-nothing}' yet; waiting 10s for the edge"
+            sleep 10
+          done
+          [ "$STAMP" = "$GITHUB_SHA" ] || { echo "FAIL: $ALIAS/build.json says commit '$STAMP' after 6 attempts over a minute, not this run's $GITHUB_SHA" >&2; exit 1; }
           echo "build.json names this run: $STAMP"
           echo "the hub is live at $ALIAS - asked, not assumed"
           echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"
