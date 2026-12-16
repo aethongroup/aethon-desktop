@@ -30,18 +30,25 @@ almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lan
 # the served page byte for byte as BEHIND. apk-vs-site.py now decides on the page digest when both sides have
 # one, and prints the digest it compared, so the next reader sees which question was answered.
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
-# AL-HAYAT ROOM is a second family from the same lane, and it is not shaped like the row above: the room APK
-# is a ~1 MB WebView shell. Measured 2026-12-16 on the newest published build, AlHayat-Room-1.5.12.apk
-# (alhayat-room-android-v1.5.12, published 2026-12-15T17:40Z): 1,042,760 bytes, 58 zip entries, no assets/
-# directory at all, and the only URL its dex carries is https://alhayat-room.aethongroup.workers.dev/ - so it
-# loads the live room at runtime rather than packaging a page inside itself. The site answers /version.json
-# with version 1.5.16 and 404s both /build.json and /content.json. With no identity document in the package
-# the reader cannot say which web the APK holds, so this row's verdict is NOT MEASURED in the reader's own
-# words - "it carries no version.json, build-stamp.json or build-identity.json under assets/" - and no hold
-# is written here, because a hold cannot cover an artifact nobody can read. The tree is already heading the
-# other way: alhayat-room-android-src reads assets/content.json and alhayat-room-android-frames.yml generates
-# it, so the fix is in that build stating its own identity, not in this file. The row exists so the family is
-# watched instead of missing, which is what the coverage gate found on 2026-12-16.
+# AL-HAYAT ROOM is a second family from the same lane, and it changed shape in a day. Measured 2026-12-16 on
+# the build that published at 04:50Z, AlHayat-Room-1.5.16.apk: it carries assets/build-identity.json - pageStamp
+# 1.5.16, commit e8a2be91d59b, payload sha256 ca254924..., payloadBytes 3,373,024, which is exactly the size of
+# the assets/app.html it ships - beside assets/content.json and assets/i18n.json. So the app packages its web
+# now, and the row can compare: the fleet answers IN STEP on versionName (1.5.16 packaged, 1.5.16 in the site's
+# /version.json). The site hands out this very APK: the document's sha256 cdc85692... and its size 3,920,447
+# match the artifact byte for byte.
+#
+# The build before it was the other shape, and that is why the row exists. AlHayat-Room-1.5.12.apk, published
+# 2026-12-15T17:40Z, was 1,042,760 bytes and 58 entries with no assets/ directory at all, and the only URL its
+# dex carried was https://alhayat-room.aethongroup.workers.dev/ - a WebView shell that loaded the live room at
+# runtime, so there was no packaged page for anything to read and the verdict was NOT MEASURED. No hold was
+# written for it, because a hold covers a decision and cannot cover an artifact nobody can read.
+#
+# Open question for the lane, not a red: the site's web version is 1.5.17 while the packaged page stamp is
+# 1.5.16, and the gate pairs versionName with versionName rather than the page stamp with the web version. So
+# the app's offline page is one web release behind and this row still says IN STEP. Whether the gate should ask
+# the page question for a bundling family is a change to the reader's pairing rules for every family, so it is
+# recorded here rather than made quietly.
 alhayat-room-android		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM	al-hayat lane
 ident-android		https://aethon-dl.aethongroup.workers.dev/version/ident/web			IDENT	IDENT lane
 redline-android	-	REDLINE	NO-LANE-NAMED	the feed publishes no web platform for REDLINE and this repository has no redline web tree, so there is no served build to compare its APK against
