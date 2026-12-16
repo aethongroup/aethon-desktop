@@ -342,14 +342,20 @@ def _main():
         except Exception as e:
             txt = ""
             print("  page read failed: %r" % e)
-        if any(k in txt for k in ("Workflows", "Templates", "Connect")):
+        # The TAB ROW, not the header. The 20:47 run passed readiness on the word "Connect", which the header
+        # carries before the app has rendered anything, and then every press failed against a page whose whole
+        # short-line text was "IDENT console Connect English". A readiness signal that the sign-in box satisfies
+        # is not a signal that the console is up.
+        if any(k in txt for k in ("Workflows", "Templates")):
             ready = True
             break
         time.sleep(2.0)
     if not ready:
         lines = [l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40]
-        frames.fail("the page never showed a console control in 60s with the radio off, so no step could be "
-                    "driven. The page reads: %s" % (" | ".join(lines[:30]) or "<empty>"), outdir)
+        # This is a measurement, not a harness excuse: if the tab row never appears with the radio off, the
+        # console did not get past its header without the network, and that is the finding the todo asks for.
+        frames.fail("the console never rendered its tab row in 60s with the radio off - it showed only its "
+                    "header. The page reads: %s" % (" | ".join(lines[:30]) or "<empty>"), outdir)
     print("  page is ready; it reads: %s" % " | ".join([l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40][:12]))
     p.f.capture(p.out, "0-console-offline")
 
