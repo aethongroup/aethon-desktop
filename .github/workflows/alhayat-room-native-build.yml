@@ -342,7 +342,13 @@ jobs:
           fi
 
           say "3. the classroom"
-          if say_tap "lessons" "الدروس" "Lessons"; then
+          # The classroom's own entry, by the label the app carries: الفصول / Classroom. It was الدروس /
+          # Lessons until the room's lessons got their own screen (دروس الغرفة / Room lessons) and the two
+          # stopped being the same word - measured on run 49821416507, whose rooms screen reads الحياة,
+          # مفيش حد في الغرفة, افتح الغرفة, دروس الغرفة, الفصول and nothing called الدروس. The matcher names
+          # this one control and no other: a pattern that accepted anything containing دروس would also match
+          # the lessons screen's own button, and the walk would then prove the wrong screen and pass.
+          if say_tap "الفصول" "Classroom"; then
             sleep 9
             shot 3-classroom
             if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then :; else
