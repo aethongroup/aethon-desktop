@@ -395,6 +395,20 @@ jobs:
           if [ "$CLASS_TEXT" = no ]; then
             XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'text="الفصول"' | head -1 | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | sed -E 's/[^0-9]+/ /g' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
             if [ -n "${XY:-}" ]; then
+              # The display, and whether that centre is inside it. A control below the fold still appears in
+              # the dump with bounds outside the screen, and `adb shell input tap` with an off-screen y exits
+              # 0 - so a walk can believe it pressed something nothing received. This line is what separates
+              # that from a press that lands and is swallowed by something above the control.
+              SIZE=$(adb shell wm size 2>/dev/null | sed -n 's/^Physical size: *//p' | tail -1)
+              CX=${XY% *}; CY=${XY#* }
+              if [ -n "${SIZE:-}" ]; then
+                W=${SIZE%x*}; H=${SIZE#*x}
+                INSIDE=no
+                if [ "${CX:-0}" -lt "${W:-0}" ] && [ "${CY:-0}" -lt "${H:-0}" ]; then INSIDE=yes; fi
+                say "  display $SIZE; tapped centre ($CX,$CY); inside the display: $INSIDE"
+              else
+                say "  display size could not be read from the guest, so whether ($CX,$CY) is inside it was not measured"
+              fi
               say "  the same control by coordinate: الفصول centre $XY"
               adb shell input tap $XY
               sleep 8
