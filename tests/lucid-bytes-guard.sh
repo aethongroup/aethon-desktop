@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Planted faults for tools/release/lucid-bytes-guard.sh.
+# Planted faults for the bytes guard: through the lucid shim over the real lucid-web tree, and directly
+# against tools/release/web-bytes-guard.sh for FORGE, whose tree lives in aethongroup/forge and so is
+# built here as a small git checkout rather than read from this repository.
 #
 # A guard that has never been shown a failing case is a guard nobody knows works: this project's
 # recurring failure is a check that reports zero because it is broken. Each case here fixes both values
@@ -62,6 +64,38 @@ stop_site
 out=$(run); code=$?
 if [ "$code" = 3 ] && printf '%s' "$out" | grep -q "COULD-NOT-RUN"; then pass "unreadable site exits 3"; else fail "unreadable site exits 3" "exit $code :: $out"; fi
 
+# ---- FORGE, through the shared script rather than the lucid shim. Its tree is not in this repository, so
+# the case builds one: build-id.py reads committed bytes through git, and refuses anything else, so the
+# fixture is a real checkout with the label beside the tree, which is the shape aethongroup/forge has.
+FTREE="$WORK/forge/public"
+mkdir -p "$FTREE"
+printf '<!doctype html><meta name="build" content="forge-vabc1234">' > "$FTREE/index.html"
+printf 'const C="forge-vabc1234";\n' > "$FTREE/sw.js"
+printf '{"product":"forge","build":"forge-vabc1234","version":"1.0.44","id_def":4}\n' > "$FTREE/version.json"
+git -C "$WORK/forge" init -q
+git -C "$WORK/forge" add -A
+git -C "$WORK/forge" -c user.email=test@example -c user.name=test commit -qm fixture
+FID=$(python3 tools/release/build-id.py forge --from-tree "$FTREE" | tail -1)
+FVER=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['version'])" "$FTREE/version.json")
+if [ -z "$FID" ]; then echo "FAIL: the forge fixture derived no id, so no forge case could be decided"; fails=$((fails+1)); fi
+FOLDER=$(python3 -c "v='$FVER'.split('.');print('%s.%s.%d' % (v[0],v[1],int(v[2])-1))")
+echo "forge fixture: $FVER $FID (older version for the moved case: $FOLDER)"
+runf() { bash tools/release/web-bytes-guard.sh forge --tree "$FTREE" --site "$SITE"; }
+
+start_site
+serve "{\"version\":\"$FVER\",\"build\":\"$FID\"}"
+out=$(runf); code=$?
+if [ "$code" = 0 ] && printf '%s' "$out" | grep -q "nothing moves"; then pass "forge: same bytes passes"; else fail "forge: same bytes passes" "exit $code :: $out"; fi
+
+serve "{\"version\":\"$FOLDER\",\"build\":\"vdeadbeef\"}"
+out=$(runf); code=$?
+if [ "$code" = 0 ] && printf '%s' "$out" | grep -q "the version moves with them"; then pass "forge: bumped version passes"; else fail "forge: bumped version passes" "exit $code :: $out"; fi
+
+serve "{\"version\":\"$FVER\",\"build\":\"vdeadbeef\"}"
+out=$(runf); code=$?
+if [ "$code" = 1 ] && printf '%s' "$out" | grep -q "both are labelled $FVER"; then pass "forge: same version, moved bytes is refused"; else fail "forge: same version, moved bytes is refused" "exit $code :: $out"; fi
+stop_site
+
 rm -rf "$WORK"
 if [ "$fails" -gt 0 ]; then echo "RESULT: FAIL ($fails)"; exit 1; fi
-echo "RESULT: PASS (5 cases)"
+echo "RESULT: PASS ($((5 + 3)) cases)"
