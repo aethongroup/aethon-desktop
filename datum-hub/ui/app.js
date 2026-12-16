@@ -23,6 +23,7 @@ const T = {
     openWeb: 'open the live web build',
     phoneBuildHere: 'phone build - open this page on the phone to install it',
     saved: 'saved', downloading: 'downloading', done: 'done',
+    inProgress: 'in progress',
     registry: 'registry', bundled: 'bundled copy', remote: 'from the repo',
     noneFor: 'nothing published for this side yet',
     lang: 'العربية'
@@ -47,6 +48,7 @@ const T = {
     openWeb: 'افتح نسخة الويب',
     phoneBuildHere: 'نسخة الموبايل - افتح الصفحة دي على الموبايل عشان تسطبها',
     saved: 'اتحفظ', downloading: 'بينزل', done: 'خلص',
+    inProgress: 'قيد التنفيذ',
     registry: 'السجل', bundled: 'نسخة جوه البرنامج', remote: 'من الريبو',
     noneFor: 'مفيش حاجة متنشرة للناحية دي',
     lang: 'English'
@@ -177,7 +179,7 @@ function actionsFor(p, side) {
     // If the status line above already says there is no desktop build, saying it again here is an
     // echo. It is only new information when a build exists but not for this computer.
     const head = pb
-      ? `<span class="small">${esc(L.forThisComputer)} · <b class="num">${esc(pb.version)}</b></span>`
+      ? `<span class="small">${esc(L.forThisComputer)}</span>`
       : (p.desktop ? `<span class="small">${esc(L.noBuildForThisComputer)}</span>` : '');
     return head +
       (pb ? ` <button class="btn" data-act="download" data-id="${p.id}" data-plat="${here}">${esc(L.download)}</button>` : '') +
@@ -246,7 +248,13 @@ function renderCatalogue() {
   const side = S.side;
   const products = sideProducts();
   const grid = document.getElementById('grid');
-  grid.innerHTML = products.map(p => card(p, side)).join('') || `<p class="small">${esc(L.noneFor)}</p>`;
+  // The drafts keep their own band under a quiet rule, so the first rows are what he can install
+  // and the rest reads as deliberate rather than as a list that happens to wrap there.
+  const isDraft = p => statusOf(p).key === 'draft';
+  const ready = products.filter(p => !isDraft(p)).map(p => card(p, side));
+  const drafts = products.filter(isDraft).map(p => card(p, side));
+  const divider = ready.length && drafts.length ? `<div class="grid-divider"><span>${esc(L.inProgress)}</span></div>` : '';
+  grid.innerHTML = (ready.join('') + divider + drafts.join('')) || `<p class="small">${esc(L.noneFor)}</p>`;
   // If a mark cannot be read, the card keeps its name and drops the picture. It never
   // substitutes initials, because a made-up badge next to a real name reads as sloppy.
   for (const img of grid.querySelectorAll('img.icon')) {

@@ -59,15 +59,25 @@ body{
   flex:1;overflow:auto;padding:8px 34px 26px;
   display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-content:start;
 }
+/* The drafts sit under their own quiet rule, so the catalogue reads as two deliberate parts. */
+.grid-divider{
+  grid-column:1/-1;display:flex;align-items:center;gap:12px;
+  margin:16px 2px 2px;color:var(--muted);font-size:12px;letter-spacing:.03em;
+}
+.grid-divider::after{content:"";flex:1;height:1px;background:var(--line)}
 /* Computer: landscape. The catalogue takes the whole width and the whole height it is given. */
 body[data-side="computer"] .grid{
   grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px;align-content:start;
-  /* Rows are at least one card tall and otherwise take the height their own card needs. Stretching
-     every card to the row made a card whose actions row wrapped push its button past its border. */
-  grid-auto-rows:minmax(138px,max-content);
+  /* Each card takes the height its own text and buttons need, and the row grows to hold it: without
+     max-content rows a wrapped actions row overflowed into the card below, and without start the
+     card stretched to the row and pushed its button past its own border. */
+  grid-auto-rows:max-content;
   align-items:start;
 }
 body[data-side="computer"] .card{min-height:138px;padding:15px 16px 12px}
+/* The card's own sentence gets its line, so the buttons below it sit in the same place on every card
+   instead of wrapping one at a time. */
+body[data-side="computer"] .actions .small{flex:1 0 100%}
 body[data-side="computer"] .name{font-size:15px}
 /* Mobile: portrait, a tall single column that fills the height - its own layout, not the wide grid
    squeezed narrow. A flex column so every card is exactly as tall as its content. */
