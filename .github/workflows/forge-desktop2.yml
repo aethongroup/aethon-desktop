@@ -664,4 +664,22 @@ jobs:
             echo "COULD-NOT-MEASURE: the feed reader could not be fetched at ${SRC_SHA}, the commit these bytes came from, so whether the feed agrees with this release was not measured"
             exit 3
           fi
-          node "$READER" --product forge --os windows --version "$VER" --wait 300
+          # Four codes, four conclusions - the same distinction every other product's leg gets from
+          # feed-readback-step.sh. This job has no checkout, so it cannot call that wrapper and used to let
+          # the reader's raw exit code be the step's: when behind and blind were both 3 that made lateness
+          # red, and when behind became 4 an unhandled 4 would have made it red again. A late pointer is
+          # not a failed release, and leaving one product on the old behaviour guarantees the next false
+          # red lands in the one nobody is looking at.
+          rc=0
+          node "$READER" --product forge --os windows --version "$VER" --wait 300 || rc=$?
+          case "$rc" in
+            0) echo "PASS: the download feed names $VER for forge/windows" ;;
+            4) echo "PUBLISHED, FEED PENDING (exit 4): the feed is readable and still names an older version. Nothing about this release is wrong; the pointer has not caught up."
+               echo "::notice title=published, feed pending::forge/windows - the feed still names an older version. The release is published; only the pointer is late." ;;
+            1) echo "FAIL: the download feed names a version this publish cannot explain (exit 1), so this is wrong rather than late."
+               exit 1 ;;
+            3) echo "COULD-NOT-MEASURE (exit 3): the download feed could not be read, so whether it names $VER was not measured."
+               exit 3 ;;
+            *) echo "FAIL: the feed reader exited $rc, which is not 0 (pass), 1 (wrong pointer), 3 (blind) or 4 (behind). An exit code nobody planned for is a defect in the tooling."
+               exit 1 ;;
+          esac
