@@ -413,6 +413,12 @@ RF_MAX_AGE_MIN = int(os.environ.get("RF_MAX_AGE_MIN", "180"))
 # rewritten every generation. Since 2026-12-14 the served file is only ever a full read (a windowed
 # generation writes duplicate-names.window.json instead), so this is the bound that applies in practice.
 RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
+# Which age bound applies is a question about the lane, not about the file: the hourly run exists to be
+# current, so it refuses at 180 minutes; the daily run is a wider sweep and may tolerate a day, so it uses
+# 1560. Written per lane on 2026-12-16 after the script and the hourly wake's prompt disagreed about it -
+# one said 180, the other 1560, and both were "the limit" depending on who read it.
+RF_BEHIND_GRACE_MIN = int(os.environ.get("RF_BEHIND_GRACE_MIN", "15"))
+BUILD = os.environ.get("RF_BUILD", "https://datum-dl.pages.dev/build.json")
 
 
 def _stamp(value):
@@ -444,8 +450,37 @@ def source_stamp_guard(dupfeed):
         state = {}
     last = _stamp(str(state.get("last_generated") or ""))
     full_read = dupfeed.get("full_read") is not False
-    limit = RF_MAX_AGE_FULL_MIN if full_read else RF_MAX_AGE_MIN
+    daily = bool(os.environ.get("RF_LIST_READ"))
+    limit = RF_MAX_AGE_FULL_MIN if (full_read and daily) else RF_MAX_AGE_MIN
     kind = "full read" if full_read else "windowed"
+    lane = "daily cross-check" if daily else "hourly run"
+
+    # --- the sharper test: is the source behind the feed? --------------------------------------
+    # Age alone is the wrong question. What matters is whether the feed has regenerated since this file
+    # was read: if it has, releases published in between are invisible to the duplicate question, and
+    # that is true whether the gap is three hours or three days. Measured 2026-12-16: duplicate-names.json
+    # at 04:16:23Z while build.json had regenerated at 07:28:53Z, and the run was green on age alone.
+    # A gap under the grace is propagation between two files written by the same generation, not
+    # staleness, so it is printed and not graded.
+    feed_stamp = None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(BUILD, headers={"User-Agent": "route-freshness"}),
+                                    timeout=20) as r:
+            feed_stamp = str((json.loads(r.read().decode() or "{}") or {}).get("generated") or "") or None
+    except Exception as e:
+        print(f"FEED STAMP UNREADABLE: build.json could not be read ({e}), so whether this source is behind "
+              f"the feed was not measured this run")
+    if feed_stamp:
+        print(f"FEED: build.json generated {feed_stamp} | source read at {gen}")
+        tf = _stamp(feed_stamp)
+        if tf is not None and t is not None:
+            gap = (tf - t).total_seconds() / 60.0
+            if gap > RF_BEHIND_GRACE_MIN:
+                print(f"FAIL: the source is behind the feed - duplicate-names.json was read at {gen} and the "
+                      f"feed has regenerated since at {feed_stamp} ({gap:.0f} min later), so releases published "
+                      f"in between are invisible to this run. The duplicate question is being asked about a set "
+                      f"that excludes them; this is a red whatever the age is.")
+                return 1
     if age > limit:
         # A STALE SOURCE IS A RED, NOT A COULD-NOT-RUN. Measured 2026-12-15/16: the source was frozen at
         # 2026-12-15T05:22:51.934Z because the deploy that publishes it had failed, this branch answered exit 3
@@ -457,7 +492,7 @@ def source_stamp_guard(dupfeed):
               f"until that file is regenerated; the generator is tools/release/duplicate-names.mjs and it is "
               f"published by the downloads-page deploy.")
         return 1
-    print(f"SOURCE AGE: within the {limit} min limit for a {kind} source")
+    print(f"SOURCE AGE: {age:.0f} min, within the {limit} min limit for a {kind} source on the {lane}")
     if last is not None and t < last:
         print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
               f"one already seen, so every number below describes an older state; not a green")
