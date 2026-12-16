@@ -10,7 +10,7 @@ Three buckets, and every discovered script is in exactly one:
   runs      this runner executes it and reads its exit code
   skip      declared, with the reason - emulator, adb, a device, the network, credentials. A skip with no reason is
             the thing this record exists to prevent
-  unread    in neither of the above. Carried as a count and printed, never silent: without this bucket a subset start
+  unread    in neither of the above. Carried as a named list and printed, never silent: the number is the
             makes the other sixty invisible, and an invisible majority is how 77 became 77
 
 A fifth number, from the fixture-coverage record rather than from discovery:
@@ -25,7 +25,7 @@ Four controls, all of them the shape this tree settled on tonight:
   - green at the declared counts
   - red on a script in none of the three buckets
   - red when the record overstates - a declared path that no longer exists
-  - red when the unread count shrinks without the record moving, so reading one has to move the number
+  - red when discovery finds an unread script the record does not name, or names one that has been read,
 
 And the rule that makes all of it worth reading: the summary prints what it examined on every run, green or red. A gate
 that ran zero suites and exits green is the lie; a gate that ran 20 of 172 and does not say so is the same lie with a
@@ -118,8 +118,12 @@ def load_record(path=RECORD):
 def classify(found, record):
     runs = [p for p in record['runs'] if p in found]
     skip = {p: why for p, why in record['skip'].items() if p in found}
-    unread = [p for p in found if p not in record['runs'] and p not in record['skip']]
-    vanished = [p for p in list(record['runs']) + list(record['skip']) if p not in found]
+    # A script the runner cannot drive on its own - it wants an env var, a device, a credential - is skipped
+    # with its reason in the same bucket, so it stops reading as an unread test nobody has looked at.
+    skip.update({p: why for p, why in (record.get('unread_skip') or {}).items() if p in found})
+    unread = [p for p in found if p not in record['runs'] and p not in skip]
+    vanished = [p for p in list(record['runs']) + list(record['skip']) + list(record.get('unread_skip') or {})
+                if p not in found]
     return runs, skip, unread, vanished
 
 
@@ -167,16 +171,24 @@ def verdict(found, record, timeout, runner=run_suite):
     if vanished:
         problems.append('the record names %d script(s) that are no longer in the tree, so it overstates what exists: %s'
                         % (len(vanished), ', '.join(vanished[:4])))
-    expected_unread = record.get('unread')
-    if isinstance(expected_unread, int) and len(unread) != expected_unread:
-        if len(unread) < expected_unread:
-            problems.append('the unread count fell from %d to %d without the record moving - a script that was read has '
-                            'to move into runs or skip in the same commit, or the number stops meaning anything'
-                            % (expected_unread, len(unread)))
-        else:
-            problems.append('%d script(s) are in no bucket at all - neither runs, nor skip with a reason, nor the '
-                            'unread count the record declares: %s'
-                            % (len(unread) - expected_unread, ', '.join(unread[:4])))
+    # The number is the list. A count kept beside a list is two numbers for one fact, and it drifts: on
+    # 2026-12-16 the record declared 0 unread beside 110 names while discovery found 112. So the check is
+    # discovery against the names, in both directions, and there is nothing else to keep in step.
+    declared_unread = record.get('unread_named')
+    if not isinstance(declared_unread, list):
+        problems.append('the record carries no unread_named list, so which scripts are unread is not declared and '
+                        'discovery cannot be checked against anything')
+    else:
+        names = set(declared_unread)
+        unnamed = [p for p in unread if p not in names]
+        if unnamed:
+            problems.append('%d script(s) are unread and not named in the record: %s'
+                            % (len(unnamed), ', '.join(unnamed[:4])))
+        read_now = [p for p in declared_unread if p in found and p not in unread]
+        if read_now:
+            problems.append('%d script(s) the record names as unread are now in another bucket, so the name has to '
+                            'leave the list in the same commit that read them: %s'
+                            % (len(read_now), ', '.join(read_now[:4])))
     failed, couldnot = [], []
     for path in runs:
         code, said = runner(path, timeout)
@@ -219,7 +231,7 @@ def write_record(found):
         'measured_at': '2026-12-13',
         'runs': [],
         'skip': {},
-        'unread': len(found),
+        'unread_named': sorted(found),
     }
     with open(RECORD, 'w', encoding='utf-8') as fh:
         fh.write(json.dumps(doc, indent=2) + '\n')
@@ -232,7 +244,7 @@ def self_test():
     bad = 0
     # The baseline declares today's gates-with-no-case, so the controls below are about the bucket's rules and
     # not about the tree's current debt.
-    ok = {'runs': ['a.sh'], 'skip': {'b.sh': 'needs an emulator'}, 'unread': 1,
+    ok = {'runs': ['a.sh'], 'skip': {'b.sh': 'needs an emulator'}, 'unread_named': ['c.sh'],
           'nocase': {'named': nocase() or []}}
 
     def check(label, found, record, want, must, runner=None):
@@ -244,15 +256,16 @@ def self_test():
             print('  WRONG %s: wanted %d and %r, got %d\n%s' % (label, want, must, code, text))
 
     check('the declared sets', ['a.sh', 'b.sh', 'c.sh'], ok, 0, 'found 3, runs 1, skip 1 with a reason, unread 1')
-    check('a script in no bucket', ['a.sh', 'b.sh', 'c.sh', 'd.sh'], ok, 1, 'in no bucket at all')
+    check('a script in no bucket', ['a.sh', 'b.sh', 'c.sh', 'd.sh'], ok, 1, 'unread and not named in the record')
     check('a declared script that no longer exists', ['a.sh', 'c.sh'], ok, 1, 'no longer in the tree')
-    check('the unread count falling without the record moving', ['a.sh', 'b.sh'], ok, 1, 'without the record moving')
+    check('a named unread script that has been read must leave the list',
+          ['a.sh', 'b.sh', 'c.sh'], dict(ok, runs=['a.sh', 'c.sh']), 1, 'has to leave the list')
     check('a suite that fails', ['a.sh', 'b.sh', 'c.sh'], ok, 1, 'FAIL a.sh',
           runner=lambda p, t: (1, 'FAIL: the case that must fail did not'))
     check('a suite that could not run', ['a.sh', 'b.sh', 'c.sh'], ok, 3, 'COULD-NOT-RUN a.sh',
           runner=lambda p, t: (3, 'needs a device'))
     check('zero suites is printed, never silent',
-          ['b.sh', 'c.sh'], {'runs': [], 'skip': {'b.sh': 'needs an emulator'}, 'unread': 1,
+          ['b.sh', 'c.sh'], {'runs': [], 'skip': {'b.sh': 'needs an emulator'}, 'unread_named': ['c.sh'],
                              'nocase': {'named': nocase() or []}}, 0, 'ran 0 of 2')
     # The nocase number, driven through the same function the run uses.
     import shutil as _sh
@@ -268,25 +281,25 @@ def self_test():
         ROOT = tmp
         try:
             cov({'a.sh': (2, 0)})
-            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread_named': [],
                                             'nocase': {'named': ['tools/a.sh'], 'owners': {'tools/a.sh': 'lane A'}}},
                                  5, lambda p, t: (0, ''))
             if code != 0 or 'nocase 1' not in '\n'.join(text):
                 bad += 1; print('  WRONG a declared gate with no case: wanted green and nocase 1, got %d' % code)
             cov({'a.sh': (2, 0), 'b.sh': (1, 0)})
-            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread_named': [],
                                             'nocase': {'named': ['tools/a.sh'], 'owners': {}}}, 5,
                                  lambda p, t: (0, ''))
             if code != 1 or 'is not in the record' not in '\n'.join(text):
                 bad += 1; print('  WRONG a gate with no case that the record does not name: wanted red naming it')
             cov({'a.sh': (2, 3)})
-            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread_named': [],
                                             'nocase': {'named': ['tools/a.sh'], 'owners': {}}}, 5,
                                  lambda p, t: (0, ''))
             if code != 1 or 'now has one' not in '\n'.join(text):
                 bad += 1; print('  WRONG a declared gate that gained a case: wanted red asking for the record to move')
             os.remove(os.path.join(tmp, 'tools', 'ci', 'fixture-coverage.json'))
-            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread_named': [],
                                             'nocase': {'named': []}}, 5, lambda p, t: (0, ''))
             if code != 1 or 'could not be read' not in '\n'.join(text):
                 bad += 1; print('  WRONG a missing coverage record: wanted red saying the number was not measured')
