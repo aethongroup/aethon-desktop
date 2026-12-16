@@ -1419,7 +1419,13 @@ const DESCRIPTION_UNLISTED = {
   // the router and /dl and /latest answer for it. Whether DATUM appears on the company site is the user's
   // call, the same way Forge, CORTEX and REDLINE were asked about rather than added, and he has not made it;
   // until he does, the page keeps its deliberate order and gains no hub row.
-  hub: 'routable and deliberately unlisted: the hub is real and its packages are served by the router, but putting a product on the company site is the user\'s decision and he has not made it yet'
+  hub: 'routable and deliberately unlisted: the hub is real and its packages are served by the router, but putting a product on the company site is the user\'s decision and he has not made it yet',
+  // The same two decisions again, on a product that is a day old. DATUM TV has a published APK
+  // (datum-tv-android-v1.0.0) and its web build is live at https://datum-tv.pages.dev, so its family is
+  // claimed in the router and /dl and /latest answer for it. Whether it appears on the page is the user's
+  // call, and on 2026-12-16 he asked for the link only - a new product on the site is his decision, so the
+  // page keeps its order and gains no DATUM TV row until he says otherwise.
+  'datum-tv': 'routable and deliberately unlisted: DATUM TV has a published Android build and a live web app at https://datum-tv.pages.dev, both served, but putting a new product on the site is the user\'s decision and he has not made it yet'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
@@ -1434,7 +1440,7 @@ const DESCRIPTION_UNLISTED = {
 // when someone remembers. A second package that lags the first is worse than one package - a person
 // who installs full is on an older build with no way to know. So a yes to listing it comes with a
 // condition: full gets its own release cadence, or it is not offered at all.
-const UNLISTED = new Set(['cortex-full', 'hub']);
+const UNLISTED = new Set(['cortex-full', 'hub', 'datum-tv']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
