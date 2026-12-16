@@ -186,6 +186,15 @@ const PENDING_LIMIT_MINUTES = 120;
    or no run at all, is still red. */
 async function listenerState(ctx, repo, commit, workflow) {
   if (!commit) return null;
+  /* The API's head_sha filter takes a full forty-character sha and IGNORES a short one: it answers 200 with an
+     empty list rather than an error, so a caller holding an abbreviated sha reads "no runs" for a commit that
+     has them. Measured 2026-12-17: a seven-character sha returned total_count 0 for a commit with nine runs on
+     it, and a check built on that filter reported a surface as never recorded while its listener was running.
+     Refused here instead of asked, because a question the API silently answers wrong is worse than no
+     question. */
+  if (!/^[0-9a-f]{40}$/i.test(String(commit))) {
+    return { unfilterable: `commit ${String(commit).slice(0, 12)} is not a full 40-character sha, and this API's head_sha filter ignores a short one - it answers an empty list rather than an error, so no run can be found this way` };
+  }
   const files = ['surface-record.yml'];
   if (workflow && !files.includes(workflow)) files.push(workflow);
   const seen = [];
@@ -243,6 +252,9 @@ async function checkSurface(ctx, s) {
   const row = forThis[0];
   if (!row) {
     const listener = await listenerState(ctx, s.repo, host.commit, s.workflow);
+    if (listener && listener.unfilterable) {
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} and its runs could not be looked up - ${listener.unfilterable}` };
+    }
     if (listener && (listener.status === 'queued' || listener.status === 'in_progress')) {
       const who = listener.file === 'surface-record.yml'
         ? `the listener run ${listener.id}`
