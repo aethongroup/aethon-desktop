@@ -88,10 +88,12 @@ function paintCounts() {
     document.getElementById('count-mobile').textContent = '';
     return;
   }
-  const comp = S.feed.products.filter(p => p.desktop).length;
-  const mob = S.feed.products.filter(p => p.mobile).length;
-  document.getElementById('count-computer').textContent = L.programs(comp);
-  document.getElementById('count-mobile').textContent = L.programs(mob);
+  // The number under each side counts the cards that side draws, from the same list the grid renders.
+  // It used to count the products with a build for that side, which said "11 programs" above a grid of
+  // fourteen - a number next to a grid reads as a count of the grid, so it is one now.
+  const list = sideProducts();
+  document.getElementById('count-computer').textContent = L.programs(list.length);
+  document.getElementById('count-mobile').textContent = L.programs(list.length);
 }
 
 async function loadFeed(force) {
@@ -153,7 +155,11 @@ function actionsFor(p, side) {
   const out = [];
   const onPhone = S.platform === 'android';
   const onWeb = S.platform === 'web';
-  const phoneUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  // A phone is a phone by its user agent, and also when it is narrow and touch-driven: a browser that
+  // reports a desktop agent at 389px is still a phone to the person holding it, and telling that person
+  // to "open this page on the phone" is the one sentence they will read, eleven times.
+  const phoneUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+    || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(max-width: 820px)').matches);
   if (side === 'computer' && onWeb) {
     // The sentence names the device he is actually on. On a phone a computer program cannot run;
     // on a computer it can, so it offers the build for that computer and the live web build.
@@ -222,10 +228,15 @@ function card(p, side) {
   </article>`;
 }
 
+// One list for both the grid and the count beside it, so they cannot disagree.
+function sideProducts() {
+  return S.feed ? S.feed.products.slice() : [];
+}
+
 function renderCatalogue() {
   const L = t();
   const side = S.side;
-  const products = S.feed.products.slice();
+  const products = sideProducts();
   const grid = document.getElementById('grid');
   grid.innerHTML = products.map(p => card(p, side)).join('') || `<p class="small">${esc(L.noneFor)}</p>`;
   // If a mark cannot be read, the card keeps its name and drops the picture. It never
