@@ -12,10 +12,11 @@ const T = {
     back: 'Catalogue',
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
     live: 'Live', draft: 'Draft', none: 'Not published yet',
-    noBuild: 'no build published', installed: 'installed', liveVer: 'live',
+    noBuild: 'no build published', noBuildHere: 'no build for this device', webOnly: 'web build only', installed: 'installed', liveVer: 'live',
     run: 'Run', update: 'Update to', install: 'Install', web: 'web',
     unknownVer: 'version unreadable', stale: 'was installed, no longer on this machine',
-    computerProgram: 'a computer program - it cannot run on this phone',
+    computerProgram: 'a computer program',
+    computerProgramOnPhone: 'a computer program - it cannot run on this phone',
     computerProgramWeb: 'a computer program',
     openWeb: 'open the live web build',
     phoneBuildHere: 'phone build - open this page on the phone to install it',
@@ -34,10 +35,11 @@ const T = {
     back: 'البرامج',
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
     live: 'لايف', draft: 'مسودة', none: 'لسه متنشرش',
-    noBuild: 'مفيش نسخة متنشرة', installed: 'المتسطب', liveVer: 'اللايف',
+    noBuild: 'مفيش نسخة متنشرة', noBuildHere: 'مفيش نسخة للجهاز ده', webOnly: 'نسخة ويب بس', installed: 'المتسطب', liveVer: 'اللايف',
     run: 'شغّل', update: 'حدّث لـ', install: 'سطّب', web: 'ويب',
     unknownVer: 'النسخة مش مقروءة', stale: 'كان متسطب، مش موجود على الجهاز',
-    computerProgram: 'برنامج كمبيوتر - ميقدرش يشتغل على الموبايل',
+    computerProgram: 'برنامج كمبيوتر',
+    computerProgramOnPhone: 'برنامج كمبيوتر - ميقدرش يشتغل على الموبايل',
     computerProgramWeb: 'برنامج كمبيوتر',
     openWeb: 'افتح نسخة الويب',
     phoneBuildHere: 'نسخة الموبايل - افتح الصفحة دي على الموبايل عشان تسطبها',
@@ -117,7 +119,10 @@ function versionLine(p, side) {
   if (!b) {
     const other = side === 'computer' ? p.mobile : p.desktop;
     const sideName = side === 'computer' ? L.mobile : L.computer;
-    if (other) return `<span class="warnline">${esc(L.noBuild)}</span> · ${esc(sideName)} <b class="num">${esc(other.version)}</b>`;
+    /* What this card has, and only that. "no build published - Mobile 1.1.5" said both at once, and a card that
+       says it has nothing while offering a web button says the same contradiction a second way. */
+    if (other) return `<span class="warnline">${esc(L.noBuildHere)}</span> · ${esc(sideName)} <b class="num">${esc(other.version)}</b>`;
+    if (hasWeb(p)) return `<span class="small">${esc(L.webOnly)}</span>`;
     return `<span class="warnline">${esc(L.noBuild)}</span>`;
   }
   const live = `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
@@ -163,7 +168,9 @@ function actionsFor(p, side) {
       ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
   }
   if (side === 'computer' && onPhone) {
-    return `<span class="small">${esc(L.computerProgram)}</span>` + (hasWeb(p)
+    /* On a phone this sentence is true and useful. On a computer the same card said it too, which told a person
+       on a laptop that a computer program could not run on the phone they were not using. */
+    return `<span class="small">${esc(L.computerProgramOnPhone)}</span>` + (hasWeb(p)
       ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
   }
   if (side === 'computer') {

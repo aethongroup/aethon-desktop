@@ -188,8 +188,23 @@ jobs:
           set -e
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets; the web build cannot be published." >&2; exit 1; }
           npx --yes wrangler@3 pages project create datum-hub --production-branch=main 2>/dev/null || true
-          npx --yes wrangler@3 pages deploy ui --project-name=datum-hub --branch=main --commit-dirty=true
-          echo "the hub is live at https://datum-hub.pages.dev"
+          # The URL comes from wrangler, not from this file. On 2026-12-16 this step printed "the hub is live at
+          # https://datum-hub.pages.dev" while Cloudflare had assigned the project datum-hub-4o8.pages.dev and
+          # datum-hub.pages.dev answered 403 because it belongs to somebody else - a sentence asserting a fact
+          # nobody checked, which is the fault this whole evening kept finding. So the deploy's own output is read
+          # for the URL, and the host is then asked for the chooser: a URL that does not answer is not published.
+          OUT=$(npx --yes wrangler@3 pages deploy ui --project-name=datum-hub --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
+          URL=$(printf '%s\n' "$OUT" | sed -n 's/.*\(https:\/\/[A-Za-z0-9.-]*\.pages\.dev\)\/?.*/\1/p' | tail -1)
+          [ -n "$URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
+          # the branch alias is the one that stays the same between deploys; a per-deployment hash URL is not it
+          ALIAS=$(printf '%s\n' "$OUT" | sed -n 's/.*\(https:\/\/[A-Za-z0-9.-]*\.pages\.dev\)\/?.*/\1/p' | grep -v '://[0-9a-f]\{8\}\.' | tail -1)
+          [ -n "$ALIAS" ] || ALIAS="$URL"
+          CODE=$(curl -sS -o /tmp/hub.html -w '%{http_code}' "$ALIAS/" || true)
+          echo "the hub answers $CODE at $ALIAS"
+          [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE, so the hub is not published at that address"; exit 1; }
+          grep -qiE 'What are you on\?|اللى انت عليه|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser, so the address is serving something else"; exit 1; }
+          echo "the hub is live at $ALIAS - asked, not assumed"
+          echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"
 
   release:
     needs: [version, linux, windows, android]
