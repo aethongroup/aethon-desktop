@@ -1,0 +1,369 @@
+/* FERRY by DATUM - the screen he picked, built out of the house's own materials.
+ *
+ * The idea is the mix: Quick Share's device rows for the before state, ShareIt's one big circle
+ * for the during state. The body is not theirs. Everything here is drawn from the page's own
+ * tokens - the accent pair, the glass layers, the light and dark themes - so a palette in
+ * themes.css still repaints this screen, and nothing here names a colour of its own except the
+ * two that a QR code has to be.
+ *
+ * Three rules hold the whole screen together, because they are the three things he called out:
+ *
+ *   1. ONE ALIGNMENT PER ROW. Every row in a card is a grid with named columns, and every cell
+ *      starts at the row's own start edge. Nothing is placed against the far edge, so a row never
+ *      reads from two directions at once.
+ *   2. NUMBERS IN FIXED POSITIONS. The numeric columns are fixed widths on one shared template
+ *      (--mx-num, --mx-num2), with tabular figures, so the size in the first row sits exactly
+ *      above the size in the fifth.
+ *   3. ONE SPACING SCALE. --s1 to --s6, used everywhere, no ad-hoc margins.
+ */
+
+.mx {
+  /* the one spacing scale: 4 8 12 16 24 32 */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  /* the one row template: name, first number, second number, then whatever the row carries */
+  --mx-name: 138px;
+  --mx-num: 78px;
+  --mx-num2: 72px;
+  --mx-gap: 10px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  /* the host already carries the page's own side padding: this screen adds none of its own, so
+   * every card lines up with the bar above it */
+  padding: var(--s3) 0 var(--s4);
+  min-height: 0;
+}
+
+/* ---------------------------------------------------------------- the glass */
+
+.mx-glass {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-lg);
+  background: linear-gradient(158deg, var(--glass-2), var(--glass) 62%, var(--glass-2));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .26), inset 0 1px 0 var(--glass-hi);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+html.theme-light .mx-glass {
+  box-shadow: 0 14px 30px rgba(12, 50, 60, .12), inset 0 1px 0 var(--glass-hi);
+}
+
+/* ---------------------------------------------------------------- the three modes
+ * Exactly one is current. The current one is the only filled disc on the screen; the other two
+ * are glass with a dim shape in them, so the row reads as "one chosen, two available" instead of
+ * the three equally-loud circles the first frame had.
+ */
+
+.mx-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+  padding-top: var(--s2);
+}
+
+.mx-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mx-disc {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--glass-line);
+  background: linear-gradient(158deg, var(--glass-2), var(--glass));
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 10px 22px rgba(0, 0, 0, .18);
+  color: var(--ink-dim);
+  transition: transform .16s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease);
+}
+.mx-mode:active .mx-disc { transform: scale(.96); }
+
+.mx-mode.is-on .mx-disc {
+  border-color: transparent;
+  background: linear-gradient(150deg, var(--accent-hi), var(--accent) 58%, var(--accent));
+  color: var(--on-accent);
+  box-shadow: 0 16px 32px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.mx-mode.is-on { color: var(--ink); }
+.mx-label {
+  font-size: 12.5px;
+  letter-spacing: .01em;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.mx-mode.is-on .mx-label { color: var(--ink); font-weight: 700; }
+
+/* ---------------------------------------------------------------- the way in
+ * Sized to the code it carries: the QR, the code, one line under them, and no more. It is a card
+ * that fits its content, not a block that fills the top of the screen.
+ */
+
+.mx-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4) var(--s4) var(--s4);
+}
+
+.mx-qr {
+  line-height: 0;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  background: #fff;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(7, 16, 24, .06);
+}
+.mx-qr svg { display: block; width: 168px; height: 168px; }
+
+.mx-code {
+  font-family: var(--mono);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.mx-cap {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+  text-align: center;
+  max-width: 30ch;
+}
+
+/* ---------------------------------------------------------------- rows
+ * One template for every row in a card. The name column is fixed so the first number lands at the
+ * same x in every row; the numbers are their own fixed columns with tabular figures.
+ */
+
+.mx-rows { padding: var(--s1) 0; }
+
+.mx-row {
+  display: grid;
+  grid-template-columns: var(--mx-name) var(--mx-num) var(--mx-num2) 1fr;
+  align-items: center;
+  column-gap: var(--mx-gap);
+  row-gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  min-height: 52px;
+}
+.mx-row + .mx-row { border-top: 1px solid var(--glass-line); }
+.mx-row.is-plain { grid-template-columns: var(--mx-name) 1fr; }
+/* a device row packs from the start edge and shrinks its state text rather than pushing the
+ * chevron to the far side: the shape, the name, the state and the chevron are one run */
+.mx-row.is-device {
+  display: flex;
+  align-items: center;
+  gap: var(--mx-gap);
+  justify-content: flex-start;
+}
+.mx-row.is-device .mx-name { flex: 0 0 auto; }
+.mx-row.is-device .mx-sub { flex: 0 1 auto; }
+button.mx-row {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.mx-row + button.mx-row, .mx-row + button.mx-row { border-top: 1px solid var(--glass-line); }
+button.mx-row:active { background: var(--glass); }
+
+.mx-name {
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.mx-sub {
+  font-size: 11.5px;
+  color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.mx-num {
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  white-space: nowrap;
+}
+/* a number and its unit are one run: isolated so an Arabic unit cannot jump to the other end of
+ * the row, which is what a bare "257 KB/ثانية" does in an RTL line */
+.mx-ltr { direction: ltr; unicode-bidi: isolate; }
+.mx-num.is-ink { color: var(--ink); font-weight: 600; }
+.mx-num.is-accent { color: var(--accent); font-weight: 650; }
+
+/* the device row: the shape, the name, its state, and the one control it carries, all in one run
+ * from the row's start edge - the control belongs to the device and sits next to it */
+.mx-dev-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--glass-line);
+  background: linear-gradient(158deg, var(--glass-2), var(--glass));
+  color: var(--accent);
+}
+/* the chevron on a device row: a shape at the end of the row's own run, not a second control */
+.mx-open { display: inline-flex; align-items: center; color: var(--accent); }
+html[dir="rtl"] .mx-open svg { transform: scaleX(-1); }
+
+.mx-empty {
+  padding: var(--s4);
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  text-align: start;
+}
+
+/* ---------------------------------------------------------------- the during state
+ * One circle, the percentage inside it, the device it is going to inside it too, the file under
+ * it, one stop control. The circle is the page's own SVG dial, so it is the same arc on the
+ * oldest WebView the app supports.
+ */
+
+.mx-live {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s5) var(--s4) var(--s4);
+}
+
+.mx-ring { position: relative; display: grid; place-items: center; width: 268px; height: 268px; }
+.mx-ring svg { position: absolute; top: 0; left: 0; width: 268px; height: 268px; }
+.mx-ring-core {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  text-align: center;
+  padding: 0 var(--s5);
+  max-width: 200px;
+}
+.mx-pct {
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.mx-peer {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.mx-livefile { font-size: 15px; font-weight: 650; text-align: center; }
+.mx-livemeta {
+  font-size: 12px;
+  color: var(--ink-dim);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  width: 100%;
+  max-width: 260px;
+  height: 50px;
+  padding: 0 var(--s5);
+  border-radius: 999px;
+  border: 1px solid var(--accent-line);
+  background: linear-gradient(158deg, var(--accent-soft), var(--glass));
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mx-stop .mx-shape { color: var(--accent); display: inline-flex; }
+.mx-stop:active { transform: scale(.98); }
+
+/* ---------------------------------------------------------------- the files mode */
+
+.mx-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.mx-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: var(--s4) var(--s3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-lg);
+  background: linear-gradient(158deg, var(--glass-2), var(--glass));
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 14px 28px rgba(0, 0, 0, .18);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 620;
+  cursor: pointer;
+}
+.mx-act:active { transform: scale(.98); }
+.mx-act .mx-shape { color: var(--accent); display: flex; }
+
+/* the progress rail on a row: a track, not a text line, so it spans the row and carries no
+ * alignment of its own */
+.mx-rail { grid-column: 1 / -1; height: 4px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.mx-rail i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-hi)); }
+html[dir="rtl"] .mx-rail i { margin-left: auto; }
+
+/* a heading inside the screen: one size, one colour, one place */
+.mx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: var(--s2);
+  padding: 0 var(--s1);
+}
+.mx-title { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+.mx-count { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+@media (max-height: 700px) {
+  .mx { gap: var(--s3); padding-top: var(--s3); }
+  .mx-disc { width: 58px; height: 58px; }
+  .mx-ring, .mx-ring svg { width: 228px; height: 228px; }
+  .mx-qr svg { width: 148px; height: 148px; }
+}

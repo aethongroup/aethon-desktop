@@ -64,6 +64,23 @@ function peerOf(req) {
   return a;
 }
 
+/* The name a person would use for the device on the other end, from its own User-Agent. It exists
+ * so a screen can say "Mac" instead of an address: the app shows no network address anywhere, and
+ * the transfer log used to carry nothing but the peer's IP, which left a row with either a lie or
+ * a number where a name belongs. A string the client writes about itself, never a location. */
+function clientOf(req) {
+  const ua = String((req.headers && req.headers['user-agent']) || '');
+  if (!ua) return '';
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/iPad/i.test(ua)) return 'iPad';
+  if (/Android/i.test(ua)) return 'Android';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'Mac';
+  if (/Windows/i.test(ua)) return 'Windows';
+  if (/CrOS/i.test(ua)) return 'Chromebook';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return 'Browser';
+}
+
 function logTransfer(rec) {
   try {
     let lines = [];
@@ -454,7 +471,7 @@ function handle(req, res) {
         const digest = hash.digest('hex');
         logTransfer({
           kind: 'in', name: path.basename(dest), size: st.size,
-          sha256: digest, from: peerOf(req), at: Date.now()
+          sha256: digest, from: peerOf(req), client: clientOf(req), at: Date.now()
         });
         json(res, 200, {
           name: path.basename(dest), rel: path.relative(INBOX, dest).split(path.sep).join('/'),
@@ -490,7 +507,7 @@ function handle(req, res) {
     if (base === SHARE && method === 'GET') {
       let size = 0;
       try { size = fs.statSync(abs).size; } catch (e) {}
-      logTransfer({ kind: 'out', name: path.basename(rel), size: size, to: peerOf(req), at: Date.now() });
+      logTransfer({ kind: 'out', name: path.basename(rel), size: size, to: peerOf(req), client: clientOf(req), at: Date.now() });
     }
     return streamFile(req, res, abs, path.basename(rel), true);
   }

@@ -180,7 +180,12 @@
     themeNow: 'Theme: {name}',
     upTo: 'Up to {size}',
     filesN: '{n} files',
-    oneFile: '1 file'
+    oneFile: '1 file',
+    /* the picked screen: three modes, one current */
+    mixFiles: 'Files',
+    mixReceive: 'Receive',
+    mixSend: 'Send',
+    screen_mix: 'The picked screen'
   };
 
   var state = {
@@ -189,6 +194,7 @@
     S: EN,
     langs: [],
     queue: [],
+    inbox: [],
     running: false,
     perm: null,
     permOpen: false,
@@ -617,18 +623,21 @@
    * The phase screen is the default because it is the one he asked for - a radar while it looks,
    * a transfer while it moves - and the three directions stay one tap away in settings. */
   function screenMode() {
-    try { return localStorage.getItem('ferry.screen') || 'phases'; } catch (e) { return 'phases'; }
+    try { return localStorage.getItem('ferry.screen') || 'mix'; } catch (e) { return 'mix'; }
   }
   function screenName() {
     var m = screenMode();
-    return m === 'phases' ? T('screen_phases') : T('dir_' + m);
+    if (m === 'phases') return T('screen_phases');
+    if (m === 'mix') return T('screen_mix');
+    return T('dir_' + m);
   }
   function applyScreen() {
     var m = screenMode();
+    if (window.FerryMix) window.FerryMix.setActive(m === 'mix');
     if (window.FerryPhases) window.FerryPhases.setActive(m === 'phases');
     if (window.FerryDirs) {
-      window.FerryDirs.setActive(m !== 'phases');
-      if (m !== 'phases') window.FerryDirs.set(m);
+      window.FerryDirs.setActive(m !== 'phases' && m !== 'mix');
+      if (m !== 'phases' && m !== 'mix') window.FerryDirs.set(m);
     }
   }
 
@@ -651,7 +660,7 @@
     // which of the three directions this phone shows; each is a full screen, and the choice is the
     // person's, so it survives a restart
     wrap.appendChild(settingsRow('direction', T('setDirection'), screenName(), function () {
-      var ds = ['phases'].concat((window.FerryDirs && window.FerryDirs.dirs) || ['radar']);
+      var ds = ['mix', 'phases'].concat((window.FerryDirs && window.FerryDirs.dirs) || ['radar']);
       var now = screenMode();
       var at = ds.indexOf(now);
       var next = ds[(at + 1) % ds.length];
@@ -1259,6 +1268,7 @@
       // than at the next tick: the first paint happens before the first read comes back
       try { if (window.FerryDirs) window.FerryDirs.paint(); } catch (e) {}
       try { if (window.FerryPhases) window.FerryPhases.paint(); } catch (e) {}
+      try { if (window.FerryMix) window.FerryMix.paint(); } catch (e) {}
       if (cb) cb();
     });
   }
@@ -1546,6 +1556,9 @@
   function loadInbox() {
     getJSON('/api/inbox', function (err, data) {
       var files = (!err && data && data.files) || [];
+      // the picked screen draws this list from the state, so the state is where the answer goes:
+      // one read, one place, both screens fed from it
+      state.inbox = files;
       renderList($('inboxList'), $('inboxEmpty'), files, 'inbox');
       // Same as #shareCount above: no such element exists, and the direction draws its own count.
     });
@@ -1792,13 +1805,14 @@
     hideChrome();
     // the three directions are the app's screens now: they take the space the 03+04 page used
     try {
-      if (window.FerryDirs || window.FerryPhases) {
+      if (window.FerryDirs || window.FerryPhases || window.FerryMix) {
         var main = $('mainArea'); if (main) main.hidden = true;
         window.FerryApp = {
           state: state, T: T, fmtBytes: fmtBytes, drawQR: drawQR, openSheet: openSheet,
           showPane: showPane, getJSON: getJSON, toast: toast, reportRects: reportRects,
           hideToast: hideToast
         };
+        if (window.FerryMix) window.FerryMix.mount();
         if (window.FerryPhases) window.FerryPhases.mount();
         if (window.FerryDirs) window.FerryDirs.mount();
         applyScreen();
