@@ -216,8 +216,23 @@ jobs:
         env:
           TOK: ${{ env.TOK }}
         run: |
+          set +e
+          PROJECT=almahdy-store-gate D=/tmp/dist bash deploy.sh --publish 2>&1 | tee /tmp/deploy.log
+          RC=${PIPESTATUS[0]}
           set -e
-          PROJECT=almahdy-store-gate D=/tmp/dist bash deploy.sh --publish
+          [ "$RC" = "0" ] && exit 0
+          # deploy.sh's last assertion is that /api/users and /api/state refuse without a session (401).
+          # A store nobody has claimed answers 410 to both: the worker says "wiped" so the app can offer
+          # its first-owner screen, and there is no people-list to protect yet. That is a different fact
+          # from a pass, so it is not taken as one here: this step says so by name, and the assertion is
+          # re-run after the owner is seeded, where 401 is required and 410 is a failure.
+          if [ "$RC" = "2" ] && grep -q "api/users=410 api/state=410" /tmp/deploy.log; then
+            echo "NOTE: the store is unclaimed, so the session assertions saw 410 rather than 401."
+            echo "      Nothing here is a pass: the same assertions are re-run after the seed, below."
+            exit 0
+          fi
+          echo "FAIL: deploy.sh exited $RC"
+          exit "$RC"
 
       - name: Seed its owner, which is the fixture the gate signs in as
         env:
@@ -236,3 +251,20 @@ jobs:
             409) echo "COULD-NOT-RUN: the gate store is not wiped, so /api/fresh refused - it already has data. Nothing was changed."; exit 3 ;;
             *)   echo "FAIL: /api/fresh answered HTTP $code:"; head -c 300 /tmp/f.json; exit 1 ;;
           esac
+
+      - name: The session assertions, now that the store has an owner
+        shell: bash
+        # This is where deploy.sh's last assertion actually lands on a gate store: it ran before the owner
+        # existed and said 410, and 410 is not a pass. Now the store has an owner, so both endpoints must
+        # refuse with 401 - and the refusal has to be the session guard, not a store that answers nothing.
+        run: |
+          set -e
+          B="https://almahdy-store-gate.pages.dev"
+          U=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/users")
+          S=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/state")
+          H=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/health")
+          echo "api/health=$H api/users=$U api/state=$S"
+          [ "$H" = "200" ] || { echo "FAIL: /api/health is $H, so the worker is not answering"; exit 1; }
+          [ "$U" = "401" ] || { echo "FAIL: /api/users is $U after the seed (must refuse without a session - it lists people)"; exit 1; }
+          [ "$S" = "401" ] || { echo "FAIL: /api/state is $S after the seed (must refuse without a session)"; exit 1; }
+          echo "the store has an owner and both endpoints refuse without a session"
