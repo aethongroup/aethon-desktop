@@ -36,10 +36,27 @@ const tree = opt('--tree', 'ident-web');
 const root = path.resolve(tree);
 const shots = opt('--shots', '/tmp/ident-web-test');
 const port = Number(opt('--port', '8098'));
-const read = (f) => (f ? fs.readFileSync(f, 'utf8').trim() : '');
-const email = read(opt('--email-file'));
-const password = read(opt('--password-file'));
-const code = read(opt('--code-file'));
+// A reported path is not a credential (2026-12-16, tools/release/gate-lessons.md). vault write-file
+// returns the path whether or not a file is behind it, and a zero-byte file reaches the login handler as
+// an empty password - which answers "invalid credentials" for a reason that is not the account. Both are
+// "could not ask", so they stop here with the file named, rather than being reported as a failed sign-in.
+const read = (flag, f) => {
+  if (!f) return '';
+  let st = null;
+  try { st = fs.statSync(f); } catch { st = null; }
+  if (st === null) {
+    console.error(`COULD-NOT-RUN: ${flag} ${f} does not exist, so nothing was measured. A missing credential file is not a rejected password.`);
+    process.exit(3);
+  }
+  if (st.size === 0) {
+    console.error(`COULD-NOT-RUN: ${flag} ${f} is empty, so nothing was measured. An empty credential file is a sandbox restart or a write that did not land, not a rejected password.`);
+    process.exit(3);
+  }
+  return fs.readFileSync(f, 'utf8').trim();
+};
+const email = read('--email-file', opt('--email-file'));
+const password = read('--password-file', opt('--password-file'));
+const code = read('--code-file', opt('--code-file'));
 
 const results = [];
 const pass = (m) => { results.push(['PASS', m]); console.log('PASS: ' + m); };

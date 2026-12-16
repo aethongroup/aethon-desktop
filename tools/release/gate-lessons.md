@@ -1980,8 +1980,15 @@ nobody can account for.
 The recovery is one line and needs no new token:
 
     python3 - <<'PY'
-    import os
-    tok = open(os.path.expanduser('~/.vault/github-pat-aethon-ci-agent-b4ca71/password')).read().strip()
+    import os, sys
+    f = os.path.expanduser('~/.vault/github-pat-aethon-ci-agent-b4ca71/password')
+    # Test the size before trusting the file. A missing file, an empty file and a file in the other
+    # sandbox all read the same from here (see "A reported path is not a credential" below), and only
+    # one of the three is worth asking about.
+    if not os.path.exists(f) or os.path.getsize(f) == 0:
+        sys.exit('COULD-NOT-RUN: %s is missing or empty, so there is no token to wire. That is not a '
+                 'revoked token and it is not a reason to mint a new one.' % f)
+    tok = open(f).read().strip()
     p = os.path.expanduser('~/.git-credentials')
     open(p, 'w').write('https://aethon-ci-agent:%s@github.com\n' % tok)
     os.chmod(p, 0o600)
@@ -1990,6 +1997,37 @@ The recovery is one line and needs no new token:
 The vault entry holds the classic CI token (repo, workflow) and survives the restart; the store helper file does
 not. Check the file's size before believing a credential error: zero bytes is a restart, not a revocation. And
 if the vault entry is the thing that is missing, that is when to ask - not when the push fails.
+
+## A reported path is not a credential (measured 2026-12-16 04:00:49 EET)
+
+`tools vault write-file` returned, with exit 0 and a clean JSON body:
+
+    {"key":"password","kind":"login","name":"GitHub PAT (AETHON CI agent)",
+     "path":"/home/sandbox/.vault/github-pat-aethon-ci-agent-b4ca71/password"}
+
+and the file was not at that path in the sandbox the call ran in. `ls -l` on it: no such file. `ls -la
+/home/sandbox/.vault`: no such directory. Six seconds later it was there in the other sandbox, 40 bytes,
+mode 0600, mtime 04:00:49 - the second of the call - and a push with it succeeded.
+
+Nothing was broken. The write lands in the sandbox that has /downloads and the repo, and the `tools` CLI
+runs in the sandbox that does not. Both have HOME=/home/sandbox, which is what makes the wrong check look
+conclusive: `ls`, `find /`, and `find / -name password -newermt '-3 minutes'` all answer "not there"
+truthfully and say nothing about the box that has it. `tools workspace put --path` on the same path failed
+too, and its own message was the answer - "a file already in the workspace box needs no copy". A lane lost
+a task to this and reported a broken vault and a lost credential, when the credential had been there the
+whole time and worked.
+
+The rule:
+
+- **A reported path is not a credential.** After `vault write-file`, `test -s` the path in the same call,
+  in the sandbox that will consume it, before anything uses it.
+- **Absence is a question about which box you are standing in before it is a question about the vault.**
+  Name the box in the check, not just the path.
+- **Never conclude a credential is gone, or mint a new one, from a file you did not find.** A missing file,
+  an empty file and a file in the other sandbox read the same from the wrong side of the fence, and the
+  three have three different answers.
+- **A caller that takes a path must also test the size**, because a zero-byte credential surfaces three
+  layers down as "invalid username or token" - the lesson immediately above this one.
 
 ## Check the shape of the file, not the shape of your change
 
