@@ -223,7 +223,7 @@ jobs:
           FEED
           (cd "$FEED_DIR" && python3 -m http.server 8099 >/dev/null 2>&1 &) || true
           FEED_URL="http://10.0.2.2:8099/version.json"
-          echo "the feed this walk serves: $FEED_URL" 
+          echo "the feed this walk serves: $FEED_URL"
           # Two addresses for one server, and they are not interchangeable: the app on the guest reaches its
           # host at 10.0.2.2, and this walk runs on the host itself, where that address is nothing. The chat
           # step used $BASE and could not post, so on run 49796386225 the app was never asked anything.
@@ -271,14 +271,18 @@ jobs:
           [ -n "$LAUNCHER" ] || { fail "FAIL: $PKG installed but the device resolves no launchable activity, so there is no screen to photograph"; exit 1; }
 
           # Every picture is kept with the accessibility text that was on the screen when it was taken.
+          # Every adb call in this walk is bounded. Run 49844151273 sat in this step for half an hour where
+          # the green walks take six minutes, and an adb that never returns is a walk that hangs instead of
+          # failing: no row is named, no picture is kept, and the job dies on its own timeout with nothing
+          # said. A timeout turns that into an empty read and a named row.
           texts() {
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
           }
           shot() {
-            adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            adb shell cat /sdcard/ui.xml > "$OUT/$1-ui.xml" 2>/dev/null
+            timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+            timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /sdcard/ui.xml > "$OUT/$1-ui.xml" 2>/dev/null
             echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
             echo "  $1 on screen: $(texts)"
           }
@@ -288,7 +292,7 @@ jobs:
           # is the case: the annotation showed the rooms screen with الفصول in its accessibility text, and
           # the tap still did not answer - the walk could not say which of the three it was, because the
           # one line that knew had been discarded.
-          tap() { local o rc; o=$(python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
+          tap() { local o rc; o=$(timeout 30 python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
 
           GOT=""
           BAD=""
@@ -339,7 +343,7 @@ jobs:
           fi
 
           say "2a. the update line, and nothing moves until it is pressed"
-          OFFER=$(adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
+          OFFER=$(timeout 40 adb logcat -d 2>/dev/null | grep -m1 "AlHayatUpdate.*update offered" || true)
           echo "  the app's own check said: ${OFFER:-<nothing>}"
           if [ -z "$OFFER" ]; then
             BAD="$BAD update-offer"
@@ -364,7 +368,7 @@ jobs:
               BAD="$BAD update-confirm"
               fail "FAIL: pressing the update line opened nothing that names the build; the guest is showing: $(texts)"
             fi
-            if adb logcat -d 2>/dev/null | grep -q "update download started"; then
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started"; then
               BAD="$BAD update-downloads-early"
               fail "FAIL: a download started while the confirmation was open, before anyone answered it"
             else
@@ -372,7 +376,7 @@ jobs:
             fi
             say_tap "later" "لاحقاً" "Later" || true
             sleep 1
-            if adb logcat -d 2>/dev/null | grep -q "update download started"; then
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started"; then
               BAD="$BAD update-later"
               fail "FAIL: Later started a download"
             else
@@ -382,14 +386,14 @@ jobs:
             sleep 2
             say_tap "update" "تحديث" "Update" || true
             sleep 10
-            if adb logcat -d 2>/dev/null | grep -q "update download started: 9.9.9-smoke"; then
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update download started: 9.9.9-smoke"; then
               GOT="$GOT update-start"
               say "the press started the download of the build it named"
             else
               BAD="$BAD update-start"
               fail "FAIL: pressing Update did not start the download - the log has no 'update download started' for 9.9.9-smoke"
             fi
-            if adb logcat -d 2>/dev/null | grep -q "update failed: failed download"; then
+            if timeout 40 adb logcat -d 2>/dev/null | grep -q "update failed: failed download"; then
               say "the download failed and the updater reported which step failed"
             else
               BAD="$BAD update-failure"
@@ -407,15 +411,18 @@ jobs:
             BAD="$BAD update-row-control"
             fail "FAIL: no update-row control answered on the rooms screen, so the offer was never pressed"
           fi
+          # The feed server this row started is killed here. A background process that never exits keeps the
+          # step open after the walk is done, which looks exactly like a walk that hung.
+          pkill -f "http.server 8099" >/dev/null 2>&1 || true
 
           # Both palettes, on the rooms screen, where the two switches live, with the language the launch asked for. The theme
           # control says in its own accessibility label which palette the app is in, so the file names are
           # what the app reported rather than what the walk assumed.
-          THEME=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
+          THEME=$(timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
           shot "2-rooms-ar-${THEME:-unknown}"
           if tap "theme-toggle"; then
             sleep 2
-            THEME2=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
+            THEME2=$(timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | head -1 | awk '{print $2}')
             shot "2-rooms-ar-${THEME2:-unknown}"
             tap "theme-toggle" || true
             sleep 1
