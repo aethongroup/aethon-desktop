@@ -45,11 +45,23 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "pin=$PIN" >> "$GITHUB_OUTPUT"
 
-          # a machine that cannot reach the Worker has not tested the app
-          curl -fsS -m 10 "$BASE/state" > /dev/null || {
-            echo "COULD-NOT-RUN: the live Worker did not answer /state, so no account was made and nothing was proved"
-            exit 3
-          }
+          # A machine that cannot reach the Worker has not tested the app - and the route it probes has to be
+          # one the Worker actually serves. This step asked for /state until 16 Dec 2026: that is a route on
+          # the old node server (alhayat-room/server/room-server.js), and the Worker's routes are the list in
+          # deploy/src/routes.js - events, send, name, run, ping, signal, account, progress, pic, and no state.
+          # Every run of this workflow therefore stopped here at exit 3, which reads as the Worker being down,
+          # so the deploy this job guards never ran and the app kept offering 1.5.17 while 1.5.18 was on the
+          # release. ping is served by the room's Durable Object, so a 200 with ok:true here proves the route
+          # and the binding as well as reach - a stronger liveness proof than a static asset would give.
+          PING=$(curl -fsS -m 10 -X POST "$BASE/ping" -H 'content-type: application/json' \
+                 -d '{"device":"deploy-probe"}' 2>/dev/null || true)
+          echo "worker ping: ${PING:-no reply}"
+          case "$PING" in
+            *'"ok":true'*) ;;
+            *)
+              echo "COULD-NOT-RUN: the live Worker did not answer $BASE/ping with ok:true, so no account was made and nothing was proved"
+              exit 3 ;;
+          esac
 
           MADE=$(curl -fsS -m 15 -X POST "$BASE/account" -H 'content-type: application/json' \
             -d "{\"mode\":\"create\",\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
