@@ -14,7 +14,11 @@ assert.match(index.headers.get('cache-control'), /\bno-cache\b/);
 const advertised = await index.json();
 assert.deepEqual(advertised, webIndex);
 assert.deepEqual(advertised.languages, Object.keys(packs).sort());
+const providerKey = 'Continue with {provider}';
 for (const code of advertised.languages) {
+  const template = packs[code][providerKey];
+  assert.equal(typeof template, 'string', `${code}: provider action template is missing`);
+  assert.equal(template.split('{provider}').length, 2, `${code}: provider template must include the brand exactly once`);
   const pack = await get(`/i18n/${code}.json`);
   assert.equal(pack.status, 200, `${code} is advertised but did not load`);
   assert.match(pack.headers.get('content-type'), /^application\/json\b/);
@@ -22,3 +26,6 @@ for (const code of advertised.languages) {
 }
 assert.equal((await get('/i18n/not-a-language.json')).status, 404);
 console.log(`PASS: ${advertised.languages.length} advertised packs answer anonymously and match the source; an unlisted pack returns 404`);
+
+assert.equal(packs.es[providerKey].replace('{provider}', 'GitHub'), 'Continuar con GitHub');
+assert.equal(packs.ja[providerKey].replace('{provider}', 'GitHub'), 'GitHub で続ける');

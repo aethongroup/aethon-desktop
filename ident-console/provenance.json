@@ -404,12 +404,11 @@
   }
  ],
  "page": {
-  "bytes": 394989,
-  "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-  "fetched_at": "2026-12-16T08:04:06Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-  "served_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf"
+  "bytes": 395871,
+  "sha256": "b525996cf29eb2ba0adb6111602b3022e72b51af2ff22da592e297a58772315d",
+  "verified": false,
+  "declared_sha256": "b525996cf29eb2ba0adb6111602b3022e72b51af2ff22da592e297a58772315d",
+  "served_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
+  "note": "Pending declaration: localize the provider action with a pack template while keeping the provider name. The previous served digest stays recorded until the deploy verifies the new page."
  }
 }
