@@ -3112,7 +3112,11 @@ elif [ "$MODE_RC" != "0" ]; then
   # code, and the script's own last lines, so the next run names its cause instead of its symptom.
   row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "the four combinations were not read: mode-proof.sh exited ${MODE_RC} without reaching a combination, and its last output was: $(printf '%s\n' "$MODE_PROOF_OUT" | tail -3 | tr '\n' ' ' | cut -c1-300)"
 else
-  for _c in no-dk no-lt yes-dk yes-lt; do
+  # The keys are the ones mode-proof.sh prints: "COMBO RESULT no/dk: PASS - ...". This loop used to read
+  # no-dk, no-lt, yes-dk, yes-lt, so nothing matched, and on 2026-12-16 a run in which all four
+  # combinations measured and passed reported eight rows as "produced no line" - a measurement thrown
+  # away by a string. The separator is the script's, not this loop's.
+  for _c in no/dk no/lt yes/dk yes/lt; do
     _l=$(printf '%s\n' "$MODE_PROOF_OUT" | grep "^COMBO RESULT $_c:" || true)
     case "$_l" in
       *": PASS - "*) row PASS "$(inp "mode proof:read")" "phone-night/app-mode $_c: ${_l#*: PASS - }" ;;
