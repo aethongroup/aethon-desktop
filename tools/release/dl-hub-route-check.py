@@ -375,7 +375,15 @@ def main():
             fails.append(bad + " | release age unreadable, so the propagation window cannot be applied")
         else:
             fails.append(bad + f" | newest release {tag} published {ts} ({age:.0f}m old, past the {WINDOW}m window)")
-    print(f"INFO routes measured={measured} of {len(targets)} click path(s)")
+    # Both numbers, because they are different questions and one of them reads as the other. 77 links
+    # over 14 products is 154 click paths on the page; a warm link cache leaves only the changed rows
+    # fresh, and the rotation tops that up to the floor. "measured 42 of 42" was read on 2026-12-16
+    # 04:01 as "all 42 click paths on the page" when 42 was every path this run chose out of 154. A
+    # count that can be mistaken for coverage is the summary-reads-as-a-pass shape this lane exists to
+    # avoid, so say the total out loud.
+    total_paths = len(routes) * 2
+    print(f"INFO routes measured={measured} of {len(targets)} chosen click path(s), out of {total_paths} "
+          f"on the page (the rest are cached links plus the rotation; {MIN_ROUTES} is the floor)")
     if measured < MIN_ROUTES:
         could_not_run.append(f"COULD-NOT-MEASURE: only {measured} click path(s) could be measured, "
                              f"below the floor of {MIN_ROUTES}; a run that measured nothing is not a green")
@@ -427,7 +435,7 @@ def main():
     if could_not_run:
         return 3
     print(f"OK {len(on_page & set(feed_rows))} product row(s) on the page, {len(routes)} link(s) serve file bytes, "
-          f"{measured} click path(s) serve file bytes, install scope unchanged")
+          f"{measured} of {total_paths} click path(s) measured and every one serves file bytes, install scope unchanged")
     return 0
 
 
