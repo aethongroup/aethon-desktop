@@ -37,13 +37,24 @@ jobs:
           HOST=${DEPLOY_URL#https://}
           ALIAS="https://$(printf '%s' "$HOST" | sed 's/^[0-9a-f]\{8\}\.//')"
           echo "the deploy printed $DEPLOY_URL, so the project answers at $ALIAS"
-          CODE=$(curl -sS -o /tmp/live.json -w '%{http_code}' "$ALIAS/data/catalogue.json" || true)
-          echo "the catalogue answers $CODE at $ALIAS"
+          # The production alias keeps serving the previous deployment for a moment after wrangler reports
+          # success, so the check waits for it rather than reading once: on 2026-12-16 the deploy was correct
+          # and this check failed 0.4s later, having read the old catalogue. It still fails if the counts never
+          # arrive, and it prints every attempt so a slow alias is visible instead of hidden.
+          WANT_LIVE=$(jq -r '.counts.live' datum-tv/web/data/catalogue.json)
+          WANT_RADIO=$(jq -r '.counts.radio' datum-tv/web/data/catalogue.json)
+          CODE=""
+          for i in $(seq 1 12); do
+            CODE=$(curl -sS -o /tmp/live.json -w '%{http_code}' "$ALIAS/data/catalogue.json" || true)
+            LIVE=$(jq -r '.counts.live' /tmp/live.json 2>/dev/null || echo "")
+            RADIO=$(jq -r '.counts.radio' /tmp/live.json 2>/dev/null || echo "")
+            echo "attempt $i: the catalogue answers $CODE at $ALIAS with live=$LIVE radio=$RADIO"
+            [ "$CODE" = "200" ] && [ "$LIVE" = "$WANT_LIVE" ] && [ "$RADIO" = "$WANT_RADIO" ] && break
+            sleep 5
+          done
           [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE for the catalogue" >&2; exit 1; }
           LIVE=$(jq -r '.counts.live' /tmp/live.json)
           RADIO=$(jq -r '.counts.radio' /tmp/live.json)
-          WANT_LIVE=$(jq -r '.counts.live' datum-tv/web/data/catalogue.json)
-          WANT_RADIO=$(jq -r '.counts.radio' datum-tv/web/data/catalogue.json)
           echo "the host serves live=$LIVE radio=$RADIO; this tree carries live=$WANT_LIVE radio=$WANT_RADIO"
           [ "$LIVE" = "$WANT_LIVE" ] && [ "$RADIO" = "$WANT_RADIO" ] || { echo "FAIL: the host is not serving this tree's catalogue" >&2; exit 1; }
           echo "the site is live at $ALIAS - asked, not assumed"

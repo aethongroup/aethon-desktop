@@ -160,7 +160,12 @@ jobs:
           else
             echo "COULD-NOT-RUN: no page_sha256 was passed, so the payload's bytes are reported and not held to anything"
           fi
-          for needle in '#k=' 'm-cancel-link' '/revoked'; do
+          # This list used to start with '#k=', the per-room entry link. The one-server product removed that
+          # link on purpose - alhayat-room-android-src/build-apk.sh refuses to ship a page carrying it - so the
+          # gate was failing a correct build for not carrying a retired marker (device run 49890371451, step 9).
+          # It now requires the markers this build does carry and refuses '#k=' the way the build does, so the
+          # two agree on what the product is instead of one of them testing the last one.
+          for needle in 'm-cancel-link' '/revoked'; do
             if grep -aqF -- "$needle" payload.html; then
               echo "PASS: the payload carries $needle"
             else
@@ -168,6 +173,12 @@ jobs:
               exit 1
             fi
           done
+          if grep -aqF -- '#k=' payload.html; then
+            echo "FAIL: the payload carries '#k=', the per-room entry link the one-server product removed"
+            exit 1
+          else
+            echo "PASS: the payload does not carry '#k='"
+          fi
           if grep -aqF 'مرخص من وزارة العمل' payload.html; then echo "PASS: the credit line is in the payload"; else echo "FAIL: the credit line is missing from the payload"; exit 1; fi
 
       - name: Install over the existing build, open cold, one room, full screen, same room, credit line

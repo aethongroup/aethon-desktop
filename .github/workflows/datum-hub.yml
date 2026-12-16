@@ -119,6 +119,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # The keystore is an environment secret, so the job has to declare the environment to read it.
+    # This leg runs from a workflow_dispatch on main, not from the hub-v* tag: the signing environment's
+    # deployment policy admits the branch main and nothing else, and that policy is the owner's to change.
+    # Do not "fix" this back to the tag - the code signed is the commit the tag points at, and the version
+    # check below still refuses a tree that does not match the version it claims.
     environment: signing
     steps:
       - uses: actions/checkout@v4
@@ -129,7 +133,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # Name the packages instead of taking the action's default: that default asks sdkmanager for 'tools',
+      # which no longer exists in the SDK repository, so on 2026-12-16 the job died before it compiled
+      # anything with "Warning: Failed to find package 'tools'" and sdkmanager exit 1.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0'
       - name: Build the phone package
         working-directory: datum-hub
         env:
