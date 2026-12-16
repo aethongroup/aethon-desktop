@@ -153,6 +153,7 @@ function main(argv) {
     const rows = readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
     if (!rows.length) { console.log(`COULD-NOT-RUN: ${LEDGER} holds no readable row, so there is nothing to compare`); return 3; }
     const { lines, divergences, single } = judge(rows);
+    console.log("LIMIT: this compares copies of a credential across lanes. It cannot tell which copy the fleet is meant to be using, and a copy that agrees with another copy can still be the stale one.");
     for (const l of lines) console.log(l);
     for (const s of single) console.log(`single-lane ${s}`);
     if (divergences.length) {
