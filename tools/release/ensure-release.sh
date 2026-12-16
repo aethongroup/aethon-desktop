@@ -92,6 +92,43 @@ STUB
   out=$(STATE="$st/exists" bash "$0" v1 aethongroup/aethon-desktop -- --title "x" 2>&1); rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'already existed'; then echo "PASS self-test: an existing release is not created again"; else bad=$((bad+1)); echo "SELF-TEST FAIL existing: rc=$rc :: $out"; fi
 
+  # The create fails and the re-check cannot read either: could-not-run, not a verdict on the release.
+  mkdir -p "$st/createblind"; : > "$st/createblind/views"
+  cat > "$st/bin/gh" <<'STUB3'
+#!/usr/bin/env bash
+set -u
+case "${1:-} ${2:-}" in
+  "release view")
+    n=$(( $(cat "$STATE/views" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/views"
+    if [ "$n" = 1 ]; then echo "release not found" >&2; exit 1; fi
+    echo "HTTP 403: API rate limit exceeded for installation" >&2; exit 1 ;;
+  "release create") echo "HTTP 403: API rate limit exceeded for installation" >&2; exit 1 ;;
+  *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
+esac
+STUB3
+  chmod +x "$st/bin/gh"
+  out=$(STATE="$st/createblind" RELEASE_GUARD_TRIES=1 RELEASE_GUARD_DELAY=0 RELEASE_GUARD_RECHECK_DELAY=0 bash "$0" v1 aethongroup/aethon-desktop -- --title "x" 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN' && ! printf '%s' "$out" | grep -q 'does not exist now'; then
+    echo "PASS self-test: a create that failed with the re-check also unreadable is could-not-run, and it does not claim the release is absent"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL create-blind: rc=$rc :: $out"; fi
+
+  # The create fails and the API does say the tag is not there: that is a failure, and it says so.
+  mkdir -p "$st/createbroken"
+  cat > "$st/bin/gh" <<'STUB4'
+#!/usr/bin/env bash
+set -u
+case "${1:-} ${2:-}" in
+  "release view") echo "release not found" >&2; exit 1 ;;
+  "release create") echo "HTTP 422: Validation Failed - title is too long" >&2; exit 1 ;;
+  *) echo "stub gh: unhandled $*" >&2; exit 1 ;;
+esac
+STUB4
+  chmod +x "$st/bin/gh"
+  out=$(STATE="$st/createbroken" RELEASE_GUARD_TRIES=1 RELEASE_GUARD_DELAY=0 RELEASE_GUARD_RECHECK_DELAY=0 bash "$0" v1 aethongroup/aethon-desktop -- --title "x" 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'FAIL: creating v1' && printf '%s' "$out" | grep -q 'title is too long'; then
+    echo "PASS self-test: a create that failed with the API saying the tag is absent is a FAIL, and the reason survives"
+  else bad=$((bad+1)); echo "SELF-TEST FAIL create-broken: rc=$rc :: $out"; fi
+
   mkdir -p "$st/blind"
   cat > "$st/bin/gh" <<'STUB2'
 #!/usr/bin/env bash
@@ -103,7 +140,7 @@ STUB2
   if [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'COULD-NOT-RUN'; then echo "PASS self-test: a 403 is could-not-run, and nothing is created"; else bad=$((bad+1)); echo "SELF-TEST FAIL blind: rc=$rc :: $out"; fi
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: two creates at once leave one release and no twin, an existing release is not recreated, and a 403 creates nothing"
+  echo "SELF-TEST PASS: two creates at once leave one release and no twin, an existing release is not recreated, a create that fails is a FAIL only when the API said the tag is absent and a could-not-run when the re-check could not read, and a 403 creates nothing"
   exit 0
 fi
 
@@ -139,11 +176,22 @@ rel=1
 for _ in 1 2 3; do
   bash "$EXISTS" "$tag" "$repo" && rel=0 || rel=$?
   [ "$rel" = 0 ] && break
-  sleep 1
+  sleep "${RELEASE_GUARD_RECHECK_DELAY:-1}"
 done
 if [ "$rel" = 0 ]; then
   echo "another leg created $tag first (gh said: $(printf '%s' "$out" | tail -1)); this run created nothing and will not make a second"
   exit 0
 fi
-echo "::error::FAIL: creating $tag in $repo failed and it does not exist now: $(printf '%s' "$out" | tail -1)"
+# The re-check ends with one of two answers, and they are not the same answer: 4 is the API saying the tag is
+# not there, and 3 is the re-check not being able to read at all. Only the first is evidence that nothing was
+# created. Measured here on 2026-12-16: a create that failed on a 403, with a re-check that also failed on a
+# 403, came out as "FAIL: ... failed and it does not exist now" - a claim about existence that nothing had
+# read. A person reading that re-runs the cut, which is the one thing the header says must not happen while
+# the API cannot be read. So the unreadable re-check is could-not-run, and the FAIL is kept for the case that
+# actually observed an absence.
+if [ "$rel" != 4 ]; then
+  echo "::error::COULD-NOT-RUN: creating $tag in $repo failed ($(printf '%s' "$out" | tail -1)), and whether $tag exists now could not be read either, so this is not a verdict on the release - do not re-run the cut until the API answers"
+  exit 3
+fi
+echo "::error::FAIL: creating $tag in $repo failed and the API says $tag does not exist now: $(printf '%s' "$out" | tail -1)"
 exit 1
