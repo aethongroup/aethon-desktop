@@ -51,6 +51,18 @@ jobs:
           # input and the checkout honours it. Empty means the ref the dispatch was made on.
           ref: ${{ inputs.ref || github.ref }}
 
+      - name: The tree this run builds, named from the checkout rather than from the dispatch
+        id: tree
+        shell: bash
+        # The dispatch ref and the tree are two different things: a branch dispatch starts this workflow
+        # from main and checks the branch out, so ${{ github.sha }} names main while the build is the
+        # branch. Every artifact and every log line carries the commit that was actually built.
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "this run builds $SHA ($(git log -1 --format=%s | cut -c1-80))"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -117,7 +129,7 @@ jobs:
       - name: The APK, kept and never published
         uses: actions/upload-artifact@v4
         with:
-          name: alhayat-room-buildcheck-${{ github.sha }}
+          name: alhayat-room-buildcheck-${{ steps.tree.outputs.sha }}
           path: alhayat-room-android-src/app/build/outputs/apk/debug/*.apk
           retention-days: 14
           if-no-files-found: error
@@ -154,10 +166,19 @@ jobs:
           ref: ${{ github.sha }}
           path: harness
 
+      - name: The tree this job is looking at, named the same way the compile job named it
+        id: tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "this job photographs $SHA"
+
       - name: The APK the compile job kept
         uses: actions/download-artifact@v4
         with:
-          name: alhayat-room-buildcheck-${{ github.sha }}
+          name: alhayat-room-buildcheck-${{ steps.tree.outputs.sha }}
           path: apk
 
       - name: The room's own server, on this runner
@@ -236,12 +257,24 @@ jobs:
           GOT="entry"
 
           say "2. an account on the harness's own server, then the rooms screen"
-          tap "حساب جديد" || say "  the New account control did not answer; trying the fields anyway"
+          # The guest renders the app in English unless its locale says otherwise, so a walk that knows only
+          # the Arabic label presses nothing at all - which is what run 49787498487 did, and its second
+          # picture is the entry screen with the text typed and no button pressed.
+          say_tap() {  # say_tap NAME LABEL...
+            local name="$1"; shift
+            local l
+            for l in "$@"; do
+              if tap "$l"; then echo "  pressed \"$l\" for $name"; return 0; fi
+            done
+            say "  no $name control answered any of: $*"
+            return 1
+          }
+          say_tap "new account" "حساب جديد" "New account" || true
           if tap "field:name"; then adb shell input text "smoke"; else say "  the name field did not answer"; fi
           if tap "field:pin"; then adb shell input text "1234"; else say "  the PIN field did not answer"; fi
           adb shell input keyevent 4 >/dev/null 2>&1 || true
           sleep 1
-          tap "ادخل الغرفة" || say "  the enter control did not answer"
+          say_tap "enter the room" "ادخل الغرفة" "Enter the room" || true
           sleep 6
           shot 2-rooms
           if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
@@ -251,7 +284,7 @@ jobs:
           fi
 
           say "3. the classroom"
-          if tap "الدروس"; then
+          if say_tap "lessons" "الدروس" "Lessons"; then
             sleep 9
             shot 3-classroom
             # A blank classroom and a classroom whose asset is missing look identical on the screen and
@@ -282,7 +315,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: alhayat-room-smoke-${{ github.sha }}
+          name: alhayat-room-smoke-${{ steps.tree.outputs.sha }}
           path: shots/
           if-no-files-found: error
           retention-days: 14
