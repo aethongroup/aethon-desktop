@@ -59,6 +59,27 @@ export function judge(defs, rows, nowIso) {
   return out;
 }
 
+export function judgeRun(defs, rows, nowIso, run) {
+  const history = new Map(judge(defs, rows, nowIso).map((r) => [r.credential, r]));
+  const result = [];
+  for (const c of defs.credentials.filter((c) => c.interval_days && c.kind !== 'build')) {
+    const evidence = rows.filter((r) => r.credential === c.name && String(r.run) === run);
+    const last = evidence.length === 1 ? evidence[0] : null;
+    const old = history.get(c.name);
+    let state;
+    if (last?.proven === true && last.status === 'proved' && old.verdict === 'proven') state = 'PROVED-THIS-RUN';
+    else if (last?.status === 'rejected') state = 'REJECTED-THIS-RUN';
+    else if (old.verdict === 'stale') state = 'STALE';
+    else if (c.unprobeable_here && last?.status === 'unprobeable-here') state = 'UNPROBEABLE-FROM-HERE';
+    else if (old.verdict === 'proven') state = 'IN-INTERVAL-NOT-REPROVED';
+    else state = 'NOT-PROVED';
+    result.push({ state, line: `${state}: ${c.name}: ${last?.result || 'missing or duplicate outcome for this run'} (${old.line})` });
+  }
+  const rc = result.some((r) => ['STALE', 'REJECTED-THIS-RUN'].includes(r.state)) ? 1
+    : result.some((r) => ['IN-INTERVAL-NOT-REPROVED', 'NOT-PROVED'].includes(r.state)) ? 3 : 0;
+  return { result, rc };
+}
+
 function selfTest() {
   const defs = { credentials: [
     { name: 'fresh', probe: 'p:fresh', interval_days: 1, why: 'cheap' },
@@ -101,6 +122,19 @@ function selfTest() {
   const unshipped = got.find((g) => g.credential === 'key-unshipped');
   if (!unshipped.line.includes('no signed build since 2026-11-25')) failures.push('an unshipped product does not say "no signed build since <date>": ' + unshipped.line);
   if (got.filter((g) => g.verdict === 'stale').length !== 2) failures.push('stale is not the only red: ' + got.map((g) => g.credential + '=' + g.verdict).join(' '));
+  const dailyDefs = { credentials: [{ name: 'A', interval_days: 1 }, { name: 'B', interval_days: 1 }, { name: 'C', interval_days: 1, unprobeable_here: 'outside runner' }] };
+  const prev = { credential: 'B', probe: 'prior', proven: true, at: '2026-12-16T08:00:00Z' };
+  const daily = [prev, { credential: 'A', run: '9', proven: true, status: 'proved', at: now },
+    { credential: 'B', run: '9', proven: false, status: 'not-measured', at: now },
+    { credential: 'C', run: '9', proven: false, status: 'unprobeable-here', at: now }];
+  let current = judgeRun(dailyDefs, daily, now, '9');
+  if (current.rc !== 3 || current.result[1].state !== 'IN-INTERVAL-NOT-REPROVED') failures.push('an in-interval credential without new proof passed');
+  daily[2].status = 'rejected';
+  current = judgeRun(dailyDefs, daily, now, '9');
+  if (current.rc !== 1 || current.result[1].state !== 'REJECTED-THIS-RUN') failures.push('a current rejection passed');
+  daily[2] = { ...daily[2], proven: true, status: 'proved' };
+  current = judgeRun(dailyDefs, daily, now, '9');
+  if (current.rc !== 0 || current.result[2].state !== 'UNPROBEABLE-FROM-HERE') failures.push('proved + declared out of scope should pass');
   if (failures.length) { for (const f of failures) console.error('self-test FAIL: ' + f); process.exit(1); }
   console.log('self-test PASS: 9 credentials judged, including a misattributed fallback proof - fresh, stale, never proven, unproven-only, retired, a 21-day key inside its window, a product that has not shipped (unproven, not red) and one whose key went stale (red)');
 }
@@ -115,6 +149,15 @@ function main() {
     }).filter(Boolean);
   }
   const nowIso = opt('now', new Date().toISOString());
+  const run = opt('run', '');
+  if (run) {
+    const { result, rc } = judgeRun(defs, rows, nowIso, run);
+    for (const r of result) console.log(r.line);
+    console.log(rc === 0 ? 'PASS: every in-scope credential was proved; declared external checks are listed above.'
+      : rc === 1 ? 'FAIL: at least one credential was rejected this run or has a stale proof.'
+      : 'COULD-NOT-RUN: at least one in-scope credential was not reproved, even if its previous proof is fresh.');
+    return rc;
+  }
   const verdicts = judge(defs, rows, nowIso);
   /* Only stale is a red. Unproven is worth seeing and is not the same state - a product that has not shipped
      in three weeks has not put its key in question. */

@@ -14,7 +14,11 @@ async function ask(url, init = {}) {
   return { status: res.status, data: init.method === 'HEAD' ? null : await res.json().catch(() => null) };
 }
 function expect(res, code, label, shape = () => true) {
-  if (res.status !== code) throw new Error(`${label}: HTTP ${res.status}, expected ${code}`);
+  if (res.status !== code) {
+    const e = new Error(`${label}: HTTP ${res.status}, expected ${code}`);
+    e.status = res.status;
+    throw e;
+  }
   if (!shape(res.data)) throw new Error(`${label}: expected response shape not present`);
 }
 function spendReq(token) {
@@ -60,13 +64,15 @@ const probes = {
 };
 
 async function measure(c, token, req = ask) {
-  if (!token) return { proven: false, result: 'COULD-NOT-RUN: named secret not available in this job' };
+  if (!token) return c.unprobeable_here
+    ? { proven: false, status: 'unprobeable-here', result: c.unprobeable_here }
+    : { proven: false, status: 'not-measured', result: 'COULD-NOT-RUN: named secret not available in this job' };
   try {
-    return { proven: true, result: await probes[c.name](req, token) };
+    return { proven: true, status: 'proved', result: await probes[c.name](req, token) };
   } catch (e) {
     // Only our own expect messages are safe and useful to record; never interpolate network errors.
     const msg = /: (HTTP \d+, expected \d+|expected response shape not present)$/.test(e.message) ? e.message : 'request did not return a usable response';
-    return { proven: false, result: `COULD-NOT-PROVE: ${msg}` };
+    return { proven: false, status: e.status === 401 ? 'rejected' : 'not-measured', result: `COULD-NOT-PROVE: ${msg}` };
   }
 }
 
@@ -87,6 +93,8 @@ async function selfTest() {
   const r = await measure(c('CF_API_TOKEN'), 'fixture', async () => { throw new Error('fixture secret'); });
   assert.equal(r.proven, false);
   assert.ok(!r.result.includes('fixture secret'));
+  assert.equal((await measure(c('GH_DL_TOKEN'), 'fixture', scripted([unauthorized]))).status, 'rejected');
+  assert.equal((await measure({ ...c('INBOX_TOKEN'), unprobeable_here: 'separate monitor' }, '', scripted([]))).status, 'unprobeable-here');
   console.log('PASS: controls, scope, exact response shape, missing secret, and safe diagnostics');
 }
 
