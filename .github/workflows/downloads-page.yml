@@ -1530,21 +1530,6 @@ jobs:
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
-      - name: Every version document the feed describes agrees with itself
-        # A check nobody runs is how today's pointer shipped. On 2026-12-16 /version.json advertised
-        # versionCode 10519 while its apk field still named the 1.5.18 file, so every installed phone was
-        # offered an update that downloaded the old bytes and was refused by Android. This runs in the run
-        # that produces the feed, against the deployed surfaces, so a document that names a file which is
-        # not the version it advertises fails here instead of on somebody's phone.
-        if: env.ALREADY_COVERED != '1'
-        shell: bash
-        run: |
-          set -uo pipefail
-          RC=0
-          node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
-          tail -40 /tmp/version-docs.txt
-          bash tools/release/gate-exit.sh "every version document the feed describes" "$RC" /tmp/version-docs.txt
-
       - name: The last rules in the table are live, not only the first hundred
         if: env.ALREADY_COVERED != '1'
         # A deployment applied 130 of 461 rules for hours while every earlier assertion passed, because
@@ -1603,11 +1588,58 @@ jobs:
             case "$CODE" in 200|301|302|303|307|308) ;; *) TAILMISS=$((TAILMISS + 1)) ;; esac
           done
           echo "head: $HEADASKED asked, $HEADMISS did not answer | tail: $TAILASKED asked, $TAILMISS did not answer"
+          # /latest is a splat, so the plain-rule loop above cannot ask it - and it is the shape the install
+          # page builds every button from and every installed app reads when it checks for an update. It is
+          # asked here, ahead of the document check, because on 2026-12-16 three deployments answered /dl
+          # with 302 to the release asset while every /latest path answered 404, and the step that would
+          # have said so was skipped behind a red document check on every red run of the night.
+          LATEST_PAIR=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 ~ /^\/dl\/[a-z0-9-]+\/[a-z0-9-]+$/ {print $1; exit}')
+          if [ -n "$LATEST_PAIR" ]; then
+            ASK="/latest/${LATEST_PAIR#/dl/}"
+            # Read it more than once: the alias can answer the previous deployment for up to a minute after
+            # the upload, so a first 404 is not yet a measurement. Three reads over about a minute, then a
+            # verdict - and the verdict is the last read, not the first.
+            CODE=000; LOC=""
+            for attempt in 1 2 3; do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$ASK" || echo 000)
+              LOC=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE$ASK" || true)
+              case "$CODE" in 301|302|303|307|308) break ;; esac
+              [ "$attempt" = 3 ] || { echo "   /latest read $attempt: $CODE, reading again in 15s"; sleep 15; }
+            done
+            echo "the /latest family on the live site: $ASK -> $CODE ${LOC:+-> $LOC}"
+            case "$CODE" in
+              301|302|303|307|308) ;;
+              404) echo "FAIL: $ASK answers 404 on the live site after three reads over a minute, so every install button and every app's update check is dead while /dl keeps working. The table carries its /latest rule; the family is not being applied."; exit 1 ;;
+              *) echo "COULD-NOT-MEASURE: $ASK answered ${CODE:-nothing}, which is neither a redirect nor a 404, so whether the /latest family is applied was not measured." ;;
+            esac
+          else
+            echo "COULD-NOT-MEASURE: no plain /dl/<product>/<platform> rule was found to build a /latest path from, so the /latest family was not asked on the live site."
+          fi
           test "$HEADASKED" -ge 10 || { echo "FAIL: only $HEADASKED head rule(s) were asked, so this proves nothing"; exit 1; }
           test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; echo "   the rule(s):$HEADDEAD"; exit 1; }
           if [ "$TAILMISS" -gt 0 ]; then
             echo "COULD-NOT-SERVE: $TAILMISS of the last $TAILASKED rule(s) do not answer. The tree carries $TOTAL and this project applies about a hundred, so the table is being cut: the rule count is the defect, not these rules."
           fi
+
+      - name: Every version document the feed describes agrees with itself
+        # This step runs AFTER the live routing assertion above it on purpose: on 2026-12-16 this check went
+        # red first on five /web documents, and the step that asks whether the deployed table still answers
+        # /latest was skipped behind it on every red run of the night, so a routing outage and a document
+        # disagreement could not be told apart from the run's page. Routing first, documents second.
+        #
+        # A check nobody runs is how today's pointer shipped. On 2026-12-16 /version.json advertised
+        # versionCode 10519 while its apk field still named the 1.5.18 file, so every installed phone was
+        # offered an update that downloaded the old bytes and was refused by Android. This runs in the run
+        # that produces the feed, against the deployed surfaces, so a document that names a file which is
+        # not the version it advertises fails here instead of on somebody's phone.
+        if: env.ALREADY_COVERED != '1'
+        shell: bash
+        run: |
+          set -uo pipefail
+          RC=0
+          node tools/release/check-version-docs.mjs > /tmp/version-docs.txt 2>&1 || RC=$?
+          tail -40 /tmp/version-docs.txt
+          bash tools/release/gate-exit.sh "the version documents the feed describes" "$RC" /tmp/version-docs.txt
 
       - name: Every product's version and its download link name the same build
         # Skipped on a run a newer generation has already superseded: it published, which is the part

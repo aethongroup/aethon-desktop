@@ -270,6 +270,14 @@ for (const label of EXPECTED) {
 for (const line of couldNotRun) console.log(line);
 if (fails.length) {
   for (const line of fails) console.log(line);
+  /* The summary is last and it carries the count, because the sentence a reader sees is the one the
+     annotation quotes - and until 2026-12-16 that sentence was the step's label, "every version document
+     the feed describes reported a failure", which read as a hundred documents failing at once when six
+     had. Two people spent that evening hunting a shared helper across a hundred documents. A gate that
+     cannot say how bad it is sends its reader to run it by hand. */
+  const asked = Object.values(feedRows).reduce((a, r) => a + r.count, 0) + EXPECTED.length;
+  const named = fails.map((l) => (l.match(/^(?:FAIL page: no row for|FAIL document) ([^:\s]+)/) || [, '?'])[1]);
+  console.log(`FAIL: ${fails.length} of ${asked} check(s) disagree with the feed - ${named.join(', ')}. Each line above names the version it advertises and the file it names.`);
   process.exit(1);
 }
 if (couldNotRun.length) process.exit(3);

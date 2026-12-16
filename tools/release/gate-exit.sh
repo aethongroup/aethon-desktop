@@ -64,6 +64,8 @@ if [ "${1:-}" = "--self-test" ]; then
   printf 'CANNOT MEASURE: the output file is gone, so nothing here knows what shipped\n' > "$T/cm.txt"
   want 0 "a pass passes"                       "gate:"                     -- "a gate" 0
   want 1 "a failure fails"                     "reported a failure"        -- "a gate" 1
+  printf 'FAIL: 6 of 36 check(s) disagree with the feed - IDENT/web, PRISM/web\n' > "$T/f.txt"
+  want 1 "a failure carries the gate's own count" "6 of 36 check(s) disagree" -- "a gate" 1 "$T/f.txt"
   want 3 "could-not-measure fails"              "::error title="            -- "a gate" 3 "$T/nv.txt"
   want 3 "and carries the gate's own sentence" "the bundle shipped and the endpoint did not answer as data" -- "a gate" 3 "$T/nv.txt"
   want 3 "CANNOT MEASURE is carried too"       "the output file is gone"   -- "a gate" 3 "$T/cm.txt"
@@ -80,7 +82,7 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "an unplanned code fails loudly"      "exited 2"                  -- "a gate" 2 "$T/nv.txt"
   want 1 "an empty label is refused"           "needs a label"             -- "" 0
   rm -rf "$T"
-  if [ "$F" = "0" ]; then echo "selftest passed: 15 cases, none of them needing the network"; exit 0; fi
+  if [ "$F" = "0" ]; then echo "selftest passed: 16 cases, none of them needing the network"; exit 0; fi
   echo "SELF-TEST FAIL: $F case(s)"; exit 1
 fi
 
@@ -93,6 +95,19 @@ case "$CODE" in
     echo "gate: $LABEL passed"
     exit 0 ;;
   1)
+    # A failure carries the gate's own last line when it wrote one. Until 2026-12-16 this branch printed
+    # only "$LABEL reported a failure", so a reader got the step's label and nothing else - and a label
+    # that reads "every version document the feed describes" turned six failures into "every document
+    # failed" in the one sentence anyone saw. The gate knows how many and which; this is the branch that
+    # was throwing that away.
+    SENT1=$(grep -E '^FAIL' "$LOG" 2>/dev/null | tail -1)
+    if [ -n "${SENT1:-}" ]; then
+      ESC1=$(printf '%s' "$SENT1" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
+      echo "::error title=FAILED - $LABEL::$ESC1"
+      echo "FAIL: $LABEL reported a failure (exit 1)"
+      echo "  the gate's own last failure line: $SENT1"
+      exit 1
+    fi
     echo "FAIL: $LABEL reported a failure (exit 1)"
     exit 1 ;;
   3)
