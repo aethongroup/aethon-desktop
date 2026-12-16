@@ -2723,20 +2723,35 @@ grep -E "capbtn=|filechooser|camera=|probe=click" /tmp/almahdy-cam-log2.txt | ta
 # 10:03:00.652 and the photo came back at 10:03:22.703, so the single read eight
 # seconds after the tap reported "no camera app opened" and "the photo was not
 # accepted back" while the camera was open and the photo did come back. Wait for the
-# wrapper's own verdict instead, and sample the focused window while waiting: a
+# wrapper's own verdict instead, and keep the focused window in a file while waiting: a
 # camera window seen at any moment counts, one sample at one instant does not.
+#
+# It waits for the verdict, not for a clock. This used to be fifteen samples three seconds
+# apart, which is a fixed window whatever the device does - and on 2026-12-16 it spent every
+# one of them and reported 0, while the app logged camera=result ok fourteen seconds later
+# and a row further down read that same log and passed. Fifty-eight seconds of nothing, and
+# if that later row had not existed the gate would have called a working camera broken.
+CAM_VERDICT_RE="camera=result|camera=none installed|camera=launch failed|camera=no output uri"
 : > /tmp/almahdy-cam-focus.txt
-CAM_SETTLED=0
-for _i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+CAM_WAIT_S=${CAM_WAIT_S:-150}
+CAM_T0=$(date +%s)
+CAM_CALLBACK=""
+while : ; do
   adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" >> /tmp/almahdy-cam-focus.txt || true
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
-  if grep -qE "camera=result|camera=none installed|camera=launch failed|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
-    CAM_SETTLED=1
+  if grep -qE "$CAM_VERDICT_RE" /tmp/almahdy-cam-log2.txt; then
+    CAM_CALLBACK=$(grep -E "$CAM_VERDICT_RE" /tmp/almahdy-cam-log2.txt | tail -1)
     break
   fi
-  sleep 3
+  [ $(( $(date +%s) - CAM_T0 )) -lt "$CAM_WAIT_S" ] || break
+  sleep 1
 done
-echo "camera settled after $_i window samples: $CAM_SETTLED"
+CAM_WAITED=$(( $(date +%s) - CAM_T0 ))
+if [ -n "$CAM_CALLBACK" ]; then
+  echo "camera: the wrapper's own verdict arrived after ${CAM_WAITED}s: $(printf '%s' "$CAM_CALLBACK" | cut -c1-200)"
+else
+  echo "camera: waited ${CAM_WAIT_S}s for the photo callback (camera=result ok uri=...) and it did not arrive; last camera line: $(grep -E 'capbtn=|filechooser|camera=' /tmp/almahdy-cam-log2.txt | tail -1 | cut -c1-200)"
+fi
 sort -u /tmp/almahdy-cam-focus.txt | head -6 || true
 # Did the press reach the page, and what did it hit? Two candidates that one red row
 # could not tell apart on 48773937545: the tap landed somewhere else, or the page's
@@ -2895,7 +2910,11 @@ else
   if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
     row PASS "$(inp "camera log:read")" "the camera's photo came back through the file-chooser callback"
   else
-    echo "NOTE: the photo was not accepted back from the camera; the log above says why"
+    # No row at all here until 2026-12-16: a photo that never came back printed a NOTE and the
+    # gate said nothing about the camera, which is a hole in the shape of a pass. The callback
+    # is named because that is what was waited for - a count of samples tells a reader nothing
+    # about what the app did or did not do.
+    row FAIL "$(inp "camera log:read")" "the photo callback (camera=result ok uri=...) had not arrived ${CAM_WAIT_S}s after the chooser was opened, and was still absent when this row read the log ${CAM_WAITED}s in; the last camera line was: $(grep -E 'camera=' /tmp/almahdy-cam-log3.txt | tail -1 | cut -c1-200)"
   fi
   # The page's own clock: the sheet arms a 30 s fetch probe and a 65 s hard cap
   # with setTimeout. If neither fires, the page's timers are stopped and no
