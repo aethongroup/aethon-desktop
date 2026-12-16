@@ -96,6 +96,16 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
             'platforms;android-34' 'build-tools;34.0.0' >/dev/null
           ls "$SDK/build-tools" "$SDK/platforms"
+      - name: The tree is safe to build and to ship
+        # Nothing here builds anything. It answers the questions a green build cannot: is the package name
+        # still com.aethon.stash, is the source manifest still not debuggable, can the passphrase reach an
+        # argument list, is any key material or APK sitting in the tree. A build does not check its own
+        # premises, so they are checked here, before 40 minutes of compiling stands on them.
+        shell: bash
+        run: |
+          set -e
+          python3 stash-android-src/tools/release-checks.py
+          python3 stash-android-src/tests/release-checks-selftest.py
       - name: The engine jars, by coordinate, so the set is written down
         shell: bash
         run: |
@@ -230,6 +240,16 @@ jobs:
           test -s "$(dirname "$APK")/stash-abis.txt" || { echo "FAIL: build.sh wrote no stash-abis.txt beside the APK, so what this build packed was never recorded and no release may claim it"; exit 1; }
           cp "$(dirname "$APK")/stash-abis.txt" "$GITHUB_WORKSPACE/stash-abis.txt"
           echo "this build packed, from build.sh's own record: $(cat "$GITHUB_WORKSPACE/stash-abis.txt")"
+      - name: The build refuses broken input
+        # A green build cannot show that the build refuses anything. This harness breaks one input at a time -
+        # a compile error, an engine directory missing an ABI, no version, no keystore, an OUT that is a home
+        # directory, a keystore inside the tree, a shipping versionCode that disagrees with its name - and
+        # asserts that each one stops the build for the stated reason. It generates its own throwaway key and
+        # signs nothing a publish path could take.
+        shell: bash
+        run: |
+          set -e
+          bash stash-android-src/tests/negative-build.sh
       - name: Keep the APK when this run was asked to
         # A test APK is not kept by default: an artifact in a public repository is downloadable by
         # anyone with read access, which here is everyone. A run that a gate or a release will measure

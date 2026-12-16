@@ -1,0 +1,18 @@
+# The engine jars this build links against, by sha256. Verified by build.sh before javac runs.
+#
+# These are the exact bytes Maven Central served for the coordinates the workflow fetches:
+#   io.github.junkfood02.youtubedl-android library/ffmpeg/common 0.18.1
+#   org.json:json 20231013, commons-io 2.11.0, commons-compress 1.21,
+#   kotlin-stdlib 1.9.24, jackson-databind/core/annotations 2.15.2
+# A jar that does not match is a jar nobody pinned, and it is not compiled into an APK that ships.
+# Paths are relative to the engine directory the build is given (the third argument, $AAR).
+0f18192df289114e17aa1a0d0a7f8372cc9f5c7e4f7e39adcf8906fe714fa7d3  json.jar
+961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908  commons-io.jar
+6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a  commons-compress.jar
+858b902696da9cf585ab9d98ffc1c2712269828354dfe9107e3711b084a36468  kotlin-stdlib.jar
+0eb2fdad6e40ab8832a78c9b22f58196dd970594e8d3d5a26ead87847c4f3a96  jackson-databind.jar
+303c99e82b1faa91a0bae5d8fbeb56f7e2adf9b526a900dd723bf140d62bd4b4  jackson-core.jar
+04e21f94dcfee4b078fa5a5f53047b785aaba69d19de392f616e7a7fe5d3882f  jackson-annotations.jar
+722c43c233bef8f97f92dc44a2c775303bf5f8e79584c48afeba237f7542a5d9  youtubedl-common.jar
+485b300c27f24c7df05530ea6be69847ba7629aa00d9c73b4394bfa5d71f517d  ffmpeg-classes.jar
+a72b6dd55b767fadbb65d4528c7cb814fa471c9054f094b7013577bad14d049f  lib/classes.jar

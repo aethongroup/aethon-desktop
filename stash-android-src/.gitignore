@@ -1,1 +1,4 @@
 app/assets/version.json
+out/
+*.apk
+*.apk.sha256
