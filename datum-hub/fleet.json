@@ -8,6 +8,11 @@
     "aethongroup/majlis-desktop"
   ],
   "note": "One line per company product. Two ways a product finds its builds: a dedicated repo (every release there is its own) or tag prefixes inside the shared fleet repo. Prefixes are explicit because the lanes drift (sentrix for IDENT, overdrive for REDLINE, omniverse for CORTEX, lucide for LUCID). A tag that matches nothing is reported, never dropped. Icons come from the product's own build or site; a product with no mark shows its name only, never a made-up initials badge.",
+  "hub": {
+    "version": "1.1.0",
+    "tag": "hub-v1.1.0",
+    "note": "The hub's own release. A deployed page overrides the version with the build.json it was stamped with at deploy time."
+  },
   "products": [
     {
       "id": "ident",

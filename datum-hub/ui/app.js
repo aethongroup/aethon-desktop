@@ -263,9 +263,13 @@ function renderCatalogue() {
   document.getElementById('foot-left').textContent =
     `${L.registry}: ${S.feed.registryFrom === 'remote' ? L.remote : L.bundled} · ${L.ready} ${fmtTime(S.feed.fetchedAt)}`;
   const hub = S.feed.hub || {};
-  const canUpdate = hub.newest && hub.version && hub.newest !== hub.version;
+  const built = hub.commit ? ` <span class="small">· ${esc(String(hub.commit).slice(0, 7))}</span>` : '';
+  // On the web the update button would promise an install the page cannot do, so it is only offered
+  // where something can act on it.
+  const canUpdate = S.platform !== 'web' && hub.newest && hub.version && hub.newest !== hub.version;
+  const ver = hub.version ? ` <span class="num">${esc(hub.version)}</span>` : '';
   document.getElementById('foot-right').innerHTML =
-    `DATUM <span class="num">${esc(hub.version || '')}</span>` +
+    `DATUM${ver}` + built +
     (canUpdate ? ` <button class="btn sub" data-act="hub-update" data-id="hub" data-plat="linux" style="margin-inline-start:10px;padding:6px 11px">${esc(L.update)} <span class="num">${esc(hub.newest)}</span></button>` : '');
 }
 

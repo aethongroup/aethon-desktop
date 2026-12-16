@@ -37,6 +37,29 @@
     });
   }
 
+  // The page's own build stamp, written next to it by the deploy. Absent in a local checkout, which is
+  // fine: the footer then falls back to the registry's hub entry rather than inventing a number.
+  function ownBuild() {
+    return fetch('build.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
+
+  // The newest hub release by the date it was published, never by sorting version strings.
+  function newestHub(byRepo) {
+    var best = null;
+    Object.keys(byRepo).forEach(function (repo) {
+      (byRepo[repo] || []).forEach(function (r) {
+        var tag = String((r && r.tag_name) || '');
+        if (!/^hub-v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)) return;
+        if (!best || new Date(r.published_at) > new Date(best.published_at)) {
+          best = { version: tag.slice(5), tag: tag, published_at: r.published_at };
+        }
+      });
+    });
+    return best;
+  }
+
   function loadFeed(force) {
     if (!force && mem && Date.now() - mem.at < MEM_TTL) return Promise.resolve({ ok: true, data: mem.data });
     return getJson(REGISTRY_URL).then(function (reg) {
@@ -60,14 +83,27 @@
       }, Promise.resolve()).then(function () {
         var computed = root.FeedCore.computeProducts(reg, byRepo);
         var split = root.FeedCore.splitUnplaced(reg, computed.all, computed.placed);
-        var data = {
-          products: computed.products, unplaced: split.unplaced, excluded: split.excluded,
-          errors: errors, registryFrom: 'remote', fetchedAt: new Date().toISOString(),
-          hub: { version: null, newest: null, tag: null }
-        };
-        mem = { at: Date.now(), data: data };
-        writeJSON(KEY_CACHE, data);
-        return { ok: true, data: data };
+        return ownBuild().then(function (own) {
+          var hubReg = (reg && reg.hub) || {};
+          var newest = newestHub(byRepo);
+          var data = {
+            products: computed.products, unplaced: split.unplaced, excluded: split.excluded,
+            errors: errors, registryFrom: 'remote', fetchedAt: new Date().toISOString(),
+            // What this page is, in its own words: the version and commit it was stamped with when it was
+            // deployed, and the newest hub release there is. A page that cannot name its own build leaves
+            // the only proof to whoever reads the served bytes, and nobody can do that from a phone.
+            hub: {
+              version: (own && own.version) || hubReg.version || null,
+              commit: (own && own.commit) || null,
+              generated: (own && own.generated) || null,
+              newest: newest ? newest.version : (hubReg.newest || null),
+              tag: newest ? newest.tag : (hubReg.tag || null)
+            }
+          };
+          mem = { at: Date.now(), data: data };
+          writeJSON(KEY_CACHE, data);
+          return { ok: true, data: data };
+        });
       });
     }).catch(function (e) {
       var cached = readJSON(KEY_CACHE, null);

@@ -192,6 +192,15 @@ jobs:
           node-version: '20'
       # The hub opens on a phone from a URL, with no install and no signup. It is the same ui tree
       # the desktop and the APK carry, served as static files, and it reads the fleet the same way.
+      # The page has to be able to say which build it is. It is stamped next to itself here and the footer
+      # reads it, so nobody has to diff a stylesheet to find out what is deployed.
+      - name: Stamp the build this page is
+        working-directory: datum-hub
+        run: |
+          set -e
+          printf '{\n  "version": "%s",\n  "tag": "%s",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
+            "${{ needs.version.outputs.version }}" "${{ needs.version.outputs.tag }}" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ui/build.json
+          cat ui/build.json
       - name: Publish the web build
         working-directory: datum-hub
         env:
@@ -214,6 +223,11 @@ jobs:
           echo "the hub answers $CODE at $ALIAS"
           [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE, so the hub is not published there"; exit 1; }
           grep -qiE 'What are you on\?|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser, so that address serves something else"; exit 1; }
+          # The page states its own build from this file, so the edge must serve this run's commit. A page
+          # that names a build it is not is worse than one that names nothing.
+          STAMP=$(curl -sS --max-time 20 "$ALIAS/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          [ "$STAMP" = "$GITHUB_SHA" ] || { echo "FAIL: $ALIAS/build.json says commit '$STAMP', not this run's $GITHUB_SHA" >&2; exit 1; }
+          echo "build.json names this run: $STAMP"
           echo "the hub is live at $ALIAS - asked, not assumed"
           echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"
 
