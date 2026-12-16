@@ -43,7 +43,28 @@ jobs:
           # - refusing to guess the Worker host" - which is the whole reason the check now says that
           # instead of comparing routes against a host it made up. Same variable the route watch uses.
           DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
-          # The release token, not GITHUB_TOKEN: the tag lookup reads a private repository, and a
-          # scoped token there is a refusal, not an empty tag list.
-          GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
-        run: python3 .github/scripts/route-vs-tag-check.py
+          # The tag lookup reads aethongroup/aethon-desktop - this repository - so the token this run
+          # already has can read it. GH_DL_TOKEN was carried for a repository the script no longer asks
+          # about, and on 2026-12-16 it answered HTTP 401: the check went red on an authentication
+          # failure and said nothing about a single route. A token that cannot read the tags is named
+          # and stepped over rather than allowed to decide the run.
+          GH_DL: ${{ secrets.GH_DL_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ -n "$GH_DL" ]; then
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_DL" \
+              https://api.github.com/repos/aethongroup/aethon-desktop)
+            if [ "$CODE" = "200" ]; then
+              echo "using GH_DL_TOKEN"
+              echo "GH_TOKEN=$GH_DL" >> "$GITHUB_ENV"
+            else
+              echo "GH_DL_TOKEN answered HTTP $CODE on this repository, so it cannot read the tags;"
+              echo "falling back to GITHUB_TOKEN, which can read this repository's own tags"
+              echo "GH_TOKEN=$GITHUB_TOKEN" >> "$GITHUB_ENV"
+            fi
+          else
+            echo "no GH_DL_TOKEN is set; using GITHUB_TOKEN, which can read this repository's own tags"
+            echo "GH_TOKEN=$GITHUB_TOKEN" >> "$GITHUB_ENV"
+          fi
+          python3 .github/scripts/route-vs-tag-check.py
