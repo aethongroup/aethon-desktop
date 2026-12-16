@@ -34,11 +34,11 @@ NOT_ON_PAGE = {
     # is routable, and it is not advertised on the company site until he says so. Listed here rather than
     # given a page row, and the check must not be argued into a page row by the fact that it is green.
     "hub": "routable and deliberately unlisted: DATUM Hub exists and installs, and putting a product on the company site is his decision, which he has not made for this one",
-    # Same decision, recorded before the feed carries it: DATUM TV went live at its own address on
-    # 2026-12-16, and when its feed row appears it is treated the same way rather than given a page row.
-    # Inert until the feed names the key, and named here so the first red is not a surprise to be solved
-    # by adding a page row.
-    "tv": "routable and deliberately unlisted: DATUM TV is live at its own address, and putting a product on the company site is his decision, which he has not made for this one",
+    # Same decision for DATUM TV. Recorded ahead of its feed row under the key I guessed, "tv", which the
+    # feed does not use: it published as "datum-tv" at 19:35:28Z and the check reddened on that name, which
+    # is the check working as designed - it named the product rather than quietly passing. The key is now
+    # the feed's own.
+    "datum-tv": "routable and deliberately unlisted: DATUM TV is live at its own address, and putting a product on the company site is his decision, which he has not made for this one",
 }
 EXPECTED = []
 SLUG = {}   # filled from the feed: the page label is the product key, upper-cased
