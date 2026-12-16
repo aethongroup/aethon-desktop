@@ -71,13 +71,37 @@ for (const want of requireList) {
   if (!names.includes(want)) fail(tag + ' is missing the required asset ' + want);
 }
 
-for (const a of assets) {
-  // A checksum file is not a payload: it is the thing that makes the payload checkable, and older
-  // releases ship it as sha256.txt or SHA256SUMS.txt rather than as <asset>.sha256.
-  const isSum = (n) => /\.sha256$/i.test(n) || /^(sha-?256sums?|sha256)\.txt$/i.test(n);
-  if (!isSum(a.name)) {
-    if (!names.some((n) => n === a.name + '.sha256' || isSum(n))) fail(a.name + ' has no .sha256 sibling, so its download route would serve a digest nobody can check');
+// A checksum file is not a payload: it is the thing that makes the payload checkable, and older
+// releases ship it as sha256.txt or SHA256SUMS.txt rather than as <asset>.sha256.
+const isSum = (n) => /\.sha256$/i.test(n) || /^(sha-?256sums?|sha256)\.txt$/i.test(n);
+const fetchText = (url) => {
+  try { return execFileSync('curl', ['-sSL', '--max-time', '25', url], { encoding: 'utf8' }); } catch { return ''; }
+};
+
+/* Every payload has to be covered by a digest file that actually names it.
+   Counting alone is not enough in either direction: one SHA256SUMS.txt beside three APKs is a correct
+   release whose counts disagree, and three APKs beside two digests is an unservable one whose counts
+   almost agree. What decides is whether the digest file names the payload - the old check accepted any
+   sum file as a sibling for every asset, so a release could pass with one artifact of three covered.
+   Measured 2026-12-16 on datum-tv-android-v1.0.2: one APK and no digest at all. */
+const payloads = assets.filter((a) => !isSum(a.name));
+const sums = assets.filter((a) => isSum(a.name));
+const sumText = sums.map((x) => fetchText(x.browser_download_url)).join('\n');
+for (const a of payloads) {
+  const exact = names.includes(a.name + '.sha256');
+  const listed = sumText.includes(a.name);
+  if (!exact && !listed) {
+    fail(a.name + ' has no digest naming it' + (sums.length
+      ? ` (the release carries ${sums.length} digest file(s): ${sums.map((x) => x.name).join(', ')}, and none names this artifact)`
+      : ' (the release carries no digest file at all)')
+      + ', so its download route would serve a digest nobody can check');
   }
+}
+if (payloads.length && sums.length) {
+  console.log(`  ${payloads.length} artifact(s), ${sums.length} digest file(s); each artifact is checked against the digest files that name it`);
+  if (sums.some((x) => x.size > 0) && !sumText.trim()) fail('the digest file(s) could not be read, so whether each artifact is covered by one was not measured - COULD-NOT-MEASURE, not a pass');
+}
+for (const a of assets) {
   if (a.size < 1) fail(a.name + ' is uploaded with zero bytes');
   // Unauthenticated, because that is what a visitor's browser does.
   let p;
