@@ -54,7 +54,14 @@ def _fetch_rules():
 
 excluded, report_exclusions = _fetch_rules()
 
-# alhayat-room-web-1.5.17, and what stands behind these three numbers:
+# alhayat-room-web-1.5.18, and what stands behind these three numbers:
+#   Measured at 16:34 on 2026-12-16, after the 1.5.18 feed deployed:
+#   https://alhayat-room.aethongroup.workers.dev/ answered 200, 1,660 bytes,
+#   sha256 7c02f669a5d6c343bc4e7b4b284067f3558b1e906542dd844378fd0bc5be8d30, and the page's own
+#   <meta name="build"> reads alhayat-room-web-1.5.18. All three values, all three of them.
+#   They were 1.5.17's (65f41555..., 2,129 bytes) until the 1.5.18 page shipped: the desktop wraps the
+#   live page, so a pin that stayed behind hands out a computer build older than the phone it sits beside.
+#   The pin before that:
 #   Measured at 10:11 on 2026-12-16, after the entry/theme/banner fixes shipped as 1.5.17:
 #   https://alhayat-room.aethongroup.workers.dev/ answered 200, 2,129 bytes,
 #   sha256 65f415552608852b18f8d5ebda135c2f8f9d7a3972c3ad70a7d9875dea23f1e0, and the page's own
@@ -66,9 +73,9 @@ excluded, report_exclusions = _fetch_rules()
 #   page, so a pin that stayed behind would hand out a computer build older than the phone.
 #   Before the stamp existed this file pinned nothing and refused every page: a sha256 taken from a page that
 #   could be replaced tomorrow is a wrapper that lies about what it carries.
-PINNED_SHA256 = '65f415552608852b18f8d5ebda135c2f8f9d7a3972c3ad70a7d9875dea23f1e0'
-PINNED_BYTES = 2129
-PINNED_STAMP = 'alhayat-room-web-1.5.17'
+PINNED_SHA256 = '7c02f669a5d6c343bc4e7b4b284067f3558b1e906542dd844378fd0bc5be8d30'
+PINNED_BYTES = 1660
+PINNED_STAMP = 'alhayat-room-web-1.5.18'
 PRODUCT = 'Al-Hayat Room'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
