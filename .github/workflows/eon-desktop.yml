@@ -103,6 +103,9 @@ jobs:
       platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
-      # EON's desktop set is Windows and Linux beside the Android app, and that is what the
-      # missing-macOS sentence has to name.
-      others_phrase: Windows, Linux and Android
+      # THE MISSING-MACOS SENTENCE NAMES ONLY WHAT THIS RELEASE CARRIES. It used to read
+      # "Windows, Linux and Android are 1.12.28", and on 2026-12-16 that was false: the Android
+      # app is its own release channel with its own tag and its own cadence, and it was still on
+      # 1.12.27 while this desktop release published. A desktop cut cannot know what the Android
+      # channel is serving, so it does not say. Windows and Linux are the legs this workflow builds.
+      others_phrase: Windows and Linux
