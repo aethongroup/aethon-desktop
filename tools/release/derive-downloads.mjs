@@ -821,6 +821,23 @@ if (process.argv.includes('--self-test')) {
     failures.push('a whitespace-only commit was stamped instead of refused: ' + JSON.stringify(stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' })));
   }
 
+  /* A check debt may be dropped only by the generation that paid it. Both directions, because the run that pays
+     a debt and the run that loses a field look identical from the outside: one writes checkedAt + checkedSha256
+     in the field's place, the other writes nothing. */
+  const paidRow = { sha256: 'a'.repeat(64), checkedAt: '2026-12-16T06:40:00Z', checkedSha256: 'a'.repeat(64) };
+  if (!checkOwedPaid(paidRow)) {
+    failures.push('a row carrying a completed check of its own bytes was not read as having paid its checkOwed debt');
+  }
+  if (checkOwedPaid({ sha256: 'a'.repeat(64), checkedAt: '2026-12-16T06:40:00Z' })) {
+    failures.push('a row carrying checkedAt and no checkedSha256 was read as having paid its checkOwed debt');
+  }
+  if (checkOwedPaid({ sha256: 'a'.repeat(64), checkedAt: '2026-12-16T06:40:00Z', checkedSha256: 'b'.repeat(64) })) {
+    failures.push('a row whose check names different bytes was read as having paid its checkOwed debt');
+  }
+  if (checkOwedPaid({}) || checkOwedPaid(null)) {
+    failures.push('a row with no check at all was read as having paid its checkOwed debt');
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -3479,6 +3496,17 @@ const carriedLong = [];
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
 const droppedHeld = [];
+/* Debts this generation paid. Same idea as droppedHeld: an absence that is a state the generator reached on
+   purpose, listed so the guard can tell it from a field the generator lost. */
+const droppedCheckOwed = [];
+/* The allowance's rule, as a function so a case can hold it: a check debt may be dropped only by a generation
+   that wrote a check in its place. checkedAt alone is not a payment - a row that says "checked" while naming no
+   bytes is the shape that refused four runs on 2026-12-13. */
+function checkOwedPaid(nextRow) {
+  // The debt is on these bytes, so only a check of these bytes pays it: a row whose checkedSha256 names a
+  // different file still owes the check, and dropping the marker there would hide an unread file.
+  return !!(nextRow && nextRow.checkedAt && nextRow.checkedSha256 && nextRow.sha256 && nextRow.checkedSha256 === nextRow.sha256);
+}
 // Disagreement notes this generation dropped because the two layers now agree on the tag. Same idea as
 // droppedHeld: an absence that is a state, listed so the guard can tell it from a field the generator lost.
 const droppedResolved = [];
@@ -3642,6 +3670,16 @@ if (previousFeed && previousFeed.products) {
             continue;
           }
         }
+        // `checkOwed` is a debt marker, not a fact about the product: it says the bytes changed and no check has
+        // read them yet, and the generation that performs the check pays it by writing checkedAt and
+        // checkedSha256 in its place. Measured 2026-12-16 on run 49736967979: the live feed carried checkOwed on
+        // lucid/mac, mac-intel and web, a generation that had just hashed all 78 rows dropped it, and the run was
+        // refused - the run that paid the debt was the run that could not publish. A checkOwed that vanishes with
+        // no check behind it is still a drop, which is what this asks before allowing it.
+        if (field === 'checkOwed' && checkOwedPaid(nextRow)) {
+          droppedCheckOwed.push(`${product}/${os}.checkOwed (this run read these bytes: ${String(nextRow.checkedSha256).slice(0, 12)})`);
+          continue;
+        }
         droppedFields.push(`${product}/${os}.${field}`);
       }
     }
@@ -3657,6 +3695,10 @@ if (droppedFields.length) {
     process.exit(1);
   }
   console.log(`dropped fields, allowed by --allow-dropped-fields: ${droppedFields.length} (${shown})`);
+}
+if (droppedCheckOwed.length) {
+  console.log(`check debts paid by this generation's own link check: ${droppedCheckOwed.length}`);
+  for (const d of droppedCheckOwed) console.log('  ' + d);
 }
 if (droppedHeld.length) {
   console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
