@@ -4148,6 +4148,12 @@ lines.push('/index.html / 301');
 // cache entry, and the client lands on the URL whose headers actually describe the file.
 lines.push('/versions /versions.json 302');
 lines.push('/build /build.json 302');
+/* The trailing-slash form is the one a person types and the one the head of the table names. Until
+   2026-12-16 only /build had a rule: /build answered 302 to /build.json and /build/ answered the site's
+   HTML 404, while CRITICAL_FIRST listed '/build/' as a path that must always answer. The list was the
+   promise and nothing behind it wrote the line, so the promise was empty and silent. /versions/ beside
+   it has had its own rule since 2026-12-13 for the same reason. */
+lines.push('/build/ /build.json 302');
 
 // ---- what the edge answers for /latest is the Worker's own answer -------------------------------
 // The Pages _redirects is answered before the Worker is ever invoked, so it is a copy of the Worker's
@@ -4690,6 +4696,19 @@ const ordered = [
   ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && isHeldDl(l)),
   ...lines.filter((l) => !CRITICAL_FIRST.includes(sourceOf(l)) && !isHeldDl(l)),
 ];
+/* A name in that list the generator never writes is a rule that does not exist, ordered to the head of a
+   table whose whole point is that the head always answers. '/build/' sat in CRITICAL_FIRST with no line
+   behind it: /build answered 302 to /build.json, /build/ answered the site's HTML 404, and nothing said
+   so - the list is a promise about paths, so it is checked against the lines rather than trusted. The
+   refusal names the path, because a missing head rule is invisible in the deploy until someone asks it. */
+{
+  const writtenSources = new Set(lines.map(sourceOf));
+  const listedNoRule = CRITICAL_FIRST.filter((src) => !writtenSources.has(src));
+  if (listedNoRule.length) {
+    throw new Error('refusing to write the table: ' + listedNoRule.join(', ')
+      + ' are in CRITICAL_FIRST and no rule is written for them, so the head of the table is ordered around a path nothing answers');
+  }
+}
 writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
