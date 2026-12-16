@@ -62,7 +62,7 @@ jobs:
           WANT="${{ github.event.workflow_run.head_sha || github.sha }}"
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$WANT" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $WANT"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $WANT"
             exit 1
           fi
           echo "recording the live script as of $WANT"

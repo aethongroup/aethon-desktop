@@ -185,7 +185,7 @@ jobs:
           PINNED='${{ needs.pin.outputs.sha }}'
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$PINNED" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
             exit 1
           fi
           echo "building $PINNED, the newest commit on main once main went quiet (its push was ${{ needs.pin.outputs.age }}s old when pinned)"
@@ -259,7 +259,7 @@ jobs:
           PINNED='${{ needs.pin.outputs.sha }}'
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$PINNED" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
             exit 1
           fi
           echo "building $PINNED, the newest commit on main once main went quiet (its push was ${{ needs.pin.outputs.age }}s old when pinned)"

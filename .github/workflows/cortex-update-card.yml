@@ -45,7 +45,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
       # Through gate-exit.sh: both scripts can say could-not-measure (exit 3), and a runner reads any non-zero

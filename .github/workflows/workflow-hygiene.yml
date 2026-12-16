@@ -106,7 +106,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -133,7 +133,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -187,7 +187,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -243,7 +243,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -349,7 +349,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -395,7 +395,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -441,7 +441,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -515,7 +515,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -562,7 +562,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -633,7 +633,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -681,7 +681,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -742,7 +742,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -782,7 +782,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -813,7 +813,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -843,7 +843,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -875,7 +875,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -911,7 +911,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -974,7 +974,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1013,7 +1013,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1049,7 +1049,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1095,7 +1095,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1128,7 +1128,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1163,7 +1163,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1198,7 +1198,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1246,7 +1246,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1283,7 +1283,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1315,7 +1315,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1373,7 +1373,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1416,7 +1416,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1446,7 +1446,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1482,7 +1482,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1520,7 +1520,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1551,7 +1551,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1592,7 +1592,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1628,7 +1628,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1658,7 +1658,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1686,7 +1686,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1722,7 +1722,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -1807,7 +1807,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
@@ -2007,7 +2007,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"

@@ -92,7 +92,7 @@ jobs:
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
           if [ "$HEAD_SHA" != "$BUILD_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and the build run was created for $BUILD_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and the build run was created for $BUILD_SHA"
             exit 1
           fi
           echo "building $BUILD_SHA, which is what the run record says"

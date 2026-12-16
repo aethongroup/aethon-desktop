@@ -359,7 +359,7 @@ jobs:
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
@@ -822,7 +822,7 @@ jobs:
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
@@ -1216,7 +1216,7 @@ jobs:
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"
@@ -1606,7 +1606,7 @@ jobs:
             WANT_SHA="$GITHUB_SHA"
           fi
           if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
           echo "building $HEAD_SHA, which is the commit this build was told to use"

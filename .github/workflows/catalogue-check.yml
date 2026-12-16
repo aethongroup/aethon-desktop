@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
-          [ "$HEAD_SHA" = "$GITHUB_SHA" ] || { echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"; exit 1; }
+          [ "$HEAD_SHA" = "$GITHUB_SHA" ] || { echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"; exit 1; }
           echo "reading from $GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
