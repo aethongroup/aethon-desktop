@@ -311,15 +311,4 @@ jobs:
         working-directory: record
         run: |
           set -e
-          git config user.name 'aethon-ci-agent'
-          git config user.email 'ci@aethon.group'
-          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
-            echo 'nothing to commit: the line was already recorded'; exit 0
-          fi
-          git add tools/ci/surface-deployments.jsonl
-          git commit -m "surface record: alhayat-789 deployment from run $GITHUB_RUN_ID"
-          for i in 1 2 3; do
-            if git push origin HEAD:main; then echo pushed; exit 0; fi
-            git pull --rebase origin main
-          done
-          echo 'FAIL: could not push the record after three attempts'; exit 1
+          bash tools/ci/commit-record.sh alhayat-789

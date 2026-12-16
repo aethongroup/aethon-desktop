@@ -178,7 +178,8 @@ async function checkSurface(ctx, s) {
   const bad = rec.rows.find((r) => r.__bad);
   if (bad) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${s.record || ctx.recordDefault} line ${bad.__bad} is not JSON: ${bad.__raw}` };
   const rows = rec.rows.filter((r) => r.surface === s.surface);
-  const row = rows.find((r) => r.deployment_id === host.id);
+  const forThis = rows.filter((r) => r.deployment_id === host.id);
+  const row = forThis[0];
   if (!row) {
     const listener = await listenerState(ctx, s.repo, host.commit, s.workflow);
     if (listener && (listener.status === 'queued' || listener.status === 'in_progress')) {
@@ -206,6 +207,17 @@ async function checkSurface(ctx, s) {
   /* A deployment recorded from a run that shipped and then failed is a red with a name: something is live that no
      successful run accounts for, and the line says which run and which step. */
   if (row.run_conclusion && row.run_conclusion !== 'success') {
+    /* A record is a log of attempts, and one deployment can have more than one line: a run that shipped and then
+       failed, and a later run that recorded the same deployment and succeeded. The deployment is accounted for
+       when ANY line for it names a run that verifies - so the check must neither stay red on the first line it
+       finds nor go quiet because a line exists. Measured 2026-12-16: lucid-aethon's line named run 49686326175,
+       which failed at "Commit the line" after its push was rejected, while the line itself was in the record. */
+    const recovered = forThis.filter((r) => r !== row && (!r.run_conclusion || r.run_conclusion === 'success'));
+    for (const cand of recovered) {
+      const why2 = await verifyRun(ctx, s.repo, cand);
+      if (why2 && why2.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: deployment ${host.id} has a later line from run ${cand.run_id}, and the run could not be verified - ${why2.unreadable}` };
+      if (!why2) return { surface: s.surface, verdict: 'pass', line: `${s.surface}: deployment ${host.id} is recorded from run ${row.run_id} (${row.run_conclusion}) and again from run ${cand.run_id}, which succeeded on ${String(cand.commit || '').slice(0, 12)}` };
+    }
     return { surface: s.surface, verdict: 'red', line: `${s.surface}: deployment ${host.id} was recorded from run ${row.run_id}, which concluded ${row.run_conclusion}${row.failed_step ? ` at "${row.failed_step}"` : ''} - it shipped, then the run failed, so nothing successful accounts for what is live` };
   }
   const why = await verifyRun(ctx, s.repo, row);
@@ -231,14 +243,18 @@ function selfTest() {
     { surface: 's-shipped-then-failed', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* The other shape: a surface whose own deploy workflow writes the line. Its run is in progress on the
        commit the host is serving, so the line cannot exist yet. */
-    { surface: 's-deploying', project: 'dep2', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' }
+    { surface: 's-deploying', project: 'dep2', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' },
+    /* The same deployment recorded twice: the first line names a run that shipped and failed, the second names a
+       run that succeeded. The deployment is accounted for, and the check must not stay red on the first line. */
+    { surface: 's-recovered', project: 'dep3', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
     down: null,
     old: { id: 'dep-ancient', created_on: '2026-12-13T00:00:00Z', deployment_trigger: { metadata: { commit_hash: 'aaaa11112222' } } },
     pend: { id: 'dep-waiting', created_on: '2026-12-15T12:22:45Z', deployment_trigger: { metadata: { commit_hash: 'cc1122334455' } } },
-    dep2: { id: 'dep-fresh', created_on: new Date(Date.now() - 2 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'dd4455667788' } } }
+    dep2: { id: 'dep-fresh', created_on: new Date(Date.now() - 2 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'dd4455667788' } } },
+    dep3: { id: 'dep-twice', created_on: '2026-12-16T04:00:00Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -248,7 +264,11 @@ function selfTest() {
     JSON.stringify({ surface: 's-absent', deployment_id: 'dep-old', commit: '0ld000000000', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
     JSON.stringify({ surface: 's-local', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'local', operator: 'a person', at: '2026-12-15T10:24:25Z' }),
     JSON.stringify({ surface: 's-shipped-then-failed', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'the API answers as data', at: '2026-12-15T10:24:25Z' }),
-    JSON.stringify({ surface: 's-recorded-old', deployment_id: 'dep-ancient', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' })
+    JSON.stringify({ surface: 's-recorded-old', deployment_id: 'dep-ancient', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-14T00:00:00Z' }),
+    /* First line: the run that shipped and then failed at the step that wrote it. Second line: the same
+       deployment recorded again by a run that succeeded. */
+    JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'Commit the line', at: '2026-12-16T04:00:10Z' }),
+    JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' })
   ].join('\n');
   const ctx = {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
@@ -256,6 +276,7 @@ function selfTest() {
       if (url.includes('/pages/projects/down/')) return { ok: false, status: 500, body: 'boom' };
       if (url.includes('/pages/projects/pend/')) return { ok: true, status: 200, body: { result: [hostFor.pend] } };
       if (url.includes('/pages/projects/dep2/')) return { ok: true, status: 200, body: { result: [hostFor.dep2] } };
+      if (url.includes('/pages/projects/dep3/')) return { ok: true, status: 200, body: { result: [hostFor.dep3] } };
       /* The deploy workflow that writes its own line, still running on the commit the host is serving. */
       if (url.includes('/actions/workflows/dw.yml/runs')) {
         const live = url.includes('head_sha=dd4455667788');
@@ -271,6 +292,8 @@ function selfTest() {
       if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
       if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
       if (url.includes('/actions/runs/111')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
+      /* The later run that recorded the same deployment after the first one failed at its commit step. */
+      if (url.includes('/actions/runs/222')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/999')) return { ok: false, status: 404, body: 'Not Found' };
       return { ok: false, status: 404, body: 'unexpected ' + url };
     }
@@ -289,7 +312,10 @@ function selfTest() {
     /* A deploy that shipped and then failed is red, and names the run and the step. */
     's-shipped-then-failed': 'red',
     /* A surface whose own deploy run is still in progress is pending with that run's id, not a bypass. */
-    's-deploying': 'could-not-run'
+    's-deploying': 'could-not-run',
+    /* A deployment whose first line names a failed run is accounted for once a later line names a successful one,
+       and it is still red when no later line does (s-shipped-then-failed, above). */
+    's-recovered': 'pass'
   };
   return { cfg, ctx, expect };
 }

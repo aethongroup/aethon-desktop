@@ -123,22 +123,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          git config user.name 'aethon-ci-agent'
-          git config user.email 'ci@aethon.group'
-          # Not `git diff --quiet`: the record file does not exist in the repository until the first line is
-          # written, and diff ignores untracked files - measured 2026-12-15 on run 49528588391, which wrote its
-          # line, said "nothing to commit", and left the record absent. The question is whether the path
-          # differs from HEAD in any way, which is what status answers.
-          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
-            echo 'nothing to commit: the line was already recorded'; exit 0
-          fi
-          git add tools/ci/surface-deployments.jsonl
-          git commit -m "surface record: ${{ steps.what.outputs.surface }} deployment from run ${{ steps.what.outputs.run }}"
-          for i in 1 2 3; do
-            if git push origin HEAD:main; then echo pushed; exit 0; fi
-            git pull --rebase origin main
-          done
-          echo 'FAIL: could not push the record after three attempts'; exit 1
+          # The script owns the decision, including the "unchanged" question: `git diff --quiet` was wrong here
+          # once (run 49528588391 wrote its line, said "nothing to commit", and left the record absent, because
+          # diff ignores an untracked file), and a guard that answers it before the script can is how a step
+          # ends green with nothing recorded.
+          bash tools/ci/commit-record.sh "${{ steps.what.outputs.surface }}"
 
       - name: Say what happened
         if: always()

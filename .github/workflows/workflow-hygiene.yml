@@ -318,6 +318,20 @@ jobs:
       - name: Every step that commits either stops on a failed commit or proves its evidence is there
         run: python3 tools/ci/lint-commit-lands.py
 
+  surface-record-commit:
+    # The step that commits a deployment record line failed once AFTER its line had landed (run 49686326175:
+    # push rejected, rebase refused on the deploy's own unstaged changes, step red with the record correct).
+    # Its three answers are planted cases in the script itself, so the retry cannot rot back into a red that
+    # outlives the record.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: A moved remote and a dirty worktree end with the line on the remote, and a missing line still fails
+        run: bash tools/ci/commit-record.sh --self-test
+
   shell-declarations:
     # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where
     # `set -e` arrives as Set-Variable and the step dies before it checks anything. The icon gate in

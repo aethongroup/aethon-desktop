@@ -993,15 +993,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name 'aethon-ci-agent'
-          git config user.email 'ci@aethon.group'
-          if [ -z "$(git status --porcelain -- tools/ci/surface-deployments.jsonl)" ]; then
-            echo 'nothing to commit: the line was already recorded'; exit 0
-          fi
-          git add tools/ci/surface-deployments.jsonl
-          git commit -m "surface record: lucid-aethon deployment from run $GITHUB_RUN_ID"
-          for i in 1 2 3; do
-            if git push origin HEAD:main; then echo pushed; exit 0; fi
-            git pull --rebase origin main
-          done
-          echo 'FAIL: could not push the record after three attempts'; exit 1
+          # The retry, the dirty worktree and "my line is already on the remote" live in one script, because
+          # run 49686326175 proved the inline loop could fail AFTER its line had landed: the push was rejected,
+          # the rebase refused on the deploy's own unstaged changes, and the step went red while the record was
+          # correct. A red that outlives the record teaches people to ignore the record.
+          bash tools/ci/commit-record.sh lucid-aethon
