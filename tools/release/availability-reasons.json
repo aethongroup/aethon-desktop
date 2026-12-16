@@ -304,6 +304,7 @@
       }
     },
     "hub": {
+      "_note": "Measured 2026-12-17: hub-v1.1.0 carries DATUM-1.1.0.apk and hub-v1.0.0 carries DATUM-1.0.0.apk, so the android cell is an asset row and not here - the router claims the desktop family for the android route and /version/hub/android names hub-v1.1.0/DATUM-1.1.0.apk. The declaration that stood here said 'no APK has been published yet' and overruled that build on /latest, which is the alhayat-room defect this file's header describes. The mac cells stay: no hub release carries a dmg.",
       "unavailable": {
         "mac": {
           "status": "not_published",
@@ -319,14 +320,6 @@
           "kind": "gap",
           "reason": "The hub publishes Linux and Windows packages. No Intel macOS image has been built for it yet.",
           "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac-intel",
-          "route_error": "no_build_published"
-        },
-        "android": {
-          "status": "not_published",
-          "code": "no_apk_yet",
-          "kind": "gap",
-          "reason": "The hub's Android build is in progress. No APK has been published yet.",
-          "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/android",
           "route_error": "no_build_published"
         },
         "web": {
