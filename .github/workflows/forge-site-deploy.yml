@@ -191,6 +191,20 @@ jobs:
           echo "this run derives:   ${{ steps.id.outputs.id }}"
           echo "publishing to branch: ${{ inputs.branch }}"
 
+      # The comparison the four products that already have it share - tools/release/web-bytes-guard.sh, with
+      # the product as its argument. FORGE joins them as a caller, not as a copy: the served document
+      # (https://aethonforge.pages.dev/version.json) carries product, build, version and id_def, and the tree
+      # carries public/version.json, which is the same document byte for byte.
+      # --tree is the CHECKOUT and not /tmp/stage/public: the id has to be a fact about committed bytes, and
+      # build-id.py refuses a staged copy outright ("a disk walk would hash untracked files and give the same
+      # commit two ids"). The staged copy is `cp -a` of this tree and the staging step diffs the two, so they
+      # are the same bytes by construction.
+      - name: The bytes do not move under a version that did not
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash tools/release/web-bytes-guard.sh forge --tree /tmp/forge-src/public --site https://aethonforge.pages.dev
+
       - name: Publish
         if: inputs.publish == 'true'
         env:
