@@ -1406,6 +1406,15 @@ adb shell wm size >> "$EV/his-size.txt" 2>&1 || true
 adb shell wm density >> "$EV/his-size.txt" 2>&1 || true
 cat "$EV/his-size.txt"
 shot his-size-home
+# Back to the send mode before the shape checks: the folder press above leaves the files mode in
+# front, and both checks below are about the screen a person lands on, not about the mode the gate
+# happened to walk into while proving the picker.
+say "back to the send mode, where the code and the ring live"
+if ! jq -e '.rects["mode-send"]' "$EV/rows.json" >/dev/null 2>&1 || jq -e '.rects.folder' "$EV/rows.json" >/dev/null 2>&1; then
+  tap_named mode-send || true
+  sleep 4
+  rows_now || true
+fi
 # The ring has to exist as a shape on the screen, not just in the markup: it is reported only when it
 # has a width and a height, so its absence here is the difference between a dial and a gap.
 if rows_now; then
@@ -1454,6 +1463,12 @@ done
 # The code button is on the screen a person lands on and its label says it shows the code, so it has
 # to show something. This is the last check because it opens a sheet and closing it may take the app
 # with it, and nothing after this needs the app alive.
+# the code card lives on the send screen, so the press happens there
+if ! jq -e '.rects.qr' "$EV/rows.json" >/dev/null 2>&1; then
+  tap_named mode-send || true
+  sleep 3
+  rows_now || true
+fi
 if tap_named qr; then
   sleep 3
   shot his-size-code
