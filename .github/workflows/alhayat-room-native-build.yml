@@ -121,3 +121,130 @@ jobs:
           path: alhayat-room-android-src/app/build/outputs/apk/debug/*.apk
           retention-days: 14
           if-no-files-found: error
+
+  # Nobody had seen the app run. The compile job answers whether javac accepts the source and stops there,
+  # so a build that compiles and a screen that never draws were the same shade of green. This job boots a
+  # guest, installs the APK the compile job kept, opens it, and photographs what the app actually shows:
+  # the entry screen, the rooms screen and the classroom. The pictures are the deliverable - the step is
+  # not evidence of anything without them, and the artifact upload refuses to pass with no files.
+  #
+  # It reuses ./.github/actions/android-emu rather than booting an emulator of its own: one definition of
+  # KVM, adb, the boot timeout and the quiet flags for every Android lane here, and the gate-timeout and
+  # exit-3 summary come with it. That action refuses a workspace whose tools would come from the tree under
+  # test, so the harness is checked out beside the tree - and since the APK travels as this run's artifact,
+  # the tree under test is not checked out here at all.
+  #
+  # Nothing is published from this job. No version is spent, no tag moves, no feed is written: it takes
+  # pictures of the build-check APK, which is a build-check version nobody ships.
+  smoke:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: The APK the compile job kept
+        uses: actions/download-artifact@v4
+        with:
+          name: alhayat-room-buildcheck-${{ github.sha }}
+          path: apk
+
+      - name: The walk the guest will run, written down where the log can be read
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/smoke.sh" <<'SMOKE'
+          set -uo pipefail
+          PKG=com.alhayat.room
+          OUT="$GITHUB_WORKSPACE/shots"
+          mkdir -p "$OUT"
+          say() { echo "=== $*"; }
+          could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+
+          APK=$(ls "$GITHUB_WORKSPACE"/apk/*.apk 2>/dev/null | head -1)
+          [ -n "$APK" ] || could "this run's APK is not in the workspace, so no device was asked to install anything - that is the download step, not the app"
+          say "the APK: $APK ($(stat -c%s "$APK") bytes)"
+          adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
+
+          if ! adb install -r "$APK" > /tmp/install.txt 2>&1; then
+            cat /tmp/install.txt
+            echo "FAIL: the APK this run built did not install on the guest, so nothing was opened"
+            exit 1
+          fi
+          say "installed: $(tail -1 /tmp/install.txt)"
+
+          # What the APK says about itself, read on the device rather than from this workflow: the package
+          # name, the activities it declares, and the one the launcher resolves. A record that names one
+          # thing where two are true is what this lane keeps finding, and the name of the activity that
+          # opens is the fact that decides whether the native screens are even in this app.
+          say "activities this APK declares: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -oE 'com\.[A-Za-z0-9_.]*Activity' | sort -u | tr '\n' ' ')"
+          LAUNCHER=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+          say "the launchable activity the device resolves for $PKG: ${LAUNCHER:-<none>}"
+          [ -n "$LAUNCHER" ] || { echo "FAIL: $PKG installed but the device resolves no launchable activity, so there is no screen to photograph"; exit 1; }
+
+          # Every picture is kept with the accessibility text that was on the screen when it was taken, so a
+          # frame whose label moved is still readable in the log and the artifact.
+          texts() {
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | head -40 | tr '\n' '|'
+          }
+          shot() {
+            adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            adb shell cat /sdcard/ui.xml > "$OUT/$1-ui.xml" 2>/dev/null
+            echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+            echo "  $1 on screen: $(texts)"
+          }
+          tap() { python3 tools/android/tap-text.py "$1" --timeout 10 >/dev/null 2>&1; }
+
+          GOT=""
+          say "1. the entry screen: launching ${LAUNCHER}"
+          adb shell am start -W -n "$LAUNCHER" 2>&1 | sed 's/^/  /'
+          sleep 8
+          shot 1-entry
+          GOT="entry"
+
+          # The native slice's own activity, asked for by name. If the manifest does not declare it the
+          # device says so here, in the run's own log, instead of leaving it to be inferred from a picture
+          # of a different screen.
+          say "the native slice's activity, asked for by name"
+          adb shell am start -n "$PKG/com.alhayat.room.MainActivity" 2>&1 | sed 's/^/  /'
+          sleep 2
+
+          say "2. the rooms screen"
+          for L in "الغرفة" "الغرف" "Rooms" "الرئيسية"; do
+            if tap "$L"; then sleep 3; shot 2-rooms; GOT="$GOT rooms"; say "reached it by pressing \"$L\""; break; fi
+          done
+          case "$GOT" in *rooms*) ;; *) say "no room control answered on the entry screen; the text lines above are what it offered instead" ;; esac
+
+          say "3. the classroom"
+          for L in "الفصل" "الحصة" "Classroom" "افتح الصفحة" "الدروس"; do
+            if tap "$L"; then sleep 4; shot 3-classroom; GOT="$GOT classroom"; say "reached it by pressing \"$L\""; break; fi
+          done
+          case "$GOT" in *classroom*) ;; *) say "no classroom control answered; the text lines above are what the screen offered instead" ;; esac
+
+          adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+          say "captured: $GOT"
+          say "kept: $(ls -1 "$OUT" | tr '\n' ' ')"
+          SMOKE
+          bash -n "$GITHUB_WORKSPACE/smoke.sh"
+          echo "the walk is written and parses"
+
+      - name: Boot a guest, install it, and photograph the screens it reaches
+        uses: ./.github/actions/android-emu
+        with:
+          app-id: com.alhayat.room
+          panel: 720x1280@280
+          script: bash "$GITHUB_WORKSPACE/smoke.sh"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-smoke-${{ github.sha }}
+          path: shots/
+          if-no-files-found: error
+          retention-days: 14
