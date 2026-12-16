@@ -29,6 +29,29 @@ KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.sx-ks-pass}
 # local file its page references present. The build line it writes is read back out of the finished APK
 # by ident-verify.sh and checked against the page actually inside it.
 sh ../../tools/release/gate/web-parity.sh --own-page assets || exit 1
+# The identity document, written from the page this package actually carries. The fleet gate answers "which
+# build is inside this APK" by reading a packaged document; without one the row is NOT MEASURED and a stale
+# APK is invisible rather than a mismatch. Values come from the payload and the build's own inputs - never
+# typed, never defaulted.
+python3 - "$VN" "$VC" > assets/build-identity.json <<'IDEOF'
+import datetime, hashlib, json, subprocess, sys
+version, code = sys.argv[1], int(sys.argv[2])
+page = open("assets/index.html", "rb").read()
+sha = hashlib.sha256(page).hexdigest()
+commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
+print(json.dumps({
+    "product": "sentrix",
+    "commit": commit,
+    "version": version,
+    "versionCode": code,
+    "site": "https://sentrix.aethongroup.workers.dev",
+    "pageId": "sentrix/" + sha[:12],
+    "pageStamp": "own-page/" + sha[:7],
+    "pageMd5": sha,
+    "built": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+}, indent=2, sort_keys=True))
+IDEOF
+echo "identity written to assets/build-identity.json"
 # VC and VN are inputs, not defaults. Reading them out of AndroidManifest.xml when they were unset
 # looked convenient and is how a build gets stamped with whatever number was last written there: the
 # manifest sat at 2.2.13 / 21 while the live releases were 2.2.24 / 33, so a build without VC and VN
@@ -69,4 +92,18 @@ cd out && cp base.apk unsigned.apk && zip -q -j unsigned.apk classes.dex && cd .
 $BT/zipalign -f -p 4 out/unsigned.apk out/aligned.apk
 $BT/apksigner sign --ks "$KS" --ks-pass "file:$KS_PASS_FILE" --out "$OUT" out/aligned.apk
 $BT/apksigner verify --verbose "$OUT" | head -6
+unzip -p "$OUT" assets/build-identity.json > out/identity.json 2>/dev/null \
+  || { echo "FAIL: the signed APK carries no assets/build-identity.json, so the build inside it cannot be read"; exit 1; }
+python3 - "$VN" "$VC" out/identity.json <<'IDEOF'
+import json, sys
+want_v, want_c, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+d = json.load(open(path))
+bad = [k for k, v in (("version", want_v), ("versionCode", want_c)) if d.get(k) != v]
+if bad:
+    sys.exit("FAIL: the APK's identity disagrees with this build on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
+missing = [k for k in ("product", "commit", "version", "versionCode", "pageId", "pageStamp") if not d.get(k)]
+if missing:
+    sys.exit("FAIL: the APK's identity is missing: " + ", ".join(missing))
+print("PASS: the APK names its own build - %s %s (%s), page %s" % (d["product"], d["version"], d["versionCode"], d["pageStamp"]))
+IDEOF
 sha256sum "$OUT" | tee "$OUT.sha256"
