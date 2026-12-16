@@ -48,6 +48,7 @@ import sys
 import threading
 import time
 import urllib.error
+from concurrent import futures
 import urllib.parse
 import urllib.request
 
@@ -334,9 +335,20 @@ def main():
             except Exception:
                 continue
             for line in body.splitlines():
-                bits = line.split()
-                if len(bits) >= 2 and len(bits[0]) == 64:
-                    table[bits[1].lstrip("*")] = bits[0].lower()
+                # A sha256sum line is "<digest>  <name>", and these sidecars name files with SPACES where
+                # the asset uses dots: the line says "Al-Hayat Room-1.5.23-x86_64.AppImage" while the asset
+                # is "Al-Hayat.Room-1.5.23-x86_64.AppImage". Splitting the line into fields kept only
+                # "Al-Hayat" and the row could never be matched. So the name is everything after the
+                # digest, and the match is on the letters-and-digits form, the same rule the product names
+                # use. Two entries that normalise alike are ambiguous and are left unread, not guessed.
+                bits = line.split(None, 1)
+                if len(bits) == 2 and len(bits[0]) == 64:
+                    name = bits[1].strip().lstrip("*").strip()
+                    key = norm(name)
+                    if key in table and table[key] != bits[0].lower():
+                        table[key] = "AMBIGUOUS"
+                    else:
+                        table[key] = bits[0].lower()
         SIDECARS[(repo, tag)] = table
         return table
 
@@ -366,8 +378,11 @@ def main():
                 if e.code != 404:
                     raise
             table = release_sidecars(repo, tag)
-            if fname in table:
-                return table[fname], "platform sidecar"
+            hit = table.get(norm(fname))
+            if hit == "AMBIGUOUS":
+                return "", "two sidecar entries on %s normalise to %s" % (tag, fname)
+            if hit:
+                return hit, "platform sidecar"
             return "", "no sidecar on %s names %s" % (tag, fname)
         except Exception as e:
             SIDECAR_ERRORS.append(f"{slug}/{plat}: {type(e).__name__}: {e}")
@@ -378,49 +393,73 @@ def main():
     stopped_at = None
     stopped_at = None
     max_links = int(os.environ.get("DL_MAX_LINKS", "0") or 0)
-    for slug, plat, u in fresh:
-        if max_links and sum(PROVEN.values()) >= max_links:
-            stopped_at = stopped_at or ("links: %d proven, stopped at the DL_MAX_LINKS=%d bound"
-                                        % (sum(PROVEN.values()), max_links))
-            break
+    parallel = max(1, int(os.environ.get("DL_PARALLEL", "8") or 8))
+    def check_link(item):
+        """One link: what it serves, and whether its own sidecar agrees with the feed row."""
+        slug, plat, u = item
         if TRACE:
             print(f"TRACE link {slug}/{plat} {u}", flush=True)
-        if out_of_time():
-            stopped_at = f"links: {len(cache)} cached, stopping before {slug}/{plat} with {len(fresh)} fresh in this pass"
-            break
         _, status, ctype, length, hops, final = probe(u)
         if not serves_bytes(status, ctype, length):
-            fails.append(f"FAIL link {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
-                         f"(ends at {final})")
-            continue
+            return ("fail", f"FAIL link {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} "
+                            f"hop(s) (ends at {final})", slug, plat, u, None, None)
         want = feed_sha.get((slug, plat))
         if TRACE:
-            print(f"TRACE   served {status} {ctype} {length}b in {hops} hop(s) | feed sha256 {want or '(none)'}", flush=True)
+            print(f"TRACE   served {status} {ctype} {length}b in {hops} hop(s) | feed sha256 {want or '(none)'}",
+                  flush=True)
         if not want:
-            # Probe it, but do not cache a claim nobody checked.
-            continue
+            return ("unproven", None, slug, plat, u, None, "the feed row states no digest")
         got, why = sidecar_digest(slug, plat, u)
         if TRACE:
             print(f"TRACE   sidecar digest {got or '(nothing read)'} from {why} | "
                   f"{('equal' if got == want else 'differs')}", flush=True)
         if got and got != want:
-            fails.append(f"FAIL link digest {slug}/{plat}: {why} says {got}, the feed says {want}")
-            continue
+            return ("fail", f"FAIL link digest {slug}/{plat}: {why} says {got}, the feed says {want}",
+                    slug, plat, u, None, None)
         if not got:
-            UNPROVEN.append(f"{slug}/{plat}: {why}")
-        if got == want:
-            PROVEN[why] = PROVEN.get(why, 0) + 1
-            cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {"ok": True, "at": now, "sha256": got,
-                                                          "file": u.rsplit('/', 1)[-1], "from": why}
-            if TRACE:
-                print(f"TRACE   cache entry written, {len(cache)} held", flush=True)
-            if len(cache) % 10 == 0:
-                # Incremental: a run stopped at a time cap keeps every link it proved, so the next run
-                # starts where this one stopped instead of re-probing the same prefix for ever.
-                try:
-                    json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
-                except Exception:
-                    pass
+            return ("unproven", None, slug, plat, u, None, why)
+        return ("proven", None, slug, plat, u, got, why)
+
+    # Twelve minutes one link at a time does not fit a job that kills at 120s, and a gate that needs six
+    # consecutive runs to say anything reads as COULD-NOT-MEASURE on the day it matters. The wait is
+    # network, so the pass runs DL_PARALLEL links at a time (default 8) and one run covers the page.
+    todo_items = list(fresh)
+    attempted = 0
+    with futures.ThreadPoolExecutor(max_workers=parallel) as pool:
+        running = {}
+        while todo_items or running:
+            while todo_items and len(running) < parallel:
+                if out_of_time() or (max_links and sum(PROVEN.values()) >= max_links):
+                    break
+                running[pool.submit(check_link, todo_items.pop(0))] = True
+            if not running:
+                break
+            try:
+                for fut in futures.as_completed(list(running), timeout=5):
+                    running.pop(fut, None)
+                    attempted += 1
+                    kind, line, slug, plat, u, got, why = fut.result()
+                    if kind == "fail":
+                        fails.append(line)
+                    elif kind == "unproven":
+                        UNPROVEN.append(f"{slug}/{plat}: {why}")
+                    else:
+                        PROVEN[why] = PROVEN.get(why, 0) + 1
+                        cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {
+                            "ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1], "from": why}
+                        if TRACE:
+                            print(f"TRACE   cache entry written, {len(cache)} held", flush=True)
+                    if len(cache) % 10 == 0:
+                        try:
+                            json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
+                        except Exception:
+                            pass
+            except futures.TimeoutError:
+                pass
+            if out_of_time() or (max_links and sum(PROVEN.values()) >= max_links):
+                stopped_at = stopped_at or ("links: %d proven, %d attempted, stopping at the bound"
+                                            % (sum(PROVEN.values()), attempted))
+                break
     try:
         json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
     except Exception:
