@@ -42,7 +42,8 @@ export function judge(defs, rows, nowIso) {
       const since = c.kind === 'build'
         ? (lastBuild ? `no signed build since ${lastBuild.at}` : 'no signed build on record at all')
         : `no probe has ever proven it${unproven ? ` (${unproven} probe line(s) could not prove it)` : ''}`;
-      out.push({ credential: c.name, verdict: 'unproven', line: `${c.name}: unproven - ${since}; the probe it needs is ${c.probe}` });
+      const needs = /^no signed build on record/.test(c.probe) ? '' : `; the probe it needs is ${c.probe}`;
+      out.push({ credential: c.name, verdict: 'unproven', line: `${c.name}: unproven - ${since}${needs}` });
       continue;
     }
     const days = (now - Date.parse(newest.at)) / 86400000;
