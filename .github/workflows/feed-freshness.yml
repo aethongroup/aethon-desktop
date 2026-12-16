@@ -251,7 +251,17 @@ jobs:
           # release-assets.githubusercontent.com URL whose path is an opaque id - no tag, no file name - so
           # judging only the final address called a healthy chain broken on 2026-12-15 for the LUCID windows
           # row. The identity of the build is in the first hop; the last hop is where the bytes are.
-          hop=$(curl -sSI -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+          # The identity of this build is somewhere in the chain, and WHICH hop carries it depends on the
+          # route: our own /latest answers with no tag, the release hop carries the tag, and the signed
+          # release-assets hop carries the file name in its query, percent-encoded. Reading one hop and one
+          # field is what redded run 49706442703 on a healthy release:
+          #   the chain from /latest/lucid/linux-deb ends at https://release-assets.githubusercontent.com/
+          #   ...?filename%3Dlucid-desktop_1.10.64_amd64.deb... which carries neither the tag
+          #   lucid-desktop-v1.10.64 nor the file lucid-desktop_1.10.64_amd64.deb
+          # Every hop is collected now, and the parser that reads them is tested before it is trusted.
+          chainf=$(mktemp)
+          curl -sSIL --max-time 60 -o /dev/null -D - "$SITE/latest/${p}/${os}" 2>/dev/null \
+            | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}' > "$chainf" || true
           final=$(curl -sSLI -o /dev/null -w '%{http_code} %{url_effective}' --max-time 40 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
           code=${final%% *}; url=${final#* }
           case "$code" in
@@ -266,24 +276,18 @@ jobs:
             200|206) ;;
             *) echo "FAIL: following /latest/${p}/${os} end to end answered ${code} at ${url:-<no url>}, so the route does not lead to a file"; exit 1 ;;
           esac
-          # The tag sits in the path in both shapes: /releases/download/<tag>/<file> and /gh/<owner>/<repo>/<tag>/<file>.
-          path_only=${url%%\?*}
-          case "$path_only" in
-            */releases/download/*) after=${path_only#*/releases/download/}; end_tag=${after%%/*} ;;
-            */gh/*) after=${path_only#*/gh/}; after=${after#*/}; after=${after#*/}; end_tag=${after%%/*} ;;
-            *) end_tag="" ;;
-          esac
-          # A final address with no tag in it is not evidence of anything if the first hop carried one:
-          # take the identity from whichever address names it.
-          if [ -z "$end_tag" ] && [ -n "${hop:-}" ]; then
-            hop_path=${hop%%\?*}
-            case "$hop_path" in
-              */releases/download/*) after=${hop_path#*/releases/download/}; end_tag=${after%%/*} ;;
-              */gh/*) after=${hop_path#*/gh/}; after=${after#*/}; after=${after#*/}; end_tag=${after%%/*} ;;
-            esac
-            [ -n "$end_tag" ] && echo "the last hop names no tag, so the tag is read from the first hop: ${hop}"
-          fi
-          echo "the chain for /latest/${p}/${os} ends at ${url} (${code}); the tag in its path is '${end_tag}', the feed names '${row_tag}'"
+          printf '%s\n' "${url:-}" >> "$chainf"
+          # A parser that cannot name a recorded chain is a check that cannot see, so it is proved first
+          # and a failure here stops the run rather than judging the release with a blind instrument.
+          bash tools/release/route-chain-identity.sh --selftest || {
+            echo "FAIL: the chain parser cannot name a chain it has on record, so this run cannot judge freshness at all - nothing here says the release is wrong"
+            exit 1
+          }
+          ident=$(bash tools/release/route-chain-identity.sh --chain "$chainf" --want "$file")
+          end_tag=$(printf '%s\n' "$ident" | sed -n 's/^tag=//p')
+          named=$(printf '%s\n' "$ident" | sed -n 's/^named=//p')
+          rm -f "$chainf"
+          echo "the chain for /latest/${p}/${os} ends at ${url} (${code}); the tag anywhere in it is '${end_tag}', the feed names '${row_tag}'; the file the feed names is ${named} in the chain"
           if [ -n "$end_tag" ] && [ -n "$row_tag" ]; then
             if [ "$end_tag" = "$row_tag" ]; then echo "the chain ends on the tag the feed names, so the edge is fresh"; exit 0; fi
             echo "FAIL: the newest release is ${age} minutes old and the chain from /latest/${p}/${os} ends on tag ${end_tag},"
@@ -294,16 +298,14 @@ jobs:
             echo "      a generation whose rules name the older build is what a deploy that did not promote leaves behind."
             exit 1
           fi
-          # No tag in the path: a shape this does not know (an R2 signed address, say). Then the file name is
-          # the only fact left that means anything, and it is compared rather than guessed at.
-          want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
-          case "$path_only" in
-            *"$want") echo "the chain ends on ${file}, the file the feed names, so the edge is fresh" ;;
+          case "$named" in
+            yes) echo "the chain names ${file}, the file the feed names, so the edge is fresh" ;;
             *)
               # A row with no tag is compared by file name, so the message says there was no tag rather
               # than substituting a placeholder for it: a placeholder is a value, and this is an absence.
               if [ -n "$row_tag" ]; then tag_phrase="the tag $row_tag"; else tag_phrase="no tag (the feed names none for this row)"; fi
-              echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}; the edge is on generation ${EDGE_GENERATED:-unreadable} (commit ${EDGE_COMMIT:-unreadable})"; exit 1 ;;
+              echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}; the edge is on generation ${EDGE_GENERATED:-unreadable} (commit ${EDGE_COMMIT:-unreadable})"
+              exit 1 ;;
           esac
 
       - name: Restore the last route walk
