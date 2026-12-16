@@ -1189,7 +1189,7 @@ jobs:
           # || true so a runner with no build-tools fails on the check below with a reason,
           # not on the assignment with none.
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
-          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 1; }
+          test -n "$APKSIGNER" || { echo "COULD-NOT-RUN: no apksigner under $ANDROID_HOME/build-tools, so the installed app's signature could not be read and nothing about the signing was measured here. That is a fact about this runner's SDK, not the build."; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 3; }
           CERT=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' || true)
           echo "$CERT"
           test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
