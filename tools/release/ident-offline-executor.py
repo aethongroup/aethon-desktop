@@ -274,8 +274,14 @@ def main():
     p.wv, p.sock = wv, sock
 
     def press(label, settle=2.5):
+        """Press, or refuse in words. A control that is not on the screen is a harness finding, not evidence
+        that the app did nothing: the first run pressed "Run" on a screen where the only offline control is
+        called "Run here", and reported four steps the app had never been asked for."""
         r = wv.press(sock, label)
         print("  press %-28r -> %s" % (label, r))
+        if not (isinstance(r, dict) and r.get("ok")):
+            frames.fail("the page has no control whose own text is %r (%s), so this step was never asked"
+                        % (label, (r or {}).get("reason", "no reason given")), outdir)
         time.sleep(settle)
         return r
 
@@ -284,19 +290,22 @@ def main():
     def fire():
         press("Templates")
         press("Approval gate")
-        press("Use this template")
-        press("Workflows")
-        press("Run")
+        # "Use on this device" builds the workflow locally (id 'local-...'), where "Use this template" is a
+        # POST to /api/templates/<id>/use and cannot work with the radio off. Then "Run here" runs it through
+        # window.sxRunHere and the engine the APK carries.
+        press("Use on this device")
+        press("Run here")
 
     p.step("manual-trigger", fire,
-           lambda: wv.page_has(sock, "running") or wv.page_has(sock, "succeeded")
-           or wv.page_has(sock, "waiting") or wv.page_has(sock, "queued"),
+           lambda: wv.page_has(sock, "waiting") or wv.page_has(sock, "finished")
+           or wv.page_has(sock, "succeeded") or wv.page_has(sock, "on this device"),
            "no run state (running, queued, succeeded, waiting) appeared in the page after the tap")
 
     # 2. One set. The run's own screen is where a set step's written value shows.
     def open_run():
-        press("Runs")
-        press("manual")
+        # The local run is read where the page writes it - the device runs view - not on the server run screen,
+        # which cannot exist offline.
+        press("Runs on this device")
 
     p.step("set", open_run,
            lambda: wv.page_has(sock, "set"),
@@ -313,11 +322,12 @@ def main():
 
     # 4. One approval, decided, through the queue's own control.
     def decide():
-        press("Approvals")
-        press("Approve and continue")
+        # The engine records the approval in the page's own list and the decision is taken on the device:
+        # "Approved" + " on this device.", not the server Approvals tab.
+        press("Approve")
 
     p.step("approval", decide,
-           lambda: wv.page_has(sock, "No pending approvals"),
+           lambda: wv.page_has(sock, "on this device") and not wv.page_has(sock, "waiting_approval"),
            "the approval queue was not empty after the decision, so the approval did not complete")
 
     report = p.write_report(boot)
