@@ -95,7 +95,14 @@ jobs:
             mkdir -p frames
             adb install -r "$GITHUB_WORKSPACE/room-debug.apk"
             adb shell pm grant com.alhayat.room android.permission.INTERNET || true
-            adb shell am start -n com.alhayat.room/.MainActivity --es base http://10.0.2.2:8100
+            # The activity is resolved on the device, not named here: this line used to start
+            # com.alhayat.room/.MainActivity, a class the APK's manifest does not declare, so every run of
+            # this workflow died at the launch and no frame was ever taken. apk-install-proof.sh reads it
+            # the same way, off the installed package.
+            ACT=$(adb shell cmd package resolve-activity --brief com.alhayat.room 2>/dev/null | tail -1 | tr -d '\r')
+            [ -n "$ACT" ] || { echo "COULD-NOT-RUN: the device resolves no launchable activity for com.alhayat.room, so nothing was opened"; exit 3; }
+            echo "the device resolves $ACT"
+            adb shell am start -n "$ACT" --es base http://10.0.2.2:8100
             sleep 4
             # The account screen: the name and the PIN are labelled by their content description, so the
             # harness finds them the way a screen reader would.
