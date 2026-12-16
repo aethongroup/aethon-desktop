@@ -64,6 +64,16 @@ WINDOW = int(os.environ.get("DL_PROPAGATION_MIN", "20"))
 # COULD-NOT-MEASURE, never a pass: the old version built its route list from the link cache, so a run
 # where every link was cached measured zero routes and still printed OK.
 MIN_ROUTES = int(os.environ.get("DL_MIN_ROUTES", "8"))
+# A run can be given a wall-clock budget. Without one, a harness that kills the process at its own
+# limit loses the whole measurement and writes no cache: the check then never completes on a cold
+# cache and reports nothing at all. With one, it stops before the knife, writes what it proved, and
+# says how much it covered - an incomplete run is a could-not-measure, never a green.
+DEADLINE = float(os.environ.get("DL_DEADLINE_SEC", "0") or 0)
+STARTED = time.time()
+
+
+def out_of_time():
+    return DEADLINE > 0 and (time.time() - STARTED) > DEADLINE
 HOPS = 6
 
 # The four products the public install page may programme. His call, 2026-12-12.
@@ -315,7 +325,11 @@ def main():
         except Exception:
             return ""
 
+    stopped_at = None
     for slug, plat, u in fresh:
+        if out_of_time():
+            stopped_at = f"links: {len(cache)} cached, stopping before {slug}/{plat} with {len(fresh)} fresh in this pass"
+            break
         _, status, ctype, length, hops, final = probe(u)
         if not serves_bytes(status, ctype, length):
             fails.append(f"FAIL link {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
@@ -331,6 +345,13 @@ def main():
             continue
         if got == want:
             cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {"ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1]}
+            if len(cache) % 10 == 0:
+                # Incremental: a run stopped at a time cap keeps every link it proved, so the next run
+                # starts where this one stopped instead of re-probing the same prefix for ever.
+                try:
+                    json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
+                except Exception:
+                    pass
     try:
         json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
     except Exception:
@@ -360,6 +381,9 @@ def main():
             owner[u] = (slug, plat, kind)
     measured = 0
     for u in targets:
+        if out_of_time():
+            stopped_at = stopped_at or f"click paths: {measured} of {len(targets)} measured"
+            break
         _, status, ctype, length, hops, final = probe(u)
         measured += 1
         if serves_bytes(status, ctype, length):
@@ -424,6 +448,13 @@ def main():
     except Exception as e:
         could_not_run.append(f"COULD-NOT-MEASURE: the site home could not be read ({e})")
 
+    if stopped_at:
+        # A run that stopped at its own budget has not measured the thing it exists to measure, and the
+        # cache is the only part of it that carries forward. Saying so is the difference between a
+        # partial pass and a green.
+        could_not_run.append(f"COULD-NOT-MEASURE: the run hit its {DEADLINE:.0f}s budget and stopped at "
+                             f"{stopped_at}; the links it proved are in the cache, so the next run continues "
+                             f"from there")
     for line in pending:
         print(line)
     for line in could_not_run:
