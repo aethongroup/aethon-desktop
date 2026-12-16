@@ -1,0 +1,93 @@
+name: Al-Hayat Room native build check - compiles it, publishes nothing
+# A native slice that has never been compiled must not spend a version number on a branch. This job
+# compiles the app and keeps the APK as an artifact: it signs nothing for release, cuts no release, moves
+# no tag and touches no feed. The publish path stays alhayat-room-android-publish.yml, and this workflow
+# never replaces it.
+#
+# Why it exists. On 2026-12-16 the native skeleton (entry and rooms screens, then the room on the same
+# stream the page uses) had never been compiled anywhere - the lane that wrote it had no Android SDK - so
+# the first question about it was whether javac would accept it at all. The only workflow that built this
+# app was the publisher, and a publisher answers that question by cutting a release if the answer is yes.
+# A build check answers the same question and leaves nothing behind but an artifact.
+#
+# The version it compiles with is a build-check value and says so: build.gradle refuses to build without
+# ahVersionName and ahVersionCode, and neither of those here is a version anybody ships. The artifact's
+# own name carries the commit, so a file from this workflow can never be mistaken for a release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName to compile with - a build-check value, nothing is published'
+        required: false
+        default: '0.0.0-buildcheck'
+        type: string
+      version_code:
+        description: 'versionCode to compile with - a build-check value, nothing is published'
+        required: false
+        default: '1'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The Android SDK the app declares it compiles against
+        shell: bash
+        run: |
+          set -euo pipefail
+          # compileSdk is 33 in app/build.gradle, so the platform installed here is the one the file
+          # names rather than the newest one on the runner: a build that compiles against a platform the
+          # app never declares proves less than it looks like it proves.
+          SM=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name sdkmanager -type f 2>/dev/null | head -1)
+          [ -n "$SM" ] || { echo "FAIL: no sdkmanager on this runner, so nothing was compiled"; exit 1; }
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "platforms;android-33" "build-tools;33.0.2" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; echo "FAIL: the SDK could not be completed with android-33 and build-tools 33.0.2"; exit 1; }
+          echo "sdk: $(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms" 2>/dev/null | tr '\n' ' ')"
+
+      - name: The lessons and the strings, from the page's own files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The app carries no copy of a lesson; content.js and i18n.js in alhayat-room/ are the one
+          # place they are written. The same generator the publish path runs, so this check compiles the
+          # app the release would build rather than a different one.
+          node tools/alhayat-room/gen-android-content.mjs
+          test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
+          test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
+
+      - name: Compile it
+        working-directory: alhayat-room-android-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "${ANDROID_HOME:-/usr/local/lib/android/sdk}" > local.properties
+          # assembleDebug, not assembleRelease: the release variant wants the fleet keystore, and this job
+          # must not need a signing identity to answer whether the source compiles. The version properties
+          # are the build-check values above - build.gradle refuses to build without them, and a build that
+          # cannot say which version it is has no business producing anything.
+          ./gradlew --no-daemon assembleDebug \
+            -PahVersionName="${{ inputs.version }}" \
+            -PahVersionCode="${{ inputs.version_code }}"
+
+      - name: The APK, kept and never published
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-room-buildcheck-${{ github.sha }}
+          path: alhayat-room-android-src/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
