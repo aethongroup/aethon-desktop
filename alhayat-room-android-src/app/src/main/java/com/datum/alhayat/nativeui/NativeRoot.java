@@ -44,9 +44,11 @@ public final class NativeRoot extends FrameLayout {
     public NativeRoot(Activity a) {
         super(a);
         this.act = a;
+        /* prefs first: the theme and the language are read out of it, and reading it before it exists
+           is a null on the very first frame - the launch crash an emulator would find */
+        this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
         this.p = Palette.of(a, dark());
         this.api = new Api(ROOM_BASE);
-        this.prefs = a.getSharedPreferences("ah", Activity.MODE_PRIVATE);
         setBackgroundColor(p.ground);
         setLayoutDirection(rtl() ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
 

@@ -49,6 +49,9 @@ public class MainActivity extends Activity {
        native product; false is the shell that shipped as 1.5.17, kept in the tree so the switch can
        go back if the native screens are not ready. */
     static final boolean NATIVE_UI = true;
+    /* the feed the page used to hand to the bridge. On the native path there is no page, so the app
+       asks for itself: same feed, same Updater, so it still comes back after updating itself. */
+    private static final String FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
     private com.datum.alhayat.nativeui.NativeRoot nativeRoot;
     private WebView web;
     private ServerSocket server;
@@ -89,6 +92,7 @@ public class MainActivity extends Activity {
             nativeRoot.setLocalPort(port);
             setContentView(nativeRoot);
             nativeRoot.start();
+            Updater.check(this, FEED_URL);
             return;
         }
         /* no permission is asked here on purpose: each one is asked at the moment it is used, with
