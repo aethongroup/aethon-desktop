@@ -42,9 +42,14 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
 
 ## What is NOT checked
 
-- It has never been compiled. No javac and no Android SDK in this sandbox; brace and paren balance was
-  the only mechanical check, which proves nothing about types.
-- It has never run. No emulator, no `/dev/kvm`.
+- It compiles. Run 49786137959 on b6b6f4e, workflow "Al-Hayat Room native build check", every step
+  green, artifact 3,264,052 bytes, nothing published. The classroom page was fetched from the live host
+  at build time (alhayat-web-2.7.7, 896,057 bytes).
+- It has never been *run*. No emulator here and no `/dev/kvm`. Two launch-level defects were found by
+  reading, not running, and fixed in 1cda67a: the root read its preferences before they existed (a null
+  on the first frame, every launch), and the update check had no caller on this path. There may be more
+  of that shape; the emulator smoke run is the first real test.
+
 - No screenshot, so nothing is known about how it looks.
 - The native shell is bilingual and has its own light/dark switch, but the *classroom* content is the
   bundled engine, so its language and theme are the engine's own, not the shell's. Making one switch
