@@ -408,7 +408,15 @@ def _main():
     sock, page_url = wv.attach(pkg)
     p.wv, p.sock = wv, sock
     print("attached to the page: %s" % page_url)
-    ready, txt = False, ""
+    # READY IS A PRESSABLE CONTROL, NOT A WORD IN THE TEXT. innerText is what a person reads; the DOM is what
+    # they can press, and on this build the two disagree: the tab row carries its labels in aria-label, which
+    # innerText does not include. The 22:58 finding - "the console showed only its header and language list,
+    # no tab row, nothing pressable" - came from asking innerText, and the 23:32 watch run showed the same
+    # page at +1.78s with fifteen visible controls, the tab row among them. A check that uses the first to
+    # decide the second reports a page with fifteen controls as empty, so readiness asks the controls.
+    # The 20:47 run also matters here: it passed readiness on the word "Connect", which the header carries
+    # before anything has rendered. A signal the sign-in box satisfies is not a signal the console is up.
+    ready, txt, labels = False, "", []
     deadline = time.time() + 60
     while time.time() < deadline:
         try:
@@ -416,21 +424,25 @@ def _main():
         except Exception as e:
             txt = ""
             print("  page read failed: %r" % e)
-        # The TAB ROW, not the header. The 20:47 run passed readiness on the word "Connect", which the header
-        # carries before the app has rendered anything, and then every press failed against a page whose whole
-        # short-line text was "IDENT console Connect English". A readiness signal that the sign-in box satisfies
-        # is not a signal that the console is up.
-        if any(k in txt for k in ("Workflows", "Templates")):
+        try:
+            labels = wv.pressable_labels(sock) or []
+        except Exception as e:
+            labels = []
+            print("  control list failed: %r" % e)
+        if any(" ".join(l.split()).strip().lower() in ("workflows", "templates") for l in labels):
             ready = True
             break
         time.sleep(2.0)
     if not ready:
         lines = [l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40]
-        # This is a measurement, not a harness excuse: if the tab row never appears with the radio off, the
-        # console did not get past its header without the network, and that is the finding the todo asks for.
-        frames.fail("the console never rendered its tab row in 60s with the radio off - it showed only its "
-                    "header. The page reads: %s" % (" | ".join(lines[:30]) or "<empty>"), outdir)
-    print("  page is ready; it reads: %s" % " | ".join([l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40][:12]))
+        # This is a measurement, not a harness excuse, and it says which of the two failures it is: no
+        # controls at all (the shell never drew) or controls that do not include the tab row (it drew
+        # something else). The page's text goes beside them, because that is what the screen looked like.
+        frames.fail("the console never offered a pressable Workflows or Templates tab in 60s with the radio "
+                    "off. Pressable controls seen: %s. The page reads: %s"
+                    % (" | ".join(labels[:20]) or "<none>", " | ".join(lines[:30]) or "<empty>"), outdir)
+    print("  page is ready; %d pressable controls: %s" % (len(labels), " | ".join(labels[:12])))
+    print("  page reads: %s" % " | ".join([l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40][:12]))
     p.f.capture(p.out, "0-console-offline")
 
     # From here the page is asked directly. The first run drove it through the accessibility tree and lost

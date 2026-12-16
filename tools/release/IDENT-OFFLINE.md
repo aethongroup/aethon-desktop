@@ -34,3 +34,25 @@ the first one they meet, and the screen they meet it on is an error rather than 
 about it - queue template use locally and sync later, say plainly that adding needs a connection while
 running does not, or something else - is a product decision, not a proof-run change. This file records the
 measurement so the decision starts from the bytes instead of from the claim.
+
+## The shell is not the defect, and the rebuild is withdrawn (measured 23:32, run 49909592836)
+
+The 22:58 reading was that with the radio off the console renders only its header and its language list,
+with no tab row and nothing pressable, which would have meant rebuilding the shell to paint offline. That
+reading was wrong, and the watch run is what settled it.
+
+Sampling the page every 200ms from first attach, on a fresh install with the radio off from before the
+install, the page had **15 pressable controls at +1.78s**: Connect, Light / dark, the language picker,
+Workflows, Templates, Nodes, Dashboard, Runs, Approvals, Data, Audit, Create with AI. The timeline records a
+line only when something changes, and there was one line, at +1.78s, and nothing after it for 90 seconds -
+so the tab row was never built and torn down, and never replaced. It was there the whole time.
+
+What was missing was the reading, not the shell. Both the readiness check and every refusal quoted
+`document.body.innerText`, and these controls carry their labels in `aria-label`, which innerText does not
+include. The page's text really was `IDENT console Connect English عربي Afrikaans ...`; the page's DOM had
+the whole tab row. The four COULD-NOT-RUN verdicts of the 21:52 run were the harness failing to see controls
+that were on the screen.
+
+So: **no offline shell rebuild.** Readiness now asks the controls rather than the text, and a refusal names
+the controls it saw beside the text it read, so the next disagreement between the two is visible in the
+report instead of being decided in favour of the text.
