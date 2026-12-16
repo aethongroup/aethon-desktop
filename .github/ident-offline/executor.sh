@@ -35,6 +35,18 @@ if [ "$MODE" = "watch" ]; then
   # Does the shell appear and get torn down, or never appear? That decides the size of the fix, so it is
   # measured before anything is changed.
   python3 tools/release/ident-offline-executor.py --watch "$APK" "$OUT"
+  WRC=$?
+  # The timeline is the whole point of a watch run, and an artifact zip is not readable from where the answer is
+  # needed. The same lines also go into the run's own summary, which anyone can read without a download.
+  if [ -f "$OUT/shell-timeline.txt" ]; then
+    { echo "### shell timeline"; echo '```'; tail -c 60000 "$OUT/shell-timeline.txt"; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    say "timeline: $(wc -l < "$OUT/shell-timeline.txt") lines"
+    tail -c 4000 "$OUT/shell-timeline.txt"
+  else
+    say "timeline: NOT WRITTEN (no ev/shell-timeline.txt)"
+  fi
+  say "watch exit $WRC"
+  exit "$WRC"
 else
   python3 tools/release/ident-offline-executor.py "$APK" "$OUT"
 fi
