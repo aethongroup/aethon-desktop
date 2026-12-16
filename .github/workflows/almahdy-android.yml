@@ -1160,6 +1160,22 @@ jobs:
           # nothing ships over it. A red row is the app; a row this machine could not measure is not
           # a red, and it does not stop a release - but it is named, so nobody reads this as a clean pass.
           bash tools/release/publish-permitted.sh verdict/verdict.txt
+      - name: The store still serves the page this APK wraps, measured here
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The page check at the end of the build job is the right question asked in the wrong place: it
+          # can go red while this job still ships, because what decides a ship is the gate's verdict file
+          # and the page check sits outside it. Run 49812488984 is that hole: the store moved to 8ef92109
+          # mid-run, the check said so, and the APK went to the draft anyway. So the same question is put
+          # to the two facts at the moment of shipping - the page id inside the APK and the page id the
+          # store serves now - and a difference refuses by name, telling the reader to re-cut rather than
+          # to retry, because a retry ships the same APK.
+          SITE=$(awk '/^[[:space:]]*#/{next} NF>=2 && toupper($1)=="ALMAHDY" && $3!="gate"{print $2; exit}' tools/android/publish-destinations.txt)
+          test -n "$SITE" || { echo "COULD-NOT-RUN: tools/android/publish-destinations.txt names no live destination for ALMAHDY, so there is no store to compare this APK against"; exit 3; }
+          APK=$(find apk -name '*.apk' | head -1 || true)
+          bash tools/release/apk-page-vs-store.sh --apk "$APK" --site "$SITE"
+
       - name: Name it
         run: |
           set -e

@@ -135,6 +135,8 @@ jobs:
           set -e
           [ -n "${GH_TOKEN:-}" ] || { echo "FAIL: RELEASE_TOKEN is not set, so this publish has no token that can write a release"; exit 1; }
           TAG="nur-android-v$VERSION"
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
           test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
           CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)

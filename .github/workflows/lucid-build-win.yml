@@ -216,6 +216,8 @@ jobs:
         run: |
           set -e
           TAG="${{ inputs.tag }}"
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           # electron-builder writes its own sidecar ("<hash> *LUCID Setup 1.9.35.exe"), which is a
           # different name from the asset and carries a binary marker, so a person running
           # `sha256sum -c` in their download folder gets "no such file". The truth is the published

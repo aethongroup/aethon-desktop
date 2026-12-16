@@ -104,6 +104,8 @@ jobs:
           # which is older than the published 1.0.2, so the permission row refused the update and the
           # emulator never ran. The dispatch was wrong and the run looked like the build was.
           WANT="${{ inputs.version }}"
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "WANT=$WANT" >> "$GITHUB_ENV"
           CODE="${{ inputs.version_code }}"
           case "$CODE" in ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '$CODE'"; exit 1 ;; esac
           # Anchored on the tag refs, not on the releases list. The releases list is a page of the newest

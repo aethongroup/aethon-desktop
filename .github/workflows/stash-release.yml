@@ -98,6 +98,8 @@ jobs:
           python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
             --family stash-android-v --apk "$APK" --scheme minor100
           URUN='${{ inputs.universal_run_id }}'
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "URUN=$URUN" >> "$GITHUB_ENV"
           if [ -n "$URUN" ]; then
             rm -rf /tmp/ci-u; mkdir -p /tmp/ci-u
             gh run download "$URUN" -R "${{ github.repository }}" -n stash-apk -D /tmp/ci-u
@@ -115,6 +117,8 @@ jobs:
             echo "UNIVERSAL_PATH=$UAPK" >> "$GITHUB_ENV"
           fi
           XRUN='${{ inputs.x86_64_run_id }}'
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "XRUN=$XRUN" >> "$GITHUB_ENV"
           if [ -n "$XRUN" ]; then
             rm -rf /tmp/ci-x; mkdir -p /tmp/ci-x
             gh run download "$XRUN" -R "${{ github.repository }}" -n stash-apk -D /tmp/ci-x

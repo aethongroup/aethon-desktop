@@ -112,7 +112,11 @@ jobs:
             node build.mjs
           fi
           bytes=$(stat -c%s dist/worker.mjs)
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "bytes=$bytes" >> "$GITHUB_ENV"
           sha=$(sha256sum dist/worker.mjs | cut -d' ' -f1)
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "sha=$sha" >> "$GITHUB_ENV"
           echo "this build: $bytes bytes, $sha"
           python3 - "$bytes" "$sha" <<'PY'
           import json,sys

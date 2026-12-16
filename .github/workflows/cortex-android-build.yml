@@ -653,6 +653,8 @@ jobs:
           APK="${APK:?the build step did not name the APK it wrote}"
           test -s "$APK" || { echo "FAIL: no APK at $APK, so there is nothing to publish"; exit 1; }
           NAME=$(basename "$APK")
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
           # A build whose updater asks a proof host must never be published. FEED_BASE is a build field -
           # production by default, overridable only with -PfeedBase so the self-update proof can serve a
           # feed on the emulator's 10.0.2.2 - and this is the gate that keeps a proof build out of a

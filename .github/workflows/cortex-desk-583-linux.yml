@@ -145,6 +145,8 @@ jobs:
         run: |
           set -e
           R=work/dist/linux-unpacked/resources/app
+          # A later step reads this, and a shell variable does not outlive its step: it goes through the environment.
+          echo "R=$R" >> "$GITHUB_ENV"
           test -f "$R/main.js" || { echo "FAIL: the packaged app has no main.js"; exit 1; }
           APPV=$(node -p "require('./$R/package.json').version")
           echo "packaged version: $APPV"
