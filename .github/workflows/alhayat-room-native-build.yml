@@ -256,6 +256,7 @@ jobs:
           tap() { python3 tools/android/tap-text.py "$1" --timeout 12 >/dev/null 2>&1; }
 
           GOT=""
+          BAD=""
           say "1. the entry screen"
           adb shell am start -W -n "$LAUNCHER" --es base "$BASE" 2>&1 | sed 's/^/  /'
           sleep 8
@@ -286,13 +287,26 @@ jobs:
           if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
             GOT="$GOT rooms"; say "the rooms screen is up"
           else
-            say "the rooms screen did not come up; what the screen says instead is in the line above"
+            BAD="$BAD rooms"
+            echo "FAIL: the rooms screen never appeared after the account was made - the entry screen is still what is on the guest, and the line above says what it is showing"
           fi
 
           say "3. the classroom"
           if say_tap "lessons" "الدروس" "Lessons"; then
             sleep 9
             shot 3-classroom
+            if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then :; else
+              BAD="$BAD classroom-screen"
+              echo "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
+            fi
+            # The WebView's contents are not in the accessibility tree, so its first paint is read off the
+            # picture: a blank classroom is one or two colours, a painted one is dozens.
+            PAINT=$(python3 "$GITHUB_WORKSPACE/paint.py" "$OUT/3-classroom.png" 2>/dev/null || echo 0)
+            echo "  the classroom's lower screen carries $PAINT distinct colours"
+            if [ "${PAINT:-0}" -lt 8 ]; then
+              BAD="$BAD classroom-paint"
+              echo "FAIL: the classroom's first paint is missing - $PAINT distinct colours in the picture, which is a blank WebView, not a classroom"
+            fi
             # A blank classroom and a classroom whose asset is missing look identical on the screen and
             # different here: the WebView's own load failures are in logcat.
             adb logcat -d -v time > "$OUT/classroom-logcat.txt" 2>/dev/null || true
@@ -300,13 +314,66 @@ jobs:
             GOT="$GOT classroom"
             say "the classroom control answered"
           else
-            say "no lessons control answered on the rooms screen"
+            BAD="$BAD classroom-control"
+            echo "FAIL: no lessons control answered on the rooms screen, so the classroom was never opened"
           fi
 
           adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
           say "captured: $GOT"
           say "kept: $(ls -1 "$OUT" | tr '\n' ' ')"
+          # The pictures are the deliverable, and they are also the assertion: a run that kept three
+          # pictures of the wrong screens is not a green. Everything above that failed is named here.
+          if [ -n "$BAD" ]; then
+            echo "FAIL: the walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the app was fine on screens it never showed."
+            exit 1
+          fi
+          say "all three screens were reached and photographed"
           SMOKE
+          cat > "$GITHUB_WORKSPACE/paint.py" <<'PAINT'
+          import sys, zlib, struct
+          # How many distinct colours are on the lower part of a screenshot. A painted screen has text and
+          # syntax colours in it; a blank WebView is one or two colours. This is the measurement the walk
+          # uses for "the classroom's first paint arrived", because a WebView's contents are not in the
+          # accessibility tree and a green that only means "the app did not crash" is what we are removing.
+          d = open(sys.argv[1], 'rb').read()
+          assert d[:8] == b'\x89PNG\r\n\x1a\n', "not a png"
+          i = 8; w = h = None; idat = b''; ct = None
+          while i < len(d):
+              ln = struct.unpack('>I', d[i:i+4])[0]; typ = d[i+4:i+8]; data = d[i+8:i+8+ln]; i += 12 + ln
+              if typ == b'IHDR':
+                  w, h, bd, ct, _, _, inter = struct.unpack('>IIBBBBB', data)
+                  assert bd == 8 and inter == 0 and ct in (2, 6), (bd, ct, inter)
+              elif typ == b'IDAT': idat += data
+              elif typ == b'IEND': break
+          raw = zlib.decompress(idat); bpp = 3 if ct == 2 else 4; stride = w * bpp
+          out = bytearray(h * stride); prev = bytearray(stride); pos = 0
+          for y in range(h):
+              f = raw[pos]; pos += 1
+              line = bytearray(raw[pos:pos+stride]); pos += stride
+              if f == 1:
+                  for x in range(bpp, stride): line[x] = (line[x] + line[x-bpp]) & 0xFF
+              elif f == 2:
+                  for x in range(stride): line[x] = (line[x] + prev[x]) & 0xFF
+              elif f == 3:
+                  for x in range(stride):
+                      a = line[x-bpp] if x >= bpp else 0
+                      line[x] = (line[x] + ((a + prev[x]) >> 1)) & 0xFF
+              elif f == 4:
+                  for x in range(stride):
+                      a = line[x-bpp] if x >= bpp else 0
+                      b = prev[x]; c = prev[x-bpp] if x >= bpp else 0
+                      pp = a + b - c; pa = abs(pp-a); pb = abs(pp-b); pc = abs(pp-c)
+                      pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                      line[x] = (line[x] + pr) & 0xFF
+              out[y*stride:(y+1)*stride] = line; prev = line
+          colours = set()
+          for y in range(int(h*0.30), h, 6):
+              for x in range(0, w, 6):
+                  o = y*w*bpp + x*bpp
+                  colours.add((out[o], out[o+1], out[o+2]))
+          print(len(colours))
+          PAINT
+          python3 -c "import ast,sys; ast.parse(open('$GITHUB_WORKSPACE/paint.py').read())"
           bash -n "$GITHUB_WORKSPACE/smoke.sh"
           echo "the walk is written and parses"
 
