@@ -19,6 +19,7 @@ on:
       # change to it never ran the job that uses it - and this workflow's own file was missing as well, so
       # a change to the trigger could not prove itself. Both are here now.
       - '.github/workflows/build-id-invariant.yml'
+      - 'tools/release/carrier-audit.mjs'
       - 'tools/release/tree-carries-its-id.mjs'
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
@@ -47,6 +48,7 @@ on:
       # change to it never ran the job that uses it - and this workflow's own file was missing as well, so
       # a change to the trigger could not prove itself. Both are here now.
       - '.github/workflows/build-id-invariant.yml'
+      - 'tools/release/carrier-audit.mjs'
       - 'tools/release/tree-carries-its-id.mjs'
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'
