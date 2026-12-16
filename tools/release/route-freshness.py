@@ -532,34 +532,98 @@ def source_stamp_guard(dupfeed):
     return None
 
 
+def _stamp(value):
+    """An ISO-8601 Z timestamp as a datetime, or None when it cannot be read.
+
+    Both shapes in use are accepted: published times carry whole seconds, the feed's own generation
+    carries milliseconds.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S.%fZ"):
+        try:
+            return datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+    return None
+
+
 def per_product_coverage(feed, dupfeed):
-    """A hole that moves between products is still a hole.
+    """A hole that moves between products is still a hole - but a platform that did not exist yet is not.
 
     On 2026-12-13 the duplicate report's per-product rows moved around between generations while the
     total stayed short: cortex 1 -> 5, ferry 6 -> 0, eon 7 -> 1, and almahdy / cortex-full / stash had
     no row at all in either generation. A product missing from this report has its duplicate names
-    unchecked, so a run over it is not green however healthy the rest looks. Every product the feed
-    lists with at least one platform must appear in the report, with at least 80% of its feed platform
-    count. The threshold leaves a single platform row of slack, because one missing row is a read
-    boundary and a product with no rows is a blind spot.
+    unchecked, so a run over it is not green however healthy the rest looks.
+
+    The report is a DAILY full read and the feed moves hourly, so counting rows against the feed's
+    current platform count reds on the source's own cadence: on 2026-12-16 alhayat-room published its
+    first mac and mac-intel builds at 08:26 against a report read at 04:16, and the count rule called
+    that a blind spot when the read had covered every platform that existed when it ran. The question
+    that separates a hole from a lag is whether the read could have seen the row, so a platform whose
+    feed row was published after the report's own generated stamp is printed as explained and left out
+    of the expectation. What remains: a product with no row at all, or two or more of its expected
+    platforms missing, is a blind spot and stops the run. One missing expected platform is printed and
+    not graded - one row is a read boundary.
     """
     if not dupfeed or not isinstance(feed, dict):
         return None
-    have = {}
+    read_at = _stamp(dupfeed.get("generated"))
+    have, rows = {}, {}
     for r in (dupfeed.get("newest") or []):
-        prod = r.get("product") if isinstance(r, dict) else None
-        if prod:
-            have[prod] = have.get(prod, 0) + 1
-    holes = []
-    for prod, body in (feed.get("products") or {}).items():
-        plats = len(((body or {}).get("platforms") or {}))
-        if plats == 0:
+        if not isinstance(r, dict):
             continue
-        n = have.get(prod, 0)
-        if n == 0:
-            holes.append(f"{prod} has no row at all (the feed lists {plats} platform(s))")
-        elif n < plats * 0.8:
-            holes.append(f"{prod} has {n} row(s) against {plats} platform(s) in the feed")
+        prod = r.get("product")
+        if not prod:
+            continue
+        rows[prod] = rows.get(prod, 0) + 1
+        plat = r.get("platform")
+        if plat:
+            have.setdefault(prod, set()).add(plat)
+    holes, explained = [], []
+    for prod, body in (feed.get("products") or {}).items():
+        plats = ((body or {}).get("platforms") or {})
+        if not plats:
+            continue
+        expected = set()
+        for plat, row in plats.items():
+            pub = _stamp((row or {}).get("published")) if isinstance(row, dict) else None
+            if pub is not None and read_at is not None and pub > read_at:
+                explained.append((prod, row.get("published")))
+                continue
+            expected.add(plat)
+        if not expected:
+            continue
+        if not rows.get(prod):
+            holes.append("%s has no row at all (the feed lists %d platform(s) that existed when the report ran)"
+                         % (prod, len(expected)))
+            continue
+        got = have.get(prod) or set()
+        if not got:
+            # Rows without a platform field: fall back to the count rule against the expected set.
+            if rows.get(prod, 0) < len(expected) * 0.8:
+                holes.append("%s has %d row(s) against %d platform(s) that existed when the report ran"
+                             % (prod, rows.get(prod, 0), len(expected)))
+            continue
+        missing = sorted(expected - got)
+        if len(missing) >= 2:
+            holes.append("%s read no row for %s (of %d platform(s) that existed when the report ran)"
+                         % (prod, ", ".join(missing), len(expected)))
+        elif missing:
+            explained.append(("%s/%s" % (prod, missing[0]), "one read boundary"))
+    if explained:
+        # Named by product, not row by row: the point is which products the daily read has not caught up
+        # with, and a line that lists every platform is a line nobody reads.
+        per = {}
+        for name, pub in explained:
+            prod = name.split("/")[0]
+            n, newest = per.get(prod, (0, ""))
+            per[prod] = (n + 1, max(newest, pub) if isinstance(pub, str) else newest)
+        parts = ["%s %d row(s)%s" % (prod, n, " (newest %s)" % newest if newest else "")
+                 for prod, (n, newest) in sorted(per.items())]
+        print("DUPLICATE REPORT IS OLDER THAN THE FEED HERE, NOT BLIND: " + ", ".join(parts) +
+              " moved after the report's %s read - the next full read covers them, so this is not a hole"
+              % dupfeed.get("generated"))
     if holes:
         print("DUPLICATE REPORT COVERS LESS THAN THE FEED: " + "; ".join(holes) +
               " - duplicates in those products went unchecked this run, so this is not a green")
@@ -824,14 +888,55 @@ def age_of(stamp):
     return "%d days" % int(secs / 86400)
 
 
+def self_test_coverage():
+    """The coverage check must red on a real blind spot and stay quiet on the feed moving under a daily read.
+
+    Four planted states, each a shape this check has actually met:
+      1. a product that gained platforms after the report was read  -> quiet (the alhayat-room case)
+      2. a product new since the read                              -> quiet
+      3. the same product with its platforms missing although they
+         existed when the report ran                               -> red (a blind spot)
+      4. a product with no row at all that existed at the read     -> red
+    """
+    read = "2026-12-16T04:16:23.572Z"
+
+    def feed(plats):
+        return {"products": {"room": {"platforms": {p: {"published": pub, "tag": "room-%s" % p}
+                                                      for p, pub in plats.items()}}}}
+
+    def report(pairs):
+        return {"generated": read,
+                "newest": [{"product": "room", "platform": p, "tag": "room-%s" % p} for p in pairs]}
+
+    old = {"linux": "2026-12-15T19:42:11Z", "linux-deb": "2026-12-15T19:42:11Z",
+           "windows": "2026-12-15T19:42:11Z", "android": "2026-12-15T20:01:00Z"}
+    new = {"mac": "2026-12-16T08:26:49Z", "mac-intel": "2026-12-16T08:26:49Z"}
+    cases = [
+        ("gained platforms after the read", feed({**old, **new}), report(list(old)), None),
+        ("new since the read", feed({p: "2026-12-16T08:26:49Z" for p in new}), report([]), None),
+        ("blind on platforms that existed", feed({**old, **new}), report(["linux", "windows"]), 3),
+        ("no row at all", feed(old), report([]), 3),
+    ]
+    bad = 0
+    for label, f, d, want in cases:
+        got = per_product_coverage(f, d)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("SELF-TEST coverage: %-34s -> %s (want %s) %s"
+              % (label, "quiet" if got is None else "red %d" % got,
+                 "quiet" if want is None else "red %d" % want, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
+
+
 def main():
     if SELF_TEST:
         a = self_test()
         b = self_test_exclusion()
         c = self_test_identity()
+        d = self_test_coverage()
         if c:
             return c
-        return 0 if (a == 0 and b == 0) else 2
+        return 0 if (a == 0 and b == 0 and d == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
