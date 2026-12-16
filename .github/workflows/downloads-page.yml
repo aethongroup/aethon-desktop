@@ -1247,6 +1247,38 @@ jobs:
           echo "generation ${GITHUB_SHA} built by run ${GITHUB_RUN_ID}"
           echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
 
+      - name: Is a newer generation already queued?
+        id: queue
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          # The deploy job holds the edge-deploy slot, and GitHub keeps exactly ONE pending run per
+          # group: a newer arrival cancels the pending one. Measured 2026-12-16 - the deploy job took
+          # about ten minutes (49782613197: 11:14:17 to 11:23:28) while generations arrived every one to
+          # four minutes, so four generations in a row were displaced before their deploy started and the
+          # feed stood at 11:03:28Z for twenty-five minutes.
+          #
+          # Publishing is the part that must happen; the live read-back below is not, and it is what makes
+          # this job long. So a run that is no longer the newest publishes and then stands down, and the
+          # newest run does the reading. If the question cannot be answered the answer is "newest": a
+          # check that cannot see must not skip itself.
+          newer=$(curl -sS --max-time 20 -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20" \
+            | jq -r --argjson me "$GITHUB_RUN_ID" '
+                [ .workflow_runs[]
+                  | select(.id > $me)
+                  | select(.status == "queued" or .status == "in_progress"
+                           or .status == "waiting" or .status == "pending") ]
+                | if length > 0 then "yes" else "no" end' 2>/dev/null || echo unknown)
+          case "$newer" in
+            no) echo "newest=yes" >> "$GITHUB_OUTPUT"
+                echo "no newer generation is queued, so this run reads the live site back" ;;
+            yes) echo "newest=no" >> "$GITHUB_OUTPUT"
+                echo "a newer generation is queued: this run publishes and then stands down, and that run does the live read-back" ;;
+            *) echo "newest=yes" >> "$GITHUB_OUTPUT"
+                echo "COULD-NOT-MEASURE: whether a newer generation is queued could not be read, so this run does the read-back rather than skipping it" ;;
+          esac
       - name: A clean output directory, before anything is put in it
         # The directory this job deploys is not the directory the page job built: it is whatever this
         # job's workspace happens to hold when the artifact lands in it. On 2026-12-13 a deployment
@@ -1473,6 +1505,9 @@ jobs:
           fi
 
       - name: Every product's version and its download link name the same build
+        # Skipped on a run a newer generation has already superseded: it published, which is the part
+        # the feed needs, and the newest run is the one that reads the live site back.
+        if: steps.queue.outputs.newest != 'no'
         # A release that does not update the feed is not finished, and a feed that is updated while the link
         # still points at the previous build is worse. On 2026-12-13 the feed was regenerated at 00:07:58Z
         # naming nur-android-v1.0.7, and /latest/nur/android still answered v1.0.6 - nothing said so, because
@@ -1636,6 +1671,9 @@ jobs:
           echo "the site's rules answer: /versions/ 200, /dl/ferry/windows ${dl}, /gh/... ${gh}"
 
       - name: Read the live page and feeds back
+        # Skipped on a run a newer generation has already superseded: it published, which is the part
+        # the feed needs, and the newest run is the one that reads the live site back.
+        if: steps.queue.outputs.newest != 'no'
         run: |
           set -euo pipefail
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
@@ -2091,9 +2129,11 @@ jobs:
     if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    concurrency:
-      group: edge-deploy
-      cancel-in-progress: false
+    # No edge-deploy group here. This job reads the edge and dispatches the router deploy; it does
+    # not publish the datum-dl project, so it must not hold the slot that job needs. Measured
+    # 2026-12-16: deploy held the group for about ten minutes and this job for about sixteen, so
+    # one generation occupied it for twenty-six minutes while generations arrived every one to
+    # four minutes and nothing could land. The router deploy has its own group, keyed on the worker.
     env:
       SITE: https://datum-dl.pages.dev
       # The host lives in DL_WORKER_HOST, and the hygiene lint refuses a second copy of it anywhere in
