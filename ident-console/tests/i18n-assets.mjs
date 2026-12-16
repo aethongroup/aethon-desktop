@@ -29,3 +29,14 @@ console.log(`PASS: ${advertised.languages.length} advertised packs answer anonym
 
 assert.equal(packs.es[providerKey].replace('{provider}', 'GitHub'), 'Continuar con GitHub');
 assert.equal(packs.ja[providerKey].replace('{provider}', 'GitHub'), 'GitHub で続ける');
+
+for (const [locale, pack] of Object.entries(packs)) {
+  assert.equal(pack.IDENT, 'IDENT', `${locale}: standalone product name must not be localized`);
+  for (const key of Object.keys(pack).filter((k) => /\bIDENT\b/.test(k))) {
+    const tokenKey = key.replace(/\bIDENT\b/g, '{product}');
+    const template = pack[tokenKey];
+    assert.equal(typeof template, 'string', `${locale}: missing named product slot for ${key}`);
+    assert.equal(template.split('{product}').length, tokenKey.split('{product}').length, `${locale}: report a lost or duplicated product slot`);
+    assert.equal(template.replaceAll('{product}', 'IDENT'), pack[key], `${locale}: corrected legacy copy disagrees with its slot template`);
+  }
+}
