@@ -32,6 +32,11 @@ on:
         required: false
         default: ''
         type: string
+      gate_store_run:
+        description: "The gate-store run this publish stands on: its id. Required whenever publish is true. The publish does not re-judge the rows that need a session - the fixture lives on the gate store, which is disposable, and the real store carries none by rule - so it names the run that did, and tools/release/require-gate-store-run.sh refuses unless that run is completed, successful, and its own verdict says PASS for this version, this version code, the gate store and this commit."
+        required: false
+        default: ''
+        type: string
       expect_sha:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
@@ -669,6 +674,16 @@ jobs:
           # The gate has no default host: it measures what the caller names. The store is named
           # here, at the call site, so a run of this workflow cannot drift onto another host.
           SITE: ${{ inputs.site }}
+          # Which store this run is measuring, in one word the gate can act on. gate_run=1 means the gate
+          # store, which is where the fixture account lives; every other run is a publishing run, and the
+          # gate records the rows that need a session as not-applicable there rather than as rows this run
+          # failed to measure. The destination check above has already refused a run whose site disagrees
+          # with what the record marks, so this cannot be used to point a gate run at the real store.
+          ALMAHDY_STORE_KIND: ${{ inputs.gate_run == '1' && 'gate' || 'publish' }}
+          # The cut, so the verdict file can name what it judged: a publish reads another run's file and
+          # refuses unless the version, the code, the store and the commit are the ones it is shipping.
+          ALMAHDY_VERSION: ${{ inputs.version }}
+          ALMAHDY_VERSION_CODE: ${{ inputs.version_code }}
           # The published build the upgrade path installs first. It is the version the phone in his
           # hand is expected to carry, and the gate refuses to guess it.
           PREV_VER: ${{ inputs.prev_version || '1.0.21' }}
@@ -993,7 +1008,15 @@ jobs:
     # that exit, while this condition only asked whether opening-pre12 had failed. A condition that
     # names one dependency and not the other is the skipped-job bug in its other form: it lets a red leg
     # through because it never looked at it. Publish on a pass and on nothing else.
-    if: always() && inputs.publish == 'true' && needs.android.result == 'success' && needs.opening-pre12.result == 'success'
+    # The android leg's status is deliberately NOT in this condition any more. It cannot tell exit 3 (this
+    # machine could not measure some rows) from exit 1 (a row went red), so requiring it to be 'success'
+    # made a publish impossible on a store that cannot answer every row: on 2026-12-16 a run measured 20
+    # rows, found none red, and could not resolve six that need a fixture session the real store will
+    # never have, and the release could not happen. What decides a release is the verdict file read below,
+    # which refuses on any red row, and the gate-store run this publish must name and have checked - that
+    # is the measurement those rows live on. A leg that died before writing a verdict has no verdict file,
+    # and the download below fails, so nothing ships on a build nobody measured.
+    if: always() && inputs.publish == 'true' && needs.opening-pre12.result == 'success'
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
@@ -1058,6 +1081,29 @@ jobs:
               echo "Android 11 leg: $v"
               echo "pre12_line=$v" >> "$GITHUB_ENV" ;;
           esac
+      - name: A green gate-store run for this cut, named and checked
+        shell: bash
+        env:
+          # Read access to this repository's own runs: this step downloads another run's verdict artifact.
+          GH_TOKEN: ${{ github.token }}
+          GATE_STORE_RUN: ${{ inputs.gate_store_run }}
+        run: |
+          set -e
+          if [ -z "${GATE_STORE_RUN:-}" ]; then
+            echo "COULD-NOT-RUN: this publish names no gate-store run (gate_store_run), so the rows the publishing store cannot judge were measured nowhere. Dispatch the gate store for this cut first, then name its run here."
+            exit 3
+          fi
+          # The gate destination is read from the record, not typed here, for the same reason the
+          # destination check at the top of this workflow does: it is a fact about the product.
+          GATE_STORE=$(awk '/^[[:space:]]*#/{next} NF>=3 && toupper($1)=="ALMAHDY" && $3=="gate"{print $2; exit}' tools/android/publish-destinations.txt)
+          bash tools/release/require-gate-store-run.sh \
+            --repo "$GITHUB_REPOSITORY" \
+            --run "$GATE_STORE_RUN" \
+            --version "${{ inputs.version }}" \
+            --version-code "${{ inputs.version_code }}" \
+            --store "$GATE_STORE" \
+            --commit "$GITHUB_SHA"
+
       - name: Read the gate's verdict before anything is shipped
         shell: bash
         run: |
