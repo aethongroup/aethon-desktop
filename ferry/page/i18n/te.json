@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "ఈ పరికరం",
   "addrHint": "ఇతర పరికరంలో ఈ చిరునామాను తెరవండి. అదే నెట్‌వర్క్, ఇంటర్నెట్ అవసరం లేదు.",
@@ -163,5 +163,12 @@
   "mixFiles": "దస్త్రాలు",
   "mixReceive": "అందుకోవడం",
   "mixSend": "పంపించు",
-  "screen_mix": "ఎంచుకున్న స్క్రీన్"
+  "screen_mix": "ఎంచుకున్న స్క్రీన్",
+  "net_hotspot": "హాట్‌స్పాట్",
+  "net_wifi": "అదే Wi-Fi",
+  "net_carrier": "మొబైల్ డేటా",
+  "needHotspot": "ఇంకా హాట్‌స్పాట్ లేదు. మరో పరికరం ఈ చిరునామాను తెరవడానికి హాట్‌స్పాట్‌ను ఆన్ చేయండి.",
+  "openHotspot": "హాట్‌స్పాట్ సెట్టింగ్‌లు తెరవండి",
+  "otherAddresses": "ఇతర చిరునామాలు ({n})",
+  "devicesEmptyNoAddr": "మొదట హాట్‌స్పాట్ ఆన్ చేయండి. అంతవరకు మరో పరికరం తెరవడానికి చిరునామా లేదు."
 }

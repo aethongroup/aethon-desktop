@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Thiết bị này",
   "addrHint": "Mở địa chỉ này trên thiết bị kia. Cùng mạng là được, không cần internet.",
@@ -162,5 +162,12 @@
   "mixFiles": "Tập tin",
   "mixReceive": "Nhận",
   "mixSend": "Gửi",
-  "screen_mix": "Màn hình đã chọn"
+  "screen_mix": "Màn hình đã chọn",
+  "net_hotspot": "Điểm phát sóng",
+  "net_wifi": "Cùng Wi-Fi",
+  "net_carrier": "Dữ liệu di động",
+  "needHotspot": "Chưa có điểm phát sóng. Bật điểm phát sóng để thiết bị khác mở được địa chỉ này.",
+  "openHotspot": "Mở cài đặt điểm phát sóng",
+  "otherAddresses": "Địa chỉ khác ({n})",
+  "devicesEmptyNoAddr": "Bật điểm phát sóng trước. Cho tới lúc đó chưa có địa chỉ nào cho thiết bị khác mở."
 }

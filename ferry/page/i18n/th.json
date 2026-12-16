@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "อุปกรณ์นี้",
   "addrHint": "เปิดที่อยู่นี้บนอีกเครื่องหนึ่ง อยู่ในเครือข่ายเดียวกัน ไม่ต้องใช้อินเทอร์เน็ต",
@@ -162,5 +162,12 @@
   "mixFiles": "ไฟล์",
   "mixReceive": "รับ",
   "mixSend": "ส่ง",
-  "screen_mix": "หน้าจอที่เลือก"
+  "screen_mix": "หน้าจอที่เลือก",
+  "net_hotspot": "ฮอตสปอต",
+  "net_wifi": "Wi-Fi เดียวกัน",
+  "net_carrier": "ข้อมูลมือถือ",
+  "needHotspot": "ยังไม่มีฮอตสปอต เปิดฮอตสปอตเพื่อให้อุปกรณ์อื่นเปิดที่อยู่นี้ได้",
+  "openHotspot": "เปิดการตั้งค่าฮอตสปอต",
+  "otherAddresses": "ที่อยู่อื่น ({n})",
+  "devicesEmptyNoAddr": "เปิดฮอตสปอตก่อน จนถึงตอนนั้นยังไม่มีที่อยู่ให้อุปกรณ์อื่นเปิด"
 }

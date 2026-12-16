@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Ang device na ito",
   "addrHint": "Buksan ang address na ito sa kabilang device. Isang network lang, walang internet na kailangan.",
@@ -162,5 +162,12 @@
   "mixFiles": "Mga File",
   "mixReceive": "Tumanggap",
   "mixSend": "Ipadala",
-  "screen_mix": "Ang screen ng mga napili"
+  "screen_mix": "Ang screen ng mga napili",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Parehong Wi-Fi",
+  "net_carrier": "Mobile data",
+  "needHotspot": "Wala pang hotspot. Buksan ang hotspot para mabuksan ng kabilang device ang address na ito.",
+  "openHotspot": "Buksan ang mga setting ng hotspot",
+  "otherAddresses": "Iba pang address ({n})",
+  "devicesEmptyNoAddr": "Buksan muna ang hotspot. Hanggang doon wala pang address na mabubuksan ng kabilang device."
 }

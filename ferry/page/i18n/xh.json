@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Esi sixhobo",
   "addrHint": "Vula le dilesi kwesinye isixhobo. Inethiwekhi enye, akukho nternet iyimfuneko.",
@@ -162,5 +162,12 @@
   "mixFiles": "I_fayile",
   "mixReceive": "Fumana",
   "mixSend": "Isantya",
-  "screen_mix": "Isikrini esikhethiweyo"
+  "screen_mix": "Isikrini esikhethiweyo",
+  "net_hotspot": "I-hotspot",
+  "net_wifi": "I-Wi-Fi efanayo",
+  "net_carrier": "Idatha yeselula",
+  "needHotspot": "Akukho hotspot okwangoku. Vula i-hotspot ukuze esinye isixhobo sikwazi ukuvula le dilesi.",
+  "openHotspot": "Vula izicwangciso ze-hotspot",
+  "otherAddresses": "Ezinye iidilesi ({n})",
+  "devicesEmptyNoAddr": "Qala ngokuvula i-hotspot. Kude kube ngoko akukho dilesi esinokuyivula esinye isixhobo."
 }

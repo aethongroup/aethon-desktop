@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). Six network labels added 2026-12-16 from api.mymemory.translated.net. Where that service answered with the English word itself, that is its answer, not a hand-written value. The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "இந்த சாதனம்",
   "addrHint": "இந்த முகவரியை மற்ற சாதனத்தில் திறக்கவும். அதே நெட்வொர்க், இணையம் தேவையில்லை.",
@@ -164,7 +164,11 @@
   "mixReceive": "பெறுக",
   "mixSend": "அனுப்பவும்",
   "screen_mix": "தேர்ந்தெடுக்கப்பட்ட திரை",
-  "net_hotspot": "பகிரலை",
+  "net_hotspot": "ஹாட்ஸ்பாட்",
   "net_wifi": "அதே Wi-Fi",
-  "net_carrier": "மொபைல் தரவு"
+  "net_carrier": "மொபைல் தரவு",
+  "needHotspot": "இன்னும் ஹாட்ஸ்பாட் இல்லை. மற்ற சாதனம் இந்த முகவரியைத் திறக்க ஹாட்ஸ்பாட்டை இயக்குங்கள்.",
+  "openHotspot": "ஹாட்ஸ்பாட் அமைப்புகளைத் திற",
+  "otherAddresses": "மற்ற முகவரிகள் ({n})",
+  "devicesEmptyNoAddr": "முதலில் ஹாட்ஸ்பாட்டை இயக்குங்கள். அதுவரை மற்ற சாதனம் திறக்க முகவரி இல்லை."
 }

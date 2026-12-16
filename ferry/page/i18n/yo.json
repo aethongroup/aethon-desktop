@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Ẹ̀rọ yìí",
   "addrHint": "Ṣí àdírẹ́sì yìí lórí ẹ̀rọ kejì. Nẹ́tíwọ́kì kan náà, kò nílò íńtánẹ́ẹ̀tì.",
@@ -162,5 +162,12 @@
   "mixFiles": "Àwọn fáìlì",
   "mixReceive": "Gbà",
   "mixSend": "Firánṣẹ́",
-  "screen_mix": "Ìbòjú tí a mú"
+  "screen_mix": "Ìbòjú tí a mú",
+  "net_hotspot": "Hotspot",
+  "net_wifi": "Wi-Fi kanna",
+  "net_carrier": "Data alagbeka",
+  "needHotspot": "Ko tii si hotspot. Tan hotspot kí ẹrọ mìíràn lè ṣí àdírẹ́sì yìí.",
+  "openHotspot": "Ṣí ètò hotspot",
+  "otherAddresses": "Àwọn àdírẹ́sì mìíràn ({n})",
+  "devicesEmptyNoAddr": "Tan hotspot kọ́kọ́. Kò sí àdírẹ́sì fún ẹrọ mìíràn títí di ìgbà yẹn."
 }

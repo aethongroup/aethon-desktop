@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "此设备",
   "addrHint": "在另一台设备上打开这个地址。同一网络即可，不需要互联网。",
@@ -162,5 +162,12 @@
   "mixFiles": "文件",
   "mixReceive": "接取",
   "mixSend": "傳送",
-  "screen_mix": "所选屏幕"
+  "screen_mix": "所选屏幕",
+  "net_hotspot": "热点",
+  "net_wifi": "同一 Wi-Fi",
+  "net_carrier": "移动数据",
+  "needHotspot": "还没有热点。打开热点后，另一台设备才能打开这个地址。",
+  "openHotspot": "打开热点设置",
+  "otherAddresses": "其他地址（{n}）",
+  "devicesEmptyNoAddr": "请先打开热点。在那之前没有另一台设备可以打开的地址。"
 }

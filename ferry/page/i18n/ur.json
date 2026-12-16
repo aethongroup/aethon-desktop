@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "یہ ڈیوائس",
   "addrHint": "اس ایڈریس کو دوسرے ڈیوائس پر کھولیں۔ ایک ہی نیٹ ورک، انٹرنیٹ کی ضرورت نہیں۔",
@@ -163,5 +163,12 @@
   "mixFiles": "فائلز",
   "mixReceive": "وصول کریں",
   "mixSend": "بھیجیں",
-  "screen_mix": "منتخب کردہ اسکرین"
+  "screen_mix": "منتخب کردہ اسکرین",
+  "net_hotspot": "ہاٹ اسپاٹ",
+  "net_wifi": "وہی Wi-Fi",
+  "net_carrier": "موبائل ڈیٹا",
+  "needHotspot": "ابھی ہاٹ اسپاٹ نہیں ہے۔ ہاٹ اسپاٹ آن کریں تاکہ دوسرا آلہ یہ پتہ کھول سکے۔",
+  "openHotspot": "ہاٹ اسپاٹ کی ترتیبات کھولیں",
+  "otherAddresses": "دوسرے پتے ({n})",
+  "devicesEmptyNoAddr": "پہلے ہاٹ اسپاٹ آن کریں۔ تب تک دوسرے آلے کے کھولنے کے لیے کوئی پتہ نہیں۔"
 }

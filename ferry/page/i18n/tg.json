@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Ин дастгоҳ",
   "addrHint": "Ин суроғаро дар дастгоҳи дигар кушоед. Ҳамон шабака, интернет лозим нест.",
@@ -162,5 +162,12 @@
   "mixFiles": "Файлҳо",
   "mixReceive": "Қабул кардан",
   "mixSend": "Фиристодан",
-  "screen_mix": "Экрани интихобшуда"
+  "screen_mix": "Экрани интихобшуда",
+  "net_hotspot": "Ҳотспот",
+  "net_wifi": "Ҳамон Wi-Fi",
+  "net_carrier": "Маълумоти мобилӣ",
+  "needHotspot": "Ҳанӯз ҳотспот нест. Ҳотспотро фаъол кунед, то дастгоҳи дигар ин суроғаро кушояд.",
+  "openHotspot": "Танзимоти ҳотспотро кушоед",
+  "otherAddresses": "Суроғаҳои дигар ({n})",
+  "devicesEmptyNoAddr": "Аввал ҳотспотро фаъол кунед. То он вақт барои дастгоҳи дигар суроғае нест."
 }

@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Le divayisi",
   "addrHint": "Vula leli kheli kwenye enye idivayisi. Inethiwekhi efanayo, akukho nternet edingekayo.",
@@ -162,5 +162,12 @@
   "mixFiles": "_Ihele",
   "mixReceive": "Thola",
   "mixSend": "Thumela",
-  "screen_mix": "Isikrini esikhethiwe"
+  "screen_mix": "Isikrini esikhethiwe",
+  "net_hotspot": "I-hotspot",
+  "net_wifi": "I-Wi-Fi efanayo",
+  "net_carrier": "Idatha yeselula",
+  "needHotspot": "Awukabi khona i-hotspot. Vula i-hotspot ukuze elinye idivayisi likwazi ukuvula leli kheli.",
+  "openHotspot": "Vula izilungiselelo ze-hotspot",
+  "otherAddresses": "Amanye amakheli ({n})",
+  "devicesEmptyNoAddr": "Qala ngokuvula i-hotspot. Kuze kube yileso sikhathi akekho ikheli elingavulwa elinye idivayisi."
 }

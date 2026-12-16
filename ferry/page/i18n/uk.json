@@ -4,7 +4,7 @@
     "machine": true,
     "reviewed": false,
     "date": "2026-12-11",
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "Цей пристрій",
   "addrHint": "Відкрийте цю адресу на іншому пристрої. Та сама мережа, Інтернет не потрібен.",
@@ -163,5 +163,12 @@
   "mixFiles": "Файли",
   "mixReceive": "Отримуєте",
   "mixSend": "Надіслати",
-  "screen_mix": "Екран \"Вибрано\""
+  "screen_mix": "Екран \"Вибрано\"",
+  "net_hotspot": "Точка доступу",
+  "net_wifi": "Той самий Wi-Fi",
+  "net_carrier": "Мобільні дані",
+  "needHotspot": "Точки доступу ще немає. Увімкніть точку доступу, щоб інший пристрій міг відкрити цю адресу.",
+  "openHotspot": "Відкрити налаштування точки доступу",
+  "otherAddresses": "Інші адреси ({n})",
+  "devicesEmptyNoAddr": "Спершу ввімкніть точку доступу. Доти іншому пристрою нема чого відкривати."
 }

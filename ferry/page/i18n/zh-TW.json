@@ -3,7 +3,7 @@
     "source": "written for FERRY",
     "machine": true,
     "reviewed": false,
-    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host)."
+    "note": "Machine translation, not reviewed by a person. Product names (FERRY, DATUM) stay as written. Four labels added 2026-12-16 from api.mymemory.translated.net (translate.googleapis.com was refusing this host). The network and no-hotspot strings on 2026-12-16 were written by the FERRY lane, not by a machine: the translation service had no quota left and a guessed machine string in a language nobody here reads is worse than a written decision."
   },
   "thisDevice": "此裝置",
   "addrHint": "在另一台裝置上開啟這個位址。同一個網路即可，不需要網際網路。",
@@ -162,5 +162,12 @@
   "mixFiles": "檔案",
   "mixReceive": "獲得",
   "mixSend": "發送",
-  "screen_mix": "已選取的畫面"
+  "screen_mix": "已選取的畫面",
+  "net_hotspot": "熱點",
+  "net_wifi": "同一個 Wi-Fi",
+  "net_carrier": "行動數據",
+  "needHotspot": "還沒有熱點。開啟熱點後，另一台裝置才能開啟這個位址。",
+  "openHotspot": "開啟熱點設定",
+  "otherAddresses": "其他位址（{n}）",
+  "devicesEmptyNoAddr": "請先開啟熱點。在那之前沒有另一台裝置可以開啟的位址。"
 }
