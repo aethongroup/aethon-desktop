@@ -4,5 +4,10 @@
   "notes": {
     "ar": "وضع نهاري كامل: أسطح فاتحة، كروت مرتفعة، ونصوص وأزرار بتفضل مقروءة في الوضعين. لسه متجربش على تليفون حقيقي.",
     "en": "A full day mode: light surfaces, raised cards, and text and buttons that stay readable in both modes. Not yet tried on a real phone."
-  }
+  },
+  "versionCode": 10516,
+  "versionName": "1.5.16",
+  "size": 3920447,
+  "sha256": "cdc8569233fca509b0e50261af3da4412c6eef74cdc800486d6d9d91f4b73eca",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.16/AlHayat-Room-1.5.16.apk"
 }

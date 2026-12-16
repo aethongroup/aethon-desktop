@@ -250,6 +250,17 @@ jobs:
           SHA=$(cut -d' ' -f1 "$NAME.sha256")
           SIZE=$(stat -c%s "$NAME")
           TAG="alhayat-room-android-v$VERSION"
+          # A publish that succeeded once has already created this tag. A re-run - because a step after it
+          # failed, as run 49720877545 did when the feed was written with versionCode 0 - must not be blocked
+          # by its own release, and must not replace the bytes under it either. So an existing tag is
+          # accepted only when the asset it carries is byte-for-byte the APK this run built.
+          EXISTING=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                       --jq ".assets[]|select(.name==\"$NAME\")|.digest" 2>/dev/null || true)
+          if printf '%s' "$EXISTING" | grep -qi "${SHA}"; then
+            echo "the release $TAG already carries these exact bytes (sha256 $SHA); nothing is re-uploaded"
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets --jq '{tagName, assets: [.assets[] | {name, size, digest}]}'
+            exit 0
+          fi
           NOTES=$(mktemp)
           {
             printf 'Al-Hayat Room %s for Android.\n\n' "$VERSION"
@@ -276,10 +287,26 @@ jobs:
         run: |
           set -euo pipefail
           APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
-          G=alhayat-room-android-src/app/build.gradle
-          VC=$(sed -n 's/^[[:space:]]*versionCode \([0-9]*\).*/\1/p' "$G" | head -1)
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          SIZE=$(stat -c%s "$APK")
+          PAGE=alhayat-room-android-src/app/src/main/assets/app.html
+          # The version the build used, from the same derivation: build.gradle carries no literal any
+          # more (it takes ahName/ahCode from this), so parsing it wrote versionCode 0 into the feed and
+          # the validator refused it - which is what run 49720877545 did, after the APK was published.
+          OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version to derive, so no feed can name this build"; exit 1; }
+          VC=$(printf '%s' "$OUT" | cut -d' ' -f1)
+          VN=$(printf '%s' "$OUT" | cut -d' ' -f2)
+          [ "$VN" = "$VERSION" ] || { echo "FAIL: the page says $VN and this run published $VERSION"; exit 1; }
+          # The feed describes what is on the release, not what a rebuild produced: a second build of the
+          # same tree is not byte-identical (the build identity carries a timestamp), so reading the local
+          # APK here would name bytes nobody can download. The release's own asset is the thing a phone
+          # fetches, so its digest and size are the values.
+          NAME="AlHayat-Room-$VERSION.apk"
+          TAG="alhayat-room-android-v$VERSION"
+          SHA=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.digest" | sed 's/^sha256://' | head -1)
+          SIZE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$NAME\")|.size" | head -1)
+          [ -n "${SHA:-}" ] || { echo "FAIL: the release $TAG carries no $NAME, so there is nothing for a feed to name"; exit 1; }
+          [ -n "${SIZE:-}" ] || { echo "FAIL: the release $TAG does not say how big $NAME is, so a phone cannot check its download"; exit 1; }
+          APK_DIGEST=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "release asset sha256 $SHA ($SIZE bytes); this run built $APK_DIGEST"
           URL="https://github.com/$GITHUB_REPOSITORY/releases/download/alhayat-room-android-v$VERSION/AlHayat-Room-$VERSION.apk"
           FEED=alhayat-room/app/version.json
           test -f "$FEED" || { echo "FAIL: $FEED is not in the tree, so there is no feed to write"; exit 1; }
@@ -294,7 +321,7 @@ jobs:
             j.apk = url;
             fs.writeFileSync(file, JSON.stringify(j, null, 2) + "\n");
             console.log("feed: " + vn + " / " + vc + ", " + size + " bytes, " + sha.slice(0, 12));
-          ' "$FEED" "$VC" "$VERSION" "$SIZE" "$SHA" "$URL"
+          ' "$FEED" "$VC" "$VN" "$SIZE" "$SHA" "$URL"
           # The apk is on the release and the feed says so; the HEAD proves the phone can fetch it.
           node tools/release/app-feed.mjs --file "$FEED" --check-url \
             --expect-versioncode "$VC" --expect-size "$SIZE" --expect-sha256 "$SHA"
