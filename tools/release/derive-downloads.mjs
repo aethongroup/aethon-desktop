@@ -2650,6 +2650,34 @@ const visible = Array.from(new Set([
   ...PAGE_ORDER,
   ...Object.keys(PRODUCTS).filter((p) => !PAGE_ORDER.includes(p)).sort(),
 ])).filter((p) => Boolean(PRODUCTS[p]) && !UNLISTED.has(p) && hasARow(p));
+/* Why a product the router knows is not among the sections above, when it is not. The two records that
+   already existed are the source: DESCRIPTION_UNLISTED is a decision that the page must not mention the
+   product at all, DESCRIPTION_DEBT is a product whose sentence has not been written yet. A third map
+   would be a third place for the same fact to drift. */
+const pageAbsenceReason = (p) => DESCRIPTION_UNLISTED[p] || DESCRIPTION_DEBT[p] || null;
+/* THE DERIVATION IS ONLY COMPLETE IF EVERY PRODUCT IS ACCOUNTED FOR. Deriving membership fixed the
+   hand-kept list, and a derivation can still be silent in the same way a typed list was: a product in
+   the router's table that resolves to no row and carries no recorded reason would simply not appear,
+   and nothing would say so - which is exactly the failure that kept four published products off this
+   page (alhayat-room, stash, orion, ferry) until someone compared the feed with the page by hand on
+   2026-12-15. So the absence has to be stated, in one of those two records, or this run stops and names
+   the product. */
+{
+  const unaccounted = Object.keys(PRODUCTS).filter((p) => !visible.includes(p) && !pageAbsenceReason(p));
+  if (unaccounted.length) {
+    console.error(`FAIL: ${unaccounted.join(', ')} are products the router knows and this page neither lists nor explains. A product with a row must have a section, and a product deliberately kept off the page must carry a reason in DESCRIPTION_UNLISTED or DESCRIPTION_DEBT - a page that omits it in silence is the defect the derivation exists to end.`);
+    process.exit(1);
+  }
+}
+/* The sentence a visitor sees for a product that is deliberately not listed with downloads. A different
+   document from the reasons above on purpose: DESCRIPTION_DEBT is our note about a sentence we have not
+   written and DESCRIPTION_UNLISTED records a decision about whether the page may mention the product at
+   all, and publishing either one verbatim would put our bookkeeping in front of a customer. Empty today,
+   so today's page is byte-identical; a product with no entry here is still accounted for by the check
+   above and simply stays off the page. */
+const PAGE_ABSENT_NOTE = {};
+const absentExplained = Object.keys(PRODUCTS).filter((p) => !visible.includes(p) && PAGE_ABSENT_NOTE[p]);
+const absenceSection = (product) => `<section><h2>${esc(LABEL[product] || product)}</h2><ul><li class="none"><span class="why">${esc(PAGE_ABSENT_NOTE[product])}</span></li></ul></section>`;
 // The product the page's own liveness probe asks the router about: the first one that has anything
 // to serve, so the probe cannot fail on a product that was never published.
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
@@ -2715,6 +2743,7 @@ html.feed-stale #feedstale{display:block}
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
+${absentExplained.map(absenceSection).join('\n')}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>

@@ -3493,3 +3493,21 @@ is the current value.
 Why this matters beyond one token: the vault entry being present and readable is not evidence that a lane holds
 the live credential, so "read the vault entry" cannot be the whole rule. A credential probe that runs per
 sandbox and never compares across sandboxes will call every stale copy alive.
+
+## A number that disagrees with CI is not evidence of non-determinism (measured 2026-12-16)
+
+Two builds of one IDENT console tree reported different pages: 399,633 bytes / 92c48662 from a clean checkout and
+398,660 / 4b2dad30 from the lane that pushed, and the reflex reading was a non-reproducible build - which would
+have meant the page digest could never be trusted. It was not. Building the same commit twice from a clean
+checkout gave the identical join (3,746,108 bytes / b85dcab030fe) and the identical page both times, and the
+record in the commit named a page the tree did not build at all.
+
+The rule: before a disagreement is evidence about the tool, check that both numbers describe the same step. Here
+one number was the page a tree builds and the other was a record written from a different tree, and the gate that
+should have caught it - console-id-stamp --check - compared the id embedded in the page source against the page
+and never opened the record, so a stale record stayed green until the deploy compared it. That check now reads
+the record and refuses a declared page the tree does not build.
+
+The second rule is the one that made the difference: a digest is only meaningful with the step that produced it
+named. "399,633" was true and "398,660" was true, of different things, and the argument was about which tree each
+one described.
