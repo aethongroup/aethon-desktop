@@ -1880,6 +1880,12 @@ jobs:
           fi
           SOURCE_DESC="$SOURCE_DESC; built by $PLATFORM_COMMITS"
           echo "note: $SOURCE_DESC"
+          # THE BODY NAMES THE BUILDER, so "which electron-builder made this file" is answered from the
+          # release itself and not from a workflow file someone has to go and read. The version here is the
+          # same pin the three legs install above (`npx electron-builder@26.18.0`); if that pin moves, this
+          # sentence moves with it in the same commit, and a body that names the wrong builder is exactly
+          # the kind of claim this release note exists to make checkable.
+          EXTRA_NOTE="Built with electron-builder 26.18.0 on all three legs: the Windows installer, the Linux deb and AppImage, and the macOS dmg are each that builder's output." \
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
