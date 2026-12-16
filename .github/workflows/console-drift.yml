@@ -19,6 +19,7 @@ on:
       - sentrix-engine/deployed/worker.mjs
       - sentrix-engine/port/**
       - tools/release/console-drift.mjs
+      - '.github/workflows/console-drift.yml'
 
 
 permissions:

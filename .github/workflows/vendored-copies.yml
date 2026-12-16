@@ -13,6 +13,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/vendored-copies.yml'
       - tools/ui/two-press.js
       - tools/ui/vendored.json
       - tools/ui/check-vendored.mjs

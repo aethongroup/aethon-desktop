@@ -21,10 +21,16 @@ on:
   # to derive-downloads.mjs lands in the repo and nothing runs it: on 2026-12-14 the versionNote fix was
   # pushed at 13:10:47Z and no run was created, so the site kept serving the old notes until the workflow
   # was dispatched by hand. Path-filtered so an ordinary commit does not spend a full release listing, and
-  # deliberately not watching this file: a trigger on the workflow itself is how a deploy that commits
-  # anything turns into a loop. A manual dispatch stays as the way to force a generation.
+  # watching this file and nothing else under .github/workflows: a change to the workflow's own
+  # instructions is a change the workflow has to run to be proved, and that was missing here - a
+  # workflow that ignores edits to itself is a workflow nobody can test (the ORION deploy had the same
+  # defect over tools/**). It is this file only, never .github/workflows/**: this job publishes and
+  # records, and a filter on every workflow file would turn any lane's edit into a feed generation. A
+  # commit this job makes never touches this file, so it cannot re-trigger itself. A manual dispatch
+  # stays as the way to force a generation.
   push:
     paths:
+      - '.github/workflows/downloads-page.yml'
       - 'tools/release/derive-downloads.mjs'
       - 'tools/release/mirror-version-redirects.mjs'
       - 'tools/release/held-dl-paths.mjs'

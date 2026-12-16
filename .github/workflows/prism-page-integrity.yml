@@ -12,6 +12,7 @@ on:
       - 'prism/desk-src/app/index.html'
       - 'prism/desk-src/app/sw.js'
       - 'tools/release/page-integrity.mjs'
+      - '.github/workflows/prism-page-integrity.yml'
 
 permissions:
   # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
