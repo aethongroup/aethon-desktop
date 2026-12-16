@@ -318,13 +318,28 @@ jobs:
           # has read desktop 1.10.38 for hours while the phone went to 1.10.46. Each leg now waits only for
           # what it just uploaded and publishes its own release; all-three-or-nothing belongs in one place
           # that reads all three, not in a cycle where each leg waits for the others.
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .AppImage,.deb --checks 40 --since "$RUN_START" --job-budget-seconds 2100
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .AppImage,.deb --checks 40 --since "$RUN_START" --job-budget-seconds 2100 || rc=$?
           case "$rc" in
             0) echo "every platform's asset is in $TAG; this leg publishes" ;;
             3) echo "COULD NOT MEASURE: the wait stopped without a verdict - nothing failed, an asset was still missing from $TAG. The release stays a draft."; exit 3 ;;
             *) echo "FAIL: the wait ended $rc - a sibling leg concluded failure, or the wait could not read $TAG. The release stays a draft."; exit 1 ;;
           esac
-          gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
+          # The draft becomes public in one place, not here. tools/release/publish-platforms.sh reads the
+          # platforms this tag family builds for (tools/release/products.json: lucid-desktop builds mac,
+          # windows and linux) and what the release actually carries, and publishes only when every one of
+          # them is on it with bytes - or when the release's own platform set names exactly what is missing.
+          # Three legs each flipping the draft is how 1.10.66 went public with mac and windows and no linux
+          # for 29 minutes: each leg was right about its own asset and wrong about the release.
+          bash tools/release/annotate-platforms.sh "$TAG" --repo aethongroup/aethon-desktop >/dev/null \
+            || echo "::warning title=platform set not written::annotate-platforms.sh did not write the platform set onto $TAG, so the publish gate below will refuse to publish it without one"
+          prc=0
+          bash tools/release/publish-platforms.sh "$TAG" --repo aethongroup/aethon-desktop || prc=$?
+          case "$prc" in
+            0) echo "published $TAG: every platform its family builds for is on it" ;;
+            3) echo "::warning title=release stays a draft::$TAG is not published: a platform lucid-desktop builds for is missing and the release does not say so. It stays a draft, nothing is served, and the next leg or a re-run publishes it."
+               echo "NOT PUBLISHED: $TAG stays a draft, see the platform set above" ;;
+            *) echo "FAIL: the publish gate ended $prc - it could not read $TAG, or the publish did not take. The release stays a draft."; exit "$prc" ;;
+          esac
           # A leg that has published must stay verifiable after the run is gone. On 1.10.17 the Windows leg
           # published at 13:14:07Z and was cancelled at 13:29:25Z while waiting for the feed, leaving a
           # release whose proof is a run that says "cancelled". The run id and the tree go into the body,
