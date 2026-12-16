@@ -3493,3 +3493,33 @@ is the current value.
 Why this matters beyond one token: the vault entry being present and readable is not evidence that a lane holds
 the live credential, so "read the vault entry" cannot be the whole rule. A credential probe that runs per
 sandbox and never compares across sandboxes will call every stale copy alive.
+## A read-back is only as good as its extractor (measured 2026-12-16)
+
+The desktop packages carry the site's page inside an Electron `app.asar`, and reading it out is how a package
+proves what it wraps. I read it wrong. An asar begins with a 16-byte header of four ints - `4`, headerSize,
+headerSize+4, jsonLength - and the file data begins at **8 + headerSize**, not at **16 + jsonLength**. In
+AL-HAYAT's classroom macOS package those differ by one byte, so every extracted file was shifted by one: the
+page came out with a leading newline and without its last byte, same length, different sha256.
+
+On that shifted byte I built a finding - "the packaging moves the trailing newline to the front, so the page
+inside the package is not the page the site serves, and the identity file records a digest that is not the file
+it sits beside" - and reported it as a defect in shared packaging code, with a fix to coordinate. None of it was
+true. Re-read with the right base, both packages match the site exactly:
+
+    classroom macOS 2.6.21   renderer/index.html  896,057 bytes  e1f98e25...  == https://alhayat-789.pages.dev/
+    room linux 1.5.23 (deb)  renderer/index.html    2,129 bytes  65f41555...  == https://alhayat-room.aethongroup.workers.dev/
+
+and both `build-identity.json` files record the digest of what was written. So the packaging was right all
+along, and the stronger claim is now available: those two desktops have a **read-back**, not only a pin - the
+file inside the installed package equals the page the site serves today.
+
+Two rules. First, a mismatch is evidence about the tool until the tool has been proved: before trusting a
+negative from an extractor, run it on a byte whose value is known and check it comes back unchanged. Second,
+the same discipline that applies to a hash applies to the parser that produced it - a confident story built on
+an unverified one-byte offset is worse than no read-back, because it invites a fix to code that is not broken
+and teaches the next reader to distrust a check that works.
+
+This is the second time in two days that a truncated read was reported as a missing field (a 700-byte
+`version.json` read as its first 300 bytes, and the APK fields after the notes declared absent). Both had the
+same shape: the tool's limit was read as the world's state. Read the whole artifact, or say the artifact was
+not read.
