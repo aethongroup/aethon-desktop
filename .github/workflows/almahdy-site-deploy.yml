@@ -66,7 +66,12 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # The commit this run deploys, not a branch that can move while the run waits. Measured 2026-12-16 on
+          # run 49814334785: head_sha bc230a1, but this checkout resolved origin/main to 2a50f30 - a commit pushed
+          # one minute later - so the run deployed a commit it did not name, and the record step refused it. A run
+          # that names one commit and deploys another cannot have a truthful record line. lucid-web-deploy and
+          # prism-web-deploy already pin github.sha; this is the same shape.
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Say which commit of the product this deploys
