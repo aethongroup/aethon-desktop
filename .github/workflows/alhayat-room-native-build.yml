@@ -334,11 +334,27 @@ jobs:
               BAD="$BAD room-subjects-names"
               echo "the subjects list did not show a subject name"
             fi
+            # Back to the rooms screen, and PROVED back. The classroom's own control lives on the rooms
+            # screen, so a walk that assumed it was back blames the app for a screen it never left: run
+            # 49824301377 failed the classroom row with "no الفصول control answered" while the guest was
+            # still showing the subjects screen, whose own رجوع is the control that had not taken effect.
+            # Six two-second reads, and the row names what is on the screen when it fails, so the next red
+            # here says which screen it was standing on instead of asserting it was the rooms screen.
             tap "رجوع" || tap "Back" || true
-            sleep 2
+            BACK_OK=0
+            for _i in 1 2 3 4 5 6; do
+              sleep 2
+              if texts | grep -qE "افتح الغرفة|Open the room"; then BACK_OK=1; break; fi
+            done
+            if [ "$BACK_OK" = 1 ]; then
+              say "the subjects screen's back returned to the rooms screen"
+            else
+              BAD="$BAD room-subjects-back"
+              echo "FAIL: the subjects screen's back control did not return to the rooms screen in 12s - the guest is showing: $(texts)"
+            fi
           else
             BAD="$BAD room-lessons-control"
-            echo "no room-lessons control answered on the rooms screen"
+            echo "FAIL: no room-lessons control answered on the rooms screen - the guest is showing: $(texts)"
           fi
 
           say "3. the classroom"
@@ -371,7 +387,7 @@ jobs:
             say "the classroom control answered"
           else
             BAD="$BAD classroom-control"
-            echo "FAIL: no lessons control answered on the rooms screen, so the classroom was never opened"
+            echo "FAIL: no الفصول/Classroom control answered on the screen the walk was standing on, so the classroom was never opened - the guest is showing: $(texts)"
           fi
 
           # Step 3 left the app on the classroom, so the room is two presses away and the first of them is
