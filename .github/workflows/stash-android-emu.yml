@@ -200,7 +200,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK_ABIS=$(unzip -l stash.apk | grep -oE 'lib/[^/]+/' | sed 's|lib/||;s|/||' | sort -u | tr '\n' ' ')
+          # The build writes what it packed into stash-abis.txt, and that is the first thing read: it is the
+          # build's own statement, not an inference from the artifact. A release asset has no such file, so
+          # the APK's own lib/ directories are the fallback, and the line below says which one answered.
+          ABIS_FILE=$(find /tmp/ci-build -name 'stash-abis.txt' 2>/dev/null | head -1 || true)
+          if [ -n "${ABIS_FILE:-}" ] && [ -s "$ABIS_FILE" ]; then
+            APK_ABIS=$(tr -s '[:space:]' ' ' < "$ABIS_FILE" | sed 's/ $//')
+            echo "the ABIs come from the build's own stash-abis.txt: $APK_ABIS"
+          else
+            APK_ABIS=$(unzip -l stash.apk | grep -oE 'lib/[^/]+/' | sed 's|lib/||;s|/||' | sort -u | tr '\n' ' ')
+            echo "no stash-abis.txt in the artifact, so the ABIs were read out of the APK itself"
+          fi
           DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1)
           echo "the APK carries: ${APK_ABIS:-<none>}"
           echo "the device is:   ${DEV_ABI:-<unreadable>}"
