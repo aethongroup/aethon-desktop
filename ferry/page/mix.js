@@ -293,6 +293,7 @@
    * pack's words, and carries the control that opens the phone's hotspot settings. */
   function noAddress() {
     var card = el('div', 'mx-glass mx-in');
+    card.setAttribute('data-row', 'noaddr');
     var mark = el('div', 'mx-noaddr-mark');
     mark.innerHTML = SHAPE.screen;
     card.appendChild(mark);

@@ -1446,10 +1446,14 @@ if rows_now; then
     # with a real size, not a gap - pointed at whichever state is actually in front.
     qr_w=$(jq -r '.qrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
     qr_h=$(jq -r '.qrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
+    na_w=$(jq -r '.noaddrrect[0] // 0' "$EV/rows.json" 2>/dev/null)
+    na_h=$(jq -r '.noaddrrect[1] // 0' "$EV/rows.json" 2>/dev/null)
     if [ "${qr_w:-0}" -gt 40 ] 2>/dev/null && [ "${qr_h:-0}" -gt 40 ] 2>/dev/null; then
       echo "nothing is moving, so the screen carries the code card instead of a ring: ${qr_w}x${qr_h}"
+    elif [ "${na_w:-0}" -gt 40 ] 2>/dev/null && [ "${na_h:-0}" -gt 40 ] 2>/dev/null; then
+      echo "nothing is moving and there is no address to carry, so the screen carries the hotspot card: ${na_w}x${na_h}"
     else
-      bad "the page reports no ring and no code card (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json"), qrrect $(jq -c '.qrrect // "absent"' "$EV/rows.json")), so the top of the screen is a gap"
+      bad "the page reports no ring, no code card and no hotspot card (ringrect $(jq -c '.ringrect // "absent"' "$EV/rows.json"), qrrect $(jq -c '.qrrect // "absent"' "$EV/rows.json"), noaddrrect $(jq -c '.noaddrrect // "absent"' "$EV/rows.json")), so the top of the screen is a gap"
     fi
   fi
 fi

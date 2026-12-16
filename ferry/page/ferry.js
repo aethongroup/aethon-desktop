@@ -832,6 +832,16 @@
           out.qrrect = [Math.round(qr.width), Math.round(qr.height)];
         } else out.qrrect = 'no-element';
       } catch (e) { out.qrrect = 'error'; }
+      /* The third shape the top of the send screen can be: no address, so no code, and the card
+       * that says why plus the control that opens the hotspot settings. Reported so the gate can
+       * tell "this state is the hotspot state" from "the top of the screen is empty". */
+      try {
+        var naCard = document.querySelector('[data-row="noaddr"]');
+        if (naCard) {
+          var na = naCard.getBoundingClientRect();
+          out.noaddrrect = [Math.round(na.width), Math.round(na.height)];
+        } else out.noaddrrect = 'no-element';
+      } catch (e) { out.noaddrrect = 'error'; }
       out.vw = window.innerWidth; out.vh = window.innerHeight;
       // The engine the page is actually running on. `dumpsys webviewupdate` names a package and its
       // version, which on the emulator said 83 while a flex gap rendered - so the package is not
