@@ -42,11 +42,14 @@ fi
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-PRODUCT=$TMP/product
-mkdir -p "$PRODUCT"
-cp "$DEPLOY_SH" "$PRODUCT/deploy.sh"
 SRCDIR=$(cd "$(dirname "$DEPLOY_SH")" && pwd)
-[ -d "$SRCDIR/gate" ] && cp -r "$SRCDIR/gate" "$PRODUCT/gate"
+# The sandbox mirrors the repo layout: deploy.sh runs the product's own tools/assert-pages-api.sh after
+# the upload, and that script reaches ../../tools/ci from the repository root. A sandbox holding only
+# deploy.sh and gate/ cannot run the served half at all - the clean case died at 127, not at a refusal.
+PRODUCT=$TMP/repo/almahdy-store-src
+mkdir -p "$PRODUCT"
+cp -r "$SRCDIR"/. "$PRODUCT"/
+[ -d "$ROOT/tools" ] && cp -r "$ROOT/tools" "$TMP/repo/tools"
 # The deploy script refuses a publish from a dirty tree, so the tree it is graded in is a clean
 # checkout - the same condition CI gives it - not this harness's own working directory.
 ( cd "$PRODUCT" && git init -q . && git add -A && git -c user.email=t@t -c user.name=t commit -qm base ) >/dev/null 2>&1
@@ -82,42 +85,61 @@ esac
 SH
 cat > "$BIN/curl" <<'SH'
 #!/usr/bin/env bash
-url=""; out=""; fmt=""
+url=""; out=""; fmt=""; hdr=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out=$2; shift 2 ;;
     -w) fmt=$2; shift 2 ;;
+    -D) hdr=$2; shift 2 ;;
     -H) shift 2 ;;
-    -s|-fsS) shift ;;
+    --max-redirs|--retry) shift 2 ;;
+    -s|-sS|-fsS|-L|-i|--retry-all-errors) shift ;;
     *) url=$1; shift ;;
   esac
 done
+code=200; ctype="application/json"; body=""
 case "$url" in
   *api.cloudflare.com/*deployments*)
-      printf '{"result":[{"deployment_trigger":{"metadata":{"commit_hash":"%s","commit_dirty":%s}}}]}' \
-        "${STUB_REC_COMMIT:-$PRODUCT_HEAD}" "${STUB_REC_DIRTY:-false}" ;;
+      body=$(printf '{"result":[{"deployment_trigger":{"metadata":{"commit_hash":"%s","commit_dirty":%s}}}]}' \
+        "${STUB_REC_COMMIT:-$PRODUCT_HEAD}" "${STUB_REC_DIRTY:-false}") ;;
   *d3pl0ytest.almahdy-store.pages.dev/version.json*)
-      printf '{"id":"%s"}' "${STUB_DEP_ID:-vTESTID}" ;;
+      body=$(printf '{"id":"%s"}' "${STUB_DEP_ID:-vTESTID}") ;;
   *almahdy-store.pages.dev/version.json*)
-      printf '{"b":"%s"}' "${STUB_TAG:-t999-promote-test}" ;;
+      body=$(printf '{"b":"%s"}' "${STUB_TAG:-t999-promote-test}") ;;
+  *api/users*)
+      # what production answers: a stranger is refused, and refused as data rather than as the shell page
+      code=${STUB_API_USERS:-401}; ctype=${STUB_API_CTYPE:-application/json}
+      if [ "$ctype" = "text/html" ]; then body='<!doctype html><html><body>the shell page</body></html>'; else body=$(printf '{"error":"auth"}'); fi ;;
+  *api/state*)
+      code=401; ctype="application/json"; body=$(printf '{"error":"auth"}') ;;
   *almahdy-store.pages.dev/\?*|*almahdy-store.pages.dev/)
-      [ -n "$out" ] && cp "${STUB_PAGE:-/dev/null}" "$out" 2>/dev/null; : ;;
-  *api/users*|*api/state*)
-      case "$fmt" in *http_code*) printf '401' ;; *) printf '{"error":"auth"}' ;; esac ;;
-  *) : ;;
+      code=200; ctype="text/html"
+      if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then cp "${STUB_PAGE:-/dev/null}" "$out" 2>/dev/null; fi ;;
+  *) body="{}" ;;
 esac
+if [ -n "$out" ] && [ "$out" != "/dev/null" ] && [ -n "$body" ]; then printf '%s' "$body" > "$out"; fi
+if [ -n "$hdr" ]; then printf 'HTTP/1.1 %s\r\ncontent-type: %s\r\n\r\n' "$code" "$ctype" > "$hdr"; fi
+if [ -z "$out" ] && [ -n "$body" ]; then printf '%s' "$body"; fi
+if [ -n "$fmt" ]; then
+  f=${fmt//\%\{http_code\}/$code}
+  f=${f//\%\{num_redirects\}/0}
+  f=${f//\%\{url_effective\}/$url}
+  f=${f//\%\{content_type\}/$ctype}
+  printf '%s' "$f"
+fi
 exit 0
 SH
 chmod +x "$BIN"/*
 
+CONTROL=${STUB_CONTROL:-https://cortex-datum.pages.dev/api/health}
 run_case() { # run_case <name> <expect> <env...> -> prints "name ok|FAIL ..." and returns 0/1
   local name=$1 expect=$2; shift 2
   local log=$TMP/log; : > "$log"
-  ( cd "$PRODUCT" && env PATH="$BIN:$PATH" D="$DIST" TOK="$TOKF" STUB_PAGE="$DIST/index.html" PRODUCT_HEAD="$(git -C "$PRODUCT" rev-parse HEAD)" \
+  ( cd "$PRODUCT" && env PATH="$BIN:$PATH" D="$DIST" TOK="$TOKF" STUB_PAGE="$DIST/index.html" PRODUCT_HEAD="$(git -C "$PRODUCT" rev-parse HEAD)" ASSERT_PAGES_API_CONTROL="$CONTROL" \
       "$@" bash deploy.sh "${CASE_ARGS[@]}" ) > "$log" 2>&1
   local got=$?
   if [ "$got" = "$expect" ]; then echo "$name ok (exit $got)"; return 0; fi
-  echo "$name FAIL: expected exit $expect, got $got"; sed -n '1,6p' "$log" | sed 's/^/    /'; return 1
+  echo "$name FAIL: expected exit $expect, got $got"; sed -n "1,60p" "$log" | sed 's/^/    /'; return 1
 }
 CASE_ARGS=(--publish)
 fails=0
