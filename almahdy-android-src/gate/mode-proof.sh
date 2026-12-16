@@ -32,14 +32,18 @@ api() { # api <path> <json> [token]
 }
 tokof() { python3 -c 'import json,sys;print(json.load(sys.stdin).get("token","") or "")' 2>/dev/null; }
 
-# The store's own contract, read from its worker rather than guessed: /api/login takes
-# {"id":<user id>,"pin":...} - not a name - and /api/fresh is not a "create a fixture" op at all, it
-# bootstraps a store that has been wiped and refuses (409) on any store with documents in it. This
-# script used to post {"name":...} to both, so it could never get a token on a live store and every run
-# since reported "no fixture session" - the row was measuring the wrong payload. FIX_NAME must carry the
-# fixture user's id, and the account has to exist in his store; nothing here creates one.
+# The store's own contract, read from its worker rather than guessed. /api/login takes a name and a
+# PIN - {"name":<name>,"pin":...} - which is exactly what the app's own sign-in screen posts
+# (index.src.html:681: api('login',{name:nm,pin})). The worker looks an account up by id only when the
+# body carries one, and by name when it does not, so a body that names an id can only ever sign in an
+# account whose id is that string. This script used to post {"id":"$NAME"} and its comment asserted a
+# name was not accepted, which is wrong: on 2026-12-16 the gate reported "no fixture session" against a
+# store it had never signed into, because the payload named an id no store carries. Signing in the way
+# the app signs in is the whole point of this row.
+# /api/fresh is not a "create a fixture" op either: it bootstraps a store that has been wiped and
+# refuses (409) on any store with documents in it. Nothing here creates an account.
 FRESH=$(api fresh "{\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
-LOGIN=$(api login "{\"id\":\"$NAME\",\"pin\":\"$PIN\"}")
+LOGIN=$(api login "{\"name\":\"$NAME\",\"pin\":\"$PIN\"}")
 TOK=$(printf '%s' "$LOGIN" | tokof)
 [ -n "$TOK" ] || TOK=$(printf '%s' "$FRESH" | tokof)
 if [ -z "$TOK" ]; then
@@ -50,7 +54,7 @@ if [ -z "$TOK" ]; then
   case "$LOGIN" in
     *locked*) echo "MODE PROOF: NOT MEASURED - the fixture account '$NAME' is LOCKED by the store (five wrong PINs, ten minutes). No further attempt is spent here: a gate that retries is what locks it, and a locked fixture measures nothing." ; exit 3 ;;
   esac
-  echo "MODE PROOF: NOT MEASURED - no fixture session on $SITE for '$NAME'. /api/login answered: $(printf '%s' "$LOGIN" | head -c 120). /api/fresh answered: $(printf '%s' "$FRESH" | head -c 120). The store takes {\"id\":<user id>,\"pin\":...} and /api/fresh only bootstraps a wiped store, so this needs an account that exists - and five wrong PINs lock it for ten minutes, which a gate that retries can do to itself. Nothing about his mode was judged."
+  echo "MODE PROOF: NOT MEASURED - no fixture session on $SITE for '$NAME'. /api/login answered: $(printf '%s' "$LOGIN" | head -c 120). /api/fresh answered: $(printf '%s' "$FRESH" | head -c 120). The store signs in with {\"name\":<name>,\"pin\":...} and /api/fresh only bootstraps a wiped store, so this needs an account that exists - and five wrong PINs lock it for ten minutes, which a gate that retries can do to itself. Nothing about his mode was judged."
   exit 3
 fi
 echo "MODE PROOF: fixture session on $SITE as '$NAME'"
