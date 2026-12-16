@@ -109,19 +109,29 @@ jobs:
         run: |
           set -euo pipefail
           echo "candidate commit: ${{ inputs.apk_commit }}"
+          # Two ways to pin, and one of them has to hold. A candidate URL names a commit, so a later push cannot
+          # change what gets installed. A PUBLISHED asset cannot: its URL is .../releases/download/<tag>/<file> and
+          # can never contain a sha, which meant this gate refused every published release - the normal case - while
+          # claiming to protect against the abnormal one. For those the pin is the sha256, compared below against
+          # the file that was actually downloaded and printed, because a declared hash that is never compared is
+          # not a pin at all.
+          WANT="${{ inputs.want_sha256 }}"
           case "${{ inputs.apk_url }}" in
             *"${{ inputs.apk_commit }}"*) echo "PASS: the URL is pinned to that commit, not to a branch name" ;;
-            *) echo "FAIL: the apk_url does not carry the commit sha ${{ inputs.apk_commit }}, so a later push could change what gets installed"; exit 1 ;;
+            *) if [ -n "$WANT" ]; then
+                 echo "PIN: the URL names no commit (a published asset cannot), so the sha256 is the pin and it is compared below"
+               else
+                 echo "FAIL: the apk_url carries neither the commit sha ${{ inputs.apk_commit }} nor an expected sha256, so nothing pins what gets installed"; exit 1
+               fi ;;
           esac
           CODE=$(curl -sSL -o candidate.apk -w '%{http_code}' "${{ inputs.apk_url }}" || true)
           echo "candidate: HTTP $CODE from ${{ inputs.apk_url }}"
           [ "$CODE" = "200" ] || { echo "FAIL: the candidate URL answered $CODE, so there is nothing to install"; exit 1; }
           GOT=$(sha256sum candidate.apk | cut -d' ' -f1)
           echo "candidate: $(stat -c%s candidate.apk) bytes sha256 $GOT"
-          WANT="${{ inputs.want_sha256 }}"
           if [ -n "$WANT" ]; then
-            case "$GOT" in "$WANT"*) echo "PASS: the candidate is the build asked for ($WANT)" ;;
-              *) echo "FAIL: the candidate is $GOT, not $WANT"; exit 1 ;; esac
+            case "$GOT" in "$WANT"*) echo "PASS: the file downloaded is the build asked for - sha256 $GOT, read from candidate.apk before anything is installed" ;;
+              *) echo "FAIL: the file downloaded is $GOT, not $WANT - this is the pin, so nothing is installed"; exit 1 ;; esac
           else
             echo "COULD-NOT-RUN: no expected sha256 was passed, so the candidate's bytes are reported and not held to anything"
           fi
