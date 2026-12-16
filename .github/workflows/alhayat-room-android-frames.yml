@@ -26,7 +26,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # Pinned to the commit this run names. The hygiene rule is right about this file: a build that takes
+      # whatever main is at the moment cannot be evidence about the commit its run names, and this lane
+      # takes frames of an APK it builds - the pictures are supposed to be of that tree.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       # The shared emulator action runs the fleet's own checkers, and it refuses a workspace where they
       # would come from the tree under test ("this workspace has no harness/tools", run 49636661619).
