@@ -220,6 +220,9 @@ jobs:
           mkdir -p "$OUT"
           say() { echo "=== $*"; }
           could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+          # A failure that exists only in the job log needs admin rights to read. This puts the same
+          # sentence on the check run as an annotation, where the public API can read it.
+          fail() { echo "::error::$*"; fail "FAIL: $*"; }
 
           APK=$(ls "$GITHUB_WORKSPACE"/apk/*.apk 2>/dev/null | head -1)
           [ -n "$APK" ] || could "this run's APK is not in the workspace, so no device was asked to install anything - that is the download step, not the app"
@@ -233,7 +236,7 @@ jobs:
           adb get-state 2>/dev/null | grep -qx device || could "the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
           if ! adb install -r "$APK" > /tmp/install.txt 2>&1; then
             cat /tmp/install.txt
-            echo "FAIL: the APK this run built did not install on the guest, so nothing was opened"
+            fail "FAIL: the APK this run built did not install on the guest, so nothing was opened"
             exit 1
           fi
           say "installed: $(tail -1 /tmp/install.txt)"
@@ -243,7 +246,7 @@ jobs:
           say "activities this APK declares: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -oE 'com\.[A-Za-z0-9_.]*Activity' | sort -u | tr '\n' ' ')"
           LAUNCHER=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
           say "the launchable activity the device resolves for $PKG: ${LAUNCHER:-<none>}"
-          [ -n "$LAUNCHER" ] || { echo "FAIL: $PKG installed but the device resolves no launchable activity, so there is no screen to photograph"; exit 1; }
+          [ -n "$LAUNCHER" ] || { fail "FAIL: $PKG installed but the device resolves no launchable activity, so there is no screen to photograph"; exit 1; }
 
           # Every picture is kept with the accessibility text that was on the screen when it was taken.
           texts() {
@@ -300,7 +303,7 @@ jobs:
             GOT="$GOT rooms"; say "the rooms screen is up"
           else
             BAD="$BAD rooms"
-            echo "FAIL: the rooms screen never appeared after the account was made - the entry screen is still what is on the guest, and the line above says what it is showing"
+            fail "FAIL: the rooms screen never appeared after the account was made - the entry screen is still what is on the guest, and the line above says what it is showing"
           fi
 
           # Both palettes, on the rooms screen, where the two switches live, with the language the launch asked for. The theme
@@ -350,11 +353,11 @@ jobs:
               say "the subjects screen's back returned to the rooms screen"
             else
               BAD="$BAD room-subjects-back"
-              echo "FAIL: the subjects screen's back control did not return to the rooms screen in 12s - the guest is showing: $(texts)"
+              fail "FAIL: the subjects screen's back control did not return to the rooms screen in 12s - the guest is showing: $(texts)"
             fi
           else
             BAD="$BAD room-lessons-control"
-            echo "FAIL: no room-lessons control answered on the rooms screen - the guest is showing: $(texts)"
+            fail "FAIL: no room-lessons control answered on the rooms screen - the guest is showing: $(texts)"
           fi
 
           say "3. the classroom"
@@ -369,7 +372,7 @@ jobs:
             shot 3-classroom
             if texts | grep -qE "Lessons|الدروس|Back|رجوع"; then :; else
               BAD="$BAD classroom-screen"
-              echo "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
+              fail "FAIL: the classroom screen never came up - the lessons control was pressed and the screen is not the classroom"
             fi
             # The WebView's contents are not in the accessibility tree, so its first paint is read off the
             # picture: a blank classroom is one or two colours, a painted one is dozens.
@@ -377,7 +380,7 @@ jobs:
             echo "  the classroom's lower screen carries $PAINT distinct colours"
             if [ "${PAINT:-0}" -lt 8 ]; then
               BAD="$BAD classroom-paint"
-              echo "FAIL: the classroom's first paint is missing - $PAINT distinct colours in the picture, which is a blank WebView, not a classroom"
+              fail "FAIL: the classroom's first paint is missing - $PAINT distinct colours in the picture, which is a blank WebView, not a classroom"
             fi
             # A blank classroom and a classroom whose asset is missing look identical on the screen and
             # different here: the WebView's own load failures are in logcat.
@@ -387,7 +390,7 @@ jobs:
             say "the classroom control answered"
           else
             BAD="$BAD classroom-control"
-            echo "FAIL: no الفصول/Classroom control answered on the screen the walk was standing on, so the classroom was never opened - the guest is showing: $(texts)"
+            fail "FAIL: no الفصول/Classroom control answered on the screen the walk was standing on, so the classroom was never opened - the guest is showing: $(texts)"
           fi
 
           # Step 3 left the app on the classroom, so the room is two presses away and the first of them is
@@ -447,7 +450,7 @@ jobs:
           # The pictures are the deliverable, and they are also the assertion: a run that kept three
           # pictures of the wrong screens is not a green. Everything above that failed is named here.
           if [ -n "$BAD" ]; then
-            echo "FAIL: the walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the app was fine on screens it never showed."
+            fail "FAIL: the walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the app was fine on screens it never showed."
             exit 1
           fi
           say "every screen in the walk was reached and photographed"
