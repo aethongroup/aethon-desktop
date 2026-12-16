@@ -290,8 +290,17 @@ def main():
         r = wv.press(sock, label)
         print("  press %-28r -> %s" % (label, r))
         if not (isinstance(r, dict) and r.get("ok")):
-            frames.fail("the page has no control whose own text is %r (%s), so this step was never asked"
-                        % (label, (r or {}).get("reason", "no reason given")), outdir)
+            # A refusal has to say what the page did show, or the next run is another guess. The 18:26 run
+            # named the missing label and nothing else; the page's own text is one call away and is what
+            # tells a wrong label from a screen that never loaded.
+            seen = ""
+            try:
+                seen = " ".join((wv.page_text(sock) or "").split())[:400]
+            except Exception as e:
+                seen = "the page could not be read back: %r" % e
+            frames.fail("the page has no control whose own text is %r (%s), so this step was never asked. "
+                        "The page reads: %s"
+                        % (label, (r or {}).get("reason", "no reason given"), seen or "<empty>"), outdir)
         time.sleep(settle)
         return r
 
