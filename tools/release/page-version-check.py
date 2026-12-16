@@ -92,9 +92,13 @@ def main():
     print(f"EXPECTED: {len(EXPECTED)} of {len(feed_rows)} feed product(s) must have a page row | "
           f"{len(NOT_ON_PAGE)} excluded with a reason")
 
-    shown = {p for p in EXPECTED
-             if any(_norm(p) in h for h in headings)
-             or re.search(r"<h2[^>]*>([^<]* )?" + p, html, re.I)}
+    # Equality, not containment, and nothing else. "alhayat" is inside "alhayatroom", so a substring
+    # test lets the Al-Hayat Room row stand in for the Al-Hayat row: if the Al-Hayat row vanished this
+    # check would stay green while a product he named went off the page. Measured 2026-12-16 03:55 EET
+    # against the live page: the headings are exactly FORGE, EON, LUCID, IDENT, PRISM, CORTEX, REDLINE,
+    # ALMAHDY, NUR, Al-Hayat, Al-Hayat Room, FERRY, ORION, STASH, so equality costs nothing today, and a
+    # label that gains a suffix ("LUCID AI") fails here and is fixed by a person, which is the point.
+    shown = {p for p in EXPECTED if _norm(p) in headings}
     for p in EXPECTED:
         if p in shown:
             continue
