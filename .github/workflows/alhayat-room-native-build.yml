@@ -222,7 +222,16 @@ jobs:
           could() { echo "COULD-NOT-RUN: $*"; exit 3; }
           # A failure that exists only in the job log needs admin rights to read. This puts the same
           # sentence on the check run as an annotation, where the public API can read it.
-          fail() { echo "::error::$*"; fail "FAIL: $*"; }
+          # One annotation per failure, and exactly one "FAIL: " on it. This line was `echo "::error::$*";
+          # fail "FAIL: $*"` - the function calling itself with the prefix already added - so every failure
+          # path recursed until bash gave up and the check run carried ten annotations reading "FAIL: FAIL:
+          # FAIL: ..." over one sentence. The call sites pass "FAIL: ..." themselves in most places and a
+          # bare sentence in others, so the prefix is added only when it is missing.
+          fail() {
+            local m="$*"
+            case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac
+            echo "::error::$m"
+          }
 
           APK=$(ls "$GITHUB_WORKSPACE"/apk/*.apk 2>/dev/null | head -1)
           [ -n "$APK" ] || could "this run's APK is not in the workspace, so no device was asked to install anything - that is the download step, not the app"
