@@ -1,17 +1,15 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
-/* The version this page is. The build writes an alhayat-web-<x.y.z> marker into the head of every page
-   it serves and every page it packages, so the page can never claim a version other than the one it was
-   built from and nothing has to be bumped by hand beside version.json. Before this, the page carried a
-   constant the build filled in and the banner compared with !==, so a bump that missed the constant - or
-   a feed and a page that merely differed - showed a banner nobody could clear, which is what 1.5.11 under
-   a 1.5.16 feed did. No marker means no version, and no version means no banner: the build refuses a page
-   without the marker, so an empty answer here is a broken build, not a page that is behind. */
+/* The version this page is. The bundler writes an alhayat-web-<x.y.z> stamp into the head of the
+   packaged page, so the package can never claim a version other than the one it was built from; a
+   page served from the site falls back to the number below, which must be bumped in the same commit
+   as version.json. A page that is behind the feed shows a banner nobody can clear, which is exactly
+   what 1.5.11 under a 1.5.16 feed did. */
 const APP_VERSION = (function () {
   try {
     const m = document.documentElement.outerHTML.match(/alhayat-web-(\d+\.\d+\.\d+)/);
     if (m) return m[1];
   } catch {}
-  return "";
+  return "1.5.16";
 })();
 function verCmp(a, b) {
   const x = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
@@ -381,7 +379,7 @@ function picCard() {
   return `<section class="card" style="margin-top:14px">
     <div class="row" style="border-bottom:0">
       <div class="tx"><b>${t("pic_title")}</b><small>${t("pic_hint")}</small></div>
-      <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : nm.charAt(0)}</span>
+      <span class="avbig">${state.pic ? `<img src="${state.pic}" alt="">` : initialOf(nm)}</span>
     </div>
     <div class="picbtns">
       <button class="btn-sm" id="picPhotos">${t("pic_photos")}</button>
@@ -473,7 +471,7 @@ function viewRoom() {
   <div class="ppl">${state.room.people.length
     ? state.room.people.map((p) => {
         const pp = (p.id === state.room.me ? state.pic : p.pic) || null;
-        return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : (p.name || "?").trim().charAt(0)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
+        return `<div class="pi"><span class="av ${p.id === state.room.me ? "w" : ""} ${pp ? "has" : ""}">${pp ? `<img src="${pp}" alt="">` : initialOf(p.name)}${p.id === state.room.me ? '<i class="adot"></i>' : ""}</span><span class="pn" dir="auto">${p.name}</span></div>`;
       }).join("")
     : `<span class="pn">${t(state.room.connected ? "room_empty" : "room_offline")}</span>`}</div>
   <section class="card">
@@ -534,7 +532,7 @@ function viewRoom() {
     <div id="chat">${state.room.messages.length
       ? state.room.messages.map((m) => {
           const mp = (m.from === (LS.get("ah.name", "") || "") && state.pic) || m.pic || null;
-          return `<div class="card" style="margin-top:8px;padding:10px 12px"><div class="cm"><span class="av sm ${mp ? "has" : ""}">${mp ? `<img src="${mp}" alt="">` : (m.from || "?").charAt(0)}</span><div class="cbody"><b style="font-size:11.5px;color:var(--accent)" dir="auto">${m.from}</b><p class="p-ar" style="margin-top:4px" dir="auto">${bidi(m.text)}</p></div></div></div>`;
+          return `<div class="card" style="margin-top:8px;padding:10px 12px"><div class="cm"><span class="av sm ${mp ? "has" : ""}">${mp ? `<img src="${mp}" alt="">` : initialOf(m.from)}</span><div class="cbody"><b style="font-size:11.5px;color:var(--accent)" dir="auto">${m.from}</b><p class="p-ar" style="margin-top:4px" dir="auto">${bidi(m.text)}</p></div></div></div>`;
         }).join("")
       : `<div class="pn" style="margin-top:6px">${t(state.room.connected ? "chat_empty" : "room_offline")}</div>`}</div>
     <div class="comp"><input id="msg" placeholder="${t("type_msg")}"><button class="send" id="sendBtn">${I.send}</button></div>
@@ -790,7 +788,7 @@ function viewCode() {
   const cur = window.CODE.lang(state.code.lang);
   const src = state.code.src[cur.id] !== undefined ? state.code.src[cur.id] : cur.starter;
   const ar = state.lang === "ar";
-  return `<div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
+  return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1><span class="lic">${t("code_hint")}</span></div></div>
   <div class="langs">${window.CODE.L.map((l) => `<button class="lchip ${l.id === cur.id ? "on" : ""}" data-clang="${l.id}">${l.name}</button>`).join("")}</div>
   <div class="codebar"><span class="cwhere">${window.CODE.badge(cur, ar)}</span>
     <button class="expbtn" id="codeExplain">${t("explain")}</button>
@@ -807,7 +805,7 @@ function viewCode() {
   ${explainPanel()}
   <div class="pane"><span class="lbl">${t("output")}</span>
     <pre class="out-pre" dir="ltr">${outputLine()}</pre></div>
-  ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}`;
+  ${state.code.err ? `<div class="pane err"><span class="lbl">${t("error")}</span><pre class="out-pre" dir="auto">${state.code.err.replace(/</g, "&lt;")}</pre></div>` : ""}</div>`;
 }
 /* The editor: a textarea he types into, with the painted copy behind it and the numbers beside it.
    The textarea keeps the caret, the selection, the undo stack and the keyboard the phone already
@@ -1003,6 +1001,22 @@ function setTheme(mode) {
   LS.set("ah.theme", mode);
   applyTheme();
   render();
+}
+
+/* The avatar's letter, in the interface's own alphabet. The name is stored as the person typed it,
+   so an Arabic name in the English interface showed a lone ط that reads as a "b" at 36px. In the
+   English interface an Arabic initial becomes the Latin letter that name starts with; in Arabic it
+   stays the name's own letter. */
+const AR_INITIAL = { "ا": "A", "أ": "A", "إ": "A", "آ": "A", "ب": "B", "ت": "T", "ث": "T", "ج": "J", "ح": "H",
+  "خ": "K", "د": "D", "ذ": "D", "ر": "R", "ز": "Z", "س": "S", "ش": "S", "ص": "S", "ض": "D", "ط": "T", "ظ": "Z",
+  "ع": "A", "غ": "G", "ف": "F", "ق": "Q", "ك": "K", "ل": "L", "م": "M", "ن": "N", "ه": "H", "و": "W", "ي": "Y",
+  "ى": "Y", "ة": "H", "ء": "A" };
+function initialOf(name) {
+  const nm = String(name || "").trim();
+  if (!nm) return "?";
+  const ch = nm.charAt(0);
+  if (state.lang === "en" && AR_INITIAL[ch]) return AR_INITIAL[ch];
+  return ch;
 }
 
 /* ---------- render ---------- */
@@ -1406,7 +1420,7 @@ async function checkForUpdate(manual) {
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) { try { await reg.update(); } catch {} }
   const v = await serverVersion();
-  if (v && v.version && APP_VERSION && verCmp(v.version, APP_VERSION) > 0) {
+  if (v && v.version && verCmp(v.version, APP_VERSION) > 0) {
     state.banner = v;
     state.updateState = "ready";
   } else {
