@@ -15,6 +15,9 @@
  *   exit 0  the incoming build is newer than, or the same as, what is live
  *   exit 1  the incoming build is older, or its provenance cannot be checked
  *   exit 3  COULD-NOT-RUN: the live build could not be read, so nothing was compared
+ *   exit 4  ALREADY COVERED: the live build is newer AND carries the same commit, so the live site
+ *           already has this change and this run has nothing to publish. Not a failure: a sibling run
+ *           of the same commit published after this one generated. A different commit is still exit 1.
  *
  * A live build that cannot be read is never a pass. The one case that is allowed through is a project
  * that has never been published, and that has to be said out loud with --first-deploy rather than
@@ -97,6 +100,20 @@ if (liveWhen === null) {
   }
   console.error(`REFUSING TO DEPLOY: the live build.json carries neither a readable "generated" stamp (${JSON.stringify(live.generated)}) nor a commit, so the incoming build cannot be shown to be newer and there is nothing to order by.`);
   process.exit(1);
+}
+
+if (inWhen < liveWhen && live.commit && incoming.commit && live.commit === incoming.commit) {
+  /* The same commit, published by a sibling run after this one generated its tree. Run 49816527947
+     (2026-12-16) is the case: a push run and a release run on 49769881 were created in the same second,
+     the release run's deploy published at 14:13:39.801Z, and four seconds after it finished this run's
+     deploy refused its own 14:13 tree as older. Nothing was wrong with the site and the run went red, so
+     the lane learned to ignore its reds. A no-op is said out loud instead, and only for the same commit:
+     a newer build of a DIFFERENT commit is a real ordering question and stays a refusal. */
+  console.log('ALREADY COVERED: the live build is newer than this one and carries the same commit, so the live site already has this change and this run has nothing to publish.');
+  console.log(`  this run: generated ${incoming.generated}, commit ${incoming.commit}`);
+  console.log(`  live:     generated ${live.generated}, commit ${live.commit}`);
+  console.log('  A sibling run of the same commit published after this run generated its tree. Nothing is deployed and nothing is wrong.');
+  process.exit(4);
 }
 
 if (inWhen < liveWhen) {

@@ -1411,6 +1411,17 @@ jobs:
             GUARD_RC=${PIPESTATUS[0]}
           fi
           set -e
+          # Exit 4 is the guard's fourth meaning: the live build is newer AND carries the same commit, so a
+          # sibling run of this commit published after this run generated its tree. That is a no-op, not a
+          # failure - on 2026-12-16 run 49816527947 went red for exactly this and a lane that paints a no-op
+          # red teaches everyone to ignore its reds. The step ends green, says what happened, and every
+          # step after it that needs a deployment this run did not make skips on ALREADY_COVERED.
+          if [ "$GUARD_RC" -eq 4 ]; then
+            cat /tmp/guard.txt 2>/dev/null || true
+            echo "::notice title=Already covered::the live generation is newer than this run's and carries the same commit, so the live site already has this change. Nothing was deployed from this run; the steps that read a deployment this run did not make are skipped."
+            echo "ALREADY_COVERED=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           if [ "$GUARD_RC" -ne 0 ]; then
             echo "::error title=Deploy guard refused::the backwards-deploy guard exited $GUARD_RC, so nothing was published; its last 10 lines follow."
             tail -10 /tmp/guard.txt 2>/dev/null || true
@@ -1469,6 +1480,7 @@ jobs:
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
       - name: The last rules in the table are live, not only the first hundred
+        if: env.ALREADY_COVERED != '1'
         # A deployment applied 130 of 461 rules for hours while every earlier assertion passed, because
         # they all asked about paths near the top of the file. This asks the bottom of it: the last
         # twenty rules are read out of the tree that was just published, and each one must answer
@@ -1534,7 +1546,7 @@ jobs:
       - name: Every product's version and its download link name the same build
         # Skipped on a run a newer generation has already superseded: it published, which is the part
         # the feed needs, and the newest run is the one that reads the live site back.
-        if: steps.queue.outputs.newest != 'no'
+        if: steps.queue.outputs.newest != 'no' && env.ALREADY_COVERED != '1'
         # A release that does not update the feed is not finished, and a feed that is updated while the link
         # still points at the previous build is worse. On 2026-12-13 the feed was regenerated at 00:07:58Z
         # naming nur-android-v1.0.7, and /latest/nur/android still answered v1.0.6 - nothing said so, because
@@ -1631,6 +1643,7 @@ jobs:
           bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
 
       - name: The deployed site answers its API as data, not as the shell page
+        if: env.ALREADY_COVERED != '1'
         # Gated on the deploy having happened, not only on the request to deploy. A run that was
         # overtaken skips the upload on purpose and exits green; it must not then read the edge back
         # and fail because the edge is still serving the run that overtook it. That is what happened
@@ -1717,7 +1730,7 @@ jobs:
       - name: Read the live page and feeds back
         # Skipped on a run a newer generation has already superseded: it published, which is the part
         # the feed needs, and the newest run is the one that reads the live site back.
-        if: steps.queue.outputs.newest != 'no'
+        if: steps.queue.outputs.newest != 'no' && env.ALREADY_COVERED != '1'
         run: |
           set -euo pipefail
           # A read that times out is the instrument giving up, not a verdict about the door. Measured on run
@@ -2138,6 +2151,7 @@ jobs:
           echo "/dl/cortex -> $RC"
 
       - name: Which generation published
+        if: env.ALREADY_COVERED != '1'
         run: |
           set -euo pipefail
           # A run replaced in the queue ends cancelled and its deploy job has no log at all, so the run
@@ -2160,6 +2174,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: What is now published
+        if: env.ALREADY_COVERED != '1'
         run: |
           set -euo pipefail
           python3 - <<'PY'
