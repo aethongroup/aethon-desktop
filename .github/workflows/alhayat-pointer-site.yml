@@ -75,6 +75,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             tools/ci
+            tools/release
 
       - name: The token read the tree, and the tree is the site
         shell: bash
@@ -289,13 +290,19 @@ jobs:
           rc=0
           node tools/ci/record-deployment.mjs --surface alhayat-789 --project alhayat --from-host \
             --commit "$(git -C ../site-repo rev-parse HEAD)" --run-id "$GITHUB_RUN_ID" \
-            --workflow alhayat-pointer-site.yml || rc=$?
-          echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          exit "$rc"
+            --workflow alhayat-pointer-site.yml > /tmp/record.txt 2>&1 || rc=$?
+          cat /tmp/record.txt
+          # Through the adapter, like every other gate in this repository: the recorder answers 0 (a line
+          # was written), 1 (it refused) or 3 (it could not see - the host names a different commit, or
+          # the newest deployment is not this run's). Raw, a 3 would have arrived as a red step blaming a
+          # deploy that shipped, and the hygiene lint said so within the hour: "alhayat-pointer-site.yml
+          # (runs tools/ci/record-deployment.mjs in \"Record it, so provenance can trace this surface to
+          # this run\", 1 step(s) in all)".
+          bash tools/release/gate-exit.sh "the deployment record for alhayat-789" "$rc" /tmp/record.txt
         id: rec
 
       - name: Commit the line
-        if: steps.rec.outputs.rc == '0'
+        if: steps.rec.outcome == 'success'
         working-directory: record
         run: |
           set -e
