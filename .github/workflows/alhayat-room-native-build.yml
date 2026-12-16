@@ -141,6 +141,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # The tree first, because a local action has to exist in the workspace root: `uses: ./.github/actions/
+      # android-emu` is resolved against the checked-out repository, and run 49787085606 failed with "Can't
+      # find 'action.yml' ... Did you forget to run actions/checkout" because this job checked out only the
+      # harness. Then the harness beside it, which is the copy the action runs its checkers from.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
