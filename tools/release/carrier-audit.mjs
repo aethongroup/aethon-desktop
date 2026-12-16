@@ -339,7 +339,20 @@ for (const [product, entry] of Object.entries(spec)) {
   const build = web.build || {};
   if (!build.content_addressed) continue;
   const given = treeArgs[product] ? (isAbsolute(treeArgs[product]) ? treeArgs[product] : join(ROOT, treeArgs[product])) : '';
-  const dir = given || (web.dir ? join(ROOT, web.dir) : '');
+  /* The served directory can be a BUILD OUTPUT rather than a committed tree: alhayat-room's web.dir is
+   * deploy/public, which build.sh writes from app/ and git ignores, so that path either is absent in a fresh
+   * checkout or holds no tracked files in a tree where the build has run - and build-id reads a tree through
+   * git, so it derives no id from either. products.json already names the committed tree that carries the id
+   * in web.build.served, so the candidates are tried in order and the first one that yields an id is audited.
+   * Measured 2026-12-16: the room was reported as a tree in another repository and this audit exited 3 on
+   * every commit - a gate that cannot go green for a product we ship. An explicit --tree is the only
+   * candidate when it is given, so a caller that names a tree still hears about a tree it cannot derive. */
+  const candidates = given
+    ? [given]
+    : [web.dir ? join(ROOT, web.dir) : ''].concat((Array.isArray(build.served) ? build.served : []).map((s) => join(ROOT, s)));
+  let dir = '';
+  let derived = null;
+  let refusal = '';
   /* The exclusion is read BEFORE the tree is looked for: a product excluded for having no derivable id has no
    * tree here either, and testing the tree first is how the first version of this branch reported almahdy as
    * "not covered" and never reached its own declaration. */
@@ -354,14 +367,29 @@ for (const [product, entry] of Object.entries(spec)) {
     results.push({ product, state: 'excluded', why: declared.why });
     continue;
   }
-  if (!dir || !existsSync(dir)) {
-    results.push({ product, state: 'not-measured', why: `its served tree is ${(entry.owner || 'another repo')}${web.dir ? ' (' + web.dir + ' is not in this checkout)' : ''}, so no file here can be audited` });
+  for (const c of candidates) {
+    if (!c || !existsSync(c)) continue;
+    const trial = derive(product, c);
+    if (!trial.err) { dir = c; derived = trial; break; }
+    if (!refusal) refusal = trial.err;
+  }
+  if (!dir) {
+    /* Name where it actually lives. This said "its served tree is another repo" whenever products.json
+     * carried no owner, which is a guess, and on 2026-12-16 it was the wrong one: the room's tree is in this
+     * repository and only its build output was missing. A diagnostic that names the wrong place sends the
+     * next reader looking there. */
+    const owner = entry.owner && entry.owner !== 'aethongroup/aethon-desktop' ? entry.owner : '';
+    const where = web.dir || (Array.isArray(build.served) && build.served[0]) || '(products.json names no tree)';
+    const why = refusal
+      ? refusal
+      : owner
+        ? `its served tree is ${owner} (${where} is not in this checkout), so no file here can be audited`
+        : `its tree ${where} is not in this checkout and products.json declares no owner for it, so no file here can be audited - pass --tree ${product}=<dir>`;
+    results.push({ product, state: 'not-measured', why });
     continue;
   }
-  const d = derive(product, dir);
-  if (d.err) { results.push({ product, state: 'not-measured', why: d.err }); continue; }
-  const r = audit(dir, d.id, build.excluded || []);
-  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: d.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings });
+  const r = audit(dir, derived.id, build.excluded || []);
+  results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings });
 }
 
 if (asJson) { console.log(JSON.stringify({ results }, null, 2)); }

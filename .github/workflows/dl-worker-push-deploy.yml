@@ -313,15 +313,18 @@ jobs:
           # with a bare location while /version, which this file answers itself, carries both. Measured
           # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
           # cache-control, which is not the response the /latest branch in worker.js builds.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links 2>&1 | tee /tmp/generate.log
-          # The shape is asserted by tools/release/dl-static-rules.mjs, the one place that holds it, so
-          # this step and dl-route-watch.yml cannot come to require and forbid the same thing again. That
-          # is what happened on 2026-12-14: this step demanded forty per-product /latest lines while the
-          # watch demanded zero, and the deploy could not pass while both were true. Its own reason is
-          # written to the file the rollback report reads, so a failure here names itself instead of
-          # being described later as a readback that failed without naming a route.
           RULES=tools/release/datum-dl-worker/public/_redirects
           FAILS="$GITHUB_WORKSPACE/deploy-failures.txt"
+          # The generator runs first and it can refuse on its own: on 2026-12-16 it stopped this step with
+          # "4 cell(s) in the availability table are not one answer each", the step exited before the rules
+          # check below could write anything, and the rollback report had no reason to quote - so it said the
+          # failure was not the rule generation while the rule generation was exactly what failed. Its output
+          # goes to the file the report reads, so the refusal is what the issue carries.
+          set +e
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links 2>&1 | tee /tmp/generate.log
+          GEN=${PIPESTATUS[0]}
+          set -e
+          if [ "$GEN" -ne 0 ]; then cp /tmp/generate.log "$FAILS"; exit "$GEN"; fi
           set +e
           node tools/release/dl-static-rules.mjs --stage worker-assets --redirects "$RULES" --generator-log /tmp/generate.log 2>&1 | tee "$FAILS"
           exit ${PIPESTATUS[0]}
@@ -551,7 +554,16 @@ jobs:
               head -12 "$GITHUB_WORKSPACE/deploy-failures.txt"
               echo '```'
             else
-              echo "What failed: a step exited non-zero without naming a route, and it was not the rule generation or the readback; read the run above."
+              # A generic sentence here is worse than none: on 2026-12-16 this branch said "it was not the
+              # rule generation" while the rule generation was the step that failed, so the reader was sent
+              # looking in the wrong place. Ask the run which step failed instead of guessing at it.
+              STEP=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" 2>/dev/null \
+                | jq -r --arg job "$GITHUB_JOB" '[.jobs[] | select(.name == $job) | .steps[] | select(.conclusion == "failure") | .name] | join(" then ")' 2>/dev/null || true)
+              if [ -n "$STEP" ] && [ "$STEP" != "null" ]; then
+                echo "What failed: the step \`$STEP\` exited non-zero and wrote no reason of its own, so its output is in this run's log and nowhere else."
+              else
+                echo "What failed: a step exited non-zero and wrote no reason of its own, and this run could not be read to say which step it was; read the run above."
+              fi
             fi
             echo
             echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."
