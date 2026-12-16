@@ -644,8 +644,26 @@ jobs:
             PACKAGED_BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' /tmp/rb/assets/sw.js 2>/dev/null | cut -d'"' -f2 | sed 's/prism-static-//' || true)
           fi
           NOTES="PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
-          if [ -n "${PACKAGED_BUILD:-}" ]; then
-            NOTES=$(printf '%s\n\nPackaged web build: %s. Site build at cut: %s (read from %s before this release was written). A deploy after this cut is a deploy, not a defect in this APK - compare the packaged build with what the site serves now to know whether this APK is still in step.' "$NOTES" "$PACKAGED_BUILD" "${LIVE:-unreadable}" "$SITE")
+          # The site and its build are read HERE, in the job that writes the body. They used to be inherited
+          # from nowhere: this job never set SITE, so every body since 1.0.131 printed "Site build at cut:
+          # unreadable (read from  before this release was written)" - an empty address where an address
+          # belongs, which reads like a fact. A body that cannot say what the site served says so, and says
+          # which address it could not read and why.
+          SITE=$(jq -r '.prism.site // empty' tools/release/products.json 2>/dev/null || true)
+          LIVE=""; LIVE_WHY=""; _curl_rc=0
+          if [ -z "${SITE:-}" ]; then
+            LIVE_WHY="tools/release/products.json names no prism.site, so there was no address to read"
+          else
+            _page=$(curl -fsSL "$SITE/" 2>/dev/null) || _curl_rc=$?
+            LIVE=$(printf '%s' "${_page:-}" | grep -oE 'name="build" content="v[0-9a-z]+"' | head -1 | grep -oE 'v[0-9a-z]+' || true)
+            if [ -z "${LIVE:-}" ]; then
+              LIVE_WHY="the page at $SITE named no build (curl exit ${_curl_rc})"
+            fi
+          fi
+          if [ -n "${PACKAGED_BUILD:-}" ] && [ -n "${LIVE:-}" ]; then
+            NOTES=$(printf '%s\n\nPackaged web build: %s. Site build at cut: %s (read from %s before this release was written). A deploy after this cut is a deploy, not a defect in this APK - compare the packaged build with what the site serves now to know whether this APK is still in step.' "$NOTES" "$PACKAGED_BUILD" "$LIVE" "$SITE")
+          elif [ -n "${PACKAGED_BUILD:-}" ]; then
+            NOTES=$(printf '%s\n\nPackaged web build: %s. Site build at cut: NOT READ - %s. Nothing in this release claims what the site served when this APK was cut; compare the packaged build with what the site serves now to know whether this APK is still in step.' "$NOTES" "$PACKAGED_BUILD" "$LIVE_WHY")
           else
             NOTES=$(printf '%s\n\nPackaged web build: not read from the artifact, so nothing in this release says which build it carries and it cannot be compared with the site it was cut from.' "$NOTES")
           fi
