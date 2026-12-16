@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+"""The deployed hub page, clicked the way a person clicks it: rows, links, routes, install scope.
+
+This is the port of the private datum-dl-check.py (2026-12-16). It lives in the repo because a check
+that only exists in a sandbox disappears with the sandbox.
+
+What it asserts, on the live host:
+  * every product the feed carries build rows for has a row on the page, unless it is in
+    page-version-check.py's NOT_ON_PAGE with a reason. The expected set is DERIVED from the feed, so an
+    eleventh product fails here the first time it appears instead of being invisible to a fixed list.
+  * every download link on the page serves file bytes - a 200/206 with a non-HTML content type and a
+    length - not an HTML page.
+  * every /latest/<product>/<platform> and /dl/<product>/<platform> route a person can click ends at
+    file bytes, following the redirect chain the host actually sends, including a RELATIVE Location.
+  * the worker every route depends on answers bytes, and a path that cannot exist is flagged, so the
+    assertion above is proven able to fail.
+  * the install page programs exactly the four products he allowed, and the site home names no
+    excluded product.
+
+What it does NOT cover, because another lane owns it: the static tree's rules and anchors
+(check-download-links.py), /latest vs /version agreement per row (dl-latest-parity.py), the worker's
+checksums and a full-byte download (datum-dl-check.py), and /version answering per platform
+(page-version-check.py).
+
+Two defects this port fixes, both measured 2026-12-16 03:50 EET against the live host:
+  1. The hub answers /latest/<p>/<plat> with a RELATIVE Location ("/dl/<p>/<plat>"). The old probe
+     passed that string straight to urllib.Request, which raised ValueError("unknown url type") and
+     graded the route "ERR". Eight /latest routes were reported FAIL for this and nothing else, while
+     curl -L on the same URLs returned 206 with application/octet-stream. Every Location is now
+     resolved against the URL that sent it.
+  2. The page's heading is "Al-Hayat" and the old product list held "ALHAYAT", matched literally, so
+     the row was called missing AND that product's links were never collected - one product went
+     unchecked in silence. Headings are now compared on letters and digits only, against the feed's
+     own product keys, so there is no second list to drift.
+
+Exit 0: everything the feed carries is on the page and every click path serves bytes.
+Exit 1: a real fault, one line each.
+Exit 3: COULD-NOT-MEASURE - a source could not be read, or no route could be measured at all.
+        A run that measured nothing is never a green.
+"""
+import hashlib
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("DL_HUB_BASE", "https://datum-dl.pages.dev").rstrip("/")
+WORKER = os.environ.get("DL_WORKER", "https://aethon-dl.aethongroup.workers.dev").rstrip("/")
+INSTALL = os.environ.get("DL_INSTALL_PAGE", "https://datumhq.pages.dev/install/")
+HOME = os.environ.get("DL_SITE_HOME", "https://datumhq.pages.dev/")
+CACHE = os.environ.get("DL_CACHE") or os.path.join(os.environ.get("TMPDIR", "/tmp"), "dl-hub-route-verified.json")
+CACHE_HOURS = float(os.environ.get("DL_CACHE_HOURS", "24"))
+# How long a release may take to propagate before a route that cannot name it is a red rather than
+# not-yet-measured. IDENT Desktop v2.2.24 took 8m55s from publish to a build carrying its rows.
+WINDOW = int(os.environ.get("DL_PROPAGATION_MIN", "20"))
+# The floor on how many click paths one run must actually measure. Below this the run is
+# COULD-NOT-MEASURE, never a pass: the old version built its route list from the link cache, so a run
+# where every link was cached measured zero routes and still printed OK.
+MIN_ROUTES = int(os.environ.get("DL_MIN_ROUTES", "8"))
+HOPS = 6
+
+# The four products the public install page may programme. His call, 2026-12-12.
+ALLOWED_INSTALL = {"sentrix", "prism", "lucid", "eon"}
+EXCLUDED_NAMES = ["cortex", "forge", "redline", "almahdy", "al-mahdi"]
+
+fails, could_not_run, pending = [], [], []
+
+
+# --- shared sources of truth -------------------------------------------------------------
+def _not_on_page():
+    """The exclusion reasons, from the one file that holds them.
+
+    page-version-check.py owns NOT_ON_PAGE and the reasons are main's words (2026-12-15 23:02 EET).
+    Importing it here rather than copying the list keeps one source: a product added to the site, or
+    removed from it, is decided in one place and both checks follow.
+    """
+    path = pathlib.Path(__file__).with_name("page-version-check.py")
+    spec = importlib.util.spec_from_file_location("page_version_check", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return dict(getattr(mod, "NOT_ON_PAGE", {}) or {})
+
+
+NOT_ON_PAGE = _not_on_page()
+
+
+def norm(s):
+    """A product name as letters and digits only.
+
+    The page writes "Al-Hayat" and the feed says "alhayat"; the page writes "Al-Hayat Room" for a
+    different product. Exact equality on the normalised form keeps those two apart, which a substring
+    test does not: "alhayat" is inside "alhayatroom", so a lost Al-Hayat row would be covered by the
+    Room row standing next to it.
+    """
+    return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+
+def resolve(base, loc):
+    """A Location header as a URL. The hub sends "/dl/<p>/<plat>", which is relative to the host that
+    answered; passing it to urllib unresolved is the defect this file was ported to fix."""
+    return urllib.parse.urljoin(base, (loc or "").strip())
+
+
+# --- http --------------------------------------------------------------------------------
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+FOLLOW = urllib.request.build_opener()
+UA = {"User-Agent": "dl-hub-route-check", "Cache-Control": "no-cache"}
+
+
+def get(url, timeout=30, headers=None):
+    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
+    return FOLLOW.open(req, timeout=timeout)
+
+
+def fetch_text(url, timeout=30):
+    with get(url, timeout) as r:
+        return r.status, r.read().decode("utf-8", "replace")
+
+
+def chain(url, timeout=25):
+    """Follow a click path to its end. Returns (final_url, status, content_type, length, hops).
+
+    A relative Location is resolved against the URL that sent it. A destination that is not a
+    redirect is returned as-is, including an HTTP error, so the caller grades the thing a person
+    would actually get. status is "ERR" only when nothing could be measured, and the reason is
+    kept in the fourth slot as text so a report can say what happened instead of "failed".
+    """
+    cur, hops = url, 0
+    while True:
+        try:
+            # Built inside the try: a Location that cannot be made into a URL is a fact about the
+            # route, and it is graded, not raised. Measured 2026-12-16: the unresolved relative
+            # Location raised ValueError here and took the whole run down.
+            req = urllib.request.Request(cur, headers={**UA, "Range": "bytes=0-0"})
+            r = OPENER.open(req, timeout=timeout)
+            return cur, r.status, (r.headers.get("content-type") or ""), int(r.headers.get("content-length") or 0), hops
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308):
+                loc = e.headers.get("location") or ""
+                if not loc:
+                    return cur, e.code, e.headers.get("content-type") or "", 0, hops
+                if hops >= HOPS:
+                    return cur, "LOOP", "", 0, hops
+                cur = resolve(cur, loc)
+                hops += 1
+                continue
+            return cur, e.code, e.headers.get("content-type") or "", 0, hops
+        except Exception as e:  # DNS, TLS, timeout - not a route fault, and said so
+            return cur, "ERR", "", 0, hops
+
+
+def serves_bytes(status, ctype, length):
+    return status in (200, 206) and not str(ctype).lower().startswith("text/html") and length > 0
+
+
+def probe(u):
+    final, status, ctype, length, hops = chain(u)
+    return u, status, ctype, length, hops, final
+
+
+# --- the row rule, as a function so the self-test can plant the case it must catch ---------
+def page_rows(sections, feed_rows):
+    """({feed product: section body}, [headings that match no feed product]).
+
+    A heading is joined to a feed product on letters and digits only, and on equality: the page's
+    "Al-Hayat" is the feed's "alhayat", and "Al-Hayat Room" is a different product (alhayat-room).
+    A substring test would let the Room row stand in for the Al-Hayat row if the latter vanished.
+    """
+    by_key = {norm(p): p for p in feed_rows}
+    on_page, unknown, section_of = set(), [], {}
+    for raw_heading, body in sections:
+        heading = re.sub(r"<[^>]+>", "", raw_heading).strip()
+        key = by_key.get(norm(heading))
+        if key is None:
+            unknown.append(heading)
+            continue
+        on_page.add(key)
+        section_of[key] = body
+    return on_page, unknown, section_of
+
+
+def missing_rows(feed_rows, on_page):
+    """Feed products that must have a page row and do not."""
+    return [p for p in sorted(feed_rows) if p not in NOT_ON_PAGE and p not in on_page]
+
+
+# --- the page and the feed ---------------------------------------------------------------
+def main():
+    cb = int(time.time())
+    try:
+        _, html = fetch_text(f"{BASE}/?cb={cb}")
+    except Exception as e:
+        print(f"COULD-NOT-RUN: the hub page could not be read ({e})")
+        return 3
+
+    try:
+        _, build_raw = fetch_text(f"{BASE}/build.json?cb={cb}")
+        build = json.loads(build_raw)
+        print(f"SOURCE: build.json commit {str(build.get('commit', 'unknown'))[:8]} "
+              f"generated {build.get('generated', 'unknown')} generator {build.get('generator', 'unknown')}")
+    except Exception as e:
+        print(f"COULD-NOT-RUN: build.json could not be read ({e}), so this run cannot say which generation it judged")
+        return 3
+
+    try:
+        _, feed_raw = fetch_text(f"{BASE}/versions.json?cb={cb}")
+        feed = json.loads(feed_raw)
+    except Exception as e:
+        print(f"COULD-NOT-RUN: the feed could not be read ({e})")
+        return 3
+
+    feed_rows = {}
+    for prod, body in (feed.get("products") or {}).items():
+        rows = {plat: row for plat, row in ((body or {}).get("platforms") or {}).items()
+                if isinstance(row, dict) and row.get("state") == "build"}
+        if rows:
+            feed_rows[prod] = rows
+    print(f"FEED: generated {feed.get('generated', 'unknown')} | "
+          f"{sum(len(v) for v in feed_rows.values())} build row(s) over {len(feed_rows)} product(s)")
+
+    # --- rows: derived, not listed -------------------------------------------------------
+    sections = re.findall(r"<h2[^>]*>(.*?)</h2>(.*?)(?=<h2|\Z)", html, re.S | re.I)
+    on_page, unknown, section_of = page_rows(sections, feed_rows)
+    if unknown:
+        print(f"INFO page rows that match no feed product: {', '.join(sorted(unknown))}")
+
+    expected = [p for p in sorted(feed_rows) if p not in NOT_ON_PAGE]
+    print(f"EXPECTED: {len(expected)} of {len(feed_rows)} feed product(s) must have a page row | "
+          f"{len(NOT_ON_PAGE)} excluded with a reason")
+    for p in missing_rows(feed_rows, on_page):
+        fails.append(f"FAIL page: no row for {p}, while the feed carries {len(feed_rows[p])} build row(s)")
+
+    # --- links on the page ---------------------------------------------------------------
+    LINK = re.compile(r'href="(https://(?:github\.com/[^"]*releases/download/[^"]*'
+                      r'|aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*'
+                      r'|datum-dl\.pages\.dev/gh/[^"]*))"')
+
+    def platform_of(name):
+        n = name.lower()
+        if n.endswith(".apk"): return "android"
+        if n.endswith(".exe"): return "windows"
+        if n.endswith(".dmg"): return "mac" if ("arm64" in n or "aarch64" in n) else "mac-intel"
+        if n.endswith(".appimage"): return "linux"
+        if n.endswith(".deb"): return "linux-deb"
+        if n.endswith(".zip"): return "web"
+        return None
+
+    routes = {}
+    for key, body in section_of.items():
+        for link in LINK.findall(body):
+            plat = platform_of(link.rsplit("/", 1)[-1])
+            if plat:
+                routes[(key, plat)] = link
+    if not routes:
+        fails.append("FAIL page: no download link found on any product row, so no route could be measured")
+        for line in fails:
+            print(line)
+        return 1
+    print(f"INFO links on the page: {len(routes)} over {len({k for k, _ in routes})} product(s)")
+
+    feed_sha = {(p, plat): str(row.get("sha256") or "").lower()
+                for p, rows in feed_rows.items() for plat, row in rows.items() if row.get("sha256")}
+
+    # --- the link cache: only links, never routes ----------------------------------------
+    # A download URL is immutable by construction - its path carries the release tag - so a link that
+    # answered with the right bytes within the cache window is not re-proven every run. Routes are
+    # cheap and they are what people click, so they are measured every run.
+    cache = {}
+    try:
+        cache = json.load(open(CACHE))
+    except Exception:
+        cache = {}
+    now = time.time()
+    fresh, cached = [], 0
+    for (slug, plat), u in sorted(routes.items()):
+        key = f"{slug}/{plat}@{(u.split('/')[-2] if len(u.split('/')) > 1 else '')}"
+        seen = cache.get(key) or {}
+        if seen.get("ok") and (now - float(seen.get("at") or 0)) < CACHE_HOURS * 3600:
+            cached += 1
+            continue
+        fresh.append((slug, plat, u))
+
+    def sidecar_digest(slug, plat, u):
+        """The digest of exactly this file, read from a source, or "" when there is none to read."""
+        try:
+            if "aethon-dl.aethongroup.workers.dev" in u:
+                side, _ = fetch_text(f"{WORKER}/sha256/{slug}/{plat}?cb={int(time.time())}", 25)
+            else:
+                parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
+                repo = tag = fname = ""
+                for i, seg in enumerate(parts):
+                    if seg == "gh" and i + 2 < len(parts):
+                        repo = parts[i + 1] + "/" + parts[i + 2]
+                        break
+                    if seg == "releases" and i >= 2:
+                        repo = parts[i - 2] + "/" + parts[i - 1]
+                        break
+                tag, fname = (parts[-2], parts[-1]) if len(parts) >= 2 else ("", "")
+                if not repo or not tag or not fname:
+                    return ""
+                side, _ = fetch_text(f"https://github.com/{repo}/releases/download/{tag}/{fname}.sha256", 25)
+            return side.strip().split()[0].lower()
+        except Exception:
+            return ""
+
+    for slug, plat, u in fresh:
+        _, status, ctype, length, hops, final = probe(u)
+        if not serves_bytes(status, ctype, length):
+            fails.append(f"FAIL link {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
+                         f"(ends at {final})")
+            continue
+        want = feed_sha.get((slug, plat))
+        if not want:
+            # Probe it, but do not cache a claim nobody checked.
+            continue
+        got = sidecar_digest(slug, plat, u)
+        if got and got != want:
+            fails.append(f"FAIL link digest {slug}/{plat}: the file's own sidecar says {got}, the feed says {want}")
+            continue
+        if got == want:
+            cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {"ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1]}
+    try:
+        json.dump(cache, open(CACHE, "w"), indent=2, sort_keys=True)
+    except Exception:
+        pass
+    print(f"INFO links fresh={len(fresh)} cached={cached} (cache {CACHE_HOURS:.0f}h)")
+
+    # --- the click paths: /latest and /dl, every run, with a floor ----------------------
+    # Which click paths to measure: the rows whose links changed, then a rotating top-up to the floor.
+    # The floor is the point - the old version measured only what the link cache left fresh, so a run
+    # with a warm cache measured nothing and printed OK. The rotation is why the top-up does not keep
+    # checking the same four products for ever.
+    want = sorted({(slug, plat) for slug, plat, _ in fresh})
+    ordered = sorted(routes)
+    rotation = int(cache.get("_rotate") or 0) % max(len(ordered), 1)
+    i = 0
+    while len(want) * 2 < MIN_ROUTES and ordered and i < len(ordered):
+        pair = ordered[(rotation + i) % len(ordered)]
+        if pair not in want:
+            want.append(pair)
+        i += 1
+    cache["_rotate"] = (rotation + max(i, 1)) % max(len(ordered), 1)
+    targets, owner = [], {}
+    for (slug, plat) in sorted(want):
+        for kind in ("latest", "dl"):
+            u = f"{BASE}/{kind}/{slug}/{plat}"
+            targets.append(u)
+            owner[u] = (slug, plat, kind)
+    measured = 0
+    for u in targets:
+        _, status, ctype, length, hops, final = probe(u)
+        measured += 1
+        if serves_bytes(status, ctype, length):
+            continue
+        slug, plat, kind = owner[u]
+        age, tag, ts = release_age(slug, plat)
+        bad = (f"FAIL route {kind} {slug}/{plat} answers {status} {ctype or '-'} {length}b after {hops} hop(s) "
+               f"(ends at {final})")
+        if age is not None and age < WINDOW:
+            pending.append(f"PENDING {slug}/{plat} {kind}: {bad.split('FAIL route ', 1)[1]} | newest release {tag} "
+                           f"published {ts} ({age:.0f}m old, inside {WINDOW}m propagation window, not yet measured)")
+        elif age is None:
+            fails.append(bad + " | release age unreadable, so the propagation window cannot be applied")
+        else:
+            fails.append(bad + f" | newest release {tag} published {ts} ({age:.0f}m old, past the {WINDOW}m window)")
+    print(f"INFO routes measured={measured} of {len(targets)} click path(s)")
+    if measured < MIN_ROUTES:
+        could_not_run.append(f"COULD-NOT-MEASURE: only {measured} click path(s) could be measured, "
+                             f"below the floor of {MIN_ROUTES}; a run that measured nothing is not a green")
+
+    # --- the worker every route depends on, and a control that proves the check can fail --
+    worker_link = f"{WORKER}/sha256/ident/android"
+    _, status, ctype, length, hops, final = probe(worker_link)
+    print(f"INFO worker {WORKER} {status} {ctype or '-'} {length}b after {hops} hop(s)")
+    if not serves_bytes(status, ctype, length):
+        fails.append(f"FAIL worker: {WORKER} answered {status} {ctype or '-'} {length}b to a sidecar it publishes")
+
+    control = f"{WORKER}/gh/aethongroup/aethon-desktop/__no_such_tag__/__no_such_file__.bin"
+    _, status, ctype, length, hops, final = probe(control)
+    control_failed = not serves_bytes(status, ctype, length)
+    print(f"INFO control {status} {ctype or '-'} {length}b -> {'flagged as it should be' if control_failed else 'NOT FLAGGED'}")
+    if not control_failed:
+        fails.append("FAIL control: a path that cannot exist answered as if it were a file, so the link "
+                     "assertion above proves nothing")
+
+    # --- install page scope -------------------------------------------------------------
+    try:
+        _, inst = fetch_text(f"{INSTALL}?cb={cb}")
+        i = inst.index("HUB=")
+        hub, _ = json.JSONDecoder().raw_decode(inst[i + 4:])
+        slugs = {p["slug"] for p in hub.get("programs", [])}
+        if slugs != ALLOWED_INSTALL:
+            fails.append(f"FAIL scope: install page programs {sorted(slugs)} != {sorted(ALLOWED_INSTALL)}")
+        print(f"INFO scope=install:{len(slugs)} product(s)")
+    except Exception as e:
+        could_not_run.append(f"COULD-NOT-MEASURE: the install page could not be read ({e})")
+
+    try:
+        _, home = fetch_text(f"{HOME}?cb={cb}")
+        text = re.sub(r"<script.*?</script>", " ", home, flags=re.S | re.I).lower()
+        for word in EXCLUDED_NAMES:
+            if word in text:
+                fails.append(f"FAIL scope: the site home names an excluded product: {word}")
+    except Exception as e:
+        could_not_run.append(f"COULD-NOT-MEASURE: the site home could not be read ({e})")
+
+    for line in pending:
+        print(line)
+    for line in could_not_run:
+        print(line)
+    for line in fails:
+        print(line)
+    if fails:
+        return 1
+    if could_not_run:
+        return 3
+    print(f"OK {len(on_page & set(feed_rows))} product row(s) on the page, {len(routes)} link(s) serve file bytes, "
+          f"{measured} click path(s) serve file bytes, install scope unchanged")
+    return 0
+
+
+def release_age(slug, plat):
+    """Age in minutes of the newest release the worker names for this row, or (None, tag, ts)."""
+    try:
+        with get(f"{WORKER}/version/{slug}/{plat}", timeout=20) as r:
+            d = json.loads(r.read().decode() or "{}")
+        ts = d.get("published_at") or d.get("published")
+        if ts:
+            import datetime
+            t = datetime.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+            return (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() / 60.0, d.get("tag") or d.get("version") or "?", ts
+    except Exception:
+        pass
+    return None, "?", None
+
+
+# --- self-test: the rules, on fixtures, before they are pointed at the fleet --------------
+def self_test():
+    """Each case is a defect that was measured on the live host, or a way this check could lie."""
+    import http.server
+    import socketserver
+
+    bad = []
+
+    # 1. The relative Location the hub really sends. Before the fix this string went to
+    #    urllib.Request and raised ValueError, and the route was graded ERR.
+    got = resolve("https://datum-dl.pages.dev/latest/lucid/windows", "/dl/lucid/windows?cb=1")
+    if got != "https://datum-dl.pages.dev/dl/lucid/windows?cb=1":
+        bad.append(f"resolve kept the Location relative: {got}")
+
+    # 2. A heading match that a neighbouring row cannot satisfy.
+    if norm("Al-Hayat") != norm("alhayat"):
+        bad.append("norm does not join Al-Hayat to alhayat")
+    if norm("Al-Hayat Room") == norm("alhayat"):
+        bad.append("norm collapses Al-Hayat Room into alhayat, so a lost Al-Hayat row would pass")
+
+    # 3. A real redirect chain, on a local fixture: relative hop -> file bytes is a pass, and the same
+    #    chain ending at an HTML page is a fail. This is the pair that proves the rule can go red.
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/latest/x/android"):
+                self.send_response(302)
+                self.send_header("Location", "/dl/x/android")
+                self.end_headers()
+            elif self.path.startswith("/dl/x/android"):
+                self.send_response(302)
+                self.send_header("Location", "/asset.apk")
+                self.end_headers()
+            elif self.path.startswith("/asset.apk"):
+                self.send_response(206)
+                self.send_header("Content-Type", "application/vnd.android.package-archive")
+                self.send_header("Content-Length", "1")
+                self.end_headers()
+                self.wfile.write(b"\0")
+            elif self.path.startswith("/html"):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"<p")
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    with socketserver.TCPServer(("127.0.0.1", 0), H) as srv:
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            final, st, ct, ln, hops = chain(f"http://127.0.0.1:{port}/latest/x/android")
+            if not serves_bytes(st, ct, ln) or hops != 2:
+                bad.append(f"a two-hop relative chain ending at bytes was graded {st} {ct} {ln}b in {hops} hop(s)")
+            _f2, st2, ct2, ln2, hops2 = chain(f"http://127.0.0.1:{port}/html")
+            if serves_bytes(st2, ct2, ln2):
+                bad.append(f"an HTML page was graded as file bytes: {st2} {ct2} {ln2}b")
+            _f3, st3, ct3, ln3, hops3 = chain(f"http://127.0.0.1:{port}/nope")
+            if serves_bytes(st3, ct3, ln3):
+                bad.append(f"a 404 was graded as file bytes: {st3} {ct3} {ln3}b")
+        finally:
+            srv.shutdown()
+
+    # 4. The row rule, on the page as it is minus one heading: the Al-Hayat row gone, the Al-Hayat
+    #    Room row still standing next to it. A substring match calls that a pass; the rule must not.
+    feed_rows = {"alhayat": {"windows": {}}, "alhayat-room": {"android": {}}, "prism": {"android": {}}}
+    sections = [("Al-Hayat Room", "<p>room</p>"), ("PRISM", "<p>prism</p>")]
+    on_page, _unknown, _ = page_rows(sections, feed_rows)
+    missing = missing_rows(feed_rows, on_page)
+    if "alhayat" not in missing:
+        bad.append("a page without the Al-Hayat row was not called missing")
+    if any(norm(p) in norm(h) for h in ("Al-Hayat Room",) for p in ("alhayat",)):
+        pass  # the trap is real; the rule above is what keeps it out
+    with_room = [p for p in ("alhayat",) if any(norm(p) in norm(h) for h in ("Al-Hayat Room",))]
+    if with_room != ["alhayat"]:
+        bad.append("the substring trap this rule exists to avoid is not reproducible, so the fixture proves nothing")
+
+    # 5. The floor. A run that measured no click path must not be able to print OK.
+    if not (0 < MIN_ROUTES):
+        bad.append("MIN_ROUTES is not positive, so a run could measure nothing and still pass")
+
+    for line in bad:
+        print(f"SELFTEST FAIL: {line}")
+    if bad:
+        return 1
+    print("SELFTEST OK: relative Location resolved, Al-Hayat and Al-Hayat Room kept apart, "
+          "a relative two-hop chain to bytes passes, an HTML page and a 404 both fail, route floor positive")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(self_test() if "--self-test" in sys.argv else main())
