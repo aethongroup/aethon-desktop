@@ -1317,6 +1317,13 @@ jobs:
         # for when it counted the guard as a new refusal with no case behind it.
         run: |
           set -uo pipefail
+          # -e off, and that is the whole point of this step: every lint below is expected to exit 3, and
+          # the runner's default shell is `bash -e`, which killed this step at the first one. Measured
+          # 2026-12-16 on run 49685796258: the step printed nothing at all and the job ended "Process
+          # completed with exit code 3", so six assertions that all pass locally were reported as a red
+          # with no output. `out=$(...); got=$?` cannot survive -e - the assignment carries the command's
+          # status and the shell exits there, before `got` is ever set.
+          set +e
           stub=$(mktemp -d)
           printf 'raise ImportError("yaml is not installed")\n' > "$stub/yaml.py"
           rc=0
