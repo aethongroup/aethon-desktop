@@ -3426,3 +3426,15 @@ rollout - one sample measures the clock, not the thing. Sample until it answers 
 print how many samples it took. The count is what separates a measurement from a longer sleep: 200 after one
 sample says the path works, 200 after nine says the path works and is slow, and 404 after fifteen says it does
 not work.
+
+## A harness that reads a generated file reports on the generation step (measured 2026-12-16)
+
+ident-console's language test imports `../dist/worker.mjs`, which `build.mjs` writes. Applied the IDENT lane's
+provider-label patch, ran the test, and it failed on `af` with a diff that looked like a wrong pack: the bundle
+was the previous build, so the test was comparing a stale worker against the new packs. Rebuilding and running
+the same test printed "96 advertised packs answer anonymously and match the source".
+
+The rule: when a harness reads a generated artifact, the red says nothing until the generation step has run in
+the same pass. Run it there, or make the harness build what it reads. This is the single-sample lesson one step
+earlier: both are the instrument being wrong about a product that was fine, and both cost a false red that
+someone has to re-derive by hand.
