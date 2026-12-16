@@ -114,7 +114,9 @@ async function verifyRun(ctx, repo, row) {
        repository. It is not a pass - no run here proves it - and it is not the red the rule above was written
        for, which is a line that claims a workflow and names none. Named, with where the run actually is. */
     if (row.by === 'host-watch') {
-      return { unreadable: `recorded from the host by the surface watch at ${row.at || 'an unrecorded time'}, and its deploy run lives in ${row.deployed_from || 'another repository'}, which this repository's listener cannot see - the deployment is real and no run here proves it` };
+      /* Named, not "could not verify": there is no run here to verify, so borrowing the words of a failed
+         verification would describe something that never happened. */
+      return { named: `recorded from the host by the surface watch at ${row.at || 'an unrecorded time'}; its deploy run lives in ${row.deployed_from || 'another repository'}, which this repository's listener cannot see - the deployment is real and no run here proves it` };
     }
     return `the record line for ${row.deployment_id} names no run_id, so nothing proves a workflow made it`;
   }
@@ -256,6 +258,7 @@ async function checkSurface(ctx, s) {
     return { surface: s.surface, verdict: 'red', line: `${s.surface}: deployment ${host.id} was recorded from run ${row.run_id}, which concluded ${row.run_conclusion}${row.failed_step ? ` at "${row.failed_step}"` : ''} - it shipped, then the run failed, so nothing successful accounts for what is live` };
   }
   const why = await verifyRun(ctx, s.repo, row);
+  if (why && why.named) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${why.named}` };
   if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
   if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
   return { surface: s.surface, verdict: 'pass', line: `${s.surface}: deployment ${host.id} is recorded and run ${row.run_id} succeeded on ${String(row.commit || '').slice(0, 12)}` };
