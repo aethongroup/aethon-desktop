@@ -498,7 +498,7 @@ jobs:
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          npx electron-builder@25.1.8 --linux AppImage deb --publish never
+          npx electron-builder@26.18.0 --linux AppImage deb --publish never
           ls -la dist
           ls dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
           ls dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
@@ -963,7 +963,11 @@ jobs:
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          npx electron-builder@25.1.8 --win --publish never
+          # 26.18.0, not 25.1.8. The 25.1.8 NSIS multiUser.nsh does a fixed-length System::Call over a short
+          # heap string and crashes on roughly one in three true first installs on a clean machine, which is
+          # the fault every installer built before 2026-12-16 carries. The pin is on all three legs because a
+          # builder version is not a per-platform choice: one number, or the fleet has three of them.
+          npx electron-builder@26.18.0 --win --publish never
           ls -la dist
           ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
       - name: Read the installer back and prove what shipped
@@ -1343,7 +1347,7 @@ jobs:
           # No space before ${arch}: the macro brings its own separator, so "Nur 0.1.3 ${arch}" came out
           # as the volume "Nur 0.1.3 -arm64" - a name a person sees in Finder and reads as something
           # having gone wrong. "$PRODUCT $VERSION${arch}" gives "Nur 0.1.3-arm64".
-          npx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION\${arch}"
+          npx electron-builder@26.18.0 --mac --publish never --config.dmg.title="$PRODUCT $VERSION\${arch}"
           # The name to look for is the one electron-builder actually created. On 9 Dec the title
           # "$PRODUCT $VERSION ${arch}" produced the volumes "Nur 0.1.3 -x64" and "Nur 0.1.3 -arm64" -
           # the macro expands with a leading hyphen - so the detach below searched for a name nothing
