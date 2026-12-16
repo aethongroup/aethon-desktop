@@ -39,7 +39,7 @@ final class Splash {
         final ImageView mark = new ImageView(root.act);
         try {
             mark.setImageBitmap(BitmapFactory.decodeStream(
-                    root.act.getAssets().open("brand/alhayat-centre.png")));
+                    root.act.getAssets().open("brand/alhayat-mark.png")));
         } catch (Exception e) {
             /* no mark: the opening still runs, it just has nothing to show - never a fake shape */
         }

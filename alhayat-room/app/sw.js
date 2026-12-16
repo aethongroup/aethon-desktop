@@ -9,7 +9,7 @@
  */
 const VERSION = "__BUILD__";
 const CACHE = "alhayat-" + VERSION;
-const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./sim.js", "./code.js", "./icons/word.svg", "./icons/excel.svg", "./icons/powerpoint.svg", "./icons/access.svg", "./icons/outlook.svg", "./i18n.js", "./manifest.webmanifest", "./brand/alhayat-centre.png"];
+const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./content.js", "./sim.js", "./code.js", "./icons/word.svg", "./icons/excel.svg", "./icons/powerpoint.svg", "./icons/access.svg", "./icons/outlook.svg", "./i18n.js", "./manifest.webmanifest", "./brand/alhayat-mark.png"];
 
 self.addEventListener("install", (e) => {
   /* cache: "reload" so a fresh install never keeps a copy the HTTP cache still holds */
