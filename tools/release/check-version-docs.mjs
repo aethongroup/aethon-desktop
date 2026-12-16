@@ -82,6 +82,41 @@ function documentProblems(doc, got) {
   return problems;
 }
 
+/* A web row carries two kinds of number and they must not be compared to each other.
+   The product's version is a semver the deployed app reports about itself (PRISM 1.0.134); the build is a
+   commit-derived id that the tag and the zip's name carry (prism-web-v1a50dd0). Until 2026-12-16 this file
+   applied the artifact rule to both, so it demanded that a web document advertise a version parsed out of a
+   zip name - which failed five documents and then, when the generator was changed to satisfy it, broke
+   PRISM's ship, which compares the document's .version against the build id it just deployed. Both reds
+   were one mistake: two numbers treated as one.
+   What a web row owes, then, is each number checked against its own kind:
+     - the document's version equals the version the feed row carries, and that row's version is the app's
+       own when the app declares one (the generator says which through versionSource);
+     - the document's tag and file equal the row's, so the document describes the build the feed serves;
+     - the build id the row carries appears in the file's name, so the file a person downloads is the build
+       the document is about;
+     - and the file answers, which readAsset already settles. */
+function webDocumentProblems(doc, row) {
+  const problems = [];
+  const url = String((doc && (doc.apk || doc.url)) || '');
+  const file = String((doc && doc.file) || url.split('/').pop() || '');
+  const version = String((doc && (doc.versionName || doc.version)) || '');
+  const tag = String((doc && doc.tag) || '');
+  const rowVersion = String(row.version || '');
+  const rowTag = String(row.tag || '');
+  const rowFile = String(row.file || '');
+  const build = String(row.build || '').replace(/^v/, '');
+  if (version !== rowVersion) {
+    problems.push(`it advertises ${version || '<no version>'} while the feed row carries ${rowVersion || '<none>'} - a client comparing its own version against this document is being told a number the feed does not serve`);
+  }
+  if (tag && rowTag && tag !== rowTag) problems.push(`it names tag ${tag} while the feed row serves ${rowTag}`);
+  if (rowFile && file !== rowFile) problems.push(`it names file ${file} while the feed row serves ${rowFile}`);
+  if (build && file && !file.includes(build)) {
+    problems.push(`the row's build is ${build} and the file it names is ${file} - the file a person downloads is not the build this document describes`);
+  }
+  return problems;
+}
+
 async function readAsset(url) {
   // The size first, because it is one request and it settles most disagreements; the hash only when the
   // size agrees, so a 5 MB download happens once rather than on every run that could already tell.
@@ -243,8 +278,12 @@ for (const label of EXPECTED) {
     if (doc.apk || doc.url) {
       const assetUrl = doc.apk || doc.url;
       const got = await readAsset(assetUrl);
-      for (const problem of documentProblems(doc, got)) {
+      const problems = plat === 'web' ? webDocumentProblems(doc, row) : documentProblems(doc, got);
+      for (const problem of problems) {
         fails.push(`FAIL document ${label}/${plat}: ${problem}`);
+      }
+      if (got && got.error) {
+        fails.push(`FAIL document ${label}/${plat}: the file it names could not be read (${got.error}), so whether it is the bytes this document describes is unknown`);
       }
       if (!fails.some((f) => f.includes(`document ${label}/${plat}`))) {
         console.log(`document ${label}/${plat}: names ${served} and the file it names is that version, ${got.bytes} bytes hashing ${got.sha256.slice(0, 12)}...`);
