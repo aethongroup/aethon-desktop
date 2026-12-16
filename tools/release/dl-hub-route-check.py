@@ -69,6 +69,10 @@ MIN_ROUTES = int(os.environ.get("DL_MIN_ROUTES", "8"))
 # cache and reports nothing at all. With one, it stops before the knife, writes what it proved, and
 # says how much it covered - an incomplete run is a could-not-measure, never a green.
 DEADLINE = float(os.environ.get("DL_DEADLINE_SEC", "0") or 0)
+# One link, end to end, when the pass is not keeping what it sees: what it computed, what it
+# compared it against, and whether it wrote a cache entry. A silent "" from the sidecar read is
+# indistinguishable from a mismatch in the summary, and that ambiguity hid a dead pass once.
+TRACE = os.environ.get("DL_TRACE") == "1"
 STARTED = time.time()
 
 
@@ -81,6 +85,7 @@ ALLOWED_INSTALL = {"sentrix", "prism", "lucid", "eon"}
 EXCLUDED_NAMES = ["cortex", "forge", "redline", "almahdy", "al-mahdi"]
 
 fails, could_not_run, pending = [], [], []
+SIDECAR_ERRORS = []
 
 
 # --- shared sources of truth -------------------------------------------------------------
@@ -306,7 +311,7 @@ def main():
         """The digest of exactly this file, read from a source, or "" when there is none to read."""
         try:
             if "aethon-dl.aethongroup.workers.dev" in u:
-                side, _ = fetch_text(f"{WORKER}/sha256/{slug}/{plat}?cb={int(time.time())}", 25)
+                _, side = fetch_text(f"{WORKER}/sha256/{slug}/{plat}?cb={int(time.time())}", 25)
             else:
                 parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
                 repo = tag = fname = ""
@@ -320,13 +325,18 @@ def main():
                 tag, fname = (parts[-2], parts[-1]) if len(parts) >= 2 else ("", "")
                 if not repo or not tag or not fname:
                     return ""
-                side, _ = fetch_text(f"https://github.com/{repo}/releases/download/{tag}/{fname}.sha256", 25)
+                _, side = fetch_text(f"https://github.com/{repo}/releases/download/{tag}/{fname}.sha256", 25)
             return side.strip().split()[0].lower()
-        except Exception:
+        except Exception as e:
+            SIDECAR_ERRORS.append(f"{slug}/{plat}: {type(e).__name__}: {e}")
+            if TRACE:
+                print(f"TRACE   sidecar read raised {type(e).__name__}: {e}", flush=True)
             return ""
 
     stopped_at = None
     for slug, plat, u in fresh:
+        if TRACE:
+            print(f"TRACE link {slug}/{plat} {u}", flush=True)
         if out_of_time():
             stopped_at = f"links: {len(cache)} cached, stopping before {slug}/{plat} with {len(fresh)} fresh in this pass"
             break
@@ -336,15 +346,21 @@ def main():
                          f"(ends at {final})")
             continue
         want = feed_sha.get((slug, plat))
+        if TRACE:
+            print(f"TRACE   served {status} {ctype} {length}b in {hops} hop(s) | feed sha256 {want or '(none)'}", flush=True)
         if not want:
             # Probe it, but do not cache a claim nobody checked.
             continue
         got = sidecar_digest(slug, plat, u)
+        if TRACE:
+            print(f"TRACE   sidecar digest {got or '(nothing read)'} | {('equal' if got == want else 'differs')}", flush=True)
         if got and got != want:
             fails.append(f"FAIL link digest {slug}/{plat}: the file's own sidecar says {got}, the feed says {want}")
             continue
         if got == want:
             cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {"ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1]}
+            if TRACE:
+                print(f"TRACE   cache entry written, {len(cache)} held", flush=True)
             if len(cache) % 10 == 0:
                 # Incremental: a run stopped at a time cap keeps every link it proved, so the next run
                 # starts where this one stopped instead of re-probing the same prefix for ever.
@@ -448,6 +464,12 @@ def main():
     except Exception as e:
         could_not_run.append(f"COULD-NOT-MEASURE: the site home could not be read ({e})")
 
+    if SIDECAR_ERRORS:
+        # The digest pass returned "" for every row until 2026-12-16 and nothing said so: fetch_text hands
+        # back (status, body) and the caller unpacked it the other way round, so .strip() raised on an int
+        # and a bare except swallowed it. A read that fails is now counted and named.
+        could_not_run.append("COULD-NOT-MEASURE: %d row(s) had no readable sidecar, so their digest was not "
+                             "compared: %s" % (len(SIDECAR_ERRORS), "; ".join(SIDECAR_ERRORS[:3])))
     if stopped_at:
         # A run that stopped at its own budget has not measured the thing it exists to measure, and the
         # cache is the only part of it that carries forward. Saying so is the difference between a
