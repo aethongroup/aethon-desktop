@@ -416,6 +416,20 @@ public class MainActivity extends Activity {
 
         /* the push token, when Firebase is compiled in. Reflection because the class only
            exists once google-services.json is present, and the plain build has to stay green. */
+        /* The status strip's one device reading. -1 means "no answer", which the page draws as nothing
+           rather than as a full battery. */
+        @JavascriptInterface
+        public int batteryPct() {
+            try {
+                Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (b == null) return -1;
+                int level = b.getIntExtra("level", -1);
+                int scale = b.getIntExtra("scale", -1);
+                if (level < 0 || scale <= 0) return -1;
+                return Math.round(level * 100f / scale);
+            } catch (Throwable e) { return -1; }
+        }
+
         @JavascriptInterface
         public int versionCode() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Throwable e) { return 0; }
@@ -440,6 +454,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* Nothing installs unless a person pressed the button. The page arms this from the click itself,
+           and installUpdate refuses anything that was not armed within the last minute - so a page that
+           decides on its own to install, or a stale banner that survives a relaunch, cannot replace the
+           app. The window is short because an armed install that waits is not a press any more. */
+        private long armedAt = 0;
+
+        @JavascriptInterface
+        public void armUpdate() { armedAt = System.currentTimeMillis(); }
+
+        @JavascriptInterface
+        public boolean isArmed() { return System.currentTimeMillis() - armedAt < 60000; }
+
         @JavascriptInterface
         public void checkUpdate(final String feedUrl) {
             new Thread(new Runnable() {
@@ -449,6 +475,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void installUpdate(final String url, final String sha, final long size, final String name) {
+            if (!isArmed()) {
+                MainActivity.js("window.__upd&&window.__upd('failed','install','notarmed')");
+                return;
+            }
+            armedAt = 0;
             MainActivity.this.runOnUiThread(new Runnable() {
                 @Override public void run() { Updater.request(MainActivity.this, url, sha, size, name); }
             });

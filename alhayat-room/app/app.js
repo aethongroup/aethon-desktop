@@ -263,6 +263,19 @@ function clock() {
   const m = String(d.getMinutes()).padStart(2, "0");
   document.getElementById("clock").textContent = `${h}:${m}`;
 }
+/* The battery, from the device through the shell. If the shell cannot answer, nothing is drawn: an
+   icon that is always 76% full is not a reading, it is a decoration that looks like one. */
+function battery() {
+  const el = document.getElementById("bat");
+  const fill = document.getElementById("batFill");
+  if (!el || !fill) return;
+  const nat = nativeUpd();
+  let pct = -1;
+  try { pct = nat && typeof nat.batteryPct === "function" ? Number(nat.batteryPct()) : -1; } catch { pct = -1; }
+  if (!(pct >= 0)) { el.hidden = true; return; }
+  el.hidden = false;
+  fill.style.width = Math.max(2, Math.min(100, pct)) + "%";
+}
 function nav() {
   const items = [
     ["room", I.room, "nav_room"],
@@ -482,8 +495,7 @@ function viewRoom() {
       <div class="cl"><span class="ln">2</span><span class="ct"><span class="k">for</span> (<span class="k">let</span> i = <span class="num">1</span>; i &lt;= n; i++) {</span></div>
       <div class="cl"><span class="ln">3</span><span class="ct">  console.<span class="fn">log</span>(i * i);</span></div>
       <div class="cl"><span class="ln">4</span><span class="ct">}</span></div>
-      <div class="typing"><span class="tdot"></span>${t("typing")}</div>
-    </div>
+      </div>
   </section>
   <section class="expl"><span class="lbl">${t("explain")}</span>
     <p dir="auto">${(window.EXPLAIN ? window.EXPLAIN.explain("const n = 5;\nfor (let i = 1; i <= n; i++) {\n  console.log(i * i);\n}", "javascript", state.lang).summary : "")}</p></section>
@@ -1437,7 +1449,9 @@ async function applyUpdate() {
     state.updateState = "applying";
     const b = document.querySelector("#bannerSlot .go");
     if (b) b.textContent = t("updating");
-    try { nat.installUpdate(f.apk, f.sha256, f.size, f.version || ""); }
+    /* the press is what authorises this: the shell refuses an install that was not armed from a click
+       within the last minute, so nothing can replace the app on its own */
+    try { if (typeof nat.armUpdate === "function") nat.armUpdate(); nat.installUpdate(f.apk, f.sha256, f.size, f.version || ""); }
     catch { state.updateState = "idle"; state.banner = null; toast(t("update_fail")); drawBanner(); }
     return;
   }
@@ -1514,6 +1528,7 @@ function toast(msg) {
 function boot() {
   if (location.hash) state.route = location.hash.replace(/^#\//, "") || "room";
   clock(); setInterval(clock, 20000);
+  battery(); setInterval(battery, 60000);
   const savedView = state.view[sectionOf(state.route)];
   if (savedView && savedView.route === state.route) pendingScroll = savedView.scroll || 0;   // a reload lands where he was
   render();
