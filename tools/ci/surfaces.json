@@ -2,6 +2,10 @@
   "why": "Every surface this fleet serves from Cloudflare Pages, and the repository that owns it. The provenance check reads the host and then reads the owner's deployment record; a surface missing from this file is a surface nothing watches, so a new surface is added here in the commit that creates it.",
   "account_env": "CLOUDFLARE_ACCOUNT_ID",
   "record_default": "tools/ci/surface-deployments.jsonl",
+  "control": {
+    "route": "https://datumhq.pages.dev/version.json",
+    "why": "The independent route assert-pages-api.sh asks when a target answers HTML or 404, so a Functions outage on the whole account cannot be read as a deployment that carried no bundle. It lives here rather than in a repository variable because a value the gate cannot run without should be reviewable in a diff: until 2026-12-16 it was a variable, and the al-Mahdy gate store run 49848350129 could not measure anything at all because nobody had typed it into a settings page. datumhq is deployed from aethongroup/site-datum, not from this repository, and it answers a JSON version document, so it is a route this fleet's own deploys do not move. ASSERT_PAGES_API_CONTROL overrides it for a run that needs a different control."
+  },
   "surfaces": [
     {
       "surface": "datum-dl",

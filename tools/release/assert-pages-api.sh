@@ -83,9 +83,11 @@ PY
     *"CANNOT MEASURE"*"content-type"*"bytes"*) echo "PASS self-test: the could-not-measure names its measurements" ;;
     *) echo "FAIL self-test: the could-not-measure sentence does not print what it measured"; printf '%s\n' "$out" | sed 's/^/    /'; fails=$((fails+1)) ;;
   esac
-  # The refusal has to fire, or the requirement is a sentence. Unset here on purpose: a runner that
-  # happened to export the variable would otherwise make this case pass without the code that matters.
-  got=0; out=$(env -u ASSERT_PAGES_API_CONTROL bash "$0" "http://127.0.0.1:$DATA" /probe 2>&1) || got=$?
+  # The refusal has to fire, or the requirement is a sentence. Unset here on purpose, and pointed at a file
+  # with no control entry, because the route now lives in tools/ci/surfaces.json: a runner that happened to
+  # export the variable, or a reader that quietly fell back to the repo's entry, would otherwise make this case
+  # pass without the code that matters.
+  got=0; out=$(env -u ASSERT_PAGES_API_CONTROL ASSERT_PAGES_API_CONTROL_FILE=/dev/null bash "$0" "http://127.0.0.1:$DATA" /probe 2>&1) || got=$?
   if [ "$got" = 3 ]; then
     case "$out" in
       *ASSERT_PAGES_API_CONTROL*) echo "PASS self-test: no control declared is a COULD NOT RUN that names the variable (exit 3)" ;;
@@ -111,12 +113,27 @@ APIPATH=${2:?usage: assert-pages-api.sh <base-url> <api-path> [--expect-json] [-
 shift 2
 EXPECT_JSON=""
 # An independent route on the same account: if this one cannot answer as data, no Function on the
-# account can, and the target's HTML says nothing about the deployment. The route is a fact about the
-# account, so it is declared once as the repository variable ASSERT_PAGES_API_CONTROL and each caller
-# passes that reference; a literal here was the same address in seven workflows, and seven copies of a
-# literal is what goes stale when an account moves. No default: a plausible route nobody named would
-# be reported as a measurement of the account, which is the fault this gate exists to catch. A caller
-# that genuinely has no independent route says so out loud with --no-control and loses the distinction.
+# account can, and the target's HTML says nothing about the deployment.
+#
+# Where the route lives, decided 2026-12-16: in the repository, not in the account's settings. It was a
+# repository variable only, and the consequence was a gate that could not run at all until a person typed a
+# value into a settings page - the same defect as a hand-stamped id one level up, because a value the fleet
+# cannot work without should be reviewable in a diff. tools/ci/surfaces.json carries it under "control", with
+# the reason beside it; ASSERT_PAGES_API_CONTROL stays as the override for a run that needs a different control,
+# and ASSERT_PAGES_API_CONTROL_FILE as the way a test can point the reader at a file with no entry. A caller that
+# genuinely has no independent route says so with --no-control and loses the distinction.
+CONTROL_FILE="${ASSERT_PAGES_API_CONTROL_FILE:-$(dirname "$0")/../ci/surfaces.json}"
+if [ -z "${ASSERT_PAGES_API_CONTROL:-}" ] && [ -f "$CONTROL_FILE" ]; then
+  ASSERT_PAGES_API_CONTROL=$(python3 - "$CONTROL_FILE" <<'PYCONTROL' 2>/dev/null
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+    print(((d.get("control") or {}).get("route") or "").strip())
+except Exception:
+    print("")
+PYCONTROL
+)
+fi
 CONTROL="${ASSERT_PAGES_API_CONTROL:-}"
 NO_CONTROL=0
 while [ $# -gt 0 ]; do
@@ -133,7 +150,7 @@ done
 # as a red on the deployment. Refuse instead of guessing, and name the variable so the reader knows
 # what to set.
 if [ -z "$CONTROL" ] && [ "$NO_CONTROL" = 0 ]; then
-  echo "COULD-NOT-RUN: ASSERT_PAGES_API_CONTROL is not set, and without an independent route on the same account this gate cannot tell an account-wide outage from a missing Functions bundle - the target's 404 or HTML page is the same bytes either way. Set ASSERT_PAGES_API_CONTROL (repository variable) to a route on that account that answers as data, or pass --control <url>, or pass --no-control to grade the path alone and accept that it cannot make that distinction." >&2
+  echo "COULD-NOT-RUN: no control route was read - tools/ci/surfaces.json has no control.route (or the file is not there, or ASSERT_PAGES_API_CONTROL overrides it with something empty), and without an independent route on the same account this gate cannot tell an account-wide outage from a missing Functions bundle: the target's 404 or HTML page is the same bytes either way. Put the route in tools/ci/surfaces.json under control.route with the reason beside it, or pass --control <url>, or pass --no-control to grade the path alone and accept that it cannot make that distinction." >&2
   exit 3
 fi
 URL="${BASE%/}/${APIPATH#/}"
