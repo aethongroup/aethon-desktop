@@ -61,6 +61,50 @@ def frame_stats(path):
     return (a * 255.0, b * 255.0, c * 255.0, s * 255.0)
 
 
+def log_has_first_frame(log_file):
+    """Did the app itself report a first frame? That is what separates "the app never came to the front"
+    from "it came to the front and this criterion could not see its cover"."""
+    try:
+        with open(log_file) as fh:
+            for line in fh:
+                if 'firstframe ms=' in line or 'pagepaint ms=' in line:
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+def classify(stats, flat, log_has_ff):
+    """None when the recording shows a launch surface; otherwise the line that names which of the three
+    findings this is. Before this, a broken recorder, an app that never came to the front, and a cover
+    that is not drawn on this device all printed the same sentence, so the reader could not tell a
+    broken instrument from a broken launch."""
+    if len({tuple(round(v, 1) for v in s[:3]) for s in stats}) == 1:
+        return ('COULD-NOT-RUN - all %d frames carry the same top strip, so nothing on screen changed '
+                'during the recording. This is the recorder, not the app: an empty or frozen capture '
+                'cannot say whether the launch surface appeared' % len(stats))
+    app = None
+    for i in range(len(flat) - 1):
+        if flat[i] and flat[i + 1]:
+            app = i
+            break
+    if app is not None:
+        return None
+    first, last = stats[0][:3], stats[-1][:3]
+    same_ends = all(abs(first[k] - last[k]) < 6 for k in range(3))
+    changed = len({tuple(round(v, 1) for v in s[:3]) for s in stats}) > 2
+    if log_has_ff and changed:
+        return ('COULD-NOT-RUN - the app reported its own first frame in the log and the screen changed, '
+                'but no frame shows the flat top strip this criterion reads as the cover. The cover is not '
+                'being drawn on this device; the launch itself did happen')
+    if same_ends or not changed:
+        return ('COULD-NOT-RUN - the first and last frames carry the same top strip, so the screen never '
+                'settled anywhere else: the app never came to the front and nothing about a launch was '
+                'measured. This names the launch, not the cover')
+    return ('COULD-NOT-RUN - the screen changed but never showed a run of frames with a flat top strip, '
+            'so which frame is the launch surface could not be settled')
+
+
 def main(frames_dir, pts_file, log_file, evidence=None):
     pts = []
     with open(pts_file) as fh:
@@ -92,15 +136,15 @@ def main(frames_dir, pts_file, log_file, evidence=None):
     flat = [s[3] < FLAT_STD for s in stats]
     # The app's first frame: the first flat top strip that is followed by another one. The launcher
     # and its transition are not flat there, and a single flat frame between them is not a surface.
+    why = classify(stats, flat, log_has_first_frame(log_file))
+    if why is not None:
+        print('record: ' + why)
+        return 3
     app = None
     for i in range(n - 1):
         if flat[i] and flat[i + 1]:
             app = i
             break
-    if app is None:
-        print('record: COULD-NOT-RUN - no run of frames with a flat top strip, so the launch surface '
-              'never appeared in this recording')
-        return 3
     page = None
     for i in range(app, n):
         if not flat[i]:
