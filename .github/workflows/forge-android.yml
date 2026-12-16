@@ -1,7 +1,10 @@
 name: FORGE Android build, gate and publish
-# FORGE on Android: the Forge web app (forge-desk-src/app) packaged inside the
-# APK and served from the app's own assets, with the page's device-access rows
-# mapped to the real Android permissions.
+# FORGE on Android: the Forge web app packaged inside the APK and served from the
+# app's own assets, with the page's device-access rows mapped to the real Android
+# permissions. The web app in the APK is the payload's web asset, built from
+# aethongroup/forge's public/ (products.json web.from) - not from any copy of an
+# app inside aethon-desktop. The payload manifest names that tree, its ref, the
+# page commit and the derived build id, and this run reads them back below.
 #
 # Permissions: the web app's ceiling. As of 2026-12-15 the page's device-access
 # card offers two rows, clipboard and persistent storage, and both are browser
