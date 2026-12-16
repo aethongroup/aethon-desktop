@@ -112,6 +112,10 @@ class Proof:
         self.out = outdir
         os.makedirs(outdir, exist_ok=True)
         self.rows = []
+        # Every press and the rule that answered it. A press that succeeds on a near-match ("Templates 12" by
+        # the short-tail rule) can walk the run into the wrong screen, and a verdict about the wrong screen is
+        # worse than a refusal - so the rule is recorded, not just the fact that a click happened.
+        self.press_log = []
 
     def adb(self, cmd, check=False):
         return self.f.sh(cmd, check=check)
@@ -354,6 +358,8 @@ def _main():
         called "Run here", and reported four steps the app had never been asked for."""
         r = wv.press(sock, label)
         print("  press %-28r -> %s" % (label, r))
+        if isinstance(r, dict) and r.get("ok"):
+            p.press_log.append((label, r.get("rule", "unstated")))
         if not (isinstance(r, dict) and r.get("ok")):
             # A refusal has to say what the page did show, or the next run is another guess. The 18:26 run
             # named the missing label and nothing else; the page's own text is one call away and is what
