@@ -209,11 +209,15 @@ jobs:
           esac
 
       - name: Deploy the product to the gate project
+        # Run from the product's own directory, as its script expects: deploy.sh invokes gate/ and
+        # buildstamp.py by relative path, so a caller standing anywhere else gets "MODULE_NOT_FOUND"
+        # dressed up as "a line in the built tree looks like a half-finished edit".
+        working-directory: almahdy-store-src
         env:
           TOK: ${{ env.TOK }}
         run: |
           set -e
-          PROJECT=almahdy-store-gate D=/tmp/dist bash almahdy-store-src/deploy.sh --publish
+          PROJECT=almahdy-store-gate D=/tmp/dist bash deploy.sh --publish
 
       - name: Seed its owner, which is the fixture the gate signs in as
         env:
