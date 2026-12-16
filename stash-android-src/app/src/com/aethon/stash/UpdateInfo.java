@@ -8,4 +8,6 @@ public final class UpdateInfo {
     public String notes = "";
     public String sha256 = "";
     public long size;
+    /** Set when the release is newer but none of its assets can install on this device. Not an update. */
+    public String refusal = "";
 }

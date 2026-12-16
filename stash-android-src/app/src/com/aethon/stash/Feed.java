@@ -17,15 +17,94 @@ public final class Feed {
 
     /** Newest acceptable update, or null when the installed build is already the newest. */
     public static UpdateInfo pick(String body, String tagPrefix, String installedVersionName, int installedVersionCode) {
+        return pick(body, tagPrefix, installedVersionName, installedVersionCode, null);
+    }
+
+    /**
+     * The same question, asked for a device whose ABIs are known.
+     *
+     * The channel names one APK as the update and may carry a universal one beside it. An APK whose
+     * libraries are for another processor installs nowhere: the download passes the sha256, size and
+     * versionCode checks and Android refuses the package afterwards, so the person is told there is an
+     * update and then shown "App not installed" with no reason. So the asset is chosen before the download,
+     * against the ABIs this device actually reports, and when none of the release's assets fits, the answer
+     * says so in words instead of offering a package that cannot install.
+     *
+     * deviceAbis null means "assume the primary asset installs" - the behaviour of every caller before this,
+     * kept for the release-list form where the choice is not made here.
+     */
+    public static UpdateInfo pick(String body, String tagPrefix, String installedVersionName, int installedVersionCode,
+                                  String[] deviceAbis) {
         if (body == null) return null;
         String s = body.trim();
         if (s.length() == 0) return null;
         try {
             if (s.charAt(0) == '[') return fromList(new JSONArray(s), tagPrefix, installedVersionCode);
-            return fromFlat(new JSONObject(s), installedVersionCode);
+            return fromFlat(new JSONObject(s), installedVersionCode, deviceAbis);
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /** Whether an asset entry can be downloaded and verified at all: https, a real sha256, a size. */
+    static boolean usableAsset(JSONObject a) {
+        if (a == null) return false;
+        String url = a.optString("url", "");
+        if (url == null || !url.startsWith("https://")) return false;
+        if (!Verify.validHash(a.optString("sha256", ""))) return false;
+        return a.optLong("size", 0) > 0;
+    }
+
+    static boolean has(String[] abis, String want) {
+        if (abis == null) return false;
+        for (int i = 0; i < abis.length; i++) if (want.equals(abis[i])) return true;
+        return false;
+    }
+
+    static String join(String[] abis) {
+        if (abis == null || abis.length == 0) return "none reported";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < abis.length; i++) { if (i > 0) b.append(", "); b.append(abis[i]); }
+        return b.toString();
+    }
+
+    static String basename(String url) {
+        if (url == null) return "";
+        int i = url.lastIndexOf('/');
+        return i < 0 ? url : url.substring(i + 1);
+    }
+
+    /**
+     * The asset this device can install, or null. The rule, with no Android in it so it can be tested:
+     * a device that reports arm64-v8a takes the primary asset; a 32-bit ARM device takes the universal one
+     * when the channel carries a usable one; a device that reports neither ARM ABI fits no asset this
+     * release carries, and that is said rather than guessed.
+     */
+    static JSONObject assetFor(String[] deviceAbis, JSONObject flat) {
+        if (deviceAbis == null) return flat;
+        if (has(deviceAbis, "arm64-v8a")) return flat;
+        if (has(deviceAbis, "armeabi-v7a") || has(deviceAbis, "armeabi")) {
+            JSONObject uni = flat.optJSONObject("universal");
+            return usableAsset(uni) ? uni : null;
+        }
+        return null;
+    }
+
+    /** Why no asset fits, naming what the device reports and what the release carries. */
+    static String whyNoAsset(String[] deviceAbis, JSONObject flat) {
+        JSONObject uni = flat.optJSONObject("universal");
+        String primary = basename(flat.optString("url", ""));
+        String carries = "the primary asset is " + (primary.length() > 0 ? primary : "unnamed")
+                + " (arm64-v8a only)"
+                + (usableAsset(uni)
+                    ? ", the universal asset is " + uni.optString("name", basename(uni.optString("url", "")))
+                    : ", and this release carries no usable universal asset");
+        boolean arm32 = has(deviceAbis, "armeabi-v7a") || has(deviceAbis, "armeabi");
+        if (arm32) {
+            return "this device reports " + join(deviceAbis) + ", which is 32-bit ARM, and " + carries;
+        }
+        return "this device reports " + join(deviceAbis) + ", which is neither arm64-v8a nor armeabi-v7a, so no "
+                + "asset this release carries can install on it: " + carries;
     }
 
     private static UpdateInfo fromList(JSONArray arr, String tagPrefix, int installedCode) {
@@ -76,18 +155,25 @@ public final class Feed {
     }
 
     /** A flat feed of one object, for a channel that is a file rather than a release list. */
-    private static UpdateInfo fromFlat(JSONObject o, int installedCode) {
+    private static UpdateInfo fromFlat(JSONObject o, int installedCode, String[] deviceAbis) {
         UpdateInfo u = new UpdateInfo();
         u.versionCode = o.optInt("versionCode", 0);
         u.versionName = o.optString("versionName", "");
-        u.url = o.optString("url", "");
         u.notes = trim(o.optString("notes", ""));
-        u.sha256 = o.optString("sha256", "");
-        u.size = o.optLong("size", 0);
+        if (!Verify.newer(u.versionCode, installedCode)) return null;
+        JSONObject asset = assetFor(deviceAbis, o);
+        if (asset == null) {
+            // Nothing this release carries can install here. Not an update, and not silence either: the
+            // caller reports this sentence instead of offering a package Android will refuse.
+            u.refusal = whyNoAsset(deviceAbis, o);
+            return u;
+        }
+        u.url = asset.optString("url", "");
+        u.sha256 = asset.optString("sha256", "");
+        u.size = asset.optLong("size", 0);
         if (!Verify.validHash(u.sha256)) return null;
         if (u.size <= 0) return null;
         if (u.url == null || !u.url.startsWith("https://")) return null;
-        if (!Verify.newer(u.versionCode, installedCode)) return null;
         return u;
     }
 

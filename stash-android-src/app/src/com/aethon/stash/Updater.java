@@ -83,6 +83,15 @@ public final class Updater {
         UpdateException(int reason, String m) { super(m); this.reason = reason; }
     }
 
+    /** The ABIs this phone reports, so the asset that installs here is the one that gets offered. */
+    static String[] deviceAbis() {
+        try {
+            return android.os.Build.SUPPORTED_ABIS;
+        } catch (Throwable t) {
+            return new String[0];
+        }
+    }
+
     public static int currentVersionCode(Context c) {
         try {
             PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
@@ -119,7 +128,7 @@ public final class Updater {
                 else {
                     String body = getJson(feedUrl);
                     if (body == null) { why = "update.json unreadable"; }
-                    else { feedBody = body; found = Feed.pick(body, TAG_PREFIX, localName, local); }
+                    else { feedBody = body; found = Feed.pick(body, TAG_PREFIX, localName, local, deviceAbis()); }
                 }
             }
         } catch (HttpError e) {
@@ -134,7 +143,14 @@ public final class Updater {
         } catch (Throwable t) {
             why = String.valueOf(t);
         }
-        if (found != null) {
+        if (found != null && found.refusal.length() > 0) {
+            // The release is newer, and none of its assets installs on this device. Reported as a failure
+            // that names the reason, because an update offered and then refused by the installer is the
+            // person seeing "App not installed" with nothing to go on.
+            r.status = FAILED;
+            r.detail = found.refusal;
+            Log.i(TAG, "update not offered: " + found.refusal);
+        } else if (found != null) {
             r.status = AVAILABLE;
             r.update = found;
             r.detail = "found " + found.versionName + " code " + found.versionCode;

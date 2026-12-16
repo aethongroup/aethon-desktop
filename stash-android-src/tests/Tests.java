@@ -535,6 +535,40 @@ public class Tests {
         ok("delete-refuses-a-missing-file", !Library.delete(new java.io.File(dl, "not-there.mp4")), "a missing file reported success");
         inSub.delete(); sub.delete(); dl.delete();
 
+        // 16. the channel's asset is chosen against the ABIs this device reports
+        // The updater used to hand every device the arm64-only asset: the download passed the sha256, size
+        // and versionCode checks and Android then refused the package, so a 32-bit phone was told there was
+        // an update and then shown "App not installed". Three answers, and the third one says no build fits.
+        String abiShaA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        String abiShaB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        String abiFeed = "{\"versionCode\":10105,\"versionName\":\"1.1.5\","
+                + "\"url\":\"https://github.com/x/stash.apk\",\"sha256\":\"" + abiShaA + "\",\"size\":55786495,"
+                + "\"universal\":{\"name\":\"stash-arm.apk\",\"url\":\"https://github.com/x/stash-arm.apk\","
+                + "\"sha256\":\"" + abiShaB + "\",\"size\":99274177}}";
+        UpdateInfo abi64 = Feed.pick(abiFeed, "stash-android-v", "1.1.0", 10100, new String[]{"arm64-v8a", "armeabi-v7a"});
+        ok("abi-64-bit-gets-the-primary", abi64 != null && abi64.url.endsWith("stash.apk") && abiShaA.equals(abi64.sha256)
+                && abi64.size == 55786495L && abi64.refusal.length() == 0, "a 64-bit device did not get the primary asset");
+        UpdateInfo abi32 = Feed.pick(abiFeed, "stash-android-v", "1.1.0", 10100, new String[]{"armeabi-v7a", "armeabi"});
+        ok("abi-32-bit-gets-the-universal", abi32 != null && abi32.url.endsWith("stash-arm.apk") && abiShaB.equals(abi32.sha256)
+                && abi32.size == 99274177L && abi32.refusal.length() == 0, "a 32-bit device did not get the universal asset");
+        UpdateInfo abiNone = Feed.pick(abiFeed, "stash-android-v", "1.1.0", 10100, new String[]{"x86_64", "x86"});
+        ok("abi-in-neither-says-so", abiNone != null && abiNone.url.length() == 0 && abiNone.refusal.length() > 0,
+                "a device whose ABI is in neither asset was not refused");
+        ok("abi-in-neither-names-the-device", abiNone != null && abiNone.refusal.contains("x86_64"),
+                "the refusal does not name the ABIs the device reports");
+        ok("abi-in-neither-names-the-assets", abiNone != null && abiNone.refusal.contains("stash.apk") && abiNone.refusal.contains("stash-arm.apk"),
+                "the refusal does not name what the release carries");
+        String abiNoUniFeed = "{\"versionCode\":10105,\"versionName\":\"1.1.5\",\"url\":\"https://github.com/x/stash.apk\","
+                + "\"sha256\":\"" + abiShaA + "\",\"size\":55786495}";
+        UpdateInfo abi32NoUni = Feed.pick(abiNoUniFeed, "stash-android-v", "1.1.0", 10100, new String[]{"armeabi-v7a"});
+        ok("abi-32-bit-with-no-universal-refused", abi32NoUni != null && abi32NoUni.url.length() == 0
+                && abi32NoUni.refusal.contains("no usable universal asset"), "a 32-bit device with no universal asset was offered the arm64 one");
+        UpdateInfo abiUnknown = Feed.pick(abiFeed, "stash-android-v", "1.1.0", 10100, null);
+        ok("abi-unknown-keeps-the-old-answer", abiUnknown != null && abiUnknown.url.endsWith("stash.apk") && abiUnknown.refusal.length() == 0,
+                "with no ABI information the primary asset is no longer the answer");
+        UpdateInfo abiOlder = Feed.pick(abiFeed, "stash-android-v", "1.1.5", 10105, new String[]{"x86_64"});
+        ok("abi-older-feed-is-not-an-update", abiOlder == null, "an older feed was reported as something other than no update");
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }
