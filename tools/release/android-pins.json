@@ -1,0 +1,51 @@
+{
+  "_note": "Seeded 2026-12-16 from the live feed after a sandbox reset destroyed /downloads/watch/pins.json, which held the capture pins and the record of which APK each screenshot set came from. Every entry is mode newest until main confirms which APK a listing ships; a capture pin needs its tag and digest recorded here or it guards nothing.",
+  "seeded_at": "2026-12-16T10:44:53.927Z",
+  "pins": {
+    "alhayat": {
+      "mode": "newest"
+    },
+    "alhayat-room": {
+      "mode": "newest"
+    },
+    "almahdy": {
+      "mode": "newest"
+    },
+    "cortex": {
+      "mode": "newest"
+    },
+    "cortex-full": {
+      "mode": "newest"
+    },
+    "eon": {
+      "mode": "newest"
+    },
+    "ferry": {
+      "mode": "newest"
+    },
+    "forge": {
+      "mode": "newest"
+    },
+    "ident": {
+      "mode": "newest"
+    },
+    "lucid": {
+      "mode": "newest"
+    },
+    "nur": {
+      "mode": "newest"
+    },
+    "orion": {
+      "mode": "newest"
+    },
+    "prism": {
+      "mode": "newest"
+    },
+    "redline": {
+      "mode": "newest"
+    },
+    "stash": {
+      "mode": "newest"
+    }
+  }
+}
