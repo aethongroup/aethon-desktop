@@ -3380,3 +3380,16 @@ print the measured delta per channel in the row, and compare against the shifted
 in a script is the same trap as a regex - it describes the world at the moment somebody measured it, and quietly
 absorbs the next error. The delta has to be measured and printed every run, so that when the path changes under
 it the row says so instead of hiding it.
+
+## "Declares the variable" is not "uses the mechanism" (measured 2026-12-16)
+
+AL-HAYAT was read as converted because a grep for the inset variables found them: `--inset-top`,
+`--inset-right`, `--inset-bottom`, declared once from `env(safe-area-inset-*)` at app.html:89-91. It is not
+converted. It applies them as padding inside the box - `.topbar { padding-top: calc(10px + var(--inset-top)) }`,
+`#screen-room { padding-top: var(--inset-top) }` - which is exactly the shape the ORION fix replaced, because a
+box that starts at the edge and pads inward still draws its background under the status bar.
+
+The rule that follows: a grep answers the question it was asked, and the question here is not "is the variable
+there" but "does the box move". The test for the mechanism is a simulated inset that moves the bar and the work
+area by exactly the inset with their gaps unchanged, and a bottom control that rises by exactly the gesture
+inset - the same measurement ORION was proved with. Anything less is a name, and a name is not a mechanism.
