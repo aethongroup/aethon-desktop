@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       link_fault:
-        description: 'none, transient (first row fails its first attempt, must be retried and pass), mismatch (first row answers 404, must fail at once) or shortread (first row answers 200 and its body ends at 11,861,593 of 103,615,031 bytes, must be could-not-measure, never a size mismatch)'
+        description: 'none, transient (first row fails its first attempt, must be retried and pass), mismatch (first row answers 404, must fail at once) shortread (first row answers 200 and its body ends at 11,861,593 of 103,615,031 bytes, must be could-not-measure, never a size mismatch), routebytes (the sampled route names the tag the row names and serves different bytes, must fail naming both digests) or routetag (the sampled route names a different tag, must read as a wait, not a defect)'
         required: false
         default: 'none'
         type: string

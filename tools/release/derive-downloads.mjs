@@ -88,6 +88,43 @@ async function readBodyAndHash(body, declaredLength = null) {
   return { gotLen, gotSha: h.digest('hex'), error: '' };
 }
 
+/* WHAT A ROUTE ACTUALLY HANDS BACK, hashed. The link check reads the URL the row names, which since 2026-12-13 is
+   the release asset on github.com; nothing between deploys ever read what /latest/<product>/<os> serves. That is
+   the address an installed app calls, so it is the one whose bytes matter. Measured 2026-12-16: /latest/forge/android
+   still redirected to forge-android-v1.0.42 minutes after 1.0.44 published, and because both releases are exactly
+   3,209,839 bytes, a size comparison called them the same file while their digests differed.
+   Two answers, and they are not the same answer:
+     - the route names a DIFFERENT tag from the row: the router is redeployed after the page, so this is a wait,
+       not a defect, and failing on it would hold the page hostage to its own deploy.
+     - the route names the SAME tag and serves different bytes: something is serving a replaced or cached object
+       under a name that promises the row's file. That is the failure this check exists for. */
+async function routeState(product, os, row, fault = '') {
+  const url = `${PUBLIC_BASE}/latest/${product}/${os}`;
+  if (fault === 'routetag') return { tag: `${product}-v0.0.0-fixture`, sha: row.sha256 || '', len: row.size || 0, url, err: '' };
+  if (fault === 'routebytes') return { tag: row.tag || '', sha: 'f'.repeat(64), len: row.size || 0, url, err: '' };
+  let res;
+  try {
+    res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+  } catch (e) {
+    return { tag: '', sha: '', len: 0, url, err: `the route could not be read: ${String((e && e.message) || e).slice(0, 120)}` };
+  }
+  const loc = res.headers.get('location') || '';
+  const m = loc.match(/\/releases\/download\/([^/]+)\//);
+  const tag = m ? m[1] : '';
+  if (!tag) return { tag: '', sha: '', len: 0, url, err: `the route answered ${res.status} with no release redirect (${loc.slice(0, 90) || 'no Location'})` };
+  let body;
+  try {
+    body = await fetch(loc, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+  } catch (e) {
+    return { tag, sha: '', len: 0, url, err: `the asset the route names could not be read: ${String((e && e.message) || e).slice(0, 120)}` };
+  }
+  if (body.status !== 200) return { tag, sha: '', len: 0, url, err: `the asset the route names answered ${body.status}` };
+  const cl = body.headers.get('content-length');
+  const declared = cl && /^\d+$/.test(cl) ? Number(cl) : null;
+  const read = await readBodyAndHash(body.body, declared);
+  return { tag, sha: read.gotSha, len: read.gotLen, url, err: read.error };
+}
+
 /* The recorded case, replayed: a 200 whose body ends after 11,861,593 bytes of a 103,615,031 byte asset.
    FEED_LINK_FAULT=shortread puts this in front of row 0, so the answer is measured on every dispatch
    instead of being remembered, and the self-test below holds it to the same standard without a network. */
@@ -2880,6 +2917,11 @@ if (CHECK_LINKS || SAMPLE > 0) {
     return res.status;
   }
   let sampleIdx = null;
+  /* The route check needs one row every run, whichever shape the run is: a full run fetches all 78 assets from
+     their release URLs and would otherwise never look at /latest, and a sampling run reads one row anyway. One
+     row, rotated by the run number, so every route is read within a day and no run pays for the whole table. */
+  const routeBucket = Number(process.env.GITHUB_RUN_NUMBER || 0) || Math.floor(Date.now() / (15 * 60 * 1000));
+  const routeIdx = rows.length ? (routeBucket % rows.length) : -1;
   if (!CHECK_LINKS && SAMPLE > 0 && rows.length) {
     const bucket = Number(process.env.GITHUB_RUN_NUMBER || 0) || Math.floor(Date.now() / (15 * 60 * 1000));
     sampleIdx = new Set();
@@ -2887,6 +2929,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
     console.log(`link check: sampling ${sampleIdx.size} of ${rows.length} row(s) this run (rotation ${bucket}): ${[...sampleIdx].join(', ')}`);
   }
   let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
+  let routeChecked = 0, routeOk = 0, routePending = 0, routeBad = 0, routeUnmeasured = 0;
   for (let i = 0; i < rows.length; i++) {
     const [product, os, url, row] = rows[i];
     if (sampleIdx && !sampleIdx.has(i)) continue;
@@ -3027,6 +3070,31 @@ if (CHECK_LINKS || SAMPLE > 0) {
         quarantine(product, os, 'size', `the row states ${row.size} bytes and the file serves ${gotLen}`, url);
         continue;
       }
+      /* The sampled rows are also read THROUGH the route, because the release asset being right says nothing
+         about the address an app calls. See routeState: a different tag is a wait, the same tag with different
+         bytes is the defect. */
+      if ((sampleIdx && sampleIdx.has(i)) || (!sampleIdx && i === routeIdx)) {
+        routeChecked++;
+        const rs = await routeState(product, os, row, FAULT);
+        if (rs.err) {
+          routeUnmeasured++;
+          console.log(`COULD-NOT-MEASURE the route: /latest/${product}/${os} - ${rs.err}`);
+          console.error(`COULD-NOT-RUN: /latest/${product}/${os} could not be measured (${rs.err}), so what an installed app would download from this route this run is unknown. That is a verdict about the route or the network, not about the row.`);
+        } else if (row.tag && rs.tag && rs.tag !== row.tag) {
+          routePending++;
+          console.log(`the route is behind this generation: /latest/${product}/${os} redirects to ${rs.tag} and the feed names ${row.tag} - the router is redeployed after the page, so this is a wait, not a defect`);
+        } else if (row.sha256 && rs.sha && rs.sha !== row.sha256) {
+          routeBad++;
+          console.log(`ROUTE BYTES ${product}/${os} /latest redirects to ${rs.tag} and serves bytes hashing to ${rs.sha}, and the row states ${row.sha256}: ${rs.url}`);
+          console.error(`FAIL: the route /latest/${product}/${os} names ${rs.tag}, the same release the row names, and the bytes it serves hash to ${rs.sha} rather than the ${row.sha256} the row states. Same tag with different bytes is a replaced or cached object, not a lag, and a person downloading it gets a file the page does not describe.`);
+          /* Quarantined like a row whose file disagrees: the row keeps its last verified bytes, carries the
+             reason, and the run fails through the same path every other wrong row takes. */
+          quarantine(product, os, 'route', `the route /latest/${product}/${os} serves bytes hashing to ${rs.sha} under ${rs.tag} and the row states ${row.sha256}`, rs.url);
+        } else {
+          routeOk++;
+          console.log(`the route agrees: /latest/${product}/${os} redirects to ${rs.tag} and its ${rs.len} byte(s) hash to the row's digest`);
+        }
+      }
     }
     if (verdict === 'unfetchable') {
       unfetchable++;
@@ -3039,6 +3107,9 @@ if (CHECK_LINKS || SAMPLE > 0) {
       quarantine(product, os, 'unfetchable', `could not measure after ${ATTEMPTS} attempts: ${detail}`, url);
       continue;
     }
+  }
+  if (routeChecked) {
+    console.log(`route check: ${routeChecked} row(s) read through /latest - ${routeOk} agreed, ${routePending} behind this generation, ${routeBad} served different bytes under the same tag, ${routeUnmeasured} could not be measured`);
   }
   console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${quarantined.length} quarantined, ${unfetchable} could not be fetched`);
   // Both shapes, every run. A check that only ever used one of them cannot see the other break, and that
