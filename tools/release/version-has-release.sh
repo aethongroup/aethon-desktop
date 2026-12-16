@@ -156,9 +156,13 @@ judge() { # version tag repo product
   # hundreds of releases, and a slow or throttled API turns that into an unbounded wait. A read that cannot
   # finish is a could-not-look, not a verdict, and it says which it was.
   _vhr_rc=0
-  list=$(timeout 120 gh api --paginate "repos/$repo/releases?per_page=100" 2>&1) || _vhr_rc=$?
+  # -k 10 so a gh that ignores TERM still dies, and 90 rather than 120 so this reports its own could-not-look
+  # before the caller's group bound at 180 fires. Both exist because a bound that signals one process is not a
+  # bound when that process has children holding the pipe: measured 2026-12-16, the caller sat here for the
+  # step's full twenty minutes with its artifact ending on the heading above.
+  list=$(timeout -k 10 90 gh api --paginate "repos/$repo/releases?per_page=100" 2>&1) || _vhr_rc=$?
   if [ "$_vhr_rc" = "124" ]; then
-    echo "COULD NOT LOOK: the release list did not come back within 120s (the paginated read was still running), so whether $tag is published was not measured"
+    echo "COULD NOT LOOK: the release list did not come back within 90s (the paginated read was still running), so whether $tag is published was not measured"
     return 3
   fi
   if [ "$_vhr_rc" != "0" ]; then

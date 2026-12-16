@@ -424,7 +424,21 @@ bash "$(dirname "$0")/jqbody.sh" --file "$OUT/version.json" --arg b "$B" --arg v
 printf '%s' "2b/6 the published-release check" > "$MARKER_FILE"
 echo "== 2b/6 the version this deploy advertises has a published release behind it"
 set +e
-VHR_OUT=$(bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" 2>&1); VHR_RC=$?
+# The lookup runs inside a bound that kills its whole process group. The script it calls already bounds its own
+# gh call at 120s, and run 49884071903 still sat here for the full twenty minutes of the step's outer bound with
+# the artifact ending on the heading above - so a bound that signals one process is not enough, the same lesson
+# as the fetch and the upload. Measured 2026-12-16 from the artifact's own tail.
+VHR_LOG=$(mktemp)
+_vhr_group_rc=0
+# Its output goes to the log and is printed once below, the way it always was: bounded-call also streams, and
+# doing both printed every line twice, which is how a reader loses the first line of a refusal.
+bash "$(dirname "$0")/bounded-call.sh" --timeout "${VHR_TIMEOUT:-180}" --log "$VHR_LOG" -- \
+  bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" >/dev/null 2>&1 || _vhr_group_rc=$?
+VHR_OUT=$(cat "$VHR_LOG"); VHR_RC=$_vhr_group_rc
+if [ "$_vhr_group_rc" = "124" ]; then
+  echo "FAIL: the published-release check had not returned after ${VHR_TIMEOUT:-180}s, so the whole call was killed, children included; whether PRISM $PV has anything installable behind it was not measured and nothing was uploaded" >&2
+  exit 1
+fi
 set -e
 printf '%s\n' "$VHR_OUT"
 case "$VHR_RC" in

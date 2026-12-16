@@ -59,6 +59,12 @@ if [ "$SELFTEST" = "1" ]; then
   [ "$rc" = "124" ] && [ "$el" -le 12 ] \
     && st ok "a command whose work is in a child is still stopped at its bound (${el}s for a 4s bound)" \
     || st bad "a child holding the pipe outlived the bound (rc=$rc, ${el}s)"
+  # 4. The command's own status is what comes back, not the pipeline's.
+  bash "$0" --timeout 30 --heartbeat 1 --log "$(mktemp)" -- bash -c 'exit 7' >/dev/null 2>&1; rc=$?
+  [ "$rc" = "7" ] \
+    && st ok "a command that fails returns its own status, not the pipeline's" \
+    || st bad "a failing command returned $rc instead of 7"
+
   # Nothing may survive the kill.
   sleep 1
   if pgrep -f 'sleep 600' >/dev/null 2>&1; then
@@ -68,7 +74,7 @@ if [ "$SELFTEST" = "1" ]; then
   fi
   rm -f "$L1" "$L2" "$L3"
   [ "$ST_FAIL" = "0" ] || { echo "bounded-call SELF-TEST FAIL: $ST_FAIL case(s)"; exit 1; }
-  echo "bounded-call self-test: 4 cases passed"
+  echo "bounded-call self-test: 5 cases passed"
   exit 0
 fi
 
@@ -79,6 +85,11 @@ fi
 _started=$(date +%s)
 # Job control is what gives the pipeline below its own process group, so the kill reaches every process the
 # command started and not only the first one.
+# pipefail, so the status this returns is the command's own. Without it `wait` reports the status of the last
+# element of the pipeline - sed or tee, both of which succeed - and every failure upstream reads as success.
+# Found 2026-12-16 by the deploy self-test: the published-release check exited 3 and the wrapper reported 0,
+# which turned a could-not-look into a pass and let the deploy run on.
+set -o pipefail
 set -m
 { "$@" </dev/null 2>&1 | sed -u 's/^/   /' | tee -a "$LOG"; } &
 _job=$!
