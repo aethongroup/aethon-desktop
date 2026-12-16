@@ -49,7 +49,19 @@ def scan(paths):
                     continue
                 if with_.get("path"):
                     continue
-                hits.append((os.path.basename(p), job, ref))
+                # A JOB THAT REPLACES tools/ WITH THE HARNESS COPY IS NOT THIS DEFECT. Six jobs put a branch's
+                # tree at the workspace root and then, before anything runs, do `rm -rf tools; cp -a
+                # harness/tools tools` (desktop-release.yml's five and ferry-desktop.yml's guard). Reading the
+                # checkout alone reported all six as drift on 2026-12-16, when the copy step is exactly the fix
+                # the commit-ref jobs got. The step is detected by what it does, not by its name: a step whose
+                # script removes tools and copies the harness's in its place.
+                body_text = "\n".join(str(s.get("run", "")) for s in (body.get("steps") or []) if isinstance(s, dict))
+                replaces_tools = bool(
+                    "harness/tools" in body_text
+                    and "rm -rf tools" in body_text
+                    and "cp -a harness/tools tools" in body_text
+                )
+                hits.append((os.path.basename(p), job, ref, replaces_tools))
     return hits
 
 
@@ -76,10 +88,33 @@ jobs:
           ref: ${{ inputs.ref }}
           path: product
 """)
+    copied = os.path.join(d, "root-checkout-with-copy.yml")
+    open(copied, "w").write("""on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+      - name: The harness judges this build
+        run: |
+          rm -rf tools
+          cp -a harness/tools tools
+""")
     hits = scan([bad, good])
     ok = len(hits) == 1 and hits[0][0] == "root-checkout.yml"
     print("%s a root checkout of inputs.ref is named, a path: checkout is not (%d hit(s))" % ("PASS" if ok else "FAIL", len(hits)))
-    return 0 if ok else 1
+    hits2 = scan([copied])
+    named = [h for h in hits2 if not h[3]]
+    ok2 = len(hits2) == 1 and hits2[0][3] is True and not named
+    print("%s a root checkout whose job then copies harness/tools over it is not drift (%d hit(s), %d still drift)"
+          % ("PASS" if ok2 else "FAIL", len(hits2), len(named)))
+    return 0 if (ok and ok2) else 1
 
 
 def main(argv):
@@ -88,15 +123,20 @@ def main(argv):
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     paths = sorted(glob.glob(os.path.join(root, ".github/workflows/*.yml")))
     hits = scan(paths)
-    if not hits:
-        print("no workflow assembles with a product branch's own tooling: every checkout that takes a branch ref "
-              "sets path:, so tools/ comes from the run's own commit")
+    drift = [h for h in hits if not h[3]]
+    covered = [h for h in hits if h[3]]
+    for w, j, ref, _ in covered:
+        print("ok   %-46s %-16s ref=%s - the job then replaces tools/ with the harness copy from this run's commit" % (w, j, ref))
+    if not drift:
+        print("no drift: %d job(s) put a branch's tree at the workspace root and every one of them replaces tools/ "
+              "with the harness copy before anything runs" % len(hits))
         return 0
-    print("%d job(s) put a branch's tree at the workspace root, so their tools/ is as old as the branch:" % len(hits))
-    for w, j, ref in hits:
+    print("%d job(s) put a branch's tree at the workspace root and do NOT replace tools/, so their tools/ is as old "
+          "as the branch:" % len(drift))
+    for w, j, ref, _ in drift:
         print("  %-46s %-16s ref=%s" % (w, j, ref))
     print("a fix to the shared tooling reaches these only when the branch is synced from main")
-    return 0
+    return 1
 
 
 if __name__ == "__main__":
