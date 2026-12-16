@@ -2527,6 +2527,38 @@ function countRequest(env, request, res, started) {
 */
 var CDN_CACHE_ROUTES = /^\/(?:dl\/)?(?:version|sha256)\//;
 var CDN_CACHE_DOC = /^\/(?:dl\/)?versions(?:\.json)?$/;
+/* The edge cache that actually exists. A cache-control header on a Worker's response is a promise to a
+   cache that is not in front of it: measured 2026-12-16 22:54, three reads of /version/prism/android two
+   seconds apart carried no cf-cache-status and no age at all, so s-maxage on the response bought nothing
+   and every asker still cost an invocation. The Cache API is the cache in front of this worker, so a
+   /version answer is put there for the same short TTL the header already names. Only 200s are stored, so
+   a route that is between two states is never frozen; and a caller that must see its own write passes
+   ?refresh=1 (which jsonOut already answers no-store) and neither reads nor fills this cache - the same
+   bypass the read-back gates already use, stated at those call sites. */
+var EDGE_CACHE_ROUTE = /^\/version\/[^\/]+(\/[^\/]+)?$/;
+
+function edgeCached(request, ctx, run) {
+  var url = new URL(request.url);
+  if (request.method !== "GET" || !EDGE_CACHE_ROUTE.test(url.pathname)) return run();
+  var refresh = url.searchParams.get("refresh") === "1" || url.searchParams.has("no-cache");
+  var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  if (!cache) return run();
+  var key = new Request(url.origin + url.pathname, { method: "GET" });
+  var served = refresh ? Promise.resolve(null) : cache.match(key).catch(function () { return null; });
+  return served.then(function (hit) {
+    if (hit) return hit;
+    return Promise.resolve(run()).then(function (res) {
+      if (!refresh && res && res.status === 200 && !/no-store/.test(res.headers.get("cache-control") || "")) {
+        try {
+          var put = cache.put(key, res.clone());
+          if (ctx && ctx.waitUntil) ctx.waitUntil(put); else put.catch(function () {});
+        } catch (e) {}
+      }
+      return res;
+    });
+  });
+}
+
 function cdnCache(path, res, method) {
   try {
     if (!res || (method !== "GET" && method !== "HEAD")) return res;
@@ -2543,9 +2575,9 @@ function cdnCache(path, res, method) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     var started = Date.now();
-    var res = await handle(request, env);
+    var res = await edgeCached(request, ctx, function () { return handle(request, env); });
     try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     return res;
@@ -2555,4 +2587,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached };
