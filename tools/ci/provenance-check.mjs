@@ -46,6 +46,8 @@ const ONLY = opt('only', '');
 const CF_TOKEN = process.env.CF_API_TOKEN || '';
 const CF_ACCOUNT = process.env[process.env.CF_ACCOUNT_ENV || 'CLOUDFLARE_ACCOUNT_ID'] || process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const GH_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+/* The repository that writes the record for surfaces it does not own: the one this check runs in. */
+const WRITER_REPO = process.env.GITHUB_REPOSITORY || '';
 
 /* One HTTP call, shaped so the self-test can stand in for it. Returns {ok, status, body} and never throws:
    an unreachable host is a verdict about the reading, not a crash in the reader. */
@@ -193,7 +195,17 @@ async function checkSurface(ctx, s) {
     }
     return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not read the host - ${host.unreadable}` };
   }
-  const rec = await readRecord(ctx, s.repo, s.record || ctx.recordDefault);
+  let rec = await readRecord(ctx, s.repo, s.record || ctx.recordDefault);
+  /* A surface deployed from another repository can be recorded by the clock in the repository that runs this
+     check: surface-record.yml's watch job reads the host and appends one line here, because a workflow_run
+     listener cannot see another repository's workflows at all. So when the owner has no record, the writer's
+     record is read instead. Measured 2026-12-16: datumhq, aethongroup, aethon-eon, nur-bpc and datum-legal were
+     all reported as "the deploy path does not write its record yet" while their lines sat in this repository's
+     record, written minutes earlier by that clock. */
+  if (rec.missing && ctx.writerRepo && ctx.writerRepo !== s.repo) {
+    const fromWriter = await readRecord(ctx, ctx.writerRepo, ctx.recordDefault);
+    if (fromWriter.rows && fromWriter.rows.some((r) => r.surface === s.surface)) rec = fromWriter;
+  }
   if (rec.missing) {
     return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${rec.missing}, so the deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}) cannot be traced to a run - the deploy path does not write its record yet` };
   }
@@ -261,6 +273,8 @@ function selfTest() {
     { surface: 's-wrongsha', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-local', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-hostwatch', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    /* The owner repository has no record; the line lives in the writer's record instead. */
+    { surface: 's-fromwriter', project: 'p', repo: 'o/r', record: 'missing.jsonl', workflow: 'w.yml' },
     { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
@@ -310,6 +324,7 @@ function selfTest() {
   ].join('\n');
   const ctx = {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
+    writerRepo: 'o/writer',
     http: async (url) => {
       if (url.includes('/pages/projects/down/')) return { ok: false, status: 500, body: 'boom' };
       if (url.includes('/pages/projects/pend/')) return { ok: true, status: 200, body: { result: [hostFor.pend] } };
@@ -329,6 +344,11 @@ function selfTest() {
       }
       if (url.includes('/pages/projects/old/')) return { ok: true, status: 200, body: { result: [hostFor.old] } };
       if (url.includes('/pages/projects/')) return { ok: true, status: 200, body: { result: [hostFor.p] } };
+      /* The writer's own record, holding the line the clock wrote for a surface deployed from another
+         repository: the owner has no record at all, so this is the only place the deployment is written down. */
+      if (url.includes('/repos/o/writer/contents/tools/ci/surface-deployments.jsonl')) {
+        return { ok: true, status: 200, body: JSON.stringify({ surface: 's-fromwriter', deployment_id: 'dep-1', commit: 'c0ffee123456', by: 'host-watch', deployed_from: 'o/r', at: '2026-12-15T10:24:25Z' }) };
+      }
       if (url.includes('/contents/rec.jsonl')) return { ok: true, status: 200, body: record };
       if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
       /* One line, already parsed by http(): the shape a one-line record actually arrives in. */
@@ -349,6 +369,9 @@ function selfTest() {
     's-local': 'could-not-run',
     /* A deployment read from the host by the watch is named the same way: real, and unproved by any run here. */
     's-hostwatch': 'could-not-run',
+    /* A line in the writer's record is judged, not ignored: named could-not-run with the owning repository,
+       which is the difference between "no record at all" and "recorded, and no run here proves it". */
+    's-fromwriter': 'could-not-run',
     /* A deployment older than the record is named with the boundary, not called a bypass. */
     's-predates': 'could-not-run',
     /* Recorded, and older than every other line: the boundary must not exclude something the record holds. */
