@@ -400,10 +400,7 @@
  "page": {
   "bytes": 394989,
   "sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-  "fetched_at": "2026-12-15T20:45:11Z",
-  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed",
-  "verified": true,
-  "declared_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf",
-  "served_sha256": "568a060887667be00e2cef3a30a678760d0d69ece694dd8adde602e9c9dc28cf"
+  "fetched_at": "2026-12-16T08:04:06Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
