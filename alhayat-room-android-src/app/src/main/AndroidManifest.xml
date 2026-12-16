@@ -1,42 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- The app talks to the room's own API and nothing else. No camera, no microphone, no storage: the
-         first cut has no feature that needs one, and a permission in the manifest that no screen uses is a
-         promise to the person that the app does something it does not do. -->
+<!-- permissions:begin: generated from permissions.json by tools/android/permissions-agree.mjs -->
+    <!-- Generated from permissions.json in write mode: edit that file and run the tool, and both sides
+         move together. Do not edit the lines below by hand. -->
+    <!-- loads the classroom page the app runs from and carries the room's messages and shared files while a lesson is open -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <application
-        android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:allowBackup="true"
-        android:supportsRtl="true"
-        android:usesCleartextTraffic="false"
-        android:networkSecurityConfig="@xml/network_security_config"
-        android:theme="@style/Splash">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:theme="@style/Splash"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <!-- What the system says when this app's own package is replaced, and this is the only broadcast
-             that says so. Not exported: only the system sends it. The person sees the update through
-             UpdateAnnouncer when they next open the app, never through a notice in the shade. -->
-        <receiver
-            android:name=".AfterUpdateReceiver"
-            android:enabled="true"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-    </application>
+    <!-- push-to-talk in the classroom: the student's voice is recorded only while they hold the button, and the microphone is asked for at that moment -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- keeps the screen share alive while the person is sharing and the app is not in front of them; it starts when they pick share screen and stops when they stop -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- the type Android 14 and newer require beside FOREGROUND_SERVICE for a screen-share service; the share begins only when the person chooses to share their screen -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- the screen-share notification Android requires while someone is sharing; it appears when the share starts, disappears when it stops, and nothing else in the app posts one -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- installs the update the app downloaded: Updater.java asks for the install-unknown-apps setting and hands the APK to the system installer, which Android 8 and newer refuse from an app that does not declare this -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+<!-- permissions:end -->
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <application android:label="الحياة" android:usesCleartextTraffic="true" android:theme="@style/Theme.AlHayat"
+               android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
+    <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="alhayat-room.aethongroup.workers.dev"/>
+      </intent-filter>
+    </activity>
+    <service android:name=".ScreenCapture" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+    <receiver android:name=".InstallReceiver" android:exported="false">
+      <intent-filter><action android:name="com.datum.alhayat.INSTALL_STATUS"/></intent-filter>
+    </receiver>
+    <!-- The app has to come back after it replaces itself: the replacement kills this process and the
+         person is left on the home screen. ACTION_MY_PACKAGE_REPLACED arrives in the new process, so the
+         launch from here is a launch of the new build. The installer's own success is a second hook, for
+         the moment the old process is still alive. -->
+    <receiver android:name=".RelaunchReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="com.datum.alhayat.INSTALL_STATUS"/>
+      </intent-filter>
+    </receiver>
+  </application>
 </manifest>

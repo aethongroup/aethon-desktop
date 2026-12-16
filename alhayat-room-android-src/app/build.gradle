@@ -1,48 +1,66 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+}
+
+/* There is no push path and no Firebase here. Push existed to wake a phone with a notification for
+   a message that arrived while the app was closed, and his rule is that no program of ours appears
+   in the notifications: the socket is open while the app is open, and closed when it is not. The
+   firebase source set and its dependency went with the class that used them. */
 
 android {
-    namespace 'com.alhayat.room'
-    compileSdk 34
+    namespace 'com.datum.alhayat'
+    compileSdk 33
 
     defaultConfig {
         applicationId 'com.alhayat.room'
         minSdk 21
-        targetSdk 34
-        versionCode 10600
-        versionName '1.6.0'
+        targetSdk 33
+        // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
+        // There is no default on purpose: a gradle project that quietly falls back to a version is
+        // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
+        // stops here instead of producing something that looks fine.
+        def ahCode = (project.findProperty('ahVersionCode') ?: System.getenv('AH_VERSION_CODE') ?: '').toString().trim()
+        def ahName = (project.findProperty('ahVersionName') ?: System.getenv('AH_VERSION_NAME') ?: '').toString().trim()
+        if (!ahCode || !ahName) {
+            throw new GradleException('refusing to build: ahVersionCode and ahVersionName were not passed. ' +
+                'build-apk.sh derives them from the page stamp and passes them with -P; nothing here defaults.')
+        }
+        versionCode ahCode.toInteger()
+        versionName ahName
     }
 
-    // The keystore comes from the environment, never from a file in this repository. It is declared only
-    // when it is there: a debug build has no keystore to point at, and `file('')` fails the whole project
-    // with "path may not be null or empty string" before anything is compiled (run 49636227320). A release
-    // build always has it - the publish workflow refuses to build without it, by name.
-    def keystorePath = System.getenv('AH_KEYSTORE_PATH')
-    if (keystorePath) {
-        signingConfigs {
-            release {
-                storeFile file(keystorePath)
-                storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
-                keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
-                keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
-            }
+    // The signing identity is for life: Android only installs an update over itself with the same
+    // key. It comes from the environment, never from this file - the password used to sit here in
+    // plain text, which is a credential in a public repository. AH_KEYSTORE_PATH is decoded from
+    // AH_KEYSTORE_B64 by the publish run; a local build points it at its own copy.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('AH_KEYSTORE_PATH') ?: '../keystore/ah.keystore')
+            storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+            keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
+            keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
         }
     }
 
     buildTypes {
         release {
-            if (keystorePath) signingConfig signingConfigs.release
+            signingConfig signingConfigs.release
             minifyEnabled false
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
     }
+
+    /* the page is one file and the icons are cut by ../../icons/wire_center.py; both are copied
+       into assets and res by build-apk.sh before Gradle runs, so nothing here is generated */
+    androidResources {
+        noCompress 'html'
+    }
+
 }
 
 dependencies {
-    // Nothing. The app is built from the Android SDK alone: it was a Trusted Web Activity that needed
-    // androidx.browser to bind a browser, and it is now its own screens, so that dependency went with the
-    // shell. A dependency nobody needs is a build that can break for a reason nobody is using.
 }
