@@ -5,9 +5,9 @@
     "ar": "إصلاحات الدخول من غير نت، وزر الوضع، وموضع شريط التحديث.",
     "en": "The offline entry, the theme buttons and the update banner's position are fixed."
   },
-  "versionCode": 10516,
-  "versionName": "1.5.16",
-  "size": 3920447,
-  "sha256": "cdc8569233fca509b0e50261af3da4412c6eef74cdc800486d6d9d91f4b73eca",
-  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.16/AlHayat-Room-1.5.16.apk"
+  "versionCode": 10517,
+  "versionName": "1.5.17",
+  "size": 3920435,
+  "sha256": "f5d962b4ad637145b72322bffc9d1c9d5438451dda0eb64f6c185a22c3b719b3",
+  "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.17/AlHayat-Room-1.5.17.apk"
 }
