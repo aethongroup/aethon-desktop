@@ -132,17 +132,31 @@ function short(v) {
    has waited; after PENDING_LIMIT_MINUTES the same state is reported as "the listener never ran", still
    could-not-run and still not a pass. Red is unchanged: no listener run at all, or a listener that refused. */
 const PENDING_LIMIT_MINUTES = 120;
-async function listenerState(ctx, repo, commit) {
+/* WHICH RUNS CAN STILL WRITE THE LINE. Two, not one. Some surfaces record through surface-record.yml, a listener
+   that wakes on the deploy and appends the line. Others - datum-dl, alhayat-789, prism-axd, lucid-aethon - write
+   their own line inside the workflow that deploys them, and for those the listener is the deploy run itself.
+   Measured 2026-12-16 on run 49722180716: datum-dl was red for serving deployment d0e07faa, made at 04:54:13Z,
+   while downloads-page run 49721416938 on that same commit was still in progress at 04:56 - the line is written
+   after the upload is read back, so it could not exist yet. That is the false red this check already refuses for
+   the other shape ("calling that a bypass is a false red manufactured by runner contention"), and it was refused
+   for one of the two shapes only. The limit and the red are unchanged: a deploy run that finished without a line,
+   or no run at all, is still red. */
+async function listenerState(ctx, repo, commit, workflow) {
   if (!commit) return null;
-  const url = `https://api.github.com/repos/${repo}/actions/workflows/surface-record.yml/runs?head_sha=${commit}&per_page=5`;
-  const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
-  if (!r.ok) return null;
-  const runs = (r.body && r.body.workflow_runs) || [];
-  const live = runs.filter((x) => x.status === 'queued' || x.status === 'in_progress');
-  const pick = live[0] || runs[0];
-  if (!pick) return null;
+  const files = ['surface-record.yml'];
+  if (workflow && !files.includes(workflow)) files.push(workflow);
+  const seen = [];
+  for (const f of files) {
+    const url = `https://api.github.com/repos/${repo}/actions/workflows/${f}/runs?head_sha=${commit}&per_page=5`;
+    const r = await ctx.http(url, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+    if (!r.ok) continue;
+    for (const x of ((r.body && r.body.workflow_runs) || [])) seen.push({ ...x, file: f });
+  }
+  if (!seen.length) return null;
+  const live = seen.filter((x) => x.status === 'queued' || x.status === 'in_progress');
+  const pick = live[0] || seen[0];
   const ageMin = Math.max(0, Math.round((Date.now() - Date.parse(pick.created_at)) / 60000));
-  return { id: pick.id, status: pick.status, conclusion: pick.conclusion, ageMin };
+  return { id: pick.id, status: pick.status, conclusion: pick.conclusion, ageMin, file: pick.file };
 }
 
 /* One surface, one verdict: {surface, verdict: pass|red|could-not-run, line}. */
@@ -166,11 +180,14 @@ async function checkSurface(ctx, s) {
   const rows = rec.rows.filter((r) => r.surface === s.surface);
   const row = rows.find((r) => r.deployment_id === host.id);
   if (!row) {
-    const listener = await listenerState(ctx, s.repo, host.commit);
+    const listener = await listenerState(ctx, s.repo, host.commit, s.workflow);
     if (listener && (listener.status === 'queued' || listener.status === 'in_progress')) {
+      const who = listener.file === 'surface-record.yml'
+        ? `the listener run ${listener.id}`
+        : `the run that deploys and records this surface (${listener.id}, ${listener.file})`;
       const waited = listener.ageMin >= PENDING_LIMIT_MINUTES
-        ? `the listener never ran: run ${listener.id} has been ${listener.status} for ${listener.ageMin} minutes, past the ${PENDING_LIMIT_MINUTES}-minute limit, so nothing has written this line`
-        : `pending: the listener run ${listener.id} is ${listener.status}, waiting ${listener.ageMin} minute(s)`;
+        ? `${who} has been ${listener.status} for ${listener.ageMin} minutes, past the ${PENDING_LIMIT_MINUTES}-minute limit, so nothing has written this line`
+        : `pending: ${who} is ${listener.status}, waiting ${listener.ageMin} minute(s), so its line cannot be written yet`;
       return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}) and it is not in the record yet - ${waited}` };
     }
   /* The boundary is the earliest line in this record, with the run that wrote it - not a constant and not a
@@ -211,13 +228,17 @@ function selfTest() {
     { surface: 's-predates', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-recorded-old', project: 'old', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     { surface: 's-pending', project: 'pend', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
-    { surface: 's-shipped-then-failed', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' }
+    { surface: 's-shipped-then-failed', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    /* The other shape: a surface whose own deploy workflow writes the line. Its run is in progress on the
+       commit the host is serving, so the line cannot exist yet. */
+    { surface: 's-deploying', project: 'dep2', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
     down: null,
     old: { id: 'dep-ancient', created_on: '2026-12-13T00:00:00Z', deployment_trigger: { metadata: { commit_hash: 'aaaa11112222' } } },
-    pend: { id: 'dep-waiting', created_on: '2026-12-15T12:22:45Z', deployment_trigger: { metadata: { commit_hash: 'cc1122334455' } } }
+    pend: { id: 'dep-waiting', created_on: '2026-12-15T12:22:45Z', deployment_trigger: { metadata: { commit_hash: 'cc1122334455' } } },
+    dep2: { id: 'dep-fresh', created_on: new Date(Date.now() - 2 * 60000).toISOString(), deployment_trigger: { metadata: { commit_hash: 'dd4455667788' } } }
   };
   const record = [
     JSON.stringify({ surface: 's-pass', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' }),
@@ -234,6 +255,13 @@ function selfTest() {
     http: async (url) => {
       if (url.includes('/pages/projects/down/')) return { ok: false, status: 500, body: 'boom' };
       if (url.includes('/pages/projects/pend/')) return { ok: true, status: 200, body: { result: [hostFor.pend] } };
+      if (url.includes('/pages/projects/dep2/')) return { ok: true, status: 200, body: { result: [hostFor.dep2] } };
+      /* The deploy workflow that writes its own line, still running on the commit the host is serving. */
+      if (url.includes('/actions/workflows/dw.yml/runs')) {
+        const live = url.includes('head_sha=dd4455667788');
+        return { ok: true, status: 200, body: { workflow_runs: live ? [{ id: 888, status: 'in_progress', conclusion: null, created_at: new Date(Date.now() - 4 * 60000).toISOString() }] : [] } };
+      }
+      if (url.includes('/actions/workflows/w.yml/runs')) return { ok: true, status: 200, body: { workflow_runs: [] } };
       if (url.includes('surface-record.yml/runs')) {
         const waiting = url.includes('head_sha=cc1122334455');
         return { ok: true, status: 200, body: { workflow_runs: waiting ? [{ id: 777, status: 'queued', conclusion: null, created_at: new Date(Date.now() - 7 * 60000).toISOString() }] : [] } };
@@ -259,7 +287,9 @@ function selfTest() {
     /* A listener that is still queued is pending with its run id and its age, not a bypass. */
     's-pending': 'could-not-run',
     /* A deploy that shipped and then failed is red, and names the run and the step. */
-    's-shipped-then-failed': 'red'
+    's-shipped-then-failed': 'red',
+    /* A surface whose own deploy run is still in progress is pending with that run's id, not a bypass. */
+    's-deploying': 'could-not-run'
   };
   return { cfg, ctx, expect };
 }
