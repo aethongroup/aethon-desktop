@@ -257,9 +257,17 @@ jobs:
           # Measured on run 49749718855: the deploy, the served-id read-back and /api/health were all green and
           # this step still reported COULD-NOT-RUN and failed the job - the record could not read the host.
           export CF_API_TOKEN="$(cat "$CF_API_TOKEN_FILE")"
+          export RUN_STARTED="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -q .run_started_at)"
+          export RUN_FINISHED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           rc=0
+          # The commit this run is FOR is the workflow's own head, not the tree it published: the host records
+          # the tree's sha because that is what was uploaded. Passing the tree's sha as --commit made the line
+          # claim the run ran on forge's commit, which surface provenance rightly refused (run 49751270153).
+          # With the run's window and head, the recorder writes commit = the host's (the tree's) and
+          # run_commit + stamped_commit = this run's, which is the distinction the line was missing.
           node tools/ci/record-deployment.mjs --surface aethonforge --project aethonforge --from-host \
-            --commit "${{ steps.forge.outputs.sha }}" --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml || rc=$?
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --workflow forge-site-deploy.yml \
+            --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"
 
