@@ -57,7 +57,13 @@ label="${1:-the download feed}"; shift || true
 [ "${1:-}" = "--" ] && shift
 
 log=$(mktemp)
-bash tools/release/ask-feed-rebuild.sh "$@" 2>&1 | tee "$log"
+# FEED_REASK=1 routes the ask through feed-reask.sh, which re-asks a "behind" answer a bounded number of
+# times before accepting it. Off by default: a lane that has not chosen a ceiling should not acquire one.
+if [ "${FEED_REASK:-0}" = "1" ]; then
+  bash tools/release/feed-reask.sh "$@" 2>&1 | tee "$log"
+else
+  bash tools/release/ask-feed-rebuild.sh "$@" 2>&1 | tee "$log"
+fi
 rc=${PIPESTATUS[0]}
 conclusion=$(conclusion_for "$rc")
 

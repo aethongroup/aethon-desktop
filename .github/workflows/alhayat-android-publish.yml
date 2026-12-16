@@ -688,6 +688,14 @@ jobs:
           export FEED_BASE=https://datum-dl.pages.dev
           export FEED_TAG="$TAG" FEED_PRODUCT=alhayat-room FEED_OS=android FEED_VERSION="$VERSION"
           export FEED_ROUTE_BASE="$DL_WORKER_HOST"
+          # A first "behind" answer is not the end of the question: on 2026-12-16 the 1.5.18 APK was public
+          # at 14:12 and the route still answered 1.5.17 at 16:24, because the one rebuild this publish
+          # relied on sat in the runner queue and nothing re-asked. Bounded on both sides - four asks five
+          # minutes apart, then it stops - and at the ceiling the step says the release is published, the
+          # route is stale and which generation it was waiting on, so nobody reads it as the app being wrong.
+          # Not a poller: it ends whether or not the pointer moved, and no run is left watching.
+          export FEED_REASK=1 FEED_REASK_ATTEMPTS=4 FEED_REASK_WAIT=300
+          bash tools/release/feed-reask.sh --self-test
           bash tools/release/ask-feed-rebuild.sh --self-test
           bash tools/release/feed-ask-step.sh "whether the download feed carries $FEED_TAG" --
 
