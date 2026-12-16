@@ -28,6 +28,11 @@ on:
         required: false
         default: ''
         type: string
+      mode:
+        description: steps (drive the four steps) or watch (sample the page every 200ms and record what the shell does)
+        required: true
+        default: steps
+        type: string
       pkg:
         description: Application id
         required: true
@@ -107,6 +112,7 @@ jobs:
         env:
           PKG: ${{ inputs.pkg }}
           ACT: ${{ inputs.activity }}
+          MODE: ${{ inputs.mode }}
         with:
           api-level: 34
           target: google_apis

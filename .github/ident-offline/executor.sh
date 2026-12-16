@@ -29,8 +29,15 @@ adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1 || true
 sleep 8
 
-say "driving the four steps with the radio off"
-python3 tools/release/ident-offline-executor.py "$APK" "$OUT"
+MODE="${MODE:-steps}"
+say "mode: $MODE, radio off"
+if [ "$MODE" = "watch" ]; then
+  # Does the shell appear and get torn down, or never appear? That decides the size of the fix, so it is
+  # measured before anything is changed.
+  python3 tools/release/ident-offline-executor.py --watch "$APK" "$OUT"
+else
+  python3 tools/release/ident-offline-executor.py "$APK" "$OUT"
+fi
 RC=$?
 say "executor exit $RC (0 = four steps driven and each has a verdict, 1 = could not drive the app, 3 = a step was not measured)"
 # The report is printed by the driver and written to ev/executor.md; a non-zero exit must not hide it.

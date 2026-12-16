@@ -219,6 +219,26 @@ def press(sock, label, mid=2):
     return cdp_eval(sock, PRESS_JS % json.dumps(label), mid=mid)
 
 
+PRESSABLES_JS = """
+(() => {
+  const norm = s => (s || '').replace(/\\s+/g, ' ').trim();
+  const out = [];
+  for (const e of document.querySelectorAll('button, a, [role="button"], [role="tab"], input, select')) {
+    if (e.offsetParent === null) continue;
+    const t = norm(e.textContent || e.value || e.getAttribute('aria-label') || '');
+    if (t) out.push(t.slice(0, 30));
+  }
+  return [...new Set(out)];
+})()
+"""
+
+
+def pressable_labels(sock, mid=5):
+    """Every control on the page that a person could press, by its own label. The shell can be drawn and dead,
+    so presence of text is not the same fact as presence of something pressable."""
+    return cdp_eval(sock, PRESSABLES_JS, mid=mid) or []
+
+
 def page_text(sock, mid=3):
     return cdp_eval(sock, TEXT_JS, mid=mid) or ""
 

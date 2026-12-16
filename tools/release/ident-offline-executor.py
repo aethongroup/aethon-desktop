@@ -242,6 +242,64 @@ class Proof:
         return path
 
 
+
+def watch(apk, outdir, seconds=90.0, interval=0.2):
+    """Sample the page fast enough to catch a shell that appears and is then replaced.
+
+    The 21:52 run could not tell two different defects apart: a tab row that is built and then torn down by a
+    failed request, and a tab row that is never built because the build sits inside the network path. A single
+    reading per step cannot see the difference - both end as "no control named Templates". So this samples the
+    page every 200ms from before the first paint, records every change in what the page says, and writes the
+    timeline. The answer decides the size of the fix, which is why it is measured before anything is changed.
+    """
+    frames = load_frames()
+    wv = load_webview()
+    os.makedirs(outdir, exist_ok=True)
+    path = os.path.join(outdir, "shell-timeline.txt")
+    t0 = time.time()
+    sock, page_url = wv.attach(frames.PKG)
+    with open(path, "w") as f:
+        f.write("page: %s\n" % page_url)
+        f.write("sampling every %.0fms for %.0fs from first attach\n\n" % (interval * 1000, seconds))
+    last = None
+    events = []
+    while time.time() - t0 < seconds:
+        try:
+            txt = wv.page_text(sock) or ""
+        except Exception as e:
+            txt = "<read failed: %r>" % e
+        words = " ".join(txt.split())
+        # What a person could actually PRESS, not just what the page says. A tab row that renders and does
+        # nothing is a different defect from one that is missing, and only the element list can tell them
+        # apart: the text can carry "Workflows" while no element answers to it.
+        try:
+            pressables = wv.pressable_labels(sock) or []
+        except Exception:
+            pressables = []
+        tabs = any(" ".join(l.split()).strip().lower() in ("workflows", "templates") for l in pressables)
+        langs = words.count("Afrikaans") > 0
+        key = (tabs, langs, tuple(pressables[:12]), words[:120])
+        if key != last:
+            events.append({"t": round(time.time() - t0, 2), "tabs": tabs, "langs": langs,
+                           "pressable": pressables[:12], "text": words[:400]})
+            with open(path, "a") as f:
+                f.write("+%6.2fs pressable_tab=%-5s language_list=%-5s controls=%d %s\n     pressable: %s\n"
+                        % (events[-1]["t"], tabs, langs, len(pressables), words[:200],
+                           " | ".join(pressables[:12]) or "<none>"))
+            last = key
+        time.sleep(interval)
+    seen = any(e["tabs"] for e in events)
+    gone = seen and not events[-1]["tabs"]
+    print("\ntimeline: %d change(s) in %.0fs" % (len(events), seconds))
+    print("tab row appeared: %s" % ("YES" if seen else "NO"))
+    if seen:
+        print("tab row still there at the end: %s" % ("NO - it was replaced" if gone else "YES"))
+    print("language list present in the first sample: %s" % ("YES" if events and events[0]["langs"] else "NO"))
+    print("controls a person could press, at the end: %d" % (len(events[-1]["pressable"]) if events else 0))
+    print("written to %s" % path)
+    return 0
+
+
 def main():
     """A run that dies must still leave a report.
 
@@ -294,6 +352,12 @@ def main():
 def _main():
     if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
         return self_test()
+    if "--watch" in sys.argv:
+        rest = [a for a in sys.argv[1:] if a != "--watch"]
+        if len(rest) < 2:
+            sys.stderr.write("usage: ident-offline-executor.py --watch <apk> <outdir>\n")
+            return 2
+        return watch(rest[0], rest[1])
     if len(sys.argv) < 3:
         sys.stderr.write(__doc__)
         return 2
