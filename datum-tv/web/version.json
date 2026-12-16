@@ -1,12 +1,12 @@
 {
-  "version": "1.0.1",
-  "versionCode": 10001,
-  "builtAt": "2026-12-16T20:43:55.722Z",
+  "version": "1.0.2",
+  "versionCode": 10002,
+  "builtAt": "2026-12-16T20:54:09.215Z",
   "counts": {
-    "live": 72,
+    "live": 71,
     "radio": 17,
-    "films": 319,
-    "series": 13,
-    "episodes": 157
+    "films": 233,
+    "series": 10,
+    "episodes": 45
   }
 }

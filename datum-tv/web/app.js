@@ -396,7 +396,7 @@ function setSleep(minutes) {
 function showSource() {
   const it = player.item; if (!it) return;
   const s = $('#p-sheet'); s.hidden = false;
-  s.innerHTML = `<b>${esc(it.name)}</b><br>${esc(it.provenance || '')}<br><br>
+  s.innerHTML = `<b>${esc(it.name)}</b><br>${esc(it.provenance || '')}<br>${it.rights ? esc(it.rights) + '<br>' : ''}<br>
     <span class="meta-line">${esc(it.url)}</span><br><br>
     ${it.page ? `<a class="ghost small" href="${esc(it.page)}" target="_blank" rel="noopener">Internet Archive page</a>` : ''}
     ${it.website ? ` <a class="ghost small" href="${esc(it.website)}" target="_blank" rel="noopener">Broadcaster site</a>` : ''}`;
