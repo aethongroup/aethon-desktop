@@ -17,7 +17,12 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # contents: write, for the deployment record at the end of the deploy job: one line appended to
+  # tools/ci/surface-deployments.jsonl and pushed, which is how the provenance check can trace this Worker to
+  # the run that deployed it. Without the push the reader ran and its line was thrown away - measured 2026-12-16
+  # on run 49847159251, which printed "recorded alhayat-room deployment alhayat-room-web-1.5.19 on 504d8968a46c
+  # (run 49847159251)" and had no step that committed it, so the record held no line for this surface at all.
+  contents: write
 
 concurrency:
   group: alhayat-room-web
@@ -141,6 +146,14 @@ jobs:
           # the deployment is real whether or not the line could be written, and the next run's provenance
           # check is what turns a missing line into a red that names it.
           exit 0
+
+      - name: Commit the line
+        # A record line that only ever existed on a runner is not a record. This is the step the room was missing:
+        # the reader ran, refused or accepted honestly, and its line died with the checkout. The script asks the
+        # remote whether its own line is already there and treats its own line as done rather than a conflict, so a
+        # rejected push cannot leave a red standing over a record that is correct.
+        shell: bash
+        run: bash tools/ci/commit-record.sh alhayat-room
 
       - name: Read the live origin back
         run: |

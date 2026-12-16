@@ -76,6 +76,22 @@ async function newestDeployment(ctx, project) {
   return { id: d.id, created: d.created_on || '', commit: meta.commit_hash || d.commit_hash || '', branch: meta.branch || '', url: d.url || '' };
 }
 
+/* A surface served by a Worker. It has no Pages project, so there is no deployment list to read: the host's own
+   version document is the only thing it can be asked, and the one this fleet writes names the build it derived
+   from the committed tree and the commit it was built from. Without both, nothing here can be tied to a run, and
+   that is could-not-run rather than a pass or a red. */
+async function workerDoc(ctx, s) {
+  const url = s.doc || '';
+  if (!url) return { unreadable: 'tools/ci/surfaces.json marks this surface kind: worker and names no doc, so which build the host serves cannot be read' };
+  const r = await ctx.http(url, { 'cache-control': 'no-cache' });
+  if (!r.ok || !r.body || typeof r.body !== 'object') return { unreadable: `the Worker's own document at ${url} answered ${r.status || 'nothing'} and no JSON` };
+  const build = String(r.body.build || '');
+  const commit = String(r.body.commit || '');
+  if (!build) return { unreadable: `the document at ${url} names no build, so which build the host serves cannot be read` };
+  if (!commit) return { unreadable: `the document at ${url} names build ${build} and no commit, so it cannot be tied to a run` };
+  return { id: build, commit, created: String(r.body.generated || ''), version: String(r.body.version || ''), url };
+}
+
 /* The owner repository's record, as text. Absence is reported, not guessed at. */
 async function readRecord(ctx, repo, recordPath) {
   const url = `https://api.github.com/repos/${repo}/contents/${recordPath}?ref=main`;
@@ -188,7 +204,15 @@ async function listenerState(ctx, repo, commit, workflow) {
 
 /* One surface, one verdict: {surface, verdict: pass|red|could-not-run, line}. */
 async function checkSurface(ctx, s) {
-  const host = await newestDeployment(ctx, s.project);
+  /* A Worker is not a Pages project: it has no deployment id, so the build the host serves in its own document is
+     what stands where a Pages deployment id stands. Everything after the host read is the same question either
+     way - is that build in the record, and does the run its line names verify - so the two shapes share one path
+     instead of growing a second check that could disagree with the first. */
+  const isWorker = s.kind === 'worker';
+  const host = isWorker ? await workerDoc(ctx, s) : await newestDeployment(ctx, s.project);
+  const subject = isWorker
+    ? `the Worker serves build ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, built ${host.created || 'at an unreadable time'})`
+    : `the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created})`;
   if (host.unreadable) {
     /* A surface on another Cloudflare account is not a failure of this check and not a pass either: this token
        cannot see it, and saying so is the only honest answer until that account has a token here. */
@@ -226,7 +250,7 @@ async function checkSurface(ctx, s) {
       const waited = listener.ageMin >= PENDING_LIMIT_MINUTES
         ? `${who} has been ${listener.status} for ${listener.ageMin} minutes, past the ${PENDING_LIMIT_MINUTES}-minute limit, so nothing has written this line`
         : `pending: ${who} is ${listener.status}, waiting ${listener.ageMin} minute(s), so its line cannot be written yet`;
-      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}) and it is not in the record yet - ${waited}` };
+      return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} and it is not in the record yet - ${waited}` };
     }
   /* The boundary is the earliest line in this record, with the run that wrote it - not a constant and not a
      separate file. A deployment made before the record existed cannot be in it, and calling that a bypass is
@@ -235,11 +259,11 @@ async function checkSurface(ctx, s) {
   const allRows = rec.rows.filter((r) => !r.__bad && r.at);
   const earliest = allRows.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)))[0] || null;
   if (earliest && host.created && String(host.created) < String(earliest.at)) {
-    return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: the host's newest deployment ${host.id} was made ${host.created}, before this record's earliest line (${earliest.at}, run ${earliest.run_id || 'local'}) - a deployment older than the record cannot be in it, so it is not counted as a bypass` };
+    return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} was made ${host.created}, before this record's earliest line (${earliest.at}, run ${earliest.run_id || 'local'}) - a deployment older than the record cannot be in it, so it is not counted as a bypass` };
   }
     const newest = rows.slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
     const has_ = newest ? `the record's newest entry is ${String(newest.deployment_id).slice(0, 12)} on ${String(newest.commit || '').slice(0, 12)} at ${newest.at}` : `the record holds no entry for ${s.surface} at all`;
-    return { surface: s.surface, verdict: 'red', line: `${s.surface}: the host is serving deployment ${host.id} (${(host.commit || 'no commit').slice(0, 12)}, ${host.created}), which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}` };
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${s.repo}/${s.record || ctx.recordDefault} - something deployed outside the workflow. ${has_}` };
   }
   /* A deployment recorded from a run that shipped and then failed is a red with a name: something is live that no
      successful run accounts for, and the line says which run and which step. */
@@ -261,7 +285,7 @@ async function checkSurface(ctx, s) {
   if (why && why.named) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${why.named}` };
   if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
   if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
-  return { surface: s.surface, verdict: 'pass', line: `${s.surface}: deployment ${host.id} is recorded and run ${row.run_id} succeeded on ${String(row.commit || '').slice(0, 12)}` };
+  return { surface: s.surface, verdict: 'pass', line: `${s.surface}: ${isWorker ? `build ${host.id}` : `deployment ${host.id}`} is recorded and run ${row.run_id} succeeded on ${String(row.commit || '').slice(0, 12)}` };
 }
 
 /* ---------- self-test: every verdict this can return, from planted facts, no network ---------- */
@@ -294,7 +318,14 @@ function selfTest() {
     { surface: 's-stamped-wrong', project: 'stamp2', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* A record that holds exactly one line. http() JSON-parses it into an object, and a reader that only
        accepts a string sees an empty record. */
-    { surface: 's-oneline', project: 'p', repo: 'o/r', record: 'one.jsonl', workflow: 'w.yml' }
+    { surface: 's-oneline', project: 'p', repo: 'o/r', record: 'one.jsonl', workflow: 'w.yml' },
+    /* A surface served by a Worker: no Pages project, no deployment id, and the host's own document is the only
+       evidence. Four cases, because the two ways it can be unreadable are different from each other and neither is
+       a pass: no build, and no commit. */
+    { surface: 's-worker', kind: 'worker', doc: 'https://w.example/version/web.json', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' },
+    { surface: 's-worker-nodoc', kind: 'worker', doc: 'https://w.example/broken', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' },
+    { surface: 's-worker-nobuild', kind: 'worker', doc: 'https://w.example/nobuild', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' },
+    { surface: 's-worker-noline', kind: 'worker', doc: 'https://w.example/other', repo: 'o/r', record: 'rec.jsonl', workflow: 'dw.yml' }
   ]};
   const hostFor = {
     p: { id: 'dep-1', created_on: '2026-12-15T10:24:21Z', deployment_trigger: { metadata: { commit_hash: 'c0ffee123456aaa', branch: 'main' } } },
@@ -323,7 +354,10 @@ function selfTest() {
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', run_conclusion: 'failure', failed_step: 'Commit the line', at: '2026-12-16T04:00:10Z' }),
     JSON.stringify({ surface: 's-stamped', deployment_id: 'dep-stamp', commit: 'e7e7e7e7e7e7', run_id: 333, run_commit: 'f00df00df00d', stamped_commit: true, workflow: 'w.yml', at: '2026-12-16T04:00:02Z' }),
     JSON.stringify({ surface: 's-stamped-wrong', deployment_id: 'dep-stamp2', commit: 'e7e7e7e7e7e7', run_id: 334, run_commit: 'beefbeefbeef', stamped_commit: true, workflow: 'w.yml', at: '2026-12-16T04:00:02Z' }),
-    JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' })
+    JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' }),
+    /* A Worker's line: the build id the host serves in its own document stands where a Pages deployment id
+       stands, and the commit is the one the host was built from. */
+    JSON.stringify({ surface: 's-worker', deployment_id: 'vw1', kind: 'worker', commit: 'aabbccdd1122', run_id: 444, workflow: 'dw.yml', at: '2026-12-16T16:00:00Z' })
   ].join('\n');
   const ctx = {
     account: 'acct', cfToken: 't', ghToken: 't', recordDefault: 'tools/ci/surface-deployments.jsonl',
@@ -356,6 +390,11 @@ function selfTest() {
       if (url.includes('/contents/missing.jsonl')) return { ok: false, status: 404, body: 'Not Found' };
       /* One line, already parsed by http(): the shape a one-line record actually arrives in. */
       if (url.includes('/contents/one.jsonl')) return { ok: true, status: 200, body: JSON.parse(JSON.stringify({ surface: 's-oneline', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 111, workflow: 'w.yml', at: '2026-12-15T10:24:25Z' })) };
+      if (url === 'https://w.example/version/web.json') return { ok: true, status: 200, body: { product: 'w', version: '1.5.19', build: 'vw1', commit: 'aabbccdd1122', generated: '2026-12-16T16:00:00Z' } };
+      if (url === 'https://w.example/broken') return { ok: true, status: 200, body: '<html>not a document</html>' };
+      if (url === 'https://w.example/nobuild') return { ok: true, status: 200, body: { product: 'w', version: '1.5.19', commit: 'aabbccdd1122' } };
+      if (url === 'https://w.example/other') return { ok: true, status: 200, body: { product: 'w', version: '1.5.19', build: 'vw2', commit: 'aabbccdd1122', generated: '2026-12-16T17:00:00Z' } };
+      if (url.includes('/actions/runs/444')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'aabbccdd1122', path: '.github/workflows/dw.yml' } };
       if (url.includes('/actions/runs/111')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       /* The later run that recorded the same deployment after the first one failed at its commit step. */
       if (url.includes('/actions/runs/222')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
@@ -393,7 +432,15 @@ function selfTest() {
     /* The same claim, but the run it names ran on a different commit: the stamp is not this run's, so it is red. */
     's-stamped-wrong': 'red',
     /* A record with one line is a record, not an empty one. */
-    's-oneline': 'pass'
+    's-oneline': 'pass',
+    /* A Worker whose served build is in the record and whose run verifies is traced like any other surface. */
+    's-worker': 'pass',
+    /* A document that answers no JSON, and one that names no build, are could-not-run: neither is a pass and
+       neither is a red against the product. */
+    's-worker-nodoc': 'could-not-run',
+    's-worker-nobuild': 'could-not-run',
+    /* A build the host serves that no line accounts for is the same red a Pages deployment gets. */
+    's-worker-noline': 'red'
   };
   return { cfg, ctx, expect };
 }
@@ -441,9 +488,12 @@ async function main() {
   const ctx = { account: CF_ACCOUNT, cfToken: CF_TOKEN, ghToken: GH_TOKEN, recordDefault: declared.record_default, writerRepo: WRITER_REPO, http };
 
   const missing = [];
-  if (!CF_TOKEN) missing.push('CF_API_TOKEN (Cloudflare read)');
+  /* A Worker surface is read from its own document and its line from the record, so a run that only asks about
+     Workers needs no Cloudflare read at all. Requiring one there would refuse a check that could have answered. */
+  const needsCf = list.some((s) => s.kind !== 'worker' && !s.not_on_this_account);
+  if (!CF_TOKEN && needsCf) missing.push('CF_API_TOKEN (Cloudflare read)');
   if (!GH_TOKEN) missing.push('GITHUB_TOKEN (record and run read)');
-  if (!CF_ACCOUNT) missing.push('CLOUDFLARE_ACCOUNT_ID');
+  if (!CF_ACCOUNT && needsCf) missing.push('CLOUDFLARE_ACCOUNT_ID');
   if (missing.length) {
     console.log(`COULD-NOT-RUN: this run holds no ${missing.join(', ')}, so no surface can be read - not one of them is a pass`);
     process.exit(3);
