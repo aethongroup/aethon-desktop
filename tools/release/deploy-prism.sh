@@ -21,6 +21,11 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
 #      Do not redeploy to fix it; rerun prism-web-release.yml for the build.
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
+# A child python that buffers its output makes the log lie about where the run is. Run 49853924142 stopped at
+# its outer bound with 1319 bytes in its artifact, and 49870854496 stopped at the same bound with 1319 bytes
+# again after tee was already line-buffered - the same count twice, because the build-id notes were still in
+# python's buffer when the step was killed. Unbuffered, the log is the run's own account of where it was.
+export PYTHONUNBUFFERED=1
 
 # The deploy step, as a function so its two refusals can be watched firing. A refusal nobody has seen
 # fire is a refusal that may not work: this file can refuse because wrangler exited non-zero, and it can
@@ -456,10 +461,20 @@ if [ "$_liveb" = "$B" ]; then
   if [ -n "$_livev" ] && [ "$_livev" != "$PV" ]; then
     echo "the site serves build $B at version $_livev and this tree is $PV: same bytes, different version, so this is a version-file-only deploy and not a no-op"
     SKIP_UPLOAD=0
-  elif gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1; then
-    echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
-    exit 0
   else
+    # A cut lookup must not read as "not published": the two land on opposite sides of this branch, and the
+    # one that answers "not published" skips the upload and writes a row. So the lookup is bounded AND its
+    # own ending is read, and a call that did not answer stops the deploy instead of choosing for it.
+    _rv_rc=0
+    timeout 60 gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1 || _rv_rc=$?
+    if [ "$_rv_rc" = "124" ]; then
+      echo "FAIL: the lookup for prism-web-$B did not answer in 60s, so whether it is published was not measured; this deploy was not judged and nothing was uploaded" >&2
+      exit 1
+    fi
+    if [ "$_rv_rc" = "0" ]; then
+      echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
+      exit 0
+    fi
     echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
     SKIP_UPLOAD=1
   fi
@@ -514,7 +529,7 @@ case "$_liveb" in
       fi
       if [ -z "$_order" ] || [ "$_order" = "unknown" ]; then
         _by="the GitHub compare API"
-        _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
+        _cmp="$(timeout 60 gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
         case "$_cmp" in ahead) _order=ahead ;; *) _order="$_cmp" ;; esac
       fi
       fi
@@ -552,7 +567,10 @@ else
 fi
 if [ "$_live_ok" = 1 ]; then
   PZ=$(mktemp -d)
-  if gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 \
+  _rd_rc=0
+  timeout 180 gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 || _rd_rc=$?
+  if [ "$_rd_rc" = "124" ]; then echo "note: the download of prism-${B}-web.zip did not finish in 180s, so the version-file-only exception cannot be judged and the unchanged cache gate decides"; fi
+  if [ "$_rd_rc" = "0" ] \
      && unzip -q "$PZ/prism-${B}-web.zip" -d "$PZ/z" 2>/dev/null; then
     DIFFS=$(diff -rq "$PZ/z" "$OUT" 2>&1 | sed "s#$PZ/z#PUBLISHED#g; s#$OUT#BUILT#g" || true)
     if [ "$(printf '%s\n' "$DIFFS" | grep -c .)" = "1" ] && printf '%s\n' "$DIFFS" | grep -q '^Files PUBLISHED/version.json and BUILT/version.json differ$'; then
