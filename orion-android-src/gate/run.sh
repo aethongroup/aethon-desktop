@@ -670,7 +670,7 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
   # reading that found the grid. A page that never builds one still fails, on the last read.
   local i t0
   FIT=""
-  t0=$(date +%s)
+  t0=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   for i in $(seq 1 10); do
 # no-fail: a retry loop that breaks on the page's own gridFound:true and prints its attempt count; the row that reads it refuses when it never arrived
     FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
@@ -679,7 +679,7 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
   done
   # The wait is printed, not just used: a launcher that took 8s to be built and one that was
   # never built must be distinguishable in the log afterwards, not only at the moment.
-  echo "  grid found on attempt $i of 10 after $(( $(date +%s) - t0 ))s" 
+  echo "  grid found on attempt $i of 10 after $(awk -v a="${t0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", b-a}')s" 
   echo "  fit at $1: ${FIT:-no answer}"
   # Only the object is written, the same rule evidence() follows. bridges.py prints how long the app
   # took to appear before the reading, fit.py scans lines for the object, and dock-compare.py

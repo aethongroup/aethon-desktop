@@ -39,7 +39,8 @@ if [ -z "${APK:-}" ]; then
 fi
 mkdir -p "$OUT"
 T0=$(date +%s)
-elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
+# The offset this prints is the only timeline the log has, so it comes from a clock that cannot step.
+elapsed() { echo "+$(awk -v a="${T0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo 0)" 'BEGIN{printf "%d", b-a}')s"; }
 adb_t() { timeout "$ADB_TIMEOUT" "$ADB" "$@"; }
 note() { echo "  $*"; }
 now() { date +%H:%M:%S; }
@@ -150,7 +151,6 @@ echo "== leg A: start the task, kill the process while it runs, then watch with 
 adb_t shell svc wifi disable >/dev/null 2>&1
 sleep 2
 adb_t logcat -c >/dev/null 2>&1
-TASK_START=$(date +%s)
 tap_label "Start the task" || { echo "COULD-NOT-RUN: 'Start the task' is not on the panel, so no task could be started and nothing was measured."; exit 3; }
 IN_FLIGHT=no
 TAP_UNMEASURED=no

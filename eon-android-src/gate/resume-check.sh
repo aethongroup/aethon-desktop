@@ -76,13 +76,13 @@ one_cycle() {
   sleep "$HOME_WAIT"
   stamp=$($ADB shell date +"%m-%d %H:%M:%S.000" 2>/dev/null | tr -d '\r')
   [ -n "$stamp" ] || stamp="00-00 00:00:00.000"
-  t0=$(date +%s)
+  t0=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   $ADB shell am start -W -n "$ACT" >/dev/null 2>&1 || true
   for i in $(seq 1 "$WINDOW"); do
     sleep 1
     $ADB logcat -d 2>/dev/null > "$RAW" || true
     if fresh_answer "$stamp"; then
-      ANSWER_S=$(( $(date +%s) - t0 ))
+      ANSWER_S=$(awk -v a="${t0:-0}" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", b-a}')
       return 0
     fi
   done
