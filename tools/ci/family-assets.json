@@ -27,7 +27,7 @@
     },
     {
       "product": "FERRY",
-      "repo": "aethongroup/ferry",
+      "repo": "aethongroup/aethon-desktop",
       "tags": ["ferry-v{v}", "ferry-desktop-v{v}"],
       "assets": {
         "apk": ["*.apk"],
