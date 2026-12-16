@@ -2335,9 +2335,15 @@ jobs:
           bash "$REASON_SH" --self-test
           rc=0
           reason=$(bash "$REASON_SH" reason "$log" 2>&1) || rc=$?
+          # The reason is two lines - the verdict, then the line that names it - and an annotation keeps only
+          # the first, so the run showed "the log's last line that names a reason was:" with nothing after it
+          # and the reason looked missing. Measured 2026-12-16 on run 49750687207, where the log did carry
+          # "STOP: install/versions.json differs from HEAD." on the next line. Flattened, so the annotation
+          # says the reason rather than pointing at where it would have been.
+          flat=$(printf '%s' "$reason" | tr '\n' ' ' | tr -s ' ')
           case "$rc" in
-            0) echo "::error::site deploy: $reason" ;;
-            3) echo "::error::site deploy failed, and $reason" ;;
+            0) echo "::error::site deploy: $flat" ;;
+            3) echo "::error::site deploy failed, and $flat" ;;
             *) echo "::error::deploy-log-reason.sh exited $rc on $log, so the reason was not read; the tail above is the evidence" ;;
           esac
 
