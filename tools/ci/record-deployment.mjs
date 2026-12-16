@@ -26,7 +26,7 @@ const surface = opt('surface', '');
 const deployment = opt('deployment-id', '');
 const commit = opt('commit', process.env.GITHUB_SHA || '');
 const runId = opt('run-id', process.env.GITHUB_RUN_ID || '');
-const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '');
+const workflow = opt('workflow', (process.env.GITHUB_WORKFLOW_REF || '').split('/').slice(-2, -1)[0] || '') || (surfaceRow(surface).workflow || '');
 const file = opt('file', path.join('tools', 'ci', 'surface-deployments.jsonl'));
 /* A local deploy is recorded as what it is. It carries no run id, because there is no run, and the check
    reports it as could-not-run with the operator's name rather than passing it - the honest middle between
@@ -57,16 +57,16 @@ const FROM_HOST = has('from-host');
    every surface whose project differs from its name had no listener-written line at all, while provenance-check
    read the same host through the right name and reported the deployment as unattributable. --project still wins
    when a caller passes it, for the one deploy that names a project deliberately. */
-function projectForSurface(name) {
+function surfaceRow(name) {
   try {
     const spec = JSON.parse(fs.readFileSync(path.join('tools', 'ci', 'surfaces.json'), 'utf8'));
-    const row = (spec.surfaces || []).find((x) => x.surface === name);
-    return (row && row.project) || '';
+    return (spec.surfaces || []).find((x) => x.surface === name) || {};
   } catch {
-    return '';
+    return {};
   }
 }
-const project = opt('project', '') || projectForSurface(surface) || surface;
+const ROW = surfaceRow(surface);
+const project = opt('project', '') || ROW.project || surface;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID || '';
 const cfToken = process.env.CF_API_TOKEN || '';
 

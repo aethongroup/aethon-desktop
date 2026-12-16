@@ -99,7 +99,11 @@ jobs:
           # A run that shipped and then failed is recorded, with what went wrong: silence is what makes a live
           # deployment unattributable. A run that never uploaded writes nothing, and the host commit check below
           # tells the two apart - if the host's newest deployment is not this run's commit, nothing shipped.
-          RUN_STARTED="$(jq -r '.started_at // ""' /tmp/run.json)"
+          # started_at is null on some dispatch runs - measured 2026-12-15 on 49592598647, which was created at
+          # 16:41:54Z and deployed at 16:42:31Z - and a null there made the window unanswerable, so the recorder
+          # refused a deployment the run had made. created_at is the earliest bound of the same window and is
+          # always present; a deployment created after the run was created is still inside it.
+          RUN_STARTED="$(jq -r '.started_at // .created_at // ""' /tmp/run.json)"
           RUN_FINISHED="$(jq -r '.updated_at // ""' /tmp/run.json)"
           STEP=""
           if [ "$CONC" != "success" ]; then
