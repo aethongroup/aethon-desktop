@@ -3588,7 +3588,11 @@ function tmSave() {
   var m = document.querySelector('meta[name=lucid-build]');
   var b = m && m.content ? m.content : '';
   if (!b) return;
-  var keep = 'lucid-' + b;
+  /* The name has to be the one the worker actually uses. The worker names its cache exactly the build
+     id ("v4365761"); this line used to build "lucid-v4365761", so the sweep deleted the worker's cache
+     on every single load and the app spent a year with an empty offline copy while every gate looked
+     green. Keep the worker's name, and keep sweeping the legacy lucid- names and older builds. */
+  var keep = b;
   window.addEventListener('load', function () {
     caches.keys().then(function (ks) {
       ks.filter(function (k) { return k !== keep && /^(lucid-|v[0-9])/.test(k); })
@@ -3602,8 +3606,7 @@ function tmSave() {
    fails to install silently disables offline use and cache eviction, and it did so here for days. */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.addEventListener('message', function (e) {
-    var d = e.data; if (!d || d.type !== 'precache-failed' || !d.files || !d.files.length) return;
+  function say(text) {
     var host = document.getElementById('aboutCacheWarn');
     if (!host) {
       var about = document.querySelector('[data-panel="about"]');
@@ -3613,9 +3616,31 @@ function tmSave() {
       host.className = 'hint';
       about.insertBefore(host, about.firstChild);
     }
-    var T = window.LUCID_T || function (k, v) { return String(k).replace(/\{(\w+)\}/g, function (m, key) { return v && v[key] != null ? v[key] : m; }); };
-    host.textContent = T('Warning: {n} file(s) could not be cached for offline use.', { n: d.files.length });
+    host.textContent = text;
+  }
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'precache-failed' || !d.files || !d.files.length) return;
+    say('Warning: ' + d.files.length + ' file(s) could not be cached for offline use.');
   });
+  /* The worker's own report is the only thing that used to fill this in, and a worker that stores
+     nothing at all sends nothing - which is how this app told a person nothing while its offline copy
+     was empty. So the page counts the cache itself once the worker says it is ready: the number comes
+     from the cache, not from a flag the worker set. An empty or missing cache is said out loud in
+     About, in the same place the file-level warning goes. */
+  function verify() {
+    if (!('caches' in window)) return;
+    var m = document.querySelector('meta[name=lucid-build]');
+    var name = m && m.content ? m.content : '';
+    if (!name) return;
+    caches.open(name).then(function (c) { return c.keys(); }).then(function (keys) {
+      if (keys.length) return;
+      say('Offline copy not saved: the app stored none of its files, so it needs a connection every time it opens.');
+    }).catch(function () {
+      say('Offline copy not saved: this browser would not let the app store its files, so it needs a connection every time it opens.');
+    });
+  }
+  try { navigator.serviceWorker.ready.then(function () { setTimeout(verify, 3000); }); } catch (e) {}
+  window.addEventListener('pageshow', function () { setTimeout(verify, 9000); });
 })();
 
 /* ---------- running version + build id (read from the served bytes, never hardcoded) ---------- */

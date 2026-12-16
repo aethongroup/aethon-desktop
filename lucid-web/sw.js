@@ -1,4 +1,4 @@
-const C = "v4365761";
+const C = "vc3144b7";
 const FILES = ["./",
   "viewer",
   "app.js",
@@ -170,7 +170,7 @@ self.addEventListener("fetch", e => {
      entry fetches the very bytes it is replacing: it looks like a working revalidation in every test
      and does nothing. Cold fetches behind a cache miss keep the default. */
   if (CODE.test(u.pathname)) {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(req, cp)); } return r; })
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { const cp = r && r.ok ? r.clone() : null; if (cp) caches.open(C).then(c => c.put(req, cp)); return r; })
       .catch(() => caches.match(req, { ignoreSearch: true })));
     return;
   }
@@ -181,7 +181,7 @@ self.addEventListener("fetch", e => {
         fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); }).catch(() => {});
         return hit;
       }
-      return fetch(req).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); return r; });
+      return fetch(req).then(r => { const cp = r && r.ok ? r.clone() : null; if (cp) caches.open(C).then(c => c.put(req, cp)); return r; });
     }));
     return;
   }
@@ -190,6 +190,6 @@ self.addEventListener("fetch", e => {
       fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); }).catch(() => {});
       return hit;
     }
-    return fetch(req).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); return r; });
+    return fetch(req).then(r => { const cp = r && r.ok ? r.clone() : null; if (cp) caches.open(C).then(c => c.put(req, cp)); return r; });
   }));
 });
