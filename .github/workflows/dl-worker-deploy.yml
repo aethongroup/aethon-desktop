@@ -648,3 +648,130 @@ jobs:
           sleep 5
           python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
             --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20
+
+  # --- the Worker's GitHub token: refreshed by every run, and measured by every run ----------------
+  #
+  # Measured 2026-12-16: the token was rotated, the Worker's copy was the revoked classic PAT, every
+  # /sha256 route answered 503 {"error":"feed_unreadable"} with "matching-refs ... answered 401", and
+  # scheduled run 49712092884 at 03:41 concluded success - because the only step that puts the token
+  # lives inside `deploy`, and that job is skipped whenever the digests agree. A green that means
+  # "there was nothing to deploy" is not a statement that the Worker can still read GitHub, and the
+  # hole stayed open under a green run for hours.
+  #
+  # Two jobs, because the two questions are different. token-refresh puts a token if the repo has one
+  # to put; token-health asks the running routes what they can read, needs no secret at all, and is
+  # therefore the half that cannot be skipped for want of one.
+  token-refresh:
+    needs: decide
+    # Not gated on the digest verdict: a run whose digest loop could not measure is exactly the run
+    # where a fresh token matters most.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Put the repo's token on both scripts, or say plainly that there is none
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+          DL_ROUTER_TOKEN: ${{ secrets.DL_WORKER_GH_TOKEN }}
+        run: |
+          set -uo pipefail
+          ACCT=958e5017e0e74e6858938ea978382ae9
+          if [ -z "${DL_ROUTER_TOKEN:-}" ]; then
+            echo "SKIPPED: the repo secret DL_WORKER_GH_TOKEN is not set, so the Worker's GH_TOKEN was not refreshed by this run."
+            echo "  Said out loud on purpose: the old shape was a step that never ran inside a job that was skipped, and the run read as green."
+            echo "  What still ran: token-health, which asks the live routes whether they can read GitHub and fails this run if they cannot."
+            exit 0
+          fi
+          # Both repositories the Worker reads, before the token is installed anywhere. A token GitHub
+          # refuses would be installed as a dead secret, and a dead secret answers 503 to every client
+          # while the step that put it reports success.
+          for U in \
+            "https://api.github.com/repos/aethongroup/aethon-desktop/git/matching-refs/tags/ident-android-v" \
+            "https://api.github.com/repos/aethongroup/redline-downloads/git/matching-refs/tags/v" ; do
+            CODE=$(curl -sS -o /tmp/token-probe.json -w '%{http_code}' \
+              -H "Authorization: Bearer $DL_ROUTER_TOKEN" -H 'Accept: application/vnd.github+json' "$U" || echo 000)
+            echo "  $U -> HTTP $CODE"
+            if [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then
+              echo "FAIL: DL_WORKER_GH_TOKEN is refused by GitHub (HTTP $CODE) on $U. Rotate the secret: installing it would put a dead token in the Worker."
+              exit 1
+            fi
+            [ "$CODE" = "200" ] || { echo "FAIL: the token probe answered HTTP $CODE on $U, which is neither a refusal nor a read"; exit 1; }
+          done
+          for S in aethon-dl datum-dl; do
+            # "text" is the field this API takes for the value.
+            python3 -c 'import json,os;print(json.dumps({"name":"GH_TOKEN","text":os.environ["DL_ROUTER_TOKEN"],"type":"secret_text"}))' > /tmp/secret.json
+            CODE=$(curl -sS -o /tmp/secret.out -w '%{http_code}' -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCT/workers/scripts/$S/secrets" \
+              -H "Authorization: Bearer $CF" -H 'content-type: application/json' --data @/tmp/secret.json || echo 000)
+            rm -f /tmp/secret.json
+            echo "  GH_TOKEN -> $S: HTTP $CODE (the value is never printed)"
+            [ "$CODE" = "200" ] || { echo "FAIL: the secret put on $S answered HTTP $CODE: $(head -c 300 /tmp/secret.out)"; exit 1; }
+          done
+          echo "PASS: GH_TOKEN put on aethon-dl and datum-dl from DL_WORKER_GH_TOKEN, which reads both repos"
+
+  token-health:
+    needs: decide
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Every route that needs the Worker's GitHub token still answers
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Both routes and both hosts, because they fail differently: /sha256 answered feed_unreadable
+          # on 2026-12-16 while /version still answered from the edge cache, and a check that read one
+          # of them would have called half an outage a fault.
+          bad=0; ok=0
+          for H in aethon-dl datum-dl; do
+            for P in ident/android eon/windows; do
+              for R in sha256 version; do
+                CODE=$(curl -sS -m 30 -o /tmp/health.out -w '%{http_code}' "https://$H.aethongroup.workers.dev/$R/$P" || echo 000)
+                TEXT=$(head -c 200 /tmp/health.out | tr -d '\n')
+                echo "  $H/$R/$P -> HTTP $CODE $TEXT"
+                case "$CODE" in
+                  401|403|503|000) echo "  FAIL: $H/$R/$P answered $CODE - the Worker could not read GitHub for it"; bad=1; continue ;;
+                esac
+                if printf '%s' "$TEXT" | grep -q 'feed_unreadable'; then
+                  echo "  FAIL: $H/$R/$P says feed_unreadable, the Worker's own name for a GitHub read that was refused"; bad=1; continue
+                fi
+                [ "$CODE" = "200" ] && ok=$((ok+1))
+              done
+            done
+          done
+          if [ "$bad" != "0" ]; then
+            echo "FAIL: a route that needs the Worker's GitHub token did not answer. That is the shape of the 2026-12-16 outage: token rotated, every /sha256 route 503 feed_unreadable, scheduled run green."
+            exit 1
+          fi
+          # A host that answered everything with 404 would pass the assertions above, which only know
+          # what a failure looks like. Eight reads are asked for; fewer than four answers is not health.
+          if [ "$ok" -lt 4 ]; then
+            echo "FAIL: only $ok of 8 route reads answered 200, so this check cannot tell a working token from a Worker that names nothing"
+            exit 1
+          fi
+          echo "PASS: $ok of 8 route reads answered 200, and none answered 401, 403, 503 or feed_unreadable"
+
+  # --- what a run that deployed nothing actually did ----------------------------------------------
+  #
+  # A skipped job is an absence, and an absence in a green run reads as "nothing needed doing". Run
+  # 49712092884 at 03:41 on 2026-12-16 was green with its deploy skipped and the Worker's token dead.
+  # This job exists so the run says which half was measured.
+  nodeploy:
+    needs: [decide, deploy]
+    if: ${{ always() && needs.deploy.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Say what did not happen, and what still did
+        shell: bash
+        run: |
+          echo "NO DEPLOY THIS RUN: the router's digests agreed with the feed (differs=${{ needs.decide.outputs.differs }}), so the deploy job was skipped."
+          echo "  The token was still refreshed by token-refresh when DL_WORKER_GH_TOKEN is set, and the routes that need it were still measured by token-health."
+          echo "  A green here means: the routes and the feed agree, and the routes that need a token answer. It does not mean a deploy happened."
