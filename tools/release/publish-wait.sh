@@ -69,9 +69,9 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpw/bin/gh"
   chmod +x "$tmpw/bin/gh"
   since_iso="$(date -u -d "@$(( $(date -u +%s) - 1 ))" +%Y-%m-%dT%H:%M:%SZ)"
-  t0=$(date -u +%s)
+  t0=$(cut -d' ' -f1 /proc/uptime)
   PATH="$tmpw/bin:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --job-budget-seconds 3 --reserve-seconds 0 > "$tmpw/out.txt" 2>&1; wrc=$?
-  elapsed=$(( $(date -u +%s) - t0 ))
+  elapsed=$(awk -v a="$t0" -v b="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", b-a}')
   # 3, not 1: a wait that never saw the asset did not measure anything, and this script's own ending says
   # so - "COULD-NOT-RUN: out of time, not out of checks", with "This is NOT a broken publish" under it. The
   # exit code has to agree with the sentence, or a caller reading 1 publishes nothing and tells a person
@@ -143,6 +143,19 @@ if [ -z "$since" ]; then
   [ -n "$since" ] || since="1970-01-01T00:00:00Z"
 fi
 start_epoch="$(date -u -d "$since" +%s 2>/dev/null || echo 0)"
+# The clock this loop is bounded by, read once and then advanced by a monotonic source. Comparing two
+# wall-clock readings is what makes a bounded wait unbounded: a step backwards moves the deadline away
+# from the loop, so "out of time, not out of checks" never comes and a job hangs until the runner kills
+# it. /proc/uptime cannot step. start_epoch stays the real epoch, because it is what the deadline is
+# anchored to and what the sentences print; only the advance comes from uptime.
+mono0="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")"
+now_epoch() { # the start epoch advanced by monotonic seconds
+  if [ -n "$mono0" ]; then
+    awk -v a="$start_epoch" -v b="$mono0" -v c="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN{printf "%d", a + (c - b)}'
+  else
+    date -u +%s
+  fi
+}
 # A bound measured from 1970 is not a bound: when the run's own start could not be read, the wait runs
 # unbounded and says so, rather than failing at once on an arithmetic artefact of an empty read.
 if [ -n "$budget" ] && [ "$start_epoch" -le 0 ]; then
@@ -151,7 +164,7 @@ if [ -n "$budget" ] && [ "$start_epoch" -le 0 ]; then
 fi
 deadline="$(deadline_for "$start_epoch" "$budget" "$reserve")"
 if [ -n "$deadline" ]; then
-  left=$(( deadline - $(date -u +%s) ))
+  left=$(( deadline - $(now_epoch) ))
   if [ "$left" -le 0 ]; then
     echo "FAIL: the job's own budget is already spent (start $since, budget ${budget}s, reserve ${reserve}s), so this wait would be cut off with the job and say nothing."
     echo "      Nothing is published; the release stays a draft. Fix the leg that is slow, or raise timeout-minutes and this budget together."
@@ -215,7 +228,7 @@ for i in $(seq 1 "$checks"); do
   fi
 
   if [ -n "$deadline" ]; then
-    now="$(date -u +%s)"
+    now="$(now_epoch)"
     expired="$(wait_expired "$now" "$deadline")"
     [ -n "$expired" ] || { echo "FAIL: the deadline could not be compared (wait_expired printed nothing for deadline '$deadline'), so this wait has no bound and will not stop itself"; exit 1; }
     if [ "$expired" = "1" ]; then
@@ -229,7 +242,7 @@ for i in $(seq 1 "$checks"); do
   else
     nap="$interval"
   fi
-  echo "waiting for:$missing (check $i/$checks${deadline:+, $(( deadline - $(date -u +%s) ))s left in the job})"
+  echo "waiting for:$missing (check $i/$checks${deadline:+, $(( deadline - $(now_epoch) ))s left in the job})"
   sleep "$nap"
 done
 
