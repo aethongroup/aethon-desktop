@@ -40,32 +40,55 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
 - The API base: the page computes `location.origin + "/room/hayat"` over https
   (`alhayat-room/app/app.js:427`), so the app's `ROOM_BASE` is the same host and path.
 
-## What is NOT checked
+## Where it stands
 
-- It has never been compiled. Two green runs exist and neither one is this code: 49786137959 (compile)
-  and 49787498487 (compile + a smoke job that booted a guest and photographed screens) both ran on main
-  at b6b6f4e and e43164d, and main does not contain this package at all - at those commits
-  `com/datum/alhayat/` holds six files and no `nativeui`, and `build-apk.sh` has no classroom fetch.
-  Checked through the GitHub contents API, not assumed. So those greens are greens for the shell as it
-  shipped, and the frames from that smoke run are of the shell, not of these screens.
-- It has never been *run*. No emulator here and no `/dev/kvm`. Two launch-level defects were found by
-  reading, not running, and fixed in 1cda67a: the root read its preferences before they existed (a null
-  on the first frame, every launch), and the update check had no caller on this path. There may be more
-  of that shape; the emulator smoke run is the first real test.
+- It compiles, installs and launches on a guest. Run 49790372040 on 37c6a52 - a commit that carries this
+  package - with both jobs green: compile (including the classroom page fetched at build time) and smoke
+  (the APK from the compile job, booted, installed, photographed). Artifacts
+  `alhayat-room-buildcheck-37c6a52` and `alhayat-room-smoke-37c6a52`.
+- The frames from that run: the entry screen with its own fields; the rooms screen reading "Hello smoke"
+  and "Nobody in the room" - English because the guest's locale is English, which is the language switch
+  doing its job; and the classroom painting the real engine inside the app's own "Lessons" header.
+  `classroom-webview.txt` had no ERR_ or net:: failures, and the APK carried `assets/classroom.html`.
+- Emulator only. Nothing here has run on a phone, with a thumb, on a real network, or through an update.
+- Two launch-level defects were found by reading before anything ran, and fixed in 1cda67a: the root read
+  its preferences before they existed (a null on the first frame, every launch), and the update check had
+  no caller on this path. There may be more of that shape.
 
-- No screenshot, so nothing is known about how it looks.
-- The native shell is bilingual and has its own light/dark switch, but the *classroom* content is the
-  bundled engine, so its language and theme are the engine's own, not the shell's. Making one switch
-  drive both is not done.
+## What is still not proved
+
 - The classroom engine has no interface language of its own. Checked against the live page
   (`https://alhayat-789.pages.dev/`, stamp `alhayat-web-2.7.7`, 896,057 bytes): zero occurrences of
   `ah.lang`, no language switch, and its `setLang`/`i18n` hits are CodeMirror's programming-language
-  ones. The shell writes `ah.lang`, `ah.theme` and `ah.dir` before the engine loads, and the engine
-  reads none of them - so the switch drives the native screens and not the classroom. Making the
-  classroom bilingual means adding English strings to the classroom page, which is work on that
-  surface, not on the shell; it is not done and not claimed.
-- Sharing the screen and the classroom are not built. `RoomsScreen` shows presence, `RoomScreen` does
-  text, and neither pretends to be more.
+  ones. The shell's switch therefore drives the shell; the lessons stay Arabic, and the classroom header
+  says so in the shell's language. That is deliberate, not half-finished.
+- Nothing has exercised self-update since the check moved off the page and into the app at launch.
+
+## Screen share
+
+It has never worked on Android, in any build, and the tree no longer pretends otherwise.
+
+The page's share button calls `navigator.mediaDevices.getDisplayMedia` and then WebRTC, with signalling
+over `/signal`. In an Android WebView that cannot succeed: the shell had no `WebChromeClient` and no
+`onPermissionRequest`, so no permission was ever granted and no projection ever offered. The shell also
+carried a recorder - `ScreenCapture.java`, MediaProjection into MediaRecorder, H.264 into an MP4 in the
+cache - that nothing called: the page never called `startScreenCapture`, and the `__screenStarted` /
+`__screenStopped` callbacks it fed are defined nowhere. It was dead code from an experiment, and it has
+been removed (the service, its manifest entry, the bridge methods, the activity-result branch and the two
+static callbacks), so nobody later reads the tree as "share exists, just unwired".
+
+What the real feature costs, if it is ever built: a WebRTC library in the APK (`org.webrtc` or
+`io.github.webrtc-sdk:android` - the dependencies block is empty today and the APK is 3.26 MB), a
+capturer fed by MediaProjection, and interop with peer code that exists only on the web side. Recording
+to a file and sharing the recording afterwards is a different feature wearing the same name.
+
+## The server the screens talk to
+
+The live one by default. `MainActivity` already handed a `base` string extra to `NativeRoot.setBase`
+before this branch existed, guarded by `BuildConfig.DEBUG`, so only a debug build can be pointed at
+another server - a shipped APK always talks to the live one. The harness starts the room server and
+serves `/account`, `/send`, `/events` and `/state` at the root, which is what `base + "/account"` expects,
+so a smoke run makes its account on the runner's own server and never on production.
 
 ## The classroom page
 
@@ -75,5 +98,5 @@ a classroom stamp. It is never copied from the tree: the tree copy is stamped 2.
 
 ## Next
 
-Screen share; then proving the classroom handshake against the engine rather than assuming it; then a
-CI build that produces an APK anyone can look at.
+The chat proof, two clients on the room's own routes (the smoke's steps 4 and 5); then a phone, which
+is the only thing that tests the install-over-an-existing-build path and the update cycle.

@@ -61,7 +61,6 @@ public class MainActivity extends Activity {
        not keep calling into JavaScript with the same four numbers */
     private int lastT = -1, lastR = -1, lastB = -1, lastL = -1;
     private static MainActivity live;
-    private static final int REQ_CAPTURE = 601;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -402,33 +401,6 @@ public class MainActivity extends Activity {
 
         /* the system's own document picker, so he can pick from anywhere on the phone, and a
            persistable grant so the file is still readable after the app is closed and reopened */
-        /* screen recording: Android shows its own consent dialog here, every single time,
-           because that consent cannot be stored. Then the capture runs in a foreground
-           service with a notification that stays visible until it stops. */
-        @JavascriptInterface
-        public void startScreenCapture(final String title, final String body, final String stop) {
-            MainActivity.this.runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                        /* the permission Android needs before a foreground service may show its
-                           own notification - the screen-share one, asked here because this is the
-                           moment the person pressed share */
-                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
-                    }
-                    MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
-                    Intent i = mpm.createScreenCaptureIntent();
-                    try { startActivityForResult(i, REQ_CAPTURE); } catch (Exception e) { pushPerm("screen", "blocked"); }
-                }
-            });
-        }
-
-        @JavascriptInterface
-        public void stopScreenCapture() {
-            Intent i = new Intent(MainActivity.this, ScreenCapture.class);
-            i.setAction("com.datum.alhayat.STOP_CAPTURE");
-            startService(i);
-        }
-
         @JavascriptInterface
         public void pickFile() {
             MainActivity.this.runOnUiThread(new Runnable() {
@@ -531,22 +503,6 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.__perm&&window.__perm('" + kind + "','" + state + "')", null);
     }
 
-    /* the service reports back through these, on the page's own terms */
-    static void screenStarted(String name) {
-        if (live != null && live.web != null) {
-            live.web.evaluateJavascript("window.__screenStarted&&window.__screenStarted('" + name + "')", null);
-        }
-    }
-
-    static void screenStopped(String path, long bytes, String error) {
-        if (live != null && live.web != null) {
-            String js = error == null
-                    ? "window.__screenStopped&&window.__screenStopped('" + path + "'," + bytes + ")"
-                    : "window.__screenStopped&&window.__screenStopped('',0,'" + error.replace("'", " ") + "')";
-            live.web.evaluateJavascript(js, null);
-        }
-    }
-
     private void startServer() throws IOException {
         /* a fixed port, because the page's storage (the room this phone is in, the person's
            name) is kept per origin and the origin includes the port: a random port each launch
@@ -639,17 +595,6 @@ public class MainActivity extends Activity {
             /* back from the install switch: finish what he already asked for, do not make him
                find the button again */
             Updater.resume(this);
-            return;
-        }
-        if (code == REQ_CAPTURE) {
-            if (result != RESULT_OK || data == null) { pushPerm("screen", "denied"); return; }
-            Intent svc = new Intent(this, ScreenCapture.class);
-            svc.putExtra("code", result);
-            svc.putExtra("data", data);
-            svc.putExtra("title", "الحياة بتسجّل شاشتك");
-            svc.putExtra("body", "دوس تقفّل التسجيل");
-            svc.putExtra("stop", "وقّف");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc); else startService(svc);
             return;
         }
         if (code != REQ_FILE) return;

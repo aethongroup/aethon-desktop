@@ -31,7 +31,6 @@
         <data android:scheme="https" android:host="alhayat-room.aethongroup.workers.dev"/>
       </intent-filter>
     </activity>
-    <service android:name=".ScreenCapture" android:exported="false" android:foregroundServiceType="mediaProjection"/>
     <receiver android:name=".InstallReceiver" android:exported="false">
       <intent-filter><action android:name="com.datum.alhayat.INSTALL_STATUS"/></intent-filter>
     </receiver>

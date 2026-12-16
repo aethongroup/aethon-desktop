@@ -109,6 +109,7 @@ final class RoomScreen implements NativeRoot.Screen {
         input.setTextColor(r.p.text);
         input.setHintTextColor(r.p.textDim);
         input.setSingleLine(true);
+        input.setContentDescription("message-field");
         android.graphics.drawable.GradientDrawable bg = r.p.rounded(r.p.ground, 14, r.act);
         bg.setStroke(Palette.dp(r.act, 1), r.p.line);
         input.setBackground(bg);
@@ -118,6 +119,7 @@ final class RoomScreen implements NativeRoot.Screen {
                 Palette.dp(r.act, 52), 1f));
 
         send = new Button(r.act);
+        send.setContentDescription("send-button");
         send.setText(root.t("ابعت","Send"));
         send.setAllCaps(false);
         send.setTextSize(15f);
