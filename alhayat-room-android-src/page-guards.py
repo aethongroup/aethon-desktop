@@ -57,6 +57,14 @@ GUARDS = [
         'present': ['مرخص من وزارة العمل'],
         'refuses': 'the credit line the centre asked for is missing from the page',
     },
+    {
+        'id': 'names-datum',
+        'says': 'the page carries the name he asked to keep: Al-Hayat Room, and DATUM, in English',
+        'absent': [],
+        'present': ['Al-Hayat Room', 'DATUM', 'All rights reserved'],
+        'refuses': 'the page carries no English credit line: it must name Al-Hayat Room and DATUM with a '
+                   'rights line, because a page that names neither is a page nobody can trace to us',
+    },
 ]
 
 
@@ -83,6 +91,9 @@ def main(argv=None):
     ap.add_argument('--capabilities', action='store_true')
     ap.add_argument('--version-from-page', action='store_true',
                     help='print "<versionName> <versionCode>" read from the page stamp')
+    ap.add_argument('--shell-version', default='',
+                    help='the room shell this tree builds (alhayat-room/app/version.json webVersion); a page '
+                         'declaring an older shell is refused')
     args = ap.parse_args(argv)
 
     text = open(args.page, 'rb').read().decode('utf-8')
@@ -101,6 +112,18 @@ def main(argv=None):
         return 0
 
     problems = [g['refuses'] for g in GUARDS if not holds(text, g)]
+    if args.shell_version:
+        m = re.search(r'<meta name="build" content="alhayat-room-web-(\d+)\.(\d+)\.(\d+)"', text)
+        if not m:
+            problems.append('the page declares no room shell (<meta name="build" content="alhayat-room-web-x.y.z">), '
+                            'so which room it opens cannot be measured')
+        else:
+            have = tuple(int(x) for x in m.groups())
+            want = tuple(int(x) for x in args.shell_version.split('.'))
+            if have < want:
+                problems.append('the page declares room shell %s and this tree builds %s: the package would open '
+                                'a room older than the one we deploy'
+                                % ('.'.join(map(str, have)), args.shell_version))
     if problems:
         sys.exit('refusing to build: ' + '; '.join(problems))
     print('page guards: %d of %d hold' % (len(GUARDS), len(GUARDS)))

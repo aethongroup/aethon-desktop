@@ -15,7 +15,7 @@ Two things are injected and must not be lost:
     would talk to itself and every room call would fail.
   * an alhayat-web-<x.y.z> stamp in the head, which is what the build reads its version from.
 """
-import argparse, base64, os, re, sys
+import argparse, base64, json, os, re, sys
 
 def main():
     ap = argparse.ArgumentParser()
@@ -81,6 +81,21 @@ def main():
                         '<script>window.AH_ROOM_BASE="%s";</script>\n<script>' % a.room_base, 1)
     html = html.replace('<head>', '<head>\n<!-- alhayat-web-%s -->' % a.version, 1)
 
+    # The room shell this package carries, stamped from the shell's own version.json - the same source the
+    # site's build stamps its served page from. The page used to carry a <meta name="build"> typed by hand into
+    # a snapshot of the shell (alhayat-room-android-src/page/index.html), and that line said
+    # alhayat-room-web-1.5.16 inside every package built for three releases while the host served 1.5.21:
+    # the app on his phone opened a room five shells old. A stamp typed into a snapshot is a second version
+    # source, and it drifted the way a second version source always does.
+    shell_doc = json.loads(read('version.json').decode('utf-8'))
+    shell_v = shell_doc.get('webVersion') or shell_doc.get('version')
+    if not re.match(r'^\d+\.\d+\.\d+$', shell_v or ''):
+        sys.exit('refusing: %s/version.json names %r, which is not a x.y.z shell version' % (S, shell_v))
+    if 'name="build"' in html:
+        sys.exit('refusing: %s/index.html carries a hand-written <meta name="build">; the room shell stamp '
+                 'comes from version.json only, or the package declares a shell nobody deployed' % S)
+    html = html.replace('</head>', '<meta name="build" content="alhayat-room-web-%s">\n</head>' % shell_v, 1)
+    print('room shell: alhayat-room-web-%s, from %s/version.json' % (shell_v, S))
     left = sorted(set(re.findall(r'["\']((?:icons|brand|fonts)/[^"\']+)["\']', html)))
     if left:
         sys.exit('refusing: the page still points at files it would have to fetch: %s' % left)

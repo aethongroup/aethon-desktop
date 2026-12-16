@@ -1,14 +1,11 @@
 {
- "version": "1.5.21",
+ "version": "1.5.22",
  "date": "2026-12-16",
  "notes": {
-  "ar": "الافتتاحية التي اخترتها: العلامة وحدها، الحياة تصعد من الأسفل.",
-  "en": "The opening you picked: the mark alone, with الحياة rising from below."
+  "ar": "النسخة التي تحمل سطر الحقوق، وتفتح غرفة الخادم الحالي.",
+  "en": "The build that carries the credit line, and opens the room the host serves now."
  },
- "versionCode": 10521,
- "versionName": "1.5.21",
- "size": 3913903,
- "sha256": "d211244b041e5de8446965d4a7a8ce4bcd907adaf9959bed6e0cd9826166b2a5",
- "apk": "https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.21/AlHayat-Room-1.5.21.apk",
- "webVersion": "1.5.21"
+ "versionCode": 10522,
+ "versionName": "1.5.22",
+ "webVersion": "1.5.22"
 }
