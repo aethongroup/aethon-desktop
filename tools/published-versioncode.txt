@@ -26,14 +26,12 @@
 # which is below every IDENT code ever published, so the guard could not fail for this package.
 app.sentrix 20233
 com.aethon.almahdy 10018
-com.aethon.eon 11227
+com.aethon.eon 11228
 com.aethon.lucid 20030 minor1000
-# 10512 is the versionCode read out of the published AlHayat-Room-1.5.12.apk (tools/check-versioncode.py
-# --apk on the asset itself), which is the build 1.5.16 has to install over on a phone that has it.
-com.alhayat.room 10512
 com.aethon.nur 10008
 com.aethon.omniverse 51624
 com.aethon.omniverse.full 54
 com.aethon.orion 501
+com.alhayat.room 10512
 dev.aethongroup.forge 10039
 dev.aethongroup.prism 10124 minor1000
