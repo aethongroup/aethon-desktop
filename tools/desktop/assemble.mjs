@@ -25,6 +25,17 @@ const ENGINE_ENTRY = arg('engine-entry', false) || '';
 // dangerous once the gate has switched.
 declare('engine-without-entry', 'FAIL: --engine was given without --engine-entry, so the shell would not know what to start');
 declare('engine-entry-without-engine', 'FAIL: --engine-entry was given without --engine, so there is no engine to ship');
+declare('win-icon-not-ico', 'FAIL: --win-icon is not an .ico, so it would be an image wearing the wrong name in the installer resources');
+declare('engine-data-env-not-var-subdir', 'FAIL: --engine-data-env is not VAR=subdir');
+declare('required-flag-missing', 'FAIL: a required flag was not given, and the flag is named in the message');
+declare('version-not-semver', 'FAIL: --version is not x.y.z');
+declare('shell-without-index-html', 'FAIL: the fetched shell has no index.html');
+declare('icon-missing', 'FAIL: no icon at the path given');
+declare('win-icon-missing', 'FAIL: no Windows icon at the path given');
+declare('deb-after-install-missing', 'FAIL: the template has no deb-after-install.sh, so the deb would carry electron-builder own postinst');
+declare('template-not-json', 'FAIL: package.json.tmpl is not JSON');
+declare('shown-field-says-none', 'FAIL: a shown field would read the word "none", a sentinel that reached the package');
+declare('no-credit-package-names-datum', 'FAIL: assembled with no credit and the package still names DATUM');
 if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
 if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
 
@@ -75,7 +86,16 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
   {
     const d = tree('win-icon-not-ico');
     const r = run(d, ['--win-icon', join(d, 'icon.png')]);
+    fired('win-icon-not-ico');
     expectFail('a --win-icon that is not an .ico is refused', r, 'is not an .ico');
+  }
+  // 0a-win-icon-missing. The refusal that names a --win-icon path which does not exist had no case at all,
+  //     which is the shape this contract exists to find: a rule nothing had watched refuse.
+  {
+    const d = tree('win-icon-missing');
+    const r = run(d, ['--win-icon', join(d, 'no-such.ico')]);
+    fired('win-icon-missing');
+    expectFail('a --win-icon path that does not exist is refused by name', r, 'no Windows icon at');
   }
   // 0a-engine. The three engine refusals, each fired rather than counted. They were added to the file without
   //     cases, which the coverage gate reported as 11 refusals against 14 - a rule nobody had watched fail.
@@ -93,6 +113,7 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
   }
   {
     const d = tree('engine-data-env-shape');
+    fired('engine-data-env-not-var-subdir');
     expectFail('an --engine-data-env that is not VAR=subdir is refused',
       run(d, ['--engine', join(d, 'renderer'), '--engine-entry', 'engine.js', '--engine-data-env', 'nope']),
       'FAIL: --engine-data-env is');
@@ -116,6 +137,7 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
   {
     const d = tree('missing-arg');
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out')], { encoding: 'utf8' });
+    fired('required-flag-missing');
     expectFail('a missing --renderer is refused by name', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'FAIL: --renderer is required');
   }
   // 2. a version that is not x.y.z
@@ -124,23 +146,27 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2',
       '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+    fired('version-not-semver');
     expectFail('a version that is not x.y.z is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'is not x.y.z');
   }
   // 3. a fetched shell with no index.html
   {
     const d = tree('no-index');
     rmSync(join(d, 'renderer', 'index.html'));
+    fired('shell-without-index-html');
     expectFail('a shell with no index.html is refused', run(d), 'has no index.html');
   }
   // 4. no icon
   {
     const d = tree('no-icon');
     rmSync(join(d, 'icon.png'));
+    fired('icon-missing');
     expectFail('a missing icon is refused', run(d), 'FAIL: no icon at');
   }
   // 5. a template that is not JSON
   {
     const d = tree('bad-json', { rawPkg: '{ not json' });
+    fired('template-not-json');
     expectFail('a template that is not JSON is refused with the file named', run(d), 'is not JSON');
   }
   // 6. the sentinel reaching the package
@@ -154,6 +180,7 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
     const r2 = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
       '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--description', 'none'], { encoding: 'utf8' });
+    fired('shown-field-says-none');
     expectFail('the word "none" in a shown field is refused', { code: r2.status, out: (r2.stdout || '') + (r2.stderr || '') }, 'contains the word "none"');
     void r;
   }
@@ -163,12 +190,14 @@ if (process.argv.includes('--self-test') || WANT_REFUSALS) {
     const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
       '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
       '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+    fired('no-credit-package-names-datum');
     expectFail('a no-credit package that still names DATUM is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'still names DATUM');
   }
   // 8. a template with no deb after-install script, which would ship an app that cannot start
   {
     const d = tree('no-deb-after-install');
     rmSync(join(d, 'template', 'deb-after-install.sh'), { force: true });
+    fired('deb-after-install-missing');
     expectFail('a template with no deb after-install script is refused by name', run(d), 'is missing');
   }
   // and the control: a good tree assembles, so the cases above are failing for their own reasons
