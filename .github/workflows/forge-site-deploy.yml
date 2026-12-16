@@ -160,6 +160,23 @@ jobs:
           PY
           grep -o '<meta name="build" content="[^"]*"' /tmp/stage/public/index.html
 
+      - name: Write the version document from the derivation that named the bytes
+        shell: bash
+        # The tree carries public/version.json and this step used to publish it exactly as it was. On
+        # 2026-12-16 that shipped a document two builds old: aethonforge served build.json id vc331498 while
+        # version.json said build forge-v13bb264 version 1.0.44, and /api/health answered v13bb264 - one
+        # deployment, two ids, both from the same host. Everything that reads version.json to learn what the
+        # site runs (the desktop updater's check, the export, the feed) saw the old number.
+        # So the id, the version and the source commit are written in the same step that derived them, and
+        # every other field the document carries is left as the tree had it.
+        run: |
+          set -e
+          python3 tools/release/version-document.py --tree /tmp/stage/public --product forge \
+            --id "${{ steps.id.outputs.id }}" \
+            --version-file /tmp/forge-src/VERSION \
+            --commit "${{ steps.forge.outputs.sha }}"
+          cat /tmp/stage/public/version.json
+
       - name: Name the deployment
         shell: bash
         run: |
@@ -242,6 +259,21 @@ jobs:
           SERVED=$(printf '%s' "$S" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))')
           [ "$SERVED" = "${{ steps.id.outputs.id }}" ] || { echo "RED: served id $SERVED, this run named ${{ steps.id.outputs.id }}"; exit 1; }
           echo "served id matches: $SERVED"
+          # The version document, which is what a reader trusts to learn what the site is running. On
+          # 2026-12-16 this step was green while that document named another build than build.json did, so the
+          # deploy had two ids and nothing refused. Bounded re-read, the same rule as the alias elsewhere: a
+          # document still carrying the old build after the wait is a refusal that names both.
+          VJ=''; VB=''; i=0
+          for i in $(seq 1 10); do
+            VJ=$(curl -fsS -H 'cache-control: no-cache' "$BASE/version.json" || true)
+            VB=$(printf '%s' "$VJ" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
+            [ "$VB" = "${{ steps.id.outputs.id }}" ] && break
+            sleep 6
+          done
+          VV=$(printf '%s' "$VJ" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)
+          echo "$BASE/version.json -> build ${VB:-nothing}, version ${VV:-nothing} after $i sample(s)"
+          [ "$VB" = "${{ steps.id.outputs.id }}" ] || { echo "RED: $BASE/version.json says build ${VB:-nothing} after $i sample(s) over ~$((i*6))s, and this run named ${{ steps.id.outputs.id }}"; exit 1; }
+          [ "$VV" = "$(cat /tmp/forge-src/VERSION)" ] || { echo "RED: $BASE/version.json says version ${VV:-nothing}, and the tree this run published is $(cat /tmp/forge-src/VERSION)"; exit 1; }
           SERVEDMETA=$(curl -fsS -H 'cache-control: no-cache' "$BASE/" | grep -o '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"//' | head -1)
           echo "served page declares: $SERVEDMETA"
           [ "$SERVEDMETA" = "${{ steps.id.outputs.id }}" ] || { echo "RED: the served page declares $SERVEDMETA, this run named ${{ steps.id.outputs.id }}"; exit 1; }
