@@ -844,14 +844,23 @@ echo "   run $ID concluded success"
 
 printf '%s' "6/6 the route" > "$MARKER_FILE"
 echo "== 6/6 route"
-NUM=${B#v}
+# Two kinds of number live in this document and they must be compared to their own kind. The route's `version`
+# is the product version - 1.0.134 - and its `tag` is the build - prism-web-v1a50dd0. This used to compare the
+# route's version against ${B#v}, which was right while a build id was a counter: prism-web-v4961798 served
+# version 4961798 and the two matched. Content-addressed ids ended that: v1a50dd0 has no numeric form, so the
+# comparison became 1.0.134 against 1a50dd0 and could not pass on any run that published. Measured
+# 2026-12-16, run 49906186049: the site was live on v1a50dd0, the release prism-web-v1a50dd0 was published
+# with its zip, the route served that exact tag, and this line failed the run anyway - which then reported
+# the release as unpublished and told the reader not to redeploy.
 GOTV=$(curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
-test "$GOTV" = "$NUM" || { echo "FAIL: prism/web answers version '$GOTV', not $NUM"; head -c 300 /tmp/webroute.json; echo; exit 1; }
-echo "PASS: $B deployed and prism/web answers version $GOTV (run $ID)"
+GOTAG=$(jq -r '.tag // empty' /tmp/webroute.json 2>/dev/null || true)
+test "$GOTAG" = "prism-web-$B" || { echo "FAIL: prism/web serves the tag '$GOTAG', not prism-web-$B, so the route names a different build than the one this deploy published"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+test "$GOTV" = "$PV" || { echo "FAIL: prism/web answers version '$GOTV', not $PV"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+echo "PASS: $B deployed, prism/web serves prism-web-$B at version $GOTV (run $ID)"
 ) || REL=FAIL
 echo "OUTCOME deploy: PASS - $B is live on https://${PROJECT}-axd.pages.dev"
 echo "OUTCOME release: $REL - prism-web-$B"
 if [ "$REL" != "PASS" ]; then
-  echo "FAIL: the deploy published $B and the release behind it did not publish, so the site is live with no download behind it. That is not a failed deploy - do not redeploy to fix it. Rerun prism-web-release.yml for $B."
+  echo "FAIL: the deploy published $B but the release-and-route proof behind it did not pass, so the site is live and this run cannot say it has a download behind it. The FAIL line above says which half: if the release is missing, rerun prism-web-release.yml for $B; if the route serves a different tag or version, the route check is what to read. That is not a failed deploy - do not redeploy to fix it."
   exit 4
 fi
