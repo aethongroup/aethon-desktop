@@ -41,7 +41,9 @@ final class ClassroomScreen implements NativeRoot.Screen {
         LinearLayout head = new LinearLayout(r.act);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        r.title(head, root.t("الفصول","Classroom"), 22f, true);
+        /* the classroom keeps its own name: الفصول is the label on the way in from the rooms screen,
+           and renaming the product inside its own screen would read as a replacement. */
+        r.title(head, root.t("الدروس","Lessons"), 22f, true);
         TextView gap = new TextView(r.act);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
