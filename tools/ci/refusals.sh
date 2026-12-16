@@ -70,7 +70,11 @@ dump_refusals() {
   printf '  ]\n}\n'
 }
 
-if [ "${1:-}" = "--self-test" ]; then
+# Only when this file is the program, never when a gate sources it. A gate that sources the contract and then
+# runs its own self-test would otherwise hand its --self-test to this block, which would run five cases of the
+# contract's own, print PASS, and exit 0 - a green self-test of a file whose cases never ran. Found on
+# 2026-12-16, converting the first shell gate to the contract.
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
   st_n=0; st_bad=0
   st_ok() { echo "PASS self-test: $1"; }
   st_no() { st_bad=$((st_bad + 1)); echo "SELF-TEST FAIL $1 :: $2"; }

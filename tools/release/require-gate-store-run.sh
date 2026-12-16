@@ -36,7 +36,45 @@
 # settle those rows and did not.
 set -u
 
-if [ "${1:-}" = "--self-test" ]; then
+# The refusals this file can raise, by id, and the sentence each one says. Declared rather than counted out
+# of the source: tools/ci/refusal-contract.py reads this list and the list the self-test fires, and reports
+# an id nothing fires instead of a number that looks healthy.
+REFUSALS_SH="$(dirname "$0")/../ci/refusals.sh"
+[ -f "$REFUSALS_SH" ] || { echo "COULD-NOT-RUN: $REFUSALS_SH is missing, so this file cannot declare its refusals and its self-test would not be read"; exit 3; }
+. "$REFUSALS_SH"
+
+declare_refusal unknown-argument 'COULD-NOT-RUN: an argument this does not read'
+declare_refusal missing-arguments 'COULD-NOT-RUN: nothing was checked, because arguments were not given'
+declare_refusal gh-missing 'COULD-NOT-RUN: gh is not on PATH'
+declare_refusal run-unreadable 'COULD-NOT-RUN: the run could not be read'
+declare_refusal run-empty 'COULD-NOT-RUN: the run answered nothing'
+declare_refusal status-unreadable 'COULD-NOT-RUN: the run status could not be read'
+declare_refusal conclusion-missing 'COULD-NOT-RUN: the run is completed and names no conclusion'
+declare_refusal fetch-failed 'COULD-NOT-RUN: the measured commit could not be fetched'
+declare_refusal diff-unreadable 'COULD-NOT-RUN: the difference between the two commits could not be read'
+declare_refusal temp-dir 'COULD-NOT-RUN: no temp dir, so the verdict could not be fetched'
+declare_refusal artifact-missing 'COULD-NOT-RUN: the run has no readable verdict artifact'
+declare_refusal verdict-file-missing 'COULD-NOT-RUN: the artifact holds no verdict.txt'
+declare_refusal field-missing 'COULD-NOT-RUN: the verdict names no field'
+declare_refusal failed-not-a-number 'COULD-NOT-RUN: the failed count is not a number'
+declare_refusal run-not-finished 'FAIL: the run has no conclusion yet'
+declare_refusal wrong-workflow 'FAIL: the run is not the ALMAHDY build-and-gate workflow'
+declare_refusal run-not-completed 'FAIL: the run is not completed, so it has no verdict to stand on yet'
+declare_refusal run-not-success 'FAIL: the run did not finish success'
+declare_refusal no-source 'FAIL: two commits and no --source was named'
+declare_refusal source-changed 'FAIL: the app is not the same in the two commits'
+declare_refusal red-row 'FAIL: the run recorded failed row(s)'
+declare_refusal verdict-not-pass 'FAIL: the verdict is not PASS'
+declare_refusal version-mismatch 'FAIL: the verdict measured another version'
+declare_refusal version-code-mismatch 'FAIL: the verdict measured another versionCode'
+declare_refusal store-mismatch 'FAIL: the verdict came from another gate store'
+declare_refusal commit-mismatch 'FAIL: the verdict names another commit'
+
+if [ "${1:-}" = "--self-test" ] || [ "${1:-}" = "--refusals" ]; then
+  # --refusals runs the same cases and then prints the two lists; the case chatter goes to stderr so the JSON
+  # is what a reader of stdout gets. The contract is one reader for both languages, and it reads the end.
+  exec 3>&1
+  [ "${1:-}" = "--refusals" ] && exec 1>&2
   # Every refusal below, and the pass, walked against a stub gh. The stub is the point: each case sets what
   # the run says and what its verdict artifact holds, so a case proves the comparison and not the network.
   st=$(mktemp -d) || { echo "SELF-TEST: no temp dir, so no case was exercised"; exit 3; }
@@ -51,7 +89,9 @@ case "${1:-} ${2:-}" in
     d=""; while [ $# -gt 0 ]; do [ "$1" = "--dir" ] && d=${2:-}; shift; done
     [ -n "$d" ] || exit 1
     [ -n "${VERDICT:-}" ] || exit 1
-    mkdir -p "$d"; cp "$VERDICT" "$d/verdict.txt" ;;
+    mkdir -p "$d"
+    [ -n "${ARTIFACT_NO_VERDICT:-}" ] && exit 0
+    cp "$VERDICT" "$d/verdict.txt" ;;
   *) echo "stub gh: unhandled: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -62,7 +102,7 @@ STUB
   cat > "$st/bin/git" <<'STUB'
 #!/usr/bin/env bash
 case "${1:-}" in
-  fetch) exit 0 ;;
+  fetch) exit "${GIT_FETCH_RC:-0}" ;;
   diff)
     case "${2:-}" in
       --quiet) exit "${GIT_DIFF_QUIET_RC:-0}" ;;
@@ -81,53 +121,56 @@ STUB
   # What its verdict artifact holds.
   verdict() { printf 'verdict=%s\nversion=%s\nversion_code=%s\nstore=%s\ncommit=%s\nfailed=%s\npassed=%s\n' "$@" > "$st/verdict.txt"; VERDICT="$st/verdict.txt"; export VERDICT; }
   meta completed success bbb "Almahdy Android build and gate"
-  run_case() { # <name> <want rc> <want text> [args...]
-    _name=$1; _want=$2; _text=$3; shift 3
+  run_case() { # <id|-> <name> <want rc> <want text> [args...]
+    _id=$1; _name=$2; _want=$3; _text=$4; shift 4
     n=$((n+1))
     _out=$(bash "$0" "$@" 2>&1) && _rc=0 || _rc=$?
     if [ "$_rc" != "$_want" ]; then st_bad "$_name" "exit $_rc, wanted $_want :: $_out"
     elif ! printf '%s' "$_out" | grep -qF "$_text"; then st_bad "$_name" "output does not say '$_text' :: $_out"
-    else st_ok "$_name -> exit $_rc, and it said why"; fi
+    else
+      [ "$_id" = "-" ] || fired_refusal "$_id"
+      st_ok "$_name -> exit $_rc, and it said why"
+    fi
   }
   ARGS="--repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit bbb"
 
-  run_case "no arguments at all is could-not-run, and says nothing was checked" 3 "nothing was checked"
+  run_case missing-arguments "no arguments at all is could-not-run, and says nothing was checked" 3 "nothing was checked"
   meta completed success bbb "Almahdy Android build and gate"
   verdict PASS 1.2.3 12 gate.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a completed successful Almahdy run with a matching PASS verdict passes" 0 "OK: run 42" $ARGS
+  run_case - "a completed successful Almahdy run with a matching PASS verdict passes" 0 "OK: run 42" $ARGS
   meta completed success aaa "Something else entirely"
-  run_case "a run from another workflow is a failure, naming the workflow" 1 "not the ALMAHDY build-and-gate workflow" $ARGS
+  run_case wrong-workflow "a run from another workflow is a failure, naming the workflow" 1 "not the ALMAHDY build-and-gate workflow" $ARGS
   meta in_progress "" aaa "Almahdy Android build and gate"
-  run_case "a run that has not finished is a failure, not a pass" 1 "has no conclusion yet" $ARGS
+  run_case run-not-finished "a run that has not finished is a failure, not a pass" 1 "has no conclusion yet" $ARGS
   meta completed failure aaa "Almahdy Android build and gate"
-  run_case "a run that finished red is a failure" 1 "finished failure" $ARGS
+  run_case run-not-success "a run that finished red is a failure" 1 "finished failure" $ARGS
   meta completed success aaa "Almahdy Android build and gate"
-  run_case "two commits with no --source is a failure, not an assumption" 1 "no --source was named" --repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit ccc
+  run_case no-source "two commits with no --source is a failure, not an assumption" 1 "no --source was named" --repo o/r --run 42 --version 1.2.3 --version-code 12 --store gate.example --commit ccc
   verdict FAILED 1.2.3 12 gate.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict that is not PASS is a failure" 1 "not PASS" $ARGS
+  run_case verdict-not-pass "a verdict that is not PASS is a failure" 1 "not PASS" $ARGS
   verdict PASS 1.2.3 12 gate.example bbb 2 18
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a red row inside the verdict is a failure" 1 "recorded 2 failed row(s)" $ARGS
+  run_case red-row "a red row inside the verdict is a failure" 1 "recorded 2 failed row(s)" $ARGS
   verdict PASS 9.9.9 12 gate.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict about another version is a failure" 1 "measured version 9.9.9" $ARGS
+  run_case version-mismatch "a verdict about another version is a failure" 1 "measured version 9.9.9" $ARGS
   verdict PASS 1.2.3 99 gate.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict about another versionCode is a failure" 1 "measured versionCode 99" $ARGS
+  run_case version-code-mismatch "a verdict about another versionCode is a failure" 1 "measured versionCode 99" $ARGS
   verdict PASS 1.2.3 12 elsewhere.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict from another gate store is a failure" 1 "and this publish's gate store is" $ARGS
+  run_case store-mismatch "a verdict from another gate store is a failure" 1 "and this publish's gate store is" $ARGS
   verdict PASS 1.2.3 12 gate.example zzz 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict about another commit is a failure" 1 "names commit zzz" $ARGS
+  run_case commit-mismatch "a verdict about another commit is a failure" 1 "names commit zzz" $ARGS
   verdict PASS 1.2.3 12 "" bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict missing a field is could-not-run, not a match" 3 "names no store" $ARGS
+  run_case field-missing "a verdict missing a field is could-not-run, not a match" 3 "names no store" $ARGS
   verdict PASS 1.2.3 12 gate.example bbb "two" 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a failed count that is not a number is could-not-run" 3 "which is not a number" $ARGS
+  run_case failed-not-a-number "a failed count that is not a number is could-not-run" 3 "which is not a number" $ARGS
 
   # The case that made this file useless for a publish: two commits, the app identical, the verdict naming the
   # commit the gate-store run measured. It has to pass, and it has to say both commits out loud.
@@ -135,18 +178,62 @@ STUB
   verdict PASS 1.2.3 12 gate.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
   GIT_DIFF_QUIET_RC=0; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
-  run_case "a later commit with the app byte-identical passes, naming both commits" 0 "byte-identical between the two" $SRC_ARGS
+  run_case - "a later commit with the app byte-identical passes, naming both commits" 0 "byte-identical between the two" $SRC_ARGS
   verdict PASS 1.2.3 12 gate.example aaa 0 20
   meta completed success bbb "Almahdy Android build and gate"
-  run_case "a verdict naming a third commit is a failure even when the app is identical" 1 "the commit this run measured is bbb" $SRC_ARGS
+  run_case commit-mismatch "a verdict naming a third commit is a failure even when the app is identical" 1 "the commit this run measured is bbb" $SRC_ARGS
   verdict PASS 1.2.3 12 gate.example bbb 0 20
   meta completed success bbb "Almahdy Android build and gate"
   GIT_DIFF_QUIET_RC=1; GIT_DIFF_FILES="almahdy-android-src/app/build.gradle"; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
-  run_case "an app that changed between the two commits is a failure, naming the file" 1 "is not the same in the two" $SRC_ARGS
+  run_case source-changed "an app that changed between the two commits is a failure, naming the file" 1 "is not the same in the two" $SRC_ARGS
   GIT_DIFF_QUIET_RC=0; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
 
+
+  # Declaring the refusals turned up twelve that no case had ever fired: rules that had only ever been read,
+  # never watched. Each one plants the condition it names and checks the sentence, so the declaration is a
+  # claim with a case behind it rather than a list.
+  run_case unknown-argument "an argument this does not read is could-not-run" 3 "is not an argument this reads" --bogus
+  # A PATH with the tools this needs and no gh in it: the case is about gh being absent, not about bash being
+  # absent, and a PATH of nothing at all fails the case for the wrong reason.
+  mkdir -p "$st/nogh"
+  for _b in bash sh sed mktemp find rm cat head tail printf grep sort uname dirname; do
+    _p=$(command -v "$_b" 2>/dev/null) && ln -sf "$_p" "$st/nogh/$_b"
+  done
+  # Not in a subshell: a subshell keeps its own copy of the fired list, so a case that ran inside one would
+  # refuse correctly and still be reported as a rule nothing fires.
+  _path_before=$PATH; PATH="$st/nogh"
+  run_case gh-missing "no gh on PATH is could-not-run, not a guess" 3 "gh is not on PATH" $ARGS
+  PATH=$_path_before
+  META=""; export META
+  run_case run-unreadable "a run that cannot be read is could-not-run" 3 "could not be read" $ARGS
+  : > "$st/empty.json"; META="$st/empty.json"; export META
+  run_case run-empty "a run that answers nothing is could-not-run" 3 "answered nothing" $ARGS
+  printf '{"conclusion":"success"}' > "$st/nostatus.json"; META="$st/nostatus.json"; export META
+  run_case status-unreadable "a run whose status cannot be read is could-not-run" 3 "status could not be read" $ARGS
+  printf '{"status":"completed","headSha":"bbb","workflowName":"Almahdy Android build and gate"}' > "$st/noconc.json"; META="$st/noconc.json"; export META
+  run_case conclusion-missing "a completed run naming no conclusion is could-not-run" 3 "names no conclusion" $ARGS
+  printf '{"status":"queued","conclusion":"success","headSha":"bbb","workflowName":"Almahdy Android build and gate"}' > "$st/queued.json"; META="$st/queued.json"; export META
+  run_case run-not-completed "a run that is not completed has no verdict to stand on" 1 "has no verdict to stand on yet" $ARGS
+  meta completed success bbb "Almahdy Android build and gate"
+  verdict PASS 1.2.3 12 gate.example bbb 0 20
+  GIT_FETCH_RC=1; export GIT_FETCH_RC
+  run_case fetch-failed "a measured commit that cannot be fetched is could-not-run" 3 "could not be fetched" $SRC_ARGS
+  GIT_FETCH_RC=0; export GIT_FETCH_RC
+  GIT_DIFF_QUIET_RC=1; GIT_DIFF_FILES=""; export GIT_DIFF_QUIET_RC GIT_DIFF_FILES
+  run_case diff-unreadable "a difference that cannot be read is could-not-run, not a match" 3 "could not be read" $SRC_ARGS
+  GIT_DIFF_QUIET_RC=0; export GIT_DIFF_QUIET_RC
+  TMPDIR=/nonexistent-for-this-case; export TMPDIR
+  run_case temp-dir "no temp dir is could-not-run, not a verdict" 3 "no temp dir" $ARGS
+  unset TMPDIR
+  VERDICT=""; export VERDICT
+  run_case artifact-missing "a run with no verdict artifact is could-not-run" 3 "has no readable artifact" $ARGS
+  verdict PASS 1.2.3 12 gate.example bbb 0 20
+  ARTIFACT_NO_VERDICT=1; export ARTIFACT_NO_VERDICT
+  run_case verdict-file-missing "an artifact holding no verdict.txt is could-not-run" 3 "holds no verdict.txt" $ARGS
+  ARTIFACT_NO_VERDICT=""; export ARTIFACT_NO_VERDICT
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n case(s) did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - the pass path, and every refusal: another workflow, a run that has not finished, a red run, two commits with no source to compare, a verdict that is not PASS, a red row, another version, another versionCode, another store, another commit, a missing field and a failed count that is not a number - and the pass a later publish earns when the app is byte-identical, with a third commit and a changed app both refused"
+  echo "SELF-TEST PASS: $n cases - the pass path, and every refusal this file declares, each one planted and watched: an argument it does not read, missing arguments, no gh, a run that cannot be read, answers nothing, has no readable status or conclusion, is not completed, did not succeed, is another workflow or another store, two commits with no source to compare, a measured commit that cannot be fetched, a difference that cannot be read, no temp dir, no artifact, no verdict.txt, a missing field, a failed count that is not a number, a verdict that is not PASS, a red row, another version, another versionCode, another commit, a changed app - and the pass a later publish earns when the app is byte-identical"
+  if [ "${1:-}" = "--refusals" ]; then dump_refusals >&3; exit 0; fi
   exit 0
 fi
 
