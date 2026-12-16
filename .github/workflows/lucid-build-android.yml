@@ -131,8 +131,10 @@ jobs:
         # as given, and the check below still refuses one that is not above the published code.
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_IN: ${{ inputs.version }}
           CODE_IN: ${{ inputs.version_code }}
+          PUBLISH_IN: ${{ inputs.publish }}
         run: |
           set -e
           # With neither input given, the version comes from the web tree later in this run, after the
@@ -152,6 +154,34 @@ jobs:
           esac
           CODE=$((20000 + PATCH))
           echo "versionCode $CODE derived from $VERSION_IN (20000 + patch)"
+          # A DRAFT THAT CANNOT INSTALL OVER THE PHONE'S APP IS NOT A TEST. The desktop cut builds an APK for a
+          # version whose APK is already published (lucid-desktop.yml passes publish: 'false'), so the derived
+          # code equals the published one and the APK installs over nothing. Run 49789946258 showed the rest:
+          # raising the code after the build identity was written (assets/build-identity.json) left the APK
+          # claiming 20067 while it carried 20068, and the identity gate refused it - rightly. So the floor is
+          # read HERE, where the code is decided, and everything downstream sees one number. A run that
+          # publishes is untouched: the gate below still refuses a code that does not clear the floor, because
+          # a published tag's bytes may not move.
+          if [ "${PUBLISH_IN:-false}" != "true" ]; then
+            set +e
+            FLOOR=$(bash tools/release/versioncode-floor.sh --print-floor --prefix lucid-android-v 2>/dev/null)
+            rc=$?
+            set -e
+            case "$rc" in
+              0)
+                case "$FLOOR" in
+                  ''|*[!0-9]*) echo "::warning::the floor came back as '$FLOOR', which is not a number, so the code stays $CODE and the gate below judges it" ;;
+                  *) if [ "$CODE" -le "$FLOOR" ]; then
+                       echo "the published floor is $FLOOR and this draft derived $CODE: raising it to $((FLOOR + 1)) so the APK installs over the app on the phone. Nothing is published from this run, so no tag's bytes move."
+                       CODE=$((FLOOR + 1))
+                     else
+                       echo "the published floor is $FLOOR and this draft derived $CODE, which is already above it"
+                     fi ;;
+                esac ;;
+              3) echo "::warning::the published floor could not be read here (exit 3), so this draft keeps $CODE; the gate below reads it again with the toolchain in place and will refuse it if it does not clear" ;;
+              *) echo "FAIL: versioncode-floor.sh --print-floor exited $rc, which is not one of the endings this step knows"; exit 1 ;;
+            esac
+          fi
           echo "VCODE=$CODE" >> "$GITHUB_ENV"
 
       - name: The tree is the commit this run was created for
@@ -535,8 +565,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PUBLISH: ${{ inputs.publish }}
-          CODE_IN: ${{ inputs.version_code }}
         run: |
           # The rule lives in tools/release/versioncode-floor.sh so it can be proven without a runner.
           # It reads the floor from the APK that is actually published (drafts excluded, so a re-run does
@@ -551,38 +579,7 @@ jobs:
           set -e
           case "$rc" in
             0) echo "the published floor was read and this run's code clears it" ;;
-            1)
-               # A DRAFT THAT CANNOT INSTALL OVER THE PHONE'S APP IS NOT A TEST. The desktop cut builds an APK
-               # for a version whose APK is already published (lucid-desktop.yml passes publish=false), and the
-               # derived 20000 + patch equals the published code - so the draft would install over nothing and
-               # the desktop run went red on 1.10.67 for a job that was doing what it was told. When the caller
-               # named no code and this run publishes nothing, the floor is raised to the published code plus
-               # one and the check runs again. A run that DOES publish still fails here, because a published
-               # tag's bytes may not move: that is the rule this refusal protects.
-               if [ "${PUBLISH:-false}" != "true" ] && [ -z "${CODE_IN:-}" ]; then
-                 FLOOR=$(bash tools/release/versioncode-floor.sh --print-floor --prefix lucid-android-v 2>/dev/null || true)
-                 case "$FLOOR" in
-                   ''|*[!0-9]*)
-                     echo "FAIL: versionCode ${VCODE} is not above the published floor and the floor could not be read to raise it, so this draft could not be shown installable"; exit 1 ;;
-                 esac
-                 NEW=$((FLOOR + 1))
-                 echo "this draft carries ${VCODE} and the published floor is ${FLOOR}: raising it to ${NEW} so the APK installs over the app on the phone. Nothing is published from this run, so no tag's bytes move."
-                 echo "VCODE=${NEW}" >> "$GITHUB_ENV"
-                 VCODE=$NEW
-                 set +e
-                 bash tools/release/versioncode-floor.sh --prefix lucid-android-v --version-code "${VCODE}"
-                 rc=$?
-                 set -e
-                 [ "$rc" = 0 ] || { echo "FAIL: versionCode ${VCODE} still does not clear the floor after raising it (exit $rc)"; exit 1; }
-               else
-                 echo "FAIL: versionCode ${VCODE} is not above the published floor - an APK that installs over nothing keeps the old app"; exit 1
-               fi ;;
-            3) # A rate limit or an API refusal is "I was not allowed to look", not a defect in this APK.
-               # Run 48904045949 ended here on HTTP 403 and took the whole build with it, which turns a
-               # measurement this run could not make into a wall. It warns, names what it could not read,
-               # and lets the run through: the publish step reads the floor again, and publishing is a
-               # deliberate act that never happens from a cut.
-               echo "::warning::COULD NOT MEASURE: the published versionCode floor could not be read (API refusal or rate limit), so this run did not compare against it. Nothing else in this build is affected; the floor is read again at publish." ;;
+            1) echo "FAIL: versionCode ${VCODE} is not above the published floor - an APK that installs over nothing keeps the old app"; exit 1 ;;
             *) echo "FAIL: versioncode-floor.sh exited $rc, which is not one of the three endings this step knows"; exit 1 ;;
           esac
       - name: Stamp the version the release must carry
