@@ -3369,17 +3369,698 @@
    "observed": "2026-12-14",
    "source_shape": "The desktop that lives in the browser · by DATUM Technology Group",
    "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "f_off",
+   "carries": "Nlebara anya agbanyụrụ",
+   "reads_as": "Focus is on - the same words as f_on (\"Focus is on\"), so the off state reads as on",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "n_off",
+   "carries": "Gbanyụrụ",
+   "reads_as": "switched on (gbanyụrụ is the perfective \"is on\"; the imperative \"turn off\" is gbanyụọ, which the pack uses for \"off\") - Off reads as On",
+   "observed": "2026-12-16",
+   "source_shape": "polarity reversed",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "qs_theme",
+   "carries": "Isiokwu",
+   "reads_as": "Theme - the English is \"Dark mode\", and the pack already has \"Isiokwu\" for Theme elsewhere",
+   "observed": "2026-12-16",
+   "source_shape": "value copied from a neighbouring key",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "shutdown",
+   "carries": "Mechie",
+   "reads_as": "Close - the pack uses the same word for close and for shut down, and s3_off carries it too",
+   "observed": "2026-12-16",
+   "source_shape": "value copied from a neighbouring key",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "terms",
+   "carries": "Usoro",
+   "reads_as": "Processes - the pack uses the same word for Terms and for Processes",
+   "observed": "2026-12-16",
+   "source_shape": "value copied from a neighbouring key",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "sn_title",
+   "carries": "Nseta",
+   "reads_as": "Capture - the pack uses the same word for Snapshots and for Capture",
+   "observed": "2026-12-16",
+   "source_shape": "value copied from a neighbouring key",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "fy-NL",
+   "key": "OFF",
+   "carries": "Yn",
+   "reads_as": "on - the pack carries the same word for ON and for OFF, so the off state reads as on (Frisian \"ut\" is the off word)",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "yi",
+   "key": "Dark",
+   "carries": "און",
+   "reads_as": "and - the pack carries the same word for Light and for Dark, and און is the Yiddish conjunction, so neither state reads as a state",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "fy-NL",
+   "key": "ON",
+   "carries": "Yn",
+   "reads_as": "the same string as OFF (\"OFF\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (on/off)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "ps-AF",
+   "key": "Sign in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "yi",
+   "key": "Import JSON",
+   "carries": "דעריבער JSON",
+   "reads_as": "the same string as Export JSON (\"Export JSON\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (import/export)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "yi",
+   "key": "Light",
+   "carries": "און",
+   "reads_as": "the same string as Dark (\"Dark\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (light/dark)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "yi",
+   "key": "Sign in",
+   "carries": "דעריבער",
+   "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "f_on",
+   "carries": "Nlebara anya agbanyụrụ",
+   "reads_as": "the same string as f_off (\"Focus is off\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (on/off)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ig",
+   "key": "you_are_online",
+   "carries": "Ị nọ n'ịntanetị.",
+   "reads_as": "the same string as n_net_off (\"You are offline\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ps",
+   "key": "lg_in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as s3_signout (\"Sign out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "ORION",
+   "locale": "ps",
+   "key": "n_mute",
+   "carries": "دا اپلیکیشن خاموش کړئ",
+   "reads_as": "the same string as n_unmute (\"Unmute this app\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (mute/unmute)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "cy",
+   "key": "Online",
+   "carries": "Ar-lein",
+   "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "fy",
+   "key": "Connected",
+   "carries": "Ferbûn",
+   "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "gd",
+   "key": "ON",
+   "carries": "AIRSON",
+   "reads_as": "the same string as OFF (\"OFF\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (on/off)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "gd",
+   "key": "Online",
+   "carries": "Air-loidhne",
+   "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "mi",
+   "key": "Signed in",
+   "carries": "Kua hainatia",
+   "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "mt",
+   "key": "Signed in",
+   "carries": "Iffirmat",
+   "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "ps",
+   "key": "Sign in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "rw",
+   "key": "Online",
+   "carries": "Kurubuga",
+   "reads_as": "the same string as Offline (\"Offline\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "ug",
+   "key": "Signed in",
+   "carries": "تىزىملاتتى",
+   "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX site",
+   "locale": "uz",
+   "key": "Connected",
+   "carries": "Ulangan",
+   "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "cy",
+   "key": "Online",
+   "carries": "Ar-lein",
+   "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "fy",
+   "key": "Connected",
+   "carries": "Ferbûn",
+   "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "gd",
+   "key": "ON",
+   "carries": "AIRSON",
+   "reads_as": "the same string as OFF (\"OFF\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (on/off)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "gd",
+   "key": "Online",
+   "carries": "Air-loidhne",
+   "reads_as": "the same string as OFFLINE (\"OFFLINE\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "mi",
+   "key": "Signed in",
+   "carries": "Kua hainatia",
+   "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "mt",
+   "key": "Signed in",
+   "carries": "Iffirmat",
+   "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ps",
+   "key": "Sign in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "rw",
+   "key": "Online",
+   "carries": "Kurubuga",
+   "reads_as": "the same string as Offline (\"Offline\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (online/offline)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ug",
+   "key": "Signed in",
+   "carries": "تىزىملاتتى",
+   "reads_as": "the same string as Signed out (\"Signed out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "uz",
+   "key": "Connected",
+   "carries": "Ulangan",
+   "reads_as": "the same string as Disconnected (\"Disconnected\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (connected/disconnected)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "am",
+   "key": "Zoom in",
+   "carries": "አሳንስ",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "bs",
+   "key": "Ease in",
+   "carries": "Olakšajte se",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "cs",
+   "key": "Ease in",
+   "carries": "Uvolněte se",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "de",
+   "key": "Ease in",
+   "carries": "Entspannen Sie sich",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "el",
+   "key": "Pan up",
+   "carries": "Πανοραμική λήψη",
+   "reads_as": "the same string as Pan down (\"Pan down\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (up/down)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "fa",
+   "key": "Zoom in",
+   "carries": "بزرگنمایی کنید",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "hr",
+   "key": "Ease in",
+   "carries": "Olakšajte se",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "hy",
+   "key": "Ease in",
+   "carries": "Հանգստացեք",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "hy",
+   "key": "Zoom in",
+   "carries": "Մեծացնել",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "it",
+   "key": "Pan up",
+   "carries": "Panoramica",
+   "reads_as": "the same string as Pan down (\"Pan down\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (up/down)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ka",
+   "key": "Zoom in",
+   "carries": "მასშტაბირება",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "kk",
+   "key": "Ease in",
+   "carries": "Жеңілдетіңіз",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "km",
+   "key": "Zoom in",
+   "carries": "ពង្រីក",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Ease in",
+   "carries": "천천히",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ku",
+   "key": "Ease in",
+   "carries": "Hêsan kirin",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ky",
+   "key": "Transition in",
+   "carries": "өтүү",
+   "reads_as": "the same string as Transition out (\"Transition out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "mn",
+   "key": "Ease in",
+   "carries": "Тайвшир",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "my",
+   "key": "Zoom in",
+   "carries": "ချဲ့ကြည့်ပါ",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "no",
+   "key": "Ease in",
+   "carries": "Slapp av",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ps",
+   "key": "Sign in",
+   "carries": "ننوتل",
+   "reads_as": "the same string as Sign out (\"Sign out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (sign in/sign out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "rw",
+   "key": "Zoom in",
+   "carries": "Kwegera",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "sd",
+   "key": "Zoom in",
+   "carries": "وڏو ڪريو",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "si",
+   "key": "Zoom in",
+   "carries": "විශාලනය කරන්න",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "sk",
+   "key": "Ease in",
+   "carries": "Uvoľnite sa",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "so",
+   "key": "Zoom in",
+   "carries": "Soo dhawoow",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "sq",
+   "key": "Zoom in",
+   "carries": "Zmadhoni",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "sr",
+   "key": "Ease in",
+   "carries": "Олакшајте се",
+   "reads_as": "the same string as Ease out (\"Ease out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ta",
+   "key": "Zoom in",
+   "carries": "பெரிதாக்கவும்",
+   "reads_as": "the same string as Zoom out (\"Zoom out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "tl",
+   "key": "Fade in",
+   "carries": "Pumunta sa",
+   "reads_as": "the same string as Fade out (\"Fade out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "tr",
+   "key": "Transition in",
+   "carries": "Geçiş",
+   "reads_as": "the same string as Transition out (\"Transition out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "PRISM",
+   "locale": "uz",
+   "key": "Transition in",
+   "carries": "O'tish",
+   "reads_as": "the same string as Transition out (\"Transition out\"), so the two opposite states read the same",
+   "observed": "2026-12-16",
+   "source_shape": "polarity pair collapsed to one value (in/out)",
+   "status": "awaiting-native-check"
   }
  ],
- "count": 334,
+ "count": 402,
  "oldest_undecided": "2026-12-11",
  "by_product": {
-  "LUCID": 32,
+  "LUCID": 39,
   "FORGE": 17,
   "CORTEX": 12,
-  "CORTEX site": 47,
-  "CORTEX desk": 47,
-  "ORION": 179
+  "CORTEX site": 57,
+  "CORTEX desk": 57,
+  "ORION": 189,
+  "PRISM": 31
  },
  "status": "unread by any tool; counted in tools/release/i18n-key-parity-debt.json under native_review"
 }
