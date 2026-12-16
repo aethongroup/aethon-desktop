@@ -38,47 +38,31 @@ echo "classroom page: $STAMP, $(wc -c < "$CLASSROOM") bytes, sha256 $(sha256sum 
 # The build's own identity, inside the APK. A tag is a claim about provenance that nobody checked
 # until tools/release/verify-release-exact.sh read it back; this file is the artifact saying what
 # it was built from, and the release step reads it out of the bytes it is about to publish.
-python3 - "$ASSETS/build-identity.json" "$PAGE" <<'PY'
-import datetime, hashlib, json, os, re, subprocess, sys
-out, page = sys.argv[1], sys.argv[2]
+# The page guards and the capability list come from one file, page-guards.py, so what the build refuses and what the
+# package declares cannot drift apart. The list is written into build-identity.json, and the device gate asserts it
+# against the bytes actually installed instead of grepping the payload for words somebody chose from reading this file.
+CAPS="$(python3 "$HERE/page-guards.py" --page "$PAGE" --capabilities)" \
+  || { echo "FAIL: could not read the capability list out of page-guards.py"; exit 1; }
+python3 "$HERE/page-guards.py" --page "$PAGE"
+read -r PAGE_VN PAGE_VC < <(python3 "$HERE/page-guards.py" --page "$PAGE" --version-from-page)
+[ -n "$PAGE_VN" ] || { echo "FAIL: the page states no version"; exit 1; }
+
+python3 - "$ASSETS/build-identity.json" "$PAGE" "$CAPS" "$PAGE_VN" "$PAGE_VC" <<'PY'
+import datetime, hashlib, json, os, subprocess, sys
+out, page, caps = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+page_vn, page_vc = sys.argv[4], sys.argv[5]
 def env(key, fallback):
     v = (os.environ.get(key) or '').strip()
     return v or fallback
 raw = open(page, 'rb').read()
-text = raw.decode('utf-8')
-# The product is one server that everyone with the app is on: no room, no code, no entry link,
-# nothing to type before you are in. This guard fails if any of that comes back, and it does not
-# fail for the absence of what it used to require - a page with no '#k=' fragment is now the correct
-# page, not a defect.
-problems = []
-if '#k=' in text:
-    problems.append("a per-room entry link is back in the page ('#k='): the product is one server, "
-                    "and a link that carries a secret is the room model coming back")
-if 'roomSecret(' in text or 'mintRoomSecret(' in text:
-    problems.append('a per-room secret is back in the page: the server is named by a constant and '
-                    'has no secret to carry')
-if 'id="in-code"' in text or "'join.code':" in text:
-    problems.append('a room code field is back in the page: there is nothing to type to get in')
-if 'AH_ROOM_BASE' not in text:
-    problems.append('the page names no room server: the build cannot tell which server it opens')
-if 'مرخص من وزارة العمل' not in text:
-    problems.append('the credit line the centre asked for is missing from the page')
-if problems:
-    sys.exit('refusing to build: ' + '; '.join(problems))
 try:
     commit = subprocess.check_output(['git', '-C', os.path.dirname(os.path.abspath(page)), 'rev-parse', 'HEAD']).decode().strip()
 except Exception:
     commit = 'unknown'
-# The version comes from the page this APK wraps. A version passed in on a form can disagree with
-# the page inside the package, and that is how a 2.5 build sat on a download row under a 2.6.14
-# installer; so the page's own stamp is the only source, and a page without one is refused rather
-# than given a default.
-sm = re.search(r'alhayat-web-(\d+)\.(\d+)\.(\d+)', text)
-if not sm:
-    sys.exit('refusing to build: the page carries no alhayat-web-<major>.<minor>.<patch> stamp, so '
-             'the APK could not say which version it is')
-version_name = '%s.%s.%s' % sm.groups()
-version_code = int(sm.group(1)) * 10000 + int(sm.group(2)) * 100 + int(sm.group(3))
+# The version comes from the page this APK wraps, read by page-guards.py. A version passed in on a form can disagree
+# with the page inside the package, and that is how a 2.5 build sat on a download row under a 2.6.14 installer; so the
+# page's own stamp is the only source, and a page without one is refused rather than given a default.
+version_name, version_code = page_vn, int(page_vc)
 for var, derived in (('AH_VERSION_NAME', version_name), ('AH_VERSION_CODE', str(version_code))):
     asked = env(var, '')
     if asked and asked != derived:
@@ -98,9 +82,11 @@ ident = {
     'payloadBytes': len(raw),
     'runId': env('GITHUB_RUN_ID', 'local'),
     'builtAt': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+    'capabilities': caps,
 }
 json.dump(ident, open(out, 'w'), indent=1, sort_keys=True)
-print('build identity: ' + json.dumps(ident, sort_keys=True))
+print('build identity: ' + json.dumps({k: v for k, v in ident.items() if k != 'capabilities'}, sort_keys=True))
+print('declared capabilities: %d (%s)' % (len(caps), ', '.join(c['id'] for c in caps)))
 print('embedded page: %d bytes sha256 %s' % (len(raw), ident['payload']))
 PY
 

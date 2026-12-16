@@ -160,26 +160,16 @@ jobs:
           else
             echo "COULD-NOT-RUN: no page_sha256 was passed, so the payload's bytes are reported and not held to anything"
           fi
-          # This list used to start with '#k=', the per-room entry link. The one-server product removed that
-          # link on purpose - alhayat-room-android-src/build-apk.sh refuses to ship a page carrying it - so the
-          # gate was failing a correct build for not carrying a retired marker (device run 49890371451, step 9).
-          # It now requires the markers this build does carry and refuses '#k=' the way the build does, so the
-          # two agree on what the product is instead of one of them testing the last one.
-          for needle in 'm-cancel-link' '/revoked'; do
-            if grep -aqF -- "$needle" payload.html; then
-              echo "PASS: the payload carries $needle"
-            else
-              echo "FAIL: the payload does not carry $needle, so this build cannot cancel a link"
-              exit 1
-            fi
-          done
-          if grep -aqF -- '#k=' payload.html; then
-            echo "FAIL: the payload carries '#k=', the per-room entry link the one-server product removed"
-            exit 1
-          else
-            echo "PASS: the payload does not carry '#k='"
-          fi
-          if grep -aqF 'مرخص من وزارة العمل' payload.html; then echo "PASS: the credit line is in the payload"; else echo "FAIL: the credit line is missing from the payload"; exit 1; fi
+          # What this package is, and what it says it can do, read out of the package itself. This replaced a
+          # list of words to grep for: on 2026-12-16 the list demanded '#k=' (a per-room link the one-server
+          # product removed on purpose) and then 'm-cancel-link' (a word nobody had checked against the bytes),
+          # and both failed a correct build. The build now writes its capability list into
+          # assets/build-identity.json, and this holds that declaration against the payload that is installed.
+          #
+          # A package built before the capability list existed is neither passed nor failed on that count: its
+          # identity fields are still asserted and the contract is reported absent with the reason. Once every
+          # build emits one, pass --require-capabilities and an absent list becomes a failure.
+          python3 tools/release/apk-capabilities.py --apk candidate.apk
 
       - name: Install over the existing build, open cold, one room, full screen, same room, credit line
         uses: ./.github/actions/android-emu
