@@ -157,43 +157,26 @@ jobs:
           check-versions.mjs remains the gate a hand pin has to pass."
           git push origin HEAD:main
 
-      - name: Move the pins that moved (site-datum)
-        working-directory: site-datum
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GITHUB_TOKEN:-}" ]; then
-            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty, so the feed cannot be read and no pin can be moved. Nothing was measured."
-            exit 3
-          fi
-          export SOURCE_SHA=$(git rev-parse HEAD)
-          node tools/pins-from-feed.mjs
-      - name: Write the pins in the shape the build writes (site-datum)
+      - name: Derive site-datum's install pins from the card routes
         working-directory: site-datum
         run: |
           set -euo pipefail
-          # build-stamp.mjs stops the deploy when install/versions.json differs from HEAD, and the file
-          # it compares against is the one tools/build-install-hub.mjs writes: products in the feed's
-          # order, pwa and downloads on every row, no checkedAt or resolvedAt. So the run that moves the
-          # rows also produces that file, or the commit carries a shape the next build will rewrite and
-          # the deploy stops with "install/versions.json differs from HEAD" - which is what happened on
-          # 2026-12-14 with a hand-shaped file. Only versions.json is committed here; the install pages
-          # the hub also writes are generated again at deploy time.
-          node tools/build-install-hub.mjs
-          git diff --stat -- install/versions.json || true
+          echo "site-datum source $(git rev-parse HEAD)"
+          # This is the same writer the guarded deploy runs. It uses the static feed for
+          # platform inventory and resolves the actual Worker tags per platform. Running
+          # pins-from-feed here first let the stale Pages snapshot rewrite the pins.
+          node tools/build-install-hub.mjs --no-i18n
       - name: Commit what moved, and say what did not (site-datum)
         working-directory: site-datum
         run: |
           set -euo pipefail
-          if git diff --quiet -- install/versions.json tools/pins-receipt.json; then
-            echo "no pin moved and the receipt is unchanged: every row already names the tag the feed serves"
+          if git diff --quiet -- install/versions.json; then
+            echo "no site-datum pin or stamp changed; every advertised row was checked against its Worker card route"
             exit 0
           fi
           git config user.name "AETHON CI"
           git config user.email "ci@aethongroup.local"
-          git add install/versions.json tools/pins-receipt.json
+          git add install/versions.json
           git diff --cached --unified=0 -- install/versions.json | grep -E '^[+-] ' | head -40 || true
           git commit -q -m "pins: follow the releases that published
 
