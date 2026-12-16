@@ -89,6 +89,19 @@ adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 
+# WHICH MACHINE THIS VERDICT WAS TAKEN ON, read from the guest and written into the evidence.
+# A row that cannot name its machine is not a measurement: the same APK opened in 2 s on an idle host and in
+# 90 s on a loaded one on 15 Dec, and four runs that afternoon were read as product failures when the guest
+# was the thing that would not start. The launch line is a claim (what was asked for); this is the reading
+# (what booted), and it is the one the row cites. Unreadable values say "unread" rather than a plausible
+# number, because a guess here would be worse than a gap.
+M_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r')
+M_SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')
+M_CORES=$(adb shell nproc 2>/dev/null | tr -d '\r')
+M_RAM=$(adb shell cat /proc/meminfo 2>/dev/null | awk '/^MemTotal:/ {printf "%d MB", $2/1024}' | tr -d '\r')
+M_EGL=$(adb shell getprop ro.hardware.egl 2>/dev/null | tr -d '\r')
+say "the machine this was measured on: ${M_ABI:-unread}, API ${M_SDK:-unread}, ${M_CORES:-unread} core(s), ${M_RAM:-unread} RAM, egl ${M_EGL:-unread}"
+
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 if ! adb install -r "$OLDER" > "$OUT/install-older.txt" 2>&1; then
   line "REOPEN $LABEL $PKG: did-not-come-back - the older build would not install: $(tr '\n' ' ' < "$OUT/install-older.txt" | cut -c1-140) (harness fault, not a verdict)"
