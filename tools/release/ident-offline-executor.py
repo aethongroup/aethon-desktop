@@ -450,7 +450,12 @@ def _main():
         frames.fail("the console never offered a pressable Workflows or Templates tab in 60s with the radio "
                     "off. Pressable controls seen: %s. The page reads: %s"
                     % (" | ".join(labels[:20]) or "<none>", " | ".join(lines[:30]) or "<empty>"), outdir)
-    p.notes.append("ready at +%.1fs with %d pressable controls" % (time.time() - t_attach, len(labels)))
+    st0 = wv.shell_state(sock) if hasattr(wv, "shell_state") else {}
+    p.notes.append("ready at +%.1fs with %d pressable controls; shell: tabs_in_dom=%s tabs_visible=%s "
+                   "tabs_display=%s authbox=%s time_origin=%s ready=%s"
+                   % (time.time() - t_attach, len(labels), st0.get("tabs_in_dom"), st0.get("tabs_visible"),
+                      st0.get("tabs_display"), st0.get("authbox"), st0.get("time_origin"),
+                      st0.get("ready_state")))
     print("  page is ready; %d pressable controls: %s" % (len(labels), " | ".join(labels[:12])))
     print("  page reads: %s" % " | ".join([l.strip() for l in txt.splitlines() if 0 < len(l.strip()) <= 40][:12]))
     p.f.capture(p.out, "0-console-offline")
@@ -489,8 +494,12 @@ def _main():
                 now_labels = wv.pressable_labels(sock) or []
             except Exception:
                 now_labels = []
-            p.notes.append("%r refused at +%.1fs with %d pressable controls"
-                           % (label, time.time() - t_attach, len(now_labels)))
+            st1 = wv.shell_state(sock) if hasattr(wv, "shell_state") else {}
+            p.notes.append("%r refused at +%.1fs with %d pressable controls; shell: tabs_in_dom=%s "
+                           "tabs_visible=%s tabs_display=%s authbox=%s time_origin=%s ready=%s"
+                           % (label, time.time() - t_attach, len(now_labels), st1.get("tabs_in_dom"),
+                              st1.get("tabs_visible"), st1.get("tabs_display"), st1.get("authbox"),
+                              st1.get("time_origin"), st1.get("ready_state")))
             frames.fail("at +%.1fs after attach the page has no control whose own text is %r (%s), so this "
                         "step was never asked. The page reads: %s"
                         % (time.time() - t_attach, label, (r or {}).get("reason", "no reason given"),
@@ -542,6 +551,25 @@ def _main():
     p.step("approval", decide,
            lambda: wv.page_has(sock, "on this device") and not wv.page_has(sock, "waiting_approval"),
            "the approval queue was not empty after the decision, so the approval did not complete")
+
+    # 5. The shell itself, which is the row that would have caught this three runs earlier. The four steps ask
+    # whether the app can do things; this asks whether the console is still a console. The tab row is a fixed
+    # eight-button list that drawTabs() always writes and nothing empties, so eight buttons in the DOM is the
+    # identity of the shell and any fewer means it was replaced or the page reloaded under the driver. Counting
+    # controls cannot see this: a page that swaps a tab row for a language select still has fifteen.
+    try:
+        st_end = wv.shell_state(sock) if hasattr(wv, "shell_state") else {}
+    except Exception:
+        st_end = {}
+    drawn = (st_end.get("tabs_in_dom") or 0) >= 8 and (st_end.get("tabs_visible") or 0) >= 8
+    # A run without the shell reader must say so rather than accuse the app of a defect it did not measure.
+    verdict = "COULD-NOT-RUN" if not st_end else ("SHELL-DRAWN" if drawn else "SHELL-REPLACED")
+    p.rows.append(("shell", verdict,
+                   "the tab row after the four steps: tabs_in_dom=%s tabs_visible=%s tabs_display=%s "
+                   "authbox=%s time_origin=%s"
+                   % (st_end.get("tabs_in_dom"), st_end.get("tabs_visible"), st_end.get("tabs_display"),
+                      st_end.get("authbox"), st_end.get("time_origin")),
+                   "", "", []))
 
     report = p.write_report(boot)
     print("\n%s" % open(report).read())

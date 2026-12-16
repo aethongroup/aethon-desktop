@@ -243,6 +243,65 @@ PRESSABLES_JS = """
 """
 
 
+SHELL_JS = """
+(() => {
+  // WHICH branch of the page's own boot the console is in, read without guessing at its source. The tab row
+  // is a <nav id="tabs"> the page fills from drawTabs(); the auth box is #authbox. If the buttons are still
+  // in the DOM but none of them has area, the shell is being hidden by state or style; if there are no
+  // buttons at all, drawTabs() was called with an empty list. Those are different defects with different
+  // fixes, and the 00:05 run could not tell them apart because it only counted controls.
+  const tabs = document.querySelector('#tabs');
+  const buttons = tabs ? [...tabs.querySelectorAll('button')] : [];
+  const box = document.querySelector('#authbox');
+  const vis = e => !!e && e.offsetParent !== null;
+  return {
+    tabs_in_dom: buttons.length,
+    tabs_visible: buttons.filter(vis).length,
+    tabs_labels: buttons.map(b => (b.textContent || '').trim()).slice(0, 10),
+    tabs_display: tabs ? getComputedStyle(tabs).display : 'absent',
+    authbox: !box ? 'absent' : (vis(box) ? 'visible' : 'hidden'),
+    body_class: (document.body && document.body.className) || '',
+    lang_buttons: document.querySelectorAll('[data-lang], .lang, .langs button').length,
+  };
+})()
+"""
+
+
+def shell_state(sock, mid=5):
+    """What the console's own shell looks like right now: the tab row in the DOM, visible, and the auth box."""
+    return cdp_eval(sock, SHELL_JS, mid=mid) or {}
+
+
+SHELL_JS = """
+(() => {
+  // WHICH document, and which branch of the page's own boot. The tab row is a <nav id="tabs"> the page fills
+  // from drawTabs(), which always writes all eight buttons - TABS is a fixed list and nothing empties it, and
+  // nothing hides #tabs either. So a page that offers no tab buttons is not the same document with its tabs
+  // removed; it is a document that has not drawn them yet, which means the page reloaded under the driver.
+  // timeOrigin changes on every navigation, so it separates "the shell was replaced" from "the page reloaded".
+  const tabs = document.querySelector('#tabs');
+  const buttons = tabs ? [...tabs.querySelectorAll('button')] : [];
+  const box = document.querySelector('#authbox');
+  const vis = e => !!e && e.offsetParent !== null;
+  return {
+    time_origin: Math.round(performance.timeOrigin || 0),
+    ready_state: document.readyState,
+    tabs_in_dom: buttons.length,
+    tabs_visible: buttons.filter(vis).length,
+    tabs_labels: buttons.map(b => (b.textContent || '').trim()).slice(0, 10),
+    tabs_display: tabs ? getComputedStyle(tabs).display : 'absent',
+    authbox: !box ? 'absent' : (vis(box) ? 'visible' : 'hidden'),
+    body_class: (document.body && document.body.className) || '',
+  };
+})()
+"""
+
+
+def shell_state(sock, mid=5):
+    """Which document the console is, and what its shell looks like: tab row in the DOM, visible, auth box."""
+    return cdp_eval(sock, SHELL_JS, mid=mid) or {}
+
+
 def pressable_labels(sock, mid=5):
     """Every control on the page that a person could press, by its own label. The shell can be drawn and dead,
     so presence of text is not the same fact as presence of something pressable."""
