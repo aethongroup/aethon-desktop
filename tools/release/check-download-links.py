@@ -349,6 +349,16 @@ def main(out=None):
           % (door_ok, len(rows), len(door_unmeasured), len(door_problems)))
     for row, door, why in door_problems[:10]:
         print('  door %s -> %s  -- %s' % (row, door, why))
+    # The unmeasured doors are NAMED, not only counted. On 2026-12-16 this check printed "76 of 78 door(s)
+    # answered; 2 could not be measured" and stopped there, so the only way to learn which two doors a
+    # person could not reach was to guess or to run the whole generation again. A count is not a lead:
+    # the row, the door and the network's own words are what someone can act on.
+    for row, os_name, why in door_unmeasured[:10]:
+        print('  UNMEASURED %s/%s  -- %s' % (row, os_name, why))
+    if door_unmeasured:
+        print('::warning title=doors not measured::%d door(s) could not be asked: %s'
+              % (len(door_unmeasured),
+                 ', '.join('%s/%s' % (p, o) for p, o, _ in door_unmeasured[:10])))
 
     if bad:
         print('FAIL: %d link(s) are not the asset the feed names' % len(bad))
