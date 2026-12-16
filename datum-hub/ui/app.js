@@ -145,6 +145,8 @@ function versionLine(p, side) {
     return `${esc(L.installed)} ${iv}${gap}`;
   }
   if (side === 'computer' && st.stale) return `${esc(L.liveVer)} ${live} <span class="gap">· ${esc(L.stale)}</span>`;
+  // The mobile card's Install button carries the version, so this line gives the date only.
+  if (side === 'mobile') return `${esc(L.liveVer)} · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
   return `${esc(L.liveVer)} ${live}`;
 }
 
@@ -232,7 +234,11 @@ function card(p, side) {
 
 // One list for both the grid and the count beside it, so they cannot disagree.
 function sideProducts() {
-  return S.feed ? S.feed.products.slice() : [];
+  if (!S.feed) return [];
+  // What he can use comes first: a draft keeps its place at the end rather than on the first screen.
+  const draft = p => statusOf(p).key === 'draft';
+  const list = S.feed.products;
+  return list.filter(p => !draft(p)).concat(list.filter(draft));
 }
 
 function renderCatalogue() {
