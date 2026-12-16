@@ -1,13 +1,29 @@
 {
  "why": "Known shortfall for /tmp/orion-web, measured by tools/release/i18n-key-parity.mjs (json shape). One entry per string with the number of packs that do not carry it. The count may only shrink: a key short in more packs than recorded, or a key absent from this file, is red on the push that does it. The packs are not in this repository: ORION keeps them in orion-web under lang/, measured here at 6d6a3a9 and recorded in this lane so the fleet has one place for the numbers. It belongs in orion-web when that lane owns it.",
- "measured": "2026-12-15T10:32:26.030Z, i18n-key-parity.mjs --web /tmp/orion-web over 98 pack(s) against 1061 English key(s): 9951 cell(s) short across 1061 string(s).",
+ "measured": "2026-12-16, i18n-key-parity.mjs --web orion-web (measured at a clean checkout of origin/main 8904fb3, not a worktree with unlanded patches) over 98 pack(s) against 1,068 English key(s): 10,523 cell(s) short across 1,068 string(s). The reference grew from 1,061 to 1,068 keys since the 6d6a3a9 measurement of 9,951, and the no-filesystem guard and the player hint were filled in the same period, so the two numbers are not comparable and this one names its commit.",
  "owner": "the language lane",
  "entries": {
+  "s3_accent_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
   "s3_p_ask": {
    "packs": 97,
    "class": "keyset_drift"
   },
   "s3_p_ask_d": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_busy": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_nodev": {
+   "packs": 97,
+   "class": "keyset_drift"
+  },
+  "s3_p_scr": {
    "packs": 97,
    "class": "keyset_drift"
   },
@@ -303,6 +319,14 @@
    "packs": 97,
    "class": "keyset_drift"
   },
+  "fs_missing_how": {
+   "packs": 85,
+   "class": "keyset_drift"
+  },
+  "fs_missing": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
   "boot_merge": {
    "packs": 42,
    "class": "keyset_drift"
@@ -325,6 +349,10 @@
   },
   "s3_p_notif": {
    "packs": 34,
+   "class": "keyset_drift"
+  },
+  "md_open_hint": {
+   "packs": 31,
    "class": "keyset_drift"
   },
   "s3_awake_d": {
