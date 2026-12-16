@@ -63,7 +63,7 @@ export const TREES = {
   'eon-android-src/www': { generated: 'eon-android-build.yml:179-180 replaces this directory from eon-tree/web/public at the ref being built, so the committed copy is never what ships and must never be read as evidence', page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },
   // The reconstruction, kept until its readers are moved: it is not the served tree.
   // The reconstruction is not the served tree, so a derivation over it would describe bytes nothing ships.
-  'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },
+  'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheMarker: 'v', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },
 };
 
 const metaBuild = (html) => {
@@ -136,7 +136,26 @@ export function checkTree(root, tree, opts = {}) {
         // own shape. The descriptor says how to read it; a name that does not yield one is a failure, not a
         // silently absent carrier.
         const byShape = d.cacheBuild ? ((new RegExp(d.cacheBuild).exec(stripped) || [])[1] || null) : null;
-        const build = byShape || (/^v[0-9a-z]+$/.test(stripped) ? stripped : (d.cacheBuild ? null : stripped));
+        /* A cache named <prefix>v<id> names the build <id>: the "v" is the cache-name convention's marker,
+           not part of the id. Measured 2026-12-16 on eon-web, whose three carriers are consistent with each
+           other - version.json's cache is "eon-v0d347d9d", sw.js's CACHE is 'eon-v0d347d9d', and both the
+           page and version.json name the build "0d347d9d" - and this line called the tree a stamp that is
+           not itself, because it kept the marker and compared "v0d347d9d" with "0d347d9d". The check was
+           the wrong half; the tree was right. */
+        /* A cache name may carry a marker between the prefix and the id, and whether it does is a
+           property of the tree's own stamping, not of the shape - which is why it is the descriptor's to
+           state and not this line's to guess. Measured 2026-12-16: eon-web's three carriers agree with
+           each other - version.json's cache is "eon-v0d347d9d", sw.js's CACHE is 'eon-v0d347d9d', and
+           both the page and version.json name the build "0d347d9d" - and this line called that a stamp
+           that is not itself, because it kept the "v" and compared "v0d347d9d" with "0d347d9d". The
+           check was the wrong half. Stripping it for every tree would be the other wrong half:
+           cortex/site-src and ident-web name builds that begin with "v" themselves, and their own
+           self-test case catches exactly that. */
+        const noMarker = d.cacheMarker && stripped.startsWith(d.cacheMarker) ? stripped.slice(d.cacheMarker.length) : stripped;
+        /* When the descriptor declared the marker and it was there, what follows IS the id - that is what
+           declaring it means - so it is taken as it is rather than re-tested against the id shape. */
+        const build = byShape || (d.cacheMarker && stripped.startsWith(d.cacheMarker) ? noMarker
+          : (/^v[0-9a-z]+$/.test(noMarker) ? noMarker : (d.cacheBuild ? null : noMarker)));
         if (!build) {
           return { tree, ok: false, fails: [`${d.sw} cache is ${cache}, which does not carry a build in the shape this tree names its cache`] };
         }
@@ -233,6 +252,15 @@ function selfTest() {
 
     make('eon-web', { 'index.html': '<meta name="build" content="0.86">', 'version.json': '{"build":"0.85"}' });
     expect('two carriers disagreeing with no service worker present', 'eon-web', false, 'disagree');
+
+    /* EON's current shape, and the state that redded a hygiene run on 2026-12-16: a cache named
+       <prefix>v<id> where the page and version.json name <id>. The marker is not part of the id. */
+    make('eon-web', {
+      'index.html': '<meta name="build" content="0d347d9d">',
+      'sw.js': "var CACHE = 'eon-v0d347d9d';",
+      'version.json': '{"build":"0d347d9d","cache":"eon-v0d347d9d"}',
+    });
+    expect('a cache named <prefix>v<id> agrees with a build of <id>', 'eon-web', true, '0d347d9d', '0d347d9d');
 
     // EON declares its cache with var and appends a fingerprint, so both halves of this descriptor are
     // exercised: the declaration is read, and the build is taken out of the middle of the name.
