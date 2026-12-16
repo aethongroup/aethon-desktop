@@ -1187,6 +1187,12 @@ jobs:
         run: |
           set -e
           TAG="almahdy-android-v$VERSION"
+          # The next step publishes this draft, and it is a separate step: a shell variable set here is
+          # gone by then. It was never exported, so on 16 Dec 2026 the step after this one died on
+          # "TAG: unbound variable" (run 49812488984) with the APK already uploaded to the draft - a
+          # release that could not be published by any run, whatever the build did. The tag travels in
+          # the environment so the two steps cannot disagree about which release is being published.
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           APK="Almahdy-Android-$VERSION-release.apk"
           sha256sum "$APK" > "$APK.sha256"
           cat "$APK.sha256"
@@ -1286,6 +1292,9 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
+          # Named here as well as exported above: a step that reaches gh with an empty tag would fail on
+          # gh's own argument error, which reads like a release problem instead of the wiring problem it is.
+          test -n "${TAG:-}" || { echo "COULD-NOT-RUN: no tag reached this step, so which release to publish was not known here"; exit 3; }
           gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
           STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
           if [ "$STATE" != "false" ]; then
