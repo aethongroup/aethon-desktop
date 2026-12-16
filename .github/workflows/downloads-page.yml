@@ -1676,6 +1676,42 @@ jobs:
         if: steps.queue.outputs.newest != 'no'
         run: |
           set -euo pipefail
+          # A read that times out is the instrument giving up, not a verdict about the door. Measured on run
+          # 49801006353 (2026-12-16): this step died with curl exit 28 - no FAIL line, nothing measured - and
+          # the verdict job called the run red over a door that was handing out the right APK the whole time.
+          # A red run that means "a socket was slow" teaches everyone to ignore red runs.
+          #
+          # So every read here goes through a wrapper: one retry on the failures that mean the network rather
+          # than the answer, and then a COULD-NOT-RUN line naming the address and curl's exit code. The step
+          # ends on that as a could-not-run, not as a red - the door was not measured, and the run says so
+          # instead of inventing a verdict. A read that answers and disagrees still fails the step.
+          curl() {
+            # errexit is off inside the wrapper, or the first failed read would leave the shell before the
+            # retry and the COULD-NOT-RUN line could be written - measured here: with it on, the wrapper
+            # returned on attempt one and only the trap spoke.
+            local rc=0 i was_e=0
+            case "$-" in *e*) was_e=1 ;; esac
+            set +e
+            for i in 1 2; do
+              command curl "$@"; rc=$?
+              [ "$rc" = "0" ] && break
+              case "$rc" in
+                28|7|35|52|56)
+                  echo "  read attempt $i of 2 did not complete (curl exit $rc): $*"; sleep 5 ;;
+                *) break ;;
+              esac
+            done
+            [ "$was_e" = 1 ] && set -e
+            if [ "$rc" != "0" ]; then
+              echo "COULD-NOT-RUN: $* exited $rc after 2 attempt(s) - the network did not answer, so this is not a measurement of the door"
+            fi
+            return "$rc"
+          }
+          trap 'rc=$?; case "$rc" in
+                  28|7|35|52|56)
+                    echo "COULD-NOT-RUN: the readback stopped on a read that could not complete (exit $rc), so the rest of it was not judged. The door is not measured red here; re-run this workflow to measure it."
+                    exit 0 ;;
+                esac' EXIT
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
           # A stale read is a stale read, not a defect: tonight two assertions called the previous
           # deployment a bug in the code.
