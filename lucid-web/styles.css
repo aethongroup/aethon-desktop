@@ -1171,3 +1171,23 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 /* The byline is plain text now: the DATUM mark moved off it when the duplicate lockup above it went,
    and a sentence that starts with a logo glyph and no product name reads as a broken string. */
 .about-credit{color:var(--muted);font-size:12px;margin:10px 0 4px;line-height:1.6}
+
+/* The composer's glyph buttons, detached. Inside the pill they sat 6px from the input's text and 6px from
+   each other, all on one surface, so the row read as one glued object and a thumb aimed at Send could land
+   on Attach. They now sit on their own row under the pill, each with its own surface and 10px of air. */
+.composer-tools{
+  max-width:820px;margin:10px auto 0;display:flex;align-items:center;gap:10px;padding:0 4px;
+}
+.composer-tools .icon-btn{
+  width:38px;height:38px;border-radius:12px;
+  background:color-mix(in srgb,var(--bg2) 88%,transparent);
+  border:1px solid var(--line2);
+  box-shadow:0 2px 10px rgba(2,2,20,.28);
+  display:grid;place-items:center;
+}
+.composer-tools .icon-btn:active{transform:scale(.96)}
+.composer-tools .icon-btn.web-chip.on,
+.composer-tools .icon-btn[aria-pressed="true"]{
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--line2));
+  background:color-mix(in srgb,var(--accent) 18%,transparent);
+}
