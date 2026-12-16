@@ -1,10 +1,21 @@
 #!/usr/bin/env node
 /* Does an app FORGE exports actually reach someone who installed it after it is updated?
  *
- * The defect: appFiles() wrote a fixed service-worker cache name, var C='app-v1', for every app it
- * generated, and the worker had no activate sweep. A published update therefore never invalidated: the
- * person kept running the old version, and nothing anywhere reported a failure. The v6 site builder in
- * the same file already named its cache from the build's content, so one file held both answers.
+ * The finding this file came from was retracted, and the retraction is the reason for its shape. A sweep
+ * read var C='app-v1' off the source at appFiles() and reported it as live because appFiles is called from
+ * the export path. It never measured one. Nothing reachable in this tree produced that name: appFiles is
+ * reassigned twice (at the raw-project override and again for the APPD templates) and every template a
+ * person can build today goes through an override that already names its cache from a content hash.
+ *
+ * So the fixed name was a latent hazard, not a live defect, and the only input that reaches the old
+ * builder is a template added to the APPS literal without being added to APPD. That is exactly the kind of
+ * thing that comes back: someone adds a seventh template, the export starts writing a cache name that
+ * never changes, an update silently never reaches anyone, and no test notices. Hence two guards below -
+ * one static (no literal cache name may exist in the builder at all) and one behavioural (an update
+ * really does invalidate, proved by running the generated worker).
+ *
+ * Anyone who sees app-v1 in this file should not repeat the sweep's mistake: check whether an input can
+ * reach the branch before calling it live, and let the static guard tell you if it is reachable at all.
  *
  * The proof is behavioural, not a string check:
  *   1. build the same app twice with a change between them, through the app itself, and read the two
@@ -65,6 +76,23 @@ function runWorker(swText, existingKeys) {
   return Promise.all(wait).then(() => ({ opened, added, deleted, handlers: Object.keys(handlers) }));
 }
 
+/* Static guard: no service-worker cache name in the builder may be a literal. A literal is the whole
+   defect - a name that never changes means an update never invalidates - and it is the one thing that
+   survives a template being added to APPS without being added to APPD. */
+function literalCacheNames(file) {
+  const src = fs.readFileSync(file, 'utf8');
+  // Only assignments that name a cache: the value must open with app- or forge-. A bare C= elsewhere in
+  // this file (there are several) is not a cache name and must not be flagged.
+  const decl = /(?:var|const|let)\s+C\s*=\s*(['"])(?:app-|forge-)/g;
+  const bad = [];
+  let m;
+  while ((m = decl.exec(src))) {
+    const rest = src.slice(m.index + m[0].length - 6, m.index + m[0].length + 42);
+    if (!/\+\s*ver\s*\+/.test(rest)) bad.push(rest.slice(0, 44));
+  }
+  return bad;
+}
+
 (async () => {
   const { s, port } = await serve();
   const base = 'http://127.0.0.1:' + port + '/';
@@ -72,6 +100,8 @@ function runWorker(swText, existingKeys) {
   let bad = 0;
   const ck = (ok, m) => { if (!ok) { bad++; console.log('FAIL ' + m); } else console.log('PASS ' + m); };
   try {
+    const lits = literalCacheNames(path.join(ROOT, 'index.html'));
+    ck(lits.length === 0, 'no literal service-worker cache name in the builder' + (lits.length ? ' - found ' + JSON.stringify(lits) : ''));
     const cx = await b.createBrowserContext();
     const p = await cx.newPage();
     await p.setViewport({ width: 390, height: 844 });
