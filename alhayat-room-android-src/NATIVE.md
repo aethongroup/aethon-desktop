@@ -49,11 +49,13 @@ the same server called over HTTP. `MainActivity` keeps the WebView path behind `
 - The native shell is bilingual and has its own light/dark switch, but the *classroom* content is the
   bundled engine, so its language and theme are the engine's own, not the shell's. Making one switch
   drive both is not done.
-- The classroom engine is bundled, but its own language and theme are still its own: the shell writes
-  `ah.lang`, `ah.theme` and `ah.dir` into the engine's storage before it loads, and the engine may not
-  read those keys. The classroom page as it stands has no language key of its own - `lang` in it means
-  programming language - so the handshake is a guess at its storage until someone opens it and looks.
-  One switch driving both is therefore not proved.
+- The classroom engine has no interface language of its own. Checked against the live page
+  (`https://alhayat-789.pages.dev/`, stamp `alhayat-web-2.7.7`, 896,057 bytes): zero occurrences of
+  `ah.lang`, no language switch, and its `setLang`/`i18n` hits are CodeMirror's programming-language
+  ones. The shell writes `ah.lang`, `ah.theme` and `ah.dir` before the engine loads, and the engine
+  reads none of them - so the switch drives the native screens and not the classroom. Making the
+  classroom bilingual means adding English strings to the classroom page, which is work on that
+  surface, not on the shell; it is not done and not claimed.
 - Sharing the screen and the classroom are not built. `RoomsScreen` shows presence, `RoomScreen` does
   text, and neither pretends to be more.
 
