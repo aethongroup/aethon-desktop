@@ -1,0 +1,70 @@
+/* The payload document: what this host is offering, derived from the bytes it serves.
+ *
+ * The fleet gate asks "is what people download the same bytes the site is serving". For that it needs a
+ * document on the site's own host, and the document has to describe the page this host actually answers
+ * with - so it is computed from that page on the way out, never typed and never stamped by hand. A 404
+ * here is indistinguishable from a host that is down, which is why /version.json and /build.json answer.
+ */
+function md5hex(bytes) {
+  const K = new Int32Array(64);
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+  const S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  const len = bytes.length;
+  const padded = new Uint8Array((((len + 8) >>> 6) + 1) * 64);
+  padded.set(bytes);
+  padded[len] = 0x80;
+  const bitLen = len * 8;
+  for (let i = 0; i < 8; i++) padded[padded.length - 8 + i] = Math.floor(bitLen / Math.pow(256, i)) & 0xff;
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let off = 0; off < padded.length; off += 64) {
+    const M = new Int32Array(16);
+    for (let i = 0; i < 16; i++)
+      M[i] = padded[off + i * 4] | (padded[off + i * 4 + 1] << 8) | (padded[off + i * 4 + 2] << 16) | (padded[off + i * 4 + 3] << 24);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + M[g]) | 0;
+      const n = S[i];
+      A = D; D = C; C = B;
+      B = (B + ((F << n) | (F >>> (32 - n)))) | 0;
+    }
+    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+  }
+  const out = [];
+  for (const v of [a0, b0, c0, d0])
+    for (let i = 0; i < 4; i++) out.push(((v >>> (8 * i)) & 0xff).toString(16).padStart(2, "0"));
+  return out.join("");
+}
+
+async function sha256hex(bytes) {
+  const d = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* The document for the page this host serves. `page` is the exact string the "/" route answers with. */
+async function buildDocument(page) {
+  const bytes = new TextEncoder().encode(page);
+  const sha = await sha256hex(bytes);
+  const md5 = md5hex(bytes);
+  const stamp = (page.match(/<meta name="build" content="([^"]*)"/) || [])[1] || "";
+  return JSON.stringify({
+    product: "sentrix",
+    surface: "console",
+    version: stamp.replace(/^ident-console\//, "") || sha.slice(0, 7),
+    versionCode: null,
+    pageId: "ident-console/" + sha.slice(0, 12),
+    pageStamp: stamp || "ident-console/" + sha.slice(0, 12),
+    pageMd5: md5,
+    pageSha256: sha,
+    bytes: bytes.length,
+    built: null,
+    note: "derived at request time from the bytes this host serves at /; versionCode and commit are the packaged app's and are not properties of a web page"
+  }, null, 2);
+}

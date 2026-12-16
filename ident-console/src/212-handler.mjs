@@ -4,6 +4,20 @@ var handler = {
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method.toUpperCase();
     try {
+      /* The payload document, on the same host as the page it describes. The fleet gate pairs a download
+       * against the site's own account of itself; a 404 here is why the pairing had nothing to read. */
+      if ((method === "GET" || method === "HEAD") && (path === "/version.json" || path === "/build.json")) {
+        const doc = await buildDocument(console_default);
+        return new Response(method === "HEAD" ? null : doc, {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
+            "access-control-allow-origin": "*"
+          }
+        });
+      }
       if ((method === "GET" || method === "HEAD") && (path === "/" || path === "/console" || path === "/index.html")) {
         const page = await htmlResponse(console_default);
         return method === "HEAD" ? new Response(null, { status: 200, headers: page.headers }) : page;
