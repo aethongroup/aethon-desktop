@@ -189,11 +189,24 @@ for (const [prod, body] of Object.entries(feed.products || {})) {
 }
 console.log(`FEED: generated ${feed.generated || 'unknown'} | ${Object.values(feedRows).reduce((a, b) => a + b.count, 0)} build row(s) over ${Object.keys(feedRows).length} product(s)`);
 
-const shown = EXPECTED.filter((label) => new RegExp(`<h2[^>]*>([^<]* )?${label}`, 'i').test(html));
+/* The row's heading is the product's display name, and a display name is not the label: the page calls
+   ALHAYAT "Al-Hayat", so a regex for the label missed a row that was there and answered "no row for
+   ALHAYAT" while the page carried its six links. Measured 2026-12-16: the heading list was FORGE, EON,
+   LUCID, IDENT, PRISM, CORTEX, REDLINE, ALMAHDY, NUR, Al-Hayat, Al-Hayat Room, FERRY, ORION, STASH.
+   Compared by normalised text (upper case, letters and digits only) so punctuation and casing cannot
+   hide a row, and compared exactly rather than by prefix: "Al-Hayat Room" is a different row from
+   "Al-Hayat", and a prefix test would let the Room row stand in for the product row that was missing.
+   When a heading gains a suffix this goes red and prints the headings it read, which is the right way
+   to be wrong. */
+const headings = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)]
+  .map((m) => m[1].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim())
+  .filter(Boolean);
+const norm = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const shown = EXPECTED.filter((label) => headings.some((h) => norm(h) === norm(label)));
 for (const label of EXPECTED) {
   if (shown.includes(label)) continue;
   const carried = (feedRows[SLUG[label]] || {}).count || 0;
-  fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : ''));
+  fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : '') + ` (the page's headings: ${headings.join(', ') || 'none'})`);
 }
 
 /* The path that matters is the one the updaters use: /version/<product>/<os>, with the OS in the path.
