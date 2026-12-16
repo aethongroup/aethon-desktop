@@ -154,8 +154,8 @@ jobs:
                 --json databaseId,status,conclusion,createdAt \
                 --jq '[.[] | select(.databaseId != '"$GITHUB_RUN_ID"')] | .[0] | "\(.databaseId) \(.status)/\(.conclusion // "none")"' 2>/dev/null || true)
               {
-                echo "NOT APPLICABLE: $TAG is already published ($STATE), so an earlier control gate has already done what this run was dispatched to do. Nothing was installed and no emulator was taken."
-                echo "      The most recent other run of this gate: ${NEWEST:-could not be read}. This run stands down rather than re-publishing a public tag."
+                echo "NOT APPLICABLE: $TAG is already published ($STATE), so an earlier control gate has already done what this run was dispatched to do, and nothing this run does can publish it again."
+                echo "      The most recent other run of this gate: ${NEWEST:-could not be read}. The steps after this one still install the app and measure it, and their verdict is about the app on this image - not about publishing. This sentence used to claim that nothing was installed and no emulator was taken, which was false: run 49635982059 printed it and then booted a guest and measured both builds. A stand-down that describes work it did not do is the same fault as a gate that reports a verdict it did not reach."
               } | tee "$LOG"
               bash tools/release/gate-exit.sh "whether $TAG still needs publishing" 4 "$LOG" || exit $?
               exit $? ;;
