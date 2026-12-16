@@ -10,10 +10,13 @@ const fmtTime = (s) => { if (!isFinite(s)) return '0:00'; s = Math.max(0, Math.f
 
 /* ------------------------------------------------------------------ language */
 const STRINGS = {
-  en: { home: 'Home', live: 'Live TV', films: 'Films', series: 'Series', radio: 'Radio', sport: 'Sport', kids: 'Kids', search: 'Search', settings: 'Settings', continue: 'Continue watching', onNow: 'On now', favourites: 'Favourites', all: 'All', play: 'Play', resume: 'Resume', now: 'Now', next: 'Next', sleep: 'Sleep', source: 'Source', verified: 'Verified', liveBadge: 'LIVE', searchPlaceholder: 'Search channels, films, series, stations', noResults: 'Nothing matches that. Try a channel name, a country, or a film.', language: 'Language', theme: 'Theme', dark: 'Dark', light: 'Light', tvMode: 'Television layout', tvModeHint: 'Bigger cards, remote-first navigation', kidsMode: 'Kids mode', kidsHint: 'Only children and family channels', about: 'About the sources', aboutBody: 'DATUM TV plays free, openly published streams: broadcaster channels from the iptv-org directory that stream from their own domain, free broadcast channels from i.mjh.nz, public-domain films and classic television from the Internet Archive, and radio from the open radio-browser directory. No paid subscription is used and no stream is restolen from a pay service. Each item names its source.', off: 'Off', minutes: 'minutes', sleepSet: 'Sleep timer set', episode: 'Episode', episodes: 'episodes', searchTitle: 'Search', country: 'Country', category: 'Category', station: 'Station', loading: 'Loading the catalogue…', failed: 'This stream did not start. The source may be offline right now.', retry: 'Try another source', close: 'Close', addFav: 'Add to favourites', removeFav: 'Remove from favourites', arabic: 'Arabic', allCountries: 'All countries', nowPlaying: 'Now playing' },
-  ar: { home: 'الرئيسية', live: 'بث مباشر', films: 'أفلام', series: 'مسلسلات', radio: 'راديو', sport: 'رياضة', kids: 'أطفال', search: 'بحث', settings: 'الإعدادات', continue: 'كمّل اللي بدأته', onNow: 'دلوقتي', favourites: 'المفضلة', all: 'الكل', play: 'تشغيل', resume: 'كمّل', now: 'الآن', next: 'التالي', sleep: 'مؤقت النوم', source: 'المصدر', verified: 'متأكد', liveBadge: 'مباشر', searchPlaceholder: 'دوّر على قناة أو فيلم أو مسلسل أو محطة', noResults: 'مفيش حاجة بالاسم ده. جرّب اسم قناة أو بلد أو فيلم.', language: 'اللغة', theme: 'الوضع', dark: 'ليلي', light: 'نهاري', tvMode: 'وضع التلفزيون', tvModeHint: 'كروت أكبر وتنقل بالريموت', kidsMode: 'وضع الأطفال', kidsHint: 'قنوات الأطفال والعيلة بس', about: 'عن المصادر', aboutBody: 'داتوم TV بيشغّل بث مجاني ومفتوح: قنوات من دليل iptv-org اللي بتبث من الدومين بتاعها، وقنوات مجانية من i.mjh.nz، وأفلام ومسلسلات من الأرشيف العام على Internet Archive، وراديو من دليل radio-browser. مفيش اشتراك مدفوع ومفيش بث مسروق من خدمة مدفوعة. كل عنصر مكتوب مصدره.', off: 'مقفول', minutes: 'دقيقة', sleepSet: 'اتظبط مؤقت النوم', episode: 'حلقة', episodes: 'حلقات', searchTitle: 'بحث', country: 'البلد', category: 'النوع', station: 'محطة', loading: 'بيحمّل القائمة…', failed: 'البث ده ماشتغلش. المصدر ممكن يكون واقف دلوقتي.', retry: 'جرّب مصدر تاني', close: 'إغلاق', addFav: 'ضيف للمفضلة', removeFav: 'شيل من المفضلة', arabic: 'عربي', allCountries: 'كل البلاد', nowPlaying: 'بيتشغّل دلوقتي' },
-};
-const LANGS = [['en', 'English'], ['ar', 'العربية']];
+  en: {cat_news: "News",cat_entertainment: "Entertainment",cat_sports: "Sports",cat_movies: "Movies",cat_series: "Series",cat_kids: "Kids",cat_documentary: "Documentary",cat_music: "Music",cat_religious: "Religious",cat_general: "General",cat_outdoor: "Outdoor", home: 'Home', live: 'Live TV', films: 'Films', series: 'Series', radio: 'Radio', sport: 'Sport', kids: 'Kids', search: 'Search', settings: 'Settings', continue: 'Continue watching', onNow: 'On now', favourites: 'Favourites', all: 'All', play: 'Play', resume: 'Resume', now: 'Now', next: 'Next', sleep: 'Sleep', source: 'Source', verified: 'Verified', liveBadge: 'LIVE', searchPlaceholder: 'Search channels, films, series, stations', noResults: 'Nothing matches that. Try a channel name, a country, or a film.', language: 'Language', theme: 'Theme', dark: 'Dark', light: 'Light', tvMode: 'Television layout', tvModeHint: 'Bigger cards, remote-first navigation', kidsMode: 'Kids mode', kidsHint: 'Only children and family channels', about: 'About the sources', aboutBody: 'DATUM TV plays free, openly published streams: broadcaster channels from the iptv-org directory that stream from their own domain, free broadcast channels from i.mjh.nz, public-domain films and classic television from the Internet Archive, and radio from the open radio-browser directory. No paid subscription is used and no stream is restolen from a pay service. Each item names its source.', off: 'Off', minutes: 'minutes', sleepSet: 'Sleep timer set', episode: 'Episode', episodes: 'episodes', searchTitle: 'Search', country: 'Country', category: 'Category', station: 'Station', loading: 'Loading the catalogue…', failed: 'This stream did not start. The source may be offline right now.', retry: 'Try another source', close: 'Close', addFav: 'Add to favourites', removeFav: 'Remove from favourites', arabic: 'Arabic', allCountries: 'All countries', nowPlaying: 'Now playing' },
+  ar: {cat_news: "أخبار",cat_entertainment: "ترفيه",cat_sports: "رياضة",cat_movies: "أفلام",cat_series: "مسلسلات",cat_kids: "أطفال",cat_documentary: "وثائقي",cat_music: "موسيقى",cat_religious: "ديني",cat_general: "عام",cat_outdoor: "خارجي", home: 'الرئيسية', live: 'بث مباشر', films: 'أفلام', series: 'مسلسلات', radio: 'راديو', sport: 'رياضة', kids: 'أطفال', search: 'بحث', settings: 'الإعدادات', continue: 'كمّل اللي بدأته', onNow: 'دلوقتي', favourites: 'المفضلة', all: 'الكل', play: 'تشغيل', resume: 'كمّل', now: 'الآن', next: 'التالي', sleep: 'مؤقت النوم', source: 'المصدر', verified: 'متأكد', liveBadge: 'مباشر', searchPlaceholder: 'دوّر على قناة أو فيلم أو مسلسل أو محطة', noResults: 'مفيش حاجة بالاسم ده. جرّب اسم قناة أو بلد أو فيلم.', language: 'اللغة', theme: 'الوضع', dark: 'ليلي', light: 'نهاري', tvMode: 'وضع التلفزيون', tvModeHint: 'كروت أكبر وتنقل بالريموت', kidsMode: 'وضع الأطفال', kidsHint: 'قنوات الأطفال والعيلة بس', about: 'عن المصادر', aboutBody: 'داتوم TV بيشغّل بث مجاني ومفتوح: قنوات من دليل iptv-org اللي بتبث من الدومين بتاعها، وقنوات مجانية من i.mjh.nz، وأفلام ومسلسلات من الأرشيف العام على Internet Archive، وراديو من دليل radio-browser. مفيش اشتراك مدفوع ومفيش بث مسروق من خدمة مدفوعة. كل عنصر مكتوب مصدره.', off: 'مقفول', minutes: 'دقيقة', sleepSet: 'اتظبط مؤقت النوم', episode: 'حلقة', episodes: 'حلقات', searchTitle: 'بحث', country: 'البلد', category: 'النوع', station: 'محطة', loading: 'بيحمّل القائمة…', failed: 'البث ده ماشتغلش. المصدر ممكن يكون واقف دلوقتي.', retry: 'جرّب مصدر تاني', close: 'إغلاق', addFav: 'ضيف للمفضلة', removeFav: 'شيل من المفضلة', arabic: 'عربي', allCountries: 'كل البلاد', nowPlaying: 'بيتشغّل دلوقتي' },
+  fa: {cat_news: "خبر",cat_entertainment: "سرگرمی",cat_sports: "ورزش",cat_movies: "فیلم",cat_series: "سریال",cat_kids: "کودکان",cat_documentary: "مستند",cat_music: "موسیقی",cat_religious: "مذهبی",cat_general: "عمومی",cat_outdoor: "فضای باز",home: "خانه",live: "پخش زنده",films: "فیلم‌ها",series: "سریال‌ها",radio: "رادیو",sport: "ورزش",kids: "کودکان",search: "جست‌وجو",settings: "تنظیمات",continue: "ادامه‌ی تماشا",onNow: "همین حالا",favourites: "موردعلاقه‌ها",all: "همه",play: "پخش",resume: "ادامه",now: "اکنون",next: "بعدی",sleep: "تایمر خواب",source: "منبع",verified: "تأییدشده",liveBadge: "زنده",searchPlaceholder: "جست‌وجوی کانال، فیلم، سریال یا ایستگاه",noResults: "چیزی با این نام پیدا نشد. نام کانال، کشور یا فیلم را امتحان کنید.",language: "زبان",theme: "پوسته",dark: "تیره",light: "روشن",tvMode: "چیدمان تلویزیون",tvModeHint: "کارت‌های بزرگ‌تر، پیمایش با کنترل",kidsMode: "حالت کودکان",kidsHint: "فقط کانال‌های کودکان و خانواده",about: "درباره‌ی منابع",aboutBody: "داتوم تی‌وی پخش‌های رایگان و آزاد را نمایش می‌دهد: کانال‌هایی از فهرست iptv-org که از دامنه‌ی خودشان پخش می‌کنند، کانال‌های رایگان i.mjh.nz، فیلم‌ها و سریال‌های مالکیت عمومی از Internet Archive، و رادیو از فهرست باز radio-browser. هیچ اشتراک پولی و هیچ پخش دزدیده‌شده‌ای استفاده نمی‌شود. منبع هر مورد نمایش داده می‌شود.",off: "خاموش",minutes: "دقیقه",sleepSet: "تایمر خواب تنظیم شد",episode: "قسمت",episodes: "قسمت",searchTitle: "جست‌وجو",country: "کشور",category: "دسته",station: "ایستگاه",loading: "فهرست در حال بارگذاری است…",failed: "این پخش شروع نشد. ممکن است منبع الان از کار افتاده باشد.",retry: "منبع دیگری را امتحان کنید",close: "بستن",addFav: "افزودن به موردعلاقه‌ها",removeFav: "حذف از موردعلاقه‌ها",arabic: "عربی",allCountries: "همه‌ی کشورها",nowPlaying: "در حال پخش"},
+  ur: {cat_news: "خبریں",cat_entertainment: "تفریح",cat_sports: "کھیل",cat_movies: "فلمیں",cat_series: "سیریز",cat_kids: "بچے",cat_documentary: "دستاویزی",cat_music: "موسیقی",cat_religious: "مذہبی",cat_general: "عمومی",cat_outdoor: "بیرونی",home: "ہوم",live: "لائیو ٹی وی",films: "فلمیں",series: "سیریز",radio: "ریڈیو",sport: "کھیل",kids: "بچے",search: "تلاش",settings: "ترتیبات",continue: "دیکھنا جاری رکھیں",onNow: "ابھی",favourites: "پسندیدہ",all: "سب",play: "چلائیں",resume: "جاری رکھیں",now: "اب",next: "اگلا",sleep: "سلیپ ٹائمر",source: "ماخذ",verified: "تصدیق شدہ",liveBadge: "براہِ راست",searchPlaceholder: "چینل، فلم، سیریز یا اسٹیشن تلاش کریں",noResults: "اس نام سے کچھ نہیں ملا۔ چینل، ملک یا فلم کا نام آزمائیں۔",language: "زبان",theme: "تھیم",dark: "گہرا",light: "روشن",tvMode: "ٹیلی ویژن ترتیب",tvModeHint: "بڑے کارڈز، ریموٹ سے نیویگیشن",kidsMode: "بچوں کا موڈ",kidsHint: "صرف بچوں اور خاندان کے چینل",about: "ماخذ کے بارے میں",aboutBody: "ڈیٹم ٹی وی مفت اور کھلے ذرائع سے نشر کرتا ہے: iptv-org کی فہرست سے وہ چینل جو اپنے ڈومین سے نشر کرتے ہیں، i.mjh.nz کے مفت چینل، Internet Archive سے عوامی ملکیت کی فلمیں اور سیریز، اور radio-browser کی کھلی فہرست سے ریڈیو۔ کوئی بامعاوضہ سبسکرپشن اور کوئی چوری شدہ نشریات استعمال نہیں ہوتی۔ ہر آئٹم اپنا ماخذ دکھاتا ہے۔",off: "بند",minutes: "منٹ",sleepSet: "سلیپ ٹائمر لگ گیا",episode: "قسط",episodes: "اقساط",searchTitle: "تلاش",country: "ملک",category: "قسم",station: "اسٹیشن",loading: "فہرست لوڈ ہو رہی ہے…",failed: "یہ نشریات شروع نہیں ہوئی۔ ہو سکتا ہے ماخذ ابھی بند ہو۔",retry: "دوسرا ماخذ آزمائیں",close: "بند کریں",addFav: "پسندیدہ میں شامل کریں",removeFav: "پسندیدہ سے ہٹائیں",arabic: "عربی",allCountries: "تمام ممالک",nowPlaying: "اب چل رہا ہے"},
+  ckb: {cat_news: "هەواڵ",cat_entertainment: "کاتژمێر",cat_sports: "وەرزش",cat_movies: "فیلم",cat_series: "زنجیرە",cat_kids: "منداڵان",cat_documentary: "بەڵگەنامەیی",cat_music: "مۆسیقا",cat_religious: "ئایینی",cat_general: "گشتی",cat_outdoor: "دەرەوە",home: "سەرەکی",live: "ڕاستەوخۆ",films: "فیلمەکان",series: "زنجیرەکان",radio: "ڕادیۆ",sport: "وەرزش",kids: "منداڵان",search: "گەڕان",settings: "ڕێکخستن",continue: "بەردەوامبوون لە بینین",onNow: "ئێستا",favourites: "دڵخوازەکان",all: "هەموو",play: "لێدان",resume: "بەردەوامبوون",now: "ئێستا",next: "دواتر",sleep: "کاتی خەوتن",source: "سەرچاوە",verified: "پشتڕاستکراوە",liveBadge: "ڕاستەوخۆ",searchPlaceholder: "گەڕان بۆ کەناڵ، فیلم، زنجیرە یان وێستگە",noResults: "هیچ شتێک بەم ناوە نەدۆزرایەوە. ناوی کەناڵ، وڵات یان فیلم تاقی بکەرەوە.",language: "زمان",theme: "ڕووکار",dark: "تاریک",light: "ڕووناک",tvMode: "ڕێکخستنی تەلەفیزیۆن",tvModeHint: "کارتی گەورەتر، جووڵە بە کۆنترۆل",kidsMode: "دۆخی منداڵان",kidsHint: "تەنها کەناڵەکانی منداڵان و خێزان",about: "دەربارەی سەرچاوەکان",aboutBody: "داتوم تی ڤی پەخشی بێبەرامبەر و کراوە پێشکەش دەکات: کەناڵەکانی iptv-org کە لە دۆمەینی خۆیانەوە پەخش دەکەن، کەناڵە بێبەرامبەرەکانی i.mjh.nz، فیلم و زنجیرەی گشتی لە Internet Archive، و ڕادیۆ لە فهرهەنگی کراوەی radio-browser. هیچ بەشدارییەکی پارەدان و هیچ پەخشێکی دزراو بەکارنەهێنراوە. هەر بڕگەیەک سەرچاوەی خۆی نیشان دەدات.",off: "داخراو",minutes: "خولەک",sleepSet: "کاتی خەوتن دانرا",episode: "ئەڵقە",episodes: "ئەڵقە",searchTitle: "گەڕان",country: "وڵات",category: "جۆر",station: "وێستگە",loading: "لیستەکە بار دەکرێت…",failed: "ئەم پەخشە دەستی پێ نەکرد. لەوانەیە سەرچاوە ئێستا لەکارکەوتبێت.",retry: "سەرچاوەیەکی تر تاقی بکەرەوە",close: "داخستن",addFav: "زیادکردن بۆ دڵخوازەکان",removeFav: "لابردن لە دڵخوازەکان",arabic: "عەرەبی",allCountries: "هەموو وڵاتان",nowPlaying: "ئێستا لێدەدرێت"},
+  ps: {cat_news: "خبرونه",cat_entertainment: "تفریح",cat_sports: "سپورت",cat_movies: "فلمونه",cat_series: "لړۍ",cat_kids: "ماشومان",cat_documentary: "مستند",cat_music: "موسیقي",cat_religious: "مذهبي",cat_general: "عمومي",cat_outdoor: "بهرنی",home: "کور",live: "ژوندی ټی‌وی",films: "فلمونه",series: "لړۍ",radio: "راډیو",sport: "سپورت",kids: "ماشومان",search: "لټون",settings: "تنظیمات",continue: "لیدل ادامه کړه",onNow: "اوس",favourites: "خوښې",all: "ټول",play: "چلول",resume: "دوام",now: "اوس",next: "بل",sleep: "د خوب وخت",source: "سرچینه",verified: "تایید شوی",liveBadge: "ژوندی",searchPlaceholder: "چینل، فلم، لړۍ یا سټیشن ولټوه",noResults: "په دې نوم هېڅ ونه موندل شو. د چینل، هېواد یا فلم نوم وآزمویه.",language: "ژبه",theme: "بڼه",dark: "تیاره",light: "روښانه",tvMode: "د ټلویزیون ترتیب",tvModeHint: "لوی کارتونه، د ریموټ کنټرول",kidsMode: "د ماشومانو حالت",kidsHint: "یوازې د ماشومانو او کورنۍ چینلونه",about: "د سرچینو په اړه",aboutBody: "داتوم ټي وي وړیا او پرانیستې خپرونې وړاندې کوي: د iptv-org له لیست څخه هغه چینلونه چې له خپل ډومین څخه خپروي، د i.mjh.nz وړیا چینلونه، د Internet Archive څخه عامه ملکیت فلمونه او لړۍ، او د radio-browser له پرانیستې لیست څخه راډیو. هېڅ تادیه شوې ګډون او هېڅ غلا شوې خپرونه نه کارول کیږي. هر توکی خپله سرچینه ښیي.",off: "بند",minutes: "دقیقې",sleepSet: "د خوب وخت وټاکل شو",episode: "برخه",episodes: "برخې",searchTitle: "لټون",country: "هېواد",category: "ډول",station: "سټیشن",loading: "لیست بارېږي…",failed: "دا خپرونه پیل نه شوه. کېدای شي سرچینه اوس بنده وي.",retry: "بله سرچینه وآزمویه",close: "بندول",addFav: "خوښو ته زیات کړه",removeFav: "له خوښو لرې کړه",arabic: "عربي",allCountries: "ټول هېوادونه",nowPlaying: "اوس غږېږي"}};
+const LANGS = [['en', 'English'], ['ar', 'العربية'], ['fa', 'فارسی'], ['ur', 'اردو'], ['ckb', 'کوردی'], ['ps', 'پښتو']];
 
 /* ------------------------------------------------------------------ state */
 const LS = {
@@ -37,8 +40,11 @@ const state = {
 };
 const NATIVE = window.DatumNative || null;
 const mediaUrl = (u) => (NATIVE && NATIVE.proxyUrl ? NATIVE.proxyUrl(u) : u);
+const catKey = (name) => 'cat_' + String(name || 'general').toLowerCase().replace(/[^a-z]/g, '');
+const catLabel = (name) => { const k = catKey(name); return STRINGS[state.lang] && STRINGS[state.lang][k] ? t(k) : name; };
 const t = (k) => (STRINGS[state.lang] && STRINGS[state.lang][k]) || STRINGS.en[k] || k;
-const dir = () => (state.lang === 'ar' ? 'rtl' : 'ltr');
+const RTL = new Set(['ar', 'fa', 'ur', 'ckb', 'ps']);
+const dir = () => (RTL.has(state.lang) ? 'rtl' : 'ltr');
 
 /* ------------------------------------------------------------------ catalogue */
 let CAT = null;
@@ -84,6 +90,17 @@ function posterFor(item) {
   if (item.logo) return item.logo;
   return null;
 }
+function fitTileText(node) {
+  // the label on the artwork is drawn in the tile, so it has to fit the tile:
+  // shrink the type until the text no longer spills out of its box
+  let size = 22;
+  node.style.fontSize = size + 'px';
+  let guard = 0;
+  while (guard++ < 24 && (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1) && size > 10) {
+    size -= 1;
+    node.style.fontSize = size + 'px';
+  }
+}
 function card(item, opts = {}) {
   const b = el('button', 'card');
   b.dataset.id = item.id;
@@ -92,9 +109,18 @@ function card(item, opts = {}) {
   const img = posterFor(item);
   if (img) {
     const i = el('img'); i.loading = 'lazy'; i.src = img; i.alt = '';
-    i.onerror = () => { i.remove(); thumb.appendChild(el('div', 'fallback', esc(item.name.slice(0, 40)))); };
+    i.onerror = () => {
+      i.remove();
+      const fb = el('div', 'fallback', esc(item.name));
+      thumb.appendChild(fb);
+      requestAnimationFrame(() => fitTileText(fb));
+    };
     thumb.appendChild(i);
-  } else thumb.appendChild(el('div', 'fallback', esc(item.name.slice(0, 40))));
+  } else {
+    const fb = el('div', 'fallback', esc(item.name));
+    thumb.appendChild(fb);
+    requestAnimationFrame(() => fitTileText(fb));
+  }
   if (item.kind === 'live') thumb.appendChild(el('span', 'badge live', t('liveBadge')));
   if (opts.badge) thumb.appendChild(el('span', 'badge', esc(opts.badge)));
   b.appendChild(thumb);
@@ -103,7 +129,7 @@ function card(item, opts = {}) {
   const nn = item.kind === 'live' ? nowNext(item) : null;
   let sub = '';
   if (nn) sub = '● ' + nn.title;
-  else if (item.kind === 'live') sub = [item.countryName, item.category].filter(Boolean).join(' · ');
+  else if (item.kind === 'live') sub = [item.countryName, item.category ? catLabel(item.category) : ''].filter(Boolean).join(' · ');
   else if (item.kind === 'film') sub = [item.year, item.runtime].filter(Boolean).join(' · ');
   else if (item.kind === 'series') sub = `${item.episodes.length} ${t('episodes')}`;
   else if (item.kind === 'radio') sub = [item.countryName, (item.tags || [])[0]].filter(Boolean).join(' · ');
@@ -143,6 +169,9 @@ function renderTabs() {
 function render() {
   document.documentElement.dir = dir();
   document.documentElement.lang = state.lang;
+  const bs = $('#btn-search'), bg = $('#btn-settings');
+  if (bs) bs.textContent = t('search');
+  if (bg) bg.textContent = t('settings');
   renderTabs();
   const v = view(); v.innerHTML = '';
   if (!CAT) { v.appendChild(el('div', 'empty', esc(t('loading')))); return; }
@@ -182,7 +211,7 @@ function renderHome(v) {
     col.appendChild(el('div', 'meta-line', esc(t('onNow').toUpperCase())));
     col.appendChild(el('h1', 'h1', esc(hero.name)));
     const nn = nowNext(hero);
-    col.appendChild(el('p', null, esc(nn ? nn.title : [hero.countryName, hero.category].filter(Boolean).join(' · '))));
+    col.appendChild(el('p', null, esc(nn ? nn.title : [hero.countryName, hero.category ? catLabel(hero.category) : ''].filter(Boolean).join(' · '))));
     const play = el('button', 'btn', esc(t('play')));
     play.addEventListener('click', () => openItem(hero));
     col.appendChild(play);
@@ -202,7 +231,7 @@ function filtersBar(onChange, opts = {}) {
   const mk = (label, active, fn) => { const b = el('button', 'chip', esc(label)); b.setAttribute('aria-pressed', active ? 'true' : 'false'); b.addEventListener('click', fn); f.appendChild(b); };
   if (opts.categories) {
     mk(t('all'), !state.cat, () => { state.cat = null; onChange(); });
-    opts.categories.forEach((c) => mk(c, state.cat === c, () => { state.cat = c; onChange(); }));
+    opts.categories.forEach((c) => mk(catLabel(c), state.cat === c, () => { state.cat = c; onChange(); }));
   }
   if (opts.countries) {
     mk(t('allCountries'), !state.country, () => { state.country = ''; onChange(); });
@@ -301,7 +330,7 @@ function play(item) {
   player.item = item;
   $('#p-title').textContent = item.name;
   const nn = item.kind === 'live' ? nowNext(item) : null;
-  $('#p-sub').textContent = nn ? nn.title : [item.year, item.category, item.countryName].filter(Boolean).join(' · ');
+  $('#p-sub').textContent = nn ? nn.title : [item.year, item.category ? catLabel(item.category) : '', item.countryName].filter(Boolean).join(' · ');
   $('#p-live').hidden = item.kind !== 'live';
   $('#p-seek').disabled = item.kind === 'live';
   $('#p-fav').textContent = state.favs.includes(item.id) ? '★' : '☆';
@@ -542,7 +571,7 @@ async function boot() {
     const it = id && findItem(id);
     if (it) play(it);
   }
-  window.__datumtv = { state, play, render, catalogue: () => CAT, setTab, moveFocus };
+  window.__datumtv = { state, play, render, catalogue: () => CAT, setTab, moveFocus, strings: STRINGS, t };
 }
 document.addEventListener('DOMContentLoaded', boot);
 })();
