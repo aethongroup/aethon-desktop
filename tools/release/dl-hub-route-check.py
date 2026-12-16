@@ -86,6 +86,8 @@ EXCLUDED_NAMES = ["cortex", "forge", "redline", "almahdy", "al-mahdi"]
 
 fails, could_not_run, pending = [], [], []
 SIDECAR_ERRORS = []
+UNPROVEN = []
+PROVEN = {}
 
 
 # --- shared sources of truth -------------------------------------------------------------
@@ -307,34 +309,80 @@ def main():
             continue
         fresh.append((slug, plat, u))
 
+    # Most releases do not publish "<file>.sha256". They publish one sidecar per platform - e.g.
+    # Al-Hayat-2.6.21-linux.sha256 - which lists several files, one line each. Asking only for the per-file
+    # name found a sidecar for a handful of rows and 404 for the rest, and before 2026-12-16 the bare
+    # except turned even that into "". So: try the per-file sidecar, then the release's platform sidecars
+    # read from the release page, and take the line that names THIS file. A sidecar that names another
+    # file proves nothing about this one.
+    SIDECARS = {}   # (repo, tag) -> {file name: digest}, built once per release per run
+
+    def release_sidecars(repo, tag):
+        if (repo, tag) in SIDECARS:
+            return SIDECARS[(repo, tag)]
+        table = {}
+        try:
+            _, page = fetch_text(f"https://github.com/{repo}/releases/expanded_assets/{tag}", 25)
+        except Exception:
+            page = ""
+        names = sorted(set(re.findall(r'/releases/download/[^/"]+/([^"?#]+\.sha256)', page)))
+        if TRACE:
+            print(f"TRACE   release {tag} publishes {len(names)} sidecar(s): {', '.join(names[:6])}", flush=True)
+        for name in names:
+            try:
+                _, body = fetch_text(f"https://github.com/{repo}/releases/download/{tag}/{name}", 25)
+            except Exception:
+                continue
+            for line in body.splitlines():
+                bits = line.split()
+                if len(bits) >= 2 and len(bits[0]) == 64:
+                    table[bits[1].lstrip("*")] = bits[0].lower()
+        SIDECARS[(repo, tag)] = table
+        return table
+
     def sidecar_digest(slug, plat, u):
-        """The digest of exactly this file, read from a source, or "" when there is none to read."""
+        """(digest, where it came from) for exactly this file, or ("", why not) when there is none to read."""
         try:
             if "aethon-dl.aethongroup.workers.dev" in u:
                 _, side = fetch_text(f"{WORKER}/sha256/{slug}/{plat}?cb={int(time.time())}", 25)
-            else:
-                parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
-                repo = tag = fname = ""
-                for i, seg in enumerate(parts):
-                    if seg == "gh" and i + 2 < len(parts):
-                        repo = parts[i + 1] + "/" + parts[i + 2]
-                        break
-                    if seg == "releases" and i >= 2:
-                        repo = parts[i - 2] + "/" + parts[i - 1]
-                        break
-                tag, fname = (parts[-2], parts[-1]) if len(parts) >= 2 else ("", "")
-                if not repo or not tag or not fname:
-                    return ""
+                return (side.strip().split()[0].lower(), "hub-sidecar") if side.strip() else ("", "hub sidecar empty")
+            parts = [x for x in urllib.parse.urlparse(u).path.split("/") if x]
+            repo = tag = fname = ""
+            for i, seg in enumerate(parts):
+                if seg == "gh" and i + 2 < len(parts):
+                    repo = parts[i + 1] + "/" + parts[i + 2]
+                    break
+                if seg == "releases" and i >= 2:
+                    repo = parts[i - 2] + "/" + parts[i - 1]
+                    break
+            tag, fname = (parts[-2], parts[-1]) if len(parts) >= 2 else ("", "")
+            if not repo or not tag or not fname:
+                return "", "the link does not name a repo, a tag and a file"
+            try:
                 _, side = fetch_text(f"https://github.com/{repo}/releases/download/{tag}/{fname}.sha256", 25)
-            return side.strip().split()[0].lower()
+                if side.strip():
+                    return side.strip().split()[0].lower(), "per-file sidecar"
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+            table = release_sidecars(repo, tag)
+            if fname in table:
+                return table[fname], "platform sidecar"
+            return "", "no sidecar on %s names %s" % (tag, fname)
         except Exception as e:
             SIDECAR_ERRORS.append(f"{slug}/{plat}: {type(e).__name__}: {e}")
             if TRACE:
                 print(f"TRACE   sidecar read raised {type(e).__name__}: {e}", flush=True)
-            return ""
+            return "", "%s: %s" % (type(e).__name__, e)
 
     stopped_at = None
+    stopped_at = None
+    max_links = int(os.environ.get("DL_MAX_LINKS", "0") or 0)
     for slug, plat, u in fresh:
+        if max_links and sum(PROVEN.values()) >= max_links:
+            stopped_at = stopped_at or ("links: %d proven, stopped at the DL_MAX_LINKS=%d bound"
+                                        % (sum(PROVEN.values()), max_links))
+            break
         if TRACE:
             print(f"TRACE link {slug}/{plat} {u}", flush=True)
         if out_of_time():
@@ -351,14 +399,19 @@ def main():
         if not want:
             # Probe it, but do not cache a claim nobody checked.
             continue
-        got = sidecar_digest(slug, plat, u)
+        got, why = sidecar_digest(slug, plat, u)
         if TRACE:
-            print(f"TRACE   sidecar digest {got or '(nothing read)'} | {('equal' if got == want else 'differs')}", flush=True)
+            print(f"TRACE   sidecar digest {got or '(nothing read)'} from {why} | "
+                  f"{('equal' if got == want else 'differs')}", flush=True)
         if got and got != want:
-            fails.append(f"FAIL link digest {slug}/{plat}: the file's own sidecar says {got}, the feed says {want}")
+            fails.append(f"FAIL link digest {slug}/{plat}: {why} says {got}, the feed says {want}")
             continue
+        if not got:
+            UNPROVEN.append(f"{slug}/{plat}: {why}")
         if got == want:
-            cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {"ok": True, "at": now, "sha256": got, "file": u.rsplit('/', 1)[-1]}
+            PROVEN[why] = PROVEN.get(why, 0) + 1
+            cache[f"{slug}/{plat}@{u.split('/')[-2]}"] = {"ok": True, "at": now, "sha256": got,
+                                                          "file": u.rsplit('/', 1)[-1], "from": why}
             if TRACE:
                 print(f"TRACE   cache entry written, {len(cache)} held", flush=True)
             if len(cache) % 10 == 0:
@@ -373,6 +426,15 @@ def main():
     except Exception:
         pass
     print(f"INFO links fresh={len(fresh)} cached={cached} (cache {CACHE_HOURS:.0f}h)")
+    # The number, not a verdict: how many rows this pass actually compared a digest for, where the digest
+    # came from, and how many it could not read. A row that was not read is not a row that agreed.
+    by = ", ".join("%d from the %s" % (n, k) for k, n in sorted(PROVEN.items())) or "none"
+    print(f"INFO digests proven={sum(PROVEN.values())} ({by}) unread={len(UNPROVEN)}")
+    for line in UNPROVEN[:5]:
+        print(f"INFO unread {line}")
+    if UNPROVEN and not PROVEN:
+        could_not_run.append("COULD-NOT-MEASURE: not one row's digest could be compared this pass (%d unread), "
+                             "so the link digest assertion proved nothing" % len(UNPROVEN))
 
     # --- the click paths: /latest and /dl, every run, with a floor ----------------------
     # Which click paths to measure: the rows whose links changed, then a rotating top-up to the floor.
