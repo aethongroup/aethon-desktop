@@ -64,8 +64,27 @@ else ok(tag + ' is not a draft');
 if (!rel.published_at) fail(tag + ' has no published_at, so a route that sorts by date cannot place it');
 else ok('published_at ' + rel.published_at);
 
-const assets = rel.assets || [];
-if (!assets.length) fail(tag + ' has no assets');
+let assets = rel.assets || [];
+/* A release exists before its assets do. Publishing creates the release and then uploads, so a gate that
+   asks once is asking during the upload. Measured 2026-12-16 22:13: prism-web-v626647d was published at
+   22:12:48 and this script asked at 22:13:07, found no assets and went red; the zip and its
+   SHA256SUMS.txt were attached seconds later and the same tag passes cleanly now. The wait is bounded and
+   only applies to a release young enough to still be uploading: an old release with no assets is a
+   release with no assets. */
+const sleepMs = (ms) => { const sab = new SharedArrayBuffer(4); Atomics.wait(new Int32Array(sab), 0, 0, ms); };
+const ageSec = rel.published_at ? Math.round((Date.now() - Date.parse(rel.published_at)) / 1000) : null;
+if (!assets.length && ageSec !== null && isFinite(ageSec) && ageSec < 600) {
+  console.log(`  the release was published ${ageSec}s ago and carries no assets yet; the upload follows the publish, so asking once is asking during it. Waiting up to 90s.`);
+  for (let i = 0; i < 9 && !assets.length; i++) {
+    sleepMs(10000);
+    try {
+      const again = JSON.parse(api('/repos/' + repo + '/releases/tags/' + encodeURIComponent(tag), true));
+      assets = again.assets || [];
+    } catch { /* the next try re-reads; a read that fails is not a verdict */ }
+    if (assets.length) console.log(`  ${assets.length} asset(s) arrived after ${(i + 1) * 10}s`);
+  }
+}
+if (!assets.length) fail(tag + ' has no assets' + (ageSec !== null && ageSec < 600 ? ' after waiting 90s for the upload that follows the publish' : ''));
 const names = assets.map((a) => a.name);
 for (const want of requireList) {
   if (!names.includes(want)) fail(tag + ' is missing the required asset ' + want);
