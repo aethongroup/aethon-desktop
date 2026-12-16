@@ -1,5 +1,13 @@
 /* Al-Hayat — working app. Design 6 (glass / dark) with a live lighting cycle. */
 const APP_VERSION = "__BUILD__";
+/* the update feed and the shell's own report. Inside the Android package the page has no origin of
+   its own, so the shell fetches the feed (see Updater.java) and calls window.__upd with the result;
+   in a browser the page reads version.json next to itself, as before. */
+const FEED_URL = "https://alhayat-room.aethongroup.workers.dev/version.json";
+function nativeUpd() {
+  const n = window.AlHayatNative;
+  return n && typeof n.versionCode === "function" ? n : null;
+}
 
 /* ---------- state ---------- */
 const LS = {
@@ -707,6 +715,7 @@ function viewWelcome() {
         <button class="btn-sm ${state.authMode === "login" ? "" : "ghost"}" data-mode="login">${t("sign_in")}</button>
         <button class="btn-sm ${state.authMode === "create" ? "" : "ghost"}" data-mode="create">${t("create_account")}</button>
       </div>
+      <small style="display:block;margin-top:10px;font-size:10.5px;color:var(--txt-55);line-height:1.6">${t("offline_hint")}</small>
       <div class="why" id="nameErr" hidden></div>
       <button class="btn" id="nameBtn">${state.authMode === "create" ? t("create_and_enter") : t("enter_room")}</button>
     </div>
@@ -742,7 +751,7 @@ async function submitName() {
     go("room");
   } catch {
     btn.disabled = false; btn.textContent = t("enter_room");
-    fail(t("name_fail"));
+    fail(t("offline_entry"));
   }
 }
 
@@ -1072,7 +1081,7 @@ function wire() {
   const ce = document.getElementById("codeEd");
   if (ce) wireEditor();
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
-  document.querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
+  document.querySelectorAll("[data-theme]:not(html)").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
     state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();
   });
@@ -1362,6 +1371,19 @@ async function serverVersion() {
 }
 async function checkForUpdate(manual) {
   state.updateState = "checking";
+  state.manualCheck = !!manual;
+  const nat = nativeUpd();
+  if (nat && typeof nat.checkUpdate === "function") {
+    /* the shell does the fetch: it lives on a loopback origin and would fail CORS, and the shell
+       is also the thing that installs. Its answer arrives at window.__upd. */
+    const now = Date.now();
+    if (!manual && now - (state.lastNativeCheck || 0) < 600000) { state.updateState = "idle"; return; }
+    state.lastNativeCheck = now;
+    try { nat.checkUpdate(FEED_URL); }
+    catch { state.updateState = "idle"; if (manual) toast(t("update_fail")); }
+    if (state.route === "settings") render(); else drawBanner();
+    return;
+  }
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) { try { await reg.update(); } catch {} }
   const v = await serverVersion();
@@ -1376,6 +1398,16 @@ async function checkForUpdate(manual) {
   if (state.route === "settings") render(); else drawBanner();
 }
 async function applyUpdate() {
+  const nat = nativeUpd();
+  if (nat && typeof nat.installUpdate === "function" && state.banner && state.banner.apk) {
+    const f = state.banner;
+    state.updateState = "applying";
+    const b = document.querySelector("#bannerSlot .go");
+    if (b) b.textContent = t("updating");
+    try { nat.installUpdate(f.apk, f.sha256, f.size, f.version || ""); }
+    catch { state.updateState = "idle"; state.banner = null; toast(t("update_fail")); drawBanner(); }
+    return;
+  }
   const reg = await navigator.serviceWorker.getRegistration();
   state.updateState = "applying";
   const btn = document.querySelector("#bannerSlot .go");
@@ -1388,6 +1420,46 @@ async function applyUpdate() {
   navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
   setTimeout(() => location.reload(), 2500);
 }
+
+/* the shell's report, one function for every step of an update. It only ever moves the banner that
+   already exists; nothing here installs anything the feed did not name, and the shell re-checks the
+   sha256 and the signing key before Android shows its own install screen. */
+window.__upd = function (kind, a, b, c) {
+  const nat = nativeUpd();
+  if (kind === "feed") {
+    let f = null;
+    try { f = JSON.parse(a); } catch { return; }
+    if (!f || !f.apk || !/^[0-9a-f]{64}$/i.test(String(f.sha256 || "")) || !(Number(f.size) > 0)) return;
+    let mine = 0;
+    try { mine = Number(nat.versionCode()) || 0; } catch { mine = 0; }
+    if (!mine || Number(f.versionCode) <= mine) {
+      state.banner = null; state.updateState = "idle";
+      if (state.manualCheck) toast(t("up_to_date") + " · " + APP_VERSION);
+    } else {
+      state.banner = { version: f.versionName || String(f.version || ""), notes: f.notes || {}, apk: f.apk,
+        sha256: f.sha256, size: Number(f.size), versionCode: Number(f.versionCode) };
+      state.updateState = "ready";
+    }
+    if (state.route === "settings") render(); else drawBanner();
+    return;
+  }
+  if (kind === "nofeed") {
+    state.updateState = "idle";
+    if (state.manualCheck) toast(t("update_fail"));
+    if (state.route === "settings") render();
+    return;
+  }
+  if (kind === "busy" || !state.banner) return;
+  if (kind === "started") state.updateState = "applying";
+  else if (kind === "progress") { state.updateState = "applying"; state.updPct = Number(a) || 0; }
+  else if (kind === "verifying" || kind === "installing" || kind === "confirm") state.updateState = "applying";
+  else if (kind === "installed") state.updateState = "idle";
+  else if (kind === "needsource" || kind === "noperm") { state.updateState = "ready"; toast(t("update_source")); }
+  else if (kind === "failed" || kind === "badhash" || kind === "keychange") {
+    state.updateState = "idle"; state.banner = null; toast(t("update_fail")); drawBanner(); return;
+  }
+  if (state.route === "settings") render(); else drawBanner();
+};
 
 function drawBanner() {
   const slot = document.getElementById("bannerSlot");

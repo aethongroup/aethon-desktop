@@ -193,7 +193,7 @@ input{font-family:inherit}
 .sw2.on{border-color:var(--accent-line);background:var(--accent-soft)}
 .sw2.on span{color:#fff;font-weight:700}
 /* update banner + sheet */
-.banner{position:absolute;left:12px;right:12px;top:52px;z-index:40;display:flex;align-items:center;gap:10px;
+.banner{position:fixed;left:12px;right:12px;top:52px;z-index:40;display:flex;align-items:center;gap:10px;
   background:rgba(20,28,38,.94);border:1px solid var(--accent-line);border-radius:16px;padding:10px 12px;backdrop-filter:blur(20px);box-shadow:0 14px 34px rgba(0,0,0,.4)}
 .banner .tx{flex:1;min-width:0}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
