@@ -671,11 +671,23 @@ jobs:
           # foreign source is dropped first (this job needs no .NET), the update and install are allowed to
           # report a source they cannot use, and the assertion that follows is the one that decides:
           # ffprobe cannot answer unless ffmpeg is really there.
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list 2>/dev/null || true
-          command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null || {
-            sudo apt-get update -qq || true
-            sudo apt-get install -y -qq ffmpeg || true; }
-          command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg could not be installed on this runner, so the recording could not be read and the gate did not run"; exit 3; }
+          # The install is one reader's job: tools/ci/require-binaries.sh installs from the package lists
+          # already on the image first, and only if that fails sets aside the sources that answer 403 -
+          # packages.microsoft.com/ubuntu/26.04/prod on run 49782206599, which apt called "no longer signed".
+          # So the foreign source is still dropped and the install still happens after it, and the reader
+          # exits 3 (COULD-NOT-RUN) when the package cannot be provided: the assertion c48ad0885 put here,
+          # with the same force and one place instead of two.
+          if ! { command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null; }; then
+            bash tools/ci/require-binaries.sh ffmpeg || {
+              rc=$?
+              # 3 is COULD-NOT-RUN from the reader and it stops the step, which is what c48ad0885 asserted
+              # here and it keeps that force. The sentence names the consequence so nobody reads the red as
+              # an app defect: nothing on this runner can read a recording, so the launch was not measured.
+              echo "COULD-NOT-RUN: ffmpeg could not be provided on this runner (require-binaries exited $rc), so nothing here can read the recording and the launch is not measured. That is the runner's fault and not the recorder's."
+              exit 3
+            }
+          fi
+          command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is installed but ffprobe is not on PATH, so nothing here can read a recording"; exit 3; }
           ffprobe -version | head -1
 
       - name: Install, open and check it lands on the store on an emulator
@@ -939,8 +951,16 @@ jobs:
           # opening.sh cuts its frames out of the device's recording, and this runner did not have
           # ffmpeg: run 48451083426 kept a healthy 46-frame mp4 and reported "0 frames" because the
           # reader was missing and `|| true` swallowed "command not found".
-          command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null || {
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          # The same reader as the other leg, for the same reason: one install path, and a missing reader
+          # is named rather than left to a 127 in the step that reads the recording.
+          if ! { command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null; }; then
+            bash tools/ci/require-binaries.sh ffmpeg || {
+              rc=$?
+              echo "COULD-NOT-RUN: ffmpeg could not be provided on this runner (require-binaries exited $rc), so nothing here can read the recording and the opening frames are not measured. That is the runner's fault and not the recorder's."
+              exit 3
+            }
+          fi
+          command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is installed but ffprobe is not on PATH, so nothing here can read a recording"; exit 3; }
           ffprobe -version | head -1
       - name: Cold start on Android 11, frame by frame
         id: opening
