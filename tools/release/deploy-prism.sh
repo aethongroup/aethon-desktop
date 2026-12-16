@@ -853,10 +853,19 @@ echo "== 6/6 route"
 # with its zip, the route served that exact tag, and this line failed the run anyway - which then reported
 # the release as unpublished and told the reader not to redeploy.
 GOTV=$(curl -s -m 20 --connect-timeout 10 "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
+GOTB=$(jq -r '.build // empty' /tmp/webroute.json 2>/dev/null || true)
 GOTAG=$(jq -r '.tag // empty' /tmp/webroute.json 2>/dev/null || true)
-test "$GOTAG" = "prism-web-$B" || { echo "FAIL: prism/web serves the tag '$GOTAG', not prism-web-$B, so the route names a different build than the one this deploy published"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+# The build id is .build when the document carries one and the tag when it does not. Measured 2026-12-16: this
+# document has no .build field at all - its keys are product, os, version, tag, file, url, size, sha256,
+# published, source - so a check that required .build would fail on a document that is right. The tag carries
+# the build id in its name, which is why it is the fallback rather than a second opinion.
+if [ -n "$GOTB" ]; then
+  test "$GOTB" = "$B" || { echo "FAIL: prism/web names build '$GOTB', not $B"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+else
+  test "$GOTAG" = "prism-web-$B" || { echo "FAIL: prism/web serves the tag '$GOTAG', not prism-web-$B, so the route names a different build than the one this deploy published"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+fi
 test "$GOTV" = "$PV" || { echo "FAIL: prism/web answers version '$GOTV', not $PV"; head -c 300 /tmp/webroute.json; echo; exit 1; }
-echo "PASS: $B deployed, prism/web serves prism-web-$B at version $GOTV (run $ID)"
+echo "PASS: $B deployed, prism/web serves ${GOTB:-$GOTAG} at version $GOTV (run $ID)"
 ) || REL=FAIL
 echo "OUTCOME deploy: PASS - $B is live on https://${PROJECT}-axd.pages.dev"
 echo "OUTCOME release: $REL - prism-web-$B"
