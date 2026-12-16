@@ -260,7 +260,13 @@ jobs:
             echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
             echo "  $1 on screen: $(texts)"
           }
-          tap() { python3 tools/android/tap-text.py "$1" --timeout 12 >/dev/null 2>&1; }
+          # The instrument's own sentence is kept. It was thrown away here (`>/dev/null 2>&1`), so a
+          # COULD-NOT-RUN ("not on screen after 12s", exit 3) and a found-but-refused tap (exit 1) were
+          # both invisible and every red on a control read as "the app does not have it". Run 49829066394
+          # is the case: the annotation showed the rooms screen with الفصول in its accessibility text, and
+          # the tap still did not answer - the walk could not say which of the three it was, because the
+          # one line that knew had been discarded.
+          tap() { local o rc; o=$(python3 tools/android/tap-text.py "$1" --timeout 12 2>&1); rc=$?; echo "    tap '$1' -> exit $rc${o:+: $o}"; return $rc; }
 
           GOT=""
           BAD=""
