@@ -34,6 +34,11 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import importlib.util as _ilu
+_spec = _ilu.spec_from_file_location('refusal_contract', os.path.join(HERE, 'refusal-contract.py'))
+refusal_contract = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(refusal_contract)  # a reader of declared ids, not a counter of spellings
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RECORD = os.path.join(HERE, 'fixture-coverage.json')
 # The record this repository ships. The debt file excuses findings in that record only; the self-test
@@ -330,7 +335,7 @@ def reached_through_a_runner(pairs, texts):
     return out
 
 
-def measure(path, credit=None, one_hop=None):
+def measure(path, credit=None, one_hop=None, contracts=None):
     try:
         text = open(path, encoding='utf-8', errors='replace').read()
     except OSError:
@@ -338,6 +343,18 @@ def measure(path, credit=None, one_hop=None):
     rel = os.path.relpath(path, ROOT)
     if rel.startswith('tools/ci/lint-fixture-coverage'):
         return None
+    if rel in (contracts or set()):
+        # Converted to the declared-refusals contract: the ids are the count, and there is no fallback. A file
+        # whose declarations cannot be read is reported by name rather than measured the old way - falling
+        # back would be the coverage narrowing this conversion exists to end.
+        v = refusal_contract.read(path)
+        state = {'ok': 'cases', 'unfired': 'contract-unfired', 'unreadable': 'contract-unreadable'}[v['state']]
+        return rel, {'refusals': len(v['declared']), 'cases': len(v['fired']), 'state': state,
+                     'kind': 'declared-contract', 'covered': [], 'unreadable': [],
+                     'region': region_sha(text), 'declared': None, 'backed': None,
+                     'unbacked_delegations': [], 'contract': 'declared',
+                     'declared_ids': sorted(v['declared']), 'unfired': v.get('unfired') or [],
+                     'contract_why': v.get('why')}
     refusals = count_refusals(text, rel)[0]
     decl = DECLARED.search(text)
     declared = int(decl.group(1)) if decl else None
@@ -404,12 +421,45 @@ def snapshot():
         except OSError:
             pass
     one_hop = reached_through_a_runner(pairs, texts)
+    contracts = declared_contract_files()
     out = {}
     for p in gate_files():
-        m = measure(p, credit, one_hop)
+        m = measure(p, credit, one_hop, contracts)
         if m:
             out[m[0]] = m[1]
     return out
+
+
+def contract_findings(rel, cur):
+    """The reds a converted file's own declaration carries, before any count is believed.
+
+    Kept as a function so the self-test can plant each state: a lint whose new branch is only ever seen on a
+    file that happens to be converted is a branch nobody has watched refuse.
+    """
+    if cur.get('contract') != 'declared':
+        return []
+    if cur.get('state') == 'contract-unreadable':
+        return ['%s declares its refusals by id and the gate could not read them: %s. A converted file is never '
+                'measured by counting spellings again, so this is a red until the flag answers'
+                % (rel, cur.get('contract_why') or 'no reason given')]
+    if cur.get('unfired'):
+        return ['%s declares %d refusal id(s) that no case fires: %s - a rule nothing has watched refuse is the '
+                'rule the coverage gate exists to find' % (rel, len(cur['unfired']), ', '.join(cur['unfired']))]
+    return []
+
+
+def declared_contract_files(path=None):
+    """The files recorded as converted to the declared-refusals contract.
+
+    Read from the record and nowhere else: a file that imports the module but is not recorded is not
+    measured by ids, and a recorded file whose declarations cannot be read fails rather than falling back.
+    """
+    try:
+        with open(path or RECORD, encoding='utf-8') as fh:
+            files = json.load(fh).get('files') or {}
+    except (OSError, ValueError):
+        return set()
+    return {rel for rel, e in files.items() if isinstance(e, dict) and e.get('contract') == 'declared'}
 
 
 def credit_note(rel, credit):
@@ -693,6 +743,12 @@ def main(argv):
         # A delegation to a file that does not exist, or that proves nothing, is an excuse, not a delegation.
         for why in (cur.get('unbacked_delegations') or []):
             finding(rel, why)
+            continue
+        # A converted file is judged by ids, and two states are red whatever the counts say.
+        reds = contract_findings(rel, cur)
+        if reds:
+            for r in reds:
+                finding(rel, r)
             continue
         # A declaration that nothing backs is not a measurement, so it fails before any count is believed.
         if cur.get('declared') is not None and not cur.get('backed'):
@@ -1088,6 +1144,24 @@ def self_test():
             problems.append('a refresh that wrote nothing exited %d, wanted 1' % u_rc)
         if 'not written' not in u_buf.getvalue():
             problems.append('a refresh that wrote nothing did not say the change was not written')
+
+        # The declared-refusals contract: a converted file is judged by ids, and the two states that are not a
+        # pass are red. Planted here so the branch is watched refusing, not only seen on a converted file.
+        cf_ok = contract_findings('a.mjs', {'contract': 'declared', 'state': 'cases', 'unfired': []})
+        if cf_ok:
+            problems.append('a converted file whose ids all fire was reported: %s' % cf_ok)
+        cf_unfired = contract_findings('a.mjs', {'contract': 'declared', 'state': 'contract-unfired',
+                                                 'unfired': ['engine-without-entry']})
+        if not any('engine-without-entry' in m for m in cf_unfired):
+            problems.append('a converted file declaring an id no case fires was not reported by name')
+        cf_unreadable = contract_findings('a.mjs', {'contract': 'declared', 'state': 'contract-unreadable',
+                                                    'contract_why': '--refusals exited 4'})
+        if not any('never measured by counting spellings' in m for m in cf_unreadable):
+            problems.append('a converted file whose declarations could not be read did not say it is not measured '
+                            'by spellings again')
+        cf_legacy = contract_findings('a.sh', {'refusals': 3, 'cases': 0, 'state': 'cases'})
+        if cf_legacy:
+            problems.append('an unconverted file was judged by the declared contract: %s' % cf_legacy)
 
         # The refresh mode: exactly the entries that moved, and nothing else. A mode that rewrote the
         # whole record would mix every lane's improvement into one unreviewable commit, which is why

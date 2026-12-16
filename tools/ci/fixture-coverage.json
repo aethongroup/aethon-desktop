@@ -486,12 +486,15 @@
    "state": "cases"
   },
   "tools/desktop/assemble.mjs": {
-   "cases": 11,
+   "backed": null,
+   "cases": 21,
    "covered": [],
+   "declared": null,
    "kind": "suite",
-   "refusals": 11,
-   "region": "b5cf308fd8ba87bb",
+   "refusals": 13,
+   "region": "55e82c0bf7d0ef28",
    "state": "cases",
+   "unbacked_delegations": [],
    "unreadable": []
   },
   "tools/desktop/shell/check-package-opens.mjs": {
