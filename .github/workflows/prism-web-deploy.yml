@@ -1,9 +1,16 @@
 name: PRISM site deploy
-# Dispatch-only, because PRISM's site had no deploy path except a person holding a token: the site
-# agent's Cloudflare token cannot see the prism-axd project (a lookup answers 404 for prism-axd and 200
-# for lucid-aethon), and a vault token cannot be read into an environment by anyone. The credential that
-# can see it is the one this repository already keeps for the downloads worker, IDENT's console and
-# LUCID's panel - CF_API_TOKEN - so the deploy runs here, where that secret is.
+# Dispatch-only, because PRISM's site had no deploy path except a person holding a token: a vault token
+# cannot be read into an environment by anyone, and the credential that can see the project is the one
+# this repository already keeps for the downloads worker, IDENT's console and LUCID's panel -
+# CF_API_TOKEN - so the deploy runs here, where that secret is.
+#
+# This used to say the site agent's Cloudflare token could not see the project, citing "404 for
+# prism-axd and 200 for lucid-aethon". That was a lookup under the wrong name, not a permission gap:
+# prism-axd is the project's subdomain, and the project is `prism` (tools/ci/surfaces.json says so in
+# its own note). Measured 2026-12-16: /pages/projects/prism answers 200 with subdomain
+# prism-axd.pages.dev, and /pages/projects/prism-axd answers "Project not found". A comment that
+# records a wrong reason is how the next person makes the same decision for something that was never
+# true, so it is corrected here rather than left to read as fact.
 #
 # It fires on a push to the site tree, and on a dispatch. It used to say it never fired itself, and that
 # was true: the deploy was a step a person had to remember, and on 2026-12-11 the site sat over a day
