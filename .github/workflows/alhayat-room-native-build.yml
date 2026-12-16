@@ -43,6 +43,11 @@ jobs:
   compile:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The commit this job built, so the job after it photographs that commit and not whatever the branch
+    # says a few minutes later: run 49789644713 built d9734f6 and its smoke job checked out fa2a61e, which
+    # main had moved to by then, and then could not find the artifact named after the build.
+    outputs:
+      tree: ${{ steps.tree.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -153,13 +158,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # The tree the compile job built, by commit, not by branch name: a branch can move between two jobs.
       # The tree first, because a local action has to exist in the workspace root: `uses: ./.github/actions/
       # android-emu` is resolved against the checked-out repository, and run 49787085606 failed with "Can't
       # find 'action.yml' ... Did you forget to run actions/checkout" because this job checked out only the
       # harness. Then the harness beside it, which is the copy the action runs its checkers from.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ needs.compile.outputs.tree }}
 
       - uses: actions/checkout@v4
         with:
