@@ -73,11 +73,25 @@ import json, sys
 data = json.load(open(sys.argv[1], encoding='utf-8'))
 rel = json.load(open(sys.argv[2], encoding='utf-8'))
 family = sys.argv[3]
-expected = data.get('release_platforms', {}).get(family)
-if expected is None:
+entry = data.get('release_platforms', {}).get(family)
+if entry is None:
+    print('UNDECLARED')
+    sys.exit(0)
+# A family names its platforms, and may also name the suffixes its own files carry. Two families really do
+# name their files differently - FERRY writes -mac.sha256 and a latest.yml, LUCID writes <name>.dmg.sha256 and
+# has no latest.yml - so the shared platform_assets list is the fallback, not the rule. A family that says
+# nothing about suffixes gets the shared ones, which is every family declared before 2026-12-16.
+if isinstance(entry, dict):
+    expected = entry.get('platforms') or []
+    own = {k: v for k, v in (entry.get('assets') or {}).items() if not k.startswith('_')}
+else:
+    expected = entry
+    own = {}
+if not expected:
     print('UNDECLARED')
     sys.exit(0)
 patterns = {k: v for k, v in data['platform_assets'].items() if not k.startswith('_')}
+patterns.update(own)
 names = [a.get('name', '') for a in rel.get('assets', [])]
 present, missing, why = [], [], {}
 for p in expected:

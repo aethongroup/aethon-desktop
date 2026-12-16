@@ -11,7 +11,16 @@
   "release_platforms": {
     "_note": "What a release of each tag family must carry before it may become public: the platforms that family's own build matrix covers. Keyed by tag family - everything before -v, the same key the identity block uses. One line per family. A family that is not here cannot be published by tools/release/publish-platforms.sh, and the refusal names this file: a missing declaration is not a licence to guess. A family that ships one platform says so - almahdy-android builds a desktop app too, but those builds upload artifacts and have no release of their own, so its release family is android alone.",
     "ferry": ["windows", "linux", "mac", "android"],
-    "almahdy-android": ["android"]
+    "almahdy-android": ["android"],
+    "_note_family_assets": "A family may name its own suffixes instead of the shared platform_assets list, as an object with platforms and assets. LUCID writes <name>.dmg.sha256 and has no latest.yml, FERRY writes -mac.sha256 and a latest.yml, so one shared list cannot describe both and the shared list stays the fallback for every family that names nothing.",
+    "lucid-desktop": {
+      "platforms": ["mac", "windows", "linux"],
+      "assets": {
+        "mac": [".dmg", ".dmg.sha256"],
+        "windows": [".exe", ".exe.sha256"],
+        "linux": [".AppImage", ".deb"]
+      }
+    }
   },
   "identity": {
     "_note": "Where each release family writes what it was built from, inside the published asset: the file tools/release/verify-release-exact.sh reads to bind the bytes a person downloads to the commit they were built from. It is declared here, not in the check, because a path the check carried would be a hand-kept list that goes stale the way the mirror list did. Keyed by the tag family (everything before -v). A family declared here whose asset does not carry the file FAILS the provenance check loudly: a missing identity is not a reason to skip reading it. A family not named here falls back to `default`, and a missing default is reported as COULD NOT LOOK, which is the state every family was in before this entry existed.",
