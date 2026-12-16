@@ -6016,6 +6016,7 @@
   "Close": "닫기"
  },
  "es": {
+  "account_disabled": "Cuenta deshabilitada",
   " failed in 24h": "falló en 24h",
   " or press New for an empty workflow.": "o presione Nuevo para un flujo de trabajo vacío.",
   " tab.": "pestaña.",
@@ -9776,6 +9777,7 @@
   "Close": "Pani"
  },
  "zh-TW": {
+  "account_disabled": "帳戶已停用",
   " failed in 24h": "24小時內失敗",
   " or press New for an empty workflow.": "或按新建建立空工作流程。",
   " tab.": "選項卡。",
@@ -15040,6 +15042,7 @@
   "Close": "ပိတ်မည်"
  },
  "is": {
+  "account_disabled": "Reikningur óvirkur",
   " failed in 24h": "mistókst á 24 klst",
   " or press New for an empty workflow.": "eða ýttu á Nýtt fyrir tómt verkflæði.",
   " tab.": "flipa.",
@@ -21056,6 +21059,7 @@
   "Close": "Isara"
  },
  "zh-CN": {
+  "account_disabled": "账户已停用",
   " failed in 24h": "24小时内失败",
   " or press New for an empty workflow.": "或按新建创建空工作流程。",
   " tab.": "选项卡。",
