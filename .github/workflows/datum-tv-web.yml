@@ -1,0 +1,49 @@
+name: DATUM TV web
+
+# DATUM TV is a static site: index.html, app.js, app.css and a data/ catalogue, no build step. This publishes the
+# committed tree to the Pages project datum-tv and then asks the host what it serves, because on 2026-12-16 a deploy
+# job printed an address it had never asked (datum-hub.pages.dev, which answers 403) while the site was somewhere else.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type publish to publish the committed tree'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          [ "${{ inputs.confirm }}" = "publish" ] || { echo "FAIL: confirm was not the word publish" >&2; exit 1; }
+          test -d datum-tv/web || { echo "FAIL: datum-tv/web is not in this checkout" >&2; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets" >&2; exit 1; }
+          OUT=$(npx --yes wrangler@3 pages deploy datum-tv/web --project-name=datum-tv --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
+          DEPLOY_URL=$(printf '%s\n' "$OUT" | grep -o 'https://[A-Za-z0-9.-]*\.pages\.dev' | tail -1)
+          [ -n "$DEPLOY_URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
+          HOST=${DEPLOY_URL#https://}
+          ALIAS="https://$(printf '%s' "$HOST" | sed 's/^[0-9a-f]\{8\}\.//')"
+          echo "the deploy printed $DEPLOY_URL, so the project answers at $ALIAS"
+          CODE=$(curl -sS -o /tmp/live.json -w '%{http_code}' "$ALIAS/data/catalogue.json" || true)
+          echo "the catalogue answers $CODE at $ALIAS"
+          [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE for the catalogue" >&2; exit 1; }
+          LIVE=$(jq -r '.counts.live' /tmp/live.json)
+          RADIO=$(jq -r '.counts.radio' /tmp/live.json)
+          WANT_LIVE=$(jq -r '.counts.live' datum-tv/web/data/catalogue.json)
+          WANT_RADIO=$(jq -r '.counts.radio' datum-tv/web/data/catalogue.json)
+          echo "the host serves live=$LIVE radio=$RADIO; this tree carries live=$WANT_LIVE radio=$WANT_RADIO"
+          [ "$LIVE" = "$WANT_LIVE" ] && [ "$RADIO" = "$WANT_RADIO" ] || { echo "FAIL: the host is not serving this tree's catalogue" >&2; exit 1; }
+          echo "the site is live at $ALIAS - asked, not assumed"
