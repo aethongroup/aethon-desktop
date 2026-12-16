@@ -96,6 +96,20 @@ out=$(runf); code=$?
 if [ "$code" = 1 ] && printf '%s' "$out" | grep -q "both are labelled $FVER"; then pass "forge: same version, moved bytes is refused"; else fail "forge: same version, moved bytes is refused" "exit $code :: $out"; fi
 stop_site
 
+# 6. A host serving two answers about which build it is: not this tree's fault, and not a refusal of it.
+# Measured live on 2026-12-16 - aethonforge.pages.dev served a page stamped vc331498 while its version.json
+# and /api/health both said forge-v13bb264 - so a guard that believed version.json would refuse a correct
+# deploy. It names both ids and stops instead.
+start_site
+serve "{\"version\":\"$TREE_VERSION\",\"build\":\"$TREE_ID\"}"
+printf '{"build":"vdeadbeef"}\n' > "$WORK/site/build.json"
+out=$(run); code=$?
+if [ "$code" = 3 ] && printf '%s' "$out" | grep -q "SITE DISAGREES WITH ITSELF" && printf '%s' "$out" | grep -q "vdeadbeef"; then
+  pass "a site disagreeing with itself exits 3 and names both ids"
+else fail "a site disagreeing with itself exits 3 and names both ids" "exit $code :: $out"; fi
+rm -f "$WORK/site/build.json"
+stop_site
+
 rm -rf "$WORK"
 if [ "$fails" -gt 0 ]; then echo "RESULT: FAIL ($fails)"; exit 1; fi
-echo "RESULT: PASS ($((5 + 3)) cases)"
+echo "RESULT: PASS ($((6 + 3)) cases)"
