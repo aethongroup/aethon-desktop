@@ -126,6 +126,12 @@ jobs:
             || { echo "FAIL: the signing certificate's digest was not read, so this build cannot be published and its digest cannot fill ASSETLINKS_SHA256"; exit 1; }
           printf '%s' "$CERT" | grep -q '^7bb75dfa' \
             && { echo "FAIL: this APK is signed with the Android debug key, not his key - it would never install over an app signed with the real one"; exit 1; }
+          # "Not the debug key" is not "his key". Until 2026-12-16 this step proved only that the digest was
+          # a digest and was not the debug one, so any other keystore would have published and nothing would
+          # have said so. The comparison is against the recorded fingerprint, and it fails closed: there is
+          # no MAJLIS line in tools/android/published-signers.txt yet, so this refuses until the lane that
+          # owns the keystore says the fingerprint. A package with no record is not a package that agrees.
+          python3 tools/release/signer-identity.py --apk "$APK" --product MAJLIS
           # A release build rewrites DEBUG_HOOK to false, so the hook strings must be ABSENT. The check is the
           # inverse of the debug run's on purpose: a release build that still carries them is not a release.
           d=$(mktemp -d); unzip -o -q "$APK" classes.dex -d "$d"

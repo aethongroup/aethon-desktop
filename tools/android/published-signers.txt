@@ -37,4 +37,11 @@ FERRY        62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045   
 # is 62a3b71f, before and after. Note also that tools/release/signing-identity.md cites v3ef9d64 as the
 # source of the 62a3b71f row, and that file carries the other key - the value is right, its provenance
 # is not.
+# ALHAYAT-ROOM carries two keys and both are the product's, so a legitimate older build must not read as
+# forged. 67c10d7e08c7abb31d9d3e480381c053e3825621bc4c0f1c7c5bd54b6deff73c signed alhayat-room-android-v1.5.11
+# (published 2026-12-15T17:04:19Z, built by the rooms lane) and is the second fingerprint in the host's
+# assetlinks. b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf is the fleet key and signed
+# v1.5.12 onward. The two are different signing identities under one package, so a phone holding 1.5.11
+# cannot install a b1b8971f build over it: 1.5.11 has to be uninstalled first. The line below is the key
+# every new build must carry, and it is the one the check compares against.
 ALHAYAT-ROOM b1b8971f94a8aeb2fa5ed8004cb5546d9fdce26cea9be0243b72a3fdbf6f99cf    alhayat-room-android-v1.5.12
