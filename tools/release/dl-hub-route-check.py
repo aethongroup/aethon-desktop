@@ -468,7 +468,11 @@ def main():
     # The number, not a verdict: how many rows this pass actually compared a digest for, where the digest
     # came from, and how many it could not read. A row that was not read is not a row that agreed.
     by = ", ".join("%d from the %s" % (n, k) for k, n in sorted(PROVEN.items())) or "none"
-    print(f"INFO digests proven={sum(PROVEN.values())} ({by}) unread={len(UNPROVEN)}")
+    # The cache is the proof from earlier in its window, so it is part of the count and not a footnote: a
+    # warm pass that proves nothing new has still got every provable row proven, and reading that as
+    # "proved nothing" reds the check on its own normal state.
+    print(f"INFO digests proven={sum(PROVEN.values())} this pass ({by}) unread={len(UNPROVEN)} "
+          f"| {cached} row(s) already proven in the cache window ({CACHE_HOURS:.0f}h)")
     for line in UNPROVEN[:5]:
         print(f"INFO unread {line}")
     if UNPROVEN:
@@ -478,9 +482,10 @@ def main():
         print("INFO the unread rows are a release-shape gap, not a missing comparison: each names a release that "
               "publishes no sidecar naming the file its feed row points at, so those lanes must publish one "
               "that names their files before those rows can be proven at all")
-    if UNPROVEN and not PROVEN:
-        could_not_run.append("COULD-NOT-MEASURE: not one row's digest could be compared this pass (%d unread), "
-                             "so the link digest assertion proved nothing" % len(UNPROVEN))
+    if UNPROVEN and not PROVEN and not cached:
+        could_not_run.append("COULD-NOT-MEASURE: not one row's digest could be compared this pass (%d unread, "
+                             "nothing proven earlier in the cache window), so the link digest assertion proved "
+                             "nothing" % len(UNPROVEN))
 
     # --- the click paths: /latest and /dl, every run, with a floor ----------------------
     # Which click paths to measure: the rows whose links changed, then a rotating top-up to the floor.
