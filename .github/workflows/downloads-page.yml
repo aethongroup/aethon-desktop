@@ -2518,16 +2518,33 @@ jobs:
           # instead of the conclusion: it asks whether a newer run of this same workflow has since
           # deployed the edge, and only then does it call the supersession harmless.
           if [ "${{ needs.deploy.result }}" = "cancelled" ] && [ "${{ needs.site.result }}" = "skipped" ] && [ "${{ needs.page.outputs.deployed }}" = "yes" ]; then
-            # A run id is monotonic with creation, so "newer" is a comparison of ids - no timestamp to
-            # parse, and no dependence on which event this run came from.
-            NEWER=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?per_page=30" \
-              --jq "[.workflow_runs[] | select((.id | tonumber) > ($GITHUB_RUN_ID | tonumber) and .conclusion == \"success\")] | sort_by(.id) | last | \"\(.id) \(.created_at)\" // empty" 2>/dev/null || true)
-            if [ -n "${NEWER:-}" ]; then
-              echo "green: the page and feed shipped from this run, and the downloads-site deploy was replaced in the edge-deploy group by run ${NEWER%% *} (${NEWER#* }), which deployed the edge from a later tree - superseded while waiting, not stopped, and nothing was left half-done because the job never started"
-              exit 0
+            # This branch used to answer by asking the run list whether a newer run of THIS workflow had
+            # concluded success. Measured on 2026-12-16, run 49787067535: it printed "replaced in the
+            # edge-deploy group by run null (null null ...)" - jq's `last` on an empty array yields null,
+            # and the string interpolation turned that null into a non-empty answer, so the green fired on
+            # nothing. The run that really superseded it (49788807059) was a scheduled run of a different
+            # workflow, which that query's own filter can never return. A green naming a run id nobody can
+            # look up is worse than no green at all.
+            #
+            # So this asks the question the FAIL sentence states, from the two live documents rather than
+            # from a run list: is the site behind the feed? build.json carries the generation stamp the
+            # site was deployed from, versions.json the stamp the feed was generated from. A site stamp at
+            # or after the feed's means the cancelled deploy was superseded by a later tree and nothing is
+            # behind; an older one means the site IS behind, whatever any run somewhere concluded.
+            site_gen=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+              | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+            feed_gen=$(curl -sS --max-time 20 "$SITE/versions.json" 2>/dev/null \
+              | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || true)
+            if [ -z "${site_gen:-}" ] || [ -z "${feed_gen:-}" ]; then
+              echo "COULD-NOT-MEASURE: the downloads-site deploy was cancelled before it started, and the live site's build.json (generated '${site_gen:-unreadable}') or the feed (generated '${feed_gen:-unreadable}') could not be read, so whether the site is behind the feed was not measured. Neither a pass nor a failure, and not green."
+              exit 1
             fi
-            echo "FAIL: this run published the page and the feed, and its downloads-site deploy was replaced in the edge-deploy group before it started - and no newer run of this workflow has concluded success since. The site is behind the feed, and a reader would have seen 'cancelled' and concluded the opposite."
-            exit 1
+            if [[ "$site_gen" < "$feed_gen" ]]; then
+              echo "FAIL: this run published the page and the feed, and its downloads-site deploy was cancelled before it started. The site serves generation $site_gen while the feed is generated $feed_gen, so the site is behind the feed - and a reader would have seen 'cancelled' and concluded the opposite."
+              exit 1
+            fi
+            echo "green: the page and feed shipped from this run, its downloads-site deploy was cancelled before it started, and the site is not behind it: the site serves generation $site_gen, at or after the feed's $feed_gen - superseded while waiting, not stopped, and nothing was left half-done because the job never started"
+            exit 0
           fi
           # One cause, not two findings. The site job carries `needs: [decide, page, deploy]`, and GitHub
           # skips a job whose needs failed before the job's own `if:` is evaluated - so a refused deploy
