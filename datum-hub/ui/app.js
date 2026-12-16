@@ -134,7 +134,8 @@ function versionLine(p, side) {
     const other = side === 'computer' ? p.mobile : p.desktop;
     const missing = side === 'computer' ? L.noDesktopBuild : L.noPhoneBuild;
     if (other) return `<span class="warnline">${esc(missing)}</span> · ${esc(side === 'computer' ? L.mobile : L.computer)} <b class="num">${esc(other.version)}</b>`;
-    if (p.web) return esc(L.webOnly);
+    // A program with only a web build says so once: the chip carries it, so this line stays empty.
+    if (p.web) return '';
     return `<span class="warnline">${esc(L.noBuild)}</span>`;
   }
   const live = `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
@@ -164,8 +165,9 @@ function actionsFor(p, side) {
     // The sentence names the device he is actually on. On a phone a computer program cannot run;
     // on a computer it can, so it offers the build for that computer and the live web build.
     if (phoneUA) {
-      const v = p.desktop ? ` · <b class="num">${esc(p.desktop.version)}</b>` : '';
-      return `<span class="small">${esc(L.computerProgram)}${v}</span>` + (p.web
+      // The line above already carries the version; saying it again here made the card state one
+      // fact twice, so this line says only what cannot happen on this device.
+      return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web
         ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
     }
     const here = thisComputer();
@@ -223,7 +225,7 @@ function card(p, side) {
   const icon = p.icon ? `<img class="icon" src="${esc(p.icon)}" alt="" />` : '';
   return `<article class="card" data-id="${p.id}">
     <div class="card-head">${icon}<span class="name">${esc(p.name)}</span><span class="chip ${s.cls}">${esc(L[s.key])}</span></div>
-    <div class="ver">${versionLine(p, side)}</div>
+    ${versionLine(p, side) ? `<div class="ver">${versionLine(p, side)}</div>` : ''}
     <div class="actions">${actionsFor(p, side)}</div>
   </article>`;
 }
