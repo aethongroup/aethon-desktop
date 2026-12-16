@@ -318,7 +318,18 @@ jobs:
             echo "FAIL: no lessons control answered on the rooms screen, so the classroom was never opened"
           fi
 
-          say "4. the room, two people: the harness sends and the app must receive"
+          # Step 3 left the app on the classroom, so the room is two presses away and the first of them is
+          # the one that was missing: run 49794212822 went straight from the classroom to "open the room",
+          # found nothing on screen, and failed the chat step for a reason that was the walk's, not the app's.
+          say "4. back out of the classroom, then the room, two people"
+          say_tap "back from the classroom" "رجوع" "Back" || true
+          sleep 3
+          if texts | grep -qE "افتح الغرفة|الدروس|Open the room|Lessons"; then
+            say "back on the rooms screen"
+          else
+            BAD="$BAD back-from-classroom"
+            echo "the classroom's back control did not return to the rooms screen"
+          fi
           say_tap "open the room" "افتح الغرفة" "Open the room" || true
           sleep 5
           shot 4-room
@@ -342,7 +353,12 @@ jobs:
           (curl -fsS -m 25 -N "$BASE/events?name=harness&device=harness2" > "$OUT/app-stream.txt" 2>/dev/null &) || true
           sleep 2
           if tap "message-field"; then adb shell input text "$APP_TEXT"; else say "  the message field did not answer"; fi
-          adb shell input keyevent 4 >/dev/null 2>&1 || true
+          # Only close the keyboard if one is actually up: a BACK press with no keyboard is a BACK press on
+          # the screen, which leaves the room and makes the send tap fail for the wrong reason.
+          if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+            adb shell input keyevent 4 >/dev/null 2>&1 || true
+            sleep 1
+          fi
           say_tap "send" "ابعت" "Send" || true
           sleep 4
           shot 6-sent
